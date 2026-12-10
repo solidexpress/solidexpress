@@ -1471,7 +1471,8 @@ static func kernel_cut(ctx: FilmContext, distance: float, end: String = "blind")
 
 
 static func offset_recess(ctx: FilmContext) -> void:
-	# Walk A29: Offset 5 Reverse, click the converted arc then fallback UVs.
+	# Walk A29: Offset 5 Reverse, click the converted chain. Arming Offset
+	# always clears selection (ARM_CLEAR), so re-fill line/arc ids after.
 	await FilmSteps.press_rail(ctx, "Offset")
 	if _failed():
 		return
@@ -1489,11 +1490,16 @@ static func offset_recess(ctx: FilmContext) -> void:
 	var uv := Vector2(120, 10)
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and sm.sketch != null:
+		sm.selected.clear()
+		sm.selected_roles.clear()
 		for id in sm.sketch.entity_ids():
 			var kind := str(sm.sketch.entity_info(id).get("type", ""))
-			if kind == "arc":
+			if kind == "line" or kind == "arc" or kind == "circle":
+				sm.selected.append(str(id))
+				sm.selected_roles.append("self")
+			if kind == "arc" and uv.x == 120.0:
 				uv = _entity_uv(sm.sketch.entity_info(id))
-				break
+		print("spanner offset select n=", sm.selected.size())
 	await FilmSteps.click_uv(ctx, uv, "Offset rim", 140.0)
 	var ok := FilmSteps._by_auto(ctx.main, "offset:Ok") as Button
 	if ok == null or not ok.is_visible_in_tree():
