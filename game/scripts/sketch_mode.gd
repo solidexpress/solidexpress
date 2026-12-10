@@ -4055,7 +4055,7 @@ func trim_at(pos2: Vector2) -> bool:
 	elif _profile_has_type("elliptical_arc") or _profile_has_type("ellipse"):
 		_restore_untrimmed_line_drift(pre_lines, id)
 		_weld_nearby_curve_joints(0.8)
-	elif _c_head_armed or not _c_pad_golden.is_empty() or _front_c_ring_present():
+	if _c_head_armed or not _c_pad_golden.is_empty() or _front_c_ring_present():
 		_ensure_c_pad_recipe()
 	if _c_head_armed or _front_c_ring_present():
 		_seat_handle_on_c_pad()
@@ -7946,7 +7946,17 @@ func _ensure_c_pad_recipe() -> void:
 ## (one crotch, V_30≈429). Drop that Symmetric (tutorial Trim does), write the
 ## west endpoints onto the arc, and coincident them so a later solve sticks.
 func seat_handle_on_c_pad() -> Dictionary:
+	if _front_c_ring_present() or _profile_has_type("elliptical_arc") \
+			or _profile_has_type("ellipse"):
+		_c_head_armed = true
+	if _c_pad_golden.is_empty():
+		_capture_c_pad_golden()
+	_ensure_c_pad_recipe()
+	if not _c_pad_golden.is_empty():
+		_restore_c_head_geometry(_c_pad_golden)
 	_seat_handle_on_c_pad()
+	_ensure_c_pad_recipe()
+	_weld_nearby_curve_joints(0.8)
 	return {"seated": true}
 
 

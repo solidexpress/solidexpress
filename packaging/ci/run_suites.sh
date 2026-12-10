@@ -298,6 +298,29 @@ clone_game_project() {
   fi
   cp -a "${GAME_DIR}" "${dest}"
 }
+
+# Films tap_x11. Sharing the VM DISPLAY cascades windows so a later suite's
+# handle-trim click lands on the C pad (in-suite film_spanner n=2).
+start_suite_xvfb() {
+  local display="$1"
+  local n="${display#:}"
+  if [[ -S "/tmp/.X11-unix/X${n}" ]]; then
+    return 0
+  fi
+  Xvfb "${display}" -screen 0 1600x900x24 -ac +extension GLX +render -noreset >/dev/null 2>&1 &
+  local pid=$!
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if [[ -S "/tmp/.X11-unix/X${n}" ]]; then
+      echo "${pid}"
+      return 0
+    fi
+    sleep 0.2
+  done
+  kill "${pid}" 2>/dev/null || true
+  echo ""
+  return 1
+}
 # Each suite gets its own HOME (below), which would hide pip --user packages
 # such as numpy from the python3 checkers. Pin the user site to the real one.
 if [[ -z "${PYTHONUSERBASE:-}" ]]; then
@@ -330,6 +353,9 @@ if [[ ${#selected_scripts[@]} -gt 0 ]]; then
       # (timeout 124, after-trim n=4 closed ellipse 2257).
       ln -sfn "${ROOT_DIR}/packaging" "${jobroot}/packaging"
       mapfile -t GODOT_RUN < <(godot_argv_for_render "${selected_renders[$i]}" "${jobproj}")
+      display=":$((40 + i))"
+      xvfb_pid=""
+      xvfb_pid="$(start_suite_xvfb "${display}" || true)"
       HOME="${jobhome}" \
         XDG_DATA_HOME="${jobhome}/.local/share" \
         XDG_CONFIG_HOME="${jobhome}/.config" \
@@ -338,8 +364,13 @@ if [[ ${#selected_scripts[@]} -gt 0 ]]; then
         XDG_RUNTIME_DIR="${jobhome}/.runtime" \
         TMPDIR="${work}/tmp-${i}" \
         MESA_SHADER_CACHE_DIR="${jobhome}/.cache/mesa" \
+        DISPLAY="${display}" \
+        WAYLAND_DISPLAY="" \
         timeout --foreground "${secs}" "${GODOT_BIN}" "${GODOT_RUN[@]}" --script "${script}" >"${log}" 2>&1
       echo $? >"${rcfile}"
+      if [[ -n "${xvfb_pid}" ]]; then
+        kill "${xvfb_pid}" 2>/dev/null || true
+      fi
       rm -rf "${jobproj}"
     ) &
     pids+=($!)
