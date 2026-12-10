@@ -1081,8 +1081,9 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	if ex_fid != "" and op == "cut" and vol_before > 0.0:
 		var vol_after := _body_volume(view.body_of_feature(target_fid))
 		# Host-face Blind in the air (wrong ±Z handle face) pokes ~25 mm³ and
-		# leaves the recess. Flip the travel and retry before refusing.
-		if end == "blind" and not symmetric and vol_before - vol_after < 100.0:
+		# leaves the recess. Flip the travel and retry before refusing. Stay
+		# under a real pocket (8×4×2.5 = 80) so rung-1 slot/fillet cuts stand.
+		if end == "blind" and not symmetric and vol_before - vol_after < 40.0:
 			view.doc.graph_remove(ex_fid)
 			view.refresh()
 			ex_fid = view.doc.graph_add_extrude(
