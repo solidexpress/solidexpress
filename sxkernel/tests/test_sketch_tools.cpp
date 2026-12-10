@@ -692,8 +692,11 @@ TEST_CASE("point-on-ellipse Self survives trim to a live elliptical arc",
     auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, kSpannerDeg + kPi * 0.5);
     const double xj = spanner_x_jaw();
     auto o_hi = spanner_world(xj, 12.5);
+    auto o_lo = spanner_world(xj, -12.5);
     auto i_hi = spanner_world(xj + 20.0, 12.5);
+    auto i_lo = spanner_world(xj + 20.0, -12.5);
     auto jaw = sk.add_line(o_hi[0], o_hi[1], i_hi[0], i_hi[1]);
+    sk.add_line(o_lo[0], o_lo[1], i_lo[0], i_lo[1]);
     sk.add_constraint(ConstraintType::Coincident,
                       {{jaw, PointRole::Start}, {ell, PointRole::Self}});
     auto pick = spanner_world(-25.0, 0.0);
