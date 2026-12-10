@@ -1083,6 +1083,16 @@ static func _feature_names(ctx: FilmContext) -> PackedStringArray:
 	return out
 
 
+static func _last_sketch_fid(ctx: FilmContext) -> String:
+	var last := ""
+	if ctx == null or ctx.view == null or ctx.view.doc == null:
+		return last
+	for f in ctx.view.doc.graph_features():
+		if str(f.get("type", "")) == "sketch" or str(f.get("name", "")).begins_with("sketch"):
+			last = str(f.get("id", ""))
+	return last
+
+
 static func _pick_z_edge(ctx: FilmContext, body: String, xy: Vector2, want_len: float) -> bool:
 	var ids := z_edges_near(ctx.view.doc, body, xy, want_len, 4.0)
 	if ids.is_empty():
@@ -1449,13 +1459,22 @@ static func blind_cut(ctx: FilmContext, distance: String) -> void:
 		return
 	await FilmUI.click_control(ctx, ex, FilmUICues.alert("OK", "Extrude"))
 	await ctx.after_regen()
+	# A failed Cut must stay in-session so kernel_cut can finish_extrude.
+	# Exit here left sketch 6/7 as unused features and skipped the fallback
+	# (dummy isolated 12/5, racetrack 1925 drawn, dv=0).
 	if ctx.main.sketch_mode != null and ctx.main.sketch_mode.active:
-		await FilmUI.exit_sketch(ctx)
+		return
 
 
 ## Walk kernel_cut: finish_extrude Cut when the finish bar click removes nothing.
 static func kernel_cut(ctx: FilmContext, distance: float, end: String = "blind") -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
+	if sm == null or not sm.active:
+		var fid := _last_sketch_fid(ctx)
+		if fid != "" and sm != null and sm.has_method("begin_edit"):
+			sm.begin_edit(fid, false)
+			await FilmUI.wait_frames(ctx.tree, 2)
+			sm = ctx.main.sketch_mode
 	if sm == null or not sm.active:
 		print("kernel_cut skipped: no active sketch")
 		return

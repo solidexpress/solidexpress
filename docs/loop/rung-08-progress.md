@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP 2026-12-10T18:55Z dummy isolated film_spanner: C-pad **n=3** (C 1494.5 ring 275.2 handle 4000) after harness reset. Convert+Offset still chips (`offset_ok=false`). Racetrack 1925 drawn but Cut Blind 1 dv=0 because `blind_cut` exited before `kernel_cut`. Leaving failed Cut in-session; reopen last sketch for kernel_cut. Kernel **497/0**. Lint **266**. No PR.
 - WIP 2026-12-10T18:08Z confirm-r13: in-suite film_spanner 12/7 C-pad n=2 + walk7 A9 r=12.96. Harness: never reuse leftover Xvfb; clone game/ with `--reflink=never`; FilmHarness `reset_for_suite` clears C-pad/selection/solver. Next: OCCT then dummy isolated film_spanner, then hexkey→spanner bisect. No PR.
 - Round 3: film C-unopened, Shade/Frame IGNORE while placing, A15 godot-log gates — **closed**.
 - confirm-r5 godot **262/2**: `replan5_face` Front view (▼ was IGNORE) and `sx037_chipclick` Edges/Section/Zebra/Frame. Scoped IGNORE to Shade/Section/Frame only; View strip stays STOP.
