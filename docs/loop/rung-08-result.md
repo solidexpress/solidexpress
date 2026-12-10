@@ -8,7 +8,7 @@ Walks 2–6 and 8 at expected **row** totals. Walk 1 **77 FAIL 1** (A9 construct
 
 | Bar | Count |
 |---|---|
-| Head sha | `9dac19a7` / confirm product `478bbdc1` |
+| Head sha | `6dc705e7` / confirm product `478bbdc1` |
 | Walk 1 | **77** FAIL 1 (A9 trim construction line). wrench **28/28** |
 | Walk 2 | **44** |
 | Walk 3 | **46** |
