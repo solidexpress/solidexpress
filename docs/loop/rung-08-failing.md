@@ -34,6 +34,13 @@ Same root as A21 extra in r10 is **closed** on the walk (no 1401 island; Mirror 
 - Recess chain (r10) not regressed: A29/A30/A35/L5 **PASS**.
 - Walks 1–6 and 8 product-green. Walk 7 **46** product (A18/A26/A34/N4 PASS). Kernel **497/0**. Lint **266**.
 
+## Known findings (carried to rung 9)
+
+- **wrench-t14 18/22 DIAG (T=14).** Four checker rows are T=14 vs the 10 mm head. By design on the DIAG part (same as rungs 1–7); not a regression. Full wrench checker stays **28/28**.
+- **Hex wires (t0235).** Lesson Power-Trims inside both AF-25 hexes to a 12-point star in Sketch1. We leave two closed AF-25 polygons; kernel overlapping-hex punch is the same ring **275.2**. Wires differ; solid matches.
+- **C-head R1 (t0498).** Lesson fillets the outer C (tangent-propagated Edge\<1\>, Arc Length 139.23) then remaining. Walk/film `fillet_remaining` is box-end 12-point face rims only (n=48, dv≈−21). C-head 10 mm Z-edge pulled xmin (281.09) and leftover UI created `fillet 11 failed`.
+- **Hidden Lines Removed (t0321).** Lesson uses HLR after Exit Sketch. W cycle stays Shade / Edges / Wire. Viewing-only; no geometry effect.
+
 ## Not this round
 
-wrench-t14 **18/22 DIAG** (T=14). Headless **262/1** (`film_spanner` racetrack 38977). No PR. No second confirm-r11.
+wrench-t14 **18/22 DIAG** (T=14). Headless **262/1** (`film_spanner` racetrack 38977) is the merge blocker: film now tries Convert+Offset first. No PR. No second confirm-r11.

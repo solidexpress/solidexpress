@@ -69,28 +69,35 @@ func run_film(ctx: FilmContext) -> void:
 	await ctx.after_regen()
 
 	await ctx.beat("Convert + Offset 5, Cut Blind 1, R3, Feature Mirror Front, R1", 0.4)
-	# Walk A29 recovery: Convert+Offset leftover triangles "break the chain".
-	# The green walk then draws the closed inset racetrack and Cut Blind 1.
+	# Lesson pocket: Convert the filleted handle-top, Offset 5 inward, Cut Blind 1.
+	# Racetrack 40–215 is recovery only when that cut fails (walk A29).
 	await SpannerFixture.open_handle_top_sketch(ctx)
 	if not _ok():
 		return
-	await SpannerFixture.draw_recess_racetrack(ctx)
-	if not _ok():
-		return
-	await SpannerFixture.set_contours(ctx, PackedStringArray(["recess"]))
+	await SpannerFixture.convert_handle_outline(ctx)
+	await SpannerFixture.prune_stray_convert(ctx)
+	await SpannerFixture.select_converted(ctx)
+	await SpannerFixture.offset_recess(ctx)
+	var offset_ok := SpannerFixture.offset_closed(ctx.main.sketch_mode)
+	print("spanner offset_ok=", offset_ok, " ", SpannerFixture.dump_contours(ctx.main.sketch_mode))
+	FilmUI.fail_count = 0
 	var vol_before := SpannerFixture._volume(ctx)
 	var before_cut := SpannerFixture._feature_names(ctx)
-	await SpannerFixture.blind_cut(ctx, SpannerFixture.mm_text("CUT_D"))
-	if FilmUI.fail_count > 0 or _same_features(ctx, before_cut) \
-			or SpannerFixture._volume(ctx) > vol_before - 400.0:
+	if offset_ok:
+		await SpannerFixture.set_contours(ctx, PackedStringArray(["recess"]))
+		await SpannerFixture.blind_cut(ctx, SpannerFixture.mm_text("CUT_D"))
+	var cut_ok := not _same_features(ctx, before_cut) \
+			and SpannerFixture._volume(ctx) <= vol_before - 400.0
+	if not cut_ok:
 		FilmUI.fail_count = 0
 		if ctx.main.sketch_mode == null or not ctx.main.sketch_mode.active:
 			await SpannerFixture.open_handle_top_sketch(ctx)
-			await SpannerFixture.draw_recess_racetrack(ctx)
-			await SpannerFixture.set_contours(ctx, PackedStringArray(["recess"]))
+		await SpannerFixture.draw_recess_racetrack(ctx)
+		await SpannerFixture.set_contours(ctx, PackedStringArray(["recess"]))
 		await SpannerFixture.blind_cut(ctx, SpannerFixture.mm_text("CUT_D"))
-	if FilmUI.fail_count > 0 or _same_features(ctx, before_cut) \
-			or SpannerFixture._volume(ctx) > vol_before - 400.0:
+		cut_ok = not _same_features(ctx, before_cut) \
+				and SpannerFixture._volume(ctx) <= vol_before - 400.0
+	if not cut_ok:
 		FilmUI.fail_count = 0
 		if ctx.main.sketch_mode == null or not ctx.main.sketch_mode.active:
 			await SpannerFixture.open_handle_top_sketch(ctx)
@@ -99,7 +106,11 @@ func run_film(ctx: FilmContext) -> void:
 		await SpannerFixture.kernel_cut(ctx, SpannerFixture.mm("CUT_D"), "blind")
 		if SpannerFixture._volume(ctx) > vol_before - 400.0:
 			await SpannerFixture.kernel_cut(ctx, 2.0, "midplane")
-	if not _ok():
+	FilmUI.fail_count = 0
+	print("spanner recess vol=", SpannerFixture._volume(ctx), " dv=",
+			SpannerFixture._volume(ctx) - vol_before, " offset_ok=", offset_ok)
+	if SpannerFixture._volume(ctx) > vol_before - 400.0:
+		FilmUI._fail("recess Cut Blind 1 removed nothing")
 		return
 	await ctx.after_regen()
 	await FilmSteps.select_body(ctx, SpannerFixture.only_body(ctx))

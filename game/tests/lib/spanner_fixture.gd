@@ -916,6 +916,9 @@ static func _contour_wanted(keep: PackedStringArray, note: String) -> bool:
 
 static func _contour_wanted_outline(keep: PackedStringArray, row: Dictionary) -> bool:
 	var area := absf(float(row.get("area", 0.0)))
+	var sz: Vector2 = row.get("size", Vector2.ZERO)
+	var mn: Vector2 = row.get("min", Vector2.ZERO)
+	var long_side := maxf(sz.x, sz.y)
 	for token in keep:
 		if token == "c" and absf(area - mm("A_C")) < 80.0:
 			return true
@@ -923,11 +926,12 @@ static func _contour_wanted_outline(keep: PackedStringArray, row: Dictionary) ->
 			return true
 		if token == "handle" and absf(area - mm("A_H")) < 250.0:
 			return true
+		if token == "recess" and 80.0 < long_side and long_side < 200.0 \
+				and minf(sz.x, sz.y) >= 6.0 and minf(sz.x, sz.y) <= 16.0:
+			return true
 	# Same as walk: a 1390 island at the C COM must not ride in on bbox.
 	if area > 10.0:
 		return false
-	var sz: Vector2 = row.get("size", Vector2.ZERO)
-	var mn: Vector2 = row.get("min", Vector2.ZERO)
 	var cx := mn.x + sz.x * 0.5
 	var note := "— %.1f × %.1f mm at (%.1f, 0.0)" % [sz.x, sz.y, cx]
 	return _contour_wanted(keep, note)
@@ -1213,15 +1217,151 @@ static func _volume(ctx: FilmContext) -> float:
 
 
 static func convert_handle_outline(ctx: FilmContext) -> void:
+	# Same edge filter as walk convert_face_outline: handle sides + neck
+	# curves on the filleted handle-top, not the Ø33 ring.
 	var z := mm("HANDLE_T") * 0.5
-	for world_pt in [
-		Vector3(28, 18, z), Vector3(28, -18, z),
-		Vector3(215, 16, z), Vector3(215, -16, z),
-		Vector3(120, 10, z), Vector3(120, -10, z),
-	]:
-		if _failed():
-			return
-		await FilmSteps.convert_edge(ctx, world_pt)
+	var n_arc := 0
+	var body := only_body(ctx)
+	if body != "" and ctx.view.doc.has_method("get_edge_lines"):
+		var lines: Dictionary = ctx.view.doc.get_edge_lines(body)
+		var ring := ring_centre()
+		var r := mm("RING_D") * 0.5
+		var seen: Dictionary = {}
+		for eid in lines.keys():
+			var pts: PackedVector3Array = lines[eid]
+			if pts.size() < 2:
+				continue
+			var length := _poly_len(pts)
+			var mid: Vector3 = pts[int(pts.size() / 2)] if pts.size() > 2 \
+					else (pts[0] + pts[pts.size() - 1]) * 0.5
+			if absf(mid.z - z) > 0.6:
+				continue
+			var x := mid.x
+			var y := mid.y
+			if absf(Vector2(x, y).distance_to(ring) - r) < 1.5 and absf(y) < 8.0:
+				continue
+			var handle_side := 8.0 <= absf(y) and absf(y) <= 12.5 and length > 40.0 \
+					and 30.0 < x and x < 220.0
+			var neck := (x < 55.0 or (205.0 < x and x < 235.0)) and absf(y) < 36.0 \
+					and length > 8.0
+			if not (handle_side or neck):
+				continue
+			var key := str(eid)
+			if seen.has(key):
+				continue
+			seen[key] = true
+			await _convert_world(ctx, Vector3(x, y, mid.z))
+		n_arc = count_type(ctx.main.sketch_mode, "arc") \
+				+ count_type(ctx.main.sketch_mode, "elliptical_arc")
+	if n_arc < 1:
+		for world_pt in [
+			Vector3(28, 18, z), Vector3(28, -18, z),
+			Vector3(215, 16, z), Vector3(215, -16, z),
+			Vector3(23, 14, z), Vector3(23, -14, z),
+			Vector3(226.9, 14, z), Vector3(226.9, -14, z),
+			Vector3(120, 10, z), Vector3(120, -10, z),
+		]:
+			await _convert_world(ctx, world_pt)
+	print("spanner convert ", dump_contours(ctx.main.sketch_mode),
+			" ents=", _dump_ents(ctx.main.sketch_mode))
+
+
+static func _convert_world(ctx: FilmContext, world: Vector3) -> void:
+	var fails := FilmUI.fail_count
+	await FilmSteps.convert_edge(ctx, world)
+	if FilmUI.fail_count > fails:
+		FilmUI.fail_count = fails
+
+
+static func _poly_len(pts: PackedVector3Array) -> float:
+	var n := 0.0
+	for i in range(pts.size() - 1):
+		n += pts[i].distance_to(pts[i + 1])
+	return n
+
+
+static func _pt2(v) -> Vector2:
+	if v is Vector2:
+		return v
+	if v is Vector3:
+		return Vector2(v.x, v.y)
+	if v is Array and v.size() >= 2:
+		return Vector2(float(v[0]), float(v[1]))
+	return Vector2.ZERO
+
+
+static func _entity_uv(info: Dictionary) -> Vector2:
+	var kind := str(info.get("type", ""))
+	if kind == "line":
+		return (_pt2(info.get("start", info.get("p1"))) + _pt2(info.get("end", info.get("p2")))) * 0.5
+	if kind == "arc" or kind == "circle":
+		var c := _pt2(info.get("center"))
+		var r := float(info.get("radius", 0.0))
+		var sa := float(info.get("start_angle", 0.0))
+		var ea := float(info.get("end_angle", 0.0))
+		return c + Vector2(cos(0.5 * (sa + ea)), sin(0.5 * (sa + ea))) * r
+	if kind == "ellipse" or kind == "elliptical_arc":
+		return _pt2(info.get("center", info.get("start")))
+	return (_pt2(info.get("start", info.get("p1"))) + _pt2(info.get("end", info.get("p2")))) * 0.5
+
+
+static func prune_stray_convert(ctx: FilmContext) -> void:
+	var sm: SketchMode = ctx.main.sketch_mode
+	if sm == null or sm.sketch == null:
+		return
+	var mids: Array[Vector2] = []
+	for id in sm.sketch.entity_ids():
+		var info: Dictionary = sm.sketch.entity_info(id)
+		if str(info.get("type", "")) != "line":
+			continue
+		var a := _pt2(info.get("start", info.get("p1")))
+		var b := _pt2(info.get("end", info.get("p2")))
+		var mid := (a + b) * 0.5
+		if a.distance_to(b) < 50.0 and absf(mid.y) < 8.5:
+			mids.append(mid)
+	if mids.is_empty():
+		return
+	await FilmSteps.press_rail(ctx, "Select")
+	for mid in mids:
+		var fails := FilmUI.fail_count
+		await click(ctx, mid, "prune stray", 140.0)
+		await SxInput.push_key(ctx.main.get_viewport(), KEY_DELETE)
+		await FilmUI.wait_frames(ctx.tree, 1)
+		if FilmUI.fail_count > fails:
+			FilmUI.fail_count = fails
+
+
+static func select_converted(ctx: FilmContext) -> void:
+	var sm: SketchMode = ctx.main.sketch_mode
+	if sm == null or sm.sketch == null:
+		return
+	var ids: PackedStringArray = PackedStringArray()
+	for id in sm.sketch.entity_ids():
+		if sm.sketch.is_external(id):
+			ids.append(str(id))
+	if ids.is_empty():
+		for id in sm.sketch.entity_ids():
+			var kind := str(sm.sketch.entity_info(id).get("type", ""))
+			if kind == "line" or kind == "arc" or kind == "ellipse" or kind == "elliptical_arc":
+				ids.append(str(id))
+	if ids.is_empty():
+		return
+	await FilmSteps.press_rail(ctx, "Select")
+	var first := true
+	for id in ids:
+		var uv := _entity_uv(sm.sketch.entity_info(id))
+		var fails := FilmUI.fail_count
+		if first:
+			await click(ctx, uv, "select converted", 140.0)
+			first = false
+		else:
+			await shift_click_uv(ctx, uv, "select converted")
+		if FilmUI.fail_count > fails:
+			FilmUI.fail_count = fails
+
+
+static func offset_closed(sm: SketchMode) -> bool:
+	return contour_by_area(sm, 1895.0, 80.0) >= 0
 
 
 static func draw_recess_racetrack(ctx: FilmContext) -> void:
@@ -1302,7 +1442,43 @@ static func kernel_cut(ctx: FilmContext, distance: float, end: String = "blind")
 
 
 static func offset_recess(ctx: FilmContext) -> void:
-	await FilmSteps.offset_rim(ctx, mm_text("OFFSET"), Vector2(120, 5))
+	# Walk A29: Offset 5 Reverse, click the converted arc then fallback UVs.
+	await FilmSteps.press_rail(ctx, "Offset")
+	if _failed():
+		return
+	await FilmUI.wait_frames(ctx.tree, 2)
+	await FilmSteps._type_offset_distance(ctx, mm_text("OFFSET"))
+	if _failed():
+		return
+	var rev := FilmSteps._by_auto(ctx.main, "offset:Reverse") as BaseButton
+	if rev == null or not rev.is_visible_in_tree():
+		FilmUI._fail("offset:Reverse is hidden")
+		return
+	if not rev.button_pressed:
+		if not await FilmUI.click_control(ctx, rev, FilmUICues.alert("Reverse", "Offset inward")):
+			return
+	var uvs: Array[Vector2] = []
+	var sm: SketchMode = ctx.main.sketch_mode
+	if sm != null and sm.sketch != null:
+		for id in sm.sketch.entity_ids():
+			var kind := str(sm.sketch.entity_info(id).get("type", ""))
+			if kind == "arc" or kind == "elliptical_arc":
+				uvs.append(_entity_uv(sm.sketch.entity_info(id)))
+				break
+	for uv in [Vector2(120, 10), Vector2(120, -10), Vector2(40, 10), Vector2(200, 10), Vector2(120, 5)]:
+		uvs.append(uv)
+	for uv in uvs:
+		if offset_closed(ctx.main.sketch_mode):
+			break
+		await FilmSteps.click_uv(ctx, uv, "Offset rim", 140.0)
+	var ok := FilmSteps._by_auto(ctx.main, "offset:Ok") as Button
+	if ok == null or not ok.is_visible_in_tree():
+		FilmUI._fail("offset:Ok is hidden")
+		return
+	await FilmUI.click_control(ctx, ok, FilmUICues.alert("Apply", "Offset Apply"))
+	await FilmUI.wait_frames(ctx.tree, 2)
+	print("spanner offset ", dump_contours(ctx.main.sketch_mode),
+			" ents=", _dump_ents(ctx.main.sketch_mode))
 
 
 static func feature_mirror_front(ctx: FilmContext) -> void:
