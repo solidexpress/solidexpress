@@ -403,3 +403,43 @@ TEST_CASE("rung07 replica neck volume after R30 and R20", "[exactness][fillet][r
     CHECK(v30 - v_boss > 400.0);
     CHECK(v_neck - v30 > 100.0);
 }
+
+TEST_CASE("fillet r=30 on a thick plate edge set is refused", "[fillet][rung03]") {
+    // Rung-3 N8: r=30 on the z=30 face (corners + outline) must not apply.
+    // Neck rematch / crumb-skip must not keep only the long verticals.
+    Document doc;
+    FeatureGraph& g = doc.graph();
+    Feature sk;
+    sk.type = FeatureType::Sketch;
+    sk.sketch = std::make_shared<Sketch>("Plate");
+    sk.sketch->add_line(-60.0, -60.0, 60.0, -60.0);
+    sk.sketch->add_line(60.0, -60.0, 60.0, 60.0);
+    sk.sketch->add_line(60.0, 60.0, -60.0, 60.0);
+    sk.sketch->add_line(-60.0, 60.0, -60.0, -60.0);
+    auto sk_id = g.add(std::move(sk));
+    Feature ext;
+    ext.type = FeatureType::Extrude;
+    ext.params = {{"sketch", sk_id.str()},
+                  {"distance", 30.0},
+                  {"op", "new"},
+                  {"end", "blind"}};
+    auto ext_id = g.add(std::move(ext));
+    std::string err;
+    REQUIRE(g.regenerate(doc, &err));
+    INFO(err);
+    const Body* body = doc.body(g.feature(ext_id)->output_body);
+    REQUIRE(body != nullptr);
+    json ids = json::array();
+    for (const auto& eid : body->subshape_ids.at(EntityKind::Edge)) ids.push_back(eid.str());
+    REQUIRE(ids.size() >= 8);
+
+    Feature fil;
+    fil.type = FeatureType::Fillet;
+    fil.name = "fillet r30";
+    fil.params = {{"target", ext_id.str()}, {"radius", 30.0}, {"edges", ids}};
+    g.add(std::move(fil));
+    err.clear();
+    REQUIRE_FALSE(g.regenerate(doc, &err));
+    INFO(err);
+    CHECK(err.find("limit") != std::string::npos);
+}
