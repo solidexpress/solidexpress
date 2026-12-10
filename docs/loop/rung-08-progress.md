@@ -435,3 +435,4 @@
 - confirm-r12 godot ~202/262, still 1 fail (`film_spanner`). `run_rung04_units` in flight. Walks after godot. No PR.
 - confirm-r12 godot **262/1** (`film_spanner` 12/7 C-pad n=2). Walk 1 **77** (76 product + A15 godot-floor). Walk 2 in flight. Convert+Offset 3 tries done; racetrack fallback isolated 12/0. No PR.
 - confirm-r12 walks 1–5 product **77/44/46/32/36** (godot-floor A15/A25/A26/A21/A25). Walk 6 in flight (A31). Walks 7–8 next. No PR.
+- confirm-r12 walk 6 **46** (A36 floor). Walk 7 **46 FAIL 8** (A9 R15 r=**12.96** not 15; cascade A23 bbox xmin **−25.214**, A24 fillet runner-gap, A26/A33/A34 vol **37994**, N4; A18/A21/A29 still PASS; A37 floor). Walk 8 in flight. No PR.
