@@ -434,3 +434,4 @@
 - confirm-r12 godot ~120/262, still 1 fail (`film_spanner` 21). Faster suites in flight (`run_rung01_replan19_keys`). No PR.
 - confirm-r12 godot ~202/262, still 1 fail (`film_spanner`). `run_rung04_units` in flight. Walks after godot. No PR.
 - confirm-r12 godot **262/1** (`film_spanner` 12/7 C-pad n=2). Walk 1 **77** (76 product + A15 godot-floor). Walk 2 in flight. Convert+Offset 3 tries done; racetrack fallback isolated 12/0. No PR.
+- confirm-r12 walks 1–5 product **77/44/46/32/36** (godot-floor A15/A25/A26/A21/A25). Walk 6 in flight (A31). Walks 7–8 next. No PR.
