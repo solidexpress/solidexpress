@@ -410,3 +410,4 @@
 - Walk 7 failing rows (new vs r8): A26 neck **42836 PASS**; A30 fillet-3 no edges; A34 vol **42836** vs 38782; A35 recessBoth; L5 no extrude 7; N4; A37 leftover graph errors. Recess racetrack overlapped R30 top (open shell 74/6517). `36178d14` inset 56–204 not re-confirmed.
 - 05:02 checkpoint: confirm-r9 idle (filed result/failing). No job running. No second confirm. No PR.
 - Round 10: Convert BSpline fillets as Line/Arc; ShapeFix operands before Cut; walk recovery = film 40–215 racetrack. Kernel **488/0** (11421). Lint **266**. Starting `SX_JOBS=1 SX_WALK_JOBS=1` confirm_all at `build/confirm-r10`. No PR.
+- 06:55 confirm-r10 in flight product `700cfb69`. Kernel **488/0**, lint **266**, units 0. Godot **~21/262** fail **0** (`film_manifest_smoke`). Walks not started. No PR.
