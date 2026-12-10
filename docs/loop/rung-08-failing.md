@@ -1,47 +1,39 @@
-# Rung 8 failing — confirm-r10 (round 10)
+# Rung 8 failing — confirm-r11 (round 11, FINAL)
 
-Test-and-fix on `cursor/rung-08-20261019` confirm `700cfb69`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+Test-and-fix on `cursor/rung-08-20261019` confirm `c76c2518`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-10T08:33:31Z at `build/confirm-r10`. Headless **262/0**. In-suite film **12/0**. Walks 1–6 and 8 at expected totals. wrench-t14 **18/22** stays DIAG (T=14). No godot-floor flags.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-10T12:33:11Z at `build/confirm-r11`. Kernel **497/0** (11479). Lint **266**. Headless **262/1**. Walks 1–8 product at expected totals. wrench-t14 **18/22** stays DIAG (T=14).
+
+Godot-floor (not product fails): r1 A15, r2 A25, r3 A26, r4 A21, r5 A25, r6 A36, r7 A37, r8 A37 — all `suites: 262 run, 1 failed` (`film_spanner`).
 
 ## Remaining (3 tries, do not loosen bands)
 
-### Walk 7 A18 / A26 / A34 / N4 — west seat, then volume band
+### In-suite `film_spanner` volume 38977 (1.1 above 38976)
 
-A18 ellipse west **FAIL**: trim ends **(23.09, 9.98) / (24.01, −10.03)** xmin **24.009** (want ~22.94 at [t0285](rung-07-frames/t0285.jpg) / [t0315](rung-07-frames/t0315.jpg)). A21 still C **1498.5** + extra **1401.7** ring **275.2**. Boss **5/5** vol **41684**.
+Walk 7 A18/A21/A26/A34/N4 **PASS** on this confirm: west xmin **22.944** ([t0285](rung-07-frames/t0285.jpg) / [t0315](rung-07-frames/t0315.jpg)), n=3 C **1495.7** handle **3998.1** ring **275.2**, neck **42834** **5/5**, Convert+Offset area **1895** Cut Blind 1, A32 R1 n=48, final **38970** **8/8**. Recess A29–A35/L5 **PASS** (not regressed).
 
-A26 neck **42393** vs 42733 (band 42519–42947) — **4/5**. Both R30/R20 n=2 applied; smaller neck than confirm-r9 **42836** because the west chord sits ~1 mm east.
+In-suite film: after handle trim xmin **22.940** n=3 C **1495.8** handle **3999.9** ring **275.2**. Neck **42851**. R1 n=48 dv **−21**. Then racetrack 40–215 area **1925** (not the Offset wire). 3mf **38977.036** vs band max **38976**. Checker **7/8** twice → film **12/2**.
 
-A29 Convert+Offset then film racetrack 40–215 Cut Blind 1: **PASS** (no open shell). Convert: 3 lines + 4 arcs. Offset 5. Recovery `Extrude Blind 1.0000 mm` → `extrude 8`. A30 R3 n=2 **PASS**. A35 recessBoth/outside **PASS**. L5 **PASS**. A37 **PASS**.
-
-A34 **38551** vs 38782 (band 38588–38976) — **7/8**, 38 below. Recess dv ≈ 3842 (neck 42393 → 38551) vs film V_RECESS **3791**. N4 same volume on reopen.
+Same root as A21 extra in r10 is **closed** on the walk (no 1401 island; Mirror no longer clones an on-axis C). Film volume miss is the racetrack recovery still used in `film_spanner` after Convert+Offset now closes (`kOffsetters` elliptical_arc). Do not inset the racetrack. Do not loosen 0.5%. Next: film Convert+Offset first (area ~1895, same as the walk / [t0415](rung-07-frames/t0415.jpg)), racetrack only if that cut fails.
 
 | try | HEAD | A18 west xmin | A26 neck | A34 final | notes |
 |---|---|---|---|---|---|
 | confirm-r8 | `fed0a886` | west chord | **42370** | **38528** | recess *did* cut |
-| confirm-r9 | `b8d12a1a` | **22.944** | **42836** PASS | **42836** FAIL | seated ellipse; racetrack open-shell 74/6517 |
-| confirm-r10 | `700cfb69` | **24.009** FAIL | **42393** FAIL | **38551** FAIL | Convert analytic; Cut Blind 1 closed; 38 below band |
-
-Film in-suite Blind Cut **extrude 7**, final **38958** in 0.5%. Do not loosen. Do not inset the racetrack. Do not re-tune sliver. Keep the handle re-seat (it did not stick on this walk).
-
-42 PASS / 4 FAIL (A18, A26, A34, N4). Boss **5/5**. Neck **4/5**. Final **7/8**.
-
-### Root cause (dump vs film)
-
-Kernel dump (`test_convert_analytic`): after Z-fillets the handle-top outline is GeomAbs_Line + GeomAbs_Circle; Convert → Arc+Line, 0 splines. Walk Convert on this confirm: `Convert: external arc|line` × 7 (3 lines + 4 arcs) — BSpline-as-Spline is closed.
-
-Offset of leftover **elliptical_arc** (C-head Convert) is still skipped by `kOffsetters` (Line/Circle/Arc only), so the offset wire is not a closed tutorial pocket. Recovery is the same racetrack `film_spanner` uses (40–215×11). ShapeFix/sew before `kernel_cut` plus a closed racetrack tool: no open-shell boolean.
-
-A34 miss is **not** the Cut: it is the A18 west seat (24.01 vs 22.94) feeding a light neck. Re-seating was already tried (confirm-r9). Next: make the west coincident on the live elliptical arc survive solve without a rung-specific walk hack; do not loosen 0.5%.
+| confirm-r9 | `b8d12a1a` | **22.944** | **42836** PASS | **42836** FAIL | seated ellipse; racetrack open-shell |
+| confirm-r10 | `700cfb69` | **24.009** FAIL | **42393** FAIL | **38551** FAIL | Convert analytic; Cut closed; west drifted |
+| walk7-r11c | `60f14706` | **22.944** PASS | **42834** PASS | **38991** FAIL | A32 R1 ids=[] (mid=endpoint) |
+| confirm-r11 | `c76c2518` | **22.944** PASS | **42834** PASS | **38970** PASS | R1 n=48; film **38977** |
 
 ## Closed this round
 
-- Convert Entities: in-plane BSpline/Bezier fit as Line/Arc before Spline (`kAnalyticFitTol` 0.05 mm). Kernel **488/0**.
-- Cut: ShapeFix/sew target+tool; refuse open tool / open result. Open-shell overlapping-fillet kernel test.
-- Walk 7 A29 Convert+Offset first; recovery = film 40–215 Cut Blind 1 (not inset 56–204).
-- Recess chain: A29/A30/A35/L5/A37 **PASS**. Final checker **7/8** (was 5/8).
-- Walks 1 **77/77**, 2 **44/44**, 3 **46/46**, 4 **32/32**, 5 **36/36**, 6 **46/46**, 8 **48/48**. Headless **262/0**. In-suite film **12/0**.
+- Trim/solver: coincident on a live elliptical_arc remaps Self/Center/minor onto the remaining arc; PointOnEllipse binds ArcOfEllipse. Unit test: handle ends stay at x=22.944 after trim+re-solve.
+- Contour: drop T-junction west-cap chord that sat on the ellipse; split elliptical_arc at on-curve line ends; shared-open weld 0.05. Walk A18 xmin **22.944**.
+- Mirror: skip Circle/Ellipse/EllipticalArc whose centre already lies on the axis (A17 no longer clones −17° C). A21 extra **1401** island gone.
+- `kOffsetters`: sample `elliptical_arc` (spline approx) + test. Walk A29 Offset of Convert’d C-head closes at **1895**.
+- Automation edge `mid`: two-point lines use chord centre, not `pts[n/2]` (an endpoint). A32 R1 remaining n=48, walk A34 **38970**.
+- Recess chain (r10) not regressed: A29/A30/A35/L5 **PASS**.
+- Walks 1–6 and 8 product-green. Walk 7 **46** product (A18/A26/A34/N4 PASS). Kernel **497/0**. Lint **266**.
 
 ## Not this round
 
-wrench-t14 **18/22 DIAG** (T=14). No PR. No second confirm-r10.
+wrench-t14 **18/22 DIAG** (T=14). Headless **262/1** (`film_spanner` racetrack 38977). No PR. No second confirm-r11.
