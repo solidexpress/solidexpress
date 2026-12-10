@@ -92,6 +92,8 @@ func run_film(ctx: FilmContext) -> void:
 		FilmUI.fail_count = 0
 		if ctx.main.sketch_mode == null or not ctx.main.sketch_mode.active:
 			await SpannerFixture.open_handle_top_sketch(ctx)
+		else:
+			await SpannerFixture.clear_profile_ents(ctx)
 		await SpannerFixture.draw_recess_racetrack(ctx)
 		await SpannerFixture.set_contours(ctx, PackedStringArray(["recess"]))
 		await SpannerFixture.blind_cut(ctx, SpannerFixture.mm_text("CUT_D"))
@@ -99,7 +101,11 @@ func run_film(ctx: FilmContext) -> void:
 				and SpannerFixture._volume(ctx) <= vol_before - 400.0
 	if not cut_ok:
 		FilmUI.fail_count = 0
-		if ctx.main.sketch_mode == null or not ctx.main.sketch_mode.active:
+		if ctx.main.sketch_mode != null and ctx.main.sketch_mode.active:
+			await SpannerFixture.clear_profile_ents(ctx)
+			await SpannerFixture.draw_recess_racetrack(ctx)
+			await SpannerFixture.set_contours(ctx, PackedStringArray(["recess"]))
+		elif ctx.main.sketch_mode == null or not ctx.main.sketch_mode.active:
 			await SpannerFixture.open_handle_top_sketch(ctx)
 			await SpannerFixture.draw_recess_racetrack(ctx)
 			await SpannerFixture.set_contours(ctx, PackedStringArray(["recess"]))

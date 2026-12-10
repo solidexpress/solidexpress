@@ -1227,6 +1227,7 @@ static func convert_handle_outline(ctx: FilmContext) -> void:
 		var ring := ring_centre()
 		var r := mm("RING_D") * 0.5
 		var seen: Dictionary = {}
+		var hits: Array[Vector3] = []
 		for eid in lines.keys():
 			var pts: PackedVector3Array = lines[eid]
 			if pts.size() < 2:
@@ -1249,7 +1250,15 @@ static func convert_handle_outline(ctx: FilmContext) -> void:
 			var key := str(eid)
 			if seen.has(key):
 				continue
+			var dup := false
+			for h in hits:
+				if h.distance_to(mid) < 3.0:
+					dup = true
+					break
+			if dup:
+				continue
 			seen[key] = true
+			hits.append(mid)
 			await _convert_world(ctx, Vector3(x, y, mid.z))
 		n_arc = count_type(ctx.main.sketch_mode, "arc") \
 				+ count_type(ctx.main.sketch_mode, "elliptical_arc")
@@ -1358,10 +1367,30 @@ static func select_converted(ctx: FilmContext) -> void:
 			await shift_click_uv(ctx, uv, "select converted")
 		if FilmUI.fail_count > fails:
 			FilmUI.fail_count = fails
+	# Offset _resolve_sources needs ≥2 line/arc ids in sm.selected (Select chain).
+	sm.selected.clear()
+	sm.selected_roles.clear()
+	for id in ids:
+		var kind := str(sm.sketch.entity_info(id).get("type", ""))
+		if kind == "line" or kind == "arc" or kind == "circle":
+			sm.selected.append(str(id))
+			sm.selected_roles.append("self")
+	print("spanner select n=", sm.selected.size(), " ents=", _dump_ents(sm))
 
 
 static func offset_closed(sm: SketchMode) -> bool:
 	return contour_by_area(sm, 1895.0, 80.0) >= 0
+
+
+static func clear_profile_ents(ctx: FilmContext) -> void:
+	var sm: SketchMode = ctx.main.sketch_mode
+	if sm == null or sm.sketch == null:
+		return
+	for id in sm.sketch.entity_ids():
+		sm.sketch.remove_entity(id)
+	sm.selected.clear()
+	sm.selected_roles.clear()
+	await FilmUI.wait_frames(ctx.tree, 2)
 
 
 static func draw_recess_racetrack(ctx: FilmContext) -> void:
@@ -1457,20 +1486,15 @@ static func offset_recess(ctx: FilmContext) -> void:
 	if not rev.button_pressed:
 		if not await FilmUI.click_control(ctx, rev, FilmUICues.alert("Reverse", "Offset inward")):
 			return
-	var uvs: Array[Vector2] = []
+	var uv := Vector2(120, 10)
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and sm.sketch != null:
 		for id in sm.sketch.entity_ids():
 			var kind := str(sm.sketch.entity_info(id).get("type", ""))
-			if kind == "arc" or kind == "elliptical_arc":
-				uvs.append(_entity_uv(sm.sketch.entity_info(id)))
+			if kind == "arc":
+				uv = _entity_uv(sm.sketch.entity_info(id))
 				break
-	for uv in [Vector2(120, 10), Vector2(120, -10), Vector2(40, 10), Vector2(200, 10), Vector2(120, 5)]:
-		uvs.append(uv)
-	for uv in uvs:
-		if offset_closed(ctx.main.sketch_mode):
-			break
-		await FilmSteps.click_uv(ctx, uv, "Offset rim", 140.0)
+	await FilmSteps.click_uv(ctx, uv, "Offset rim", 140.0)
 	var ok := FilmSteps._by_auto(ctx.main, "offset:Ok") as Button
 	if ok == null or not ok.is_visible_in_tree():
 		FilmUI._fail("offset:Ok is hidden")
