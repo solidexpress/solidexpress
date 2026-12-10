@@ -2673,7 +2673,14 @@ func _build_edges(view) -> Array:
 			var dir := b - a
 			if dir.length() > 1e-6:
 				dir = dir.normalized()
-			var mid := pts[int(pts.size() / 2)]
+			# Two-point lines: geometric midpoint. `pts[n/2]` for n=2 is an
+			# endpoint, so a vertical 10 mm hole edge looked like a ±Z face
+			# rim and R1 remaining (t0516) failed as one set.
+			var mid: Vector3
+			if pts.size() == 2:
+				mid = (a + b) * 0.5
+			else:
+				mid = pts[int(pts.size() / 2)]
 			out.append({
 				"id": str(eid),
 				"body": str(bid),

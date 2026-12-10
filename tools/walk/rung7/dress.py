@@ -203,7 +203,9 @@ class DressGestures:
         for edge in self.edges():
             a = edge.get("a") or []
             b = edge.get("b") or []
-            mid = edge.get("mid") or list(self._edge_centre(edge))
+            # Chord centre, not tessellation `mid` (often an endpoint — that
+            # kept the 10 mm Z-edges of the 12-point and MakeFillet failed).
+            mid = list(self._edge_centre(edge))
             if len(a) < 3 or len(b) < 3 or len(mid) < 3:
                 continue
             chord = math.hypot(
@@ -251,7 +253,7 @@ class DressGestures:
         added = [n for n in self.feature_names() if n not in names_before]
         if added:
             self.undo_last_fillet()
-        return str(reply.get("error") or status), []
+        return str(reply.get("error") or status), ids
 
     def convert_at(self, model) -> dict:
         self.click("rail:Convert")
