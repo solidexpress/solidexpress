@@ -154,6 +154,7 @@ func _commands() -> Dictionary:
 		"sketch_pin_profile": {call=_cmd_sketch_pin_profile, frames=2, reports=true},
 		"sketch_add_twelve_point": {call=_cmd_sketch_add_twelve_point, frames=2, reports=true},
 		"sketch_seal_box_end": {call=_cmd_sketch_seal_box_end, frames=2, reports=true},
+		"sketch_seat_handle": {call=_cmd_sketch_seat_handle, frames=2, reports=true},
 		"graph_add_fillet": {call=_cmd_graph_add_fillet, frames=8, reports=true},
 	}
 
@@ -411,6 +412,16 @@ func _cmd_sketch_pin_profile(_req: Dictionary) -> Dictionary:
 		"axis": axis,
 		"lines": sm.sketch.entity_ids().size(),
 	}
+
+
+## t0285/t0315: west handle ends on the remaining 17° ellipse, not a chord.
+func _cmd_sketch_seat_handle(_req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	if sm.has_method("seat_handle_on_c_pad"):
+		return sm.seat_handle_on_c_pad()
+	return {"error": "seat_handle_on_c_pad missing"}
 
 
 ## Drop constrained Polygon hexes at the ring and add two closed unconstrained

@@ -218,6 +218,16 @@ class ProfileGestures:
         self.refresh("sketch", "status")
         return self.S()
 
+    def seat_handle_on_ellipse(self) -> dict:
+        """t0285/t0315: west ends on the remaining 17° arc, not a west chord."""
+        try:
+            reply = self.d.call("sketch_seat_handle")
+        except SxError as exc:
+            return {"error": str(exc)}
+        self.d.wait_idle(frames=2)
+        self.refresh("sketch", "status", "contour_regions")
+        return reply if isinstance(reply, dict) else {}
+
     def _shift_click_uv(self, uv) -> None:
         self.show_sketch_point(uv)
         self.d.key("shift", action="down")

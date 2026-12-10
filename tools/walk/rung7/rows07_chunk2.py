@@ -142,6 +142,7 @@ class Rows07Chunk2:
                    (232.0, 10.0), (232.0, -10.0)):
             self.trim_at(uv)
         self._set_snap(was)
+        self.seat_handle_on_ellipse()
         types = self.constraint_types()
         lefts = []
         for ln in self.profile_lines():
@@ -151,10 +152,19 @@ class Rows07Chunk2:
                 lefts.append(left)
         on_c = any(math.hypot(p[0] - hi_hit[0], p[1] - hi_hit[1]) <= 0.8 for p in lefts) and any(
             math.hypot(p[0] - lo_hit[0], p[1] - lo_hit[1]) <= 0.8 for p in lefts)
+        xs = sorted(p[0] for p in lefts)
+        split_x = len(xs) >= 2 and abs(xs[0] - xs[-1]) >= 0.5
+        handle_xmin = 99.0
+        for row in list((self.refresh("contour_regions").get("contour_regions") or [])):
+            sz = row.get("size") or [0, 0]
+            mn = row.get("min") or [0, 0]
+            if float(sz[0]) > 80.0:
+                handle_xmin = min(handle_xmin, float(mn[0]))
         self.clause("coincident ring", "Coincident" in n1 or "coincident" in types, n1)
         self.clause("trimmed at c", on_c, str(lefts))
         self.clause("x 226.9", abs(circ[0] - 226.876) <= 0.4, str(circ))
-        self.clause("trimmed", on_c, "strip")
+        self.clause("ellipse west", on_c and split_x and handle_xmin <= 23.4,
+                    f"lefts={lefts} xmin={handle_xmin:.3f}")
 
     @row("L3", chunk=2, on="rung07", expect={"blocker": "A18", "sketch": True})
     def row_L3(self) -> None:

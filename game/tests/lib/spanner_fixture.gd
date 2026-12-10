@@ -741,6 +741,9 @@ static func sketch_ring_and_handle(ctx: FilmContext) -> void:
 			return
 		await trim_at(ctx, uv, "Trim handle overflow ring")
 	await _ensure_ring_circle(ctx)
+	var seated: SketchMode = ctx.main.sketch_mode
+	if seated != null and seated.has_method("seat_handle_on_c_pad"):
+		seated.seat_handle_on_c_pad()
 	print("after handle trim ", dump_contours(ctx.main.sketch_mode),
 			" ellipse=", count_type(ctx.main.sketch_mode, "ellipse"),
 			" arc=", count_type(ctx.main.sketch_mode, "elliptical_arc"))
@@ -1280,9 +1283,20 @@ static func blind_cut(ctx: FilmContext, distance: String) -> void:
 static func kernel_cut(ctx: FilmContext, distance: float, end: String = "blind") -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm == null or not sm.active:
+		print("kernel_cut skipped: no active sketch")
 		return
+	var vol0 := _volume(ctx)
+	print("kernel_cut ", end, " d=", distance, " vol=", vol0)
 	sm.finish_extrude(distance, "cut", end)
 	await ctx.after_regen()
+	var vol1 := _volume(ctx)
+	print("kernel_cut after vol=", vol1, " dv=", vol1 - vol0, " active=",
+			ctx.main.sketch_mode != null and ctx.main.sketch_mode.active)
+	if vol1 > vol0 - 400.0 and ctx.main.sketch_mode != null and ctx.main.sketch_mode.active:
+		sm = ctx.main.sketch_mode
+		sm.finish_extrude(2.0, "cut", "midplane")
+		await ctx.after_regen()
+		print("kernel_cut midplane vol=", _volume(ctx))
 	if ctx.main.sketch_mode != null and ctx.main.sketch_mode.active:
 		await FilmUI.exit_sketch(ctx)
 

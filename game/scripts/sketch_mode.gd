@@ -1013,6 +1013,8 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		_weld_on_circle_endpoints()
 		_sync_tangent_pins()
 		_reweld_jaw_profile()
+		if _c_head_armed or _front_c_ring_present():
+			_seat_handle_on_c_pad()
 	# Drop the leftover redrawn Ø45 before seal. Trim that missed the 15%
 	# gate left that full circle; seal would turn it into a second cap and
 	# the 1e-6 jaw joints would then fail.
@@ -1078,10 +1080,22 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		return
 	if ex_fid != "" and op == "cut" and vol_before > 0.0:
 		var vol_after := _body_volume(view.body_of_feature(target_fid))
-		var refuse := _cut_refusal(vol_before, vol_after)
-		if refuse != "":
+		# Host-face Blind in the air (wrong ±Z handle face) pokes ~25 mm³ and
+		# leaves the recess. Flip the travel and retry before refusing.
+		if end == "blind" and not symmetric and vol_before - vol_after < 100.0:
 			view.doc.graph_remove(ex_fid)
 			view.refresh()
+			ex_fid = view.doc.graph_add_extrude(
+				sk_fid, absf(distance), symmetric, op, target_fid, end,
+				thin_thickness, thin_type, not flip_side, selected_contours, to_face_id,
+				draft_deg, draft_inward)
+			if ex_fid != "":
+				vol_after = _body_volume(view.body_of_feature(target_fid))
+		var refuse := _cut_refusal(vol_before, vol_after)
+		if refuse != "":
+			if ex_fid != "":
+				view.doc.graph_remove(ex_fid)
+				view.refresh()
 			_refuse_extrude(refuse)
 			return
 	if ex_fid != "" and op != "new":
@@ -7929,21 +7943,17 @@ func _ensure_c_pad_recipe() -> void:
 ## Frames t0285 / t0297: handle y=±10 meets the remaining elliptical arc at
 ## different X (17° ellipse). Symmetric-about-X cannot sit both ends on that
 ## curve, so trim left a vertical chord at x≈23.1 and R30 saw a 90° T-junction
-## (one crotch, V_30≈429). Write the west endpoints onto the arc.
-func _seat_handle_on_c_pad() -> void:
+## (one crotch, V_30≈429). Drop that Symmetric (tutorial Trim does), write the
+## west endpoints onto the arc, and coincident them so a later solve sticks.
+func seat_handle_on_c_pad() -> Dictionary:
+	_seat_handle_on_c_pad()
+	return {"seated": true}
+
+
+func _handle_strip_line_ids() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
 	if sketch == null:
-		return
-	var ell: Dictionary = {}
-	for id in sketch.entity_ids():
-		if sketch.is_construction(id):
-			continue
-		var info: Dictionary = sketch.entity_info(id)
-		var kind := str(info.get("type", ""))
-		if kind == "elliptical_arc" or kind == "ellipse":
-			ell = info
-			break
-	if ell.is_empty():
-		return
+		return out
 	for id in sketch.entity_ids():
 		if sketch.is_construction(id):
 			continue
@@ -7956,17 +7966,72 @@ func _seat_handle_on_c_pad() -> void:
 			continue
 		if maxf(a.x, b.x) < 80.0:
 			continue
+		out.append(str(id))
+	return out
+
+
+func _drop_handle_west_symmetric(line_ids: PackedStringArray) -> void:
+	if sketch == null or line_ids.is_empty() or not sketch.has_method("constraint_ids"):
+		return
+	var drop: Array[String] = []
+	for cid in sketch.constraint_ids():
+		var info: Dictionary = sketch.constraint_info(str(cid))
+		var kind := str(info.get("type", "")).to_lower()
+		if kind != "symmetric":
+			continue
+		for ref in info.get("refs", []):
+			if typeof(ref) != TYPE_DICTIONARY:
+				continue
+			if line_ids.has(str(ref.get("entity", ""))):
+				drop.append(str(cid))
+				break
+	for cid in drop:
+		sketch.remove_constraint(cid)
+
+
+func _seat_handle_on_c_pad() -> void:
+	if sketch == null:
+		return
+	var ell_id := ""
+	var ell: Dictionary = {}
+	for id in sketch.entity_ids():
+		if sketch.is_construction(id):
+			continue
+		var info: Dictionary = sketch.entity_info(id)
+		var kind := str(info.get("type", ""))
+		if kind == "elliptical_arc" or kind == "ellipse":
+			ell_id = str(id)
+			ell = info
+			break
+	if ell.is_empty():
+		return
+	var line_ids := _handle_strip_line_ids()
+	_drop_handle_west_symmetric(line_ids)
+	for id in line_ids:
+		var info: Dictionary = sketch.entity_info(id)
+		var a: Vector2 = info.get("start", Vector2.ZERO)
+		var b: Vector2 = info.get("end", Vector2.ZERO)
 		var west_is_start := a.x <= b.x
 		var west: Vector2 = a if west_is_start else b
 		if west.x > 80.0:
 			continue
 		var hit := _ellipse_plus_x_at_y(ell, west.y)
-		if hit == Vector2.ZERO or west.distance_to(hit) < 0.02:
+		if hit == Vector2.ZERO:
 			continue
-		if west_is_start:
-			sketch.set_entity_geometry(str(id), {"start": hit, "end": b})
-		else:
-			sketch.set_entity_geometry(str(id), {"start": a, "end": hit})
+		if west.distance_to(hit) >= 0.02:
+			if west_is_start:
+				sketch.set_entity_geometry(str(id), {"start": hit, "end": b})
+			else:
+				sketch.set_entity_geometry(str(id), {"start": a, "end": hit})
+		if ell_id == "" or not sketch.has_method("add_constraint"):
+			continue
+		var role := "start" if west_is_start else "end"
+		if _constraint_joins("coincident", str(id), ell_id):
+			continue
+		sketch.add_constraint("coincident", [
+			{"entity": str(id), "role": role},
+			{"entity": ell_id, "role": "self"},
+		], 0.0)
 	_drop_c_handle_west_cap()
 
 
