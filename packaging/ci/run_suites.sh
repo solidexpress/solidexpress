@@ -293,10 +293,21 @@ godot_argv_for_render() {
 clone_game_project() {
   local dest="$1"
   mkdir -p "$(dirname "${dest}")"
-  if cp -a --reflink=auto "${GAME_DIR}" "${dest}" 2>/dev/null; then
+  # reflink/overlayfs can share .godot pages with the source. hexkey then
+  # film_spanner leaked C-pad pick state through that cache (n=2 in-suite).
+  if cp -a --reflink=never "${GAME_DIR}" "${dest}" 2>/dev/null; then
     return 0
   fi
   cp -a "${GAME_DIR}" "${dest}"
+}
+
+# Kill a leftover Xvfb on this display. Reusing :40/:61 from a prior confirm
+# left a 1280x800 walk server under a 1600x900 film (C-pad n=2 / A9 r=12.96).
+kill_suite_xvfb() {
+  local display="$1"
+  local n="${display#:}"
+  pkill -9 -f "Xvfb ${display} " >/dev/null 2>&1 || true
+  rm -f "/tmp/.X11-unix/X${n}" "/tmp/.X${n}-lock"
 }
 
 # Films tap_x11. Sharing the VM DISPLAY cascades windows so a later suite's
@@ -304,9 +315,7 @@ clone_game_project() {
 start_suite_xvfb() {
   local display="$1"
   local n="${display#:}"
-  if [[ -S "/tmp/.X11-unix/X${n}" ]]; then
-    return 0
-  fi
+  kill_suite_xvfb "${display}"
   Xvfb "${display}" -screen 0 1600x900x24 -ac +extension GLX +render -noreset >/dev/null 2>&1 &
   local pid=$!
   local i
@@ -371,6 +380,7 @@ if [[ ${#selected_scripts[@]} -gt 0 ]]; then
       if [[ -n "${xvfb_pid}" ]]; then
         kill "${xvfb_pid}" 2>/dev/null || true
       fi
+      kill_suite_xvfb "${display}"
       rm -rf "${jobproj}"
     ) &
     pids+=($!)

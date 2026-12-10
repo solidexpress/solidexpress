@@ -83,9 +83,14 @@ wait
 start_xvfb() {
   local display="$1"
   local n="${display#:}"
-  if [[ -S "/tmp/.X11-unix/X${n}" ]]; then
-    return 0
+  # A leftover walk display from a prior confirm (or a reused 1600x900 film
+  # server) made walk 7 A9 land r=12.96 instead of 15.
+  if [[ -f "${OUT}/xvfb-${n}.pid" ]]; then
+    kill "$(cat "${OUT}/xvfb-${n}.pid")" 2>/dev/null || true
+    rm -f "${OUT}/xvfb-${n}.pid"
   fi
+  pkill -9 -f "Xvfb ${display} " >/dev/null 2>&1 || true
+  rm -f "/tmp/.X11-unix/X${n}" "/tmp/.X${n}-lock"
   Xvfb "${display}" -screen 0 1280x800x24 -ac +extension GLX +render -noreset >/dev/null 2>&1 &
   echo $! >"${OUT}/xvfb-${n}.pid"
   local i

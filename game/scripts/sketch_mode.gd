@@ -1961,6 +1961,36 @@ func reset_tool_numerics() -> void:
 	_length_override = -1.0
 
 
+## File → New and per-suite harness boot. C-pad hold / trim scratch / selection
+## used to survive into the next document in-process (hexkey then spanner n=2).
+func reset_document_session() -> void:
+	if active:
+		cancel()
+	_c_head_armed = false
+	_c_pad_golden.clear()
+	_jaw_floor_id = ""
+	_jaw_arc_id = ""
+	_jaw_wall_ids.clear()
+	_angle_datum_lines.clear()
+	selected.clear()
+	selected_roles.clear()
+	selected_constraint = ""
+	_tool_points.clear()
+	_drag.clear()
+	_trim_drag_ids.clear()
+	_trim_dragging = false
+	_smart_dim_first = null
+	_mirror_axis_id = ""
+	_trim_hover_id = ""
+	_trim_jaw_done_in_drag = false
+	reset_tool_numerics()
+	last_dofs = -1
+	last_solve_status = ""
+	sketch = null
+	editing_fid = ""
+	_edit_baseline = ""
+
+
 func clear_length_override() -> void:
 	if _length_override < 0.0:
 		return

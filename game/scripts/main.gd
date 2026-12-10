@@ -3701,11 +3701,19 @@ func _do_new_assembly() -> void:
 	_reset_to_empty_document("assembly")
 
 
+## Headless suites / FilmHarness: drop C-pad hold, selection, and solver
+## scratch so a later film in the same process cannot inherit hexkey state.
+func reset_for_suite() -> void:
+	_reset_to_empty_document("part")
+
+
 func _reset_to_empty_document(kind: String) -> void:
 	if sketch_mode != null and sketch_mode.active:
 		sketch_mode.exit_sketch()
 	if sketch_mode != null and sketch_mode.active:
 		sketch_mode.cancel()
+	selected_sketch_pads.clear()
+	selected_path_fid = ""
 	if interaction != null:
 		if interaction.has_method("_disarm_place"):
 			interaction._disarm_place(false)
@@ -3909,7 +3917,9 @@ func _open_document(path: String) -> void:
 ## File → New and a successful Open drop the previous document's tool numbers
 ## and put Extrude distance back to the default.
 func _reset_document_tool_state() -> void:
-	if sketch_mode != null and sketch_mode.has_method("reset_tool_numerics"):
+	if sketch_mode != null and sketch_mode.has_method("reset_document_session"):
+		sketch_mode.reset_document_session()
+	elif sketch_mode != null and sketch_mode.has_method("reset_tool_numerics"):
 		sketch_mode.reset_tool_numerics()
 	if extrude_distance != null:
 		extrude_distance.value = 20

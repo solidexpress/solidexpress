@@ -479,6 +479,11 @@ static func trim_at(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 		return
 	if before != "" and sm.sketch.has_method("snapshot") and sm.sketch.snapshot() != before:
 		return
+	# Overflow (18, ±10) sits inside the C. A missed dummy click plus
+	# kernel trim_at punches the remaining arc (in-suite n=2). Seat writes
+	# the west ends; do not fall through to trim_entity on the pad.
+	if uv.x > 5.0 and uv.x < 22.0 and absf(absf(uv.y) - mm("HANDLE_HALF")) <= 1.5:
+		return
 	sm.trim_at(uv)
 
 

@@ -15,6 +15,11 @@ static func boot(tree: SceneTree, size := Vector2i(0, 0)) -> FilmContext:
 	tree.root.add_child(main)
 	await tree.process_frame
 	await tree.process_frame
+	# New process is not enough: in-process multi-film and a dirty .godot
+	# clone still carried C-pad / selection / solver scratch into spanner.
+	if main.has_method("reset_for_suite"):
+		main.reset_for_suite()
+		await tree.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
