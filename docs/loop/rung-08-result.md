@@ -4,7 +4,7 @@
 
 | Bar | Count |
 |---|---|
-| Head sha | confirm `700cfb69` |
+| Head sha | `e4960b60` / confirm `700cfb69` |
 | Walk 1 | **77/77** |
 | Walk 2 | **44/44** |
 | Walk 3 | **46/46** |
