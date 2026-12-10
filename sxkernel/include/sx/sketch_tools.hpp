@@ -18,10 +18,11 @@ std::string fillet_corner(Sketch& s, const std::string& line_a_id,
 // Lines: a parallel copy (positive = left of direction) with driving Distance
 // on both ends. Circles: Concentric plus a driving Distance Δr (copy.r −
 // source.r); Diameter on the copy is non-driving. Arcs: same with non-driving
-// Radius. Copies of a connected source chain get Coincident at shared corners
-// so a later solve cannot slide the parallels apart. Distance ≈ 0, or a
-// circle/arc with r + d ≤ 0, is refused (empty result, sketch unchanged
-// for that entity).
+// Radius. Elliptical arcs: a sampled spline along the left normal of the
+// CCW tangent (offset of an ellipse is not an ellipse). Copies of a connected
+// source chain get Coincident at shared corners so a later solve cannot slide
+// the parallels apart. Distance ≈ 0, or a circle/arc with r + d ≤ 0, is
+// refused (empty result, sketch unchanged for that entity).
 // Returns new entity ids in input order (omitting skips / refusals).
 std::vector<std::string> offset_entities(Sketch& s,
                                          const std::vector<std::string>& entity_ids,
@@ -39,10 +40,14 @@ std::vector<std::string> offset_entities(Sketch& s,
 // the remaining (untrimmed) portion via Sketch::add_arc.
 // ELLIPSE: with >= 2 intersections, replaces the ellipse with an ELLIPTICAL
 // ARC spanning the remaining portion via Sketch::add_elliptical_arc.
+// Point-on-curve (Self), centre, and minor-axis constraints are remapped
+// onto the new arc so a later solve cannot drop a coincident that already
+// sat on the live ellipse (walk 7 A6 jaws / A18 west seat).
 //
 // Constraints that reference a removed/replaced entity are dropped (same as
-// Sketch::remove_entity). End-segment line trim keeps the entity id, so its
-// constraints remain (endpoints may move).
+// Sketch::remove_entity), except the remapped curve roles above. End-segment
+// line trim keeps the entity id, so its constraints remain (endpoints may
+// move).
 // Returns false if the entity is missing/unsupported or has no trimmable
 // intersection near the pick.
 bool trim_entity(Sketch& s, const std::string& entity_id, double px, double py);

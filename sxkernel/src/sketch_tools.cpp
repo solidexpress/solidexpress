@@ -1,6 +1,7 @@
 #include "sx/sketch_tools.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <unordered_map>
@@ -672,11 +673,43 @@ bool collect_ellipse_intersections(const Sketch& s, const SketchEntity& ell,
     return angs.size() >= 2;
 }
 
+// Point-on-curve (Self), centre, and minor-axis roles still mean the same
+// thing on the remaining elliptical arc. Major Start/End on a full ellipse
+// are axis vertices; on an arc they are the trim ends — leave those on the
+// old id so remove_entity drops them instead of pinning the mouth.
+bool curve_role_survives_ellipse_trim(PointRole role) {
+    return role == PointRole::Self || role == PointRole::Center
+        || role == PointRole::MinorStart || role == PointRole::MinorEnd;
+}
+
+void remap_surviving_curve_refs(Sketch& s, EntityId from, EntityId to) {
+    std::vector<EntityId> ids;
+    for (const auto& c : s.constraints()) {
+        for (const auto& r : c.refs) {
+            if (r.entity == from && curve_role_survives_ellipse_trim(r.role)) {
+                ids.push_back(c.id);
+                break;
+            }
+        }
+    }
+    for (const auto& cid : ids) {
+        SketchConstraint* c = s.constraint_mut(cid);
+        if (!c) continue;
+        for (auto& r : c->refs) {
+            if (r.entity == from && curve_role_survives_ellipse_trim(r.role))
+                r.entity = to;
+        }
+    }
+}
+
 bool trim_ellipse(Sketch& s, EntityId id, double px, double py) {
     const SketchEntity* e = s.entity(id);
     if (!e || e->type != SketchEntityType::Ellipse) return false;
     auto ax = axes_of(s, *e);
     if (!ax) return false;
+    const bool construction = e->construction;
+    const bool external = e->external;
+    const std::string projected_from = e->projected_from;
 
     std::vector<double> angs;
     if (!collect_ellipse_intersections(s, *e, id, angs)) return false;
@@ -703,8 +736,13 @@ bool trim_ellipse(Sketch& s, EntityId id, double px, double py) {
     double rem_end = angs[i_start];
     if (rem_end <= rem_start + k_eps) rem_end += k_two_pi;
 
+    EntityId nid = s.add_elliptical_arc(ax->cx, ax->cy, ax->rx, ax->ry, ax->ang,
+                                        rem_start, rem_end);
+    if (nid.is_null()) return false;
+    remap_surviving_curve_refs(s, id, nid);
+    s.set_construction(nid, construction);
+    s.set_external(nid, external, projected_from);
     s.remove_entity(id);
-    s.add_elliptical_arc(ax->cx, ax->cy, ax->rx, ax->ry, ax->ang, rem_start, rem_end);
     return true;
 }
 
@@ -876,10 +914,45 @@ bool offset_arc(Sketch& s, const SketchEntity& e, EntityId id, double distance,
     return true;
 }
 
+// Parallel curve of an elliptical arc is not an ellipse. Sample the offset
+// along the left normal of the CCW tangent (same sign as offset_line) and
+// keep it as a spline so Offset of a Convert'd C-head still closes.
+bool offset_elliptical_arc(Sketch& s, const SketchEntity& e, EntityId /*id*/,
+                           double distance, std::vector<std::string>& out) {
+    auto ax = axes_of(s, e);
+    if (!ax || e.params.size() < 7) return false;
+    double sa = s.param(e.params[5]);
+    double ea = s.param(e.params[6]);
+    double span = ea - sa;
+    while (span < 0.0) span += k_two_pi;
+    if (span < k_eps) span = k_two_pi;
+    const double min_r = std::min(ax->rx, ax->ry);
+    if (distance < 0.0 && min_r + distance <= k_eps) return false;
+    const int n = std::max(12, static_cast<int>(std::ceil(span / (k_two_pi / 32.0))));
+    std::vector<std::array<double, 2>> fits;
+    fits.reserve(static_cast<size_t>(n + 1));
+    for (int i = 0; i <= n; ++i) {
+        const double t = sa + span * static_cast<double>(i) / static_cast<double>(n);
+        Vec2 p = ellipse_xy(*ax, t);
+        Vec2 tan = ellipse_tangent(*ax, t);
+        const double len = hypot2(tan);
+        if (len < 1e-15) continue;
+        Vec2 nrm = {-tan.y / len, tan.x / len};
+        Vec2 q = add(p, mul(nrm, distance));
+        fits.push_back({q.x, q.y});
+    }
+    if (fits.size() < 2) return false;
+    EntityId nid = s.add_spline(fits);
+    if (nid.is_null()) return false;
+    out.push_back(nid.str());
+    return true;
+}
+
 const std::unordered_map<SketchEntityType, Offsetter> kOffsetters = {
     {SketchEntityType::Line, offset_line},
     {SketchEntityType::Circle, offset_circle},
     {SketchEntityType::Arc, offset_arc},
+    {SketchEntityType::EllipticalArc, offset_elliptical_arc},
 };
 
 bool near_uv(Vec2 a, Vec2 b) { return hypot2(sub(a, b)) <= 0.05; }
@@ -893,7 +966,9 @@ struct ChainEnd {
 std::vector<ChainEnd> chain_ends(const Sketch& s, EntityId id) {
     const SketchEntity* e = s.entity(id);
     if (!e) return {};
-    if (e->type != SketchEntityType::Line && e->type != SketchEntityType::Arc) return {};
+    if (e->type != SketchEntityType::Line && e->type != SketchEntityType::Arc
+        && e->type != SketchEntityType::EllipticalArc && e->type != SketchEntityType::Spline)
+        return {};
     auto a = s.point_pos({id, PointRole::Start});
     auto b = s.point_pos({id, PointRole::End});
     if (!a || !b) return {};

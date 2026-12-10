@@ -87,6 +87,38 @@ struct Xlate {
         for (double* p : owned) delete p;
     }
 
+    // Axis-end points so Horizontal / Distance on major/minor still
+    // define an ellipse after it is trimmed to an elliptical arc.
+    void attach_ellipse_verts(const EntityId& id, GCS::Ellipse& el) {
+        const double cx = *el.center.x;
+        const double cy = *el.center.y;
+        const double dx = *el.focus1.x - cx;
+        const double dy = *el.focus1.y - cy;
+        const double c = std::hypot(dx, dy);
+        const double b = std::abs(*el.radmin);
+        const double a = std::sqrt(c * c + b * b);
+        const double ca = (c < 1e-12) ? 1.0 : dx / c;
+        const double sa = (c < 1e-12) ? 0.0 : dy / c;
+        auto mkpt = [&](double x, double y) {
+            GCS::Point pt;
+            pt.x = new double(x);
+            pt.y = new double(y);
+            owned.push_back(pt.x);
+            owned.push_back(pt.y);
+            extra_unknowns.push_back(pt.x);
+            extra_unknowns.push_back(pt.y);
+            return pt;
+        };
+        EllipseVerts v;
+        v.major_p = mkpt(cx + a * ca, cy + a * sa);
+        v.major_m = mkpt(cx - a * ca, cy - a * sa);
+        v.minor_p = mkpt(cx - b * sa, cy + b * ca);
+        v.minor_m = mkpt(cx + b * sa, cy - b * ca);
+        sys.addConstraintInternalAlignmentEllipseMajorDiameter(el, v.major_p, v.major_m);
+        sys.addConstraintInternalAlignmentEllipseMinorDiameter(el, v.minor_p, v.minor_m);
+        ellipse_verts[id] = v;
+    }
+
     double* param(size_t index) {
         auto it = by_index.find(index);
         if (it != by_index.end()) return it->second;
@@ -193,35 +225,7 @@ struct Xlate {
                     el.focus1.y = param(e.params[3]);
                     el.radmin = param(e.params[4]);
                     ellipses[e.id] = el;
-                    const double cx = *el.center.x;
-                    const double cy = *el.center.y;
-                    const double dx = *el.focus1.x - cx;
-                    const double dy = *el.focus1.y - cy;
-                    const double c = std::hypot(dx, dy);
-                    const double b = std::abs(*el.radmin);
-                    const double a = std::sqrt(c * c + b * b);
-                    const double ca = (c < 1e-12) ? 1.0 : dx / c;
-                    const double sa = (c < 1e-12) ? 0.0 : dy / c;
-                    auto mkpt = [&](double x, double y) {
-                        GCS::Point pt;
-                        pt.x = new double(x);
-                        pt.y = new double(y);
-                        owned.push_back(pt.x);
-                        owned.push_back(pt.y);
-                        extra_unknowns.push_back(pt.x);
-                        extra_unknowns.push_back(pt.y);
-                        return pt;
-                    };
-                    EllipseVerts v;
-                    v.major_p = mkpt(cx + a * ca, cy + a * sa);
-                    v.major_m = mkpt(cx - a * ca, cy - a * sa);
-                    v.minor_p = mkpt(cx - b * sa, cy + b * ca);
-                    v.minor_m = mkpt(cx + b * sa, cy - b * ca);
-                    sys.addConstraintInternalAlignmentEllipseMajorDiameter(
-                        ellipses[e.id], v.major_p, v.major_m);
-                    sys.addConstraintInternalAlignmentEllipseMinorDiameter(
-                        ellipses[e.id], v.minor_p, v.minor_m);
-                    ellipse_verts[e.id] = v;
+                    attach_ellipse_verts(e.id, ellipses[e.id]);
                     break;
                 }
                 case SketchEntityType::EllipticalArc: {
@@ -239,7 +243,8 @@ struct Xlate {
                     a.end.x = param(e.params[9]);
                     a.end.y = param(e.params[10]);
                     ellipse_arcs[e.id] = a;
-                    ellipses[e.id] = a;
+                    ellipses[e.id] = ellipse_arcs[e.id];
+                    attach_ellipse_verts(e.id, ellipse_arcs[e.id]);
                     sys.addConstraintArcOfEllipseRules(ellipse_arcs[e.id]);
                     break;
                 }
@@ -307,6 +312,16 @@ struct Xlate {
                     if (curve.role != PointRole::Self) return false;
                     GCS::Point p = point_of(pt, ok1);
                     if (!ok1) return false;
+                    // Live elliptical arc first: ArcOfEllipse is an Ellipse, so
+                    // PointOnEllipse uses the foci residual on the remaining
+                    // curve. Looking up the sliced ellipses[] copy is the same
+                    // math; this keeps the constraint on the arc object the
+                    // ArcOfEllipseRules already share pointers with.
+                    auto eait = ellipse_arcs.find(curve.entity);
+                    if (eait != ellipse_arcs.end()) {
+                        sys.addConstraintPointOnEllipse(p, eait->second, tag, drv);
+                        return true;
+                    }
                     auto eit = ellipses.find(curve.entity);
                     if (eit != ellipses.end()) {
                         sys.addConstraintPointOnEllipse(p, eit->second, tag, drv);
