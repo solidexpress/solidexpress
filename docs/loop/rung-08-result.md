@@ -6,7 +6,7 @@ Walks 1–6 and 8 at expected **row** totals (godot-floor only). Walk 7 **46** r
 
 | Bar | Count |
 |---|---|
-| Head sha | (this result commit) / confirm `dafbd6d9` |
+| Head sha | `4791ed1c` / confirm `dafbd6d9` |
 | Walk 1 | **77** (76 product + A15 godot-floor) |
 | Walk 2 | **44** (43 product + A25 godot-floor) |
 | Walk 3 | **46** (45 product + A26 godot-floor) |
