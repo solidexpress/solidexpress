@@ -2005,6 +2005,33 @@ func _set_hole_position(hole_fid: String, position: Vector3) -> bool:
 	return false
 
 
+func pending_kind() -> int:
+	return int(_pending)
+
+
+func is_pending() -> bool:
+	return _pending != Pending.NONE
+
+
+## File → New / Open: drop fillet / hole / pattern picks so the next document
+## does not inherit an armed Modify tool or a leftover Radius spin.
+func reset_document_session() -> void:
+	cancel_pending_pick()
+	_pending = Pending.NONE
+	_pending_first = ""
+	_pending_body = ""
+	_pending_face = ""
+	_pending_fid = ""
+	_dressup_from_face = false
+	_hole_move_fid = ""
+	_selected_hole_fid = ""
+	_clear_hole_wizard()
+	if _radius_spin != null:
+		_radius_spin.set_meta("_sx_arrow_press", false)
+	_sync_dressup_row()
+	dressup_armed_changed.emit(false, true)
+
+
 ## Cancel Hole Wizard (or any armed pending pick). Returns true if something was armed.
 func cancel_pending_pick() -> bool:
 	# An open hole editor is not its own Esc layer — one Esc clears the
@@ -2029,6 +2056,8 @@ func cancel_pending_pick() -> bool:
 		if view.selected_body != "" and (view.selected_edges.size() > 0 or view.selected_edge != ""):
 			view.select_entity(view.selected_body, "")
 		_dressup_from_face = false
+		if _radius_spin != null:
+			_radius_spin.set_meta("_sx_arrow_press", false)
 		_sync_dressup_row()
 		dressup_armed_changed.emit(false, was_fillet)
 	if was_wizard:

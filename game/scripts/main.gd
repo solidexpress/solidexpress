@@ -3708,17 +3708,20 @@ func reset_for_suite() -> void:
 
 
 func _reset_to_empty_document(kind: String) -> void:
-	if sketch_mode != null and sketch_mode.active:
-		sketch_mode.exit_sketch()
+	# Discard, do not commit: File → New / Open throws the document away.
 	if sketch_mode != null and sketch_mode.active:
 		sketch_mode.cancel()
 	selected_sketch_pads.clear()
 	selected_path_fid = ""
+	if sweep_boss != null:
+		sweep_boss.cancel()
 	if interaction != null:
-		if interaction.has_method("_disarm_place"):
+		if interaction.has_method("reset_document_session"):
+			interaction.reset_document_session()
+		elif interaction.has_method("_disarm_place"):
 			interaction._disarm_place(false)
-		if interaction.triball != null:
-			interaction.triball.cancel()
+			if interaction.triball != null:
+				interaction.triball.cancel()
 	if kind == "assembly":
 		view.new_assembly()
 	else:
@@ -3921,12 +3924,32 @@ func _reset_document_tool_state() -> void:
 		sketch_mode.reset_document_session()
 	elif sketch_mode != null and sketch_mode.has_method("reset_tool_numerics"):
 		sketch_mode.reset_tool_numerics()
+	if interaction != null and interaction.has_method("reset_document_session"):
+		interaction.reset_document_session()
+	if sweep_boss != null:
+		sweep_boss.cancel()
+	if SxUi.has_method("reset_input_state"):
+		SxUi.reset_input_state()
 	if extrude_distance != null:
 		extrude_distance.value = 20
 	if sketch_chrome != null:
 		sketch_chrome.reset_finish_defaults()
 		if sketch_chrome.has_method("sync_for_tool"):
 			sketch_chrome.sync_for_tool()
+
+
+## Diagnostic snapshot for mode-teardown / isolation tests.
+func session_scratch() -> Dictionary:
+	var out := {
+		"selected_pads": selected_sketch_pads.size(),
+		"path_fid": selected_path_fid,
+		"sweep_armed": sweep_boss != null and sweep_boss.armed(),
+	}
+	if sketch_mode != null and sketch_mode.has_method("session_scratch"):
+		out["sketch"] = sketch_mode.session_scratch()
+	if interaction != null and interaction.has_method("session_scratch"):
+		out["interaction"] = interaction.session_scratch()
+	return out
 
 
 func _on_insert_menu(id: int) -> void:

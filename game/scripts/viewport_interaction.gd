@@ -352,6 +352,45 @@ func is_placing() -> bool:
 	return _place_kind != ""
 
 
+## File → New / Open / suite boot. Place, drags, hole markers, and the
+## Modify pending pick belong to the current document, not this overlay.
+func reset_document_session() -> void:
+	_disarm_place(false)
+	if has_method("_disarm_finish_click_shield"):
+		_disarm_finish_click_shield()
+	if triball != null:
+		triball.cancel()
+	_drag_mode = DragMode.NONE
+	_pressed = false
+	_press_travel = 0.0
+	_pending_body_move = false
+	_pending_instance_move = false
+	_sketch_box_pending = false
+	_sketch_box_active = false
+	_box_drag = false
+	_additive_click = false
+	if measure_overlay != null and measure_overlay.has_method("clear_pair"):
+		measure_overlay.clear_pair()
+	if has_method("clear_hole_markers"):
+		clear_hole_markers()
+	if ops_panel != null and ops_panel.has_method("reset_document_session"):
+		ops_panel.reset_document_session()
+	if _shell_chrome != null:
+		_shell_chrome.cancel()
+
+
+func session_scratch() -> Dictionary:
+	var pending := 0
+	if ops_panel != null and ops_panel.has_method("pending_kind"):
+		pending = int(ops_panel.pending_kind())
+	return {
+		"placing": is_placing(),
+		"drag_mode": int(_drag_mode),
+		"pending": pending,
+		"pressed": _pressed,
+	}
+
+
 func _wire_numeric_focus_release() -> void:
 	if _strip_radius != null:
 		SxUi.release_focus_on_commit(_strip_radius)

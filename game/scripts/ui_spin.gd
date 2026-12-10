@@ -18,6 +18,15 @@ static var _last_accepted_code: int = -1
 static var _last_accepted_msec: int = -100000
 
 
+## File → New / Open / suite boot. Echo-burst memo is process-wide and
+## used to leak a leftover KEY_0 into the next document's view keys.
+static func reset_input_state() -> void:
+	_accept_memo.clear()
+	_last_accepted_code = -1
+	_last_accepted_msec = -100000
+	key_trace_log.clear()
+
+
 static func _now_msec() -> int:
 	if _now_msec_override.is_valid():
 		return int(_now_msec_override.call())
@@ -386,12 +395,16 @@ static func _is_arrow_commit(spin: SpinBox, line: LineEdit) -> bool:
 	# Typing: caret in the line and the text is not the committed value.
 	if line != null and line.has_focus() and _line_mismatches_value(spin, line):
 		return false
+	# Parked pointer over the arrows after a previous click is not a commit.
+	# Treating it as one released focus mid-"30" and turned 0 into a view key.
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return false
 	var mouse_at := spin.get_global_mouse_position()
 	var r: Rect2 = spin.get_global_rect()
 	if not r.has_point(mouse_at):
 		return false
-	# Arrow gutter: right of the field. LMB-down is the real click; a parked
-	# pointer over the arrows after a synthetic press still counts.
+	# Arrow gutter: right of the field. Live LMB in the gutter covers the
+	# race where value_changed fires before gui_input sets `_sx_arrow_press`.
 	return mouse_at.x >= r.position.x + r.size.x * 0.68
 
 

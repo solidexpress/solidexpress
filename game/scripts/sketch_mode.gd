@@ -86,13 +86,16 @@ var _jaw_floor_id := ""
 var _jaw_arc_id := ""
 var _jaw_wall_ids: Array[String] = []
 ## Once a ring circle has been seen with the Front C, later solves and
-## Power Trim must not eat the pad. Stays armed if hex trim drops Ø33
-## (the in-suite leak); cleared on a new sketch session.
+## Power Trim must not eat the pad. Session-owned: cleared on cancel /
+## exit / File→New. Recaptured from live geometry on the next activate.
 var _c_head_armed := false
 ## Ellipse / elliptical_arc of the Front C at first arm. Live snapshots of
 ## jaws still track the handle junction; this pad is the fallback when
 ## trim or solve deletes the arc (that disarmed the hold and left n=2).
+## Entity ids reuse across sketches, so this is tagged with `_c_pad_fid`
+## and must not outlive the sketch that captured it.
 var _c_pad_golden := {}
+var _c_pad_fid := ""
 ## Draw next line as construction (centerline mode).
 var draw_construction := false
 ## Power-trim drag state: list of already-trimmed entity ids this stroke.
@@ -898,18 +901,12 @@ func _on_sketch_camera_moved() -> void:
 ## Discard the session without committing (Esc).
 func cancel() -> void:
 	if not active:
+		_clear_session_scratch()
 		return
 	_undo_parked.clear()
 	_undo_stack.clear()
 	_redo_stack.clear()
-	active = false
-	editing_fid = ""
-	_edit_baseline = ""
-	_tool_points.clear()
-	_length_override = -1.0
-	_snap_marker = null
-	_drag.clear()
-	intersection_points.clear()
+	_clear_session_scratch()
 	_clear_meshes()
 	_leave_camera()
 	cancelled.emit()
@@ -1271,13 +1268,7 @@ func _reload_editing_sketch() -> bool:
 ## Same cleanup a successful Exit uses. Always leaves `active` false.
 func _end_sketch_session() -> void:
 	_park_undo_history()
-	active = false
-	editing_fid = ""
-	_edit_baseline = ""
-	_tool_points.clear()
-	_snap_marker = null
-	_drag.clear()
-	intersection_points.clear()
+	_clear_session_scratch()
 	_clear_meshes()
 	_leave_camera()
 	if view != null:
@@ -1961,13 +1952,21 @@ func reset_tool_numerics() -> void:
 	_length_override = -1.0
 
 
-## File → New and per-suite harness boot. C-pad hold / trim scratch / selection
-## used to survive into the next document in-process (hexkey then spanner n=2).
-func reset_document_session() -> void:
-	if active:
-		cancel()
+## Drop session-owned scratch that used to live on this long-lived node
+## across cancel / exit / File→New. C-pad golden is recaptured from the
+## live sketch on the next `_activate_session`, never inherited by id.
+func _clear_session_scratch() -> void:
+	active = false
+	editing_fid = ""
+	_edit_baseline = ""
+	_tool_points.clear()
+	_length_override = -1.0
+	_snap_marker = null
+	_drag.clear()
+	intersection_points.clear()
 	_c_head_armed = false
 	_c_pad_golden.clear()
+	_c_pad_fid = ""
 	_jaw_floor_id = ""
 	_jaw_arc_id = ""
 	_jaw_wall_ids.clear()
@@ -1975,20 +1974,53 @@ func reset_document_session() -> void:
 	selected.clear()
 	selected_roles.clear()
 	selected_constraint = ""
-	_tool_points.clear()
-	_drag.clear()
 	_trim_drag_ids.clear()
 	_trim_dragging = false
 	_smart_dim_first = null
+	_smart_dim_pending.clear()
 	_mirror_axis_id = ""
 	_trim_hover_id = ""
 	_trim_jaw_done_in_drag = false
-	reset_tool_numerics()
+	_jaw_armed = false
+	_arming_jaw = false
+	_contour_included.clear()
+	_contour_cache.clear()
+	tool = Tool.NONE
 	last_dofs = -1
 	last_solve_status = ""
+	last_conflicting.clear()
+	last_redundant.clear()
 	sketch = null
-	editing_fid = ""
-	_edit_baseline = ""
+	reset_tool_numerics()
+
+
+## File → New / Open and per-suite harness boot.
+func reset_document_session() -> void:
+	if active:
+		cancel()
+	else:
+		_clear_session_scratch()
+	_undo_parked.clear()
+	_undo_stack.clear()
+	_redo_stack.clear()
+
+
+## Diagnostic snapshot for mode-teardown / isolation tests.
+func session_scratch() -> Dictionary:
+	return {
+		"active": active,
+		"c_head_armed": _c_head_armed,
+		"c_pad": _c_pad_golden.size(),
+		"c_pad_fid": _c_pad_fid,
+		"selected": selected.size(),
+		"tool_points": _tool_points.size(),
+		"trim_dragging": _trim_dragging,
+		"has_sketch": sketch != null,
+		"editing_fid": editing_fid,
+		"jaw_armed": _jaw_armed,
+		"tool": int(tool),
+		"last_dofs": last_dofs,
+	}
 
 
 func clear_length_override() -> void:
@@ -7746,13 +7778,16 @@ func _snapshot_line_geometry() -> Dictionary:
 func _c_head_ready() -> bool:
 	if sketch == null:
 		return false
+	if not _c_pad_belongs_here():
+		_c_pad_golden.clear()
+		_c_pad_fid = ""
 	_capture_c_pad_golden()
 	# Stay armed if the live pad was deleted. Disarming here made
 	# _snapshot_c_head return {} and handle trim left n=2 (ring+handle).
 	if _c_head_armed:
 		return true
 	if not _profile_has_type("elliptical_arc") and not _profile_has_type("ellipse"):
-		if not _c_pad_golden.is_empty() and _front_c_ring_present():
+		if _c_pad_belongs_here() and _front_c_ring_present():
 			_c_head_armed = true
 			return true
 		return false
@@ -7760,6 +7795,7 @@ func _c_head_ready() -> bool:
 		_c_head_armed = true
 		if _c_pad_golden.is_empty():
 			_c_pad_golden = _c_pad_only()
+			_c_pad_fid = editing_fid
 		return true
 	return false
 
@@ -7792,19 +7828,33 @@ func _capture_c_pad_golden() -> void:
 	var pad := _c_pad_only()
 	if not pad.is_empty():
 		_c_pad_golden = pad
+		_c_pad_fid = editing_fid
+
+
+func _c_pad_belongs_here() -> bool:
+	if _c_pad_golden.is_empty():
+		return false
+	if _c_pad_fid != "" and editing_fid != "" and _c_pad_fid != editing_fid:
+		return false
+	return true
 
 
 ## Pencil / undo / new-session: keep the hold on Sketch1, clear it otherwise.
 func _rearm_c_head_from_sketch() -> void:
+	if not _c_pad_belongs_here():
+		_c_pad_golden.clear()
+		_c_pad_fid = ""
 	_capture_c_pad_golden()
 	if _front_c_ring_present() or _profile_has_type("elliptical_arc") \
 			or _profile_has_type("ellipse"):
 		_c_head_armed = true
 		if _c_pad_golden.is_empty():
 			_c_pad_golden = _c_pad_only()
+			_c_pad_fid = editing_fid
 		return
 	_c_head_armed = false
 	_c_pad_golden.clear()
+	_c_pad_fid = ""
 
 
 func _c_pad_only() -> Dictionary:
@@ -7852,13 +7902,14 @@ func _c_head_row_is_west(row: Dictionary) -> bool:
 
 
 func _snapshot_c_head() -> Dictionary:
-	if not _c_head_ready() and _c_pad_golden.is_empty():
+	if not _c_head_ready() and not _c_pad_belongs_here():
 		return {}
 	# Live jaws so the handle–C junction can still seat. Golden pad always
 	# wins over a DogLeg'd live ellipse (params, not start/end).
 	var live := _c_head_entities()
-	for id in _c_pad_golden.keys():
-		live[id] = _c_pad_golden[id]
+	if _c_pad_belongs_here():
+		for id in _c_pad_golden.keys():
+			live[id] = _c_pad_golden[id]
 	return live
 
 
@@ -7872,7 +7923,8 @@ func _restore_c_head_geometry(held: Dictionary) -> void:
 		_weld_nearby_curve_joints(0.8)
 		_restore_untrimmed_line_drift(held, "", 0.0)
 		_recreate_missing_c_head(held)
-		if not _profile_has_type("elliptical_arc") and not _profile_has_type("ellipse"):
+		if not _profile_has_type("elliptical_arc") and not _profile_has_type("ellipse") \
+				and _c_pad_belongs_here():
 			_recreate_missing_c_head(_c_pad_golden)
 	_ensure_c_pad_recipe()
 
