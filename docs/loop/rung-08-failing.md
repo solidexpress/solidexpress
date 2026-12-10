@@ -1,6 +1,6 @@
 # Rung 8 failing — confirm-r9 (round 9)
 
-Test-and-fix on `cursor/rung-08-20261019` confirm `b8d12a1a`, head `36178d14`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+Test-and-fix on `cursor/rung-08-20261019` confirm `b8d12a1a`, head `d73e22f0`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-10T04:40:24Z at `build/confirm-r9`. Headless **262/0**. In-suite film **12/0**. Walks 1–6 and 8 at expected totals. wrench-t14 **18/22** stays DIAG (T=14).
 

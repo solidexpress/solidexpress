@@ -405,3 +405,7 @@
 - 21:30 heartbeat: still idle. Isolated film **12/0**. Result + failing filed. No job running. No second confirm. No PR.
 - 22:00 heartbeat: still idle. Isolated film **12/0**. Result + failing filed. No job running. No second confirm. No PR.
 - 22:30 heartbeat: still idle. Isolated film **12/0**. Result + failing filed. No job running. No second confirm. No PR.
+
+- Round 9 confirm-r9 **finished** 2026-12-10T04:40:24Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores) at `build/confirm-r9`. Confirm product `b8d12a1a`. Head `d73e22f0`. Godot **262/0**. Kernel **484/0**. Lint **266**. In-suite film_spanner **12/0**. Walks: r1 **77/77**, r2 **44/44**, r3 **46/46**, r4 **32/32**, r5 **36/36**, r6 **46/46**, r7 **40/46**, r8 **48/48**. No godot-floor flags. wrench-t14 **18/22 DIAG**. No confirm proc running. No PR.
+- Walk 7 failing rows (new vs r8): A26 neck **42836 PASS**; A30 fillet-3 no edges; A34 vol **42836** vs 38782; A35 recessBoth; L5 no extrude 7; N4; A37 leftover graph errors. Recess racetrack overlapped R30 top (open shell 74/6517). `36178d14` inset 56–204 not re-confirmed.
+- 05:02 checkpoint: confirm-r9 idle (filed result/failing). No job running. No second confirm. No PR.
