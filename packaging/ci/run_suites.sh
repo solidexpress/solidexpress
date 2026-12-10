@@ -322,7 +322,7 @@ if [[ ${#selected_scripts[@]} -gt 0 ]]; then
       jobroot="${work}/proj-${i}"
       jobproj="${jobroot}/game"
       mkdir -p "${jobhome}/.local/share" "${jobhome}/.config" "${jobhome}/.cache" \
-        "${jobhome}/.local/state" "${jobroot}" "${work}/tmp-${i}"
+        "${jobhome}/.local/state" "${jobhome}/.runtime" "${jobroot}" "${work}/tmp-${i}"
       clone_game_project "${jobproj}"
       ln -sfn "${ROOT_DIR}/tools" "${jobroot}/tools"
       # film_manifest_smoke _suite_owns looks at ../packaging/ci/suites.d
@@ -335,6 +335,7 @@ if [[ ${#selected_scripts[@]} -gt 0 ]]; then
         XDG_CONFIG_HOME="${jobhome}/.config" \
         XDG_CACHE_HOME="${jobhome}/.cache" \
         XDG_STATE_HOME="${jobhome}/.local/state" \
+        XDG_RUNTIME_DIR="${jobhome}/.runtime" \
         TMPDIR="${work}/tmp-${i}" \
         MESA_SHADER_CACHE_DIR="${jobhome}/.cache/mesa" \
         timeout --foreground "${secs}" "${GODOT_BIN}" "${GODOT_RUN[@]}" --script "${script}" >"${log}" 2>&1
