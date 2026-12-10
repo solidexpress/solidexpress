@@ -411,3 +411,4 @@
 - 05:02 checkpoint: confirm-r9 idle (filed result/failing). No job running. No second confirm. No PR.
 - Round 10: Convert BSpline fillets as Line/Arc; ShapeFix operands before Cut; walk recovery = film 40–215 racetrack. Kernel **488/0** (11421). Lint **266**. Starting `SX_JOBS=1 SX_WALK_JOBS=1` confirm_all at `build/confirm-r10`. No PR.
 - 06:55 confirm-r10 in flight product `700cfb69`. Kernel **488/0**, lint **266**, units 0. Godot **~21/262** fail **0** (`film_manifest_smoke`). Walks not started. No PR.
+- 07:20 confirm-r10 godot **125/262** fail **0**. In-suite film_spanner **12/0**, features sketch1…fillet10 (`extrude 7`), `check_rung07` **8/8** vol **38958**. Now `rung01_replan20_glyphs`. Walks not started. No PR.
