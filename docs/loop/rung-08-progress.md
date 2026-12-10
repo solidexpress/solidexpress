@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP 2026-12-10T19:40Z confirm-r13 godot ~104/262 fail **0**. In-suite `film_spanner` **12/0** n=3 C **1495.8** ring **275.2** FEATURES exact vol **38970.868**. Convert+Offset still chips; racetrack dv **−1925**. Kernel/lint unit rcs 0. Walks next. No PR.
 - WIP 2026-12-10T19:10Z dummy isolated film_spanner **12/0** vol **38965.478** in 0.5%. After handle trim n=3 C **1494.7** ring **275.2**. Convert+Offset still chips; racetrack Cut Blind 1 dv **−1925**. hexkey→spanner bisect **2/0** (n=3 C **1495.8**). Starting `SX_JOBS=1 SX_WALK_JOBS=1` confirm_all at `build/confirm-r13`. No PR.
 - WIP 2026-12-10T18:08Z confirm-r13: in-suite film_spanner 12/7 C-pad n=2 + walk7 A9 r=12.96. Harness: never reuse leftover Xvfb; clone game/ with `--reflink=never`; FilmHarness `reset_for_suite` clears C-pad/selection/solver. Next: OCCT then dummy isolated film_spanner, then hexkey→spanner bisect. No PR.
 - Round 3: film C-unopened, Shade/Frame IGNORE while placing, A15 godot-log gates — **closed**.
