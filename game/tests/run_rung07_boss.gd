@@ -39,18 +39,17 @@ func _case(ctx: FilmContext) -> void:
 	check(sm.sketch.contour_count() == 3, "three closed regions (got %d) %s" % [
 			sm.sketch.contour_count(), dumped])
 	var c_idx := SpannerFixture.contour_by_area(sm, SpannerFixture.mm("A_C"), 20.0)
-	var disc_idx := SpannerFixture.contour_by_area(sm,
-			PI * pow(SpannerFixture.mm("RING_D") * 0.5, 2.0), 40.0)
+	var ring_idx := SpannerFixture.contour_by_area(sm, SpannerFixture.mm("A_RING"), 20.0)
 	var handle_idx := SpannerFixture.contour_by_area(sm, SpannerFixture.mm("A_H"), 20.0)
 	check(c_idx >= 0, "C contour ~1496 (got %d) %s" % [c_idx, dumped])
-	check(disc_idx >= 0 and disc_idx != c_idx, "Ø33 disc (got %d) %s" % [disc_idx, dumped])
-	check(handle_idx >= 0 and handle_idx != c_idx and handle_idx != disc_idx,
+	check(ring_idx >= 0 and ring_idx != c_idx, "12-point ring ~275 (got %d) %s" % [ring_idx, dumped])
+	check(handle_idx >= 0 and handle_idx != c_idx and handle_idx != ring_idx,
 			"handle contour ~3999 (got %d) %s" % [handle_idx, dumped])
-	if c_idx < 0 or disc_idx < 0 or handle_idx < 0:
+	if c_idx < 0 or ring_idx < 0 or handle_idx < 0:
 		return
 	print("  heads contours: %s" % dumped)
 	sm.finish_extrude(SpannerFixture.mm("HEAD_T"), "new", "midplane", 0.0, "one_side", false,
-			[c_idx, disc_idx])
+			[c_idx, ring_idx])
 	for _i in 12:
 		await process_frame
 	check(not sm.active, "heads extrude closed the sketch")
@@ -79,20 +78,6 @@ func _case(ctx: FilmContext) -> void:
 	check(not sm.active, "handle extrude closed the sketch")
 	check(ctx.view.doc.body_ids().size() == 1, "one body after merge (got %d)" % ctx.view.doc.body_ids().size())
 	print("  fused last=%s" % _last_status())
-	ctx.main.camera.apply_standard_view_id("front")
-	await process_frame
-	OriginPlanes.begin(ctx.main, "Front")
-	await process_frame
-	sm = ctx.main.sketch_mode
-	check(sm.active, "Front sketch for 12-point cut")
-	SpannerFixture.add_twelve_point(sm, Vector2(SpannerFixture.mm("CENTER"), 0.0),
-			SpannerFixture.mm("HEX_AF"))
-	await process_frame
-	sm.finish_extrude(SpannerFixture.mm("HEAD_T"), "cut", "midplane")
-	for _i in 12:
-		await process_frame
-	check(not sm.active, "12-point cut closed the sketch")
-	check(ctx.view.doc.body_ids().size() == 1, "one body after 12-point cut")
 	var boss_path := ProjectSettings.globalize_path("user://rung07_boss.3mf")
 	check(ctx.view.doc.export_3mf(boss_path), "export boss.3mf")
 	var boss := SxChecker.run("rung07", ["boss", boss_path])
@@ -179,6 +164,9 @@ func _sketch_ring(ctx: FilmContext) -> void:
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await SpannerFixture.click(ctx, ctr, "Ø33 centre")
 	await SpannerFixture.click(ctx, ctr + Vector2(rad, 0.0), "Ø33 rim")
+	await process_frame
+	# t0181–t0235: two AF-25 hexes in Sketch1; kernel nest-punches A_RING 275.
+	await SpannerFixture.seal_box_end_hexes(ctx)
 	await process_frame
 
 
