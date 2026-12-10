@@ -2294,6 +2294,13 @@ func cancel_stack() -> bool:
 		if vp != null and _should_release_cancel_focus(vp.gui_get_focus_owner()):
 			vp.gui_get_focus_owner().release_focus()
 		return true
+	if main_pp != null:
+		var sb = main_pp.get("sweep_boss")
+		if sb != null and sb.has_method("cancel") and bool(sb.cancel()):
+			return true
+	if _place_kind != "":
+		_disarm_place(true)
+		return true
 	if _cancel_modifying_drag():
 		return true
 	if vp != null:
