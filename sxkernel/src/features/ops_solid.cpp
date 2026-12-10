@@ -260,6 +260,18 @@ struct ExtrudeFuse {
         return {};
     }
 
+    // Sew / ShapeFix an operand before Cut. Keep the original when heal
+    // drops volume (C/ring) or fails to make a solid.
+    static TopoDS_Shape closed_operand(const TopoDS_Shape& s) {
+        if (!volume_solid(s)) return s;
+        const double v0 = std::abs(shape::volume(s));
+        std::string report;
+        TopoDS_Shape work = interop::heal_shape(s, &report);
+        if (!volume_solid(work)) return s;
+        if (std::abs(std::abs(shape::volume(work)) - v0) > 1.0) return s;
+        return work;
+    }
+
     static TopoDS_Shape consider(const TopoDS_Shape& body, const TopoDS_Shape& tool,
                                  const TopoDS_Shape& candidate) {
         if (!keeps_fuse(body, tool, candidate)) return {};
@@ -693,7 +705,20 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                     TopoDS_Shape merged;
                     std::string bool_warn;
                     if (op == "cut") {
-                        const double v0 = std::abs(shape::volume(tb->shape));
+                        const TopoDS_Shape target_s = ExtrudeFuse::closed_operand(tb->shape);
+                        TopoDS_Shape tool_s = ExtrudeFuse::closed_operand(result);
+                        if (!ExtrudeFuse::volume_solid(tool_s) ||
+                            !ExtrudeFuse::shells_closed(tool_s)) {
+                            std::string report;
+                            TopoDS_Shape healed = interop::heal_shape(result, &report);
+                            if (ExtrudeFuse::volume_solid(healed) &&
+                                ExtrudeFuse::shells_closed(healed))
+                                tool_s = healed;
+                        }
+                        if (!ExtrudeFuse::volume_solid(tool_s) ||
+                            !ExtrudeFuse::shells_closed(tool_s))
+                            return fail("cut tool is not a closed solid");
+                        const double v0 = std::abs(shape::volume(target_s));
                         const auto cut_ok = [&](const TopoDS_Shape& s) {
                             return ExtrudeFuse::volume_solid(s)
                                    && ExtrudeFuse::shells_closed(s)
@@ -707,10 +732,10 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                         const double cut_fuzzies[] = {1.0e-4, 1.0e-7, 1.0e-3, 0.05, 0.1, 0.0};
                         const double preferred = 1.0e-4;
                         const double silent =
-                                std::max(HonestBoolean::silent_limit(tb->shape, result),
+                                std::max(HonestBoolean::silent_limit(target_s, tool_s),
                                          preferred);
                         for (double fuzzy : cut_fuzzies) {
-                            TopoDS_Shape m = ExtrudeFuse::run_cut(tb->shape, result, fuzzy);
+                            TopoDS_Shape m = ExtrudeFuse::run_cut(target_s, tool_s, fuzzy);
                             if (!cut_ok(m)) continue;
                             merged = m;
                             if (fuzzy > silent) {
@@ -721,7 +746,7 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                             break;
                         }
                         if (merged.IsNull()) {
-                            HonestBoolean hb = HonestBoolean::cut(tb->shape, result);
+                            HonestBoolean hb = HonestBoolean::cut(target_s, tool_s);
                             TopoDS_Shape m = ExtrudeFuse::keep_cut(hb.shape);
                             if (cut_ok(m)) {
                                 merged = m;

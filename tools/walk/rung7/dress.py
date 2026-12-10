@@ -269,19 +269,28 @@ class DressGestures:
         if kind == "line":
             a, b = self._pt(entity.get("start") or [0, 0]), self._pt(entity.get("end") or [0, 0])
             return ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
-        if kind == "arc":
+        if kind in ("arc", "circle"):
             c = self._pt(entity.get("center") or [0, 0])
             r = float(entity.get("radius") or 0.0)
             sa = float(entity.get("start_angle") or 0.0)
             ea = float(entity.get("end_angle") or 0.0)
             mid = 0.5 * (sa + ea)
             return (c[0] + r * math.cos(mid), c[1] + r * math.sin(mid))
-        return (0.0, 0.0)
+        if kind in ("ellipse", "elliptical_arc"):
+            c = self._pt(entity.get("center") or entity.get("start") or [0, 0])
+            return (float(c[0]), float(c[1]))
+        a = self._pt(entity.get("start") or entity.get("p1") or [0, 0])
+        b = self._pt(entity.get("end") or entity.get("p2") or a)
+        return ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
 
     def select_converted(self) -> int:
         converted = [e for e in self.ents() if e.get("external")]
         if not converted:
-            converted = [e for e in self.ents() if e.get("type") in ("line", "arc")]
+            converted = [
+                e
+                for e in self.ents()
+                if e.get("type") in ("line", "arc", "ellipse", "elliptical_arc")
+            ]
         if not converted:
             return 0
         self.click("rail:Select")
@@ -338,11 +347,12 @@ class DressGestures:
         Lines share endpoints so Extrude sees a region; 3-point Arc clicks
         were offset off the joints and left an open chain.
 
-        After both R30 crotches the remaining planar top starts ~53 mm in
-        (t0366). A 40–215 rectangle overlapped those fillets and Cut open-shelled.
+        Same recovery as film_spanner: closed 40–215 × 11 racetrack (offset-5
+        of the 20 mm handle). Convert+Offset of the filleted outline is the
+        tutorial path; this rectangle is only the film fallback.
         """
         was = self._set_snap(False)
-        x0, x1, y = 56.0, 204.0, 5.5
+        x0, x1, y = 40.0, 215.0, 5.5
         self.draw_line((x0, y), (x1, y))
         self.draw_line((x1, y), (x1, -y))
         self.draw_line((x1, -y), (x0, -y))

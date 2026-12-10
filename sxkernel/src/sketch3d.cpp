@@ -23,6 +23,7 @@
 #include <TopoDS_Edge.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Elips.hxx>
+#include <gp_Lin.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Vec.hxx>
 
@@ -324,38 +325,72 @@ bool circumcircle_uv(double x1, double y1, double x2, double y2, double x3, doub
     return *radius > 1e-6;
 }
 
-// OCCT fillets of a Z-edge are often BSpline, not GeomAbs_Circle. If the
-// samples lie on a circle in the sketch plane, Convert still emits an Arc.
-EntityId project_fitted_arc(Sketch* sketch, const BRepAdaptor_Curve& curve,
-                            const SketchPlane& plane, const std::string& edge) {
+// OCCT fillets of a Z-edge are often BSpline, not GeomAbs_Circle. Samples
+// that lie on a line or circle in the sketch plane Convert as Line/Arc.
+constexpr double kAnalyticFitTol = 0.05;
+constexpr int kFitSamples = 16;
+
+struct FittedCircle {
+    gp_Pnt center;
+    gp_Pnt start;
+    gp_Pnt end;
+    double radius = 0;
+    double span = 0;
+};
+
+bool samples_in_plane(const BRepAdaptor_Curve& curve, const SketchPlane& plane,
+                      std::vector<gp_Pnt>* pts) {
     const double t0 = curve.FirstParameter();
     const double t1 = curve.LastParameter();
-    if (std::abs(t1 - t0) < 1e-9) return {};
-    constexpr int kSamples = 8;
-    gp_Pnt pts[kSamples + 1];
-    for (int i = 0; i <= kSamples; ++i) {
-        const double t = t0 + (t1 - t0) * (static_cast<double>(i) / kSamples);
-        pts[i] = curve.Value(t);
-        if (plane_gap(plane, pts[i]) > 0.05) return {};
+    if (std::abs(t1 - t0) < 1e-9) return false;
+    pts->clear();
+    pts->reserve(static_cast<size_t>(kFitSamples + 1));
+    for (int i = 0; i <= kFitSamples; ++i) {
+        const gp_Pnt p = curve.Value(t0 + (t1 - t0) * (static_cast<double>(i) / kFitSamples));
+        if (plane_gap(plane, p) > kAnalyticFitTol) return false;
+        pts->push_back(p);
     }
-    const auto ua = curve_uv(plane, pts[0]);
-    const auto um = curve_uv(plane, pts[kSamples / 2]);
-    const auto ub = curve_uv(plane, pts[kSamples]);
+    return pts->size() >= 2;
+}
+
+bool fit_line_in_plane(const BRepAdaptor_Curve& curve, const SketchPlane& plane) {
+    std::vector<gp_Pnt> pts;
+    if (!samples_in_plane(curve, plane, &pts)) return false;
+    const gp_Pnt& a = pts.front();
+    const gp_Pnt& b = pts.back();
+    if (a.Distance(b) < 1e-6) return false;
+    gp_Lin lin(a, gp_Dir(gp_Vec(a, b)));
+    for (const gp_Pnt& p : pts) {
+        if (lin.Distance(p) > kAnalyticFitTol) return false;
+    }
+    return true;
+}
+
+bool fit_circle_in_plane(const BRepAdaptor_Curve& curve, const SketchPlane& plane,
+                         FittedCircle* out) {
+    std::vector<gp_Pnt> pts;
+    if (!samples_in_plane(curve, plane, &pts) || !out) return false;
+    const auto ua = curve_uv(plane, pts.front());
+    const auto um = curve_uv(plane, pts[pts.size() / 2]);
+    const auto ub = curve_uv(plane, pts.back());
     double cx = 0, cy = 0, radius = 0;
-    if (!circumcircle_uv(ua[0], ua[1], um[0], um[1], ub[0], ub[1], &cx, &cy, &radius)) return {};
-    for (int i = 0; i <= kSamples; ++i) {
-        const auto uv = curve_uv(plane, pts[i]);
-        if (std::abs(std::hypot(uv[0] - cx, uv[1] - cy) - radius) > 1e-6) return {};
+    if (!circumcircle_uv(ua[0], ua[1], um[0], um[1], ub[0], ub[1], &cx, &cy, &radius))
+        return false;
+    for (const gp_Pnt& p : pts) {
+        const auto uv = curve_uv(plane, p);
+        if (std::abs(std::hypot(uv[0] - cx, uv[1] - cy) - radius) > kAnalyticFitTol)
+            return false;
     }
-    const gp_Pnt a = pts[0];
-    const gp_Pnt b = pts[kSamples];
     const auto nrm = plane.normal();
     const auto x = plane.x_dir;
     const std::array<double, 3> ydir{nrm[1] * x[2] - nrm[2] * x[1], nrm[2] * x[0] - nrm[0] * x[2],
                                      nrm[0] * x[1] - nrm[1] * x[0]};
-    const gp_Pnt c(plane.origin[0] + cx * x[0] + cy * ydir[0],
-                   plane.origin[1] + cx * x[1] + cy * ydir[1],
-                   plane.origin[2] + cx * x[2] + cy * ydir[2]);
+    out->center = gp_Pnt(plane.origin[0] + cx * x[0] + cy * ydir[0],
+                         plane.origin[1] + cx * x[1] + cy * ydir[1],
+                         plane.origin[2] + cx * x[2] + cy * ydir[2]);
+    out->start = pts.front();
+    out->end = pts.back();
+    out->radius = radius;
     auto wrap = [](double ang) {
         while (ang < 0.0) ang += kTwoPi;
         while (ang >= kTwoPi) ang -= kTwoPi;
@@ -366,9 +401,24 @@ EntityId project_fitted_arc(Sketch* sketch, const BRepAdaptor_Curve& curve,
     const double ma = std::atan2(um[1] - cy, um[0] - cx);
     const double sweep_ccw = wrap(ea - sa);
     const double mid_ccw = wrap(ma - sa);
-    const double span = mid_ccw <= sweep_ccw + 0.05 ? sweep_ccw : (kTwoPi - sweep_ccw);
-    EntityId added = sketch->project_arc_edge({c.X(), c.Y(), c.Z()}, radius, {a.X(), a.Y(), a.Z()},
-                                             {b.X(), b.Y(), b.Z()}, span, edge);
+    out->span = mid_ccw <= sweep_ccw + 0.05 ? sweep_ccw : (kTwoPi - sweep_ccw);
+    return out->radius > 1e-6 && out->span > 1e-6;
+}
+
+EntityId project_fitted_line(Sketch* sketch, const BRepAdaptor_Curve& curve,
+                             const SketchPlane& plane, const std::string& edge) {
+    if (!fit_line_in_plane(curve, plane)) return {};
+    return project_line(sketch, curve, edge);
+}
+
+EntityId project_fitted_arc(Sketch* sketch, const BRepAdaptor_Curve& curve,
+                            const SketchPlane& plane, const std::string& edge) {
+    FittedCircle fit;
+    if (!fit_circle_in_plane(curve, plane, &fit)) return {};
+    EntityId added =
+        sketch->project_arc_edge({fit.center.X(), fit.center.Y(), fit.center.Z()}, fit.radius,
+                                 {fit.start.X(), fit.start.Y(), fit.start.Z()},
+                                 {fit.end.X(), fit.end.Y(), fit.end.Z()}, fit.span, edge);
     if (added.is_null()) return {};
     sketch->set_construction(added, true);
     return added;
@@ -376,11 +426,12 @@ EntityId project_fitted_arc(Sketch* sketch, const BRepAdaptor_Curve& curve,
 
 EntityId dispatch_fitted(Sketch* sketch, const BRepAdaptor_Curve& curve, const SketchPlane& plane,
                          const std::string& edge) {
+    EntityId id = project_fitted_line(sketch, curve, plane, edge);
+    if (!id.is_null()) return id;
     return project_fitted_arc(sketch, curve, plane, edge);
 }
 
-// Copy the kernel curve type: in-plane BSpline/Bezier → sketch Spline through
-// samples on the edge (interpolating fit, 1e-6). Do not fit a circular arc.
+// True freeform: in-plane BSpline/Bezier that is not a line or circle.
 EntityId project_spline(Sketch* sketch, const BRepAdaptor_Curve& curve, const SketchPlane& plane,
                         const std::string& edge) {
     const double t0 = curve.FirstParameter();
@@ -419,6 +470,8 @@ EntityId project_spline(Sketch* sketch, const BRepAdaptor_Curve& curve, const Sk
 
 EntityId dispatch_spline(Sketch* sketch, const BRepAdaptor_Curve& curve, const SketchPlane& plane,
                          const std::string& edge) {
+    EntityId id = dispatch_fitted(sketch, curve, plane, edge);
+    if (!id.is_null()) return id;
     return project_spline(sketch, curve, plane, edge);
 }
 
@@ -469,10 +522,13 @@ bool update_from_curve(Sketch& sketch, const EntityId& id, const BRepAdaptor_Cur
     const SketchEntity* e = sketch.entity(id);
     if (e == nullptr || !e->external) return false;
     const SketchPlane& plane = sketch.plane();
-    if (e->type == SketchEntityType::Line && curve.GetType() == GeomAbs_Line) {
-        const gp_Pnt a = curve.Value(curve.FirstParameter());
-        const gp_Pnt b = curve.Value(curve.LastParameter());
-        return sketch.update_projected_line(id, {a.X(), a.Y(), a.Z()}, {b.X(), b.Y(), b.Z()});
+    if (e->type == SketchEntityType::Line) {
+        if (curve.GetType() == GeomAbs_Line || fit_line_in_plane(curve, plane)) {
+            const gp_Pnt a = curve.Value(curve.FirstParameter());
+            const gp_Pnt b = curve.Value(curve.LastParameter());
+            return sketch.update_projected_line(id, {a.X(), a.Y(), a.Z()}, {b.X(), b.Y(), b.Z()});
+        }
+        return false;
     }
     if (e->type == SketchEntityType::Circle && curve.GetType() == GeomAbs_Circle &&
         circle_lies_in_plane(curve, plane)) {
@@ -480,15 +536,24 @@ bool update_from_curve(Sketch& sketch, const EntityId& id, const BRepAdaptor_Cur
         const gp_Pnt c = circ.Location();
         return sketch.update_projected_circle(id, {c.X(), c.Y(), c.Z()}, circ.Radius());
     }
-    if (e->type == SketchEntityType::Arc && curve.GetType() == GeomAbs_Circle &&
-        circle_lies_in_plane(curve, plane)) {
-        const gp_Circ circ = curve.Circle();
-        const gp_Pnt c = circ.Location();
-        const gp_Pnt a = curve.Value(curve.FirstParameter());
-        const gp_Pnt b = curve.Value(curve.LastParameter());
-        const double span = std::abs(curve.LastParameter() - curve.FirstParameter());
-        return sketch.update_projected_arc(id, {c.X(), c.Y(), c.Z()}, circ.Radius(),
-                                           {a.X(), a.Y(), a.Z()}, {b.X(), b.Y(), b.Z()}, span);
+    if (e->type == SketchEntityType::Arc) {
+        if (curve.GetType() == GeomAbs_Circle && circle_lies_in_plane(curve, plane)) {
+            const gp_Circ circ = curve.Circle();
+            const gp_Pnt c = circ.Location();
+            const gp_Pnt a = curve.Value(curve.FirstParameter());
+            const gp_Pnt b = curve.Value(curve.LastParameter());
+            const double span = std::abs(curve.LastParameter() - curve.FirstParameter());
+            return sketch.update_projected_arc(id, {c.X(), c.Y(), c.Z()}, circ.Radius(),
+                                               {a.X(), a.Y(), a.Z()}, {b.X(), b.Y(), b.Z()}, span);
+        }
+        FittedCircle fit;
+        if (fit_circle_in_plane(curve, plane, &fit)) {
+            return sketch.update_projected_arc(
+                id, {fit.center.X(), fit.center.Y(), fit.center.Z()}, fit.radius,
+                {fit.start.X(), fit.start.Y(), fit.start.Z()},
+                {fit.end.X(), fit.end.Y(), fit.end.Z()}, fit.span);
+        }
+        return false;
     }
     if ((e->type == SketchEntityType::Ellipse || e->type == SketchEntityType::EllipticalArc) &&
         curve.GetType() == GeomAbs_Ellipse) {
@@ -551,7 +616,7 @@ EntityId add_external_edge(Document& doc, const EntityId& sketch_fid, const Enti
     const auto it = kProjectors.find(curve.GetType());
     if (it != kProjectors.end())
         return it->second(f->sketch.get(), curve, f->sketch->plane(), edge);
-    return project_fitted_arc(f->sketch.get(), curve, f->sketch->plane(), edge);
+    return dispatch_fitted(f->sketch.get(), curve, f->sketch->plane(), edge);
 }
 
 int convert_edges_to_sketch(Document& doc, const EntityId& sketch_fid,

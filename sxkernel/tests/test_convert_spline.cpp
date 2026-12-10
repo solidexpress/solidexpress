@@ -1,5 +1,7 @@
-// Convert of an in-plane BSpline/Bezier copies the curve as a sketch Spline
-// (interpolating fit, 1e-6). Line and Circle/Arc Convert stay typed.
+// Convert of a freeform in-plane BSpline/Bezier copies the curve as a sketch
+// Spline (interpolating fit, 1e-6). A BSpline that lies on a line or circle
+// Convert as Line/Arc instead (see test_convert_analytic.cpp). Line and
+// Circle/Arc Convert stay typed.
 
 #include <catch.hpp>
 

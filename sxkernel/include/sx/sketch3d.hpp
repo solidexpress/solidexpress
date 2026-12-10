@@ -34,9 +34,12 @@ std::vector<std::array<double, 3>> sketch3d_path(const Sketch3D& s);
 int convert_edges_to_sketch(Document& doc, const EntityId& sketch_fid,
                             const std::vector<EntityId>& edge_ids, std::string* err = nullptr);
 
-// One external construction entity for a model edge (line, circle/arc, or
-// in-plane BSpline/Bezier spline). Null when the type is unsupported. A
-// second call for the same edge returns the existing entity.
+// One external construction entity for a model edge (line, circle/arc,
+// ellipse, or in-plane BSpline/Bezier). A BSpline/Bezier whose samples lie
+// on a line or circle in the sketch plane becomes a Line or Arc, not a
+// Spline — OCCT fillets of a Z-edge are often stored as BSpline. Null when
+// the type is unsupported. A second call for the same edge returns the
+// existing entity.
 EntityId add_external_edge(Document& doc, const EntityId& sketch_fid,
                            const EntityId& edge_id);
 

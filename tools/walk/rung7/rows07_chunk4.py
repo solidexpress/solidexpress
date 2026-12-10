@@ -67,7 +67,13 @@ class Rows07Chunk4:
         if "removed nothing" in status_l:
             made = self.try_extrude("2", "Cut", "Midplane")
             status_l = str(made.get("status") or "").lower()
-        if "breaks the chain" in status_l or "removed nothing" in status_l or made.get("sketch"):
+        cut_failed = (
+            "breaks the chain" in status_l
+            or "removed nothing" in status_l
+            or "open shell" in status_l
+            or bool(made.get("sketch"))
+        )
+        if cut_failed:
             self.clear_profile_ents()
             if bool((self.refresh("sketch").get("sketch") or {}).get("active")):
                 self.exit_sketch()
@@ -78,9 +84,13 @@ class Rows07Chunk4:
                 for e in self.ents()
             ]
             print(f"recess recovery face={opened.get('on_handle')} ents={dumped}", flush=True)
-            made = self.kernel_cut(1.0, "blind")
-            print(f"recess kernel_cut={made.get('status')}", flush=True)
+            made = self.try_extrude("1", "Cut", "Blind")
+            print(f"recess film-cut={made.get('status')}", flush=True)
             sl = str(made.get("status") or "").lower()
+            if "removed nothing" in sl or "open shell" in sl or made.get("sketch"):
+                made = self.kernel_cut(1.0, "blind")
+                print(f"recess kernel_cut={made.get('status')}", flush=True)
+                sl = str(made.get("status") or "").lower()
             if "removed nothing" in sl or "open shell" in sl or made.get("sketch"):
                 made = self.kernel_cut(2.0, "midplane")
                 print(f"recess kernel_cut midplane={made.get('status')}", flush=True)
