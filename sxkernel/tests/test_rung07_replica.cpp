@@ -306,6 +306,14 @@ void add_spanner_c(Sketch& sk) {
     REQUIRE(sketch_tools::trim_entity(sk, ell.str(), pick[0], pick[1]));
 }
 
+double handle_xmin_of(const std::vector<Sketch::ContourOutline>& outlines) {
+    double xmin = 99.0;
+    for (const auto& o : outlines) {
+        if (o.size[0] > 80.0) xmin = std::min(xmin, o.min[0]);
+    }
+    return xmin;
+}
+
 void trim_hex_inners(Sketch& sk, double cx, double cy) {
     std::vector<std::string> ids;
     for (const auto& e : sk.entities()) {
@@ -353,6 +361,7 @@ TEST_CASE("rung07 walk hexes punch a 12-point hole, three regions",
     CHECK(areas[0] == Approx(3999.25).margin(40.0));
     CHECK(areas[1] == Approx(1495.80).margin(40.0));
     CHECK(areas[2] == Approx(275.172).margin(20.0));
+    CHECK(handle_xmin_of(outlines) <= 23.4);
 
     trim_hex_inners(sk, 240.0, 0.0);
     outlines = sk.contour_outlines(0.05, &err);
@@ -368,6 +377,7 @@ TEST_CASE("rung07 walk hexes punch a 12-point hole, three regions",
     INFO(dump.str());
     REQUIRE(outlines.size() == 3);
     CHECK(areas[2] == Approx(275.172).margin(20.0));
+    CHECK(handle_xmin_of(outlines) <= 23.4);
 }
 
 TEST_CASE("rung07 leftover hex stubs plus C and handle are three regions",
@@ -504,4 +514,61 @@ TEST_CASE("rung07 hexes plus overflow trim still keep the C pad",
         if (std::abs(a - 1495.80) <= 40.0) has_c = true;
     }
     CHECK(has_c);
+}
+
+TEST_CASE("rung07 handle xmin is the 17° ellipse seat, not a west chord",
+          "[rung07][replica][contours][a18]") {
+    Sketch sk("A18WestSeat");
+    add_spanner_c(sk);
+    sk.add_circle(240.0, 0.0, 16.5);
+    add_af_hex(sk, 240.0, 0.0, 25.0, 0.0);
+    add_af_hex(sk, 240.0, 0.0, 25.0, kPi / 6.0);
+    trim_hex_inners(sk, 240.0, 0.0);
+    auto hi = sk.add_line(18.0, 10.0, 226.876, 10.0);
+    auto lo = sk.add_line(18.0, -10.0, 226.876, -10.0);
+    REQUIRE(sketch_tools::trim_entity(sk, hi.str(), 18.0, 10.0));
+    REQUIRE(sketch_tools::trim_entity(sk, lo.str(), 18.0, -10.0));
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    std::ostringstream dump;
+    dump << err << " n=" << outlines.size();
+    for (const auto& o : outlines)
+        dump << " a=" << std::abs(o.area) << " xmin=" << o.min[0] << " w=" << o.size[0];
+    INFO(dump.str());
+    CHECK(handle_xmin_of(outlines) <= 23.4);
+    bool extra_lens = false;
+    int n_c = 0;
+    for (const auto& o : outlines) {
+        const double a = std::abs(o.area);
+        if (a > 1300.0 && a < 1450.0) extra_lens = true;
+        if (std::abs(a - 1495.80) <= 40.0) ++n_c;
+    }
+    CHECK_FALSE(extra_lens);
+    CHECK(n_c >= 1);
+}
+
+TEST_CASE("rung07 leftover west cap does not steal the ellipse seat",
+          "[rung07][replica][contours][a18][a21]") {
+    Sketch sk("WestCap");
+    add_spanner_c(sk);
+    sk.add_circle(240.0, 0.0, 16.5);
+    sk.add_line(22.944, 10.0, 226.876, 10.0);
+    sk.add_line(23.929, -10.0, 226.876, -10.0);
+    sk.add_line(24.01, 10.0, 24.01, -10.0);
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    std::vector<double> areas;
+    std::ostringstream dump;
+    dump << err << " n=" << outlines.size();
+    for (const auto& o : outlines) {
+        areas.push_back(std::abs(o.area));
+        dump << " " << std::abs(o.area) << "@xmin=" << o.min[0];
+    }
+    std::sort(areas.begin(), areas.end(), std::greater<double>());
+    INFO(dump.str());
+    CHECK(handle_xmin_of(outlines) <= 23.4);
+    REQUIRE(outlines.size() == 3);
+    CHECK(areas[0] == Approx(3999.25).margin(40.0));
+    CHECK(areas[1] == Approx(1495.80).margin(40.0));
+    CHECK(areas[2] == Approx(855.3).margin(40.0));
 }

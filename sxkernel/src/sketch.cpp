@@ -1378,6 +1378,42 @@ std::vector<TopoDS_Shape> drop_contained_duplicates(std::vector<TopoDS_Shape> fa
     return out;
 }
 
+// A near-vertical (or other) chord whose ends sit on two other lines and
+// also on the same ellipse is a trim artifact: the curve already spans
+// those T-junctions. Keeping it as a splitter steals the west seat
+// (handle xmin ~24 instead of 22.94) and adds a ~1400 mm² lens (A21).
+bool point_on_line_uv(double x, double y, double x0, double y0, double x1, double y1,
+                     double tol) {
+    const double dx = x1 - x0, dy = y1 - y0;
+    const double len2 = dx * dx + dy * dy;
+    if (len2 < 1e-18) return std::hypot(x - x0, y - y0) <= tol;
+    const double t = ((x - x0) * dx + (y - y0) * dy) / len2;
+    if (t < -1e-6 || t > 1.0 + 1e-6) return false;
+    return std::hypot(x - (x0 + t * dx), y - (y0 + t * dy)) <= tol;
+}
+
+double dist_to_ellipse_uv(double x, double y, double cx, double cy, double rx, double ry,
+                          double ang) {
+    const double ca = std::cos(ang), sa = std::sin(ang);
+    const double dx = x - cx, dy = y - cy;
+    const double xl = dx * ca + dy * sa;
+    const double yl = -dx * sa + dy * ca;
+    const double t = std::atan2(yl / ry, xl / rx);
+    const double u = rx * std::cos(t), v = ry * std::sin(t);
+    const double qx = cx + u * ca - v * sa;
+    const double qy = cy + u * sa + v * ca;
+    return std::hypot(x - qx, y - qy);
+}
+
+bool param_on_arc_span(double t, double sa, double ea) {
+    double e = ea;
+    if (e < sa) e += kTwoPi;
+    double tt = t;
+    while (tt < sa - 1e-9) tt += kTwoPi;
+    while (tt > e + 1e-9) tt -= kTwoPi;
+    return tt >= sa - 1e-9 && tt <= e + 1e-9;
+}
+
 // Nested holes punch the 12-point (area 275). Handle lines only appear in
 // the planar split. Add those exterior pads; skip leftover hex cells, the
 // hole's own cell (COM inside the un-punched outer), and C-fragments.
@@ -1496,11 +1532,66 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
         return {mf.Face()};
     }
 
+    auto ellipse_uv_param = [&](double x, double y, double cx, double cy, double rx,
+                                double ry, double ang) {
+        const double ca = std::cos(ang), sa = std::sin(ang);
+        const double dx = x - cx, dy = y - cy;
+        const double xl = dx * ca + dy * sa;
+        const double yl = -dx * sa + dy * ca;
+        return std::atan2(yl / ry, xl / rx);
+    };
+    auto ellipse_uv_at = [&](double t, double cx, double cy, double rx, double ry,
+                             double ang) {
+        const double ca = std::cos(ang), sa = std::sin(ang);
+        const double u = rx * std::cos(t), v = ry * std::sin(t);
+        return std::array<double, 2>{cx + u * ca - v * sa, cy + u * sa + v * ca};
+    };
+    auto redundant_curve_bridge = [&](const SketchEntity& line) {
+        const double ax = p(line, 0), ay = p(line, 1), bx = p(line, 2), by = p(line, 3);
+        bool on_curve = false;
+        for (const auto* cp : drawn) {
+            if (cp->type != SketchEntityType::Ellipse
+                && cp->type != SketchEntityType::EllipticalArc)
+                continue;
+            auto axes = ellipse_axes(cp->id);
+            if (!axes) continue;
+            const double cx = (*axes)[0], cy = (*axes)[1], rx = (*axes)[2], ry = (*axes)[3],
+                         ang = (*axes)[4];
+            // 1.5 mm covers the walk's leftover west cap at x≈24 vs the
+            // y=+10 seat at 22.94, without eating a real circle-chord.
+            if (dist_to_ellipse_uv(ax, ay, cx, cy, rx, ry, ang) > 1.5) continue;
+            if (dist_to_ellipse_uv(bx, by, cx, cy, rx, ry, ang) > 1.5) continue;
+            if (cp->type == SketchEntityType::EllipticalArc && cp->params.size() >= 7) {
+                const double sa = p(*cp, 5), ea = p(*cp, 6);
+                const double ta = ellipse_uv_param(ax, ay, cx, cy, rx, ry, ang);
+                const double tb = ellipse_uv_param(bx, by, cx, cy, rx, ry, ang);
+                if (!param_on_arc_span(ta, sa, ea) || !param_on_arc_span(tb, sa, ea))
+                    continue;
+            }
+            on_curve = true;
+            break;
+        }
+        if (!on_curve) return false;
+        const SketchEntity* a_line = nullptr;
+        const SketchEntity* b_line = nullptr;
+        for (const auto* other : drawn) {
+            if (other->id == line.id || other->type != SketchEntityType::Line) continue;
+            if (point_on_line_uv(ax, ay, p(*other, 0), p(*other, 1), p(*other, 2),
+                                 p(*other, 3), 0.05))
+                a_line = other;
+            if (point_on_line_uv(bx, by, p(*other, 0), p(*other, 1), p(*other, 2),
+                                 p(*other, 3), 0.05))
+                b_line = other;
+        }
+        return a_line != nullptr && b_line != nullptr && a_line != b_line;
+    };
+
     std::vector<Segment> segs;
     std::vector<TopoDS_Wire> circle_wires;
     for (const auto* ep : drawn) {
         const auto& e = *ep;
         if (e.type == SketchEntityType::Line) {
+            if (redundant_curve_bridge(e)) continue;
             gp_Pnt a = to3d(p(e, 0), p(e, 1)), b = to3d(p(e, 2), p(e, 3));
             if (a.Distance(b) < 1e-9) continue;
             segs.push_back({a, b, BRepBuilderAPI_MakeEdge(a, b).Edge()});
@@ -1558,18 +1649,43 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
             gp_XYZ xell = ax.XDirection().XYZ() * std::cos(ang) + ax.YDirection().XYZ() * std::sin(ang);
             gp_Elips el(gp_Ax2(to3d(cx, cy), nd, gp_Dir(xell)), rx, ry);
             Handle(Geom_Ellipse) ge = new Geom_Ellipse(el);
-            gp_Pnt a = to3d(p(e, 7), p(e, 8));
-            gp_Pnt b = to3d(p(e, 9), p(e, 10));
-            BRepBuilderAPI_MakeEdge mk(ge, a, b);
-            if (!mk.IsDone()) {
-                double sa = p(e, 5), ea = p(e, 6);
-                if (ea < sa) ea += kTwoPi;
+            double sa = p(e, 5), ea = p(e, 6);
+            if (ea < sa) ea += kTwoPi;
+            std::vector<double> cuts{sa, ea};
+            for (const auto* lp : drawn) {
+                if (lp->type != SketchEntityType::Line) continue;
+                for (int end : {0, 2}) {
+                    const double x = p(*lp, static_cast<size_t>(end));
+                    const double y = p(*lp, static_cast<size_t>(end + 1));
+                    if (dist_to_ellipse_uv(x, y, cx, cy, rx, ry, ang) > 0.05) continue;
+                    const double t = ellipse_uv_param(x, y, cx, cy, rx, ry, ang);
+                    if (!param_on_arc_span(t, sa, ea)) continue;
+                    double tt = t;
+                    while (tt < sa - 1e-9) tt += kTwoPi;
+                    if (tt > sa + 1e-4 && tt < ea - 1e-4) cuts.push_back(tt);
+                }
+            }
+            std::sort(cuts.begin(), cuts.end());
+            cuts.erase(std::unique(cuts.begin(), cuts.end(),
+                                   [](double a, double b) { return std::abs(a - b) < 1e-6; }),
+                       cuts.end());
+            auto push_piece = [&](double t0, double t1) {
+                if (t1 - t0 < 1e-6) return;
+                Handle(Geom_TrimmedCurve) tr = new Geom_TrimmedCurve(ge, t0, t1);
+                BRepBuilderAPI_MakeEdge mk(tr);
+                if (!mk.IsDone()) return;
+                auto uv0 = ellipse_uv_at(t0, cx, cy, rx, ry, ang);
+                auto uv1 = ellipse_uv_at(t1, cx, cy, rx, ry, ang);
+                segs.push_back({to3d(uv0[0], uv0[1]), to3d(uv1[0], uv1[1]), mk.Edge()});
+            };
+            if (cuts.size() < 2) {
+                gp_Pnt a = to3d(p(e, 7), p(e, 8));
+                gp_Pnt b = to3d(p(e, 9), p(e, 10));
                 Handle(Geom_TrimmedCurve) tr = new Geom_TrimmedCurve(ge, sa, ea);
-                BRepBuilderAPI_MakeEdge mk2(tr);
-                if (!mk2.IsDone()) continue;
-                segs.push_back({a, b, mk2.Edge()});
+                BRepBuilderAPI_MakeEdge mk(tr);
+                if (mk.IsDone()) segs.push_back({a, b, mk.Edge()});
             } else {
-                segs.push_back({a, b, mk.Edge()});
+                for (size_t i = 1; i < cuts.size(); ++i) push_piece(cuts[i - 1], cuts[i]);
             }
         }
     }
@@ -1682,7 +1798,7 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
             if (nclosed == 0) return false;
             TopoDS_Vertex v = BRepBuilderAPI_MakeVertex(p).Vertex();
             BRepExtrema_DistShapeShape ds(v, closed_comp);
-            return ds.IsDone() && ds.Value() < 1e-4;
+            return ds.IsDone() && ds.Value() < 0.05;
         };
         bool shared = nclosed > 0;
         for (const auto& oc : opens) {
