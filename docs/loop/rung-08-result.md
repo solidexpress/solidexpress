@@ -6,7 +6,7 @@ Walks 1–6 and 8 at expected **row** totals (godot-floor rows PASS: headless **
 
 | Bar | Count |
 |---|---|
-| Head sha | (this commit) / confirm `ecaa7960` |
+| Head sha | `f455c832` / confirm `ecaa7960` |
 | Walk 1 | **77** |
 | Walk 2 | **44** |
 | Walk 3 | **46** |
