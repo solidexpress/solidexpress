@@ -433,3 +433,4 @@
 - confirm-r12 WIP (`dafbd6d9`): kernel **497/0**. Unit checkers 0. Godot full-tier in flight (~24/262). In-suite `film_spanner` **12/7**: after handle trim **n=2** (C gone; handle 3999.1 + ring 275.2), R30 fillet fail at (22.937,10) vol **26743**. Isolated Xvfb was n=3 / **12/0**. Convert+Offset 3 tries exhausted (`offset_ok=false`). Walks next. No PR.
 - confirm-r12 godot ~120/262, still 1 fail (`film_spanner` 21). Faster suites in flight (`run_rung01_replan19_keys`). No PR.
 - confirm-r12 godot ~202/262, still 1 fail (`film_spanner`). `run_rung04_units` in flight. Walks after godot. No PR.
+- confirm-r12 godot **262/1** (`film_spanner` 12/7 C-pad n=2). Walk 1 **77** (76 product + A15 godot-floor). Walk 2 in flight. Convert+Offset 3 tries done; racetrack fallback isolated 12/0. No PR.
