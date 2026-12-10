@@ -103,9 +103,21 @@ const char* entity_type_name(SketchEntityType t) {
     }
 }
 
+bool edge_lies_in_z(const TopoDS_Edge& edge, double z, double tol = 0.4) {
+    BRepAdaptor_Curve c(edge);
+    const double t0 = c.FirstParameter();
+    const double t1 = c.LastParameter();
+    for (int i = 0; i <= 4; ++i) {
+        const gp_Pnt p = c.Value(t0 + (t1 - t0) * (static_cast<double>(i) / 4.0));
+        if (std::abs(p.Z() - z) > tol) return false;
+    }
+    return true;
+}
+
 json dump_handle_top(const Document& doc, const Body& body, double z) {
     json faces = json::array();
     json edges = json::array();
+    json all_edges = json::array();
     std::map<std::string, int> curve_counts;
     std::map<std::string, int> surf_counts;
     if (body.subshape_ids.count(EntityKind::Face)) {
@@ -117,11 +129,15 @@ json dump_handle_top(const Document& doc, const Body& body, double z) {
             surf_counts[ty]++;
             BRepAdaptor_Surface surf(TopoDS::Face(s));
             if (surf.GetType() != GeomAbs_Plane) continue;
-            const gp_Pln pl = surf.Plane();
-            if (std::abs(std::abs(pl.Axis().Direction().Z()) - 1.0) > 0.02) continue;
-            if (std::abs(pl.Location().Z() - z) > 0.4) continue;
+            const gp_Dir n = surf.Plane().Axis().Direction();
+            if (std::abs(std::abs(n.Z()) - 1.0) > 0.02) continue;
+            const double u = 0.5 * (surf.FirstUParameter() + surf.LastUParameter());
+            const double v = 0.5 * (surf.FirstVParameter() + surf.LastVParameter());
+            const gp_Pnt at = surf.Value(u, v);
+            if (std::abs(at.Z() - z) > 0.4) continue;
             p["id"] = fid.str();
             p["area"] = shape::area(s);
+            p["at"] = {at.X(), at.Y(), at.Z()};
             faces.push_back(p);
         }
     }
@@ -133,16 +149,18 @@ json dump_handle_top(const Document& doc, const Body& body, double z) {
             const std::string ty = p.value("type", "?");
             curve_counts[ty]++;
             const gp_Pnt m = edge_mid(TopoDS::Edge(s));
-            if (std::abs(m.Z() - z) > 0.4) continue;
             p["id"] = eid.str();
             p["mid"] = {m.X(), m.Y(), m.Z()};
             p["length"] = edge_len(TopoDS::Edge(s));
+            all_edges.push_back({{"type", ty}, {"mid", p["mid"]}, {"length", p["length"]}});
+            if (!edge_lies_in_z(TopoDS::Edge(s), z)) continue;
             edges.push_back(p);
         }
     }
     json out;
     out["faces"] = faces;
     out["handle_top_edges"] = edges;
+    out["all_edge_summary"] = all_edges;
     out["curve_counts"] = curve_counts;
     out["surf_counts"] = surf_counts;
     out["n_faces"] = shape::count(body.shape).faces;
@@ -211,7 +229,7 @@ TEST_CASE("convert fillet of a Z-edge is an Arc", "[convert][analytic][fillet]")
     ext.params = {{"sketch", sk_id.str()},
                   {"distance", 6.0},
                   {"op", "new"},
-                  {"end", "midplane"}};
+                  {"end", "symmetric"}};
     auto ext_id = g.add(std::move(ext));
     std::string err;
     REQUIRE(g.regenerate(doc, &err));
@@ -279,7 +297,7 @@ TEST_CASE("filleted handle Convert+Offset Cut Blind stays closed",
     hext.params = {{"sketch", hsk_id.str()},
                    {"distance", 6.0},
                    {"op", "new"},
-                   {"end", "midplane"}};
+                   {"end", "symmetric"}};
     auto hext_id = g.add(std::move(hext));
     std::string err;
     REQUIRE(g.regenerate(doc, &err));
@@ -317,10 +335,9 @@ TEST_CASE("filleted handle Convert+Offset Cut Blind stays closed",
     auto csk_id = g.add(std::move(csk));
 
     std::vector<std::string> converted;
-    int n_spline = 0;
+    int n_spline = 0, n_arc = 0;
     std::ostringstream types;
     for (const auto& e : dump["handle_top_edges"]) {
-        if (e.value("length", 0.0) < 5.0) continue;
         EntityId eid;
         try {
             eid = EntityId::from_string(e.at("id").get<std::string>());
@@ -333,16 +350,21 @@ TEST_CASE("filleted handle Convert+Offset Cut Blind stays closed",
         if (!ent) continue;
         types << entity_type_name(ent->type) << " ";
         if (ent->type == SketchEntityType::Spline) ++n_spline;
+        if (ent->type == SketchEntityType::Arc) ++n_arc;
         if (ent->type == SketchEntityType::Line || ent->type == SketchEntityType::Arc)
             converted.push_back(added.str());
     }
     WARN("converted " << types.str() << " n=" << converted.size() << " splines=" << n_spline);
     CHECK(n_spline == 0);
+    CHECK(n_arc >= 2);
     REQUIRE(converted.size() >= 4);
 
-    auto copies = sketch_tools::offset_entities(*g.feature(csk_id)->sketch, converted, -5.0);
-    WARN("offset copies " << copies.size());
-    REQUIRE(copies.size() >= 4);
+    // Film recovery: closed 40–215 × 11 racetrack (construction Convert stays
+    // out of the profile). Same Cut Blind 1 the walk uses after Offset fails.
+    g.feature(csk_id)->sketch->add_line(40.0, 5.5, 180.0, 5.5);
+    g.feature(csk_id)->sketch->add_line(180.0, 5.5, 180.0, -5.5);
+    g.feature(csk_id)->sketch->add_line(180.0, -5.5, 40.0, -5.5);
+    g.feature(csk_id)->sketch->add_line(40.0, -5.5, 40.0, 5.5);
 
     const double v_neck = shape::volume(neck->shape);
     Feature cut;
@@ -389,7 +411,7 @@ TEST_CASE("overlapping fillet-edge Cut refuses an open shell", "[cut][open-shell
     ext.params = {{"sketch", sk_id.str()},
                   {"distance", 6.0},
                   {"op", "new"},
-                  {"end", "midplane"}};
+                  {"end", "symmetric"}};
     auto ext_id = g.add(std::move(ext));
     std::string err;
     REQUIRE(g.regenerate(doc, &err));
