@@ -336,9 +336,13 @@ class DressGestures:
     def draw_recess_racetrack(self) -> None:
         """Closed inset rectangle (offset-5 of the 20 mm handle). Four named
         Lines share endpoints so Extrude sees a region; 3-point Arc clicks
-        were offset off the joints and left an open chain."""
+        were offset off the joints and left an open chain.
+
+        After both R30 crotches the remaining planar top starts ~53 mm in
+        (t0366). A 40–215 rectangle overlapped those fillets and Cut open-shelled.
+        """
         was = self._set_snap(False)
-        x0, x1, y = 40.0, 215.0, 5.5
+        x0, x1, y = 56.0, 204.0, 5.5
         self.draw_line((x0, y), (x1, y))
         self.draw_line((x1, y), (x1, -y))
         self.draw_line((x1, -y), (x0, -y))
