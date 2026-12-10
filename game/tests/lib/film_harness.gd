@@ -20,8 +20,7 @@ static func boot(tree: SceneTree, size := Vector2i(0, 0)) -> FilmContext:
 	if main.has_method("reset_for_suite"):
 		main.reset_for_suite()
 		await tree.process_frame
-	if SxUi.has_method("reset_input_state"):
-		SxUi.reset_input_state()
+	SxUi.reset_input_state()
 	FilmUI.reset_fail_count()
 	var ctx := FilmContext.new()
 	ctx.main = main

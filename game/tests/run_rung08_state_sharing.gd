@@ -24,6 +24,7 @@ func _run() -> void:
 	if ctx == null or ctx.main == null:
 		check(false, "boot")
 		return
+	check(ctx.main.has_method("session_scratch"), "Main.session_scratch exists")
 	var baseline := _scratch(ctx)
 	_assert_idle(ctx, baseline, "boot")
 	await _escape_each_mode(ctx, baseline)

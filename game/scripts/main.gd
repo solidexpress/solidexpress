@@ -3928,8 +3928,7 @@ func _reset_document_tool_state() -> void:
 		interaction.reset_document_session()
 	if sweep_boss != null:
 		sweep_boss.cancel()
-	if SxUi.has_method("reset_input_state"):
-		SxUi.reset_input_state()
+	SxUi.reset_input_state()
 	if extrude_distance != null:
 		extrude_distance.value = 20
 	if sketch_chrome != null:
