@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- confirm-r13 **finished** 2026-12-10T21:25:53Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores) at `build/confirm-r13`. Confirm product `ecaa7960`. Kernel **497/0**. Lint **266**. Godot **262/0**. In-suite film_spanner **12/0** vol **38970**. Walks **77/44/46/32/36/46/46/48**; walk 7 FAIL 11 (A9 r=**15.006**, A24 view-key 0 cascade, final **5/8**). wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
 - WIP 2026-12-10T20:20Z confirm-r13 godot **262/0**. In-suite film_spanner **12/0** vol **38970.868**. Walks started (`SX_WALK_JOBS=1`); walk 1 on :21. No PR.
 - WIP 2026-12-10T19:10Z dummy isolated film_spanner **12/0** vol **38965.478** in 0.5%. After handle trim n=3 C **1494.7** ring **275.2**. Convert+Offset still chips; racetrack Cut Blind 1 dv **−1925**. hexkey→spanner bisect **2/0** (n=3 C **1495.8**). Starting `SX_JOBS=1 SX_WALK_JOBS=1` confirm_all at `build/confirm-r13`. No PR.
 - WIP 2026-12-10T18:08Z confirm-r13: in-suite film_spanner 12/7 C-pad n=2 + walk7 A9 r=12.96. Harness: never reuse leftover Xvfb; clone game/ with `--reflink=never`; FilmHarness `reset_for_suite` clears C-pad/selection/solver. Next: OCCT then dummy isolated film_spanner, then hexkey→spanner bisect. No PR.
