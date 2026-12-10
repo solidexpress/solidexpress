@@ -413,3 +413,4 @@
 - 06:55 confirm-r10 in flight product `700cfb69`. Kernel **488/0**, lint **266**, units 0. Godot **~21/262** fail **0** (`film_manifest_smoke`). Walks not started. No PR.
 - 07:20 confirm-r10 godot **125/262** fail **0**. In-suite film_spanner **12/0**, features sketch1…fillet10 (`extrude 7`), `check_rung07` **8/8** vol **38958**. Now `rung01_replan20_glyphs`. Walks not started. No PR.
 - 07:41 confirm-r10 godot **262/0**. Walks started (`SX_WALK_JOBS=1`); walk 1 on :21. Product `700cfb69`. No PR.
+- 08:07 confirm-r10 walks: r1 **77/77**, r2 **44/44**, r3 **46/46**, r4 **32/32**, r5 **36/36**. Walk 6 at A35 (near end). No godot-floor FAILs. No PR.
