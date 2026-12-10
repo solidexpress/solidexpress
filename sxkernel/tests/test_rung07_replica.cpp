@@ -572,3 +572,34 @@ TEST_CASE("rung07 leftover west cap does not steal the ellipse seat",
     CHECK(areas[1] == Approx(1495.80).margin(40.0));
     CHECK(areas[2] == Approx(855.3).margin(40.0));
 }
+
+TEST_CASE("rung07 mirror of C+handle does not clone the elliptical arc",
+          "[rung07][replica][mirror][a18][a21]") {
+    Sketch sk("MirrorC");
+    add_spanner_c(sk);
+    sk.add_circle(240.0, 0.0, 16.5);
+    auto cl = sk.add_line(-40.0, 0.0, 80.0, 0.0);
+    sk.set_construction(cl, true);
+    auto hi = sk.add_line(22.944, 10.0, 226.876, 10.0);
+    EntityId arc_id;
+    for (const auto& e : sk.entities()) {
+        if (e.type == SketchEntityType::EllipticalArc) arc_id = e.id;
+    }
+    REQUIRE_FALSE(arc_id.is_null());
+    auto copies = sketch_tools::mirror_entities(sk, {arc_id.str(), hi.str()}, cl.str());
+    REQUIRE(copies.size() == 1);
+    int n_arc = 0;
+    for (const auto& e : sk.entities()) {
+        if (e.type == SketchEntityType::EllipticalArc) ++n_arc;
+    }
+    CHECK(n_arc == 1);
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    bool extra_lens = false;
+    for (const auto& o : outlines) {
+        const double a = std::abs(o.area);
+        if (a > 1300.0 && a < 1450.0) extra_lens = true;
+    }
+    CHECK_FALSE(extra_lens);
+    CHECK(handle_xmin_of(outlines) <= 23.4);
+}

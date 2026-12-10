@@ -1347,12 +1347,27 @@ std::vector<std::string> mirror_entities(Sketch& s,
     if (hypot2(ad) < 1e-15) return out;
     Vec2 an{-ad.y, ad.x};
     auto refl = [&](double x, double y) { return reflect_pt({x, y}, a0, ad, an); };
+    auto dist_to_axis = [&](double x, double y) {
+        return std::abs(dot(sub({x, y}, a0), an));
+    };
+    // A circle/ellipse whose centre already sits on the axis mirrors onto
+    // itself (or, for a rotated ellipse, onto a second overlapping copy).
+    // Walk 7 A17 selected the C with the handle; the extra −17° arc was
+    // the 1390 mm² island and stole handle xmin to 23.929.
 
     for (const std::string& sid : entity_ids) {
         if (sid == axis_id) continue;
         EntityId id = EntityId::from_string(sid);
         const SketchEntity* e = s.entity(id);
         if (!e) continue;
+        if (e->type == SketchEntityType::Circle && e->params.size() >= 2
+            && dist_to_axis(s.param(e->params[0]), s.param(e->params[1])) < 0.05)
+            continue;
+        if ((e->type == SketchEntityType::Ellipse
+             || e->type == SketchEntityType::EllipticalArc)) {
+            auto axv = s.ellipse_axes(id);
+            if (axv && dist_to_axis((*axv)[0], (*axv)[1]) < 0.05) continue;
+        }
         EntityId copy;
         switch (e->type) {
             case SketchEntityType::Line: {

@@ -92,3 +92,26 @@ TEST_CASE("mirror copy follows the source under solve", "[mirror][l8]") {
     CHECK(sk.param(sk.entity(copy)->params[1]) == Approx(-12.0).margin(1e-6));
     CHECK(sk.param(sk.entity(copy)->params[3]) == Approx(-12.0).margin(1e-6));
 }
+
+TEST_CASE("mirror skips an ellipse whose centre is on the axis", "[mirror][rung07]") {
+    Sketch sk;
+    auto axis = sk.add_line(-40, 0, 80, 0);
+    sk.set_construction(axis, true);
+    auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, 1.07);
+    auto hi = sk.add_line(22.944, 10.0, 120.0, 10.0);
+    auto ids = mirror_entities(sk, {ell.str(), hi.str()}, axis.str());
+    REQUIRE(ids.size() == 1);
+    int n_ell = 0;
+    for (const auto& e : sk.entities()) {
+        if (e.type == SketchEntityType::Ellipse) ++n_ell;
+    }
+    CHECK(n_ell == 1);
+}
+
+TEST_CASE("mirror still copies a circle off the axis", "[mirror][rung07]") {
+    Sketch sk;
+    auto axis = sk.add_line(-40, 0, 80, 0);
+    auto circ = sk.add_circle(240.0, 20.0, 16.5);
+    auto ids = mirror_entities(sk, {circ.str()}, axis.str());
+    REQUIRE(ids.size() == 1);
+}
