@@ -1,6 +1,6 @@
 # Rung 8 progress
 
-- WIP walk 6: profile/revolve/path PASS. Sweep A28 hung 16 min on File→Export 3MF wait_idle. Next: kernel `export_body`. No PR.
+- WIP walk 6: profile/revolve/path PASS; sweep solid ok, checker bbox **300.6** vs 304.1 (logged). 3MF at 0.25 mm. Next: cut + walk 7 subsections. No PR.
 - WIP walk 6 subsections **after FinishBar**: profile **PASS** (A12 80 + r12.5). revolve blocked: save-in-session left no Sketch feature / pencil used dict repr. Next: exit-before-save + feature_names reenter, re-run 6 then 7. No PR.
 - WIP subsection walk 6 **before**: profile FAIL A12 r12.5/80 empty (FinishBar Delete wiped sketch); later sections missing goldens. Fix: FinishBar Delete/Esc no-op; dim deletes use label hits + `_safe_delete`. Next: sketch_tools then `--subsections` 6 and 7 again. No PR.
 - WIP env: conda OCCT 8.0.1 + eigen 3.4 + boost at `$HOME/.local/opt/occt-8.0.1`; g++-13 (clang-18 has no libstdc++-14). Kernel **497/0**. Preflight ok. Walk harness now finds that prefix. Next: sketch_tools then `--subsections` walks 6 and 7. No PR.

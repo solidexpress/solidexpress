@@ -34,7 +34,7 @@ only; later sections still run.
 |---|---|---|---|---|
 | profile | N1–L2 | (empty) | profile.sxp | dims 20/220/90/10/40/80; lines 4–16; arcs 3–10 |
 | revolve | A13–A15 | profile.sxp (re-enter sketch) | revolve.sxp | 1 body; `check_rung06 revolve` |
-| path | A16–A23 | revolve.sxp | path.sxp | 1 body; dims 60/150/65/20/10 |
+| path | A16–A23 | revolve.sxp | path.sxp | 1 body; live path dims 150/20 |
 | sweep | N3–A29 | path.sxp | sweep.sxp | 1 body; `check_rung06 sweep` |
 | cut | A30–A36 | sweep.sxp | final.sxp | 1 body; `check_rung06 final` |
 

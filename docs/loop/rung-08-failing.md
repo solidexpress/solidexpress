@@ -24,9 +24,13 @@ Still in force: session scratch clears on cancel/exit/New/Open; golden tagged `_
 
 Typing R15 then `pin_ends` (construction Fix + coincident) inferred **90°**. Confirm labels `['17°', '29.817', '19.9978', '90°', '15']`. Cascade: A18 xmin **23.942**, A21 n=4 C **1552.3** extra **214.1**, A23 bbox **281.714** min **(−25.214)**, A24 R30 over limit, A29 Offset **1895** then bodies=0, no final **8/8**. Pre-confirm **e** was the same 90° / C **1550.6** 7/8. Three product tries (c/d 8/8, e 7/8) then this confirm. Carry pin/90° isolation to **rung 9**.
 
-### Walk 6 A12 80 missing (same 90°)
+### Walk 6 A12 80 missing (same 90°) — closed in checkpoint mode
 
-Typed 3-point (R12.5 / R20) Fix-pin inferred 90°. A12 clause 80 FAIL. Sweep bbox **302.090** vs 304.1, final **5/7**. Carry to **rung 9**.
+FinishBar Delete and skip-`pin_ends` restored labels `20 220 90 10 20 40 60 12.5 12.5 80`. Profile subsection **PASS**. Origin-line Fix stopped Exit Sketch y=−5.68. A13 revolve **PASS** checker 3/3.
+
+### Walk 6 sweep bbox 300.6 vs 304.1
+
+Independent of A12 80. Sweep solid created (A27). Checker **2/4**: bbox **300.596×220×223.941** want **304.1×220×224**. Handle xmax **188.6** vs ~192. Three related tries (origin pin, clip-rim rebuild, R20–stem coincident) did not grow the handle. Carry to **rung 9**. Do not loosen the band.
 
 ### Film Convert+Offset never closed
 
