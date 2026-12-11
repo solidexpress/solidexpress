@@ -6558,8 +6558,8 @@ func _drive_three_point_radius(aid: String, typed: bool) -> void:
 	var info: Dictionary = sketch.entity_info(aid)
 	var r := float(info.get("radius", 0.0))
 	remember_numeric(r)
-	SketchTangentArc.pin_ends(sketch, aid)
-	run_solve()
+	# Do not Fix-pin or solve yet: that inferred 90° and ate the film C pad.
+	# The walk/film types R15 next; rebuild_keep_ends then pins.
 	info = sketch.entity_info(aid)
 	r = float(info.get("radius", r))
 	if r <= 1e-6:
@@ -6573,9 +6573,6 @@ func _drive_three_point_radius(aid: String, typed: bool) -> void:
 		return
 	_record_dimension("radius", [aid], r, rcid)
 	_tag_label_anchor({"label_anchor": "rim"}, [aid])
-	run_solve()
-	info = sketch.entity_info(aid)
-	r = float(info.get("radius", r))
 	_last_commit_text = "Arc · Three Point R%.4f%s" % [r, " — typed" if typed else ""]
 	status.emit(_last_commit_text)
 	_redraw()
@@ -8733,8 +8730,7 @@ func _commit_dimension_stepwise(index: int, dim: Dictionary, cid: String, target
 					dim["value"] = target
 					dim.erase("expr")
 					dimensions[index] = dim
-					# Ends were Fix-pinned at 3-point commit. Do not add a
-					# second pair here — that inferred 90° and grew the C.
+					SketchTangentArc.pin_ends(sketch, eid)
 					run_solve()
 					einfo = sketch.entity_info(eid)
 					if absf(float(einfo.get("radius", target)) - target) > 1e-3:
