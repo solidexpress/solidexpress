@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP walk 7 #c: A9 **Dimension updated r=15.0**, product **45/45**, A23 bbox **281.450**, C **1495.6** ring **275.2**, A34 vol **38969**, checker **8/8**. A37 blocked (no --a15). Next: two more walks, then godot+confirm_all. No PR.
 - WIP pin 3-point ends at commit, then keep-ends rebuild on typed R15 so run_solve cannot infer 90° / stretch 30.4. sketch_tools **284/0**. Next: walk 7. No PR.
 - WIP typed R15 keep-ends rebuild: walk-a **Dimension updated r=15.0** but point-on-line slid inners (90°, C **1507.5**, xmin **−25.099**, A24 fillet fail, vol **38124** 7/8). Now type Smart Dim rebuilds the bulge with clicked ends fixed. sketch_tools **284/0** ends (10,±12.5). Next: walk 7 ×3. No PR.
 - WIP 3-point ends are point-on-line on nearby **profile** lines (0.5 mm), not vertex coincident at view-span snap. That was locking the chord (and grabbing the ellipse: dim 373) so typed 15.001→15 was rejected. sketch_tools **284/0**, typed R15 **success** 15.0000. Convert+Offset not retried (rung 9). Next: walk 7 ×3. No PR.
