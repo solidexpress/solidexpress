@@ -319,43 +319,22 @@ class WalkChrome:
             self.d.wait_idle(frames=1)
 
     def frame_clickable(self, *uvs) -> None:
-        """Zoom/pan so every UV is clear of the left rail and finish bar.
+        """Zoom so every UV is on-canvas, clear of the left rail and finish bar.
 
-        Fit the whole set together. Framing one endpoint at a time can push
-        the other onto the finish bar (walk4 37+94 mm path).
+        Uses camera frame_target (same zoom-to-target as a geometry click).
+        Arrow/PageDown pan leaked into rail focus (SnapToggle/Select) and
+        spun 40 key retries per pick — A12 hex 175s, A18 hung on Right.
         """
         points = [uv for uv in uvs if uv is not None]
         if not points:
             return
-        size = (self.refresh("window").get("window") or {}).get("size") or [1280, 800]
-        w, h = float(size[0]), float(size[1])
-        clickable_w = max(w - 98.0, 1.0)
-        clickable_h = max(h - 112.0, 1.0)
-        for _ in range(40):
-            if all(self._uv_clickable(uv) for uv in points):
-                return
-            screens = [self._screen_of(uv) for uv in points]
-            if any(screen is None for screen in screens):
-                self.d.key("pagedown")
-                self.d.wait_idle(frames=1)
-                continue
-            xs = [float(screen[0]) for screen in screens]
-            ys = [float(screen[1]) for screen in screens]
-            min_x, max_x = min(xs), max(xs)
-            min_y, max_y = min(ys), max(ys)
-            if (max_x - min_x) > clickable_w * 0.85 or (max_y - min_y) > clickable_h * 0.85:
-                self.d.key("pagedown")
-            elif min_y < 88:
-                self.d.key("down")
-            elif max_y > h - 24:
-                self.d.key("up")
-            elif min_x < 90:
-                self.d.key("right")
-            elif max_x > w - 8:
-                self.d.key("left")
-            else:
-                self.d.key("pagedown")
-            self.d.wait_idle(frames=1)
+        xs = [float(p[0]) for p in points]
+        ys = [float(p[1]) for p in points]
+        span = max(max(xs) - min(xs), max(ys) - min(ys), 24.0) * 1.5 + 16.0
+        cx = (min(xs) + max(xs)) * 0.5
+        cy = (min(ys) + max(ys)) * 0.5
+        self.d.frame_target(sketch=[cx, cy], span=float(span))
+        self.d.wait_idle(frames=1)
 
     def sketch_bbox(self) -> dict | None:
         pts = []

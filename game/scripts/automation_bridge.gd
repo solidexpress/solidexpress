@@ -994,6 +994,30 @@ func _cmd_wheel(req: Dictionary) -> Dictionary:
 	return {"at": _v2(pos), "notches": notches}
 
 
+func _camera_nav_key(key: Key) -> bool:
+	match key:
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_PAGEUP, KEY_PAGEDOWN, KEY_F, KEY_HOME:
+			return true
+		_:
+			return false
+
+
+func _maybe_return_viewport_for_nav(key: Key) -> void:
+	# Rail/Snap/Select keep FOCUS_CLICK; camera arrows then walk the rail
+	# instead of panning (walk 7 A18 hung sending Right into SnapToggle).
+	if not _camera_nav_key(key):
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var owner := vp.gui_get_focus_owner()
+	if owner is LineEdit or owner is TextEdit:
+		return
+	var ix = _main().get("interaction")
+	if ix != null and ix.has_method("return_viewport_keys"):
+		ix.return_viewport_keys()
+
+
 func _cmd_key(req: Dictionary) -> Dictionary:
 	var action := str(req.get("action", "tap")).to_lower()
 	var combo := str(req.get("combo", req.get("key", ""))).strip_edges()
@@ -1001,6 +1025,8 @@ func _cmd_key(req: Dictionary) -> Dictionary:
 		return {"error": "key needs combo"}
 	var parsed := _parse_combo(combo)
 	var key: Key = parsed["key"]
+	if action != "down" and action != "up":
+		_maybe_return_viewport_for_nav(key)
 	var key_is_mod := _is_pure_mod(key)
 	if action == "down":
 		if key_is_mod:
