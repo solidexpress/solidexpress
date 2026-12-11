@@ -116,8 +116,7 @@ class Rows06Chunk1:
 
     @row("A6", chunk=1, on="rung06", expect={"blocker": "A5", "sketch": True})
     def row_A6(self) -> None:
-        made = self.three_point_arc((30, 170), (50, 150), (30, 130))
-        self.dim_radius((30, 150), 20, "20")
+        made = self.three_point_arc((30, 170), (50, 150), (30, 130), radius="20")
         arc = self.nearest_arc((30, 150), 20)
         r = float(arc.get("radius", 0)) if arc else 0.0
         types = self.constraint_types()

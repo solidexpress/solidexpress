@@ -646,10 +646,8 @@ static func sketch_front_c(ctx: FilmContext) -> void:
 	await mirror_entities(ctx, axis_17(), jaw_mid, jaw_outer(false))
 	if _failed():
 		return
-	await FilmSteps.three_point_arc(ctx, jaw_inner(false), throat(), jaw_inner(true), 0.0)
-	if _failed():
-		return
-	await dim_one(ctx, throat(), mm_text("R15"))
+	await FilmSteps.three_point_arc(ctx, jaw_inner(false), throat(), jaw_inner(true), 0.0,
+			mm_text("R15"))
 	if _failed():
 		return
 	await _trim_c_opening(ctx)

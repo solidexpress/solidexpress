@@ -133,6 +133,9 @@ static func add_three_point(sketch, p1: Vector2, p2: Vector2, p3: Vector2, tol: 
 	if aid == "":
 		return ""
 	constrain_three_point_on_line(sketch, aid, p1, p3, minf(tol, ON_LINE_MM))
+	# Pin start/end to nearby vertices so a later typed radius can drive the
+	# bulge without walking the ends (walk 7 R15 / walk 6 R20).
+	constrain_ends_to_nearby(sketch, aid, maxf(tol, ON_LINE_MM))
 	return aid
 
 
@@ -224,3 +227,61 @@ static func _endpoint_on_line(sketch, line_id: String, pt: Vector2, tol: float) 
 	if pt.distance_to(info["end"]) <= tol:
 		return {"id": line_id, "role": "end"}
 	return {}
+
+
+## Coincident each arc end to the nearest existing line/arc vertex.
+static func constrain_ends_to_nearby(sketch, arc_id: String, tol: float) -> void:
+	if sketch == null or arc_id == "":
+		return
+	var info: Dictionary = sketch.entity_info(arc_id)
+	if str(info.get("type", "")) != "arc":
+		return
+	for role in ["start", "end"]:
+		var pt: Vector2 = info[role]
+		var hit := _nearest_vertex(sketch, arc_id, pt, tol)
+		if hit.is_empty():
+			continue
+		if _already_joined(sketch, arc_id, role, str(hit["id"]), str(hit["role"])):
+			continue
+		sketch.add_constraint("coincident", [
+			{"entity": arc_id, "role": role},
+			{"entity": hit["id"], "role": hit["role"]}], 0.0)
+
+
+static func _nearest_vertex(sketch, skip_id: String, pt: Vector2, tol: float) -> Dictionary:
+	var best := {}
+	var best_d := tol
+	for id in sketch.entity_ids():
+		if str(id) == skip_id:
+			continue
+		var other: Dictionary = sketch.entity_info(id)
+		var kind := str(other.get("type", ""))
+		if kind != "line" and kind != "arc":
+			continue
+		for role in ["start", "end"]:
+			if not other.has(role):
+				continue
+			var d := pt.distance_to(other[role] as Vector2)
+			if d < best_d:
+				best_d = d
+				best = {"id": str(id), "role": role}
+	return best
+
+
+static func _already_joined(sketch, a_id: String, a_role: String, b_id: String, b_role: String) -> bool:
+	for cid in sketch.constraint_ids():
+		var cinfo: Dictionary = sketch.constraint_info(str(cid))
+		if str(cinfo.get("type", "")) != "coincident":
+			continue
+		var hit_a := false
+		var hit_b := false
+		for ref in cinfo.get("refs", []):
+			if typeof(ref) != TYPE_DICTIONARY:
+				continue
+			var eid := str(ref.get("entity", ""))
+			var role := str(ref.get("role", "self"))
+			hit_a = hit_a or (eid == a_id and role == a_role)
+			hit_b = hit_b or (eid == b_id and role == b_role)
+		if hit_a and hit_b:
+			return true
+	return false

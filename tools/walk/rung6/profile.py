@@ -27,7 +27,7 @@ class ProfileGestures:
         return {"arcs": self.ents("arc"), "status": self.S()}
 
 
-    def three_point_arc(self, p1, bulge, p3) -> dict:
+    def three_point_arc(self, p1, bulge, p3, radius: str | None = None) -> dict:
         self._frame_uv(p1, bulge, p3)
         self._arm_sketch_tool("rail:Arc")
         self.variant("Three Point")
@@ -39,6 +39,9 @@ class ProfileGestures:
         self._set_snap(was)
         self.d.wait_idle(frames=3)
         self.refresh("sketch", "status")
+        if radius:
+            self.type_radius_value(radius)
+            self.refresh("sketch", "status")
         return {"arcs": self.ents("arc"), "status": self.S()}
 
 
@@ -72,6 +75,8 @@ class ProfileGestures:
             self.click(sketch=list(end))
         self._set_snap(was)
         self.d.wait_idle(frames=3)
+        self.refresh("sketch", "status")
+        self.type_radius_value("12.5")
         self.refresh("sketch", "status")
         return {"arcs": self.ents("arc"), "status": self.S()}
 

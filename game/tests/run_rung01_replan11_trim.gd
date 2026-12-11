@@ -15,6 +15,7 @@ func _init() -> void:
 	print("rung01 replan11 WP4 trim cutter")
 	await test_prefers_cross_jaw_cutter()
 	await test_along_jaw_refusal()
+	await test_profile_line_cutter_stale_datum()
 	await test_toggle_replaces_jaw_cutters()
 	await test_toggle_outside_jaw()
 	check(true, "validation path")
@@ -113,6 +114,26 @@ func test_along_jaw_refusal() -> void:
 			"along-jaw-only trim names the leftover (log: %s)" % str(status_log))
 	check(not SketchMode.profile_is_closed(sm.sketch) or _arc_radius_near(sm, HEAD) < 0.0,
 			"profile is not closed after the along-jaw refusal")
+	await _shutdown(main)
+
+
+func test_profile_line_cutter_stale_datum() -> void:
+	print("-- profile Line across the jaw wins after angle-datum ids go stale")
+	var main = await _boot()
+	var sm: SketchMode = main.sketch_mode
+	var cutter_id := _build_jaw(sm, 12.0, Vector2.ZERO)
+	sm.sketch.remove_entity(cutter_id)
+	_add_along_jaw(sm.sketch)
+	var x0 := HEAD - JAW_ACROSS * 25.0
+	var x1 := HEAD + JAW_ACROSS * 25.0
+	sm.sketch.add_line(x0.x, x0.y, x1.x, x1.y)
+	sm._angle_datum_lines.clear()
+	status_log.clear()
+	sm.trim_at(SHAFT_SIDE)
+	check(_status_has("Trimmed open jaw"),
+			"stale datum ids still open the jaw with a profile Line (log: %s)" % str(status_log))
+	check(not _status_has("runs along the jaw"),
+			"along-jaw construction is not the cutter (log: %s)" % str(status_log))
 	await _shutdown(main)
 
 

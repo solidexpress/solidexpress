@@ -528,7 +528,7 @@ class WalkUI08(WalkChrome):
         self.click(sketch=list(b))
         self.refresh("sketch", "status")
 
-    def three_point_arc(self, p1, bulge, p3) -> None:
+    def three_point_arc(self, p1, bulge, p3, radius: str | None = None) -> None:
         self._frame_uv(p1, bulge, p3)
         self._arm_sketch_tool("rail:Arc")
         self.variant("Three Point")
@@ -537,6 +537,9 @@ class WalkUI08(WalkChrome):
             self.click(sketch=list(pt))
             self.d.wait_idle(frames=2)
         self.refresh("sketch", "status")
+        if radius:
+            self.type_radius_value(radius)
+            self.refresh("sketch", "status")
 
     def sketch_pin(self) -> None:
         # Click-drawing at the assembly origin is stolen by the inserted

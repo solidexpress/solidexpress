@@ -1746,7 +1746,7 @@ func _variant_arm_hint(v: String) -> String:
 	if tool == Tool.CIRCLE and v == "three_point":
 		return "Circle · Three Point — click 3 points on the rim"
 	if tool == Tool.ARC and v == "three_point":
-		return "Arc · Three Point — click the start, the bulge, then the end"
+		return "Arc · Three Point — click the start, the bulge, then the end (or type a radius)"
 	var hint := tool_arm_hint(tool)
 	if hint != "":
 		return hint
@@ -1880,6 +1880,8 @@ func has_single_dof_preview() -> bool:
 		Tool.CIRCLE:
 			return tool_variant == "center" and _tool_points.size() == 1
 		Tool.ARC:
+			if tool_variant == "three_point":
+				return _tool_points.size() == 2
 			return tool_variant == "center" and _tool_points.size() == 1
 		_:
 			return false
@@ -1901,6 +1903,11 @@ func preview_distance() -> float:
 		return 0.0
 	if _length_override >= 0.0:
 		return _length_override
+	if tool == Tool.ARC and tool_variant == "three_point" and _tool_points.size() == 2:
+		var ctr_v: Variant = _circumcenter(_tool_points[0], _tool_points[1], _hover)
+		if ctr_v == null:
+			return 0.0
+		return (_tool_points[0] as Vector2).distance_to(ctr_v as Vector2)
 	if tool == Tool.POLYGON and tool_variant == "across_flats":
 		return _tool_points[0].distance_to(_polygon_pointer_tip(_tool_points[0], _hover))
 	return _tool_points[_tool_points.size() - 1].distance_to(_hover)
@@ -2042,6 +2049,8 @@ func effective_hover() -> Vector2:
 		if tool == Tool.POLYGON and _tool_points.size() == 1:
 			return _polygon_pointer_tip(_tool_points[0], _hover)
 		return _hover
+	if tool == Tool.ARC and tool_variant == "three_point" and _tool_points.size() == 2:
+		return _three_point_end_at_radius(_tool_points[0], _tool_points[1], _hover, _length_override)
 	var last: Vector2 = _tool_points[_tool_points.size() - 1]
 	var d := _hover - last
 	if d.length_squared() < 1e-12:
@@ -4135,19 +4144,21 @@ func trim_at(pos2: Vector2) -> bool:
 	return true
 
 
-func _nearest_construction_line(p: Vector2, max_dist: float) -> Dictionary:
+func _nearest_construction_line(p: Vector2, max_dist: float, along_dir: Vector2 = Vector2.ZERO) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := max_dist
 	for id in sketch.entity_ids():
 		if not sketch.is_construction(id):
 			continue
-		if _angle_datum_lines.has(id):
+		if _is_angle_datum_line(id):
 			continue
 		var info: Dictionary = sketch.entity_info(id)
 		if str(info.get("type", "")) != "line":
 			continue
 		var a: Vector2 = info["start"]
 		var b: Vector2 = info["end"]
+		if along_dir.length_squared() > 1e-8 and _dirs_within_deg(b - a, along_dir, 2.0):
+			continue
 		var d := SketchGeom.point_line_distance(p, a, b)
 		if d > best_d:
 			continue
@@ -4469,20 +4480,29 @@ func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
 		side_ids[str(s["id"])] = true
 	if sides.size() == 2:
 		for id in sketch.entity_ids():
-			if _angle_datum_lines.has(id) or side_ids.has(str(id)):
+			if _is_angle_datum_line(id) or side_ids.has(str(id)):
 				continue
 			var info: Dictionary = sketch.entity_info(id)
 			if str(info.get("type", "")) != "line":
 				continue
 			var a: Vector2 = info["start"]
 			var b: Vector2 = info["end"]
-			if jaw_dir.length_squared() > 1e-8 and _dirs_within_deg(b - a, jaw_dir, 2.0):
-				continue
 			var is_con := sketch.is_construction(id)
+			var crosses := false
 			if is_con:
-				if not _cutter_crosses_both_sides(a, b, sides):
-					continue
-			elif not _cutter_crosses_both_side_interiors(a, b, sides):
+				crosses = _cutter_crosses_both_sides(a, b, sides)
+			else:
+				# Walk A9 draws a regular Line across the jaw. Corner jitter
+				# can miss the 0.02–0.98 interior band; a full-side cross
+				# is still the mouth cutter.
+				crosses = _cutter_crosses_both_side_interiors(a, b, sides) \
+						or _cutter_crosses_both_sides(a, b, sides)
+			if not crosses:
+				continue
+			# A long profile cutter must not be skipped just because it is
+			# also the longest line (`_jaw_profile_dir` fallback).
+			if jaw_dir.length_squared() > 1e-8 and _dirs_within_deg(b - a, jaw_dir, 2.0) \
+					and not crosses:
 				continue
 			var d := SketchGeom.point_segment_distance(pos2, a, b)
 			if d < best_d:
@@ -4490,7 +4510,7 @@ func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
 				best = {"id": id, "a": a, "b": b}
 	if not best.is_empty() and _jaw_click_reaches_cutter(pos2, best_d, sides):
 		return best
-	return _nearest_construction_line(pos2, 40.0)
+	return _nearest_construction_line(pos2, 40.0, jaw_dir)
 
 
 func _jaw_click_reaches_cutter(pos2: Vector2, cutter_d: float, sides: Array) -> bool:
@@ -4719,7 +4739,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 			for id in dids:
 				if wall_ids.has(str(id)):
 					names_wall = true
-				if _angle_datum_lines.has(str(id)):
+				if _is_angle_datum_line(str(id)):
 					names_datum = true
 			if names_wall or names_datum:
 				jaw_angle = float(dim.get("value", 0.0))
@@ -5423,7 +5443,7 @@ func _delete_other_non_datum_construction_lines() -> void:
 	for id in sketch.entity_ids():
 		if not sketch.is_construction(id):
 			continue
-		if _angle_datum_lines.has(id):
+		if _is_angle_datum_line(id):
 			continue
 		if str(sketch.entity_info(id).get("type", "")) != "line":
 			continue
@@ -5448,7 +5468,7 @@ func _drop_replaced_jaw_cutter_construction(keep_id: String) -> void:
 		return
 	var drop: Array[String] = []
 	for id in sketch.entity_ids():
-		if id == keep_id or _angle_datum_lines.has(id):
+		if id == keep_id or _is_angle_datum_line(id):
 			continue
 		if not sketch.is_construction(id):
 			continue
@@ -5481,7 +5501,7 @@ func toggle_construction_selected() -> void:
 			for id in sketch.entity_ids():
 				if id in selected:
 					continue
-				if not sketch.is_construction(id) or _angle_datum_lines.has(id):
+				if not sketch.is_construction(id) or _is_angle_datum_line(id):
 					continue
 				var info: Dictionary = sketch.entity_info(id)
 				if str(info.get("type", "")) != "line":
@@ -6131,12 +6151,15 @@ func click(pos2: Vector2) -> void:
 		if _length_override < MIN_SEGMENT_MM:
 			status.emit("Too short")
 			return
-		var last: Vector2 = _tool_points[_tool_points.size() - 1]
-		var d := pos2 - last
-		if d.length_squared() < 1e-12:
-			pos2 = last + Vector2(_length_override, 0.0)
+		if tool == Tool.ARC and tool_variant == "three_point" and _tool_points.size() == 2:
+			pos2 = _three_point_end_at_radius(_tool_points[0], _tool_points[1], pos2, _length_override)
 		else:
-			pos2 = last + d.normalized() * _length_override
+			var last: Vector2 = _tool_points[_tool_points.size() - 1]
+			var d := pos2 - last
+			if d.length_squared() < 1e-12:
+				pos2 = last + Vector2(_length_override, 0.0)
+			else:
+				pos2 = last + d.normalized() * _length_override
 		_length_override = -1.0
 	elif tool == Tool.POLYGON and _tool_points.size() == 1 and not _point_from_length:
 		pos2 = _polygon_pointer_tip(_tool_points[0], pos2)
@@ -6488,6 +6511,106 @@ func _circumcenter(a: Vector2, b: Vector2, c: Vector2) -> Variant:
 	return Vector2(ux, uy)
 
 
+## Third 3-point click on the circle of `radius` through p1 and p2 (the bulge).
+func _three_point_end_at_radius(p1: Vector2, p2: Vector2, hover: Vector2, radius: float) -> Vector2:
+	var chord := p2 - p1
+	var d := chord.length()
+	if d < 1e-9:
+		return hover
+	var r := maxf(radius, d * 0.5 + 1e-6)
+	var mid := (p1 + p2) * 0.5
+	var n := Vector2(-chord.y, chord.x).normalized()
+	var h := sqrt(maxf(0.0, r * r - (d * 0.5) * (d * 0.5)))
+	var best_p3 := hover
+	var best_score := INF
+	for sign in [1.0, -1.0]:
+		var c: Vector2 = mid + n * h * sign
+		var from := hover - c
+		if from.length_squared() < 1e-12:
+			from = (p2 - c).rotated(PI * 0.5)
+			if from.length_squared() < 1e-12:
+				from = n
+		var p3: Vector2 = c + from.normalized() * r
+		if p3.distance_to(p1) < 1e-3 or p3.distance_to(p2) < 1e-3:
+			p3 = c + from.rotated(0.35).normalized() * r
+		var sa := (p1 - c).angle()
+		var ea := (p3 - c).angle()
+		var ma := (p2 - c).angle()
+		var from_m := fposmod(ma - sa, TAU)
+		var span := fposmod(ea - sa, TAU)
+		if span < 1e-9:
+			span = TAU
+		var score := p3.distance_to(hover)
+		if from_m > span + 1e-6:
+			score += 1.0e6
+		if score < best_score:
+			best_score = score
+			best_p3 = p3
+	return best_p3
+
+
+## Driving radius on a 3-point arc. Typed value is already the radius; an
+## untyped click still gets a radius dim so the user (and walks) can type it.
+func _drive_three_point_radius(aid: String, typed: bool) -> void:
+	if sketch == null or aid == "":
+		return
+	var info: Dictionary = sketch.entity_info(aid)
+	var r := float(info.get("radius", 0.0))
+	remember_numeric(r)
+	run_solve()
+	info = sketch.entity_info(aid)
+	r = float(info.get("radius", r))
+	if r <= 1e-6:
+		return
+	if _entity_has_constraint(aid, "radius") or _entity_has_constraint(aid, "diameter"):
+		_last_commit_text = "Arc · Three Point R%.4f" % r
+		status.emit(_last_commit_text)
+		return
+	var rcid: String = sketch.add_constraint("radius", [{"entity": aid, "role": "self"}], r)
+	if rcid == "":
+		return
+	_record_dimension("radius", [aid], r, rcid)
+	_tag_label_anchor({"label_anchor": "rim"}, [aid])
+	run_solve()
+	info = sketch.entity_info(aid)
+	r = float(info.get("radius", r))
+	_last_commit_text = "Arc · Three Point R%.4f%s" % [r, " — typed" if typed else ""]
+	status.emit(_last_commit_text)
+	_redraw()
+	if typed:
+		return
+	# Immediate Smart Dim: the on-canvas editor is how a user types R15.
+	for i in range(dimensions.size() - 1, -1, -1):
+		var dim: Dictionary = dimensions[i]
+		if str(dim.get("type", "")) == "radius" and str(dim.get("cid", "")) == rcid:
+			_emit_dimension_edit(i)
+			break
+
+
+## Construction +X / jaw diagonal used only as an angle datum. Undo/redo
+## reissues entity ids, so the node dict is not the source of truth.
+func _is_angle_datum_line(id: String) -> bool:
+	if id == "" or sketch == null:
+		return false
+	# Undo/redo reissues e1… ids. A leftover dict entry must not tag a
+	# profile Line as a datum (walk 1 A9 then skips the real cutter).
+	if not sketch.is_construction(id):
+		return false
+	if str(sketch.entity_info(id).get("type", "")) != "line":
+		return false
+	if _angle_datum_lines.has(id):
+		return true
+	for cid in sketch.constraint_ids():
+		var info: Dictionary = sketch.constraint_info(str(cid))
+		var kind := str(info.get("type", ""))
+		if kind != "angle" and kind != "midpoint":
+			continue
+		for ref in info.get("refs", []):
+			if typeof(ref) == TYPE_DICTIONARY and str(ref.get("entity", "")) == id:
+				return true
+	return false
+
+
 func _click_arc(pos2: Vector2) -> void:
 	_tool_points.append(pos2)
 	match tool_variant:
@@ -6496,12 +6619,11 @@ func _click_arc(pos2: Vector2) -> void:
 				var p1 := _tool_points[0]
 				var p2 := _tool_points[1]
 				var p3 := _tool_points[2]
+				var typed := _point_from_length
 				var aid := SketchTangentArc.add_three_point(
 						sketch, p1, p2, p3, _snap_radius())
 				if aid != "":
-					var info: Dictionary = sketch.entity_info(aid)
-					remember_numeric(float(info.get("radius", 0.0)))
-					run_solve()
+					_drive_three_point_radius(aid, typed)
 				_tool_points.clear()
 		"tangent":
 			# First click near existing curve endpoint; second = end.

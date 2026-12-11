@@ -41,6 +41,8 @@ func _init() -> void:
 	test_trim_prunes_dimension_label(main)
 	test_typed_length_line(main)
 	test_typed_radius_circle(main)
+	test_typed_radius_three_point_arc(main)
+	test_three_point_typed_radius_dim(main)
 	test_dim_blank_ignores_mouse_while_editing(main)
 	test_smart_dim_table_matches_legacy()
 
@@ -733,6 +735,67 @@ func test_typed_radius_circle(main) -> void:
 	var info: Dictionary = sm.sketch.entity_info(ids[0])
 	check(info.get("type", "") == "circle", "entity is circle")
 	check(absf(info["radius"] - 7.0) < 1e-4, "circle radius is typed 7")
+	sm.cancel()
+
+
+func test_typed_radius_three_point_arc(main) -> void:
+	print("- typed radius locks three-point arc")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.ARC)
+	sm.set_tool_variant("three_point")
+	sm.click(Vector2(0.0, 10.0))
+	sm.click(Vector2(8.0, 0.0))
+	sm.hover(Vector2(0.0, -10.0))
+	check(sm.has_single_dof_preview(), "3-point bulge step is single-DOF")
+	check(sm.commit_at_length(15.0), "commit typed 3-point radius")
+	var ids: PackedStringArray = sm.sketch.entity_ids()
+	check(ids.size() == 1, "3-point created one arc")
+	var info: Dictionary = sm.sketch.entity_info(ids[0])
+	check(info.get("type", "") == "arc", "entity is arc")
+	check(absf(float(info["radius"]) - 15.0) < 1e-3, "typed 3-point radius 15 (got %.4f)" % float(info["radius"]))
+	sm.cancel()
+
+
+func test_three_point_typed_radius_dim(main) -> void:
+	print("- 3-point radius dim drives R after a jittered bulge click")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(-10.0, 12.5))
+	sm.click(Vector2(10.0, 12.5))
+	sm.click(Vector2(-10.0, -12.5))
+	sm.click(Vector2(10.0, -12.5))
+	sm.set_tool(SketchMode.Tool.ARC)
+	sm.set_tool_variant("three_point")
+	sm.click(Vector2(10.0, 12.5))
+	sm.click(Vector2(22.0, 1.0))
+	sm.click(Vector2(10.0, -12.5))
+	var aid := ""
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "arc":
+			aid = str(id)
+	check(aid != "", "3-point arc exists")
+	var di := -1
+	for i in sm.dimensions.size():
+		if str(sm.dimensions[i].get("type", "")) == "radius":
+			di = i
+	check(di >= 0, "3-point commit created a radius dim")
+	var result := sm.set_dimension_value(di, 15.0)
+	check(result != "failed", "typed radius 15 solved (got %s)" % result)
+	var info: Dictionary = sm.sketch.entity_info(aid)
+	check(absf(float(info["radius"]) - 15.0) <= 0.05, "driven radius 15 (got %.4f)" % float(info["radius"]))
+	var a: Vector2 = info["start"]
+	var b: Vector2 = info["end"]
+	var pin_hi := a.distance_to(Vector2(10.0, 12.5)) <= 0.2 or b.distance_to(Vector2(10.0, 12.5)) <= 0.2
+	var pin_lo := a.distance_to(Vector2(10.0, -12.5)) <= 0.2 or b.distance_to(Vector2(10.0, -12.5)) <= 0.2
+	check(pin_hi and pin_lo, "ends stayed on the jaw inners (start=%s end=%s)" % [str(a), str(b)])
 	sm.cancel()
 
 

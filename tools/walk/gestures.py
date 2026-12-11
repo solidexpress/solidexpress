@@ -325,6 +325,44 @@ class WalkGestures(Walk):
         self.d.wait_idle(frames=2)
         return self._dim_editor_text()
 
+    def type_radius_value(self, value: str) -> dict:
+        """Type a radius into the immediate 3-point dim, not a geometry click."""
+        self.d.wait_idle(frames=3)
+        self.refresh("dims", "controls", "focus")
+        if self._dim_editor_open():
+            self.d.key("ctrl+a")
+            self._type_dim_editor(value)
+            self.enter()
+            self.refresh("dims", "status")
+            return {"texts": self.dim_texts(), "status": self.S()}
+        focus = str(self.st.get("focus", ""))
+        if "Radius" in focus or "Dim" in focus:
+            self.d.type(value, delay_ms=10)
+            self.enter()
+            self.refresh("dims", "status")
+            return {"texts": self.dim_texts(), "status": self.S()}
+        radius_dims = [
+            d for d in self.dims()
+            if str((d.get("raw") or {}).get("type", "")) == "radius"
+            or str(d.get("type", "")) == "radius"
+        ]
+        dim = radius_dims[-1] if radius_dims else None
+        if dim is None:
+            fresh = [d for d in self.dims() if "°" not in str(d.get("text", ""))]
+            dim = fresh[-1] if fresh else None
+        if dim is not None:
+            if hasattr(self, "fit_sketch"):
+                self.fit_sketch()
+            opened = self.open_label(dim)
+            if opened:
+                self.d.key("ctrl+a")
+                self._type_dim_editor(value)
+                self.enter()
+            else:
+                self.edit_dim(dim, value)
+        self.refresh("dims", "status")
+        return {"texts": self.dim_texts(), "status": self.S()}
+
     def _entities(self, kind: str | None = None) -> list[dict]:
         if kind is not None:
             self.refresh("sketch", "status")

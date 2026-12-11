@@ -171,8 +171,7 @@ class Rows07Chunk1:
     def row_A9(self) -> None:
         p1 = self.nearest_profile_uv(self.jaw_inner(False))
         p3 = self.nearest_profile_uv(self.jaw_inner(True))
-        made = self.three_point_arc(p1, self.throat(), p3)
-        self.dim_one(self.throat(), "15")
+        made = self.three_point_arc(p1, self.throat(), p3, radius="15")
         arcs = self.ents("arc") or made["arcs"]
         r = float(arcs[-1].get("radius") or 0) if arcs else 0.0
         self.clause("variant three_point", "Three" in made["status"] or bool(arcs), made["status"])

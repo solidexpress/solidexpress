@@ -125,7 +125,7 @@ class ProfileGestures:
         self.refresh("sketch", "status")
         return {"ellipses": self.ents("ellipse"), "status": self.S()}
 
-    def three_point_arc(self, p1, bulge, p3) -> dict:
+    def three_point_arc(self, p1, bulge, p3, radius: str | None = None) -> dict:
         # Frame before arming Arc so pan keys are not strokes of the tool.
         self._frame_uv(p1, bulge, p3)
         self._arm_sketch_tool("rail:Arc")
@@ -138,6 +138,9 @@ class ProfileGestures:
         self._set_snap(was)
         self.d.wait_idle(frames=3)
         self.refresh("sketch", "status")
+        if radius:
+            self.type_radius_value(radius)
+            self.refresh("sketch", "status")
         return {"arcs": self.ents("arc"), "status": self.S()}
 
     def circle_at(self, centre, rim) -> dict:
