@@ -8733,7 +8733,8 @@ func _commit_dimension_stepwise(index: int, dim: Dictionary, cid: String, target
 					dim["value"] = target
 					dim.erase("expr")
 					dimensions[index] = dim
-					SketchTangentArc.pin_ends(sketch, eid)
+					# Ends were Fix-pinned at 3-point commit. Do not add a
+					# second pair here — that inferred 90° and grew the C.
 					run_solve()
 					einfo = sketch.entity_info(eid)
 					if absf(float(einfo.get("radius", target)) - target) > 1e-3:
