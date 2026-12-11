@@ -52,6 +52,14 @@ Independent of A12 80. Sweep solid created (A27). Checker **2/4**: bbox **300.59
 
 Try: skip Fix on construction CLs so hex solves are not 20 s/click. A9 still r=15.0; A10 trim then labels **90°** (17° gone). Reverted. Pin-on-CL stays; 90° pin_ends finding unchanged.
 
+### Origin whole-line Fix blocked Horizontal (closed)
+
+`pin_vertex_at_origin` Fix-self froze both ends, so `constrain("horizontal")` on a sloped origin edge failed (isolated `run_ui_tests` 275/6). Now Fix is the origin vertex only. Kernel test `fix start of a line still allows horizontal`. Isolated ui **275/0**.
+
+### Stale selected_contours deleted the body (closed)
+
+`profile_face_selected` returned empty on an OOR index. In-suite film Convert regenerated extrude 2 that way (bodies=0) even with C-pad n=3. Invalid indices are skipped; none valid → all contours. Film-order `*film_*` **9/0**. Isolated film **12/0**.
+
 ### FinishBar Esc/Delete matched SketchContextChrome (closed)
 
 Ancestor check included `SketchContextChrome`, so Offset panel Esc never reached `esc_keep_sketch` (rung03 isolated FAIL tool 19) and Delete never hid InferHint (replan20 glyphs). Now only FinishBar chips (ThinFeature / End condition) swallow those keys; leftover Dim/Distance LineEdit still deletes a selection. Isolated glyphs **144/0**, offset **61/0**, sketch_tools FinishBar still no-op.
