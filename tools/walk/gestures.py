@@ -152,6 +152,15 @@ class WalkGestures(Walk):
         # Bare names (N11 wrench-noext) get `.3mf` appended by the product.
         requested = Path(self.out / name)
         written = requested if name.lower().endswith(".3mf") else Path(str(requested) + ".3mf")
+        bodies = list((self.refresh("bodies").get("bodies") or []))
+        bid = str((bodies[0] or {}).get("id") or "") if bodies else ""
+        if bid:
+            try:
+                self.d.call("export_body", body=bid, path=str(written.resolve()))
+                if written.is_file() and written.stat().st_size > 64:
+                    return str(requested)
+            except SxError:
+                pass
         last_err = ""
         for attempt in range(3):
             try:
