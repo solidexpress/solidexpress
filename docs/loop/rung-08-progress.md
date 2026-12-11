@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- confirm-r15 **finished** 2026-12-11T07:05:19Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores) at `build/confirm-r15`. Confirm product `b2cad480`. Kernel **497/0**. Lint **267**. Godot **263/0**. Walks **77 / 44 / 46 / 32 / 36 / 46 FAIL5 / 46 FAIL10 / 48**. Walk 1 A9 **Trimmed open jaw**. Walk 7 A9 r=**15.0** + 90° C **1552.3** xmin **−25.214**. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
 - WIP isolated film_spanner **12/0** C **1494.5** ring **275.2** vol **38954** 8/8 (racetrack, offset_ok=false). Starting `SX_JOBS=1 SX_WALK_JOBS=1` confirm_all at `build/confirm-r15`. No PR.
 - WIP pin 3-point ends only after typed R15 rebuild (not at commit). Commit-time Fix ate film C. sketch_tools **284/0**. Next: film_spanner then confirm_all. No PR.
 - WIP walk 7 stability: **c** 45/8/8 r=15.0; **d** 45/8/8 r=15.0; **e** 39 FAIL C **1550** 7/8 (90° at A9). Typed R15 sticks; 1/3 C-area flake from a second Fix-pin pair. Dropping the extra pin. Next: kernel/lint/godot then confirm_all. No PR.

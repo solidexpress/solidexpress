@@ -1,47 +1,43 @@
-# Rung 8 failing — confirm-r14 (source teardown)
+# Rung 8 failing — confirm-r15 (typed R15; pin 90°)
 
-Test-and-fix on `cursor/rung-08-20261019` confirm product `478bbdc1`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+Test-and-fix on `cursor/rung-08-20261019` confirm product `b2cad480`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-10T23:42:36Z at `build/confirm-r14`. Kernel **497/0** (11479). Lint **267**. Headless **263/0**. Isolation suite **61/0**. Walks 2–6 and 8 at expected row totals. Walk 1 **77 FAIL 1**. Walk 7 **46 FAIL 8**. wrench-t14 **18/22** stays DIAG (T=14).
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-11T07:05:19Z at `build/confirm-r15`. Kernel **497/0** (11479). Lint **267**. Headless **263/0**. Walks 1–5 and 8 at expected row totals. Walk 6 **46 FAIL 5**. Walk 7 **46 FAIL 10**. wrench-t14 **18/22** stays DIAG (T=14).
 
 ## Closed this round
 
-### Source of C-pad sharing (Andy)
+### Walk 7 A9 types R15 (Andy, Dec 10)
 
-Not an in-process hexkey singleton. Each suite is a new Godot process. Shared state was:
+3-point commit opens a driving radius Smart Dim. Typing rebuilds the bulge through the clicked ends (`rebuild_keep_ends`) instead of a click-radius. Confirm A9 **r=15.0** (label `15`). Pre-confirm product runs **c** and **d** were checker **8/8** at r=15.0. Not leftover-Xvfb 12.96 / confirm-r14 14.34.
 
-- `SketchMode` (one node on `Main`): `_c_head_armed` + `_c_pad_golden` keyed only by entity ids that **reuse** across sketches. `cancel()` / `_end_sketch_session()` left the hold. File→New replaced `SxDocument` and used to leave those fields.
-- `ViewportInteraction` / `OpsPanel` / `sweep_boss` / `SxUi` static echo memo.
-- Esc on the interaction overlay marked handled after `cancel_stack()`, so `Main._unhandled_input` never cancelled sweep.
-- Harness leftovers (Xvfb reuse, `cp --reflink=auto` of `game/.godot`) from confirm-r13 stay as defense in depth.
+### Walk 1 A9 construction-line trim
 
-Fix: `_clear_session_scratch()` on cancel/exit/New/Open; golden tagged `_c_pad_fid`; recapture from live geometry on activate; `reset_document_session` on interaction/ops; `SxUi.reset_input_state`; `cancel_stack` cancels sweep and place. Details: `docs/loop/rung-08-state-sharing.md`.
+confirm-r14: `Trim failed — the construction li…`. Datum is construction+angle only (not midpoint, not recycled profile Line ids). confirm-r15 A9 **Trimmed open jaw**. Walk 1 **77/77**. wrench **28/28**.
 
-Isolation: `rung08_state_sharing` **61/0** (enter/Esc each mode, New/Open, reverse + two shuffles). In-suite film_spanner **12/0** n=3 C **1494.5** ring **275.2** vol **38961.319**. Isolated **12/0** vol **38957**.
+### Source of C-pad sharing (Andy, confirm-r14)
 
-### Walk 7 A24 view-key 0 (confirm-r13)
-
-Parked pointer over fillet Radius arrows is no longer an arrow commit. confirm-r14 A24 is `graph_add_fillet failed` (runner-gap), not view-key 0. A25 R20 still applied.
+Still in force: session scratch clears on cancel/exit/New/Open; golden tagged `_c_pad_fid`. Isolation `rung08_state_sharing` **61/0**. Details: `docs/loop/rung-08-state-sharing.md`.
 
 ## Remaining (log; do not loosen bands)
 
-### Walk 7 A9 R15 r=14.34 (item 2 this confirm)
+### Walk 7 Fix-pin inferred 90° (item 1 leftover)
 
-confirm-r13 A9 **15.006**. confirm-r14 **14.34**. Not leftover Xvfb 12.96. Three-point arc clicked; labels `20.0762` / `19.9956`. Cascade: A18 xmin **23.93**, A23 bbox **281.602** (−25.102), A24 fillet command fail, A34 vol **37705** **6/8**. A21 C **1498.3** ring **275.2** still present. A29 Offset **1895** PASS. Carry R15 click to **rung 9**.
+Typing R15 then `pin_ends` (construction Fix + coincident) inferred **90°**. Confirm labels `['17°', '29.817', '19.9978', '90°', '15']`. Cascade: A18 xmin **23.942**, A21 n=4 C **1552.3** extra **214.1**, A23 bbox **281.714** min **(−25.214)**, A24 R30 over limit, A29 Offset **1895** then bodies=0, no final **8/8**. Pre-confirm **e** was the same 90° / C **1550.6** 7/8. Three product tries (c/d 8/8, e 7/8) then this confirm. Carry pin/90° isolation to **rung 9**.
 
-### Film Convert+Offset never closed (isolated 5/5 including this round)
+### Walk 6 A12 80 missing (same 90°)
 
-Walk A29 Convert+Offset is the lesson pocket when the walk reaches it (this confirm **1895**). Film Convert of the filleted handle-top still keeps C-jaw crumbs (dump n=18). Offset of that set is 0-area chips. Racetrack 40–215 fallback isolated **and** in-suite **12/0** vol **38961**. Do not inset the racetrack. Do not loosen 0.5%. Carry film Convert+Offset closure to **rung 9**.
+Typed 3-point (R12.5 / R20) Fix-pin inferred 90°. A12 clause 80 FAIL. Sweep bbox **302.090** vs 304.1, final **5/7**. Carry to **rung 9**.
+
+### Film Convert+Offset never closed
+
+Walk A29 Convert+Offset is the lesson pocket when the walk reaches it (this confirm **1895**). Film Convert of the filleted handle-top still keeps C-jaw crumbs. Offset of that set is 0-area chips (`offset_ok=false`). Racetrack 40–215 fallback isolated **12/0** vol **38954.567**. Do not inset the racetrack. Do not loosen 0.5%. Carry film Convert+Offset closure to **rung 9**.
 
 | try | HEAD | offset_ok | film | vol | notes |
 |---|---|---|---|---|---|
 | 1–3 | confirm-r12 | false | isolated 12/0 racetrack | 38966.945 | 3 tries exhausted merge-prep |
 | 4 | `ecaa7960` | false | **12/0** in-suite | **38970.868** | C-pad n=3; racetrack dv **−1925** |
-| 5 | `478bbdc1` | false | **12/0** in-suite | **38961.319** | source teardown; walk A29 Offset **1895** |
-
-### Walk 1 A9 construction-line trim
-
-`Trim failed — the construction li…` (angle-datum line as cutter). Later rows still built a wrench (**28/28**). One-clean confirm — no restore. Carry to **rung 9**.
+| 5 | `478bbdc1` | false | **12/0** in-suite | **38961.319** | source teardown |
+| 6 | `b2cad480` | false | isolated **12/0** | **38954.567** | typed R15 pin-on-type; confirm A29 **1895** |
 
 ## Known findings (carried to rung 9)
 
@@ -49,10 +45,10 @@ Walk A29 Convert+Offset is the lesson pocket when the walk reaches it (this conf
 - **Hex wires (t0235).** Lesson Power-Trims inside both AF-25 hexes to a 12-point star in Sketch1. We leave two closed AF-25 polygons; kernel overlapping-hex punch is the same ring **275.2**. Wires differ; solid matches.
 - **C-head R1 (t0498).** Lesson fillets the outer C then remaining. Walk/film `fillet_remaining` is box-end 12-point face rims only.
 - **Hidden Lines Removed (t0321).** Lesson uses HLR after Exit Sketch. W cycle stays Shade / Edges / Wire. Viewing-only.
-- **Film Offset of Convert’d handle-top.** 18 ents / 0-area chips; elliptical_arc not an Offset KIND; film prune too weak vs walk chain-breaker prune. Racetrack in-band. Walk A29 Offset **1895** when the walk reaches it.
-- **Walk 7 A9 R15 r=14.34.** Not leftover Xvfb; not A24 view-key 0.
-- **Walk 1 A9 construction-line trim.** Wrench checker **28/28**.
+- **Film Offset of Convert’d handle-top.** 0-area chips; racetrack in-band. Walk A29 Offset **1895** when the walk reaches it.
+- **Walk 7 typed R15 + Fix-pin 90°.** r=15.0 stuck; C grew. Not leftover-Xvfb.
+- **Walk 6 A12 80 / 90°.** Same pin class.
 
 ## Not this round
 
-No second confirm. No band move. No racetrack inset. No PR. Headless **263/0**. Walk 7 not product-green on this confirm (A9 r=14.34). Walk 1 not 77/77 on this confirm (A9 trim).
+No second confirm. No band move. No racetrack inset. No PR. Headless **263/0**. Walk 7 not product-green on this confirm (90° C). Walk 6 not 46/46 on this confirm (80 dim). Walk 1 **is** 77/77.
