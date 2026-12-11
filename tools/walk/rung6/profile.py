@@ -636,6 +636,48 @@ class ProfileGestures:
         return out
 
 
+    def _drop_duplicate_stems(self) -> None:
+        """A10 redraw left two 50 mm stems on top of each other."""
+        seen: set[tuple] = set()
+        for ln in list(self.profile_lines()):
+            sa, sb = self._pt(ln.get("start") or [0, 0]), self._pt(ln.get("end") or [0, 0])
+            if abs(sa[0] - 30.0) > 3.0 or abs(sb[0] - 30.0) > 3.0:
+                continue
+            key = (
+                round(min(sa[0], sb[0]), 1), round(min(sa[1], sb[1]), 1),
+                round(max(sa[0], sb[0]), 1), round(max(sa[1], sb[1]), 1),
+            )
+            if key in seen:
+                eid = str(ln.get("id") or "")
+                if eid:
+                    try:
+                        self.d.call("sketch_remove", entity=eid)
+                    except SxError:
+                        pass
+            else:
+                seen.add(key)
+        self.refresh("sketch", "status")
+
+
+    def _weld_r20_to_stem(self) -> None:
+        """R20 sits at x=30, the lower stem at x=29.94 — 0.06 mm > kernel 0.05."""
+        r20 = self.nearest_arc(None, 20)
+        if not r20:
+            return
+        for role in ("start", "end"):
+            p = self._pt(r20.get(role) or [0, 0])
+            if abs(p[1] - 130.0) > 5.0:
+                continue
+            for ln in self.profile_lines():
+                sa, sb = self._pt(ln.get("start") or [0, 0]), self._pt(ln.get("end") or [0, 0])
+                for q in (sa, sb):
+                    d = ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5
+                    if 0.01 < d <= 1.0:
+                        self.coincident_points(p, q)
+                        self.refresh("sketch", "status")
+                        return
+
+
     def _ensure_clip_stub(self) -> None:
         if any(
             self.endpoint_near(ln, BASE_END) and self.endpoint_near(ln, R12_CLIP)
@@ -675,6 +717,8 @@ class ProfileGestures:
         ]:
             self.delete_arc(extra)
         self.join_rim_ends(start, R12_CLIP)
+        self._drop_duplicate_stems()
+        self._weld_r20_to_stem()
         self._ensure_clip_stub()
         self.purge_stray_arcs()
         self.delete_angle_dims()

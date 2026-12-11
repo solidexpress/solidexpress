@@ -16,6 +16,9 @@ python3 tools/walk_rung06.py --subsections --write-goldens --out /tmp/sx-r6-sub
 
 `--dry-run --subsections` lists sections, load files, and rows.
 
+`SX_SUBSECTION=<name>` runs one section (loads that section’s previous
+golden). Confirm_all does not set this.
+
 ## What it does
 
 For each section: File → New, `open_path` the previous section’s known-good

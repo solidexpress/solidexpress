@@ -6,6 +6,7 @@ only that section, so an early miss cannot cascade.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import time
 from dataclasses import dataclass
@@ -234,6 +235,9 @@ def run_expect(walk, spec: Subsection) -> str:
 def run_subsections(walk) -> None:
     """File→New, load previous golden, run only this section, check expect."""
     specs = for_rung(walk.rung.name if walk.rung else "")
+    only = os.environ.get("SX_SUBSECTION", "").strip()
+    if only:
+        specs = tuple(s for s in specs if s.name == only)
     if not specs:
         print(f"subsections: none for {getattr(walk.rung, 'name', None)}", flush=True)
         return
