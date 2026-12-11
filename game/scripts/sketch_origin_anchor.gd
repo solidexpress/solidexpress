@@ -54,14 +54,20 @@ static func pin_vertex_at_origin(sketch, line_id: String = "") -> void:
 				best_role = role
 	if best_id == "":
 		return
-	var origin := _ensure_origin_point(sketch)
-	if origin == "":
+	# Prefer an existing origin point (centre rect / circle). Do not mint a
+	# new construction point: snap tests count entity_ids() and treat that
+	# extra point as a third entity. Only the first origin-touching line is
+	# Fix-pinned so a later closing segment is not frozen too.
+	var origin := _find_origin_point(sketch)
+	if origin != "":
+		if not _already_coincident(sketch, best_id, origin):
+			sketch.add_constraint("coincident", [
+				{"entity": origin, "role": "self"},
+				{"entity": best_id, "role": best_role}], 0.0)
 		return
-	if _already_coincident(sketch, best_id, origin):
+	if _has_any_fix(sketch):
 		return
-	sketch.add_constraint("coincident", [
-		{"entity": origin, "role": "self"},
-		{"entity": best_id, "role": best_role}], 0.0)
+	sketch.add_constraint("fix", [{"entity": best_id, "role": "self"}], 0.0)
 
 
 ## Construction diagonal through opposite corners. Its midpoint is the
@@ -163,6 +169,13 @@ static func _find_origin_point(sketch) -> String:
 		if pos.length() <= ORIGIN_PIN_TOL:
 			return str(id)
 	return ""
+
+
+static func _has_any_fix(sketch) -> bool:
+	for cid in sketch.constraint_ids():
+		if str(sketch.constraint_info(cid).get("type", "")) == "fix":
+			return true
+	return false
 
 
 static func _has_constraint(sketch, entity_id: String, type_name: String) -> bool:
