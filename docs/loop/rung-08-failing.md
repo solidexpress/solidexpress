@@ -32,6 +32,10 @@ FinishBar Delete and skip-`pin_ends` restored labels `20 220 90 10 20 40 60 12.5
 
 Independent of A12 80. Sweep solid created (A27). Checker **2/4**: bbox **300.596×220×223.941** want **304.1×220×224**. Handle xmax **188.6** vs ~192. Three related tries (origin pin, clip-rim rebuild, R20–stem coincident) did not grow the handle. Carry to **rung 9**. Do not loosen the band.
 
+### Walk 6 cut subsection hung on A31
+
+`--subsections` cut loads the checker-red sweep.sxp then drafted Blind Cut 25 / 15°. A30 PASS (Ø30 on top disc). A31 Extrude never returned (Godot 113% CPU, 1.4 GB RSS, 6+ min). Same tessellate-at-print-deflection class as A28 before `mesh_linear=0.25`. Full-chain confirm historically finishes A31; this hang is load-from-golden + remesh of the short-handle sweep. One try; do not re-run 16 min. Cut checker not produced. Carry with the sweep bbox finding.
+
 ### Film Convert+Offset never closed
 
 Walk A29 Convert+Offset is the lesson pocket when the walk reaches it (this confirm **1895**). Film Convert of the filleted handle-top still keeps C-jaw crumbs. Offset of that set is 0-area chips (`offset_ok=false`). Racetrack 40–215 fallback isolated **12/0** vol **38954.567**. Do not inset the racetrack. Do not loosen 0.5%. Carry film Convert+Offset closure to **rung 9**.

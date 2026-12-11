@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP walk 6 cut hung 6+ min on A31 drafted Cut after loading sweep.sxp (Godot 113% CPU / 1.4 GB; same class as 0.01 mm tessellate). Killed. Sweep golden is checker-red so cut is not a known-good load. Next: walk 7 `--subsections` (c_head first for typed R15). No PR.
 - WIP walk 6: profile/revolve/path PASS; sweep solid ok, checker bbox **300.6** vs 304.1 (logged). 3MF at 0.25 mm. Next: cut + walk 7 subsections. No PR.
 - WIP walk 6 subsections **after FinishBar**: profile **PASS** (A12 80 + r12.5). revolve blocked: save-in-session left no Sketch feature / pencil used dict repr. Next: exit-before-save + feature_names reenter, re-run 6 then 7. No PR.
 - WIP subsection walk 6 **before**: profile FAIL A12 r12.5/80 empty (FinishBar Delete wiped sketch); later sections missing goldens. Fix: FinishBar Delete/Esc no-op; dim deletes use label hits + `_safe_delete`. Next: sketch_tools then `--subsections` 6 and 7 again. No PR.
