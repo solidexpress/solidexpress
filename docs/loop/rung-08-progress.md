@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP isolated film_spanner **12/0** C **1494.5** ring **275.2** vol **38954** 8/8 (racetrack, offset_ok=false). Starting `SX_JOBS=1 SX_WALK_JOBS=1` confirm_all at `build/confirm-r15`. No PR.
 - WIP pin 3-point ends only after typed R15 rebuild (not at commit). Commit-time Fix ate film C. sketch_tools **284/0**. Next: film_spanner then confirm_all. No PR.
 - WIP walk 7 stability: **c** 45/8/8 r=15.0; **d** 45/8/8 r=15.0; **e** 39 FAIL C **1550** 7/8 (90° at A9). Typed R15 sticks; 1/3 C-area flake from a second Fix-pin pair. Dropping the extra pin. Next: kernel/lint/godot then confirm_all. No PR.
 - WIP walk 7 #c: A9 **Dimension updated r=15.0**, product **45/45**, A23 bbox **281.450**, C **1495.6** ring **275.2**, A34 vol **38969**, checker **8/8**. A37 blocked (no --a15). Next: two more walks, then godot+confirm_all. No PR.
