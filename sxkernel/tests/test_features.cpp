@@ -12,6 +12,7 @@
 #include "sx/features.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sketch_json.hpp"
+#include "sx/solver.hpp"
 #include "sx/sxp.hpp"
 
 using namespace sx;
@@ -472,6 +473,48 @@ TEST_CASE("feature graph: selected contours fuse disjoint regions", "[features][
     REQUIRE(graph2.regenerate(doc2, &err));
     double vol1 = shape::volume(doc2.body(graph2.feature(ext1_id)->output_body)->shape);
     REQUIRE(vol1 == Approx(10.0 * 10.0 * 5.0).epsilon(1e-6));
+}
+
+TEST_CASE("profile_face_selected skips stale contour indices", "[sketch][contours]") {
+    Sketch sk("TwoPads");
+    sk.add_line(0, 0, 10, 0);
+    sk.add_line(10, 0, 10, 10);
+    sk.add_line(10, 10, 0, 10);
+    sk.add_line(0, 10, 0, 0);
+    sk.add_line(20, 0, 30, 0);
+    sk.add_line(30, 0, 30, 10);
+    sk.add_line(30, 10, 20, 10);
+    sk.add_line(20, 10, 20, 0);
+    std::string err;
+    auto all = sk.profile_face_selected({}, &err);
+    REQUIRE_FALSE(all.IsNull());
+    const double area_all = shape::area(all);
+    err.clear();
+    auto stale = sk.profile_face_selected({99}, &err);
+    REQUIRE_FALSE(stale.IsNull());
+    CHECK(err.empty());
+    CHECK(shape::area(stale) == Approx(area_all).epsilon(1e-6));
+    err.clear();
+    auto mixed = sk.profile_face_selected({0, 99}, &err);
+    REQUIRE_FALSE(mixed.IsNull());
+    CHECK(err.empty());
+    CHECK(shape::area(mixed) > 0.0);
+    CHECK(shape::area(mixed) <= area_all + 1e-6);
+}
+
+TEST_CASE("fix start of a line still allows horizontal", "[sketch][origin]") {
+    Sketch sk("OriginEdge");
+    auto id = sk.add_line(0.0, 0.0, 52.0, 3.0);
+    sk.add_constraint(ConstraintType::Fix, {{id, PointRole::Start}});
+    sk.add_constraint(ConstraintType::Horizontal, {{id, PointRole::Self}});
+    auto solver = make_planegcs_backend();
+    auto result = solver->solve(sk);
+    REQUIRE(result.ok());
+    const SketchEntity* e = sk.entity(id);
+    REQUIRE(e != nullptr);
+    CHECK(sk.param(e->params[0]) == Approx(0.0).margin(1e-6));
+    CHECK(sk.param(e->params[1]) == Approx(0.0).margin(1e-6));
+    CHECK(sk.param(e->params[3]) == Approx(sk.param(e->params[1])).margin(1e-6));
 }
 
 TEST_CASE("contour_faces splits a circle by a shared chord", "[sketch][contours]") {

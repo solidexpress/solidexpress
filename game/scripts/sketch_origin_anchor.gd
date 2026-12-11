@@ -56,8 +56,7 @@ static func pin_vertex_at_origin(sketch, line_id: String = "") -> void:
 		return
 	# Prefer an existing origin point (centre rect / circle). Do not mint a
 	# new construction point: snap tests count entity_ids() and treat that
-	# extra point as a third entity. Only the first origin-touching line is
-	# Fix-pinned so a later closing segment is not frozen too.
+	# extra point as a third entity.
 	var origin := _find_origin_point(sketch)
 	if origin != "":
 		if not _already_coincident(sketch, best_id, origin):
@@ -67,7 +66,9 @@ static func pin_vertex_at_origin(sketch, line_id: String = "") -> void:
 		return
 	if _has_any_fix(sketch):
 		return
-	sketch.add_constraint("fix", [{"entity": best_id, "role": "self"}], 0.0)
+	# Pin only that vertex. Fix-self froze the whole line so Horizontal
+	# could not flatten a sloped origin edge (ui_tests quad).
+	sketch.add_constraint("fix", [{"entity": best_id, "role": best_role}], 0.0)
 
 
 ## Construction diagonal through opposite corners. Its midpoint is the

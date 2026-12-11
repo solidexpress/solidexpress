@@ -416,8 +416,17 @@ EntityId Sketch::add_constraint(ConstraintType type, std::vector<PointRef> refs,
             if (e->type == SketchEntityType::Point) {
                 c.locked = {params_[e->params[0]], params_[e->params[1]]};
             } else if (e->type == SketchEntityType::Line) {
-                c.locked = {params_[e->params[0]], params_[e->params[1]],
-                            params_[e->params[2]], params_[e->params[3]]};
+                // Start/End pin one vertex so Horizontal can still flatten
+                // a line that touches the origin (ui_tests quad). Self locks
+                // both ends.
+                if (c.refs[0].role == PointRole::Start) {
+                    c.locked = {params_[e->params[0]], params_[e->params[1]]};
+                } else if (c.refs[0].role == PointRole::End) {
+                    c.locked = {params_[e->params[2]], params_[e->params[3]]};
+                } else {
+                    c.locked = {params_[e->params[0]], params_[e->params[1]],
+                                params_[e->params[2]], params_[e->params[3]]};
+                }
             } else if (e->type == SketchEntityType::Circle) {
                 // role center locks the centre only. A full Fix also locks the
                 // radius and makes a driving radius dimension redundant.
@@ -2040,14 +2049,20 @@ TopoDS_Shape Sketch::profile_face_selected(const std::vector<int>& indices,
         grown.assign(want.begin(), want.end());
     }
     std::vector<TopoDS_Shape> picked;
-    if (grown.empty()) {
+    std::vector<int> valid;
+    valid.reserve(grown.size());
+    for (int idx : grown) {
+        if (idx >= 0 && idx < static_cast<int>(contours.size())) {
+            valid.push_back(idx);
+        }
+    }
+    // Convert / edit-sketch after a later solve can reshuffle regions so a
+    // stored index is stale. Returning empty used to delete the body
+    // (in-suite film_spanner Convert → extrude 2 OOR, bodies=0).
+    if (valid.empty()) {
         picked = contours;
     } else {
-        for (int idx : grown) {
-            if (idx < 0 || idx >= static_cast<int>(contours.size())) {
-                if (err) *err = "selected contour index out of range";
-                return {};
-            }
+        for (int idx : valid) {
             picked.push_back(contours[static_cast<size_t>(idx)]);
         }
     }

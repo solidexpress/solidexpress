@@ -614,6 +614,15 @@ struct Xlate {
                     sys.addConstraintCoordinateY(lit->second.p2, &dim_values.back(), tag, drv);
                     return true;
                 }
+                if (lit != lines.end() && c.locked.size() >= 2) {
+                    GCS::Point pt = (c.refs[0].role == PointRole::End) ? lit->second.p2
+                                                                       : lit->second.p1;
+                    dim_values.push_back(c.locked[0]);
+                    sys.addConstraintCoordinateX(pt, &dim_values.back(), tag, drv);
+                    dim_values.push_back(c.locked[1]);
+                    sys.addConstraintCoordinateY(pt, &dim_values.back(), tag, drv);
+                    return true;
+                }
                 auto cit = circles.find(c.refs[0].entity);
                 if (cit != circles.end() && c.locked.size() >= 2) {
                     dim_values.push_back(c.locked[0]);

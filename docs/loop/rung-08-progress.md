@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP origin pin is vertex-only Fix (not whole-line) so ui_tests Horizontal solves; stale contour indices skip instead of deleting the body. Kernel **499/0**. Isolated ui **275/0** infer **51/0** sketch_tools **304/0**. Film-order run in flight, then confirm-r16. No PR.
 - WIP KEEP_GOING godot: in-suite film_spanner **rc=1** C-pad n=3 **1494.5** (not the n=2 leak) then Convert `extrude 2` contour OOR, bodies=0. Isolated on prior HEAD was **12/0**. Re-running isolated on this HEAD. Rest of 263 still running. No PR.
 - WIP isolated film_spanner **12/0** C **1494.5** ring **275.2** vol **38958** checker **8/8** (racetrack). Kernel **497/0**. Lint **267**. test-tools OK. glyphs **144/0** offset **61/0** sketch_tools **304/0**. Starting `SX_JOBS=1 KEEP_GOING=1` full-tier godot, then confirm-r16. No PR.
 - WIP FinishBar Esc/Delete no longer matches SketchContextChrome (Offset stayed armed; Delete InferHint). Isolated glyphs **144/0**, offset **61/0**. Isolated film_spanner still running. Next: film, then SX_JOBS=1 KEEP_GOING headless, then confirm_all. No PR.
