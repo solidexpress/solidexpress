@@ -7,6 +7,7 @@ and sweep.sxp. The checker is tools/check_rung06.py.
     python3 tools/walk_rung06.py --out /tmp/sx-rung06
     python3 tools/walk_rung06.py --rows N1,A1,A2 --dry-run
     python3 tools/walk_rung06.py --from A16 --checkpoint --out /tmp/sx-rung06
+    python3 tools/walk_rung06.py --subsections --out /tmp/sx-rung06-sub
 """
 from __future__ import annotations
 

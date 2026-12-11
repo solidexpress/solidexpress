@@ -43,6 +43,7 @@ func _init() -> void:
 	test_typed_radius_circle(main)
 	test_typed_radius_three_point_arc(main)
 	test_three_point_typed_radius_dim(main)
+	test_three_point_typed_radius_stable_thrice(main)
 	test_dim_blank_ignores_mouse_while_editing(main)
 	test_smart_dim_table_matches_legacy()
 
@@ -804,7 +805,52 @@ func test_three_point_typed_radius_dim(main) -> void:
 	var on_hi := absf(a.y - 12.5) <= 0.2 or absf(b.y - 12.5) <= 0.2
 	var on_lo := absf(a.y + 12.5) <= 0.2 or absf(b.y + 12.5) <= 0.2
 	check(on_hi and on_lo, "ends stayed on the jaw inners (start=%s end=%s)" % [str(a), str(b)])
+	var ninety := false
+	for dim in sm.dimensions:
+		var t := str(dim.get("text", ""))
+		if "90" in t and "°" in t:
+			ninety = true
+	check(not ninety, "typed R15 did not infer 90° (labels %s)" % str([d.get("text") for d in sm.dimensions]))
 	sm.cancel()
+
+
+func test_three_point_typed_radius_stable_thrice(main) -> void:
+	print("- typed 3-point R15 is 15.0 in 3 of 3 commits")
+	for n in 3:
+		var sm: SketchMode = main.sketch_mode
+		main.view.clear_selection()
+		if sm.active:
+			sm.cancel()
+		main._start_sketch()
+		sm.set_tool(SketchMode.Tool.LINE)
+		sm.click(Vector2(-10.0, 12.5))
+		sm.click(Vector2(10.0, 12.5))
+		sm.click(Vector2(-10.0, -12.5))
+		sm.click(Vector2(10.0, -12.5))
+		for id in sm.sketch.entity_ids():
+			if str(sm.sketch.entity_info(id).get("type", "")) == "line":
+				sm.sketch.add_constraint("fix", [{"entity": id, "role": "self"}], 0.0)
+		sm.set_tool(SketchMode.Tool.ARC)
+		sm.set_tool_variant("three_point")
+		sm.click(Vector2(10.0, 12.5))
+		sm.click(Vector2(22.0, 1.0))
+		sm.click(Vector2(10.0, -12.5))
+		var aid := ""
+		for id in sm.sketch.entity_ids():
+			if str(sm.sketch.entity_info(id).get("type", "")) == "arc":
+				aid = str(id)
+		check(aid != "", "run %d: 3-point arc exists" % (n + 1))
+		var di := -1
+		for i in sm.dimensions.size():
+			if str(sm.dimensions[i].get("type", "")) == "radius":
+				di = i
+		check(di >= 0, "run %d: radius dim" % (n + 1))
+		var result := sm.set_dimension_value(di, 15.0)
+		check(result != "failed", "run %d: typed 15 (got %s)" % [n + 1, result])
+		var info: Dictionary = sm.sketch.entity_info(aid)
+		check(absf(float(info["radius"]) - 15.0) <= 0.05,
+				"run %d: r=15.0 (got %.4f)" % [n + 1, float(info["radius"])])
+		sm.cancel()
 
 
 func test_dim_blank_ignores_mouse_while_editing(main) -> void:

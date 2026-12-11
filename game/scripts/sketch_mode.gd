@@ -8730,12 +8730,14 @@ func _commit_dimension_stepwise(index: int, dim: Dictionary, cid: String, target
 					dim["value"] = target
 					dim.erase("expr")
 					dimensions[index] = dim
-					SketchTangentArc.pin_ends(sketch, eid)
-					run_solve()
+					# Do not Fix-pin the ends. pin_ends inferred 90° and
+					# stretched walk 6 (A12 80) and walk 7 C. Geometry is
+					# already at `target` through the clicked ends.
 					einfo = sketch.entity_info(eid)
 					if absf(float(einfo.get("radius", target)) - target) > 1e-3:
 						SketchTangentArc.rebuild_keep_ends(sketch, eid, target)
 						sketch.set_constraint_value(cid, target)
+					_redraw()
 					return true
 	var previous := target
 	if sketch.has_method("constraint_info"):

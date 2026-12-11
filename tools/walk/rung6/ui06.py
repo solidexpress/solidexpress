@@ -88,11 +88,11 @@ class WalkUI06(ProfileGestures, PathGestures, CutGestures, WalkChrome):
     def _click_sketch_geom(self, uv) -> dict:
         """Click sketch UV, skipping dimension labels that sit on endpoints."""
         last = {}
-        for off in (
+        for i, off in enumerate((
             [0, 0], [3, 0], [-3, 0], [0, 3], [0, -3],
             [0, 8], [0, -8], [8, 0], [-8, 0],
-        ):
-            last = self.click(sketch=list(uv), offset=list(off))
+        )):
+            last = self.click(sketch=list(uv), offset=list(off), no_frame=i > 0)
             disp = str(last.get("disposition", ""))
             if "dim-label" not in disp:
                 return last
@@ -100,7 +100,6 @@ class WalkUI06(ProfileGestures, PathGestures, CutGestures, WalkChrome):
 
     def draw_line(self, a, b) -> None:
         self._arm_sketch_tool("rail:Line")
-        self._frame_uv(a, b)
         self.click(sketch=list(a))
         self.click(sketch=list(b))
         self.refresh("sketch", "status")

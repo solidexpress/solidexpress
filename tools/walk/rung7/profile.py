@@ -67,7 +67,6 @@ class ProfileGestures:
         self._arm_sketch_tool("rail:Line")
         if construction:
             self.variant("Centerline")
-        self._frame_uv(a, b)
         self.click(sketch=list(a))
         self.click(sketch=list(b))
         self.refresh("sketch", "status")
@@ -85,11 +84,11 @@ class ProfileGestures:
     def _click_sketch_geom(self, uv) -> dict:
         """Click sketch UV, skipping dimension labels that sit on endpoints."""
         last = {}
-        for off in (
+        for i, off in enumerate((
             [0, 0], [3, 0], [-3, 0], [0, 3], [0, -3],
             [0, 8], [0, -8], [8, 0], [-8, 0],
-        ):
-            last = self.click(sketch=list(uv), offset=list(off))
+        )):
+            last = self.click(sketch=list(uv), offset=list(off), no_frame=i > 0)
             disp = str(last.get("disposition", ""))
             if "dim-label" not in disp:
                 return last
@@ -126,13 +125,12 @@ class ProfileGestures:
         return {"ellipses": self.ents("ellipse"), "status": self.S()}
 
     def three_point_arc(self, p1, bulge, p3, radius: str | None = None) -> dict:
-        # Frame before arming Arc so pan keys are not strokes of the tool.
-        self._frame_uv(p1, bulge, p3)
         self._arm_sketch_tool("rail:Arc")
         self.variant("Three Point")
         self.d.wait_idle(frames=2)
         was = self._set_snap(False)
         for pt in (p1, bulge, p3):
+            # Each click frames that point (automation zoom-to-target).
             self._click_sketch_geom(pt)
             self.d.wait_idle(frames=2)
         self._set_snap(was)

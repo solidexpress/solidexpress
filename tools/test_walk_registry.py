@@ -436,6 +436,32 @@ class WalkRegistryTests(unittest.TestCase):
         ok, _ = check_log(text, "ubc_wrench", {"ubc_wrench": {"max_actions": 2}})
         self.assertTrue(ok)
 
+    def test_subsections_rung06_and_rung07(self) -> None:
+        from walk.subsections import SUBSECTIONS, for_rung
+
+        r6 = for_rung("rung06")
+        self.assertEqual([s.name for s in r6], ["profile", "revolve", "path", "sweep", "cut"])
+        self.assertIsNone(r6[0].load)
+        self.assertEqual(r6[1].load, "profile.sxp")
+        self.assertTrue(r6[1].reenter)
+        self.assertEqual(r6[0].rows[0], "N1")
+        self.assertEqual(r6[0].rows[-1], "L2")
+        self.assertEqual(r6[-1].rows[-1], "A36")
+        covered6 = [rid for spec in r6 for rid in spec.rows]
+        self.assertEqual(covered6, list(registry.RUNG6.rows))
+
+        r7 = for_rung("rung07")
+        self.assertEqual([s.name for s in r7], ["c_head", "sketch", "neck", "dress"])
+        self.assertEqual(r7[0].rows[-1], "L2")
+        self.assertEqual(r7[1].load, "c_head.sxp")
+        self.assertTrue(r7[1].reenter)
+        self.assertEqual(r7[2].checker, ("neck", "neck.3mf"))
+        covered7 = [rid for spec in r7 for rid in spec.rows]
+        self.assertEqual(covered7, list(registry.RUNG7.rows))
+        self.assertEqual(for_rung("rung01"), ())
+        self.assertIn("rung06", SUBSECTIONS)
+        self.assertIn("rung07", SUBSECTIONS)
+
 
 if __name__ == "__main__":
     unittest.main()

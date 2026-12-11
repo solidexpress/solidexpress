@@ -147,6 +147,8 @@ func _commands() -> Dictionary:
 		"finish_extrude": {call=_cmd_finish_extrude, frames=8, reports=true},
 		"select_contours": {call=_cmd_select_contours, frames=2, reports=true},
 		"save_path": {call=_cmd_save_path, frames=2, reports=true},
+		"open_path": {call=_cmd_open_path, frames=4, reports=true},
+		"frame_target": {call=_cmd_frame_target, frames=1, reports=true},
 		"instance_nudge": {call=_cmd_instance_nudge, frames=2, reports=true},
 		"instance_transform": {call=_cmd_instance_transform, frames=2, reports=true},
 		"mate_remove": {call=_cmd_mate_remove, frames=2, reports=true},
@@ -190,6 +192,78 @@ func _cmd_save_path(req: Dictionary) -> Dictionary:
 	if not view.doc.save(path):
 		return {"error": "save failed", "path": path}
 	return {"path": path}
+
+
+## Open a globalized .sxp without the File dialog (subsection goldens).
+func _cmd_open_path(req: Dictionary) -> Dictionary:
+	var path := str(req.get("path", "")).strip_edges()
+	if path == "":
+		return {"error": "path is required"}
+	if path.begins_with("user://") or path.begins_with("res://"):
+		return {"error": "open_path needs a globalized OS path"}
+	if not FileAccess.file_exists(path):
+		return {"error": "missing file", "path": path}
+	var main := _main()
+	if main == null or not main.has_method("_open_document"):
+		return {"error": "no document"}
+	main._open_document(path)
+	return {"path": path, "status": _status_text()}
+
+
+## Frame the camera on a sketch UV or model point (walk zoom-to-target).
+func _cmd_frame_target(req: Dictionary) -> Dictionary:
+	if not _frame_geometry_pick(req):
+		return {"error": "frame_target needs sketch, model, edge, or face"}
+	return {"framed": true}
+
+
+## Zoom so a geometry pick lands in a tight, chrome-free canvas.
+## Returns true when the camera moved.
+func _frame_geometry_pick(req: Dictionary) -> bool:
+	var main := _main()
+	if main == null:
+		return false
+	var cam = main.get("camera")
+	if cam == null:
+		return false
+	var span := float(req.get("span", 48.0))
+	if span <= 1.0:
+		span = 48.0
+	var sm = main.get("sketch_mode")
+	if req.has("sketch") and sm != null and bool(sm.get("active")):
+		var uv := _vec2(req["sketch"])
+		var world: Vector3 = sm.to_model(uv)
+		if cam.has_method("frame_sketch_rect"):
+			cam.frame_sketch_rect(sm.plane_normal(), world, span * 0.5, span * 0.5, sm.plane_y)
+			return true
+		return false
+	var world3 := Vector3.ZERO
+	var have := false
+	if req.has("model") or req.has("world"):
+		world3 = _vec3(req["model"] if req.has("model") else req["world"])
+		have = true
+	elif req.has("edge"):
+		var edge := _find_edge(str(req["edge"]))
+		if not edge.is_empty():
+			var a := _vec3(edge["a"])
+			var b := _vec3(edge["b"])
+			var along := float(req.get("along", 0.5))
+			world3 = a.lerp(b, clampf(along, 0.0, 1.0))
+			have = true
+	elif req.has("face"):
+		var face := _find_face(str(req["face"]))
+		if not face.is_empty():
+			world3 = _vec3(face["pick"] if face.has("pick") else face.get("centre", [0, 0, 0]))
+			have = true
+	if not have:
+		return false
+	var ms = main.get("model_space")
+	cam.pivot = ms.to_global(world3) if ms != null else world3
+	var half := tan(deg_to_rad(float(cam.fov)) * 0.5)
+	cam.distance = clampf(span / (2.0 * maxf(half, 1e-6)), 1.0, 20000.0)
+	if cam.has_method("_update_transform"):
+		cam._update_transform()
+	return true
 
 
 ## Named mate: instance_a may be "" (ground). Offset defaults to 0.
@@ -690,6 +764,10 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 		if ops != null and ops.has_method("try_mirror_datum"):
 			if bool(ops.try_mirror_datum(name)):
 				return {"target": "datum:%s" % name}
+	# Zoom to the pick before a geometry click so pixel drift is negligible.
+	# Clicks still choose WHICH entity; typed dims set the number.
+	if kind != "hover" and not bool(req.get("no_frame", false)):
+		_frame_geometry_pick(req)
 	# A named edge is the pick. The screen point of its midpoint is only
 	# where the pointer goes; ortho side views share that pixel.
 	if kind != "hover" and req.has("edge"):
@@ -779,6 +857,8 @@ func _cmd_drag(req: Dictionary) -> Dictionary:
 	if src.is_empty():
 		src = req
 	var dst: Dictionary = req.get("to", {}) if req.get("to", null) is Dictionary else {}
+	if not bool(req.get("no_frame", false)):
+		_frame_geometry_pick(src)
 	var a := _resolve_point(src)
 	var b := _resolve_point(dst)
 	if a.has("error"):

@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP Andy rework: zoom-to-target on geometry clicks; skip Fix-pin after typed 3-point radius (that inferred 90° and broke walk 6); `--subsections` loads previous known-good .sxp so failures do not cascade. Next: unit tests, then checkpoint mode on walks 6 and 7. No PR.
 - WIP heartbeat: no dirty product (only untracked `.uid`). Open items already logged as findings after 3 tries — **not** retrying: walk 7 Fix-pin **90°** (C **1552.3**); walk 6 A12 **80** missing (same 90°); film Convert+Offset chips / racetrack. confirm-r15 is the one-clean pass. No second confirm. No PR.
 - confirm-r15 **finished** 2026-12-11T07:05:19Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores) at `build/confirm-r15`. Confirm product `b2cad480`. Kernel **497/0**. Lint **267**. Godot **263/0**. Walks **77 / 44 / 46 / 32 / 36 / 46 FAIL5 / 46 FAIL10 / 48**. Walk 1 A9 **Trimmed open jaw**. Walk 7 A9 r=**15.0** + 90° C **1552.3** xmin **−25.214**. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
 - WIP isolated film_spanner **12/0** C **1494.5** ring **275.2** vol **38954** 8/8 (racetrack, offset_ok=false). Starting `SX_JOBS=1 SX_WALK_JOBS=1` confirm_all at `build/confirm-r15`. No PR.

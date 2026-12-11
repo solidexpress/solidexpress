@@ -28,12 +28,12 @@ class ProfileGestures:
 
 
     def three_point_arc(self, p1, bulge, p3, radius: str | None = None) -> dict:
-        self._frame_uv(p1, bulge, p3)
         self._arm_sketch_tool("rail:Arc")
         self.variant("Three Point")
         self.d.wait_idle(frames=2)
         was = self._set_snap(False)
         for pt in (p1, bulge, p3):
+            # Each click frames that point (automation zoom-to-target).
             self._click_sketch_geom(pt)
             self.d.wait_idle(frames=2)
         self._set_snap(was)

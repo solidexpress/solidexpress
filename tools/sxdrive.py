@@ -194,6 +194,12 @@ class SxDrive:
     def project(self, **where: Any) -> dict[str, Any]:
         return self.call("project", **where)
 
+    def open_path(self, path: str) -> dict[str, Any]:
+        return self.call("open_path", path=path)
+
+    def frame_target(self, **where: Any) -> dict[str, Any]:
+        return self.call("frame_target", **where)
+
     def dialog_dir(self, path: str) -> dict[str, Any]:
         return self.call("dialog_dir", path=path)
 

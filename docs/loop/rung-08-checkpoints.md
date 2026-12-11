@@ -1,0 +1,59 @@
+# Rung 8 — subsection checkpoint mode
+
+Walks 6 and 7 can run as independent tutorial sections so an early miss
+(A9 R15, A12 80) does not cascade. The full-chain
+`SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 remains the
+pass gate. Confirm does **not** pass `--subsections`.
+
+## Command
+
+```bash
+python3 tools/walk_rung06.py --subsections --out /tmp/sx-r6-sub
+python3 tools/walk_rung07.py --subsections --out /tmp/sx-r7-sub
+# After a passing section, freeze its .sxp for later runs:
+python3 tools/walk_rung06.py --subsections --write-goldens --out /tmp/sx-r6-sub
+```
+
+`--dry-run --subsections` lists sections, load files, and rows.
+
+## What it does
+
+For each section: File → New, `open_path` the previous section’s known-good
+`.sxp` from `tools/walk/goldens/<rung>/` (or this run’s passing save if the
+golden is not frozen yet), optionally re-enter the live sketch, run **only**
+that section’s rows, then score that section’s expected result (dims, entity
+counts, bodies, checker stage). A missing golden is a FAIL for that section
+only; later sections still run.
+
+## Walk 6 (candlestick)
+
+| Section | Rows | Loads | Saves | Expect |
+|---|---|---|---|---|
+| profile | N1–L2 | (empty) | profile.sxp | dims 20/220/90/10/40/80; lines 4–16; arcs 3–10 |
+| revolve | A13–A15 | profile.sxp (re-enter sketch) | revolve.sxp | 1 body; `check_rung06 revolve` |
+| path | A16–A23 | revolve.sxp | path.sxp | 1 body; dims 60/150/65/20/10 |
+| sweep | N3–A29 | path.sxp | sweep.sxp | 1 body; `check_rung06 sweep` |
+| cut | A30–A36 | sweep.sxp | final.sxp | 1 body; `check_rung06 final` |
+
+## Walk 7 (spanner)
+
+| Section | Rows | Loads | Saves | Expect |
+|---|---|---|---|---|
+| c_head | N1–L2 | (empty) | c_head.sxp | dims 17/20/12.5/55/50/15; R15 typed |
+| sketch | A11–A20 | c_head.sxp (re-enter) | sketch.sxp | Ø33 / AF25 / 240 / 10 |
+| neck | N2–A27 | sketch.sxp | neck.sxp | 1 body; `check_rung07 neck` |
+| dress | A28–A37 | neck.sxp | final.sxp | 1 body; `check_rung07 final` |
+
+## Zoom-to-target / typed numbers
+
+Geometry clicks (`sketch=`, `model=`, `edge=`, `face=`) frame a ~48 mm
+window on the pick before the pointer lands. Offset retries pass
+`no_frame`. Tutorial numbers are typed (`type_radius_value`, Smart Dim
+editor); clicks only choose which entity.
+
+## Goldens
+
+Known-good `.sxp` files live in `tools/walk/goldens/rung06/` and
+`rung07/`. Generate them with `--write-goldens` from a clean passing
+section, or copy a correct run’s save. Do not use a failing section’s
+output as the next load.

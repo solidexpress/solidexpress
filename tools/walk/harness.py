@@ -21,7 +21,8 @@ class RowAbort(Exception):
 
 class Walk:
     def __init__(self, out: Path, port: int, godot: Path, display: str, run_a15: bool, checkpoint: bool,
-                 app: Path | None = None, resolution: str = "1280x800", rung=None) -> None:
+                 app: Path | None = None, resolution: str = "1280x800", rung=None,
+                 subsections: bool = False, write_goldens: bool = False) -> None:
         self.out = out
         self.port = port
         self.godot = godot
@@ -30,6 +31,8 @@ class Walk:
         self.display = display
         self.run_a15 = run_a15
         self.checkpoint = checkpoint
+        self.subsections = subsections
+        self.write_goldens = write_goldens
         self.repo = Path(__file__).resolve().parents[2]
         self.rung = rung
         self.d = SxDrive(port=port, timeout=180.0)

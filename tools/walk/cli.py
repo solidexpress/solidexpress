@@ -27,6 +27,16 @@ def main(app_cls: type, rung, description: str, default_out: str) -> int:
         action="store_true",
         help="reload the previous chunk's saved part before a later chunk",
     )
+    parser.add_argument(
+        "--subsections",
+        action="store_true",
+        help="run each tutorial subsection from the previous known-good golden (not the confirm_all pass gate)",
+    )
+    parser.add_argument(
+        "--write-goldens",
+        action="store_true",
+        help="copy a passing subsection .sxp into tools/walk/goldens/",
+    )
     args = parser.parse_args()
     rows = list(rung.rows)
     if args.rows:
@@ -45,7 +55,16 @@ def main(app_cls: type, rung, description: str, default_out: str) -> int:
         selected = rows
     if args.dry_run:
         from walk.checkpoint import list_out_files, plan_resume
+        from walk.subsections import for_rung
 
+        if args.subsections:
+            for spec in for_rung(rung.name):
+                print(
+                    f"dry-run subsection {spec.name} load={spec.load or '-'} "
+                    f"golden={spec.golden} rows={','.join(spec.rows)}",
+                    flush=True,
+                )
+            return 0
         if selected and selected[0] != rows[0]:
             plan = plan_resume(rung, selected[0], list_out_files(args.out))
             print(
@@ -72,6 +91,8 @@ def main(app_cls: type, rung, description: str, default_out: str) -> int:
         app,
         args.resolution,
         rung,
+        args.subsections,
+        args.write_goldens,
     )
     resume_failed = False
     try:
@@ -82,18 +103,23 @@ def main(app_cls: type, rung, description: str, default_out: str) -> int:
         full = not args.rows and not args.from_row
         auto_ckpt = full or args.checkpoint
         try:
-            if selected and selected[0] != rows[0]:
-                walk.resume_from(selected[0])
-            prev_chunk = rung.chunk_of(selected[0]) if selected else 0
-            for i, rid in enumerate(selected):
-                chunk = rung.chunk_of(rid)
-                nxt = selected[i + 1] if i + 1 < len(selected) else None
-                if auto_ckpt and prev_chunk and chunk != prev_chunk:
-                    walk.ensure_chunk_start(chunk)
-                prev_chunk = chunk
-                walk.run_row(rid, nxt)
-            if full and rung.variants:
-                walk.run_variants()
+            if args.subsections:
+                from walk.subsections import run_subsections
+
+                run_subsections(walk)
+            else:
+                if selected and selected[0] != rows[0]:
+                    walk.resume_from(selected[0])
+                prev_chunk = rung.chunk_of(selected[0]) if selected else 0
+                for i, rid in enumerate(selected):
+                    chunk = rung.chunk_of(rid)
+                    nxt = selected[i + 1] if i + 1 < len(selected) else None
+                    if auto_ckpt and prev_chunk and chunk != prev_chunk:
+                        walk.ensure_chunk_start(chunk)
+                    prev_chunk = chunk
+                    walk.run_row(rid, nxt)
+                if full and rung.variants:
+                    walk.run_variants()
         except RowAbort as exc:
             resume_failed = True
             print(f"resume failed: {exc}", flush=True)

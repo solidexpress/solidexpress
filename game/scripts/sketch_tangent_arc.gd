@@ -184,8 +184,9 @@ static func rebuild_keep_ends(sketch, arc_id: String, radius: float) -> bool:
 	return true
 
 
-## After a keep-ends rebuild, Fix construction points so the next solve cannot
-## walk the bulge (walk 7 typed R15).
+## Optional Fix pins at the clicked ends. Do not call this after a typed
+## radius: PlaneGCS inferred 90° from the Fix+coincident pair and stretched
+## the walk 6 stems / walk 7 C. rebuild_keep_ends already holds the chord.
 static func pin_ends(sketch, arc_id: String) -> void:
 	if sketch == null or arc_id == "":
 		return
