@@ -167,6 +167,13 @@ def run_expect(walk, spec: Subsection) -> str:
     walk.clauses = []
     started = time.monotonic()
     try:
+        if spec.reenter or spec.entities or spec.dims:
+            try:
+                n = len(walk._entities() if hasattr(walk, "_entities") else [])
+                if n == 0:
+                    _reenter_sketch(walk)
+            except Exception:
+                pass
         if spec.dims:
             texts = " ".join(walk.dim_texts()) if hasattr(walk, "dim_texts") else ""
             collapsed = texts.replace(" ", "")

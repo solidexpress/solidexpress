@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP subsection walk 6 **before**: profile FAIL A12 r12.5/80 empty (FinishBar Delete wiped sketch); later sections missing goldens. Fix: FinishBar Delete/Esc no-op; dim deletes use label hits + `_safe_delete`. Next: sketch_tools then `--subsections` 6 and 7 again. No PR.
 - WIP env: conda OCCT 8.0.1 + eigen 3.4 + boost at `$HOME/.local/opt/occt-8.0.1`; g++-13 (clang-18 has no libstdc++-14). Kernel **497/0**. Preflight ok. Walk harness now finds that prefix. Next: sketch_tools then `--subsections` walks 6 and 7. No PR.
 - WIP Andy rework: zoom-to-target on geometry clicks; skip Fix-pin after typed 3-point radius (that inferred 90° and broke walk 6); `--subsections` loads previous known-good .sxp so failures do not cascade. Next: unit tests, then checkpoint mode on walks 6 and 7. No PR.
 - WIP heartbeat: no dirty product (only untracked `.uid`). Open items already logged as findings after 3 tries — **not** retrying: walk 7 Fix-pin **90°** (C **1552.3**); walk 6 A12 **80** missing (same 90°); film Convert+Offset chips / racetrack. confirm-r15 is the one-clean pass. No second confirm. No PR.

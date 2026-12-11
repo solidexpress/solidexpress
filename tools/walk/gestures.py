@@ -27,6 +27,34 @@ class WalkGestures(Walk):
             return self.d.click(target, **fields)
         return self.d.click(**fields)
 
+    def _focus_path(self) -> str:
+        return str(self.refresh("focus").get("focus", "") or "")
+
+    def _focus_is_chrome(self) -> bool:
+        focus = self._focus_path()
+        return any(
+            tok in focus
+            for tok in ("FinishBar", "ThinFeature", "SketchTools", "FileMenu", "TopChrome")
+        )
+
+    def _safe_delete(self) -> bool:
+        """Delete only when the sketch, not FinishBar chrome, owns focus."""
+        if self._focus_is_chrome():
+            self.click("rail:Select")
+            return False
+        self.d.key("delete")
+        self.d.wait_idle(frames=2)
+        return True
+
+    def _click_dim_label(self, dim: dict) -> bool:
+        text = str(dim.get("text", ""))
+        if not text:
+            return False
+        self.click("rail:Select")
+        self.d.click(dim=text, glyph="first")
+        self.d.wait_idle(frames=2)
+        return not self._focus_is_chrome()
+
     def menu(self, menu: str, item: str) -> None:
         self.click(f"menu:{menu}")
         self.click(f"popup:{item}")

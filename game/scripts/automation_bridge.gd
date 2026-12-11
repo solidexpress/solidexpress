@@ -767,7 +767,8 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 	# Zoom to the pick before a geometry click so pixel drift is negligible.
 	# Clicks still choose WHICH entity; typed dims set the number.
 	if kind != "hover" and not bool(req.get("no_frame", false)):
-		_frame_geometry_pick(req)
+		if _frame_geometry_pick(req) and is_inside_tree():
+			await get_tree().process_frame
 	# A named edge is the pick. The screen point of its midpoint is only
 	# where the pointer goes; ortho side views share that pixel.
 	if kind != "hover" and req.has("edge"):

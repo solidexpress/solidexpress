@@ -44,6 +44,7 @@ func _init() -> void:
 	test_typed_radius_three_point_arc(main)
 	test_three_point_typed_radius_dim(main)
 	test_three_point_typed_radius_stable_thrice(main)
+	test_finish_bar_delete_keeps_sketch(main)
 	test_dim_blank_ignores_mouse_while_editing(main)
 	test_smart_dim_table_matches_legacy()
 
@@ -854,6 +855,36 @@ func test_three_point_typed_radius_stable_thrice(main) -> void:
 		check(absf(float(info["radius"]) - 15.0) <= 0.05,
 				"run %d: r=15.0 (got %.4f)" % [n + 1, float(info["radius"])])
 		sm.cancel()
+
+
+func test_finish_bar_delete_keeps_sketch(main) -> void:
+	print("- FinishBar Delete / Esc do not wipe or exit the sketch")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0.0, 0.0))
+	sm.click(Vector2(20.0, 0.0))
+	var n0: int = sm.sketch.entity_ids().size()
+	check(n0 >= 1, "line exists before FinishBar Delete")
+	var thin: Control = main.find_child("ThinFeature", true, false)
+	check(thin != null, "ThinFeature exists")
+	thin.grab_focus()
+	var ix = main.interaction
+	var ke := InputEventKey.new()
+	ke.keycode = KEY_DELETE
+	ke.pressed = true
+	ix._sketch_input(ke)
+	check(sm.active, "sketch still active after FinishBar Delete")
+	check(sm.sketch.entity_ids().size() >= n0, "FinishBar Delete did not wipe entities")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	ix._sketch_input(esc)
+	check(sm.active, "FinishBar Esc released focus, did not exit sketch")
+	sm.cancel()
 
 
 func test_dim_blank_ignores_mouse_while_editing(main) -> void:

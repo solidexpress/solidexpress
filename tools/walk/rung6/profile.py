@@ -101,7 +101,7 @@ class ProfileGestures:
         was = self._set_snap(False)
         self.click(sketch=list(tip), offset=[0, -4])
         self._set_snap(was)
-        self.d.key("delete")
+        self._safe_delete()
         self.d.wait_idle(frames=2)
         was = self._set_snap(True)
         self.draw_line((30.0, 130.0), (30.0, 80.0))
@@ -193,16 +193,16 @@ class ProfileGestures:
 
 
     def delete_angle_dims(self) -> None:
+        if hasattr(self, "fit_sketch"):
+            self.fit_sketch()
+            self.d.wait_idle(frames=2)
         for dim in list(self.dims()):
             if "°" not in str(dim.get("text", "")):
                 continue
             try:
-                rect = dim.get("rect") or dim.get("hit_rect") or []
-                self.click("rail:Select")
-                if len(rect) >= 2:
-                    self.d.click(screen=[float(rect[0]) + 4, float(rect[1]) + 4])
-                self.d.key("delete")
-                self.d.wait_idle(frames=2)
+                if not self._click_dim_label(dim):
+                    continue
+                self._safe_delete()
             except SxError:
                 break
         self.refresh("dims", "status")
@@ -227,7 +227,7 @@ class ProfileGestures:
             was = self._set_snap(False)
             self.click(sketch=mid)
             self._set_snap(was)
-            self.d.key("delete")
+            self._safe_delete()
             self.d.wait_idle(frames=2)
             self.refresh("sketch", "status")
 
@@ -247,7 +247,7 @@ class ProfileGestures:
         was = self._set_snap(False)
         self._click_sketch_geom(mid)
         self._set_snap(was)
-        self.d.key("delete")
+        self._safe_delete()
         self.d.wait_idle(frames=2)
         self.refresh("sketch", "status")
 
@@ -560,9 +560,8 @@ class ProfileGestures:
         dim = self.find_dim(lambda d: self._reads(token, str(d.get("text", ""))))
         before = self.dim_texts()
         if dim is not None:
-            self.open_label(dim)
-            self.d.key("delete")
-            self.d.wait_idle(frames=2)
+            if self._click_dim_label(dim):
+                self._safe_delete()
             self.esc()
         self.refresh("dims", "dof", "status")
         return {"before": before, "after": self.dim_texts(), "status": self.S()}
@@ -578,8 +577,8 @@ class ProfileGestures:
         rect = equal.get("rect") or equal.get("hit_rect") or []
         if len(rect) >= 2:
             self.d.click(screen=[float(rect[0]) + 4, float(rect[1]) + 4])
-        self.d.key("delete")
-        self.d.wait_idle(frames=2)
+            self.d.wait_idle(frames=2)
+        self._safe_delete()
         self.refresh("status", "dof", "glyphs")
         return self.S()
 
@@ -679,13 +678,9 @@ class ProfileGestures:
                 return
             dim = matches[-1]
             try:
-                rect = dim.get("rect") or dim.get("hit_rect") or []
-                if len(rect) < 2:
+                if not self._click_dim_label(dim):
                     return
-                self.click("rail:Select")
-                self.d.click(screen=[float(rect[0]) + 4, float(rect[1]) + 4])
-                self.d.key("delete")
-                self.d.wait_idle(frames=2)
+                self._safe_delete()
             except SxError:
                 return
             self.refresh("dims", "status")

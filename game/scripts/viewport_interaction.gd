@@ -2917,6 +2917,20 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## True when the sketch FinishBar (Thin feature, End condition, …) owns focus.
+func _sketch_finish_bar_focused() -> bool:
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	var focus: Control = vp.gui_get_focus_owner()
+	var p: Node = focus
+	while p != null:
+		if str(p.name) == "FinishBar" or str(p.name) == "SketchContextChrome":
+			return true
+		p = p.get_parent()
+	return false
+
+
 ## True when a LineEdit / TextEdit / SpinBox editor has focus — sketch hotkeys
 ## must not steal keystrokes from extrude distance / dimension fields.
 func _sketch_keys_blocked() -> bool:
@@ -4214,6 +4228,19 @@ func _sketch_input(event: InputEvent) -> void:
 		if _is_length_type_key(ke) and _try_route_length_key(event):
 			accept_event()
 			return
+		# FinishBar / ThinFeature taking focus must not Delete the sketch or
+		# Esc-exit it. Zoom-to-target can park a dim label under that chrome;
+		# a walk then hits FinishBar and Delete used to wipe the profile.
+		if _sketch_finish_bar_focused():
+			if ke.keycode == KEY_ESCAPE:
+				var owner := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+				if owner != null:
+					owner.release_focus()
+				accept_event()
+				return
+			if ke.keycode == KEY_DELETE or ke.keycode == KEY_BACKSPACE:
+				accept_event()
+				return
 		match ke.keycode:
 			KEY_S: sketch_mode.set_tool(SketchMode.Tool.SELECT)
 			KEY_L: sketch_mode.set_tool(SketchMode.Tool.LINE)
