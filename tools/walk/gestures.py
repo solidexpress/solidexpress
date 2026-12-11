@@ -156,7 +156,8 @@ class WalkGestures(Walk):
         bid = str((bodies[0] or {}).get("id") or "") if bodies else ""
         if bid:
             try:
-                self.d.call("export_body", body=bid, path=str(written.resolve()))
+                self.d.call("export_body", body=bid, path=str(written.resolve()),
+                            mesh_linear=0.25)
                 if written.is_file() and written.stat().st_size > 64:
                     return str(requested)
             except SxError:

@@ -442,9 +442,21 @@ func _cmd_export_body(req: Dictionary) -> Dictionary:
 		return {"error": "export_body needs a globalized OS path"}
 	if not view.doc.has_method("export_3mf_for_body"):
 		return {"error": "export_3mf_for_body unavailable"}
-	if not view.doc.export_3mf_for_body(body, path):
+	# Walk checkers need bbox/volume, not 0.01 mm print mesh. A fused
+	# candlestick sweep at the print default hung tessellation for 16 min.
+	var lin := float(req.get("mesh_linear", 0.0))
+	var prev := {}
+	if lin > 0.0 and view.doc.has_method("print_setup") and view.doc.has_method("set_print_setup"):
+		prev = view.doc.print_setup()
+		var setup: Dictionary = prev.duplicate()
+		setup["mesh_linear"] = lin
+		view.doc.set_print_setup(setup)
+	var ok: bool = view.doc.export_3mf_for_body(body, path)
+	if not prev.is_empty():
+		view.doc.set_print_setup(prev)
+	if not ok:
 		return {"error": "export_3mf_for_body failed", "body": body, "path": path}
-	return {"path": path, "body": body}
+	return {"path": path, "body": body, "mesh_linear": lin}
 
 
 func _instance_dict(view, iid: String) -> Dictionary:
