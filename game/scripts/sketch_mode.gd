@@ -8720,6 +8720,24 @@ func _dimension_value_for_solver(dim: Dictionary, value: float) -> float:
 ## Move a driving dimension in steps of at most 25 % so a wide jaw does not
 ## jump onto another solver branch. A failed step restores the snapshot.
 func _commit_dimension_stepwise(index: int, dim: Dictionary, cid: String, target: float) -> bool:
+	if str(dim.get("type", "")) == "radius":
+		var ids: Array = dim.get("ids", [])
+		if ids.size() >= 1:
+			var eid := str(ids[0])
+			var einfo: Dictionary = sketch.entity_info(eid)
+			if str(einfo.get("type", "")) == "arc":
+				if SketchTangentArc.rebuild_keep_ends(sketch, eid, target):
+					if not sketch.set_constraint_value(cid, target):
+						return false
+					dim["value"] = target
+					dim.erase("expr")
+					dimensions[index] = dim
+					run_solve()
+					einfo = sketch.entity_info(eid)
+					if absf(float(einfo.get("radius", target)) - target) > 1e-3:
+						SketchTangentArc.rebuild_keep_ends(sketch, eid, target)
+						sketch.set_constraint_value(cid, target)
+					return true
 	var previous := target
 	if sketch.has_method("constraint_info"):
 		previous = float(sketch.constraint_info(cid).get("value", target))

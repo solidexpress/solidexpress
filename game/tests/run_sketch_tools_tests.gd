@@ -775,8 +775,8 @@ func test_three_point_typed_radius_dim(main) -> void:
 	sm.click(Vector2(10.0, 12.5))
 	sm.click(Vector2(-10.0, -12.5))
 	sm.click(Vector2(10.0, -12.5))
-	# Rigid inners (walk 7 jaws are already defined). Ends slide on the
-	# lines; a driving radius dim then types R15.
+	# Rigid inners (walk 7 jaws are already defined). Typing R15 rebuilds
+	# the bulge and keeps the clicked ends.
 	for id in sm.sketch.entity_ids():
 		if str(sm.sketch.entity_info(id).get("type", "")) == "line":
 			sm.sketch.add_constraint("fix", [{"entity": id, "role": "self"}], 0.0)

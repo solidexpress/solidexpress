@@ -133,9 +133,54 @@ static func add_three_point(sketch, p1: Vector2, p2: Vector2, p3: Vector2, tol: 
 	if aid == "":
 		return ""
 	constrain_three_point_on_line(sketch, aid, p1, p3, minf(tol, ON_LINE_MM))
-	# View-span snap is many mm; pin ends only onto nearby profile lines.
-	constrain_ends_to_nearby(sketch, aid, ON_LINE_MM)
 	return aid
+
+
+## Move the bulge to `radius` without sliding the ends. Typed Smart Dim on a
+## 3-point arc (walk 7 R15) must not drag offset/mirror inners.
+static func rebuild_keep_ends(sketch, arc_id: String, radius: float) -> bool:
+	if sketch == null or arc_id == "" or radius <= MIN_RADIUS:
+		return false
+	var info: Dictionary = sketch.entity_info(arc_id)
+	if str(info.get("type", "")) != "arc":
+		return false
+	var p1: Vector2 = info["start"]
+	var p3: Vector2 = info["end"]
+	var old_c: Vector2 = info["center"]
+	var chord := p3 - p1
+	var clen := chord.length()
+	if clen < 1e-9:
+		return false
+	var half := clen * 0.5
+	if radius <= half + 1e-6:
+		return false
+	var h := sqrt(radius * radius - half * half)
+	var mid: Vector2 = (p1 + p3) * 0.5
+	var n := Vector2(-chord.y, chord.x).normalized()
+	var c_a: Vector2 = mid + n * h
+	var c_b: Vector2 = mid - n * h
+	var c: Vector2 = c_a if c_a.distance_squared_to(old_c) <= c_b.distance_squared_to(old_c) else c_b
+	var sa0 := float(info.get("start_angle", 0.0))
+	var ea0 := float(info.get("end_angle", 0.0))
+	var span0 := fposmod(ea0 - sa0, TAU)
+	if span0 < 1e-9:
+		span0 = TAU
+	var bulge: Vector2 = old_c + Vector2.from_angle(sa0 + span0 * 0.5) * float(info.get("radius", radius))
+	var sa := (p1 - c).angle()
+	var ea := (p3 - c).angle()
+	if not _ccw_contains((bulge - c).angle(), sa, ea):
+		var tmp := sa
+		sa = ea
+		ea = tmp
+	sketch.set_entity_geometry(arc_id, {
+		"center": c,
+		"radius": radius,
+		"start_angle": sa,
+		"end_angle": ea,
+		"start": c + Vector2.from_angle(sa) * radius,
+		"end": c + Vector2.from_angle(ea) * radius,
+	})
+	return true
 
 
 static func circumcenter(a: Vector2, b: Vector2, c: Vector2) -> Variant:
