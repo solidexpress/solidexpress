@@ -8,7 +8,7 @@ Walks 1–5 and 8 at expected **row** totals. Walk 6 **46 FAIL 5** (A12 missing 
 
 | Bar | Count |
 |---|---|
-| Head sha | confirm product `b2cad480` |
+| Head sha | `23ebb4da` / confirm product `b2cad480` |
 | Confirm sha | `b2cad480` (`build/confirm-r15`) |
 | Walk 1 | **77**. wrench **28/28**. A9 **Trimmed open jaw** |
 | Walk 2 | **44** |
