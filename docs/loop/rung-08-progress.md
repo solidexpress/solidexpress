@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP origin pin after H/V+solve so infer tests flatten dy=0.3. Kernel **497/0**, lint **267**, infer **51/0**, sketch_tools **304/0**. Restarting full-tier godot. No PR.
 - WIP walk 7 dress **PASS** checker **8/8** vol **38963**. Convert+Offset still racetrack (logged). Next: kernel, headless, lint, one confirm_all. No PR.
 - WIP walk 7: c_head PASS r=15.0; sketch rows PASS A18 xmin **22.944**; neck **PASS** checker **5/5** bbox 281.450 vol 42827. Dress in flight (Convert+Offset is logged). rung06 revolve **3/3**, sweep **2/4** bbox 300.6. No PR.
 - WIP reverted construction-CL pin skip: A10 then labels **90°** (17° gone). Pin-on-CL keeps 17°; hex stays slow. Next: c_head golden + sketch (frame_target, no arrow hang). No PR.

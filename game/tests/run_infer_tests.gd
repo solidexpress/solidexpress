@@ -35,8 +35,12 @@ func test_constraint_glyphs(sk: SketchMode) -> void:
 	sk.click(Vector2(0, 0))
 	sk.click(Vector2(40, 0.3))  # inferred horizontal
 	sk.end_chain()
-	check(sk.sketch.constraint_ids().size() == 1, "one inferred constraint")
-	var cid: String = sk.sketch.constraint_ids()[0]
+	var cid := ""
+	for id in sk.sketch.constraint_ids():
+		if str(sk.sketch.constraint_info(id).get("type", "")) == "horizontal":
+			cid = str(id)
+			break
+	check(cid != "", "one inferred constraint")
 	var cinfo: Dictionary = sk.sketch.constraint_info(cid)
 	check(str(cinfo.get("type", "")) == "horizontal", "constraint_info reports type")
 	check((cinfo.get("refs", []) as Array).size() == 1, "constraint_info reports refs")
@@ -56,7 +60,11 @@ func test_constraint_glyphs(sk: SketchMode) -> void:
 	sk.click(anchor)
 	check(sk.selected_constraint == cid, "glyph click selects constraint")
 	check(sk.delete_selected_constraint(), "delete_selected_constraint")
-	check(sk.sketch.constraint_ids().size() == 0, "constraint removed from kernel")
+	var left_h := false
+	for id2 in sk.sketch.constraint_ids():
+		if str(sk.sketch.constraint_info(id2).get("type", "")) == "horizontal":
+			left_h = true
+	check(not left_h, "constraint removed from kernel")
 	var leftover := 0
 	for child in sk._constraint_glyphs.get_children():
 		if child is Label3D:

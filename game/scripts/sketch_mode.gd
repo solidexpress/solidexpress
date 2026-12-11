@@ -7476,9 +7476,10 @@ func propose_verbs() -> Array:
 func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false) -> void:
 	if not infer_enabled or lid == "":
 		return
-	if a.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL \
-			or b.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL:
-		SketchOriginAnchor.pin_vertex_at_origin(sketch, lid)
+	# Pin after H/V+solve. Fix-first froze a 0.3 mm off-axis origin line
+	# (run_infer_tests) so Horizontal could not flatten it.
+	var origin_line := a.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL \
+			or b.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL
 	var added := false
 	var d := b - a
 	if d.length() > INFER_TOL:
@@ -7531,6 +7532,8 @@ func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false)
 		# the pair pin already puts both lines back on their constructed sides.
 		if flipped and not pin_tangent and not _entity_has_constraint(lid, "fix"):
 			sketch.add_constraint("fix", [{"entity": lid, "role": "self"}], 0.0)
+	if origin_line:
+		SketchOriginAnchor.pin_vertex_at_origin(sketch, lid)
 
 
 ## Endpoint lying on a circle, with the segment perpendicular to the radius,
