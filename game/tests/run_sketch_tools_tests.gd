@@ -775,8 +775,8 @@ func test_three_point_typed_radius_dim(main) -> void:
 	sm.click(Vector2(10.0, 12.5))
 	sm.click(Vector2(-10.0, -12.5))
 	sm.click(Vector2(10.0, -12.5))
-	# Rigid inners (walk 7 jaws are already defined). Coincident ends then
-	# drive R without stretching the chord.
+	# Rigid inners (walk 7 jaws are already defined). Ends slide on the
+	# lines; a driving radius dim then types R15.
 	for id in sm.sketch.entity_ids():
 		if str(sm.sketch.entity_info(id).get("type", "")) == "line":
 			sm.sketch.add_constraint("fix", [{"entity": id, "role": "self"}], 0.0)
@@ -801,9 +801,9 @@ func test_three_point_typed_radius_dim(main) -> void:
 	check(absf(float(info["radius"]) - 15.0) <= 0.05, "driven radius 15 (got %.4f)" % float(info["radius"]))
 	var a: Vector2 = info["start"]
 	var b: Vector2 = info["end"]
-	var pin_hi := a.distance_to(Vector2(10.0, 12.5)) <= 0.2 or b.distance_to(Vector2(10.0, 12.5)) <= 0.2
-	var pin_lo := a.distance_to(Vector2(10.0, -12.5)) <= 0.2 or b.distance_to(Vector2(10.0, -12.5)) <= 0.2
-	check(pin_hi and pin_lo, "ends stayed on the jaw inners (start=%s end=%s)" % [str(a), str(b)])
+	var on_hi := absf(a.y - 12.5) <= 0.2 or absf(b.y - 12.5) <= 0.2
+	var on_lo := absf(a.y + 12.5) <= 0.2 or absf(b.y + 12.5) <= 0.2
+	check(on_hi and on_lo, "ends stayed on the jaw inners (start=%s end=%s)" % [str(a), str(b)])
 	sm.cancel()
 
 

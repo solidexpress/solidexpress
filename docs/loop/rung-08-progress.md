@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP 3-point ends are point-on-line on nearby **profile** lines (0.5 mm), not vertex coincident at view-span snap. That was locking the chord (and grabbing the ellipse: dim 373) so typed 15.001→15 was rejected. sketch_tools **284/0**, typed R15 **success** 15.0000. Convert+Offset not retried (rung 9). Next: walk 7 ×3. No PR.
 - WIP A37 263/2 fixed: profile mouth-cutter stays interiors-only; along-jaw named refusal is construction-only; cutter picker ignores stale profile datum ids; drop leftover CLs uses the dict so a 45° infer-angle CL is not a datum. sx037 **59/0**, wrench **711/0**, replan11 **14/0**, sketch_tools **284/0**. Next: walk 7 ×3 then confirm_all. No PR.
 - WIP walk 7 #1 product **45/45** A9 r=**15.006** checker **8/8**; A37 godot **263/2** (`sx037_fields` along-jaw stole a + trim; wrench B2.10 midpoint-as-datum left 3 CLs). Drop Fix pins (typed 15 was rejected). Datum is construction+angle only. Next: those two suites, then walk 7 ×3. No PR.
 - WIP typed R15 landed: driving dim + fixed construction pins at 3-point ends so typed 15 cannot stretch the chord. Jaw trim: profile Line still the mouth cutter; rectangle end-caps skipped; along-jaw leftover named again. sketch_tools **284/0**, replan11_trim **14/0**. Convert+Offset not retried (rung 9). Next: walk 7 ×3, then one-clean confirm_all. No PR.
