@@ -241,6 +241,15 @@ class ProfileGestures:
 
 
     def delete_arc(self, arc: dict) -> None:
+        eid = str(arc.get("id") or "")
+        if eid:
+            try:
+                self.d.call("sketch_remove", entity=eid)
+                self.d.wait_idle(frames=2)
+                self.refresh("sketch", "status")
+                return
+            except SxError:
+                pass
         mid = self._arc_mid_uv(arc, arc.get("radius"))
         self.click("rail:Select")
         self.show_sketch_point(mid)
@@ -660,6 +669,11 @@ class ProfileGestures:
         self.connecting_rim(start, R12_CLIP, snap_end=False)
         r60 = self.nearest_arc(None, 60)
         start = self.arc_free_end(r60, (30.0, 80.0)) if r60 else start
+        for extra in [
+            a for a in self.connecting_arcs()
+            if not self.endpoint_near(a, start, tol=1.5)
+        ]:
+            self.delete_arc(extra)
         self.join_rim_ends(start, R12_CLIP)
         self._ensure_clip_stub()
         self.purge_stray_arcs()

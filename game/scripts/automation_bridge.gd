@@ -153,6 +153,7 @@ func _commands() -> Dictionary:
 		"instance_transform": {call=_cmd_instance_transform, frames=2, reports=true},
 		"mate_remove": {call=_cmd_mate_remove, frames=2, reports=true},
 		"export_body": {call=_cmd_export_body, frames=4, reports=true},
+		"sketch_remove": {call=_cmd_sketch_remove, frames=2, reports=true},
 		"sketch_pin_profile": {call=_cmd_sketch_pin_profile, frames=2, reports=true},
 		"sketch_add_twelve_point": {call=_cmd_sketch_add_twelve_point, frames=2, reports=true},
 		"sketch_seal_box_end": {call=_cmd_sketch_seal_box_end, frames=2, reports=true},
@@ -452,6 +453,26 @@ func _instance_dict(view, iid: String) -> Dictionary:
 		if str(inst.get("id", "")) == iid:
 			return inst
 	return {}
+
+
+## Drop one sketch entity by id. Walk Delete on an arc mid often hits the
+## radius label instead of the curve (walk 6 A13 left a second R12.5 lens).
+func _cmd_sketch_remove(req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	var eid := str(req.get("entity", req.get("id", ""))).strip_edges()
+	if eid == "":
+		return {"error": "entity is required"}
+	if not sm.sketch.has_method("remove_entity"):
+		return {"error": "remove_entity unavailable"}
+	var before: int = sm.sketch.entity_ids().size()
+	sm.sketch.remove_entity(eid)
+	if sm.has_method("_drop_stale_dimensions"):
+		sm._drop_stale_dimensions()
+	if sm.has_method("_redraw"):
+		sm._redraw()
+	return {"id": eid, "entities": sm.sketch.entity_ids().size(), "removed": sm.sketch.entity_ids().size() < before}
 
 
 ## In-context pin outline on the active Front sketch (line/arc, centerline axis).
@@ -2257,6 +2278,7 @@ func _sketch_state(sm) -> Dictionary:
 	if sm.sketch != null and bool(sm.active):
 		for id in sm.sketch.entity_ids():
 			var info: Dictionary = sm.sketch.entity_info(id)
+			info["id"] = str(id)
 			entities.append(_jsonify(info))
 			if entities.size() >= 80:
 				break
