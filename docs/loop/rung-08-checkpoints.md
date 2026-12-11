@@ -61,6 +61,10 @@ Known-good `.sxp` files live in `tools/walk/goldens/rung06/` and
 section, or copy a correct run’s save. Do not use a failing section’s
 output as the next load.
 
+`BLOCKED-by-flag` rows (A37 without `--a15`) do not fail a section’s golden freeze.
+
+Checkpoint results (this rework): walk 6 profile/revolve/path **PASS**; sweep bbox 300.6 **FAIL** (logged); cut hung (logged). Walk 7 c_head/sketch/neck/dress **PASS**; typed R15 **15.0** in 3/3 c_head runs; `check_rung07` neck **5/5** final **8/8**.
+
 A ground sketch whose first line starts on the origin is pinned there
 (`SketchOriginAnchor.pin_vertex_at_origin`) so Exit Sketch / regenerate
 cannot DogLeg the axis. Without that pin, walk 6 `profile.sxp` saved

@@ -18,6 +18,22 @@ confirm-r14: `Trim failed — the construction li…`. Datum is construction+ang
 
 Still in force: session scratch clears on cancel/exit/New/Open; golden tagged `_c_pad_fid`. Isolation `rung08_state_sharing` **61/0**. Details: `docs/loop/rung-08-state-sharing.md`.
 
+## Checkpoint mode (walks 6–7 independent)
+
+| Section | Result |
+|---|---|
+| r6 profile | **PASS** (A12 80 restored) |
+| r6 revolve | **PASS** checker **3/3** |
+| r6 path | **PASS** |
+| r6 sweep | **FAIL** bbox **300.6** vs 304.1 (2/4) — logged |
+| r6 cut | hung A31 tessellate on red sweep golden — logged |
+| r7 c_head | **PASS** A9 r=**15.0** in **3/3** runs (no pin_ends 90°) |
+| r7 sketch | rows **PASS** A18 xmin **22.944** |
+| r7 neck | **PASS** checker **5/5** |
+| r7 dress | **PASS** checker **8/8** vol **38963**; Convert+Offset racetrack recovery |
+
+`check_rung06` revolve **3/3**; sweep **2/4**. `check_rung07` neck **5/5** final **8/8**.
+
 ## Remaining (log; do not loosen bands)
 
 ### Walk 7 Fix-pin inferred 90° (item 1 leftover)

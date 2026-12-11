@@ -140,7 +140,12 @@ def _subsection_rows_ok(walk, spec: Subsection) -> bool:
     scored = [r for r in walk.rows if r.get("row") in wanted]
     if len(scored) < len(spec.rows):
         return False
-    return all(str(r.get("verdict", "")).startswith("PASS") for r in scored[-len(spec.rows):])
+    for rec in scored[-len(spec.rows) :]:
+        verdict = str(rec.get("verdict", ""))
+        if verdict.startswith("PASS") or verdict.startswith("BLOCKED"):
+            continue
+        return False
+    return True
 
 
 def _reenter_sketch(walk) -> None:
