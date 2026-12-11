@@ -139,12 +139,22 @@ def _subsection_rows_ok(walk, spec: Subsection) -> bool:
 
 def _reenter_sketch(walk) -> None:
     walk._show_timeline()
-    names = walk._timeline_names(records=True)
+    walk.d.wait_idle(frames=2)
+    if hasattr(walk, "feature_names"):
+        names = [str(n) for n in walk.feature_names()]
+    else:
+        raw = walk._timeline_names(records=True)
+        names = [
+            str(r.get("name", "")) if isinstance(r, dict) else str(r)
+            for r in raw
+        ]
     for name in names:
-        if "sketch" in str(name).lower():
-            walk._pencil(str(name))
+        if "sketch" in name.lower():
+            walk._pencil(name)
             walk.refresh("sketch", "status")
+            print(f"subsection-reenter {name} status={walk.S()}", flush=True)
             return
+    print(f"subsection-reenter miss timeline={names}", flush=True)
 
 
 def _resolve_load(spec: Subsection, gdir: Path, fallback: Path | None) -> Path | None:
@@ -281,6 +291,9 @@ def run_subsections(walk) -> None:
         dest = walk.out / spec.golden
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
+            sk = walk.refresh("sketch").get("sketch") or {}
+            if sk.get("active") and hasattr(walk, "exit_sketch"):
+                walk.exit_sketch()
             walk.d.call("save_path", path=str(dest.resolve()))
         except SxError as exc:
             print(f"subsection {spec.name}: save {dest} failed: {exc}", flush=True)
