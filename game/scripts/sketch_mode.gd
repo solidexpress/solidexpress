@@ -6558,6 +6558,7 @@ func _drive_three_point_radius(aid: String, typed: bool) -> void:
 	var info: Dictionary = sketch.entity_info(aid)
 	var r := float(info.get("radius", 0.0))
 	remember_numeric(r)
+	SketchTangentArc.pin_ends(sketch, aid)
 	run_solve()
 	info = sketch.entity_info(aid)
 	r = float(info.get("radius", r))
@@ -8732,6 +8733,7 @@ func _commit_dimension_stepwise(index: int, dim: Dictionary, cid: String, target
 					dim["value"] = target
 					dim.erase("expr")
 					dimensions[index] = dim
+					SketchTangentArc.pin_ends(sketch, eid)
 					run_solve()
 					einfo = sketch.entity_info(eid)
 					if absf(float(einfo.get("radius", target)) - target) > 1e-3:

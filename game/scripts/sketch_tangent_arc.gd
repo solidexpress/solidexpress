@@ -159,28 +159,51 @@ static func rebuild_keep_ends(sketch, arc_id: String, radius: float) -> bool:
 	var n := Vector2(-chord.y, chord.x).normalized()
 	var c_a: Vector2 = mid + n * h
 	var c_b: Vector2 = mid - n * h
-	var c: Vector2 = c_a if c_a.distance_squared_to(old_c) <= c_b.distance_squared_to(old_c) else c_b
 	var sa0 := float(info.get("start_angle", 0.0))
 	var ea0 := float(info.get("end_angle", 0.0))
 	var span0 := fposmod(ea0 - sa0, TAU)
 	if span0 < 1e-9:
 		span0 = TAU
 	var bulge: Vector2 = old_c + Vector2.from_angle(sa0 + span0 * 0.5) * float(info.get("radius", radius))
-	var sa := (p1 - c).angle()
-	var ea := (p3 - c).angle()
-	if not _ccw_contains((bulge - c).angle(), sa, ea):
-		var tmp := sa
-		sa = ea
-		ea = tmp
+	# Keep start=p1 / end=p3. Pick the centre whose CCW sweep contains the bulge.
+	var c: Vector2 = c_a
+	var sa := (p1 - c_a).angle()
+	var ea := (p3 - c_a).angle()
+	if not _ccw_contains((bulge - c_a).angle(), sa, ea):
+		c = c_b
+		sa = (p1 - c_b).angle()
+		ea = (p3 - c_b).angle()
 	sketch.set_entity_geometry(arc_id, {
 		"center": c,
 		"radius": radius,
 		"start_angle": sa,
 		"end_angle": ea,
-		"start": c + Vector2.from_angle(sa) * radius,
-		"end": c + Vector2.from_angle(ea) * radius,
+		"start": p1,
+		"end": p3,
 	})
 	return true
+
+
+## After a keep-ends rebuild, Fix construction points so the next solve cannot
+## walk the bulge (walk 7 typed R15).
+static func pin_ends(sketch, arc_id: String) -> void:
+	if sketch == null or arc_id == "":
+		return
+	var info: Dictionary = sketch.entity_info(arc_id)
+	if str(info.get("type", "")) != "arc":
+		return
+	for role in ["start", "end"]:
+		var pt: Vector2 = info[role]
+		var pid: String = sketch.add_point(pt.x, pt.y)
+		if pid == "":
+			continue
+		sketch.set_construction(pid, true)
+		sketch.add_constraint("fix", [{"entity": pid, "role": "self"}], 0.0)
+		if _already_on_line(sketch, arc_id, role, pid):
+			continue
+		sketch.add_constraint("coincident", [
+			{"entity": arc_id, "role": role},
+			{"entity": pid, "role": "self"}], 0.0)
 
 
 static func circumcenter(a: Vector2, b: Vector2, c: Vector2) -> Variant:
