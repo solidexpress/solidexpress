@@ -1,6 +1,6 @@
 # Rung 8 progress
 
-- WIP origin pin: first origin-line gets Fix+coincident so DogLeg cannot slide the axis (profile golden had y=−5.68, A13 open loop). Next: sketch_tools then `--subsections` 6 and 7. No PR.
+- WIP origin pin: axis stays (0,0)–(0,220) after Exit Sketch (was y=−5.68). sketch_tools **304/0**. A13 still open: R60 end (97.86, 20.53) vs R12.5 (97.86, 16.44). Next: A13 always rebuilds clip rim from R60. No PR.
 - WIP walk 6 subsections **after FinishBar**: profile **PASS** (A12 80 + r12.5). revolve blocked: save-in-session left no Sketch feature / pencil used dict repr. Next: exit-before-save + feature_names reenter, re-run 6 then 7. No PR.
 - WIP subsection walk 6 **before**: profile FAIL A12 r12.5/80 empty (FinishBar Delete wiped sketch); later sections missing goldens. Fix: FinishBar Delete/Esc no-op; dim deletes use label hits + `_safe_delete`. Next: sketch_tools then `--subsections` 6 and 7 again. No PR.
 - WIP env: conda OCCT 8.0.1 + eigen 3.4 + boost at `$HOME/.local/opt/occt-8.0.1`; g++-13 (clang-18 has no libstdc++-14). Kernel **497/0**. Preflight ok. Walk harness now finds that prefix. Next: sketch_tools then `--subsections` walks 6 and 7. No PR.

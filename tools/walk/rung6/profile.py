@@ -650,17 +650,17 @@ class ProfileGestures:
         x = 108.998, so A13 deletes that inner connecting arc (it keeps the
         revolved rim at r=90 and inverts the solid) and redraws R12.50 to
         the clip. A collinear stub from the 90 end keeps the 90 dim.
+        Always rebuild (do not keep A12's 12.5): typed keep-ends left a
+        4 mm gap at the R60 free end, so revolve saw an open loop.
         """
         r60 = self.nearest_arc(None, 60)
         start = self.arc_free_end(r60, (30.0, 80.0)) if r60 else R60_TAN
-        connecting = self.connecting_arcs()
-        if not connecting:
-            self.connecting_rim(start, R12_CLIP, snap_end=False)
-        else:
-            # Two CLIP arcs with the same ends make a lens; MakeRevol then
-            # throws BRep_API: command not done.
-            for extra in connecting[1:]:
-                self.delete_arc(extra)
+        for extra in self.connecting_arcs():
+            self.delete_arc(extra)
+        self.connecting_rim(start, R12_CLIP, snap_end=False)
+        r60 = self.nearest_arc(None, 60)
+        start = self.arc_free_end(r60, (30.0, 80.0)) if r60 else start
+        self.join_rim_ends(start, R12_CLIP)
         self._ensure_clip_stub()
         self.purge_stray_arcs()
         self.delete_angle_dims()
