@@ -92,7 +92,9 @@ SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
             "c_head",
             _slice(_R7, "N1", "L2"),
             "c_head.sxp",
-            dims=("17", "20", "12.5", "55", "50", "15"),
+            # 12.5 / 55 / 50 are geometry (A7), not live labels after A9–A10.
+            # Surviving labels: 17°, 20, 15 (typed R15).
+            dims=("17", "20", "15"),
             entities=(("line", 2, 12), ("arc", 1, 4)),
         ),
         Subsection(
@@ -306,7 +308,9 @@ def run_subsections(walk) -> None:
             walk.d.call("save_path", path=str(dest.resolve()))
         except SxError as exc:
             print(f"subsection {spec.name}: save {dest} failed: {exc}", flush=True)
-        passed = _subsection_rows_ok(walk, spec)
+        passed = _subsection_rows_ok(walk, spec) and str(
+            walk.rows[-1].get("verdict", "")
+        ).startswith("PASS")
         if passed and dest.is_file():
             prev_written = dest
             if getattr(walk, "write_goldens", False):
