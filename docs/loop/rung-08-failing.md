@@ -52,6 +52,10 @@ Independent of A12 80. Sweep solid created (A27). Checker **2/4**: bbox **300.59
 
 Try: skip Fix on construction CLs so hex solves are not 20 s/click. A9 still r=15.0; A10 trim then labels **90°** (17° gone). Reverted. Pin-on-CL stays; 90° pin_ends finding unchanged.
 
+### FinishBar Esc/Delete matched SketchContextChrome (closed)
+
+Ancestor check included `SketchContextChrome`, so Offset panel Esc never reached `esc_keep_sketch` (rung03 isolated FAIL tool 19) and Delete never hid InferHint (replan20 glyphs). Now only FinishBar chips (ThinFeature / End condition) swallow those keys; leftover Dim/Distance LineEdit still deletes a selection. Isolated glyphs **144/0**, offset **61/0**, sketch_tools FinishBar still no-op.
+
 ### Walk 7 sketch subsection hung on arrow-pan (closed)
 
 `--subsections` sketch A11–A16 PASS then A18 `frame_clickable` sent Right into SnapToggle (FOCUS_CLICK) instead of the camera. Source: chrome kept keys; arrow-pan looped 40×. Fix: `frame_clickable` uses `frame_target`; `_cmd_key` calls `return_viewport_keys` for camera nav unless a LineEdit owns focus.

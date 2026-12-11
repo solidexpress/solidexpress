@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP isolated film_spanner **12/0** C **1494.5** ring **275.2** vol **38958** checker **8/8** (racetrack). Kernel **497/0**. Lint **267**. test-tools OK. glyphs **144/0** offset **61/0** sketch_tools **304/0**. Starting `SX_JOBS=1 KEEP_GOING=1` full-tier godot, then confirm-r16. No PR.
 - WIP FinishBar Esc/Delete no longer matches SketchContextChrome (Offset stayed armed; Delete InferHint). Isolated glyphs **144/0**, offset **61/0**. Isolated film_spanner still running. Next: film, then SX_JOBS=1 KEEP_GOING headless, then confirm_all. No PR.
 - WIP full-tier godot (SX_JOBS=1, stop-at-first) **22/1** `film_spanner` 12/7 C-pad n=2 bbox 233.56 (in-suite leak class). Later rc files also saw replan20 glyphs Delete InferHint and rung03 Esc Offset. Isolated film+those two next; then KEEP_GOING or confirm. Sweep bbox 300.6 / cut hang / 90° / Convert+Offset stay logged. No PR.
 - WIP origin pin after H/V+solve so infer tests flatten dy=0.3. Kernel **497/0**, lint **267**, infer **51/0**, sketch_tools **304/0**. Restarting full-tier godot. No PR.
