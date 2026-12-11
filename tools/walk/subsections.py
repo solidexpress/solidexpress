@@ -66,7 +66,9 @@ SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
             "path.sxp",
             load="revolve.sxp",
             bodies=1,
-            dims=("60", "150", "65", "20", "10"),
+            # After Exit Sketch only the path sketch's live labels remain
+            # (A22 already dropped 60; 65/10 were geometry, not labels).
+            dims=("150", "20"),
         ),
         Subsection(
             "sweep",
