@@ -43,7 +43,7 @@ only; later sections still run.
 | Section | Rows | Loads | Saves | Expect |
 |---|---|---|---|---|
 | c_head | N1–L2 | (empty) | c_head.sxp | dims 17/20/15 (typed R15); 12.5/55/50 are geometry |
-| sketch | A11–A20 | c_head.sxp (re-enter) | sketch.sxp | Ø33 / AF25 / 240 / 10 |
+| sketch | A11–A20 | c_head.sxp (re-enter) | sketch.sxp | 17/20/15/16.5 (Ø33 as radius); AF25/240/10 geometry |
 | neck | N2–A27 | sketch.sxp | neck.sxp | 1 body; `check_rung07 neck` |
 | dress | A28–A37 | neck.sxp | final.sxp | 1 body; `check_rung07 final` |
 

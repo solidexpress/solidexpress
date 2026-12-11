@@ -103,7 +103,8 @@ SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
             "sketch.sxp",
             load="c_head.sxp",
             reenter=True,
-            dims=("33", "25", "240", "10"),
+            # Ø33 is live as r=16.5; AF25 / 240 / 10 are geometry, not labels.
+            dims=("17", "20", "15", "16.5"),
             entities=(("circle", 1, 3), ("line", 8, 40)),
         ),
         Subsection(
@@ -194,13 +195,13 @@ def run_expect(walk, spec: Subsection) -> str:
                 pass
         if spec.dims:
             texts = " ".join(walk.dim_texts()) if hasattr(walk, "dim_texts") else ""
-            collapsed = texts.replace(" ", "")
             for tok in spec.dims:
-                walk.clause(
-                    f"dim {tok}",
-                    tok in collapsed or tok + ".0" in collapsed,
-                    texts,
+                ok = (
+                    walk.label_has(tok)
+                    if hasattr(walk, "label_has")
+                    else tok in texts
                 )
+                walk.clause(f"dim {tok}", ok, texts)
         if spec.entities:
             for kind, lo, hi in spec.entities:
                 n = _count_kind(walk, kind)
