@@ -154,6 +154,7 @@ func _commands() -> Dictionary:
 		"mate_remove": {call=_cmd_mate_remove, frames=2, reports=true},
 		"export_body": {call=_cmd_export_body, frames=4, reports=true},
 		"sketch_remove": {call=_cmd_sketch_remove, frames=2, reports=true},
+		"sketch_coincident": {call=_cmd_sketch_coincident, frames=2, reports=true},
 		"sketch_pin_profile": {call=_cmd_sketch_pin_profile, frames=2, reports=true},
 		"sketch_add_twelve_point": {call=_cmd_sketch_add_twelve_point, frames=2, reports=true},
 		"sketch_seal_box_end": {call=_cmd_sketch_seal_box_end, frames=2, reports=true},
@@ -453,6 +454,29 @@ func _instance_dict(view, iid: String) -> Dictionary:
 		if str(inst.get("id", "")) == iid:
 			return inst
 	return {}
+
+
+## Coincident two entity roles by id (walk clicks miss dim labels).
+func _cmd_sketch_coincident(req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	var a := str(req.get("a_entity", "")).strip_edges()
+	var b := str(req.get("b_entity", "")).strip_edges()
+	var ar := str(req.get("a_role", "start")).strip_edges()
+	var br := str(req.get("b_role", "start")).strip_edges()
+	if a == "" or b == "":
+		return {"error": "a_entity and b_entity are required"}
+	var cid: String = sm.sketch.add_constraint("coincident", [
+		{"entity": a, "role": ar},
+		{"entity": b, "role": br}], 0.0)
+	if cid == "":
+		return {"error": "coincident refused", "a": a, "b": b}
+	if sm.has_method("run_solve"):
+		sm.run_solve()
+	if sm.has_method("_redraw"):
+		sm._redraw()
+	return {"constraint": cid, "a": a, "b": b}
 
 
 ## Drop one sketch entity by id. Walk Delete on an arc mid often hits the

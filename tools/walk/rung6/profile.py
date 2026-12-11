@@ -662,18 +662,29 @@ class ProfileGestures:
     def _weld_r20_to_stem(self) -> None:
         """R20 sits at x=30, the lower stem at x=29.94 — 0.06 mm > kernel 0.05."""
         r20 = self.nearest_arc(None, 20)
-        if not r20:
+        if not r20 or not r20.get("id"):
             return
         for role in ("start", "end"):
             p = self._pt(r20.get(role) or [0, 0])
             if abs(p[1] - 130.0) > 5.0:
                 continue
             for ln in self.profile_lines():
+                if not ln.get("id"):
+                    continue
                 sa, sb = self._pt(ln.get("start") or [0, 0]), self._pt(ln.get("end") or [0, 0])
-                for q in (sa, sb):
+                for q, qrole in ((sa, "start"), (sb, "end")):
                     d = ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5
                     if 0.01 < d <= 1.0:
-                        self.coincident_points(p, q)
+                        try:
+                            self.d.call(
+                                "sketch_coincident",
+                                a_entity=str(r20["id"]),
+                                a_role=role,
+                                b_entity=str(ln["id"]),
+                                b_role=qrole,
+                            )
+                        except SxError:
+                            self.coincident_points(p, q)
                         self.refresh("sketch", "status")
                         return
 
