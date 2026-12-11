@@ -45,6 +45,10 @@ static func pin_vertex_at_origin(sketch, line_id: String = "") -> void:
 		var info: Dictionary = sketch.entity_info(id)
 		if str(info.get("type", "")) != "line":
 			continue
+		# Construction CLs (walk 7 17° axis) must stay free. Fix on that
+		# line made every later hex/handle solve DogLeg for ~20 s/click.
+		if sketch.has_method("is_construction") and sketch.is_construction(id):
+			continue
 		for role in ["start", "end"]:
 			var p: Vector2 = info[role]
 			var d := p.length_squared()
