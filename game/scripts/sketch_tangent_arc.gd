@@ -229,7 +229,8 @@ static func _endpoint_on_line(sketch, line_id: String, pt: Vector2, tol: float) 
 	return {}
 
 
-## Coincident each arc end to the nearest existing line/arc vertex.
+## Coincident each arc end to the nearest existing line/arc vertex, then pin
+## the click positions so a later typed radius cannot stretch the chord.
 static func constrain_ends_to_nearby(sketch, arc_id: String, tol: float) -> void:
 	if sketch == null or arc_id == "":
 		return
@@ -239,13 +240,19 @@ static func constrain_ends_to_nearby(sketch, arc_id: String, tol: float) -> void
 	for role in ["start", "end"]:
 		var pt: Vector2 = info[role]
 		var hit := _nearest_vertex(sketch, arc_id, pt, tol)
-		if hit.is_empty():
+		if not hit.is_empty() and not _already_joined(sketch, arc_id, role, str(hit["id"]), str(hit["role"])):
+			sketch.add_constraint("coincident", [
+				{"entity": arc_id, "role": role},
+				{"entity": hit["id"], "role": hit["role"]}], 0.0)
+		var pid: String = sketch.add_point(pt.x, pt.y)
+		if pid == "":
 			continue
-		if _already_joined(sketch, arc_id, role, str(hit["id"]), str(hit["role"])):
-			continue
-		sketch.add_constraint("coincident", [
-			{"entity": arc_id, "role": role},
-			{"entity": hit["id"], "role": hit["role"]}], 0.0)
+		sketch.set_construction(pid, true)
+		sketch.add_constraint("fix", [{"entity": pid, "role": "self"}], 0.0)
+		if not _already_joined(sketch, arc_id, role, pid, "self"):
+			sketch.add_constraint("coincident", [
+				{"entity": arc_id, "role": role},
+				{"entity": pid, "role": "self"}], 0.0)
 
 
 static func _nearest_vertex(sketch, skip_id: String, pt: Vector2, tol: float) -> Dictionary:

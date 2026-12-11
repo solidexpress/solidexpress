@@ -752,9 +752,12 @@ func test_typed_radius_three_point_arc(main) -> void:
 	sm.hover(Vector2(0.0, -10.0))
 	check(sm.has_single_dof_preview(), "3-point bulge step is single-DOF")
 	check(sm.commit_at_length(15.0), "commit typed 3-point radius")
-	var ids: PackedStringArray = sm.sketch.entity_ids()
-	check(ids.size() == 1, "3-point created one arc")
-	var info: Dictionary = sm.sketch.entity_info(ids[0])
+	var arcs: Array[String] = []
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "arc":
+			arcs.append(str(id))
+	check(arcs.size() == 1, "3-point created one arc")
+	var info: Dictionary = sm.sketch.entity_info(arcs[0])
 	check(info.get("type", "") == "arc", "entity is arc")
 	check(absf(float(info["radius"]) - 15.0) < 1e-3, "typed 3-point radius 15 (got %.4f)" % float(info["radius"]))
 	sm.cancel()

@@ -4144,7 +4144,7 @@ func trim_at(pos2: Vector2) -> bool:
 	return true
 
 
-func _nearest_construction_line(p: Vector2, max_dist: float, along_dir: Vector2 = Vector2.ZERO) -> Dictionary:
+func _nearest_construction_line(p: Vector2, max_dist: float) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := max_dist
 	for id in sketch.entity_ids():
@@ -4157,8 +4157,6 @@ func _nearest_construction_line(p: Vector2, max_dist: float, along_dir: Vector2 
 			continue
 		var a: Vector2 = info["start"]
 		var b: Vector2 = info["end"]
-		if along_dir.length_squared() > 1e-8 and _dirs_within_deg(b - a, along_dir, 2.0):
-			continue
 		var d := SketchGeom.point_line_distance(p, a, b)
 		if d > best_d:
 			continue
@@ -4438,6 +4436,24 @@ func _cutter_crosses_both_side_interiors(a: Vector2, b: Vector2, sides: Array) -
 			and _side_interior_hit(a, b, sides[1]["a"], sides[1]["b"])
 
 
+## Rectangle short side: both ends sit on long-side vertices. A mouth cutter
+## extends past the walls, even when corner jitter lands the crossings near t=0.
+func _is_jaw_end_cap(a: Vector2, b: Vector2, sides: Array) -> bool:
+	if sides.size() != 2:
+		return false
+	var verts: Array[Vector2] = [
+		sides[0]["a"], sides[0]["b"], sides[1]["a"], sides[1]["b"]
+	]
+	var a_hit := false
+	var b_hit := false
+	for v in verts:
+		if a.distance_to(v) <= 0.75:
+			a_hit = true
+		if b.distance_to(v) <= 0.75:
+			b_hit = true
+	return a_hit and b_hit
+
+
 func _side_interior_hit(cut_a: Vector2, cut_b: Vector2, side_a: Vector2, side_b: Vector2) -> bool:
 	var r := cut_b - cut_a
 	var s := side_b - side_a
@@ -4487,22 +4503,19 @@ func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
 				continue
 			var a: Vector2 = info["start"]
 			var b: Vector2 = info["end"]
+			if jaw_dir.length_squared() > 1e-8 and _dirs_within_deg(b - a, jaw_dir, 2.0):
+				continue
 			var is_con := sketch.is_construction(id)
 			var crosses := false
 			if is_con:
 				crosses = _cutter_crosses_both_sides(a, b, sides)
 			else:
-				# Walk A9 draws a regular Line across the jaw. Corner jitter
-				# can miss the 0.02–0.98 interior band; a full-side cross
-				# is still the mouth cutter.
+				# Walk A9 Line across the mouth: interiors, or a jittered
+				# full-side cross that is not the rectangle's own end cap.
 				crosses = _cutter_crosses_both_side_interiors(a, b, sides) \
-						or _cutter_crosses_both_sides(a, b, sides)
+						or (_cutter_crosses_both_sides(a, b, sides) \
+							and not _is_jaw_end_cap(a, b, sides))
 			if not crosses:
-				continue
-			# A long profile cutter must not be skipped just because it is
-			# also the longest line (`_jaw_profile_dir` fallback).
-			if jaw_dir.length_squared() > 1e-8 and _dirs_within_deg(b - a, jaw_dir, 2.0) \
-					and not crosses:
 				continue
 			var d := SketchGeom.point_segment_distance(pos2, a, b)
 			if d < best_d:
@@ -4510,7 +4523,8 @@ func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
 				best = {"id": id, "a": a, "b": b}
 	if not best.is_empty() and _jaw_click_reaches_cutter(pos2, best_d, sides):
 		return best
-	return _nearest_construction_line(pos2, 40.0, jaw_dir)
+	# Include along-jaw construction so _trim_open_jaw can name the leftover.
+	return _nearest_construction_line(pos2, 40.0)
 
 
 func _jaw_click_reaches_cutter(pos2: Vector2, cutter_d: float, sides: Array) -> bool:
