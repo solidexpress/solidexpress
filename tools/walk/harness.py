@@ -55,7 +55,16 @@ class Walk:
         env["SX_INPUT_TRACE"] = "1"
         env["SX_AUTOMATION_PORT"] = str(self.port)
         env["DISPLAY"] = self.display
-        prefix = os.environ.get("OCCT_PREFIX", str(Path.home() / "occt-8.0.1"))
+        prefix = os.environ.get("OCCT_PREFIX", "")
+        if not prefix:
+            for cand in (
+                Path("/opt/occt-8.0.1"),
+                Path.home() / ".local/opt/occt-8.0.1",
+                Path.home() / "occt-8.0.1",
+            ):
+                if (cand / "lib").is_dir():
+                    prefix = str(cand)
+                    break
         lib = str(Path(prefix) / "lib")
         if Path(lib).is_dir():
             env["LD_LIBRARY_PATH"] = lib + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")

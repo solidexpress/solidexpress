@@ -810,7 +810,10 @@ func test_three_point_typed_radius_dim(main) -> void:
 		var t := str(dim.get("text", ""))
 		if "90" in t and "°" in t:
 			ninety = true
-	check(not ninety, "typed R15 did not infer 90° (labels %s)" % str([d.get("text") for d in sm.dimensions]))
+	var labels: Array = []
+	for dim2 in sm.dimensions:
+		labels.append(dim2.get("text"))
+	check(not ninety, "typed R15 did not infer 90° (labels %s)" % str(labels))
 	sm.cancel()
 
 

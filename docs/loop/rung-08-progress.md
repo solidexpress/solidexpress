@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP env: conda OCCT 8.0.1 + eigen 3.4 + boost at `$HOME/.local/opt/occt-8.0.1`; g++-13 (clang-18 has no libstdc++-14). Kernel **497/0**. Preflight ok. Walk harness now finds that prefix. Next: sketch_tools then `--subsections` walks 6 and 7. No PR.
 - WIP Andy rework: zoom-to-target on geometry clicks; skip Fix-pin after typed 3-point radius (that inferred 90° and broke walk 6); `--subsections` loads previous known-good .sxp so failures do not cascade. Next: unit tests, then checkpoint mode on walks 6 and 7. No PR.
 - WIP heartbeat: no dirty product (only untracked `.uid`). Open items already logged as findings after 3 tries — **not** retrying: walk 7 Fix-pin **90°** (C **1552.3**); walk 6 A12 **80** missing (same 90°); film Convert+Offset chips / racetrack. confirm-r15 is the one-clean pass. No second confirm. No PR.
 - confirm-r15 **finished** 2026-12-11T07:05:19Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores) at `build/confirm-r15`. Confirm product `b2cad480`. Kernel **497/0**. Lint **267**. Godot **263/0**. Walks **77 / 44 / 46 / 32 / 36 / 46 FAIL5 / 46 FAIL10 / 48**. Walk 1 A9 **Trimmed open jaw**. Walk 7 A9 r=**15.0** + 90° C **1552.3** xmin **−25.214**. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
