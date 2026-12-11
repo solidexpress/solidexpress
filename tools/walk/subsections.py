@@ -149,12 +149,15 @@ def _reenter_sketch(walk) -> None:
             str(r.get("name", "")) if isinstance(r, dict) else str(r)
             for r in raw
         ]
+    last = ""
     for name in names:
         if "sketch" in name.lower():
-            walk._pencil(name)
-            walk.refresh("sketch", "status")
-            print(f"subsection-reenter {name} status={walk.S()}", flush=True)
-            return
+            last = name
+    if last:
+        walk._pencil(last)
+        walk.refresh("sketch", "status")
+        print(f"subsection-reenter {last} status={walk.S()}", flush=True)
+        return
     print(f"subsection-reenter miss timeline={names}", flush=True)
 
 
