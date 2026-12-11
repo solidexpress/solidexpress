@@ -775,6 +775,11 @@ func test_three_point_typed_radius_dim(main) -> void:
 	sm.click(Vector2(10.0, 12.5))
 	sm.click(Vector2(-10.0, -12.5))
 	sm.click(Vector2(10.0, -12.5))
+	# Rigid inners (walk 7 jaws are already defined). Coincident ends then
+	# drive R without stretching the chord.
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "line":
+			sm.sketch.add_constraint("fix", [{"entity": id, "role": "self"}], 0.0)
 	sm.set_tool(SketchMode.Tool.ARC)
 	sm.set_tool_variant("three_point")
 	sm.click(Vector2(10.0, 12.5))

@@ -4436,24 +4436,6 @@ func _cutter_crosses_both_side_interiors(a: Vector2, b: Vector2, sides: Array) -
 			and _side_interior_hit(a, b, sides[1]["a"], sides[1]["b"])
 
 
-## Rectangle short side: both ends sit on long-side vertices. A mouth cutter
-## extends past the walls, even when corner jitter lands the crossings near t=0.
-func _is_jaw_end_cap(a: Vector2, b: Vector2, sides: Array) -> bool:
-	if sides.size() != 2:
-		return false
-	var verts: Array[Vector2] = [
-		sides[0]["a"], sides[0]["b"], sides[1]["a"], sides[1]["b"]
-	]
-	var a_hit := false
-	var b_hit := false
-	for v in verts:
-		if a.distance_to(v) <= 0.75:
-			a_hit = true
-		if b.distance_to(v) <= 0.75:
-			b_hit = true
-	return a_hit and b_hit
-
-
 func _side_interior_hit(cut_a: Vector2, cut_b: Vector2, side_a: Vector2, side_b: Vector2) -> bool:
 	var r := cut_b - cut_a
 	var s := side_b - side_a
@@ -4462,7 +4444,7 @@ func _side_interior_hit(cut_a: Vector2, cut_b: Vector2, side_a: Vector2, side_b:
 		return false
 	var t := ((side_a.x - cut_a.x) * s.y - (side_a.y - cut_a.y) * s.x) / denom
 	var u := ((side_a.x - cut_a.x) * r.y - (side_a.y - cut_a.y) * r.x) / denom
-	return t >= -1e-4 and t <= 1.0 + 1e-4 and u > 0.02 and u < 0.98
+	return t >= -1e-4 and t <= 1.0 + 1e-4 and u > 0.005 and u < 0.995
 
 
 func _jaw_aabb_expanded(sides: Array, pad: float) -> Rect2:
@@ -4510,11 +4492,10 @@ func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
 			if is_con:
 				crosses = _cutter_crosses_both_sides(a, b, sides)
 			else:
-				# Walk A9 Line across the mouth: interiors, or a jittered
-				# full-side cross that is not the rectangle's own end cap.
-				crosses = _cutter_crosses_both_side_interiors(a, b, sides) \
-						or (_cutter_crosses_both_sides(a, b, sides) \
-							and not _is_jaw_end_cap(a, b, sides))
+				# Interiors only: a slot-wall + at the origin is a full-side
+				# cross but not a mouth cutter (sx037). Walk 1 A9 Line across
+				# the jaw hits the 0.02–0.98 band; corner jitter uses 0.005.
+				crosses = _cutter_crosses_both_side_interiors(a, b, sides)
 			if not crosses:
 				continue
 			var d := SketchGeom.point_segment_distance(pos2, a, b)
@@ -4642,8 +4623,12 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	const CAP_DEG := 2.0
 	var long_dir := _jaw_profile_dir()
 	if long_dir.length_squared() > 1e-8 and _dirs_within_deg(dir, long_dir, CAP_DEG):
-		status.emit("Trim failed — the construction line nearest your click runs along the jaw (from %.1f,%.1f to %.1f,%.1f); draw a centreline across the jaw or delete the along-jaw line" % [a.x, a.y, b.x, b.y])
-		return true
+		if sketch.is_construction(str(cutter["id"])):
+			status.emit("Trim failed — the construction line nearest your click runs along the jaw (from %.1f,%.1f to %.1f,%.1f); draw a centreline across the jaw or delete the along-jaw line" % [a.x, a.y, b.x, b.y])
+			return true
+		# Profile along the walls is ordinary trim (sx037 + across a slot),
+		# not the leftover-centreline refusal.
+		return false
 	var cap := _jaw_cap_circle(a, b)
 	if cap.is_empty():
 		if sketch.is_construction(str(cutter["id"])):
@@ -4714,8 +4699,10 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		var keep_pt: Vector2 = s if ss * discard < es * discard else e
 		walls.append({"id": id, "hit": hit, "keep": keep_pt})
 	if walls.size() != 2:
-		status.emit("Trim failed — the construction line nearest your click runs along the jaw (from %.1f,%.1f to %.1f,%.1f); draw a centreline across the jaw or delete the along-jaw line" % [a.x, a.y, b.x, b.y])
-		return true
+		if sketch.is_construction(str(cutter["id"])):
+			status.emit("Trim failed — the construction line nearest your click runs along the jaw (from %.1f,%.1f to %.1f,%.1f); draw a centreline across the jaw or delete the along-jaw line" % [a.x, a.y, b.x, b.y])
+			return true
+		return false
 	# Typed width/angle win over the geometry the snap is about to move.
 	# Capture from the live records that name the short side / a wall+datum;
 	# if the jaw was never labelled, round the current measure to 1e-4.
@@ -5457,7 +5444,7 @@ func _delete_other_non_datum_construction_lines() -> void:
 	for id in sketch.entity_ids():
 		if not sketch.is_construction(id):
 			continue
-		if _is_angle_datum_line(id):
+		if _angle_datum_lines.has(id):
 			continue
 		if str(sketch.entity_info(id).get("type", "")) != "line":
 			continue
@@ -5482,7 +5469,7 @@ func _drop_replaced_jaw_cutter_construction(keep_id: String) -> void:
 		return
 	var drop: Array[String] = []
 	for id in sketch.entity_ids():
-		if id == keep_id or _is_angle_datum_line(id):
+		if id == keep_id or _angle_datum_lines.has(id):
 			continue
 		if not sketch.is_construction(id):
 			continue
@@ -5515,7 +5502,7 @@ func toggle_construction_selected() -> void:
 			for id in sketch.entity_ids():
 				if id in selected:
 					continue
-				if not sketch.is_construction(id) or _is_angle_datum_line(id):
+				if not sketch.is_construction(id) or _angle_datum_lines.has(id):
 					continue
 				var info: Dictionary = sketch.entity_info(id)
 				if str(info.get("type", "")) != "line":
@@ -6614,10 +6601,11 @@ func _is_angle_datum_line(id: String) -> bool:
 		return false
 	if _angle_datum_lines.has(id):
 		return true
+	# Midpoint on a centreline is ordinary CL-through-origin, not a datum.
+	# Treating it as one left the along-jaw leftover in place (wrench B2.10).
 	for cid in sketch.constraint_ids():
 		var info: Dictionary = sketch.constraint_info(str(cid))
-		var kind := str(info.get("type", ""))
-		if kind != "angle" and kind != "midpoint":
+		if str(info.get("type", "")) != "angle":
 			continue
 		for ref in info.get("refs", []):
 			if typeof(ref) == TYPE_DICTIONARY and str(ref.get("entity", "")) == id:
