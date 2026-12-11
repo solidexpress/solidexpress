@@ -2918,6 +2918,9 @@ func _gui_input(event: InputEvent) -> void:
 
 
 ## True when the sketch FinishBar (Thin feature, End condition, …) owns focus.
+## SketchContextChrome also parents Offset / chips — matching that ancestor
+## swallowed Esc so Offset stayed armed (rung03) and Delete so InferHint
+## stayed up (replan20 glyphs).
 func _sketch_finish_bar_focused() -> bool:
 	var vp := get_viewport()
 	if vp == null:
@@ -2925,10 +2928,23 @@ func _sketch_finish_bar_focused() -> bool:
 	var focus: Control = vp.gui_get_focus_owner()
 	var p: Node = focus
 	while p != null:
-		if str(p.name) == "FinishBar" or str(p.name) == "SketchContextChrome":
+		if str(p.name) == "FinishBar":
 			return true
 		p = p.get_parent()
 	return false
+
+
+## ThinFeature / End-condition chips: Delete must not wipe the sketch.
+## A leftover Dim/Distance LineEdit in that bar still lets Delete remove a
+## selected entity. Offset is not under FinishBar.
+func _finish_bar_swallows_edit_keys() -> bool:
+	if not _sketch_finish_bar_focused():
+		return false
+	var vp := get_viewport()
+	var focus: Control = vp.gui_get_focus_owner() if vp != null else null
+	if focus is LineEdit or focus is TextEdit or focus is SpinBox:
+		return false
+	return true
 
 
 ## True when a LineEdit / TextEdit / SpinBox editor has focus — sketch hotkeys
@@ -4231,7 +4247,7 @@ func _sketch_input(event: InputEvent) -> void:
 		# FinishBar / ThinFeature taking focus must not Delete the sketch or
 		# Esc-exit it. Zoom-to-target can park a dim label under that chrome;
 		# a walk then hits FinishBar and Delete used to wipe the profile.
-		if _sketch_finish_bar_focused():
+		if _finish_bar_swallows_edit_keys():
 			if ke.keycode == KEY_ESCAPE:
 				var owner := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
 				if owner != null:
