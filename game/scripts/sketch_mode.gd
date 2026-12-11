@@ -923,6 +923,9 @@ func set_dimensions_visible(on: bool) -> void:
 func exit_sketch() -> String:
 	if not active or sketch == null:
 		return ""
+	# Anchor a vertex that already sits on the origin so regenerate / a
+	# later typed radius cannot DogLeg the whole axis (walk 6 golden y).
+	SketchOriginAnchor.pin_vertex_at_origin(sketch)
 	var fid := ""
 	if editing_fid != "":
 		if sketch.has_method("snapshot") and _snapshots_equal(sketch.snapshot(), _edit_baseline):
@@ -7473,6 +7476,9 @@ func propose_verbs() -> Array:
 func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false) -> void:
 	if not infer_enabled or lid == "":
 		return
+	if a.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL \
+			or b.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL:
+		SketchOriginAnchor.pin_vertex_at_origin(sketch, lid)
 	var added := false
 	var d := b - a
 	if d.length() > INFER_TOL:

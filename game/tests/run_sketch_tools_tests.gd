@@ -45,6 +45,7 @@ func _init() -> void:
 	test_three_point_typed_radius_dim(main)
 	test_three_point_typed_radius_stable_thrice(main)
 	test_finish_bar_delete_keeps_sketch(main)
+	test_origin_line_survives_solve(main)
 	test_dim_blank_ignores_mouse_while_editing(main)
 	test_smart_dim_table_matches_legacy()
 
@@ -884,6 +885,36 @@ func test_finish_bar_delete_keeps_sketch(main) -> void:
 	esc.pressed = true
 	ix._sketch_input(esc)
 	check(sm.active, "FinishBar Esc released focus, did not exit sketch")
+	sm.cancel()
+
+
+func test_origin_line_survives_solve(main) -> void:
+	print("- origin line stays at (0,0) after solve (DogLeg cannot slide the axis)")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0.0, 0.0))
+	sm.click(Vector2(0.0, 50.0))
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0.0, 0.0))
+	sm.click(Vector2(40.0, 0.0))
+	var has_fix := false
+	for cid in sm.sketch.constraint_ids():
+		if str(sm.sketch.constraint_info(cid).get("type", "")) == "fix":
+			has_fix = true
+	check(has_fix, "origin Fix exists after the first origin line")
+	sm.run_solve()
+	var y0 := 99.0
+	for id in sm.sketch.entity_ids():
+		var info: Dictionary = sm.sketch.entity_info(id)
+		if str(info.get("type", "")) != "line":
+			continue
+		y0 = minf(y0, absf((info["start"] as Vector2).y))
+		y0 = minf(y0, absf((info["end"] as Vector2).y))
+	check(y0 <= 0.5, "a line endpoint stays on y=0 after solve (got %.3f)" % y0)
 	sm.cancel()
 
 

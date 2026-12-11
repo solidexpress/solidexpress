@@ -57,3 +57,8 @@ Known-good `.sxp` files live in `tools/walk/goldens/rung06/` and
 `rung07/`. Generate them with `--write-goldens` from a clean passing
 section, or copy a correct run’s save. Do not use a failing section’s
 output as the next load.
+
+A ground sketch whose first line starts on the origin is pinned there
+(`SketchOriginAnchor.pin_vertex_at_origin`) so Exit Sketch / regenerate
+cannot DogLeg the axis. Without that pin, walk 6 `profile.sxp` saved
+y≈−5.68 and A13 revolved an open loop. Do not freeze a drifted profile.

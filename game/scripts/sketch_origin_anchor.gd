@@ -31,6 +31,39 @@ static func apply(sketch, entity_ids: Array, tool_key: String, centre: Vector2) 
 		return
 
 
+## Line from the sketch origin: Fix+coincident so a later DogLeg cannot
+## translate the axis (walk 6 Exit Sketch saved y=−5.68 and opened the loop).
+static func pin_vertex_at_origin(sketch, line_id: String = "") -> void:
+	if sketch == null:
+		return
+	var best_id := ""
+	var best_role := ""
+	var best := ORIGIN_PIN_TOL * ORIGIN_PIN_TOL
+	var ids: Array = sketch.entity_ids() if line_id == "" else [line_id]
+	for raw in ids:
+		var id := str(raw)
+		var info: Dictionary = sketch.entity_info(id)
+		if str(info.get("type", "")) != "line":
+			continue
+		for role in ["start", "end"]:
+			var p: Vector2 = info[role]
+			var d := p.length_squared()
+			if d <= best:
+				best = d
+				best_id = id
+				best_role = role
+	if best_id == "":
+		return
+	var origin := _ensure_origin_point(sketch)
+	if origin == "":
+		return
+	if _already_coincident(sketch, best_id, origin):
+		return
+	sketch.add_constraint("coincident", [
+		{"entity": origin, "role": "self"},
+		{"entity": best_id, "role": best_role}], 0.0)
+
+
 ## Construction diagonal through opposite corners. Its midpoint is the
 ## origin anchor, same idea as the jaw's centre pin, so the profile stays
 ## one loop.
@@ -153,7 +186,10 @@ static func _already_coincident(sketch, id: String, anchor: String) -> bool:
 		if str(info.get("type", "")) != "coincident":
 			continue
 		var refs: Array = info.get("refs", [])
-		if refs.size() == 2 and str(refs[0].get("entity", "")) == id \
-				and str(refs[1].get("entity", "")) == anchor:
+		if refs.size() != 2:
+			continue
+		var a := str(refs[0].get("entity", ""))
+		var b := str(refs[1].get("entity", ""))
+		if (a == id and b == anchor) or (a == anchor and b == id):
 			return true
 	return false
