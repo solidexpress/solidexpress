@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP confirm-r16 godot: in-suite film_spanner **12/5** C n=3 **1494.5** bbox OK; racetrack Cut dv=0 (Convert+Offset logged). Film-order `*film_*` was **9/0**. Kernel **499/0**. Walks after remaining suites. No PR.
 - WIP film-order `*film_*` **9/0** including spanner **12/0** C n=3 **1494.5**. Kernel **499/0**. Starting `SX_JOBS=1 SX_WALK_JOBS=1` confirm-r16 from row 1, checkpoint OFF. No PR.
 - WIP origin pin is vertex-only Fix (not whole-line) so ui_tests Horizontal solves; stale contour indices skip instead of deleting the body. Kernel **499/0**. Isolated ui **275/0** infer **51/0** sketch_tools **304/0**. Film-order run in flight, then confirm-r16. No PR.
 - WIP KEEP_GOING godot: in-suite film_spanner **rc=1** C-pad n=3 **1494.5** (not the n=2 leak) then Convert `extrude 2` contour OOR, bodies=0. Isolated on prior HEAD was **12/0**. Re-running isolated on this HEAD. Rest of 263 still running. No PR.
