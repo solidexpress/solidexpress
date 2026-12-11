@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP reverted construction-CL pin skip: A10 then labels **90°** (17° gone). Pin-on-CL keeps 17°; hex stays slow. Next: c_head golden + sketch (frame_target, no arrow hang). No PR.
 - WIP origin pin skips construction CLs (walk 7 17°). Fix-on-CL made hex solves ~20 s/click. frame_target already in. Next: rewrite c_head golden, re-run sketch. No PR.
 - WIP walk 7 c_head **PASS** A9 r=**15.0** (2/2), no 90°. Sketch hung: `frame_clickable` arrow-pan leaked into SnapToggle (A12 175s, A18 Right loop). Fix: frame_target + return_viewport_keys on camera nav. Next: re-run sketch subsection. No PR.
 - WIP walk 6 cut hung 6+ min on A31 drafted Cut after loading sweep.sxp (Godot 113% CPU / 1.4 GB; same class as 0.01 mm tessellate). Killed. Sweep golden is checker-red so cut is not a known-good load. Next: walk 7 `--subsections` (c_head first for typed R15). No PR.

@@ -32,6 +32,10 @@ FinishBar Delete and skip-`pin_ends` restored labels `20 220 90 10 20 40 60 12.5
 
 Independent of A12 80. Sweep solid created (A27). Checker **2/4**: bbox **300.596×220×223.941** want **304.1×220×224**. Handle xmax **188.6** vs ~192. Three related tries (origin pin, clip-rim rebuild, R20–stem coincident) did not grow the handle. Carry to **rung 9**. Do not loosen the band.
 
+### Walk 7 A10 90° if construction CL is not pinned
+
+Try: skip Fix on construction CLs so hex solves are not 20 s/click. A9 still r=15.0; A10 trim then labels **90°** (17° gone). Reverted. Pin-on-CL stays; 90° pin_ends finding unchanged.
+
 ### Walk 7 sketch subsection hung on arrow-pan (closed)
 
 `--subsections` sketch A11–A16 PASS then A18 `frame_clickable` sent Right into SnapToggle (FOCUS_CLICK) instead of the camera. Source: chrome kept keys; arrow-pan looped 40×. Fix: `frame_clickable` uses `frame_target`; `_cmd_key` calls `return_viewport_keys` for camera nav unless a LineEdit owns focus.
