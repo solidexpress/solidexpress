@@ -7211,6 +7211,13 @@ func return_viewport_keys() -> void:
 	# The click that focused the field must not keep catching later digits
 	# once the viewport owns the keys (Tab / Enter, then key 3 → Top view).
 	_press_numeric_target = null
+	var main_n := _find_main()
+	if main_n != null:
+		var dlg = main_n.get("file_dialog")
+		if dlg is FileDialog and (dlg as FileDialog).visible:
+			# Save As / Export own the name LineEdit. Zoom-to-target must not
+			# steal that selection (walk 1 L8 typed untitled.sxpblank.sxp).
+			return
 	var vp := get_viewport()
 	if vp != null:
 		var owner := vp.gui_get_focus_owner()

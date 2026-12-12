@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP walk 1 checkpoint **before**: blank checker 5/5; A5 empty export status; L8 `untitled.sxpblank.sxp`; N17 Esc stuck on Extrude chip; later sections missing goldens. Fix: export_body HUD sentence; FileDialog dir keeps name selection; Extrude returns viewport keys; return_viewport_keys skips Save As. Re-running walk 1 `--subsections`. No PR.
 - WIP OCCT 8.0.1 + `make build`. Kernel **499/0**. Starting checkpoint `--subsections` walks 1, 4, 6, 7, 8 (goldens 1/4/8 still empty). Product 4534caf8 untested on walks. No PR.
 - WIP subsection checkpoints extended to walks 1/4/8; zoom-frame returns viewport keys; FinishBar Delete still removes a selected entity; inferred H/V/perp cannot override a typed angle; view tessellate 0.2 mm. Next: checkpoint mode on 1/4/6/7/8, then walk-1/4 regressions. No PR.
 - Coordinator check-in: confirm-r16 already filed (`7d9bdfa9`, product `c9aa8837`). No second confirm. 90° / Convert+Offset / sweep 300.6 / walk1 FAIL11 / walk8 6/10 stay logged (3-strike). No PR.

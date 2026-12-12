@@ -2255,6 +2255,10 @@ func _on_sketch_finish(op: String, distance: float, end: String = "blind",
 					else "Extrude %s %.4f mm, draft %.0f°" % [_extrude_end_label(end), status_dist, draft])
 		else:
 			_on_status("Extrude %s %.4f mm" % [_extrude_end_label(end), status_dist])
+		# FinishBar / Extrude chip kept focus after the session ended, so Esc
+		# never reached cancel_stack (walk 1 N17 third Esc).
+		if interaction != null and interaction.has_method("return_viewport_keys"):
+			interaction.return_viewport_keys()
 
 
 func _selected_entity() -> String:

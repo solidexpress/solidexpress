@@ -479,6 +479,11 @@ func _cmd_export_body(req: Dictionary) -> Dictionary:
 		view.doc.set_print_setup(prev)
 	if not ok:
 		return {"error": "export_3mf_for_body failed", "body": body, "path": path}
+	# Same HUD sentence as File ▸ Export 3MF. Walk A5 reads this status;
+	# kernel export_body used to leave it blank so the 5/5 checker still FAIL.
+	var main = _main()
+	if main != null and main.has_method("_on_status"):
+		main._on_status("Exported 3MF → " + path)
 	return {"path": path, "body": body, "mesh_linear": lin}
 
 
@@ -1742,12 +1747,17 @@ func _model_to_screen(p: Vector3) -> Vector2:
 
 
 func _cmd_dialog_dir(req: Dictionary) -> Dictionary:
-	var dlg: FileDialog = _main().get("file_dialog")
+	var main := _main()
+	var dlg: FileDialog = main.get("file_dialog") if main != null else null
 	if dlg == null:
 		return {"error": "no file dialog"}
 	var path := str(req.get("path", ""))
 	if path != "":
 		dlg.current_dir = path
+	# Godot FileDialog clears the name selection when current_dir changes.
+	# Walk 1 L8 types blank.sxp as a replacement, not an append.
+	if dlg.visible and main.has_method("_focus_file_name_field"):
+		main.call("_focus_file_name_field")
 	return {"dir": dlg.current_dir, "file": dlg.current_file}
 
 
