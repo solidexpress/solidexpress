@@ -23,6 +23,9 @@ func _run() -> void:
 	check(ctx.main.has_method("state_snapshot"), "Main.state_snapshot exists")
 	_typed_angle_no_stray_90(ctx)
 	_typed_radius_keeps_height_dim(ctx)
+	_leftover_pair_empty_click_no_angle(ctx)
+	_vertical_smartdim_no_90(ctx)
+	_tangent_clears_selection(ctx)
 	_esc_clears_preview_buffer(ctx)
 	ctx.main.queue_free()
 	await process_frame
@@ -120,6 +123,81 @@ func _typed_radius_keeps_height_dim(ctx: FilmContext) -> void:
 		if str(c.get("type", "")) == "fix" and _refs_point(snap, c):
 			n_fix_pts += 1
 	check(n_fix_pts == 0, "no pin_ends Fix points (n=%d)" % n_fix_pts)
+	sm.cancel()
+
+
+func _leftover_pair_empty_click_no_angle(ctx: FilmContext) -> void:
+	print("- leftover 2-line selection + empty Smart Dim click does not mint 90°")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0, 0))
+	sm.click(Vector2(40, 0))
+	sm.end_chain()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0, 0))
+	sm.click(Vector2(0, 40))
+	sm.end_chain()
+	var ids: Array = []
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "line":
+			ids.append(str(id))
+	check(ids.size() >= 2, "two lines")
+	sm._set_selected([ids[0], ids[1]])
+	var before := ctx.main.state_snapshot()
+	sm.set_tool(SketchMode.Tool.SMART_DIM)
+	sm.click(Vector2(200, 200))
+	var after := ctx.main.state_snapshot()
+	check(not _has_angle(after, 90.0), "empty miss did not mint 90°")
+	var added := _added_constraint_types(before, after)
+	check(not added.has("angle"), "no leftover angle %s" % str(added))
+	sm.cancel()
+
+
+func _vertical_smartdim_no_90(ctx: FilmContext) -> void:
+	print("- Smart Dim of a vertical line is length, not 90°")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0, 0))
+	sm.click(Vector2(0, 80))
+	sm.end_chain()
+	var vid := _line_near(sm, Vector2(0, 40))
+	check(vid != "", "vertical line")
+	sm._set_selected([])
+	sm.set_tool(SketchMode.Tool.SMART_DIM)
+	sm.click(Vector2(0, 40))
+	var snap := ctx.main.state_snapshot()
+	check(_has_distance(snap, 80.0), "length 80")
+	check(not _has_angle(snap, 90.0), "no 90° on axis-aligned length")
+	sm.cancel()
+
+
+func _tangent_clears_selection(ctx: FilmContext) -> void:
+	print("- Tangent chip clears the pair so the next Smart Dim is not an angle")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	sm.set_tool(SketchMode.Tool.CIRCLE)
+	sm.click(Vector2(0, 0))
+	sm.click(Vector2(10, 0))
+	sm.set_tool(SketchMode.Tool.CIRCLE)
+	sm.click(Vector2(25, 0))
+	sm.click(Vector2(35, 0))
+	var circles: Array = []
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "circle":
+			circles.append(str(id))
+	check(circles.size() >= 2, "two circles")
+	sm._set_selected([circles[0], circles[1]])
+	var st := sm.constrain("tangent")
+	check(st != "failed", "tangent applied (%s)" % st)
+	check(sm.selected.is_empty(), "selection empty after tangent")
 	sm.cancel()
 
 

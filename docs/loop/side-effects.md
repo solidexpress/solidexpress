@@ -60,8 +60,8 @@ First divergence per walk names the source. Recorded as they are found:
 
 | Walk | Boundary | Live vs golden | Source fix |
 |------|----------|----------------|------------|
-| 6 | profile (A12) | 80 height dim missing | *(hunt)* |
-| 7 | c_head (L2) | stray 90° next to 17°; A22 bodies=0 | *(hunt)* |
+| 6 | profile (A12) | 80 height dim missing | Leftover 2-line selection + empty Smart Dim click minted 90°, then `delete_angle_dims` removed it and no 80 was typed. Source: `_click_smart_dim` only confirms a pair by re-clicking one of the two lines; Tangent/Parallel/… clear selection after apply; axis-aligned Smart Dim is length only (no 90°). |
+| 7 | c_head (L2) | stray 90° next to 17°; A22 bodies=0 | Same 90° leftover: Smart Dim `also: angle_to_horizontal` on a vertical/horizontal line, or leftover pair auto-angle. Skip axis-aligned angle dim; empty miss does not confirm. |
 | 4 | sweep | final checker 2/5 | *(hunt)* |
 
 Do not reset between tests. Fix why the state is shared (per-sketch /

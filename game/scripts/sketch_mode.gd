@@ -3638,6 +3638,11 @@ func constrain(type: String, value: float = 0.0) -> String:
 	if cid != "" and last_redundant.has(cid):
 		last_relation_note = _relation_redundant_message()
 		status.emit(last_relation_note)
+	# Two-entity geometric relations are done. Leaving the pair selected
+	# makes the next Smart Dim an angle of those leftovers.
+	if type in ["tangent", "parallel", "perpendicular", "equal", "coincident",
+			"concentric", "midpoint", "collinear"]:
+		_set_selected([])
 	_redraw()
 	_redraw_selected()
 	return res["status"]
@@ -6930,7 +6935,10 @@ func _click_smart_dim(pos2: Vector2) -> void:
 			var hit_sel := _nearest_profile_entity_at(pos2)
 			if hit_sel == "":
 				hit_sel = _nearest_entity_at(pos2)
-			if hit_sel == "" or hit_sel == str(selected[0]) or hit_sel == str(selected[1]):
+			# Confirm the leftover pair only by re-clicking one of them.
+			# Empty space used to mint an angle (walk 6 80 → 90° then deleted;
+			# walk 7 stray 90° next to 17°) when the intended pick missed.
+			if hit_sel == str(selected[0]) or hit_sel == str(selected[1]):
 				var a_ref := {"entity": selected[0], "role": "self"}
 				var b_ref := {"entity": selected[1], "role": "self"}
 				if _dispatch_smart_dim(SmartDimTable.Channel.SELECTION, a_ref, b_ref):
@@ -7179,7 +7187,12 @@ func _apply_line_length_dim(ref: Dictionary, intent: Dictionary) -> void:
 	_tag_label_anchor(intent, [hit])
 	# An axis-locked side (a rectangle's H/V) already has its angle. A second
 	# angle-to-horizontal fights that lock and the length dim does not stick.
-	if str(intent.get("also", "")) == "angle_to_horizontal" and not _line_locked_axis(hit):
+	# A near-vertical/horizontal line without H/V yet would mint a 90°/0°
+	# leftover next to a typed 17° (walk 7) or eat the 80 height (walk 6).
+	var span: Vector2 = (info["end"] as Vector2) - (info["start"] as Vector2)
+	var axis_aligned := absf(span.x) <= INFER_TOL or absf(span.y) <= INFER_TOL
+	if str(intent.get("also", "")) == "angle_to_horizontal" and not _line_locked_axis(hit) \
+			and not axis_aligned and not _entity_has_driving_angle(hit):
 		var mid: Vector2 = (info["start"] + info["end"]) * 0.5
 		_add_angle_to_horizontal(hit, mid)
 		run_solve()
