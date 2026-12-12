@@ -96,10 +96,14 @@ class ProfileGestures:
             return
         sa, sb = self._pt(lower["start"]), self._pt(lower["end"])
         tip = sa if sa[1] < sb[1] else sb
+        # Interior below y=80 is unique to the 70 mm leftover. A 4 px offset
+        # from the y=60 tip often missed after fit, so A10 drew a second stem
+        # and R60 attached to y=60.
+        kill = (30.0, 70.0) if abs(float(tip[1]) - 60.0) <= 5.0 else tuple(tip)
         self.click("rail:Select")
-        self.show_sketch_point(tip)
+        self.show_sketch_point(kill)
         was = self._set_snap(False)
-        self.click(sketch=list(tip), offset=[0, -4])
+        self.click(sketch=list(kill))
         self._set_snap(was)
         self._safe_delete()
         self.d.wait_idle(frames=2)
@@ -496,6 +500,11 @@ class ProfileGestures:
         stems = self.hanging_stems()
         if not stems:
             return (30.0, 80.0)
+        for line in stems:
+            sa, sb = self._pt(line["start"]), self._pt(line["end"])
+            for p in (sa, sb):
+                if abs(p[0] - 30.0) <= 2.0 and abs(p[1] - 80.0) <= 2.0:
+                    return (p[0], p[1])
         line = stems[-1]
         sa, sb = self._pt(line["start"]), self._pt(line["end"])
         return sa if sa[1] < sb[1] else sb

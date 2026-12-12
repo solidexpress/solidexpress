@@ -260,6 +260,10 @@ TEST_CASE("trim_entity splits line at a 3-point arc diameter",
           "[sketchtools][trim]") {
     Sketch sk("TrimArcDiam");
     auto h = sk.add_line(30, 210, 30, 60);
+    sk.add_constraint(ConstraintType::Vertical, {{h, PointRole::Self}});
+    auto r10 = sk.add_arc(20, 210, 10, 0.0, 1.57079632679);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{h, PointRole::Start}, {r10, PointRole::Start}});
     // Eastern semicircle: CCW from (30,130) to (30,170) through (50,150).
     const double pi = std::acos(-1.0);
     sk.add_arc(30, 150, 20, -pi / 2.0, pi / 2.0);
@@ -270,6 +274,8 @@ TEST_CASE("trim_entity splits line at a 3-point arc diameter",
     REQUIRE(sk.entity(h) == nullptr);
 
     std::vector<std::pair<double, double>> segs;
+    int vertical_remnants = 0;
+    int r10_kept = 0;
     for (const auto& e : sk.entities()) {
         if (e.type != SketchEntityType::Line) continue;
         double x0 = sk.param(e.params[0]);
@@ -278,6 +284,23 @@ TEST_CASE("trim_entity splits line at a 3-point arc diameter",
         double y1 = sk.param(e.params[3]);
         if (std::abs(x0 - 30.0) > 1e-6 || std::abs(x1 - 30.0) > 1e-6) continue;
         segs.push_back(std::minmax(y0, y1));
+        bool is_v = false;
+        for (const auto& c : sk.constraints()) {
+            if (c.type != ConstraintType::Vertical) continue;
+            for (const auto& r : c.refs)
+                if (r.entity == e.id && r.role == PointRole::Self) is_v = true;
+        }
+        if (is_v) ++vertical_remnants;
+        for (const auto& c : sk.constraints()) {
+            if (c.type != ConstraintType::Coincident) continue;
+            bool on_line = false;
+            bool on_r10 = false;
+            for (const auto& r : c.refs) {
+                if (r.entity == e.id) on_line = true;
+                if (r.entity == r10) on_r10 = true;
+            }
+            if (on_line && on_r10) ++r10_kept;
+        }
     }
     REQUIRE(segs.size() == 2);
     std::sort(segs.begin(), segs.end());
@@ -285,6 +308,8 @@ TEST_CASE("trim_entity splits line at a 3-point arc diameter",
     REQUIRE(segs[0].second == Approx(130.0).margin(1e-6));
     REQUIRE(segs[1].first == Approx(170.0).margin(1e-6));
     REQUIRE(segs[1].second == Approx(210.0).margin(1e-6));
+    REQUIRE(vertical_remnants == 2);
+    REQUIRE(r10_kept == 1);
 }
 
 TEST_CASE("trim_entity returns false with no intersections",

@@ -568,9 +568,55 @@ bool trim_line(Sketch& s, EntityId id, double px, double py) {
     Vec2 p_hi = at_t(hi);
     const LineHit lo_hit = hits[seg - 1];
     const LineHit hi_hit = hits[seg];
+    const bool was_h = line_has_constraint(s, id, ConstraintType::Horizontal);
+    const bool was_v = line_has_constraint(s, id, ConstraintType::Vertical);
+    const bool was_construction = e->construction;
+    struct EndBind {
+        ConstraintType type = ConstraintType::Coincident;
+        std::vector<PointRef> others;
+        double value = 0.0;
+        bool driving = true;
+    };
+    std::vector<EndBind> start_binds;
+    std::vector<EndBind> end_binds;
+    for (const auto& c : s.constraints()) {
+        if (c.type != ConstraintType::Coincident &&
+            c.type != ConstraintType::PointOnLine)
+            continue;
+        const bool on_start = constraint_refs_endpoint(c, id, PointRole::Start);
+        const bool on_end = constraint_refs_endpoint(c, id, PointRole::End);
+        if (!on_start && !on_end) continue;
+        EndBind b{c.type, {}, c.value, c.driving};
+        for (const auto& r : c.refs) {
+            if (r.entity != id) b.others.push_back(r);
+        }
+        if (on_start) start_binds.push_back(b);
+        if (on_end) end_binds.push_back(b);
+    }
     s.remove_entity(id);
     EntityId left = s.add_line(a0.x, a0.y, p_lo.x, p_lo.y);
     EntityId right = s.add_line(p_hi.x, p_hi.y, a1.x, a1.y);
+    if (was_construction) {
+        s.set_construction(left, true);
+        s.set_construction(right, true);
+    }
+    if (was_h) {
+        s.add_constraint(ConstraintType::Horizontal, {{left, PointRole::Self}});
+        s.add_constraint(ConstraintType::Horizontal, {{right, PointRole::Self}});
+    }
+    if (was_v) {
+        s.add_constraint(ConstraintType::Vertical, {{left, PointRole::Self}});
+        s.add_constraint(ConstraintType::Vertical, {{right, PointRole::Self}});
+    }
+    auto rebind_end = [&](EntityId line, PointRole role, const std::vector<EndBind>& binds) {
+        for (const auto& b : binds) {
+            std::vector<PointRef> refs = {{line, role}};
+            refs.insert(refs.end(), b.others.begin(), b.others.end());
+            s.add_constraint(b.type, std::move(refs), b.value, b.driving);
+        }
+    };
+    rebind_end(left, PointRole::Start, start_binds);
+    rebind_end(right, PointRole::End, end_binds);
     if (lo_hit.curve)
         s.add_constraint(ConstraintType::Coincident,
                          {{left, PointRole::End}, {lo_hit.cutter, PointRole::Self}});

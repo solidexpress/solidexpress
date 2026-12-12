@@ -30,6 +30,7 @@ func _run() -> void:
 	_center_pick_inside_disk(ctx)
 	_rim_of_small_bore_is_diameter(ctx)
 	_height_80_keeps_r60_closed(ctx)
+	_trim_vertical_stem_keeps_both_vertical(ctx)
 	_three_point_line_ends_not_vertex_coincident(ctx)
 	_dialog_dir_keeps_save_as_name(ctx)
 	ctx.main.queue_free()
@@ -297,6 +298,32 @@ func _height_80_keeps_r60_closed(ctx: FilmContext) -> void:
 	var added := _added_constraint_types(before, after)
 	check(not added.has("perpendicular") and not added.has("angle"),
 			"80 dim leftover %s" % str(added))
+	sm.cancel()
+
+
+func _trim_vertical_stem_keeps_both_vertical(ctx: FilmContext) -> void:
+	print("- interior trim of a vertical stem keeps Vertical on both remnants")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	var stem: String = sm.sketch.add_line(30, 210, 30, 60)
+	sm.sketch.add_constraint("vertical", [{"entity": stem, "role": "self"}], 0.0)
+	var r20: String = sm.sketch.add_arc(30, 150, 20, -PI / 2.0, PI / 2.0)
+	check(stem != "" and r20 != "", "stem and R20")
+	var before: Dictionary = ctx.main.state_snapshot()
+	check(sm.sketch.trim_entity(stem, 30.0, 150.0), "trim at R20")
+	var after: Dictionary = ctx.main.state_snapshot()
+	var verts := 0
+	for c in _cons(after):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		if str(c.get("type", "")) == "vertical":
+			verts += 1
+	check(verts >= 2, "both remnants vertical (n=%d)" % verts)
+	var added := _added_constraint_types(before, after)
+	check(not added.has("perpendicular") and not added.has("angle"),
+			"trim leftover %s" % str(added))
 	sm.cancel()
 
 

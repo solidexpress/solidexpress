@@ -4,6 +4,7 @@
 #include <string>
 
 #include "sx/sketch.hpp"
+#include "sx/sketch_tools.hpp"
 #include "sx/solver.hpp"
 
 using namespace sx;
@@ -114,4 +115,73 @@ TEST_CASE("driving 80 height keeps R60 endpoints coincident", "[rung06][solver][
     err.clear();
     REQUIRE_FALSE(sk.profile_face(&err).IsNull());
     REQUIRE(err.find("open loop") == std::string::npos);
+}
+
+// Walk 6 A7 interior-trim of the x=30 stem dropped Vertical, so A12's 80
+// height dim rotated R60 (centre x 90→92.7) and the rebuilt R12 sat inside
+// 224 mm. Remnants must stay vertical so 80 only lifts the centre in Y.
+TEST_CASE("trim vertical stem then 80 keeps R60 centre on x=90",
+          "[rung06][solver][height][trim]") {
+    auto solver = make_planegcs_backend();
+    Sketch sk("CandleTrim80");
+
+    auto origin = sk.add_point(0, 0);
+    sk.set_construction(origin, true);
+    sk.add_constraint(ConstraintType::Fix, {{origin, PointRole::Self}});
+
+    auto axis = sk.add_line(0, 0, 0, 220);
+    sk.add_constraint(ConstraintType::Vertical, {{axis, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{origin, PointRole::Self}, {axis, PointRole::Start}});
+
+    auto base = sk.add_line(0, 0, 90, 0);
+    sk.add_constraint(ConstraintType::Horizontal, {{base, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{origin, PointRole::Self}, {base, PointRole::Start}});
+
+    auto stem = sk.add_line(30, 210, 30, 60);
+    sk.add_constraint(ConstraintType::Vertical, {{stem, PointRole::Self}});
+    const double pi = std::acos(-1.0);
+    auto r20 = sk.add_arc(30, 150, 20, -pi / 2.0, pi / 2.0);
+    REQUIRE(sketch_tools::trim_entity(sk, stem.str(), 30.0, 150.0));
+    REQUIRE(sk.entity(stem) == nullptr);
+
+    EntityId lower;
+    int vertical_n = 0;
+    for (const auto& e : sk.entities()) {
+        if (e.type != SketchEntityType::Line) continue;
+        double y0 = sk.param(e.params[1]);
+        double y1 = sk.param(e.params[3]);
+        if (std::min(y0, y1) > 140.0) continue;
+        if (std::abs(sk.param(e.params[0]) - 30.0) > 1e-6) continue;
+        lower = e.id;
+        for (const auto& c : sk.constraints()) {
+            if (c.type != ConstraintType::Vertical) continue;
+            for (const auto& r : c.refs)
+                if (r.entity == e.id && r.role == PointRole::Self) ++vertical_n;
+        }
+    }
+    REQUIRE(sk.entity(lower) != nullptr);
+    REQUIRE(vertical_n >= 1);
+
+    auto r60 = sk.add_arc(90, 60, 60, pi, 4.84);
+    weld_arc(sk, r60, 30, 60, 97.861, 0.5);
+    sk.reconcile_arc_angles();
+    const PointRole r60_stem = end_near(sk, r60, 30, 60);
+    const PointRole lower_tip = end_near(sk, lower, 30, 60);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{lower, lower_tip}, {r60, r60_stem}});
+    sk.add_constraint(ConstraintType::Tangent,
+                      {{lower, PointRole::Self}, {r60, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Radius, {{r60, PointRole::Self}}, 60.0);
+    auto height = sk.add_constraint(ConstraintType::Distance,
+                                    {{r60, PointRole::Center}, {base, PointRole::Self}},
+                                    80.0);
+
+    auto res = solver->solve(sk);
+    REQUIRE(res.ok());
+    REQUIRE(sk.constraint_mut(height)->value == Approx(80.0));
+    auto c = *sk.point_pos({r60, PointRole::Center});
+    REQUIRE(c[0] == Approx(90.0).margin(0.2));
+    REQUIRE(c[1] == Approx(80.0).margin(0.2));
 }
