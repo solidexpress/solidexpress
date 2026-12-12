@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP confirm-r18 started. Kernel **499/0**. Lint **268**. Export **55/0**. Walk 6 A12 **80**, walk 7 A22 **bodies=1**. SX_JOBS=1 SX_WALK_JOBS=1. No PR.
 - WIP walk 7 N1–A22 **27/27**: L2 **no 90°**, A22 **bodies=1**, C **1495.6**. Export **55/0** 10/10. state_delta **30/0**. Next: kernel/lint then confirm-r18. No PR.
 - WIP walk 6 A12 **PASS** full-chain labels include **80**. state_delta **30/0**. Next: walk 7 L2 90° / A22 bodies. No PR.
 - WIP A12: radius callout no longer steals Smart Dim centre (`_dimension_claims_click` centre-first). state_delta **30/0**. Next: walk 6 through A12 full-chain. No PR.
