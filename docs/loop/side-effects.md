@@ -61,7 +61,7 @@ First divergence per walk names the source. Recorded as they are found:
 | Walk | Boundary | Live vs golden | Source fix |
 |------|----------|----------------|------------|
 | 6 | profile (A12) | 80 height dim missing | Full-chain dumps: no 80/60 height constraint; two extra driving 90 mm lengths on the baseline. Cause: `_center_ref_near` used `_snap_radius()` (~4 mm after fit_sketch), so a millimetre of sketch-to-screen drift treated the R60 centre as empty; pick 2 then minted line_length 90. Zoom-to-target on pick 2 (48 mm around 65,0) also hid the centre. Source: centre pick is “nearer centre than rim, ≤0.55 r”; radius callout does not steal a centre pick; automation frames the union of pending + second UV; duplicate (id,role) selection dropped. |
-| 7 | c_head (L2) | stray 90° next to 17°; A22 bodies=0 | Leftover 2-line Smart Dim empty-click minted 90°, or `also: angle_to_horizontal` on an axis-aligned length. Empty miss does not confirm; axis-aligned Smart Dim is length only; two-entity geometric constrain clears selection. |
+| 7 | c_head (L2) | stray 90° next to 17°; A22 bodies=0 | Full-chain N1–A22 **27/27**: L2 labels `17°` (twice) + R15, **no 90°**; A21 C **1495.6** ring **275.2**; A22 **bodies=1**. Same leftover-pair / axis-aligned 90° source as walk 6. Duplicate 17° (dim_two re-click) is leftover-but-not-fail. |
 | 4 | sweep | final checker 2/5 | *(hunt)* |
 
 Do not reset between tests. Fix why the state is shared (per-sketch /
