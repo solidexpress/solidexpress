@@ -133,11 +133,11 @@ static func add_three_point(sketch, p1: Vector2, p2: Vector2, p3: Vector2, tol: 
 	if aid == "":
 		return ""
 	constrain_three_point_on_line(sketch, aid, p1, p3, minf(tol, ON_LINE_MM))
-	# Arc-vertex coincident at 0.5 mm (not view-span, not line vertices).
-	# Walk 6 R12.5 starts on the R60 free end; without this the 80 height
-	# solve moves R60 off the rim and revolve sees an open loop. Line
-	# interiors stay point-on-line so a typed radius can still slide
-	# (walk 7 / film R15). Coincident to a line vertex would lock the chord.
+	# Vertex coincident at 0.5 mm (not view-span). Walk 6 R12.5 starts on
+	# the R60 free end and ends on the 90 mm baseline; without both joins
+	# the 80 height solve opens the rim. Walk 7 / film R15 clicks line
+	# interiors (>0.5 mm from vertices) so the chord can still slide;
+	# view-span coincident was what locked typed 15.
 	constrain_ends_to_nearby_vertices(sketch, aid, ON_LINE_MM)
 	return aid
 
@@ -304,10 +304,10 @@ static func _endpoint_on_line(sketch, line_id: String, pt: Vector2, tol: float) 
 	return {}
 
 
-## Coincident each arc end to a nearby arc/point vertex. 3-point R12.5
-## onto R60 must stay closed when a later height dim moves the R60 centre.
-## Line vertices are skipped: pinning a walk-7 R15 end to an offset inner
-## locked the chord so typed 15 was rejected / film C-trim missed the pad.
+## Coincident each arc end to a nearby line/arc/point vertex (0.5 mm).
+## 3-point R12.5 onto R60 and the baseline must stay closed when a later
+## height dim moves the R60 centre. Line interiors (walk 7 R15) sit farther
+## than 0.5 mm from vertices, so they stay sliding.
 static func constrain_ends_to_nearby_vertices(sketch, arc_id: String, tol: float) -> void:
 	if sketch == null or arc_id == "":
 		return
@@ -335,7 +335,7 @@ static func _nearest_vertex(sketch, skip_id: String, pt: Vector2, tol: float) ->
 		var other: Dictionary = sketch.entity_info(id)
 		var kind := str(other.get("type", ""))
 		var roles: Array = []
-		if kind == "arc":
+		if kind == "line" or kind == "arc":
 			roles = ["start", "end"]
 		elif kind == "point":
 			roles = ["self"]

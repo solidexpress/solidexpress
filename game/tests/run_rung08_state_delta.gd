@@ -240,25 +240,17 @@ func _height_80_keeps_r60_closed(ctx: FilmContext) -> void:
 	_fresh_sketch(ctx)
 	sm.set_snap(false)
 	sm.infer_enabled = false
-	sm.set_tool(SketchMode.Tool.LINE)
-	sm.click(Vector2(0, 0))
-	sm.click(Vector2(0, 80))
-	sm.end_chain()
-	sm.set_tool(SketchMode.Tool.LINE)
-	sm.click(Vector2(0, 80))
-	sm.click(Vector2(30, 80))
-	sm.end_chain()
-	sm.set_tool(SketchMode.Tool.LINE)
-	sm.click(Vector2(0, 0))
-	sm.click(Vector2(108.998, 0))
-	sm.end_chain()
-	var axis := _line_near(sm, Vector2(0, 40))
-	var stem := _line_near(sm, Vector2(15, 80))
-	var base := _line_near(sm, Vector2(55, 0))
+	var axis: String = sm.sketch.add_line(0, 0, 0, 80)
+	var stem: String = sm.sketch.add_line(0, 80, 30, 80)
+	var base: String = sm.sketch.add_line(0, 0, 108.998, 0)
 	check(axis != "" and stem != "" and base != "", "axis stem baseline")
 	sm.sketch.add_constraint("vertical", [{"entity": axis, "role": "self"}], 0.0)
 	sm.sketch.add_constraint("horizontal", [{"entity": stem, "role": "self"}], 0.0)
 	sm.sketch.add_constraint("horizontal", [{"entity": base, "role": "self"}], 0.0)
+	sm.sketch.add_constraint("coincident", [
+		{"entity": axis, "role": "end"}, {"entity": stem, "role": "start"}], 0.0)
+	sm.sketch.add_constraint("coincident", [
+		{"entity": axis, "role": "start"}, {"entity": base, "role": "start"}], 0.0)
 	var r60 := SketchTangentArc.build(sm.sketch, Vector2(30, 80), Vector2(97.861, 20.517), 0.5)
 	check(r60 != "", "R60 tangent arc")
 	var r60_info: Dictionary = sm.sketch.entity_info(r60)
@@ -271,6 +263,7 @@ func _height_80_keeps_r60_closed(ctx: FilmContext) -> void:
 	check(_arcs_share_coincident(sm, r60, r12), "R12 coincident to R60 end")
 	sm.sketch.add_constraint("tangent", [
 		{"entity": r60, "role": "self"}, {"entity": r12, "role": "self"}], 0.0)
+	sm.run_solve()
 	check(SketchMode.profile_is_closed(sm.sketch, 0.05), "profile closed before 80")
 	var hid: String = sm.sketch.add_constraint("distance", [
 		{"entity": r60, "role": "center"},
@@ -308,23 +301,24 @@ func _height_80_keeps_r60_closed(ctx: FilmContext) -> void:
 
 
 func _three_point_line_ends_not_vertex_coincident(ctx: FilmContext) -> void:
-	print("- 3-point on two line ends is not vertex-coincident (R15 must slide)")
+	print("- 3-point on two line interiors is not vertex-coincident (R15 must slide)")
 	var sm: SketchMode = ctx.main.sketch_mode
 	_fresh_sketch(ctx)
 	sm.set_snap(false)
 	sm.infer_enabled = false
 	sm.set_tool(SketchMode.Tool.LINE)
 	sm.click(Vector2(0, 0))
-	sm.click(Vector2(0, 25))
+	sm.click(Vector2(0, 40))
 	sm.end_chain()
 	sm.set_tool(SketchMode.Tool.LINE)
 	sm.click(Vector2(20, 0))
-	sm.click(Vector2(20, 25))
+	sm.click(Vector2(20, 40))
 	sm.end_chain()
 	var before: Dictionary = ctx.main.state_snapshot()
+	# Interiors 12 mm from either end — walk 7 R15, not a 0.5 mm vertex.
 	var aid := SketchTangentArc.add_three_point(
-			sm.sketch, Vector2(0, 25), Vector2(10, 40), Vector2(20, 25), 0.5)
-	check(aid != "", "3-point between line ends")
+			sm.sketch, Vector2(0, 12), Vector2(10, 28), Vector2(20, 12), 0.5)
+	check(aid != "", "3-point between line interiors")
 	var after: Dictionary = ctx.main.state_snapshot()
 	var pinned := 0
 	for c in _cons(after):
@@ -334,16 +328,15 @@ func _three_point_line_ends_not_vertex_coincident(ctx: FilmContext) -> void:
 			continue
 		var refs = c.get("refs", [])
 		if refs is Array and refs.size() >= 2:
-			var kinds: Array = []
 			for r in refs:
 				if typeof(r) != TYPE_DICTIONARY:
 					continue
-				kinds.append(str(r.get("entity", "")))
-			if kinds.has(aid):
-				pinned += 1
-	check(pinned == 0, "no vertex coincident on line ends (n=%d)" % pinned)
+				if str(r.get("entity", "")) == aid:
+					pinned += 1
+					break
+	check(pinned == 0, "no vertex coincident on line interiors (n=%d)" % pinned)
 	var added := _added_constraint_types(before, after)
-	check(not added.has("coincident"), "3-point line-end leftover coincident %s" % str(added))
+	check(not added.has("coincident"), "3-point interior leftover coincident %s" % str(added))
 	sm.cancel()
 
 
