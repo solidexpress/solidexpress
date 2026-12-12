@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- confirm-r16 **finished** 2026-12-12T00:45:20Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r16`. Confirm product `c9aa8837`. Kernel **499/0**. Lint **267**. Godot **263/1** (film_spanner 12/5). Walks **76 FAIL11 / 44 FAIL2 / 46 FAIL2 / 32 FAIL5 / 36 FAIL1 / 38 FAIL1 / 46 FAIL12 / 48 FAIL6**. Checkpoint r6 profile/revolve/path PASS, sweep FAIL 300.6, cut hung. r7 c_head/sketch/neck/dress PASS; R15 **15.0** 3/3. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
 - WIP confirm-r16 godot: in-suite film_spanner **12/5** C n=3 **1494.5** bbox OK; racetrack Cut dv=0 (Convert+Offset logged). Film-order `*film_*` was **9/0**. Kernel **499/0**. Walks after remaining suites. No PR.
 - WIP film-order `*film_*` **9/0** including spanner **12/0** C n=3 **1494.5**. Kernel **499/0**. Starting `SX_JOBS=1 SX_WALK_JOBS=1` confirm-r16 from row 1, checkpoint OFF. No PR.
 - WIP origin pin is vertex-only Fix (not whole-line) so ui_tests Horizontal solves; stale contour indices skip instead of deleting the body. Kernel **499/0**. Isolated ui **275/0** infer **51/0** sketch_tools **304/0**. Film-order run in flight, then confirm-r16. No PR.

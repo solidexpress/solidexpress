@@ -63,7 +63,7 @@ output as the next load.
 
 `BLOCKED-by-flag` rows (A37 without `--a15`) do not fail a section’s golden freeze.
 
-Checkpoint results (this rework): walk 6 profile/revolve/path **PASS**; sweep bbox 300.6 **FAIL** (logged); cut hung (logged). Walk 7 c_head/sketch/neck/dress **PASS**; typed R15 **15.0** in 3/3 c_head runs; `check_rung07` neck **5/5** final **8/8**.
+Checkpoint results (this rework, product `c9aa8837`): walk 6 profile/revolve/path **PASS**; sweep bbox 300.6 **FAIL** (logged); cut hung (logged). Walk 7 c_head/sketch/neck/dress **PASS**; typed R15 **15.0** in 3/3 c_head runs; `check_rung07` neck **5/5** final **8/8**. Full-chain confirm-r16 does **not** pass `--subsections` (pass gate stays chain-from-row-1).
 
 A ground sketch whose first line starts on the origin is pinned there
 (`SketchOriginAnchor.pin_vertex_at_origin`) so Exit Sketch / regenerate
