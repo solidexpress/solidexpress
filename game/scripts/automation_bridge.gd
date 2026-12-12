@@ -1091,8 +1091,6 @@ func _cmd_key(req: Dictionary) -> Dictionary:
 	var key: Key = parsed["key"]
 	if action != "down" and action != "up":
 		_maybe_return_viewport_for_nav(key)
-		if key == KEY_ESCAPE:
-			_maybe_return_viewport_for_esc()
 	var key_is_mod := _is_pure_mod(key)
 	if action == "down":
 		if key_is_mod:
