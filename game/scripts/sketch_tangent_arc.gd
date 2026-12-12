@@ -133,6 +133,11 @@ static func add_three_point(sketch, p1: Vector2, p2: Vector2, p3: Vector2, tol: 
 	if aid == "":
 		return ""
 	constrain_three_point_on_line(sketch, aid, p1, p3, minf(tol, ON_LINE_MM))
+	# Vertex coincident at 0.5 mm (not view-span). Walk 6 R12.5 starts on the
+	# R60 free end; without this the 80 height solve moves R60 off the rim
+	# and revolve sees an open loop. Line interiors stay point-on-line so a
+	# typed radius can still slide (walk 7 R15).
+	constrain_ends_to_nearby_vertices(sketch, aid, ON_LINE_MM)
 	return aid
 
 
@@ -296,6 +301,54 @@ static func _endpoint_on_line(sketch, line_id: String, pt: Vector2, tol: float) 
 	if pt.distance_to(info["end"]) <= tol:
 		return {"id": line_id, "role": "end"}
 	return {}
+
+
+## Coincident each arc end to a nearby line/arc/point vertex. 3-point R12.5
+## onto R60 must stay closed when a later height dim moves the R60 centre.
+static func constrain_ends_to_nearby_vertices(sketch, arc_id: String, tol: float) -> void:
+	if sketch == null or arc_id == "":
+		return
+	var info: Dictionary = sketch.entity_info(arc_id)
+	if str(info.get("type", "")) != "arc":
+		return
+	for role in ["start", "end"]:
+		var pt: Vector2 = info[role]
+		var hit := _nearest_vertex(sketch, arc_id, pt, tol)
+		if hit.is_empty():
+			continue
+		if _already_on_line(sketch, arc_id, role, str(hit["id"])):
+			continue
+		sketch.add_constraint("coincident", [
+			{"entity": arc_id, "role": role},
+			{"entity": str(hit["id"]), "role": str(hit["role"])}], 0.0)
+
+
+static func _nearest_vertex(sketch, skip_id: String, pt: Vector2, tol: float) -> Dictionary:
+	var best := {}
+	var best_d := tol
+	for id in sketch.entity_ids():
+		if str(id) == skip_id:
+			continue
+		var other: Dictionary = sketch.entity_info(id)
+		var kind := str(other.get("type", ""))
+		var roles: Array = []
+		if kind == "line" or kind == "arc":
+			roles = ["start", "end"]
+		elif kind == "point":
+			roles = ["self"]
+		else:
+			continue
+		for role in roles:
+			var q: Vector2
+			if role == "self":
+				q = other["position"] if other.has("position") else other.get("center", pt)
+			else:
+				q = other[role]
+			var d := pt.distance_to(q)
+			if d < best_d:
+				best_d = d
+				best = {"id": str(id), "role": role}
+	return best
 
 
 ## Point-on-line each arc end onto the nearest profile line so a later typed

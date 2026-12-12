@@ -28,6 +28,7 @@ func _run() -> void:
 	_tangent_clears_selection(ctx)
 	_center_to_baseline_height_dim(ctx)
 	_center_pick_inside_disk(ctx)
+	_height_80_keeps_r60_closed(ctx)
 	ctx.main.queue_free()
 	await process_frame
 
@@ -230,6 +231,79 @@ func _center_to_baseline_height_dim(ctx: FilmContext) -> void:
 	sm.cancel()
 
 
+func _height_80_keeps_r60_closed(ctx: FilmContext) -> void:
+	print("- Smart Dim 80 on R60 centre leaves R60 coincident to R12.5")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0, 0))
+	sm.click(Vector2(0, 80))
+	sm.end_chain()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0, 80))
+	sm.click(Vector2(30, 80))
+	sm.end_chain()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0, 0))
+	sm.click(Vector2(108.998, 0))
+	sm.end_chain()
+	var axis := _line_near(sm, Vector2(0, 40))
+	var stem := _line_near(sm, Vector2(15, 80))
+	var base := _line_near(sm, Vector2(55, 0))
+	check(axis != "" and stem != "" and base != "", "axis stem baseline")
+	sm.sketch.add_constraint("vertical", [{"entity": axis, "role": "self"}], 0.0)
+	sm.sketch.add_constraint("horizontal", [{"entity": stem, "role": "self"}], 0.0)
+	sm.sketch.add_constraint("horizontal", [{"entity": base, "role": "self"}], 0.0)
+	var r60 := SketchTangentArc.build(sm.sketch, Vector2(30, 80), Vector2(97.861, 20.517), 0.5)
+	check(r60 != "", "R60 tangent arc")
+	var r60_info: Dictionary = sm.sketch.entity_info(r60)
+	var free: Vector2 = r60_info["start"]
+	if free.distance_to(Vector2(30, 80)) < r60_info["end"].distance_to(Vector2(30, 80)):
+		free = r60_info["end"]
+	var r12 := SketchTangentArc.add_three_point(
+			sm.sketch, free, Vector2(111.999, 8.125), Vector2(108.998, 0), 0.5)
+	check(r12 != "", "R12.5 3-point")
+	check(_arcs_share_coincident(sm, r60, r12), "R12 coincident to R60 end")
+	sm.sketch.add_constraint("tangent", [
+		{"entity": r60, "role": "self"}, {"entity": r12, "role": "self"}], 0.0)
+	check(SketchMode.profile_is_closed(sm.sketch, 0.05), "profile closed before 80")
+	var hid: String = sm.sketch.add_constraint("distance", [
+		{"entity": r60, "role": "center"},
+		{"entity": base, "role": "self"}], 80.0)
+	check(hid != "", "height constraint")
+	sm.dimensions.append({
+		"type": "distance", "ids": [r60, base], "value": 80.0, "cid": hid,
+		"callout": "point_line",
+	})
+	r60_info = sm.sketch.entity_info(r60)
+	var c0: Vector2 = r60_info["center"]
+	sm.sketch.set_entity_geometry(r60, {
+		"center": Vector2(c0.x, 81.0),
+		"radius": r60_info["radius"],
+		"start_angle": r60_info["start_angle"],
+		"end_angle": r60_info["end_angle"],
+		"start": r60_info["start"],
+		"end": r60_info["end"],
+	})
+	var before: Dictionary = ctx.main.state_snapshot()
+	check(sm.sketch.set_constraint_value(hid, 80.0), "type 80")
+	sm.run_solve()
+	var after: Dictionary = ctx.main.state_snapshot()
+	check(_has_distance(after, 80.0), "height 80 driving")
+	check(_arcs_share_coincident(sm, r60, r12), "coincident survived 80")
+	var a_info: Dictionary = sm.sketch.entity_info(r60)
+	var b_info: Dictionary = sm.sketch.entity_info(r12)
+	var gap := _arc_join_gap(a_info, b_info)
+	check(gap <= 0.05, "R60–R12 gap after 80 (%.4f)" % gap)
+	check(SketchMode.profile_is_closed(sm.sketch, 0.05), "profile closed after 80")
+	var added := _added_constraint_types(before, after)
+	check(not added.has("perpendicular") and not added.has("angle"),
+			"80 dim leftover %s" % str(added))
+	sm.cancel()
+
+
 func _center_pick_inside_disk(ctx: FilmContext) -> void:
 	print("- Smart Dim click 8 mm off an R60 centre is still a centre pick")
 	var sm: SketchMode = ctx.main.sketch_mode
@@ -410,3 +484,29 @@ func _last_arc(sm: SketchMode) -> String:
 		if str(sm.sketch.entity_info(id).get("type", "")) == "arc":
 			last = str(id)
 	return last
+
+
+func _arcs_share_coincident(sm: SketchMode, a: String, b: String) -> bool:
+	for cid in sm.sketch.constraint_ids():
+		var info: Dictionary = sm.sketch.constraint_info(str(cid))
+		if str(info.get("type", "")) != "coincident":
+			continue
+		var hit_a := false
+		var hit_b := false
+		for ref in info.get("refs", []):
+			if typeof(ref) != TYPE_DICTIONARY:
+				continue
+			var eid := str(ref.get("entity", ""))
+			hit_a = hit_a or eid == a
+			hit_b = hit_b or eid == b
+		if hit_a and hit_b:
+			return true
+	return false
+
+
+func _arc_join_gap(a: Dictionary, b: Dictionary) -> float:
+	var best := 1.0e9
+	for pa in [a.get("start", Vector2.ZERO), a.get("end", Vector2.ZERO)]:
+		for pb in [b.get("start", Vector2.ZERO), b.get("end", Vector2.ZERO)]:
+			best = minf(best, pa.distance_to(pb))
+	return best
