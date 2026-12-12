@@ -11,7 +11,15 @@ cd "${ROOT}"
 
 # shellcheck source=/dev/null
 source "${ROOT}/packaging/occt.version"
-OCCT_PREFIX="${OCCT_PREFIX:-/opt/occt-${OCCT_VERSION}}"
+if [[ -z "${OCCT_PREFIX:-}" ]]; then
+  if [[ -d "/opt/occt-${OCCT_VERSION}/lib" ]]; then
+    OCCT_PREFIX="/opt/occt-${OCCT_VERSION}"
+  elif [[ -d "${HOME}/.local/opt/occt-${OCCT_VERSION}/lib" ]]; then
+    OCCT_PREFIX="${HOME}/.local/opt/occt-${OCCT_VERSION}"
+  else
+    OCCT_PREFIX="/opt/occt-${OCCT_VERSION}"
+  fi
+fi
 export OCCT_PREFIX
 export CMAKE_PREFIX_PATH="${OCCT_PREFIX}${CMAKE_PREFIX_PATH:+:${CMAKE_PREFIX_PATH}}"
 export LD_LIBRARY_PATH="${OCCT_PREFIX}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
