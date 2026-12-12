@@ -1,3 +1,6 @@
+# Rung 8 progress
+
+- confirm-r17 **finished** 2026-12-12T08:01:27Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r17`. Confirm product `fe140141`. Kernel **499/0**. Lint **267**. Godot **263/1** (`run_rung08_export`). Walks **76 FAIL4 / 44 FAIL2 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL14 / 46 FAIL8 / 48 FAIL1**. Walk 8 final **10/10**. film_spanner **12/0**. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
 - WIP confirm-r17 r6 **46 FAIL14** (A12 80 missing full-chain). r7 A22 bodies=0 cascade. Checkpoint independently green. Walk 7 dress in flight. No PR.
 - WIP confirm-r17 r1 76 FAIL4 / r2 44 FAIL2 / r3 46 FAIL2 / r4 32 FAIL6 (full-chain hex still red) / r5 36 FAIL1 (floor). r6 in flight. Godot 263/1. No PR.
 - WIP confirm-r17 walks: r1 **76 FAIL4** (L8/N17 logged, N14, A15 floor). r2 **44 FAIL2** (L6 + A25 floor). r3 in flight. Godot 263/1. No PR.
@@ -14,6 +17,8 @@
 - WIP assembly checkers skip merged 3MF (A25 hung 6 min at print 0.01). JSON + per-part 0.25 mm meshes. section_cap tessellate 0.2 mm. Next: walk 6 path (upper R20 hook), walk 1 cut, bolted JSON. No PR.
 - WIP walk 8 pipes **PASS** (JSON checker). bolted/wrench in flight. Next: walk 1 cut retry, walk 6 sweep after bulge-side, then confirm. No PR.
 # Rung 8 progress
+
+- confirm-r17 **finished** 2026-12-12T08:01:27Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r17`. Confirm product `fe140141`. Kernel **499/0**. Lint **267**. Godot **263/1** (`run_rung08_export`). Walks **76 FAIL4 / 44 FAIL2 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL14 / 46 FAIL8 / 48 FAIL1**. Walk 8 final **10/10**. film_spanner **12/0**. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
 
 - WIP walk 8 insert/pin/copies **PASS**. pipes A19 checker JSON **PASS**; SUB used merged 3MF (nut bbox) — now JSON. Next: pipes/bolted/wrench. No PR.
 - WIP walk 7 dress **PASS** final **38963**. 17° held, C **1495.6** not 7260. Next: walk 8 checkpoints. No PR.

@@ -104,7 +104,7 @@ Checkpoint results (this rework):
 - Walk 7: c_head **PASS** (17° + r=15.0). sketch **PASS** 17° held, C **1495.6**. neck **PASS 5/5**. dress **PASS** final vol **38963** (racetrack A29). A37 BLOCKED-by-flag.
 - Walk 8: insert **PASS** (3 instances), pin **PASS 3/3**, copies **PASS** n=27, pipes **PASS** JSON 5/5, bolted **PASS** JSON 7/7, wrench checker final **10/10** bbox 322.5 (A29–A31). A33 checkpoint needed live pipes/bolted JSON dumps. A37 BLOCKED without `--a15`. Frozen inserted/pin/counts/pipes/bolted/final.sxp.
 
-Full-chain confirm-r17 does **not** pass `--subsections` (pass gate stays chain-from-row-1). Product `fe140141`.
+Full-chain confirm-r17 does **not** pass `--subsections` (pass gate stays chain-from-row-1). Confirm product `fe140141`. Walk 8 full-chain **48 FAIL 1** (A37 floor) final **10/10**. Walks 4/6/7 still leak on the full chain vs these independent loads.
 
 A ground sketch whose first line starts on the origin is pinned there
 (`SketchOriginAnchor.pin_vertex_at_origin`) so Exit Sketch / regenerate

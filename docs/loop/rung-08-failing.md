@@ -1,8 +1,8 @@
-# Rung 8 failing — confirm-r16 (checkpoint harness; 90° leftover)
+# Rung 8 failing — confirm-r17 (checkpoint greens; full-chain leaks)
 
-Test-and-fix on `cursor/rung-08-20261019` confirm product `c9aa8837`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+Test-and-fix on `cursor/rung-08-20261019` confirm product `fe140141`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-12T00:45:20Z at `build/confirm-r16`. Kernel **499/0**. Lint **267**. Headless **263/1** (film_spanner 12/5). Walks **76 FAIL11 / 44 FAIL2 / 46 FAIL2 / 32 FAIL5 / 36 FAIL1 / 38 FAIL1 / 46 FAIL12 / 48 FAIL6**. wrench-t14 **18/22** stays DIAG (T=14).
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-12T08:01:27Z at `build/confirm-r17`. Kernel **499/0**. Lint **267**. Headless **263/1** (`run_rung08_export` bbox 0). Walks **76 FAIL4 / 44 FAIL2 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL14 / 46 FAIL8 / 48 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). In-suite film_spanner **12/0**. Walk 8 final **10/10**.
 
 ## Closed this round (confirm-r16)
 
@@ -54,9 +54,9 @@ FinishBar Delete and skip-`pin_ends` restored labels `20 220 90 10 20 40 60 12.5
 
 ## Remaining (log; do not loosen bands)
 
-### Walk 7 Fix-pin inferred 90° (item 1 leftover)
+### Walk 7 Fix-pin inferred 90° / A22 bodies=0 (item 1 leftover)
 
-Typing R15 then `pin_ends` (construction Fix + coincident) inferred **90°**. Skip-`pin_ends` after type still leaves A11 labels `90°` on the full chain (confirm-r16 A9 r=**15.0** then A11 `90°`; A21 C **7260.5**). Cascade: no A29 Offset, no final **8/8**. Checkpoint `c_head`/`sketch` stay independent-green. Carry pin/90° isolation to **rung 9**.
+Checkpoint `c_head`/`sketch`/`neck`/`dress` **PASS**, 17° held, C **1495.6**, final vol **38963**. Confirm-r17 L2 labels include both `17°` and `90°`; A22 bodies=0 cascade, final checker missing. Carry full-chain isolation to **rung 9**.
 
 ### Walk 6 sweep bbox 300.6 vs 304.1 — closed in checkpoint
 
@@ -68,7 +68,7 @@ Hung on the checker-red 300.6 sweep plus 0.05 mm section-cap tessellate. Upper-h
 
 ### Film Convert+Offset never closed
 
-Walk A29 Convert+Offset is the lesson pocket when the walk reaches it. Film Convert of the filleted handle-top still keeps C-jaw crumbs. Offset of that set is 0-area chips (`offset_ok=false`). Racetrack 40–215 fallback isolated **12/0** vol **38958**. Confirm-r16 in-suite film **12/5** racetrack Cut **dv=0**. Do not inset the racetrack. Do not loosen 0.5%. Carry film Convert+Offset closure to **rung 9**.
+Walk A29 Convert+Offset is the lesson pocket when the walk reaches it. Film Convert of the filleted handle-top still keeps C-jaw crumbs. Offset of that set is 0-area chips (`offset_ok=false`). Racetrack 40–215 fallback isolated **12/0** vol **38958**. Confirm-r17 in-suite film **12/0** vol **38970** dv **−1925**. Do not inset the racetrack. Do not loosen 0.5%. Carry film Convert+Offset closure to **rung 9**.
 
 | try | HEAD | offset_ok | film | vol | notes |
 |---|---|---|---|---|---|
@@ -105,9 +105,12 @@ Merged-at-identity 3MF (leftover nut bbox) and print 0.01 mm assembly tessellate
 - **Hidden Lines Removed (t0321).** Lesson uses HLR after Exit Sketch. W cycle stays Shade / Edges / Wire. Viewing-only.
 - **Film Offset of Convert’d handle-top.** 0-area chips; racetrack in-band isolated. Confirm in-suite **12/5** dv=0.
 - **Walk 7 typed R15 + Fix-pin 90°.** Checkpoint r=15.0 3/3; full-chain A11 **90°** C **7260**. Not leftover-Xvfb.
-- **Walk 6 sweep bbox 300.6.** Independent. Do not loosen.
-- **Walk 1 FAIL 11 / walk 8 final 6/10.** Full-chain regressions vs confirm-r15. Logged.
+- **Walk 6 sweep bbox 300.6.** Closed in checkpoint (304.1). Full-chain A12 80 still missing (FAIL14). Do not loosen.
+- **Walk 1 FAIL 11.** Cut N21/N26/N24b closed. Confirm-r17 **FAIL4** (L8/N17/N14/A15 floor).
+- **Walk 8 final 6/10.** Closed: confirm-r17 **10/10**, 48 FAIL 1 (A37 floor).
+- **run_rung08_export 6/10.** Sidecar JSON instances have no translation/meshes so bbox is 0 after preferring JSON over 3MF. Logged. Godot **263/1**.
+- **N21b 2/9 wall samples** under badges after fit_sketch (2 tries). Logged.
 
 ## Not this round
 
-No second confirm. No band move. No racetrack inset. No PR. Headless **263/1**. Walk 7 not product-green on this confirm (90° C). Walk 6 not 46/46 on this confirm (sweep/cut). Walk 1 not 77/77 on this confirm.
+No second confirm. No band move. No racetrack inset. No PR. Headless **263/1**. Walk 7 not product-green on this confirm (A22 bodies=0). Walk 6 not 46/46 on this confirm (A12 80). Walk 1 not 77/77 on this confirm. Walk 8 product-green except A37 floor.
