@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP starting confirm-r19 (`SX_JOBS=1 SX_WALK_JOBS=1`). Kernel **501/0**. L8 **PASS**. N17/N2 logged. Walk 6 revolve **3/3**. Walk 4 **31/31**. No PR.
 - WIP walk 3 **44 PASS** N2 dim-0 editor miss (try 2); N4 Offset 0 **PASS**; final **29/29**. Film n=6 then C-mouth flake. V-only remnant copy. Kernel **501/0**. No PR.
 - WIP walk 1 blank **L8 PASS**; **N17 FAIL** (3-strike, leftover Esc). Isolated film handle-trim **n=6**. Walk 3 next. No PR.
 - WIP L8 click still appends (LineEdit rebuild); N17 leftover exclusive HudView swallows third Esc. Isolated film handle-trim **n=6**. Re-hook Save As + leftover Esc. No PR.

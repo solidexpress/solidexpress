@@ -12072,7 +12072,8 @@ func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
 		return true
 	# Padded text rect (walk 3 N2 120 labels sit on the line). Halo-only
 	# hits still lose to the entity so a shaft midpoint is not an editor.
-	if _dimension_pad_contains(pos2, hit):
+	# TRIM must not take this path — a pad hit stole film C-mouth trim.
+	if (tool == Tool.SELECT or tool == Tool.SMART_DIM) and _dimension_pad_contains(pos2, hit):
 		return true
 	# dimension_hit still includes a 22 px halo. At 1280×800 that halo
 	# covers the upper shaft line, and on a 7.65 mm hex it covers the
