@@ -268,6 +268,29 @@ func _frame_geometry_pick(req: Dictionary) -> bool:
 	return true
 
 
+## Framing a pick can land the pointer on FinishBar; return keys so Delete
+## still removes a selected entity (walk 1 A4) instead of being swallowed.
+func _release_focus_after_frame() -> void:
+	var ix = _main().get("interaction") if _main() != null else null
+	if ix != null and ix.has_method("return_viewport_keys"):
+		ix.return_viewport_keys()
+
+
+## Drag spans src→dst. Framing only src at 48 mm left the other end off-screen
+## (walk 1 A9 trim 250→190).
+func _frame_drag(src: Dictionary, dst: Dictionary) -> void:
+	if src.has("sketch") and dst.has("sketch"):
+		var a := _vec2(src["sketch"])
+		var b := _vec2(dst["sketch"])
+		var span := maxf(a.distance_to(b), 24.0) * 1.5 + 16.0
+		var mid := (a + b) * 0.5
+		_frame_geometry_pick({"sketch": [mid.x, mid.y], "span": span})
+		_release_focus_after_frame()
+		return
+	_frame_geometry_pick(src)
+	_release_focus_after_frame()
+
+
 ## Named mate: instance_a may be "" (ground). Offset defaults to 0.
 func _cmd_mate_add(req: Dictionary) -> Dictionary:
 	var view = _main().get("view")
@@ -825,6 +848,8 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 	# Clicks still choose WHICH entity; typed dims set the number.
 	if kind != "hover" and not bool(req.get("no_frame", false)):
 		if _frame_geometry_pick(req) and is_inside_tree():
+			_release_focus_after_frame()
+			await get_tree().process_frame
 			await get_tree().process_frame
 	# A named edge is the pick. The screen point of its midpoint is only
 	# where the pointer goes; ortho side views share that pixel.
@@ -916,7 +941,7 @@ func _cmd_drag(req: Dictionary) -> Dictionary:
 		src = req
 	var dst: Dictionary = req.get("to", {}) if req.get("to", null) is Dictionary else {}
 	if not bool(req.get("no_frame", false)):
-		_frame_geometry_pick(src)
+		_frame_drag(src, dst)
 	var a := _resolve_point(src)
 	var b := _resolve_point(dst)
 	if a.has("error"):

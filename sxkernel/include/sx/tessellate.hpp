@@ -39,8 +39,8 @@ struct BodyMesh {
 // isolate=true meshes a geometric copy so export deflection does not stick
 // on the live body (OCCT IncrementalMesh keeps a finer cache).
 BodyMesh tessellate_body(const Document& doc, const EntityId& body,
-                         double linear_deflection = 0.02,
-                         double angular_deflection = 0.1,
+                         double linear_deflection = 0.2,
+                         double angular_deflection = 0.35,
                          bool isolate = false);
 
 // Always isolates so print deflection does not stick on the live body.

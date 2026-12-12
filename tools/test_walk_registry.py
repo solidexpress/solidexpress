@@ -458,9 +458,42 @@ class WalkRegistryTests(unittest.TestCase):
         self.assertEqual(r7[2].checker, ("neck", "neck.3mf"))
         covered7 = [rid for spec in r7 for rid in spec.rows]
         self.assertEqual(covered7, list(registry.RUNG7.rows))
-        self.assertEqual(for_rung("rung01"), ())
         self.assertIn("rung06", SUBSECTIONS)
         self.assertIn("rung07", SUBSECTIONS)
+
+        r1 = for_rung("rung01")
+        self.assertEqual(
+            [s.name for s in r1],
+            ["blank", "jaw", "cut", "slot", "fillets", "finish"],
+        )
+        self.assertIsNone(r1[0].load)
+        self.assertEqual(r1[1].load, "blank.sxp")
+        self.assertTrue(r1[2].reenter)
+        self.assertEqual(r1[0].checker, ("blank", "blank.3mf"))
+        self.assertEqual(r1[-1].checker, ("wrench", "wrench.3mf"))
+        covered1 = [rid for spec in r1 for rid in spec.rows]
+        self.assertEqual(covered1, list(registry.RUNG1.rows))
+
+        r4 = for_rung("rung04")
+        self.assertEqual([s.name for s in r4], ["hex", "path", "sweep"])
+        self.assertEqual(r4[1].load, "hex.sxp")
+        self.assertEqual(r4[-1].checker, ("final", "final.3mf"))
+        covered4 = [rid for spec in r4 for rid in spec.rows]
+        self.assertEqual(covered4, list(registry.RUNG4.rows))
+
+        r8 = for_rung("rung08")
+        self.assertEqual(
+            [s.name for s in r8],
+            ["insert", "pin", "copies", "pipes", "bolted", "wrench"],
+        )
+        self.assertEqual(r8[1].load, "inserted.sxp")
+        self.assertEqual(r8[1].checker, ("pin", "pin.3mf"))
+        self.assertEqual(r8[-1].checker, ("final", "assembly.3mf"))
+        covered8 = [rid for spec in r8 for rid in spec.rows]
+        self.assertEqual(covered8, list(registry.RUNG8.rows))
+        self.assertIn("rung01", SUBSECTIONS)
+        self.assertIn("rung04", SUBSECTIONS)
+        self.assertIn("rung08", SUBSECTIONS)
 
 
 if __name__ == "__main__":

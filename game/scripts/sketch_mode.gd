@@ -2344,8 +2344,10 @@ func snap_point(p: Vector2) -> Vector2:
 	if tang != null:
 		_snap_marker = tang
 		return tang
-	# (c) axis alignment from last committed tool point
-	if not _tool_points.is_empty():
+	# (c) axis alignment from last committed tool point. Skip when the
+	# previous segment already has a typed angle — inferred H/V/90° must
+	# not override 17°.
+	if not _tool_points.is_empty() and not _last_tool_line_has_driving_angle():
 		var last: Vector2 = _tool_points[_tool_points.size() - 1]
 		var out := p
 		var snapped_axis := false
@@ -2364,6 +2366,23 @@ func snap_point(p: Vector2) -> Vector2:
 		_snap_marker = circ
 		return circ
 	return p
+
+
+func _last_tool_line_has_driving_angle() -> bool:
+	if sketch == null or _tool_points.is_empty():
+		return false
+	var last: Vector2 = _tool_points[_tool_points.size() - 1]
+	for id in sketch.entity_ids():
+		var info: Dictionary = sketch.entity_info(id)
+		if str(info.get("type", "")) != "line":
+			continue
+		var a: Vector2 = info["start"]
+		var b: Vector2 = info["end"]
+		if a.distance_to(last) > INFER_TOL and b.distance_to(last) > INFER_TOL:
+			continue
+		if _entity_has_driving_angle(str(id)):
+			return true
+	return false
 
 
 func _line_snap_armed() -> bool:
@@ -7418,6 +7437,9 @@ func promote_propose(verb: String = "parallel") -> String:
 			if want == "parallel" and dot > 0.98:
 				match_verb = "parallel"
 			elif want == "perpendicular" and dot < 0.15:
+				if _entity_has_driving_angle(str(lines[i]["id"])) \
+						or _entity_has_driving_angle(str(lines[j]["id"])):
+					continue
 				match_verb = "perpendicular"
 			elif want == "equal" and la > 1e-6 and lb > 1e-6 and absf(la - lb) / maxf(la, lb) < 0.05:
 				match_verb = "equal"
@@ -7473,6 +7495,31 @@ func propose_verbs() -> Array:
 ## radius is one equation twice, and PlaneGCS paints that as a redundant /
 ## conflicting H. Pin the contact with a construction radius perpendicular
 ## to the line instead of the extra distance.
+## True when `eid` is named by a driving (non-weak) angle constraint.
+## Inferred H/V/perpendicular must not override a typed 17° / 45°.
+func _entity_has_driving_angle(eid: String) -> bool:
+	if sketch == null or eid == "":
+		return false
+	for cid in sketch.constraint_ids():
+		var info: Dictionary = sketch.constraint_info(cid)
+		if str(info.get("type", "")) != "angle":
+			continue
+		if bool(info.get("weak", false)):
+			continue
+		for ref in info.get("refs", []):
+			if typeof(ref) == TYPE_DICTIONARY and str(ref.get("entity", "")) == eid:
+				return true
+	for dim in dimensions:
+		if typeof(dim) != TYPE_DICTIONARY:
+			continue
+		if str(dim.get("type", "")) != "angle":
+			continue
+		for id in dim.get("ids", []):
+			if str(id) == eid:
+				return true
+	return false
+
+
 func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false) -> void:
 	if not infer_enabled or lid == "":
 		return
@@ -7482,7 +7529,10 @@ func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false)
 			or b.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL
 	var added := false
 	var d := b - a
-	if d.length() > INFER_TOL:
+	# A typed/constrained angle owns this line. Inferred H/V (and later
+	# perpendicular chips) must not snap it to 90°.
+	var keep_angle := _entity_has_driving_angle(lid)
+	if d.length() > INFER_TOL and not keep_angle:
 		if absf(d.y) <= INFER_TOL:
 			sketch.add_constraint("horizontal", [{"entity": lid, "role": "self"}], 0.0)
 			added = true

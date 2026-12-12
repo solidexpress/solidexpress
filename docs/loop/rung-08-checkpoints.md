@@ -1,15 +1,18 @@
 # Rung 8 — subsection checkpoint mode
 
-Walks 6 and 7 can run as independent tutorial sections so an early miss
-(A9 R15, A12 80) does not cascade. The full-chain
-`SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 remains the
-pass gate. Confirm does **not** pass `--subsections`.
+Walks 1, 4, 6, 7, and 8 can run as independent tutorial sections so an
+early miss (A9 R15, A12 80, walk-1 A4 shaft) does not cascade. The
+full-chain `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1
+remains the pass gate. Confirm does **not** pass `--subsections`.
 
 ## Command
 
 ```bash
+python3 tools/walk_rung01.py --subsections --out /tmp/sx-r1-sub
+python3 tools/walk_rung04.py --subsections --out /tmp/sx-r4-sub
 python3 tools/walk_rung06.py --subsections --out /tmp/sx-r6-sub
 python3 tools/walk_rung07.py --subsections --out /tmp/sx-r7-sub
+python3 tools/walk_rung08.py --subsections --out /tmp/sx-r8-sub
 # After a passing section, freeze its .sxp for later runs:
 python3 tools/walk_rung06.py --subsections --write-goldens --out /tmp/sx-r6-sub
 ```
@@ -27,6 +30,25 @@ golden is not frozen yet), optionally re-enter the live sketch, run **only**
 that section’s rows, then score that section’s expected result (dims, entity
 counts, bodies, checker stage). A missing golden is a FAIL for that section
 only; later sections still run.
+
+## Walk 1 (wrench)
+
+| Section | Rows | Loads | Saves | Expect |
+|---|---|---|---|---|
+| blank | N22–N17 | (empty) | blank.sxp | 1 body; `check_rung01 blank` |
+| jaw | A7–N8a | blank.sxp | jaw.sxp | dims 20 / 45° |
+| cut | A9–A9b | jaw.sxp (re-enter) | cut.sxp | 1 body |
+| slot | A16–N18 | cut.sxp | wrench-wip.sxp | 1 body |
+| fillets | A11b–N23 | wrench-wip.sxp | fillets.sxp | 1 body |
+| finish | A12–A15 | fillets.sxp | final.sxp | 1 body; `check_rung01 wrench` |
+
+## Walk 4 (hex key)
+
+| Section | Rows | Loads | Saves | Expect |
+|---|---|---|---|---|
+| hex | N1–A6 | (empty) | hex.sxp | dim 7.65; lines 6–8 |
+| path | A7–A14 | hex.sxp | path.sxp | dims 37 / 94 |
+| sweep | N4–A21 | path.sxp | final.sxp | 1 body; `check_rung04 final` |
 
 ## Walk 6 (candlestick)
 
@@ -47,6 +69,17 @@ only; later sections still run.
 | neck | N2–A27 | sketch.sxp | neck.sxp | 1 body; `check_rung07 neck` |
 | dress | A28–A37 | neck.sxp | final.sxp | 1 body; `check_rung07 final` |
 
+## Walk 8 (pipeline assembly)
+
+| Section | Rows | Loads | Saves | Expect |
+|---|---|---|---|---|
+| insert | N1–N2 | (empty) | inserted.sxp | three floated instances |
+| pin | A6–L3 | inserted.sxp | pin.sxp | `check_rung08 pin` |
+| copies | A12–A15 | pin.sxp | counts.sxp | 2 pipes / 16 nuts / 8 pins |
+| pipes | N3–A19 | counts.sxp | pipes.sxp | `check_rung08 pipes` |
+| bolted | A20–A25 | pipes.sxp | bolted.sxp | `check_rung08 bolted` |
+| wrench | A26–A37 | bolted.sxp | final.sxp | `check_rung08 final` |
+
 ## Zoom-to-target / typed numbers
 
 Geometry clicks (`sketch=`, `model=`, `edge=`, `face=`) frame a ~48 mm
@@ -56,10 +89,10 @@ editor); clicks only choose which entity.
 
 ## Goldens
 
-Known-good `.sxp` files live in `tools/walk/goldens/rung06/` and
-`rung07/`. Generate them with `--write-goldens` from a clean passing
-section, or copy a correct run’s save. Do not use a failing section’s
-output as the next load.
+Known-good `.sxp` files live in `tools/walk/goldens/rung01/`, `rung04/`,
+`rung06/`, `rung07/`, and `rung08/`. Generate them with `--write-goldens`
+from a clean passing section, or copy a correct run’s save. Do not use a
+failing section’s output as the next load.
 
 `BLOCKED-by-flag` rows (A37 without `--a15`) do not fail a section’s golden freeze.
 

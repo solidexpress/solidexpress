@@ -209,7 +209,9 @@ class RowsChunk1:
         return str(reply.get("status", self.S()))
 
     def _empty_canvas(self) -> dict:
-        return self.click(sketch=[320, 160])
+        # Clear selection in empty space — not a geometry pick, so do not
+        # zoom-to-target (that framed 48 mm around (320,160) and stole focus).
+        return self.click(sketch=[320, 160], no_frame=True)
 
     @row('A4', chunk=1, expect={'blocker': 'A3', 'sketch': True, 'min_circles': 2, 'span_mm': 100})
     def row_A4(self) -> None:

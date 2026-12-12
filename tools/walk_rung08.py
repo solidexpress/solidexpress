@@ -8,6 +8,7 @@ tools/check_rung08.py.
     python3 tools/walk_rung08.py --out /tmp/sx-rung08
     python3 tools/walk_rung08.py --rows N1,A1,A2 --dry-run
     python3 tools/walk_rung08.py --from A20 --checkpoint --out /tmp/sx-rung08
+    python3 tools/walk_rung08.py --subsections --out /tmp/sx-rung08-sub
 """
 from __future__ import annotations
 

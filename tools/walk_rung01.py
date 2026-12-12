@@ -9,6 +9,7 @@ Product failures are recorded. This script does not change the CAD code.
     python3 tools/walk_rung01.py --rows A8,L4 --out /tmp/sx-041
     python3 tools/walk_rung01.py --from N21b --out /tmp/sx-041
     python3 tools/walk_rung01.py --from A7 --checkpoint --out /tmp/sx-041
+    python3 tools/walk_rung01.py --subsections --out /tmp/sx-rung01-sub
 
 A full walk reloads a chunk's checklist file when the previous chunk did not
 end in the expected state, and builds a missing cut.sxp / wrench-wip.sxp from

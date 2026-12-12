@@ -7,6 +7,7 @@ The checker is tools/check_rung04.py.
     python3 tools/walk_rung04.py --out /tmp/sx-rung04
     python3 tools/walk_rung04.py --rows N1,A1,A2 --dry-run
     python3 tools/walk_rung04.py --from A7 --checkpoint --out /tmp/sx-rung04
+    python3 tools/walk_rung04.py --subsections --out /tmp/sx-rung04-sub
 """
 from __future__ import annotations
 

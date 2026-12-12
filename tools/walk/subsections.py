@@ -1,4 +1,4 @@
-"""Independent tutorial-section checkpoints for walks 6 and 7.
+"""Independent tutorial-section checkpoints for walks 1, 4, 6, 7, and 8.
 
 Full-chain confirm_all stays the pass gate (checkpoint mode OFF).
 `--subsections` loads the previous section's known-good .sxp and scores
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from sxdrive import SxError
 from walk.harness import RowAbort
-from walk.registry import RUNG6_ROWS, RUNG7_ROWS
+from walk.registry import CANONICAL_ROWS, RUNG4_ROWS, RUNG6_ROWS, RUNG7_ROWS, RUNG8_ROWS
 
 
 @dataclass(frozen=True)
@@ -38,11 +38,85 @@ def _slice(rows: list[str], start: str, end: str) -> tuple[str, ...]:
     return tuple(rows[i : j + 1])
 
 
+_R1 = CANONICAL_ROWS
+_R4 = RUNG4_ROWS
 _R6 = RUNG6_ROWS
 _R7 = RUNG7_ROWS
+_R8 = RUNG8_ROWS
 
-# Tutorial sections from docs/loop/rung-06-checklist.md / rung-07-checklist.md.
+# Tutorial sections from the rung checklists. Walks 1/4/8 match the
+# documented chunks so an early miss cannot cascade.
 SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
+    "rung01": (
+        Subsection(
+            "blank",
+            _slice(_R1, "N22", "N17"),
+            "blank.sxp",
+            bodies=1,
+            checker=("blank", "blank.3mf"),
+        ),
+        Subsection(
+            "jaw",
+            _slice(_R1, "A7", "N8a"),
+            "jaw.sxp",
+            load="blank.sxp",
+            dims=("20", "45"),
+        ),
+        Subsection(
+            "cut",
+            _slice(_R1, "A9", "A9b"),
+            "cut.sxp",
+            load="jaw.sxp",
+            reenter=True,
+            bodies=1,
+        ),
+        Subsection(
+            "slot",
+            _slice(_R1, "A16", "N18"),
+            "wrench-wip.sxp",
+            load="cut.sxp",
+            bodies=1,
+        ),
+        Subsection(
+            "fillets",
+            _slice(_R1, "A11b", "N23"),
+            "fillets.sxp",
+            load="wrench-wip.sxp",
+            bodies=1,
+        ),
+        Subsection(
+            "finish",
+            _slice(_R1, "A12", "A15"),
+            "final.sxp",
+            load="fillets.sxp",
+            bodies=1,
+            checker=("wrench", "wrench.3mf"),
+        ),
+    ),
+    "rung04": (
+        Subsection(
+            "hex",
+            _slice(_R4, "N1", "A6"),
+            "hex.sxp",
+            dims=("7.65",),
+            entities=(("line", 6, 8),),
+        ),
+        Subsection(
+            "path",
+            _slice(_R4, "A7", "A14"),
+            "path.sxp",
+            load="hex.sxp",
+            dims=("37", "94"),
+        ),
+        Subsection(
+            "sweep",
+            _slice(_R4, "N4", "A21"),
+            "final.sxp",
+            load="path.sxp",
+            bodies=1,
+            checker=("final", "final.3mf"),
+        ),
+    ),
     "rung06": (
         Subsection(
             "profile",
@@ -122,6 +196,47 @@ SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
             load="neck.sxp",
             bodies=1,
             checker=("final", "final.3mf"),
+        ),
+    ),
+    "rung08": (
+        Subsection(
+            "insert",
+            _slice(_R8, "N1", "N2"),
+            "inserted.sxp",
+        ),
+        Subsection(
+            "pin",
+            _slice(_R8, "A6", "L3"),
+            "pin.sxp",
+            load="inserted.sxp",
+            checker=("pin", "pin.3mf"),
+        ),
+        Subsection(
+            "copies",
+            _slice(_R8, "A12", "A15"),
+            "counts.sxp",
+            load="pin.sxp",
+        ),
+        Subsection(
+            "pipes",
+            _slice(_R8, "N3", "A19"),
+            "pipes.sxp",
+            load="counts.sxp",
+            checker=("pipes", "pipes.3mf"),
+        ),
+        Subsection(
+            "bolted",
+            _slice(_R8, "A20", "A25"),
+            "bolted.sxp",
+            load="pipes.sxp",
+            checker=("bolted", "bolted.3mf"),
+        ),
+        Subsection(
+            "wrench",
+            _slice(_R8, "A26", "A37"),
+            "final.sxp",
+            load="bolted.sxp",
+            checker=("final", "assembly.3mf"),
         ),
     ),
 }

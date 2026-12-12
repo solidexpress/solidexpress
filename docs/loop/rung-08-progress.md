@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP subsection checkpoints extended to walks 1/4/8; zoom-frame returns viewport keys; FinishBar Delete still removes a selected entity; inferred H/V/perp cannot override a typed angle; view tessellate 0.2 mm. Next: checkpoint mode on 1/4/6/7/8, then walk-1/4 regressions. No PR.
 - Coordinator check-in: confirm-r16 already filed (`7d9bdfa9`, product `c9aa8837`). No second confirm. 90° / Convert+Offset / sweep 300.6 / walk1 FAIL11 / walk8 6/10 stay logged (3-strike). No PR.
 - confirm-r16 **finished** 2026-12-12T00:45:20Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r16`. Confirm product `c9aa8837`. Kernel **499/0**. Lint **267**. Godot **263/1** (film_spanner 12/5). Walks **76 FAIL11 / 44 FAIL2 / 46 FAIL2 / 32 FAIL5 / 36 FAIL1 / 38 FAIL1 / 46 FAIL12 / 48 FAIL6**. Checkpoint r6 profile/revolve/path PASS, sweep FAIL 300.6, cut hung. r7 c_head/sketch/neck/dress PASS; R15 **15.0** 3/3. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
 - WIP confirm-r16 godot: in-suite film_spanner **12/5** C n=3 **1494.5** bbox OK; racetrack Cut dv=0 (Convert+Offset logged). Film-order `*film_*` was **9/0**. Kernel **499/0**. Walks after remaining suites. No PR.

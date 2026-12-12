@@ -4247,6 +4247,8 @@ func _sketch_input(event: InputEvent) -> void:
 		# FinishBar / ThinFeature taking focus must not Delete the sketch or
 		# Esc-exit it. Zoom-to-target can park a dim label under that chrome;
 		# a walk then hits FinishBar and Delete used to wipe the profile.
+		# When sketch entities are selected, Delete is the user's pick (walk 1
+		# A4 shaft lines) — only swallow the empty-selection wipe.
 		if _finish_bar_swallows_edit_keys():
 			if ke.keycode == KEY_ESCAPE:
 				var owner := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
@@ -4255,8 +4257,10 @@ func _sketch_input(event: InputEvent) -> void:
 				accept_event()
 				return
 			if ke.keycode == KEY_DELETE or ke.keycode == KEY_BACKSPACE:
-				accept_event()
-				return
+				if sketch_mode.selected.is_empty() and sketch_mode.selected_constraint == "":
+					accept_event()
+					return
+				return_viewport_keys()
 		match ke.keycode:
 			KEY_S: sketch_mode.set_tool(SketchMode.Tool.SELECT)
 			KEY_L: sketch_mode.set_tool(SketchMode.Tool.LINE)

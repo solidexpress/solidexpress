@@ -46,6 +46,7 @@ func _init() -> void:
 	test_three_point_typed_radius_stable_thrice(main)
 	test_finish_bar_delete_keeps_sketch(main)
 	test_origin_line_survives_solve(main)
+	test_typed_angle_beats_inferred_perpendicular(main)
 	test_dim_blank_ignores_mouse_while_editing(main)
 	test_smart_dim_table_matches_legacy()
 
@@ -915,6 +916,60 @@ func test_origin_line_survives_solve(main) -> void:
 		y0 = minf(y0, absf((info["start"] as Vector2).y))
 		y0 = minf(y0, absf((info["end"] as Vector2).y))
 	check(y0 <= 0.5, "a line endpoint stays on y=0 after solve (got %.3f)" % y0)
+	sm.cancel()
+
+
+func test_typed_angle_beats_inferred_perpendicular(main) -> void:
+	print("- typed 17° is not overwritten by inferred perpendicular / H/V")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_snap(true)
+	sm.infer_enabled = true
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(-40.0, 0.0))
+	sm.click(Vector2(80.0, 0.0))
+	sm.end_chain()
+	var x_id := str(sm.sketch.entity_ids()[0])
+	sm.set_tool(SketchMode.Tool.LINE)
+	var ang := deg_to_rad(17.0)
+	sm.click(Vector2(-50.0 * cos(ang), -50.0 * sin(ang)))
+	sm.click(Vector2(80.0 * cos(ang), 80.0 * sin(ang)))
+	sm.end_chain()
+	var slant_id := ""
+	for id in sm.sketch.entity_ids():
+		if str(id) == x_id:
+			continue
+		if str(sm.sketch.entity_info(id).get("type", "")) == "line":
+			slant_id = str(id)
+	check(slant_id != "", "17° construction line exists")
+	sm.sketch.set_construction(slant_id, true)
+	var cid: String = sm.sketch.add_constraint("angle", [
+		{"entity": x_id, "role": "self"},
+		{"entity": slant_id, "role": "self"}], ang)
+	check(cid != "", "driving 17° angle")
+	sm.dimensions.append({
+		"type": "angle", "ids": [x_id, slant_id], "value": ang, "cid": cid,
+	})
+	sm.run_solve()
+	# New origin line, nearly horizontal — infer H must not yank the 17°.
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0.0, 0.0))
+	sm.click(Vector2(40.0, 0.3))
+	sm.end_chain()
+	sm.promote_propose("perpendicular")
+	sm.run_solve()
+	var got := float(sm.sketch.constraint_info(cid).get("value", -1.0))
+	check(absf(got - ang) <= deg_to_rad(1.0) or absf(got - 17.0) <= 1.0,
+		"typed 17° survived infer (got %s)" % str(got))
+	var sinfo: Dictionary = sm.sketch.entity_info(slant_id)
+	var d: Vector2 = (sinfo["end"] as Vector2) - (sinfo["start"] as Vector2)
+	var deg := absf(rad_to_deg(atan2(d.y, d.x)))
+	if deg > 90.0:
+		deg = 180.0 - deg
+	check(absf(deg - 17.0) <= 2.0, "slant stays ~17° (got %.2f)" % deg)
 	sm.cancel()
 
 
