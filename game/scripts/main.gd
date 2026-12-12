@@ -1414,7 +1414,7 @@ func _on_owned_window_esc(event: InputEvent, win: Window) -> void:
 	# Capture before hide(): leftover HudView is visible but unfocused.
 	# Its hide must not stamp `_esc_menu_frame` or cancel_stack skips
 	# Selection cleared (walk 1 N17 third Esc).
-	var live := win.has_focus()
+	var live := _esc_menu_is_live(win)
 	if not live:
 		_suppress_esc_menu_frame = true
 	win.hide()
@@ -4602,6 +4602,27 @@ func _wire_file_name_edit() -> void:
 
 func _on_file_name_focus_entered() -> void:
 	_restore_save_as_selection()
+
+
+## Synthetic walk keys do not replace a LineEdit selection. If Save As still
+## shows the suggested untitled.sxp, the first type replaces it (walk 1 L8).
+func consume_save_as_suggested_name() -> void:
+	if file_dialog == null or not file_dialog.visible:
+		return
+	if _file_action != FileAction.SAVE_AS:
+		return
+	var edit := _file_dialog_name_edit()
+	if edit == null:
+		return
+	edit.grab_focus()
+	var suggested := str(file_dialog.current_file)
+	if suggested == "":
+		suggested = edit.text
+	if suggested == "" or (not edit.has_selection() and edit.text != suggested):
+		return
+	edit.text = ""
+	file_dialog.current_file = ""
+	edit.caret_column = 0
 
 
 func _restore_save_as_selection() -> void:

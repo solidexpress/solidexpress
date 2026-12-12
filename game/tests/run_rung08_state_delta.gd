@@ -426,6 +426,13 @@ func _dialog_dir_keeps_save_as_name(ctx: FilmContext) -> void:
 		edit.insert_text_at_caret("blank.sxp")
 		check(edit.text == "blank.sxp",
 				"typing replaces untitled (got `%s`)" % edit.text)
+		# Walk L8 types through automation keys; consume the suggested name.
+		edit.text = "untitled.sxp"
+		dlg.current_file = "untitled.sxp"
+		ctx.main.consume_save_as_suggested_name()
+		check(edit.text == "", "consume_save_as_suggested_name clears untitled")
+		edit.insert_text_at_caret("blank.sxp")
+		check(edit.text == "blank.sxp", "type after consume is blank.sxp")
 	dlg.hide()
 
 

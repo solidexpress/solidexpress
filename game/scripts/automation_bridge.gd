@@ -1313,6 +1313,9 @@ func _cmd_type(req: Dictionary) -> Dictionary:
 	var text := str(req.get("text", ""))
 	var delay := int(req.get("delay_ms", 0))
 	var flags := {"ctrl": false, "shift": false, "alt": false, "meta": false}
+	var main := _main()
+	if main != null and main.has_method("consume_save_as_suggested_name"):
+		main.consume_save_as_suggested_name()
 	for i in text.length():
 		var ch := text.substr(i, 1)
 		var code := ch.unicode_at(0)
