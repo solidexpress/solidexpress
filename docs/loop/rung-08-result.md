@@ -1,12 +1,12 @@
 # Rung 8 result — confirm-r18 (side-effect hunt)
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r18`. Start 2026-12-12T15:45:32Z, end 2026-12-12T17:57:02Z. Confirm product `e2cc0f3a`. Head after hunt WIP `fb2872bf`. No PR.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r18`. Start 2026-12-12T15:45:32Z, end 2026-12-12T17:57:02Z. Confirm product `e2cc0f3a`. Head `33c0d826`. No PR.
 
 Harness: zoom-to-target before geometry clicks; tutorial numbers typed. Snapshots after every walk row (`tools/state_snapshot`, `docs/loop/side-effects.md`). Confirm_all stays full-chain.
 
 | Bar | Count |
 |---|---|
-| Head sha | `fb2872bf` / confirm product `e2cc0f3a` |
+| Head sha | `33c0d826` / confirm product `e2cc0f3a` |
 | Confirm sha | `e2cc0f3a` (`build/confirm-r18`) |
 | Walk 1 | **76** FAIL 4 + runner-gap 1. wrench **28/28**. L8/N17/N14 logged. A15 godot floor |
 | Walk 2 | **44** FAIL 1 (A25 godot floor only). final **16/16** |
