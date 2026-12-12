@@ -1,3 +1,4 @@
+- WIP confirm-r17 walks: r1 **76 FAIL4** (L8/N17 logged, N14, A15 floor). r2 **44 FAIL2** (L6 + A25 floor). r3 in flight. Godot 263/1. No PR.
 - WIP confirm-r17 godot **263/1** (`run_rung08_export` 6/10 JSON without meshes). film_spanner **12/0**. Walks started. Kernel 0 lint 267. No PR.
 - WIP confirm-r17 godot **171/263** failed **0**. film_spanner 12/0. Still full-tier then walks. No PR.
 - WIP confirm-r17: in-suite film_spanner **12/0** C bbox 281.45 vol 38970 8/8 (racetrack, offset_ok=false). Godot still running. Kernel 0. Lint 267. No PR.
