@@ -1358,12 +1358,18 @@ func _on_esc_menu_hide() -> void:
 
 ## True when this Esc closed a menu, or a watched menu is still up.
 func _esc_closed_menu() -> bool:
-	if _esc_menu_frame == Engine.get_process_frames():
+	if _esc_just_closed_menu():
 		return true
 	for win in _esc_menus:
 		if win != null and is_instance_valid(win) and win.visible:
 			return true
 	return false
+
+
+## Same process frame as popup_hide. cancel_stack uses this so a later Esc
+## still clears the body selection (walk 1 N17).
+func _esc_just_closed_menu() -> bool:
+	return _esc_menu_frame == Engine.get_process_frames()
 
 
 func _on_owned_window_esc(event: InputEvent, win: Window) -> void:

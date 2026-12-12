@@ -671,6 +671,8 @@ func _run(req: Dictionary) -> Dictionary:
 			res["disposition"] = str(ix.last_click_disposition)
 		res["focus"] = _focus_path()
 		res["status"] = _status_text()
+	if cmd == "dialog_dir":
+		_reselect_file_dialog_name()
 	return res
 
 
@@ -1780,6 +1782,24 @@ func _model_to_screen(p: Vector3) -> Vector2:
 	return cam.unproject_position(ms.to_global(p))
 
 
+func _reselect_file_dialog_name() -> void:
+	# After wait_idle: FileDialog has applied current_dir and dropped the
+	# name selection. Re-select so Save As typing replaces untitled.sxp.
+	var main := _main()
+	if main == null:
+		return
+	var dlg = main.get("file_dialog")
+	if not (dlg is FileDialog) or not (dlg as FileDialog).visible:
+		return
+	if main.has_method("_focus_file_name_field"):
+		main.call("_focus_file_name_field")
+	if main.has_method("_file_dialog_name_edit"):
+		var edit: Variant = main.call("_file_dialog_name_edit")
+		if edit is LineEdit:
+			(edit as LineEdit).grab_focus()
+			(edit as LineEdit).select_all()
+
+
 func _cmd_dialog_dir(req: Dictionary) -> Dictionary:
 	var main := _main()
 	var dlg: FileDialog = main.get("file_dialog") if main != null else null
@@ -1788,18 +1808,6 @@ func _cmd_dialog_dir(req: Dictionary) -> Dictionary:
 	var path := str(req.get("path", ""))
 	if path != "":
 		dlg.current_dir = path
-	# Godot FileDialog clears the name selection after current_dir settles.
-	# Wait a frame, then re-select so L8 typing replaces untitled.sxp.
-	if dlg.visible and is_inside_tree():
-		await get_tree().process_frame
-		await get_tree().process_frame
-		if main.has_method("_focus_file_name_field"):
-			main.call("_focus_file_name_field")
-		if main.has_method("_file_dialog_name_edit"):
-			var edit: Variant = main.call("_file_dialog_name_edit")
-			if edit is LineEdit:
-				(edit as LineEdit).grab_focus()
-				(edit as LineEdit).select_all()
 	return {"dir": dlg.current_dir, "file": dlg.current_file}
 
 

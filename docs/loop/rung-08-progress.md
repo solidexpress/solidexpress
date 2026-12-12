@@ -1,5 +1,7 @@
 # Rung 8 progress
 
+- WIP walk 1: A5 **PASS** (export status). L8 still `untitled.sxpblank.sxp` (3rd try: reselect after wait_idle). N17 Esc on Interaction but no Selection cleared (3-strike, log). Frozen blank.sxp from checker **5/5**. Re-run `--subsections`. No PR.
+- WIP walk 1 try 2: A5/L8/N17 still red (stale S(); untitled.sxpblank.sxp; Esc on ViewsDrop). Now: export refresh; dialog_dir waits then select_all; Esc returns keys when no popup; HUD hide returns keys. Re-running `--subsections`. No PR.
 - WIP walk 1 checkpoint **before**: blank checker 5/5; A5 empty export status; L8 `untitled.sxpblank.sxp`; N17 Esc stuck on Extrude chip; later sections missing goldens. Fix: export_body HUD sentence; FileDialog dir keeps name selection; Extrude returns viewport keys; return_viewport_keys skips Save As. Re-running walk 1 `--subsections`. No PR.
 - WIP OCCT 8.0.1 + `make build`. Kernel **499/0**. Starting checkpoint `--subsections` walks 1, 4, 6, 7, 8 (goldens 1/4/8 still empty). Product 4534caf8 untested on walks. No PR.
 - WIP subsection checkpoints extended to walks 1/4/8; zoom-frame returns viewport keys; FinishBar Delete still removes a selected entity; inferred H/V/perp cannot override a typed angle; view tessellate 0.2 mm. Next: checkpoint mode on 1/4/6/7/8, then walk-1/4 regressions. No PR.

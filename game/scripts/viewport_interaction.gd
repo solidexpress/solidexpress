@@ -2272,11 +2272,12 @@ func _is_orbit_event(event: InputEvent) -> bool:
 ## Returns true when at least one of those did something. Sketch Esc does not
 ## call this.
 func cancel_stack() -> bool:
-	# Menu-closing Esc is consumed by the menu (same frame, or while it is
-	# still visible). Do not clear the selection for that key.
+	# Menu-closing Esc is the same frame as popup_hide. A later Esc (walk 1
+	# N17, ~1 s after HudView hide) must still clear the selection. Do not
+	# treat a leftover watched Window as "this key closed a menu".
 	var main_esc := _find_main()
-	if main_esc != null and main_esc.has_method("_esc_closed_menu") \
-			and bool(main_esc._esc_closed_menu()):
+	if main_esc != null and main_esc.has_method("_esc_just_closed_menu") \
+			and bool(main_esc._esc_just_closed_menu()):
 		return true
 	var acted := false
 	var vp := get_viewport()
