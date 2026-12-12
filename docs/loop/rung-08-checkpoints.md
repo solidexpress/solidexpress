@@ -98,13 +98,13 @@ failing section’s output as the next load.
 
 Checkpoint results (this rework):
 
-- Walk 1: blank expect **PASS** (A4/A5 PASS; L8/N17 logged). jaw **PASS**. cut expect PASS; N21/N26/N24b were empty-frame regressions (fix: do not zoom-to-target off geometry). slot/fillets/finish missing goldens until cut rows green.
+- Walk 1: blank expect **PASS** (A4/A5 PASS; L8/N17 logged). jaw **PASS**. cut rows N21/N26/N24b **PASS** (empty-canvas zoom skip); N21b 2/9 wall samples under badges (logged); L12 **PASS** after jaw_px builds basis. SUB:cut **PASS** bodies=1. Frozen blank/jaw/cut.sxp. slot/fillets/finish not re-run.
 - Walk 4: hex **PASS**, path **PASS** (lengths 37/94), sweep **PASS** checker final **5/5**. Goldens frozen. A21 BLOCKED-by-flag without `--a15`.
-- Walk 6: profile/revolve/path **PASS**; sweep bbox 300.6 **FAIL** (logged); cut hung (logged).
-- Walk 7: c_head rows PASS (17° + r=15.0); SUB dim 17 missed `17°` (label_reads now matches). sketch **PASS** 17° held, C **1495.6**. neck **PASS 5/5**. dress **PASS** final vol **38963** (racetrack A29). A37 BLOCKED-by-flag.
-- Walk 8: insert **PASS** (3 instances), pin **PASS 3/3**, copies **PASS** n=27. pipes A19 JSON checker **PASS**; SUB must use JSON not merged 3MF. bolted/wrench not yet frozen.
+- Walk 6: profile/revolve/path **PASS**; sweep **PASS 4/4** bbox **304.109** (upper R20 hook y=86.33). cut **PASS** A31 22.7s (no hang) final bbox 304.1. Frozen profile/revolve/path/sweep/final.sxp. A36 BLOCKED without `--a15`.
+- Walk 7: c_head **PASS** (17° + r=15.0). sketch **PASS** 17° held, C **1495.6**. neck **PASS 5/5**. dress **PASS** final vol **38963** (racetrack A29). A37 BLOCKED-by-flag.
+- Walk 8: insert **PASS** (3 instances), pin **PASS 3/3**, copies **PASS** n=27, pipes **PASS** JSON 5/5, bolted **PASS** JSON 7/7, wrench checker final **10/10** bbox 322.5 (A29–A31). A33 checkpoint needed live pipes/bolted JSON dumps. A37 BLOCKED without `--a15`. Frozen inserted/pin/counts/pipes/bolted/final.sxp.
 
-Full-chain confirm-r16 does **not** pass `--subsections` (pass gate stays chain-from-row-1). Product after confirm-r16: `1a2bcaea` plus empty-frame skip.
+Full-chain confirm-r17 does **not** pass `--subsections` (pass gate stays chain-from-row-1). Product `fe140141`.
 
 A ground sketch whose first line starts on the origin is pinned there
 (`SketchOriginAnchor.pin_vertex_at_origin`) so Exit Sketch / regenerate

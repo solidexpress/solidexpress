@@ -58,13 +58,13 @@ FinishBar Delete and skip-`pin_ends` restored labels `20 220 90 10 20 40 60 12.5
 
 Typing R15 then `pin_ends` (construction Fix + coincident) inferred **90°**. Skip-`pin_ends` after type still leaves A11 labels `90°` on the full chain (confirm-r16 A9 r=**15.0** then A11 `90°`; A21 C **7260.5**). Cascade: no A29 Offset, no final **8/8**. Checkpoint `c_head`/`sketch` stay independent-green. Carry pin/90° isolation to **rung 9**.
 
-### Walk 6 sweep bbox 300.6 vs 304.1
+### Walk 6 sweep bbox 300.6 vs 304.1 — closed in checkpoint
 
-Independent of A12 80. Sweep solid created (A27). Checker **2/4**: bbox **300.596×220×223.941** want **304.1×220×224**. Handle xmax **188.6** vs ~192. Three related tries (origin pin, clip-rim rebuild, R20–stem coincident) did not grow the handle. confirm-r16 A28 **2/4**, A31 runner-gap (connection lost). Carry to **rung 9**. Do not loosen the band.
+`rebuild_keep_ends` kept the short lower R20 (centre y=63.67, xmax 188.6). Live-centre side now keeps the upper hook (167.11, 86.33). Checkpoint sweep **PASS 4/4** bbox **304.109**. Cut A31 **22.7s** (no hang) final **PASS**. Full-chain confirm-r17 is the gate.
 
-### Walk 6 cut subsection hung on A31
+### Walk 6 cut subsection hung on A31 — closed in checkpoint
 
-`--subsections` cut loads the checker-red sweep.sxp then drafted Blind Cut 25 / 15°. A30 PASS (Ø30 on top disc). A31 Extrude never returned (Godot 113% CPU, 1.4 GB RSS, 6+ min). Same tessellate-at-print-deflection class as A28 before `mesh_linear=0.25`. Full-chain confirm-r16 also lost A31 (connection). One try; do not re-run 16 min. Cut checker not produced. Carry with the sweep bbox finding.
+Hung on the checker-red 300.6 sweep plus 0.05 mm section-cap tessellate. Upper-hook sweep + section_cap 0.2 mm / 0.35 rad: A31 PASS 22.7s. Confirm-r17 is the gate.
 
 ### Film Convert+Offset never closed
 
@@ -87,14 +87,15 @@ confirm-r16 walk 1 **76 FAIL 11** (A4/A5/L8/N17/N21/N26/N24 + A15 godot floor). 
 - **L8** (3 tries) — Save As types `untitled.sxpblank.sxp`. Name field is not selected when typing; Ctrl+A is not part of the row. Logged.
 - **N17** (3 tries) — third Esc after HudView hide does not emit `Selection cleared` (`cancel_stack` same-frame menu skip / ViewsDrop). Logged.
 - **jaw PASS** independent (dims 20 / 45°). Golden frozen.
-- **cut** expect bodies=1 PASS; N21/N26/N24b were empty-frame (zoom to 300,80 parked the jaw under the rail). Product now skips zoom-to-target unless the UV is on geometry. Re-run cut before carrying.
-- slot/fillets/finish missing goldens until cut rows green.
+- **cut** expect bodies=1 **PASS**. N21/N26/N24b **PASS** (skip zoom unless UV on geometry).
+- **N21b** (2 tries) — 2/9 wall samples clear of badges after fit_sketch. Tight zoom makes glyphs cover the slant. Logged.
+- slot/fillets/finish not re-run (cut golden frozen).
 
-Do not loosen. Carry L8/N17. N21/N26/N24b retry once after empty-frame skip.
+Do not loosen. Carry L8/N17/N21b.
 
-### Walk 8 final 6/10 vs confirm-r15 48/48 10/10
+### Walk 8 final 6/10 vs confirm-r15 48/48 10/10 — closed in checkpoint
 
-confirm-r16 pin **3/3** pipes **5/5** bolted **7/7** final **6/10**. A29–A31 assembly bbox + A37 godot floor. Carry. Do not loosen.
+Merged-at-identity 3MF (leftover nut bbox) and print 0.01 mm assembly tessellate (A25 hung 6 min). Instance JSON + per-part 0.25 mm meshes: pipes **5/5**, bolted **7/7**, wrench final **10/10** bbox 322.5. A33 checkpoint now writes pipes/bolted JSON if the prior `--out` files are absent. Confirm-r17 is the gate. A37 godot floor still `--a15`.
 
 ## Known findings (carried to rung 9)
 

@@ -1,3 +1,4 @@
+- WIP confirm-r17 started 2026-12-12T05:33:34Z HEAD fe140141 (SX_JOBS=1 SX_WALK_JOBS=1, checkpoint OFF). Kernel/lint/godot in flight. No PR.
 - WIP walk 8 wrench checker **10/10** bbox 322.5 (was 6/10). A33 pipes.json missing in checkpoint (write dump). Walk 6 sweep/cut **PASS**. Kernel **499/0** lint **267**. Starting confirm-r17. No PR.
 - WIP walk 8 bolted **PASS** JSON 13s (no print tessellate hang) 7/7. Frozen bolted.sxp. Kernel **499/0**. Next: wrench subsection then confirm_all. No PR.
 - WIP walk 1 cut: N21/N26/N24b **PASS** (empty-frame). N21b 1/9 badge samples; L12 ctx H missing in checkpoint (jaw_basis now). Frozen cut.sxp. Walk 8 bolted JSON in flight. No PR.
