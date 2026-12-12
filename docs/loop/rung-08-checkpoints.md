@@ -102,7 +102,7 @@ Checkpoint results (this rework):
 - Walk 4: hex **PASS**, path **PASS** (lengths 37/94), sweep **PASS** checker final **5/5**. Goldens frozen. A21 BLOCKED-by-flag without `--a15`.
 - Walk 6: profile/revolve/path **PASS**; sweep bbox 300.6 **FAIL** (logged); cut hung (logged).
 - Walk 7: c_head rows PASS (17° + r=15.0); SUB dim 17 missed `17°` (label_reads now matches). sketch **PASS** 17° held, C **1495.6**. neck **PASS 5/5**. dress **PASS** final vol **38963** (racetrack A29). A37 BLOCKED-by-flag.
-- Walk 8: goldens empty; not yet run this round.
+- Walk 8: insert **PASS** (3 instances), pin **PASS 3/3**, copies **PASS** n=27. pipes A19 JSON checker **PASS**; SUB must use JSON not merged 3MF. bolted/wrench not yet frozen.
 
 Full-chain confirm-r16 does **not** pass `--subsections` (pass gate stays chain-from-row-1). Product after confirm-r16: `1a2bcaea` plus empty-frame skip.
 

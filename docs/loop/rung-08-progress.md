@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP walk 8 insert/pin/copies **PASS**. pipes A19 checker JSON **PASS**; SUB used merged 3MF (nut bbox) — now JSON. Next: pipes/bolted/wrench. No PR.
 - WIP walk 7 dress **PASS** final **38963**. 17° held, C **1495.6** not 7260. Next: walk 8 checkpoints. No PR.
 - WIP walk 7: c_head rows PASS (17° + R15); SUB dim 17 missed `17°` (label_reads). sketch **PASS** 17° held, C 1495.6. neck **PASS** 5/5. Dress in flight. Walk 4 hex/path/sweep **PASS**. No PR.
 - WIP typed R20 keep-ends now stays on the live centre side (walk 6 hook was the short lower bulge, xmax 188.6). Restored rung06 goldens (write-goldens overwrote an open-loop profile). Walk 4 hex/path/sweep **PASS**. Next: walk 7/8 checkpoints. No PR.

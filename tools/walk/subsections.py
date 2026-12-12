@@ -364,12 +364,24 @@ def run_expect(walk, spec: Subsection) -> str:
             walk.clause("instances", n >= spec.instances, f"n={n}")
         if spec.checker:
             stage, name = spec.checker
-            path = walk.out / name
+            check_name = name
+            # pipes/bolted/final checkers want the instance JSON, not a
+            # merged-at-identity 3MF (that bbox is a leftover nut).
+            if stage in ("pipes", "bolted", "final") and hasattr(walk, "write_stage_json"):
+                try:
+                    walk.write_stage_json(stage, name)
+                    check_name = Path(name).with_suffix(".json").name
+                except Exception:
+                    check_name = name
+            path = walk.out / check_name
+            if not path.is_file():
+                path = walk.out / name
+                check_name = name
             if path.is_file():
-                rc, text = walk.checker(stage, name)
+                rc, text = walk.checker(stage, check_name)
                 walk.clause(f"checker {stage}", rc == 0, text[:240])
             else:
-                walk.clause(f"checker {stage}", False, f"missing {name}")
+                walk.clause(f"checker {stage}", False, f"missing {check_name}")
     except (SxError, RowAbort) as exc:
         walk.clause("expect", False, str(exc))
     except Exception as exc:
