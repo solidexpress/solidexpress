@@ -610,10 +610,42 @@ class WalkUI08(WalkChrome):
     def export_pin(self, name: str = "pin.3mf") -> str:
         src = self.pin_source()
         path = str(self.out / name)
-        reply = self.d.call("export_body", body=src, path=path)
+        reply = self.d.call("export_body", body=src, path=path, mesh_linear=0.25)
         if reply.get("error"):
             raise SxError(f"export pin failed: {reply}")
         return path
+
+    def ensure_source_meshes(self, kinds: dict) -> dict:
+        """Per-part 3MF at view deflection. Do not tessellate the assembly."""
+        meshes = {}
+        for key, name in (
+            ("pipe", "pipe.3mf"),
+            ("nut", "nut.3mf"),
+            ("pin", "pin.3mf"),
+            ("wrench", "wrench.3mf"),
+        ):
+            dest = self.out / name
+            if dest.is_file() and dest.stat().st_size > 64:
+                meshes[key] = name
+                continue
+            insts = kinds.get(key) or []
+            if not insts:
+                continue
+            src = self.source_of(insts[0])
+            if not src:
+                continue
+            try:
+                self.d.call(
+                    "export_body",
+                    body=src,
+                    path=str(dest.resolve()),
+                    mesh_linear=0.25,
+                )
+            except SxError:
+                continue
+            if dest.is_file() and dest.stat().st_size > 64:
+                meshes[key] = name
+        return meshes
 
     def write_stage_json(self, stage: str, name: str) -> Path:
         kinds = self.classify()
@@ -646,15 +678,7 @@ class WalkUI08(WalkChrome):
         tangent = any(str(m.get("type")) == "tangent" for m in self.mates())
         wrench = kinds["wrench"][0] if kinds["wrench"] else {}
         wt = wrench.get("translation") or [0, 0, 0]
-        meshes = {}
-        if (self.out / "pipe.3mf").is_file():
-            meshes["pipe"] = "pipe.3mf"
-        if (self.out / "nut.3mf").is_file():
-            meshes["nut"] = "nut.3mf"
-        if (self.out / "pin.3mf").is_file():
-            meshes["pin"] = "pin.3mf"
-        if (self.out / "wrench.3mf").is_file():
-            meshes["wrench"] = "wrench.3mf"
+        meshes = self.ensure_source_meshes(kinds)
         data = {
             "instances": [],
             "meshes": meshes,
@@ -683,12 +707,16 @@ class WalkUI08(WalkChrome):
         return path
 
     def export_stage(self, stage: str, name: str) -> tuple[int, str, str]:
+        # pipes/bolted/final bbox is instance transforms. Merged-at-identity
+        # 3MF (export_body of one source, or File Export at 0.01 mm) is the
+        # leftover-nut bbox and can hang tessellation for minutes.
+        if stage in ("pipes", "bolted", "final"):
+            json_path = self.write_stage_json(stage, name)
+            code, text = self.checker(stage, json_path.name)
+            return code, text, str(json_path)
         path = self.export_3mf(name)
         self.write_stage_json(stage, name)
-        check_name = name
-        if stage in ("pipes", "bolted"):
-            check_name = Path(name).with_suffix(".json").name
-        code, text = self.checker(stage, check_name)
+        code, text = self.checker(stage, name)
         return code, text, path
 
     def lock_wrench(self, iid: str) -> dict:

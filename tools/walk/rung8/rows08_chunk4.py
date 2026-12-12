@@ -54,7 +54,7 @@ class Rows08Chunk4:
     def row_A30(self) -> None:
         text = str(self.ctx.get("final_text") or "")
         if not text:
-            _code, text = self.checker("final", "assembly.3mf")
+            _code, text = self.checker("final", "assembly.json")
         vol_ok, vol_line = self.check_probe(text, "volume")
         self.clause("volume", vol_ok, vol_line)
 
@@ -62,7 +62,7 @@ class Rows08Chunk4:
     def row_A31(self) -> None:
         text = str(self.ctx.get("final_text") or "")
         if not text:
-            _code, text = self.checker("final", "assembly.3mf")
+            _code, text = self.checker("final", "assembly.json")
         probes = ("inside", "outside", "coaxial", "holes", "nuts", "wrenchMates")
         hits = {name: self.check_probe(text, name) for name in probes}
         self.clause("inside", hits["inside"][0], hits["inside"][1])
@@ -115,9 +115,9 @@ class Rows08Chunk4:
     def row_N4(self) -> None:
         reopened = self.reopen_assembly("assembly.sxp")
         c = self.counts()
-        path = self.export_3mf("final.3mf")
-        self.write_stage_json("final", "final.3mf")
-        code, text = self.checker("final", "final.3mf")
+        json_path = self.write_stage_json("final", "final.3mf")
+        path = str(json_path)
+        code, text = self.checker("final", json_path.name)
         box_ok, box_line = self.check_probe(text, "bbox")
         vol_ok, vol_line = self.check_probe(text, "volume")
         self.clause("reopened", reopened["n"] >= 27 or c["pipe"] == 2, str(reopened))
@@ -135,7 +135,7 @@ class Rows08Chunk4:
             code = int(self.ctx["reopen_code"])
             text = str(self.ctx.get("reopen_text") or "")
         else:
-            code, text = self.checker("final", "final.3mf")
+            code, text = self.checker("final", "final.json")
         box_ok, box_line = self.check_probe(text, "bbox")
         vol_ok, vol_line = self.check_probe(text, "volume")
         counts_ok, counts_line = self.check_probe(text, "counts")

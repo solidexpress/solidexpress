@@ -481,6 +481,10 @@ def load_subject(path):
     if sidecar.is_file():
         data = json.loads(sidecar.read_text())
         dump = AssemblyDump(data, p.parent)
+        # Instance JSON is the assembly pose. A merged-at-identity 3MF is a
+        # leftover source part (nut 23×20×7.5) and must not replace bbox.
+        if dump.instances:
+            return dump
         dump._mesh_override = TriMesh(V, T)
 
         def bbox():

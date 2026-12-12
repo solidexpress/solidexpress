@@ -1,3 +1,4 @@
+- WIP assembly checkers skip merged 3MF (A25 hung 6 min at print 0.01). JSON + per-part 0.25 mm meshes. section_cap tessellate 0.2 mm. Next: walk 6 path (upper R20 hook), walk 1 cut, bolted JSON. No PR.
 - WIP walk 8 pipes **PASS** (JSON checker). bolted/wrench in flight. Next: walk 1 cut retry, walk 6 sweep after bulge-side, then confirm. No PR.
 # Rung 8 progress
 
