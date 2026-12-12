@@ -1,3 +1,4 @@
+- WIP confirm-r17 godot **263/1** (`run_rung08_export` 6/10 JSON without meshes). film_spanner **12/0**. Walks started. Kernel 0 lint 267. No PR.
 - WIP confirm-r17 godot **171/263** failed **0**. film_spanner 12/0. Still full-tier then walks. No PR.
 - WIP confirm-r17: in-suite film_spanner **12/0** C bbox 281.45 vol 38970 8/8 (racetrack, offset_ok=false). Godot still running. Kernel 0. Lint 267. No PR.
 - WIP confirm-r17 started 2026-12-12T05:33:34Z HEAD fe140141 (SX_JOBS=1 SX_WALK_JOBS=1, checkpoint OFF). Kernel/lint/godot in flight. No PR.
