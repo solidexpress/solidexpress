@@ -88,8 +88,8 @@ confirm-r16 walk 1 **76 FAIL 11** (A4/A5/L8/N17/N21/N26/N24 + A15 godot floor). 
 
 - **A4 PASS** — FinishBar Delete no longer swallows a selected shaft.
 - **A5 PASS** — `export_body` now emits `Exported 3MF` and the walk refreshes status. Checker blank **5/5**.
-- **L8** (3 tries) — Save As types `untitled.sxpblank.sxp`. Name field is not selected when typing; Ctrl+A is not part of the row. Logged.
-- **N17** (3 tries) — third Esc after HudView hide does not emit `Selection cleared` (`cancel_stack` same-frame menu skip / ViewsDrop). Logged.
+- **L8 closed** — `consume_save_as_suggested_name` clears untitled.sxp before synthetic type. Blank walk **L8 PASS** `blank.sxp`.
+- **N17** (3 tries this HEAD) — third Esc after HudView hide still `Selected body`. Live-menu tracker + leftover `visible=false` + replan16 C2 **93/0**. Walk still does not emit `Selection cleared`. Logged.
 - **jaw PASS** independent (dims 20 / 45°). Golden frozen.
 - **cut** expect bodies=1 **PASS**. N21/N26/N24b **PASS** (skip zoom unless UV on geometry).
 - **N21b** (2 tries) — 2/9 wall samples clear of badges after fit_sketch. Tight zoom makes glyphs cover the slant. Logged.
