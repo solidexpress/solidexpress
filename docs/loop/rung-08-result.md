@@ -1,6 +1,6 @@
 # Rung 8 result — confirm-r16 (checkpoint harness; typed R15; 90° leftover)
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r16`. Start 2026-12-11T22:01:48Z, end 2026-12-12T00:45:20Z. Confirm product `c9aa8837`. Head after docs `7e240742`. No PR.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r16`. Start 2026-12-11T22:01:48Z, end 2026-12-12T00:45:20Z. Confirm product `c9aa8837`. Head `7d9bdfa9`. No PR.
 
 Harness: zoom-to-target (`frame_target` ~48 mm) before geometry clicks; tutorial numbers are typed. Walks 6–7 `--subsections` load known-good `.sxp` so an early miss does not cascade; confirm_all stays full-chain. See `docs/loop/rung-08-checkpoints.md`.
 
@@ -8,7 +8,7 @@ Product this round: skip `pin_ends` after typed 3-point radius (`rebuild_keep_en
 
 | Bar | Count |
 |---|---|
-| Head sha | `7e240742` / confirm product `c9aa8837` |
+| Head sha | `7d9bdfa9` / confirm product `c9aa8837` |
 | Confirm sha | `c9aa8837` (`build/confirm-r16`) |
 | Walk 1 | **76** FAIL 11 + runner-gap 1. wrench **28/28**. A15 godot floor. A9 trim not this confirm's first fail |
 | Walk 2 | **44** FAIL 2 (L6 occlusion + A25 godot floor) |
