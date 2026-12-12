@@ -1,8 +1,8 @@
-# Rung 8 failing — confirm-r17 (checkpoint greens; full-chain leaks)
+# Rung 8 failing — confirm-r18 (side-effect hunt)
 
-Test-and-fix on `cursor/rung-08-20261019` confirm product `fe140141`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+Test-and-fix on `cursor/rung-08-20261019` confirm product `e2cc0f3a`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-12T08:01:27Z at `build/confirm-r17`. Kernel **499/0**. Lint **267**. Headless **263/1** (`run_rung08_export` bbox 0). Walks **76 FAIL4 / 44 FAIL2 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL14 / 46 FAIL8 / 48 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). In-suite film_spanner **12/0**. Walk 8 final **10/10**.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-12T17:57:02Z at `build/confirm-r18`. Kernel **499/0**. Lint **268**. Headless **264/3**. Walks **76 FAIL4 / 44 FAIL1 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL13 / 46 FAIL1 / 48 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 7 final **8/8**. Walk 8 final **10/10**.
 
 ## Closed this round (confirm-r16)
 
@@ -54,9 +54,13 @@ FinishBar Delete and skip-`pin_ends` restored labels `20 220 90 10 20 40 60 12.5
 
 ## Remaining (log; do not loosen bands)
 
-### Walk 7 Fix-pin inferred 90° / A22 bodies=0 (item 1 leftover)
+### Walk 7 Fix-pin inferred 90° / A22 bodies=0 — closed on confirm-r18
 
-Checkpoint `c_head`/`sketch`/`neck`/`dress` **PASS**, 17° held, C **1495.6**, final vol **38963**. Confirm-r17 L2 labels include both `17°` and `90°`; A22 bodies=0 cascade, final checker missing. Carry full-chain isolation to **rung 9**.
+confirm-r18 L2 labels `17°` (twice) + R15, **no 90°**. A22 **bodies=1**. C **1495.6**. final **8/8** vol **38967**. A37 is the godot **264/3** floor only.
+
+### Walk 6 A13 open-loop revolve after 80 (new)
+
+confirm-r18 A12 **80 PASS**. A13 `profile has an open loop` (R60 moved by the height dim; `clip_rim_for_revolve` did not reseal). Cascade FAIL 13. Carry to **rung 9**.
 
 ### Walk 6 sweep bbox 300.6 vs 304.1 — closed in checkpoint
 
