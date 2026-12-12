@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP confirm-r19 godot **264/1** (`film_spanner` in-suite). Kernel **501/0**. Walks started. No PR.
 - WIP starting confirm-r19 (`SX_JOBS=1 SX_WALK_JOBS=1`). Kernel **501/0**. L8 **PASS**. N17/N2 logged. Walk 6 revolve **3/3**. Walk 4 **31/31**. No PR.
 - WIP walk 3 **44 PASS** N2 dim-0 editor miss (try 2); N4 Offset 0 **PASS**; final **29/29**. Film n=6 then C-mouth flake. V-only remnant copy. Kernel **501/0**. No PR.
 - WIP walk 1 blank **L8 PASS**; **N17 FAIL** (3-strike, leftover Esc). Isolated film handle-trim **n=6**. Walk 3 next. No PR.
