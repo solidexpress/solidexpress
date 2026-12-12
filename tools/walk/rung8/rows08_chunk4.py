@@ -98,6 +98,12 @@ class Rows08Chunk4:
 
     @row("A33", chunk=6, on="rung08", expect={"blocker": "A32"})
     def row_A33(self) -> None:
+        # Checkpoint wrench does not inherit pipes.json from an earlier
+        # --out dir. Dump the live assembly; full-chain already has the files.
+        if not (self.out / "pipes.json").is_file():
+            self.write_stage_json("pipes", "pipes.json")
+        if not (self.out / "bolted.json").is_file():
+            self.write_stage_json("bolted", "bolted.json")
         p_code, p_text = self.checker("pipes", "pipes.json")
         b_code, b_text = self.checker("bolted", "bolted.json")
         self.clause("pipes", p_code == 0, p_text[-300:])
