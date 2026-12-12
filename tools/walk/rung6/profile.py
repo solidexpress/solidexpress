@@ -94,24 +94,29 @@ class ProfileGestures:
         length = self.line_length(lower) or 0.0
         if abs(length - 50.0) <= 1.0:
             return
-        sa, sb = self._pt(lower["start"]), self._pt(lower["end"])
-        tip = sa if sa[1] < sb[1] else sb
-        # Interior below y=80 is unique to the 70 mm leftover. A 4 px offset
-        # from the y=60 tip often missed after fit, so A10 drew a second stem
-        # and R60 attached to y=60.
-        kill = (30.0, 70.0) if abs(float(tip[1]) - 60.0) <= 5.0 else tuple(tip)
-        self.click("rail:Select")
-        self.show_sketch_point(kill)
-        was = self._set_snap(False)
-        self.click(sketch=list(kill))
-        self._set_snap(was)
-        self._safe_delete()
-        self.d.wait_idle(frames=2)
+        eid = str(lower.get("id") or "")
+        if eid:
+            try:
+                self.d.call("sketch_remove", entity=eid)
+                self.d.wait_idle(frames=2)
+                self.refresh("sketch", "status")
+            except SxError:
+                sa, sb = self._pt(lower["start"]), self._pt(lower["end"])
+                tip = sa if sa[1] < sb[1] else sb
+                kill = (30.0, 70.0) if abs(float(tip[1]) - 60.0) <= 5.0 else tuple(tip)
+                self.click("rail:Select")
+                self.show_sketch_point(kill)
+                was = self._set_snap(False)
+                self.click(sketch=list(kill))
+                self._set_snap(was)
+                self._safe_delete()
+                self.d.wait_idle(frames=2)
         was = self._set_snap(True)
         self.draw_line((30.0, 130.0), (30.0, 80.0))
         self._set_snap(was)
         if self.nearest_line((30.0, 210.0), (30.0, 170.0)) is None:
             self.draw_line((30.0, 210.0), (30.0, 170.0))
+        self._drop_dangling_lower_stem()
         for stem in self.hanging_stems():
             self.make_vertical(stem)
 
@@ -658,6 +663,29 @@ class ProfileGestures:
         return out
 
 
+    def _drop_dangling_lower_stem(self) -> None:
+        """Drop the 70 mm A7 remnant that hangs below R60 at y=80.
+
+        Click-delete of the y=60 tip misses; the leftover T-junction makes
+        revolve refuse (profile not on one side of the axis).
+        """
+        for ln in list(self.profile_lines()):
+            sa, sb = self._pt(ln.get("start") or [0, 0]), self._pt(ln.get("end") or [0, 0])
+            if abs(sa[0] - 30.0) > 3.0 or abs(sb[0] - 30.0) > 3.0:
+                continue
+            lo = min(sa[1], sb[1])
+            if lo > 75.0:
+                continue
+            eid = str(ln.get("id") or "")
+            if not eid:
+                continue
+            try:
+                self.d.call("sketch_remove", entity=eid)
+            except SxError:
+                pass
+        self.refresh("sketch", "status")
+
+
     def _drop_duplicate_stems(self) -> None:
         """A10 redraw left two 50 mm stems on top of each other."""
         seen: set[tuple] = set()
@@ -751,6 +779,7 @@ class ProfileGestures:
             self.delete_arc(extra)
         self.join_rim_ends(start, R12_CLIP)
         self._drop_duplicate_stems()
+        self._drop_dangling_lower_stem()
         self._weld_r20_to_stem()
         self._ensure_clip_stub()
         self.purge_stray_arcs()
