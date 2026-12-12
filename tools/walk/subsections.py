@@ -30,6 +30,7 @@ class Subsection:
     lengths: tuple[tuple[float, float], ...] = ()  # (want_mm, tol)
     entities: tuple[tuple[str, int, int], ...] = ()  # kind, min, max
     bodies: int | None = None
+    instances: int | None = None
     checker: tuple[str, str] | None = None  # (stage, 3mf name)
 
 
@@ -207,6 +208,7 @@ SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
             "insert",
             _slice(_R8, "N1", "N2"),
             "inserted.sxp",
+            instances=3,
         ),
         Subsection(
             "pin",
@@ -220,6 +222,7 @@ SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
             _slice(_R8, "A12", "A15"),
             "counts.sxp",
             load="pin.sxp",
+            instances=20,
         ),
         Subsection(
             "pipes",
@@ -356,6 +359,9 @@ def run_expect(walk, spec: Subsection) -> str:
         if spec.bodies is not None:
             n = len(walk.refresh("bodies").get("bodies") or [])
             walk.clause("bodies", n >= spec.bodies, f"n={n}")
+        if spec.instances is not None:
+            n = len(walk.instances()) if hasattr(walk, "instances") else 0
+            walk.clause("instances", n >= spec.instances, f"n={n}")
         if spec.checker:
             stage, name = spec.checker
             path = walk.out / name
