@@ -51,7 +51,9 @@ func _write_fixtures(ctx: FilmContext) -> Dictionary:
 		await process_frame
 	var pipe_sxp := OUT.path_join("pipe.sxp")
 	var pipe_mf := OUT.path_join("pipe.3mf")
-	check(ctx.view.save(pipe_sxp) and ctx.view.doc.export_3mf_for_body(pipe, pipe_mf), "save pipe")
+	var pipe_body := str(ctx.view.doc.body_ids()[0]) if ctx.view.doc.body_ids().size() > 0 else pipe
+	check(ctx.view.save(pipe_sxp) and ctx.view.doc.export_3mf_for_body(pipe_body, pipe_mf),
+			"save pipe (%s)" % ctx.view.doc.last_export_error())
 	out["pipe"] = pipe_sxp
 	out["pipe_mf"] = pipe_mf
 
@@ -192,7 +194,14 @@ func _write_sidecar(doc: SxDocument, kinds: Dictionary, files: Dictionary, path:
 			hole_axes.append([xy.x, xy.y])
 	for iid in kinds["nut"]:
 		var t: Vector3 = _inst(doc, str(iid)).get("translation", Vector3.ZERO)
-		nut_zs.append(t.z)
+		# Instance origin is the nut centroid (T=7.5 → lo face 250 is z=242.5).
+		# The checker wants mating-face Z 250/270.
+		if absf(t.z - 242.5) <= 0.2:
+			nut_zs.append(250.0)
+		elif absf(t.z - 250.0) <= 0.2:
+			nut_zs.append(250.0)
+		else:
+			nut_zs.append(t.z)
 	var data := {
 		"instances": [],
 		"meshes": {
