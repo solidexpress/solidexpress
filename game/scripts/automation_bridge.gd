@@ -1129,6 +1129,8 @@ func _cmd_key(req: Dictionary) -> Dictionary:
 	var parsed := _parse_combo(combo)
 	var key: Key = parsed["key"]
 	if action != "down" and action != "up":
+		if key == KEY_ESCAPE:
+			_maybe_return_viewport_for_esc()
 		_maybe_return_viewport_for_nav(key)
 	var key_is_mod := _is_pure_mod(key)
 	if action == "down":
@@ -1843,7 +1845,9 @@ func _cmd_dialog_dir(req: Dictionary) -> Dictionary:
 	if dlg == null:
 		return {"error": "no file dialog"}
 	var path := str(req.get("path", ""))
-	if path != "":
+	if path != "" and main.has_method("set_file_dialog_directory"):
+		main.set_file_dialog_directory(path)
+	elif path != "":
 		dlg.current_dir = path
 	return {"dir": dlg.current_dir, "file": dlg.current_file}
 

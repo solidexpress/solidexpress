@@ -7066,9 +7066,11 @@ func _click_smart_dim(pos2: Vector2) -> void:
 
 
 ## Click nearer a circle/arc centre than its curve → that centre, else {}.
-## Cap is snap_radius up to 12 mm so walk 6 A12 still hits the R60 centre
-## after fit_sketch drift, while a rim click on a Ø10 bore stays diameter
-## (replan5). `d < curve` already means the inner half of the disk.
+## Cap is 0.35 r, at most 12 mm. Do not widen with `_snap_radius()`: after
+## a rim zoom that snap is ~4 mm, so a click 2 mm inside a Ø10 bore
+## (`d < curve`) becomes a centre pick and replan5's diameter is stolen.
+## Walk 6 A12 still hits the R60 centre (12 mm) after fit_sketch drift.
+## `d < curve` already means the inner half of the disk.
 func _center_ref_near(pos2: Vector2) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := 1.0e9
@@ -7081,7 +7083,7 @@ func _center_ref_near(pos2: Vector2) -> Dictionary:
 		var r := float(info.get("radius", 0.0))
 		var d := pos2.distance_to(c)
 		var curve := _entity_distance(info, pos2)
-		var cap := maxf(_snap_radius(), minf(r * 0.35, 12.0))
+		var cap := minf(r * 0.35, 12.0)
 		if d < curve and d <= cap and d < best_d:
 			best_d = d
 			best = {"entity": id, "role": "center"}

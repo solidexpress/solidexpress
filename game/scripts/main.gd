@@ -98,10 +98,14 @@ const WORK_MODE_BY_MENU: Array = [
 ]
 var _edit_popup: PopupMenu
 var _recent_menu: PopupMenu
-## Process frame of the last menu-bar / HUD popup hide. Esc in that frame,
-## or while one of these menus is still visible, is consumed by the menu.
+## Process frame of the last menu-bar / HUD popup hide. Esc in that frame
+## is consumed by the menu (keep selection). Leftover visible windows on a
+## later Esc must not (walk 1 N17 third Esc).
 var _esc_menu_frame := -1
 var _esc_menus: Array[Window] = []
+## True while Main is hiding leftover watched menus so popup_hide does not
+## stamp `_esc_menu_frame` and swallow the next cancel_stack.
+var _suppress_esc_menu_frame := false
 ## Time.get_ticks_msec() until which hover hints must not replace the status.
 var _status_hold_until := 0
 ## Last non-empty hover hint while the pointer is on a target. Restored when
@@ -1349,11 +1353,24 @@ func _watch_esc_popup(win: Window) -> void:
 
 
 func _on_esc_menu_hide() -> void:
+	if _suppress_esc_menu_frame:
+		return
 	_esc_menu_frame = Engine.get_process_frames()
 	# View ▸ HUD / File menus leave focus on the chip that opened them.
 	# The next Esc must reach cancel_stack (walk 1 N17), not stay on ▼.
 	if interaction != null and interaction.has_method("return_viewport_keys"):
 		interaction.return_viewport_keys()
+	if view_hud != null:
+		var drop := view_hud.find_child("ViewsDrop", true, false) as Control
+		if drop != null and drop.has_focus():
+			drop.release_focus()
+	# Hide sibling leftovers (HudView still "visible" after hide) so a later
+	# Esc is not delivered into that Window.
+	_suppress_esc_menu_frame = true
+	for win in _esc_menus:
+		if win != null and is_instance_valid(win) and win.visible:
+			win.hide()
+	_suppress_esc_menu_frame = false
 
 
 ## True when this Esc closed a menu, or a watched menu is still up.
@@ -4345,6 +4362,25 @@ func _glued_absolute_export_path(typed: String) -> String:
 	return ""
 
 
+## Change FileDialog directory without dropping the selected filename.
+## Walk 1 L8 types blank.sxp over untitled.sxp; setting current_dir must
+## not clear that selection (typed untitled.sxpblank.sxp).
+func set_file_dialog_directory(path: String) -> void:
+	if file_dialog == null or path == "":
+		return
+	var file := str(file_dialog.current_file)
+	var edit := _file_dialog_name_edit()
+	if file == "" and edit != null:
+		file = str(edit.text)
+	file_dialog.current_dir = path
+	if file != "":
+		file_dialog.current_file = file
+		if edit != null and is_instance_valid(edit):
+			edit.text = file
+	if file_dialog.visible:
+		_focus_file_name_field(true)
+
+
 func _file_dialog_name_edit() -> LineEdit:
 	if file_dialog == null:
 		return null
@@ -5118,10 +5154,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				file_dialog.hide()
 				get_viewport().set_input_as_handled()
 				return
-			if _esc_closed_menu():
+			# Same-frame popup_hide: this Esc closed the menu; keep selection
+			# (walk 1 N17 first two Escs). Leftover visible HudView / ViewsDrop
+			# on a later Esc must not swallow cancel_stack (third Esc).
+			if _esc_just_closed_menu():
+				get_viewport().set_input_as_handled()
+				return
+			var menu_up := false
+			for win in _esc_menus:
+				if win != null and is_instance_valid(win) and win.visible:
+					menu_up = true
+					break
+			if menu_up:
+				_suppress_esc_menu_frame = true
 				for win in _esc_menus:
 					if win != null and is_instance_valid(win) and win.visible:
 						win.hide()
+				_suppress_esc_menu_frame = false
 				get_viewport().set_input_as_handled()
 				return
 			if interaction != null and interaction.has_method("cancel_stack"):

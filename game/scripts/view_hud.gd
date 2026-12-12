@@ -140,6 +140,7 @@ func _ready() -> void:
 	view_word.text = "View"
 	view_word.flat = true
 	view_word.tooltip_text = "Show default and saved views"
+	view_word.focus_mode = Control.FOCUS_NONE
 	view_word.pressed.connect(_toggle_views_popup)
 	strip_row.add_child(view_word)
 	_views_drop_btn = Button.new()
@@ -149,6 +150,7 @@ func _ready() -> void:
 	_views_drop_btn.tooltip_text = "Show default and saved views"
 	_views_drop_btn.custom_minimum_size = Vector2(28, 28)
 	_compact_icon_btn(_views_drop_btn)
+	_views_drop_btn.focus_mode = Control.FOCUS_NONE
 	_views_drop_btn.pressed.connect(_toggle_views_popup)
 	strip_row.add_child(_views_drop_btn)
 	var gap := Control.new()

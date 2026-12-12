@@ -28,7 +28,9 @@ func _run() -> void:
 	_tangent_clears_selection(ctx)
 	_center_to_baseline_height_dim(ctx)
 	_center_pick_inside_disk(ctx)
+	_rim_of_small_bore_is_diameter(ctx)
 	_height_80_keeps_r60_closed(ctx)
+	_dialog_dir_keeps_save_as_name(ctx)
 	ctx.main.queue_free()
 	await process_frame
 
@@ -302,6 +304,52 @@ func _height_80_keeps_r60_closed(ctx: FilmContext) -> void:
 	check(not added.has("perpendicular") and not added.has("angle"),
 			"80 dim leftover %s" % str(added))
 	sm.cancel()
+
+
+func _rim_of_small_bore_is_diameter(ctx: FilmContext) -> void:
+	print("- Smart Dim on a Ø10 rim is diameter, not a centre pick")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	sm.set_tool(SketchMode.Tool.CIRCLE)
+	sm.click(Vector2.ZERO)
+	sm.click(Vector2(5, 0))
+	sm.set_tool(SketchMode.Tool.SMART_DIM)
+	sm.click(Vector2(5, 0))
+	check(not sm.has_pending_dim_pick(), "Ø10 rim is not a centre pick")
+	var snap: Dictionary = ctx.main.state_snapshot()
+	var dims = snap.get("dims", [])
+	var dia := 0.0
+	if dims is Array:
+		for d in dims:
+			if typeof(d) != TYPE_DICTIONARY:
+				continue
+			if str(d.get("type", "")) == "diameter":
+				dia = float(d.get("value", 0.0))
+	check(absf(dia - 10.0) <= 0.2, "bore diameter is 10 (got %.3f)" % dia)
+	sm.cancel()
+
+
+func _dialog_dir_keeps_save_as_name(ctx: FilmContext) -> void:
+	print("- dialog_dir keeps Save As filename selected")
+	ctx.main._show_file_dialog(
+			ctx.main.FileAction.SAVE_AS, FileDialog.FILE_MODE_SAVE_FILE, "*.sxp ; SolidExpress")
+	var dlg: FileDialog = ctx.main.file_dialog
+	check(dlg != null and dlg.visible, "Save As dialog is visible")
+	if dlg == null or not dlg.visible:
+		return
+	var before := str(dlg.current_file)
+	check(before.ends_with(".sxp"), "Save As suggests an .sxp (got %s)" % before)
+	ctx.main.set_file_dialog_directory("/tmp")
+	var after := str(dlg.current_file)
+	check(after == before, "directory change keeps filename (got `%s`, was `%s`)" % [after, before])
+	var edit: LineEdit = ctx.main._file_dialog_name_edit()
+	check(edit != null, "Save As name LineEdit exists")
+	if edit != null:
+		check(edit.has_selection() or edit.has_focus(),
+				"name field stays selected after dialog_dir")
+	dlg.hide()
 
 
 func _center_pick_inside_disk(ctx: FilmContext) -> void:
