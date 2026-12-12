@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP confirm-r18 walks: r1 **76 FAIL4** (A15 godot floor); r2 **44 FAIL1**; r3 **46 FAIL2**; r4 **32 FAIL6**; r5 **36 FAIL1**; r6 A12 **80 PASS** then A13 open-loop revolve; r7 A22 **PASS** neck **5/5**. No PR.
 - WIP confirm-r18 godot **264/3** (film_spanner in-suite C trim; replan5 Ø10 rim as centre; origin_anchor infer-off rect DOF). Centre cap now max 12 mm. Walks in flight. No PR.
 - WIP confirm-r18 godot in-suite (~45/263, SX_JOBS=1). Kernel **499/0**. unit_rung08 **16/16**. Lint **268**. No PR.
 - WIP confirm-r18 started. Kernel **499/0**. Lint **268**. Export **55/0**. Walk 6 A12 **80**, walk 7 A22 **bodies=1**. SX_JOBS=1 SX_WALK_JOBS=1. No PR.
