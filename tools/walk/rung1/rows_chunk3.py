@@ -162,6 +162,9 @@ class RowsChunk3:
     @row('N21b', chunk=3, expect={'blocker': 'A9', 'sketch': True})
     def row_N21b(self) -> None:
         self.click("rail:Select")
+        if hasattr(self, "fit_sketch"):
+            self.fit_sketch()
+            self.d.wait_idle(frames=3)
         samples = self.wall_screen_points(9)
         free = 0
         notes = []

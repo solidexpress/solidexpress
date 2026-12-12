@@ -1,3 +1,4 @@
+- WIP walk 1 cut: N21/N26/N24b **PASS** (empty-frame). N21b 1/9 badge samples; L12 ctx H missing in checkpoint (jaw_basis now). Frozen cut.sxp. Walk 8 bolted JSON in flight. No PR.
 - WIP walk 6 cut **PASS** (A31 22.7s, no hang) final checker bbox 304.1. Frozen final.sxp. Walk 1 cut in flight. No PR.
 - WIP walk 6 sweep **PASS 4/4** bbox **304.109** (was 300.6). Frozen sweep.sxp. Next: kernel rebuild section_cap 0.2 then cut. No PR.
 - WIP walk 6 path **PASS** hook centre (167.11, 86.33) upper R20 (was 63.67). Frozen path.sxp. Sweep in flight. No PR.

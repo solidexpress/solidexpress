@@ -111,6 +111,8 @@ class WalkJaw:
         return self.jaw_px(10, -6)
 
     def jaw_px(self, du: float, dv: float) -> list[float]:
+        if "H" not in self.ctx:
+            self.jaw_basis()
         h = self.ctx["H"]
         ux = self.ctx["ux"]
         uy = self.ctx["uy"]
