@@ -1,3 +1,4 @@
+- WIP confirm-r17 r6 **46 FAIL14** (A12 80 missing full-chain). r7 A22 bodies=0 cascade. Checkpoint independently green. Walk 7 dress in flight. No PR.
 - WIP confirm-r17 r1 76 FAIL4 / r2 44 FAIL2 / r3 46 FAIL2 / r4 32 FAIL6 (full-chain hex still red) / r5 36 FAIL1 (floor). r6 in flight. Godot 263/1. No PR.
 - WIP confirm-r17 walks: r1 **76 FAIL4** (L8/N17 logged, N14, A15 floor). r2 **44 FAIL2** (L6 + A25 floor). r3 in flight. Godot 263/1. No PR.
 - WIP confirm-r17 godot **263/1** (`run_rung08_export` 6/10 JSON without meshes). film_spanner **12/0**. Walks started. Kernel 0 lint 267. No PR.
