@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP 3-point vertex coincident is arc-only (not line ends) so walk 7 / film R15 still slides. OCCT resume after fontconfig. No PR.
 - WIP Ø10 rim / L8 / N17: `_center_ref_near` cap is 0.35 r (max 12 mm), not snap; Save As `dialog_dir` keeps the filename selected; HUD ▼ FOCUS_NONE + leftover popup hide so third Esc clears selection. state_delta rim+dialog tests. OCCT still installing. No PR.
 - WIP walk 6 A13: 3-point R12.5 now coincidents to the R60 vertex (0.5 mm), so typing 80 cannot open the rim. Kernel + state_delta tests added. OCCT install in flight. No PR.
 - confirm-r18 **finished** 2026-12-12T17:57:02Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r18`. Confirm product `e2cc0f3a`. Kernel **499/0**. Lint **268**. Godot **264/3**. Walks **76 FAIL4 / 44 FAIL1 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL13 / 46 FAIL1 / 48 FAIL1**. Walk 6 A12 **80**. Walk 7 final **8/8** vol **38967**. Walk 8 final **10/10**. wrench-t14 **18/22 DIAG**. Critique **9/10**. Result rewritten. No second confirm. No PR.

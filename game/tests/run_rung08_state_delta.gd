@@ -30,6 +30,7 @@ func _run() -> void:
 	_center_pick_inside_disk(ctx)
 	_rim_of_small_bore_is_diameter(ctx)
 	_height_80_keeps_r60_closed(ctx)
+	_three_point_line_ends_not_vertex_coincident(ctx)
 	_dialog_dir_keeps_save_as_name(ctx)
 	ctx.main.queue_free()
 	await process_frame
@@ -303,6 +304,46 @@ func _height_80_keeps_r60_closed(ctx: FilmContext) -> void:
 	var added := _added_constraint_types(before, after)
 	check(not added.has("perpendicular") and not added.has("angle"),
 			"80 dim leftover %s" % str(added))
+	sm.cancel()
+
+
+func _three_point_line_ends_not_vertex_coincident(ctx: FilmContext) -> void:
+	print("- 3-point on two line ends is not vertex-coincident (R15 must slide)")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0, 0))
+	sm.click(Vector2(0, 25))
+	sm.end_chain()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(20, 0))
+	sm.click(Vector2(20, 25))
+	sm.end_chain()
+	var before: Dictionary = ctx.main.state_snapshot()
+	var aid := SketchTangentArc.add_three_point(
+			sm.sketch, Vector2(0, 25), Vector2(10, 40), Vector2(20, 25), 0.5)
+	check(aid != "", "3-point between line ends")
+	var after: Dictionary = ctx.main.state_snapshot()
+	var pinned := 0
+	for c in _cons(after):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		if str(c.get("type", "")) != "coincident":
+			continue
+		var refs = c.get("refs", [])
+		if refs is Array and refs.size() >= 2:
+			var kinds: Array = []
+			for r in refs:
+				if typeof(r) != TYPE_DICTIONARY:
+					continue
+				kinds.append(str(r.get("entity", "")))
+			if kinds.has(aid):
+				pinned += 1
+	check(pinned == 0, "no vertex coincident on line ends (n=%d)" % pinned)
+	var added := _added_constraint_types(before, after)
+	check(not added.has("coincident"), "3-point line-end leftover coincident %s" % str(added))
 	sm.cancel()
 
 
