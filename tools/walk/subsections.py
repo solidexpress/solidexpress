@@ -279,7 +279,12 @@ def _reenter_sketch(walk) -> None:
         if "sketch" in name.lower():
             last = name
     if last:
-        walk._pencil(last)
+        pencil = getattr(walk, "_pencil", None)
+        if callable(pencil):
+            pencil(last)
+        else:
+            walk.click(f"timeline:pencil:{last}")
+            walk.d.wait_idle(frames=3)
         walk.refresh("sketch", "status")
         print(f"subsection-reenter {last} status={walk.S()}", flush=True)
         return
