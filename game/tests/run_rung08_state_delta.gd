@@ -410,6 +410,11 @@ func _dialog_dir_keeps_save_as_name(ctx: FilmContext) -> void:
 	if edit != null:
 		check(edit.has_selection() or edit.has_focus(),
 				"name field stays selected after dialog_dir")
+		edit.select_all()
+		edit.insert_text_at_caret("blank.sxp")
+		check(edit.text == "blank.sxp" or str(dlg.current_file) == "blank.sxp",
+				"typing replaces untitled (got `%s` / file `%s`)" % [
+					edit.text, str(dlg.current_file)])
 	dlg.hide()
 
 

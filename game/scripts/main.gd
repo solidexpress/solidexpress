@@ -754,6 +754,8 @@ func _build_ui() -> void:
 	var open_name := _file_dialog_name_edit()
 	if open_name != null and not open_name.text_changed.is_connected(_sync_open_button):
 		open_name.text_changed.connect(_sync_open_button)
+	if open_name != null and not open_name.gui_input.is_connected(_on_file_name_gui_input):
+		open_name.gui_input.connect(_on_file_name_gui_input)
 	if not file_dialog.visibility_changed.is_connected(_on_file_dialog_visibility_changed):
 		file_dialog.visibility_changed.connect(_on_file_dialog_visibility_changed)
 
@@ -1387,6 +1389,16 @@ func _esc_closed_menu() -> bool:
 ## still clears the body selection (walk 1 N17).
 func _esc_just_closed_menu() -> bool:
 	return _esc_menu_frame == Engine.get_process_frames()
+
+
+## Live popup (has focus or exclusive). Leftover HudView can stay visible
+## after hide; that must not swallow walk 1 N17's third Esc.
+func _esc_menu_is_live(win: Window) -> bool:
+	if win == null or not is_instance_valid(win) or not win.visible:
+		return false
+	if win.has_focus() or win.exclusive:
+		return true
+	return false
 
 
 func _on_owned_window_esc(event: InputEvent, win: Window) -> void:
@@ -4557,6 +4569,20 @@ func _on_file_dialog_dismissed() -> void:
 		file_dialog.hide()
 
 
+## Save As name field: a click must keep the filename selected so typing
+## replaces untitled.sxp (walk 1 L8). A caret click otherwise appends.
+func _on_file_name_gui_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton):
+		return
+	var mb := event as InputEventMouseButton
+	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var edit := _file_dialog_name_edit()
+	if edit == null:
+		return
+	edit.call_deferred("select_all")
+
+
 func _on_file_dialog_window_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
@@ -5160,17 +5186,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _esc_just_closed_menu():
 				get_viewport().set_input_as_handled()
 				return
-			var menu_up := false
+			var live_menu := false
+			_suppress_esc_menu_frame = true
 			for win in _esc_menus:
-				if win != null and is_instance_valid(win) and win.visible:
-					menu_up = true
-					break
-			if menu_up:
-				_suppress_esc_menu_frame = true
-				for win in _esc_menus:
-					if win != null and is_instance_valid(win) and win.visible:
-						win.hide()
-				_suppress_esc_menu_frame = false
+				if win == null or not is_instance_valid(win) or not win.visible:
+					continue
+				if _esc_menu_is_live(win):
+					live_menu = true
+				win.hide()
+			_suppress_esc_menu_frame = false
+			if live_menu:
 				get_viewport().set_input_as_handled()
 				return
 			if interaction != null and interaction.has_method("cancel_stack"):

@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP walk 1 L8 still `untitled.sxpblank.sxp` (name click caret); N17 third Esc leftover HudView `menu_up`. N14 PASS. A15 godot-floor in flight. No PR.
 - WIP walk 4 **31 PASS** final **5/5** bbox 7.650×98.417; A21 needs `--a15`. Walk 1 next. No PR.
 - WIP walk 6 N1–A15 **19/19**: A13 revolve PASS, A14 **3/3** bbox 223.993. Walk 4 next. No PR.
 - WIP A12 R60 now (90,80) / R12 xmax 112 after trim-V; A13 revolve refused leftover 70 mm T-stem. sketch_remove remnant by id. No PR.
