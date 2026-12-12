@@ -95,7 +95,11 @@ confirm-r16 walk 1 **76 FAIL 11** (A4/A5/L8/N17/N21/N26/N24 + A15 godot floor). 
 - **N21b** (2 tries) — 2/9 wall samples clear of badges after fit_sketch. Tight zoom makes glyphs cover the slant. Logged.
 - slot/fillets/finish not re-run (cut golden frozen).
 
-Do not loosen. Carry L8/N17/N21b.
+Do not loosen. Carry N17/N21b. L8 closed this HEAD (`blank.sxp`).
+
+### Walk 3 N2 dim-0 (this HEAD)
+
+A3 labels `120` **PASS**. N2 `refuse_dim` never opens the editor (status stays Select). N3 Ø70 **PASS**, N4 Offset 0 **PASS**, final **29/29**. Try 1: as confirm-r18. Try 2: padded text rect claims the click over the line. Still miss. Logged.
 
 ### Walk 8 final 6/10 vs confirm-r15 48/48 10/10 — closed in checkpoint
 

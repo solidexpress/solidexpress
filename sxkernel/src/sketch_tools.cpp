@@ -600,10 +600,9 @@ bool trim_line(Sketch& s, EntityId id, double px, double py) {
         s.set_construction(left, true);
         s.set_construction(right, true);
     }
-    if (was_h) {
-        s.add_constraint(ConstraintType::Horizontal, {{left, PointRole::Self}});
-        s.add_constraint(ConstraintType::Horizontal, {{right, PointRole::Self}});
-    }
+    // Vertical on both remnants: walk 6 A7 stem must stay Vertical so the
+    // 80 height dim cannot rotate R60. Do not copy Horizontal — film handle
+    // overflow stubs through the C pad became extra closed chords (n=6).
     if (was_v) {
         s.add_constraint(ConstraintType::Vertical, {{left, PointRole::Self}});
         s.add_constraint(ConstraintType::Vertical, {{right, PointRole::Self}});

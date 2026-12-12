@@ -12070,9 +12070,13 @@ func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
 	# point dimension_hit reports and the point a click on the value uses.
 	if _dimension_text_contains(pos2, hit) or _dimension_anchor_contains(pos2, hit):
 		return true
-	# dimension_hit still includes an 8 px pad and a 22 px halo. At 1280×800
-	# that halo covers the upper shaft line, and on a 7.65 mm hex it covers
-	# the opposite flat. Select and Smart Dim keep the entity under the pointer.
+	# Padded text rect (walk 3 N2 120 labels sit on the line). Halo-only
+	# hits still lose to the entity so a shaft midpoint is not an editor.
+	if _dimension_pad_contains(pos2, hit):
+		return true
+	# dimension_hit still includes a 22 px halo. At 1280×800 that halo
+	# covers the upper shaft line, and on a 7.65 mm hex it covers the
+	# opposite flat. Select and Smart Dim keep the entity under the pointer.
 	if (tool == Tool.SELECT or tool == Tool.SMART_DIM) and entity_at(pos2) != "":
 		return false
 	return true
@@ -12102,6 +12106,24 @@ func _dimension_anchor_contains(pos2: Vector2, hit: int) -> bool:
 	var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
 	var screen := cam.unproject_position(to_global(to_model(pos2)))
 	return screen.distance_to(sp) <= DIM_ANCHOR_SLOP_PX
+
+
+func _dimension_pad_contains(pos2: Vector2, hit: int) -> bool:
+	if hit < 0 or hit >= dimensions.size():
+		return false
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return true
+	var dim: Dictionary = dimensions[hit]
+	var lp: Variant = dim.get("label_pos", null)
+	if lp == null:
+		lp = _dimension_label_pos2(dim)
+	if lp == null:
+		return false
+	var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
+	var rect := _dimension_label_rect(dim, sp, _label_px_scale(cam))
+	var screen := cam.unproject_position(to_global(to_model(pos2)))
+	return SketchGeom.point_rect_distance(screen, rect) <= DIM_LABEL_PAD_PX
 
 
 func _dimension_text_contains(pos2: Vector2, hit: int) -> bool:
