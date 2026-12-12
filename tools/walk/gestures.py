@@ -468,7 +468,14 @@ def label_reads(token: str, text: str) -> bool:
     t = str(text).replace(" ", "")
     if token.startswith("Ø"):
         return token in t or t.replace("Ø", "").startswith(token[1:])
-    return t == token or t.startswith(token + ".") or t.startswith("Ø" + token)
+    bare = t.rstrip("°")
+    return (
+        t == token
+        or bare == token
+        or t.startswith(token + ".")
+        or bare.startswith(token + ".")
+        or t.startswith("Ø" + token)
+    )
 
 
 def _matches_kind(entity: dict, kind: str) -> bool:
