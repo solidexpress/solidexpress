@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP walk 4 checkpoints **hex/path/sweep PASS** (final 5/5). Goldens frozen. Next: walks 6/7/8 then walk 1 cut retry. No PR.
 - WIP frame_target must still frame a first-point UV (walk 4 A9 empty path). Auto-click skip-empty stays. Walk 4 hex **PASS**; path expect lengths 37/94. Next: re-run path/sweep + 6/7/8. No PR.
 - WIP empty-canvas zoom: N21/N26/N24b from framing sketch=(300,80) off the jaw. Skip zoom-to-target unless UV is on geometry; drag frames union of sketch AABB. Walk 4 hex **PASS**; path rows PASS, expect now lengths 37/94 not dim labels. Frozen hex.sxp. Next: re-run path/sweep + walks 6/7/8 checkpoints. No PR.
 - WIP walk 1 `--subsections`: blank expect **PASS** (A4/A5 PASS; L8/N17 logged). jaw **PASS**. cut expect PASS, N21/N26/N24b FAIL. slot/fillets/finish missing goldens. Frozen blank/jaw/cut.sxp. Next: walk 4/6/7/8 checkpoints. No PR.

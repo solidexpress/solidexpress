@@ -99,7 +99,7 @@ failing section’s output as the next load.
 Checkpoint results (this rework):
 
 - Walk 1: blank expect **PASS** (A4/A5 PASS; L8/N17 logged). jaw **PASS**. cut expect PASS; N21/N26/N24b were empty-frame regressions (fix: do not zoom-to-target off geometry). slot/fillets/finish missing goldens until cut rows green.
-- Walk 4: hex **PASS** (golden frozen). path rows A7–A14 **PASS**; expect was dim labels 37/94 (typed lengths, not live labels) — now line lengths 37/94. sweep not yet frozen.
+- Walk 4: hex **PASS**, path **PASS** (lengths 37/94), sweep **PASS** checker final **5/5**. Goldens frozen. A21 BLOCKED-by-flag without `--a15`.
 - Walk 6: profile/revolve/path **PASS**; sweep bbox 300.6 **FAIL** (logged); cut hung (logged).
 - Walk 7: c_head/sketch/neck/dress **PASS**; typed R15 **15.0** in 3/3 c_head runs; `check_rung07` neck **5/5** final **8/8**.
 - Walk 8: goldens empty; not yet run this round.
