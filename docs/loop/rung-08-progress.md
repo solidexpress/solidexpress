@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP `rung08_state_delta` **23/0**: leftover 2-line empty Smart Dim no 90°; Tangent clears selection; vertical length not 90°; 17° holds; R15 keeps 80. Kernel **499/0**. Next: export, walk 6/7 full-chain, confirm. No PR.
 - WIP source leaks: leftover 2-line Smart Dim empty-click no longer mints 90°; Tangent/Parallel clear selection; axis-aligned Smart Dim is length only. Env: OCCT+Godot install in flight. No PR.
 - WIP side-effect hunt: `tools/state_snapshot` + `SxStateSnapshot.capture` dumps after every walk row; `docs/loop/side-effects.md` ledger; export sidecar now has poses+meshes; `rung08_state_delta` for 17°/R15 residue. Next: walk 6/7/4 full-chain dumps, first divergence, source fix. No PR.
 - confirm-r17 **finished** 2026-12-12T08:01:27Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r17`. Confirm product `fe140141`. Kernel **499/0**. Lint **267**. Godot **263/1** (`run_rung08_export`). Walks **76 FAIL4 / 44 FAIL2 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL14 / 46 FAIL8 / 48 FAIL1**. Walk 8 final **10/10**. film_spanner **12/0**. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.

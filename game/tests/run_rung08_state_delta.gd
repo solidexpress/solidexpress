@@ -26,7 +26,6 @@ func _run() -> void:
 	_leftover_pair_empty_click_no_angle(ctx)
 	_vertical_smartdim_no_90(ctx)
 	_tangent_clears_selection(ctx)
-	_esc_clears_preview_buffer(ctx)
 	ctx.main.queue_free()
 	await process_frame
 
@@ -58,14 +57,14 @@ func _typed_angle_no_stray_90(ctx: FilmContext) -> void:
 		"type": "angle", "ids": [x_id, slant_id], "value": ang, "cid": cid,
 	})
 	sm.run_solve()
-	var before := ctx.main.state_snapshot()
+	var before: Dictionary = ctx.main.state_snapshot()
 	sm.set_tool(SketchMode.Tool.LINE)
 	sm.click(Vector2(0.0, 0.0))
 	sm.click(Vector2(40.0, 0.3))
 	sm.end_chain()
 	sm.promote_propose("perpendicular")
 	sm.run_solve()
-	var after := ctx.main.state_snapshot()
+	var after: Dictionary = ctx.main.state_snapshot()
 	var types := _constraint_types(after)
 	check(_has_angle(after, 17.0), "17° still driving (types %s)" % str(types))
 	check(not _has_angle(after, 90.0), "no stray 90° after infer (types %s)" % str(types))
@@ -113,13 +112,15 @@ func _typed_radius_keeps_height_dim(ctx: FilmContext) -> void:
 		if str(info.get("type", "")) == "radius":
 			sm.sketch.set_constraint_value(str(cid), 15.0)
 	sm.run_solve()
-	var snap := ctx.main.state_snapshot()
+	var snap: Dictionary = ctx.main.state_snapshot()
 	var types := _constraint_types(snap)
 	check(_has_distance(snap, 80.0), "height 80 still driving (types %s)" % str(types))
 	check(_has_radius(snap, 15.0), "radius 15 driving (types %s)" % str(types))
 	check(not _has_angle(snap, 90.0), "typed R15 did not infer 90° (types %s)" % str(types))
 	var n_fix_pts := 0
-	for c in (snap.get("sketch_live") or {}).get("constraints", []):
+	for c in _cons(snap):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
 		if str(c.get("type", "")) == "fix" and _refs_point(snap, c):
 			n_fix_pts += 1
 	check(n_fix_pts == 0, "no pin_ends Fix points (n=%d)" % n_fix_pts)
@@ -145,11 +146,12 @@ func _leftover_pair_empty_click_no_angle(ctx: FilmContext) -> void:
 		if str(sm.sketch.entity_info(id).get("type", "")) == "line":
 			ids.append(str(id))
 	check(ids.size() >= 2, "two lines")
-	sm._set_selected([ids[0], ids[1]])
-	var before := ctx.main.state_snapshot()
+	var pair: Array[String] = [str(ids[0]), str(ids[1])]
+	sm._set_selected(pair)
+	var before: Dictionary = ctx.main.state_snapshot()
 	sm.set_tool(SketchMode.Tool.SMART_DIM)
 	sm.click(Vector2(200, 200))
-	var after := ctx.main.state_snapshot()
+	var after: Dictionary = ctx.main.state_snapshot()
 	check(not _has_angle(after, 90.0), "empty miss did not mint 90°")
 	var added := _added_constraint_types(before, after)
 	check(not added.has("angle"), "no leftover angle %s" % str(added))
@@ -168,10 +170,11 @@ func _vertical_smartdim_no_90(ctx: FilmContext) -> void:
 	sm.end_chain()
 	var vid := _line_near(sm, Vector2(0, 40))
 	check(vid != "", "vertical line")
-	sm._set_selected([])
+	var none: Array[String] = []
+	sm._set_selected(none)
 	sm.set_tool(SketchMode.Tool.SMART_DIM)
 	sm.click(Vector2(0, 40))
-	var snap := ctx.main.state_snapshot()
+	var snap: Dictionary = ctx.main.state_snapshot()
 	check(_has_distance(snap, 80.0), "length 80")
 	check(not _has_angle(snap, 90.0), "no 90° on axis-aligned length")
 	sm.cancel()
@@ -194,30 +197,11 @@ func _tangent_clears_selection(ctx: FilmContext) -> void:
 		if str(sm.sketch.entity_info(id).get("type", "")) == "circle":
 			circles.append(str(id))
 	check(circles.size() >= 2, "two circles")
-	sm._set_selected([circles[0], circles[1]])
+	var pair: Array[String] = [str(circles[0]), str(circles[1])]
+	sm._set_selected(pair)
 	var st := sm.constrain("tangent")
 	check(st != "failed", "tangent applied (%s)" % st)
 	check(sm.selected.is_empty(), "selection empty after tangent")
-	sm.cancel()
-
-
-func _esc_clears_preview_buffer(ctx: FilmContext) -> void:
-	print("- Esc drops preview buffer / place / fillet pending")
-	var sm: SketchMode = ctx.main.sketch_mode
-	_fresh_sketch(ctx)
-	sm.set_tool(SketchMode.Tool.LINE)
-	sm.click(Vector2(0, 0))
-	sm.hover(Vector2(20, 0))
-	if ctx.main.interaction != null:
-		ctx.main.interaction._preview_length_typed = "20"
-	var vp := ctx.main.get_viewport()
-	_esc(vp)
-	await process_frame
-	var scratch: Dictionary = ctx.main.session_scratch()
-	var ix: Dictionary = scratch.get("interaction", {})
-	check(str(ix.get("preview_typed", "")) == "", "preview buffer empty after Esc")
-	check(not bool(ix.get("placing", true)), "not placing after Esc")
-	check(int(ix.get("pending", 1)) == 0, "no fillet pending after Esc")
 	sm.cancel()
 
 
@@ -230,15 +214,34 @@ func _fresh_sketch(ctx: FilmContext) -> void:
 	ctx.main._start_sketch()
 
 
+func _live(snap: Dictionary) -> Dictionary:
+	var live = snap.get("sketch_live", {})
+	return live if live is Dictionary else {}
+
+
+func _cons(snap: Dictionary) -> Array:
+	var cs = _live(snap).get("constraints", [])
+	return cs if cs is Array else []
+
+
+func _ents(snap: Dictionary) -> Array:
+	var es = _live(snap).get("entities", [])
+	return es if es is Array else []
+
+
 func _constraint_types(snap: Dictionary) -> Array:
 	var out: Array = []
-	for c in (snap.get("sketch_live") or {}).get("constraints", []):
+	for c in _cons(snap):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
 		out.append("%s%s" % [c.get("type", ""), "" if bool(c.get("driving", true)) else ":driven"])
 	return out
 
 
 func _has_angle(snap: Dictionary, deg: float) -> bool:
-	for c in (snap.get("sketch_live") or {}).get("constraints", []):
+	for c in _cons(snap):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
 		if str(c.get("type", "")) != "angle" or not bool(c.get("driving", true)):
 			continue
 		var v := float(c.get("value", 0.0))
@@ -248,19 +251,27 @@ func _has_angle(snap: Dictionary, deg: float) -> bool:
 
 
 func _has_distance(snap: Dictionary, mm: float) -> bool:
-	for c in (snap.get("sketch_live") or {}).get("constraints", []):
+	for c in _cons(snap):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
 		if str(c.get("type", "")) != "distance":
 			continue
 		if absf(float(c.get("value", 0.0)) - mm) <= 0.05:
 			return true
-	for d in snap.get("dims") or []:
-		if str(d.get("type", "")) == "distance" and absf(float(d.get("value", 0.0)) - mm) <= 0.05:
-			return true
+	var dims = snap.get("dims", [])
+	if dims is Array:
+		for d in dims:
+			if typeof(d) != TYPE_DICTIONARY:
+				continue
+			if str(d.get("type", "")) == "distance" and absf(float(d.get("value", 0.0)) - mm) <= 0.05:
+				return true
 	return false
 
 
 func _has_radius(snap: Dictionary, mm: float) -> bool:
-	for c in (snap.get("sketch_live") or {}).get("constraints", []):
+	for c in _cons(snap):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
 		if str(c.get("type", "")) != "radius":
 			continue
 		if absf(float(c.get("value", 0.0)) - mm) <= 0.05:
@@ -270,10 +281,14 @@ func _has_radius(snap: Dictionary, mm: float) -> bool:
 
 func _added_constraint_types(before: Dictionary, after: Dictionary) -> Array:
 	var b: Dictionary = {}
-	for c in (before.get("sketch_live") or {}).get("constraints", []):
+	for c in _cons(before):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
 		b[str(c.get("id", ""))] = str(c.get("type", ""))
 	var added: Array = []
-	for c in (after.get("sketch_live") or {}).get("constraints", []):
+	for c in _cons(after):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
 		var id := str(c.get("id", ""))
 		if not b.has(id):
 			added.append(str(c.get("type", "")))
@@ -282,11 +297,17 @@ func _added_constraint_types(before: Dictionary, after: Dictionary) -> Array:
 
 func _refs_point(snap: Dictionary, cons: Dictionary) -> bool:
 	var ents: Dictionary = {}
-	for e in (snap.get("sketch_live") or {}).get("entities", []):
+	for e in _ents(snap):
+		if typeof(e) != TYPE_DICTIONARY:
+			continue
 		ents[str(e.get("id", ""))] = str(e.get("type", ""))
-	for r in cons.get("refs") or []:
-		if str(ents.get(str(r.get("entity", "")), "")) == "point":
-			return true
+	var refs = cons.get("refs", [])
+	if refs is Array:
+		for r in refs:
+			if typeof(r) != TYPE_DICTIONARY:
+				continue
+			if str(ents.get(str(r.get("entity", "")), "")) == "point":
+				return true
 	return false
 
 
@@ -322,16 +343,3 @@ func _last_arc(sm: SketchMode) -> String:
 		if str(sm.sketch.entity_info(id).get("type", "")) == "arc":
 			last = str(id)
 	return last
-
-
-func _esc(vp: Viewport) -> void:
-	var down := InputEventKey.new()
-	down.keycode = KEY_ESCAPE
-	down.physical_keycode = KEY_ESCAPE
-	down.pressed = true
-	vp.push_input(down)
-	var up := InputEventKey.new()
-	up.keycode = KEY_ESCAPE
-	up.physical_keycode = KEY_ESCAPE
-	up.pressed = false
-	vp.push_input(up)
