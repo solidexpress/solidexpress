@@ -214,14 +214,16 @@ func _cmd_open_path(req: Dictionary) -> Dictionary:
 
 ## Frame the camera on a sketch UV or model point (walk zoom-to-target).
 func _cmd_frame_target(req: Dictionary) -> Dictionary:
-	if not _frame_geometry_pick(req):
+	if not _frame_geometry_pick(req, false):
 		return {"error": "frame_target needs sketch, model, edge, or face"}
 	return {"framed": true}
 
 
 ## Zoom so a geometry pick lands in a tight, chrome-free canvas.
 ## Returns true when the camera moved.
-func _frame_geometry_pick(req: Dictionary) -> bool:
+## `skip_empty`: auto-clicks must not zoom to empty canvas (walk 1 N21);
+## explicit frame_target still frames a first-point UV with no entities yet.
+func _frame_geometry_pick(req: Dictionary, skip_empty: bool = false) -> bool:
 	var main := _main()
 	if main == null:
 		return false
@@ -236,7 +238,8 @@ func _frame_geometry_pick(req: Dictionary) -> bool:
 		var uv := _vec2(req["sketch"])
 		# Geometry picks only. Framing empty space (300,80) zoomed the
 		# camera off the part so later screen-coord glyph/wall clicks missed.
-		if sm.has_method("uv_near_geometry") and not bool(sm.uv_near_geometry(uv, 20.0)):
+		if skip_empty and sm.has_method("uv_near_geometry") \
+				and not bool(sm.uv_near_geometry(uv, 20.0)):
 			return false
 		var world: Vector3 = sm.to_model(uv)
 		if cam.has_method("frame_sketch_rect"):
@@ -875,7 +878,7 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 	# Zoom to the pick before a geometry click so pixel drift is negligible.
 	# Clicks still choose WHICH entity; typed dims set the number.
 	if kind != "hover" and not bool(req.get("no_frame", false)):
-		if _frame_geometry_pick(req) and is_inside_tree():
+		if _frame_geometry_pick(req, true) and is_inside_tree():
 			_release_focus_after_frame()
 			await get_tree().process_frame
 			await get_tree().process_frame
