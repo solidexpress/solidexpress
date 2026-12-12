@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP confirm-r18 godot **264/3** (film_spanner in-suite C trim; replan5 Ø10 rim as centre; origin_anchor infer-off rect DOF). Centre cap now max 12 mm. Walks in flight. No PR.
 - WIP confirm-r18 godot in-suite (~45/263, SX_JOBS=1). Kernel **499/0**. unit_rung08 **16/16**. Lint **268**. No PR.
 - WIP confirm-r18 started. Kernel **499/0**. Lint **268**. Export **55/0**. Walk 6 A12 **80**, walk 7 A22 **bodies=1**. SX_JOBS=1 SX_WALK_JOBS=1. No PR.
 - WIP walk 7 N1–A22 **27/27**: L2 **no 90°**, A22 **bodies=1**, C **1495.6**. Export **55/0** 10/10. state_delta **30/0**. Next: kernel/lint then confirm-r18. No PR.
