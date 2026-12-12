@@ -33,6 +33,7 @@ func _run() -> void:
 	_trim_vertical_stem_keeps_both_vertical(ctx)
 	_three_point_line_ends_not_vertex_coincident(ctx)
 	_dialog_dir_keeps_save_as_name(ctx)
+	await _leftover_hud_esc_clears_selection(ctx)
 	ctx.main.queue_free()
 	await process_frame
 
@@ -410,19 +411,53 @@ func _dialog_dir_keeps_save_as_name(ctx: FilmContext) -> void:
 	if edit != null:
 		check(edit.has_selection() or edit.has_focus(),
 				"name field stays selected after dialog_dir")
-		# Walk L8 clicks the name then types. Click select_alls; LineEdit
-		# insert_text_at_caret does not replace a selection, so delete it.
+		# Walk L8 clicks the name then types. Native LineEdit places a caret;
+		# the product must re-select so typing replaces untitled.sxp.
+		edit.deselect()
+		edit.caret_column = edit.text.length()
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
 		click.pressed = true
-		edit.gui_input.emit(click)
-		edit.select_all()
-		check(edit.has_selection(), "name selected before type")
+		ctx.main._on_file_name_gui_input(click)
+		check(edit.has_selection() and edit.get_selected_text() == edit.text,
+				"name click selects all (got `%s` caret=%d)" % [
+					edit.get_selected_text(), edit.caret_column])
 		edit.delete_text(edit.get_selection_from_column(), edit.get_selection_to_column())
 		edit.insert_text_at_caret("blank.sxp")
 		check(edit.text == "blank.sxp",
 				"typing replaces untitled (got `%s`)" % edit.text)
 	dlg.hide()
+
+
+func _leftover_hud_esc_clears_selection(ctx: FilmContext) -> void:
+	print("- leftover exclusive HudView Esc still clears selection")
+	var sm: SketchMode = ctx.main.sketch_mode
+	if sm != null and sm.active:
+		sm.cancel()
+	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
+	await process_frame
+	check(body != "", "leftover-Esc box exists")
+	ctx.view.selected_body = body
+	await process_frame
+	check(ctx.view.selected_body == body, "body selected before leftover Esc")
+	var leftover := Window.new()
+	leftover.exclusive = true
+	ctx.main.add_child(leftover)
+	leftover.visible = true
+	leftover.hide()
+	leftover.visible = true
+	ctx.main._esc_menus.append(leftover)
+	check(not ctx.main._esc_menu_is_live(leftover),
+			"exclusive leftover is not a live menu (live=%s focused=%s)" % [
+				ctx.main._esc_live_menu, leftover.has_focus()])
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_ESCAPE
+	ev.pressed = true
+	ctx.main._unhandled_input(ev)
+	await process_frame
+	check(ctx.view.selected_body == "",
+			"leftover exclusive menu Esc clears selection (got `%s`)" % ctx.view.selected_body)
+	leftover.queue_free()
 
 
 func _center_pick_inside_disk(ctx: FilmContext) -> void:

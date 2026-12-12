@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP L8 click still appends (LineEdit rebuild); N17 leftover exclusive HudView swallows third Esc. Isolated film handle-trim **n=6**. Re-hook Save As + leftover Esc. No PR.
 - WIP walk 1 **76 FAIL4** (L8/N17/N21b/A15). Headless **264/2** (film_spanner C-trim; state_delta L8 type test). N14 PASS. L8/N17 product fix pushed. No PR.
 - WIP walk 1 L8 still `untitled.sxpblank.sxp` (name click caret); N17 third Esc leftover HudView `menu_up`. N14 PASS. A15 godot-floor in flight. No PR.
 - WIP walk 4 **31 PASS** final **5/5** bbox 7.650×98.417; A21 needs `--a15`. Walk 1 next. No PR.

@@ -103,6 +103,9 @@ var _recent_menu: PopupMenu
 ## later Esc must not (walk 1 N17 third Esc).
 var _esc_menu_frame := -1
 var _esc_menus: Array[Window] = []
+## The popup that currently owns Esc. Cleared on popup_hide even if the
+## Window stays visible (leftover HudView). Walk 1 N17's third Esc.
+var _esc_live_menu: Window = null
 ## True while Main is hiding leftover watched menus so popup_hide does not
 ## stamp `_esc_menu_frame` and swallow the next cancel_stack.
 var _suppress_esc_menu_frame := false
@@ -751,11 +754,7 @@ func _build_ui() -> void:
 	file_dialog.canceled.connect(_on_file_dialog_dismissed)
 	file_dialog.window_input.connect(_on_file_dialog_window_input)
 	ui.add_child(file_dialog)
-	var open_name := _file_dialog_name_edit()
-	if open_name != null and not open_name.text_changed.is_connected(_sync_open_button):
-		open_name.text_changed.connect(_sync_open_button)
-	if open_name != null and not open_name.gui_input.is_connected(_on_file_name_gui_input):
-		open_name.gui_input.connect(_on_file_name_gui_input)
+	_wire_file_name_edit()
 	if not file_dialog.visibility_changed.is_connected(_on_file_dialog_visibility_changed):
 		file_dialog.visibility_changed.connect(_on_file_dialog_visibility_changed)
 
@@ -1349,12 +1348,19 @@ func _watch_esc_popup(win: Window) -> void:
 		return
 	win.set_meta("_sx_esc_menu_watched", true)
 	_esc_menus.append(win)
+	if win.has_signal("about_to_popup") and not win.about_to_popup.is_connected(_on_esc_menu_about_to_popup):
+		win.about_to_popup.connect(_on_esc_menu_about_to_popup.bind(win))
 	if not win.popup_hide.is_connected(_on_esc_menu_hide):
 		win.popup_hide.connect(_on_esc_menu_hide)
 	_connect_popup_esc(win)
 
 
+func _on_esc_menu_about_to_popup(win: Window) -> void:
+	_esc_live_menu = win
+
+
 func _on_esc_menu_hide() -> void:
+	_esc_live_menu = null
 	if _suppress_esc_menu_frame:
 		return
 	_esc_menu_frame = Engine.get_process_frames()
@@ -1391,14 +1397,12 @@ func _esc_just_closed_menu() -> bool:
 	return _esc_menu_frame == Engine.get_process_frames()
 
 
-## Live popup (has focus or exclusive). Leftover HudView can stay visible
-## after hide; that must not swallow walk 1 N17's third Esc.
+## Live = the popup that just opened (`about_to_popup`). Leftover HudView
+## can stay visible and focused after hide; it is not `_esc_live_menu`.
 func _esc_menu_is_live(win: Window) -> bool:
 	if win == null or not is_instance_valid(win) or not win.visible:
 		return false
-	if win.has_focus() or win.exclusive:
-		return true
-	return false
+	return win == _esc_live_menu
 
 
 func _on_owned_window_esc(event: InputEvent, win: Window) -> void:
@@ -1407,7 +1411,17 @@ func _on_owned_window_esc(event: InputEvent, win: Window) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo or key.keycode != KEY_ESCAPE:
 		return
+	# Capture before hide(): leftover HudView is visible but unfocused.
+	# Its hide must not stamp `_esc_menu_frame` or cancel_stack skips
+	# Selection cleared (walk 1 N17 third Esc).
+	var live := win.has_focus()
+	if not live:
+		_suppress_esc_menu_frame = true
 	win.hide()
+	win.visible = false
+	_suppress_esc_menu_frame = false
+	if not live:
+		_esc_menu_frame = -1
 	if interaction != null and interaction.has_method("cancel_stack"):
 		interaction.cancel_stack()
 	if win.get_viewport() != null:
@@ -4389,8 +4403,10 @@ func set_file_dialog_directory(path: String) -> void:
 		file_dialog.current_file = file
 		if edit != null and is_instance_valid(edit):
 			edit.text = file
+	_wire_file_name_edit()
 	if file_dialog.visible:
 		_focus_file_name_field(true)
+		_restore_save_as_selection.call_deferred()
 
 
 func _file_dialog_name_edit() -> LineEdit:
@@ -4569,6 +4585,39 @@ func _on_file_dialog_dismissed() -> void:
 		file_dialog.hide()
 
 
+## FileDialog can rebuild its LineEdit on popup / current_dir. Re-hook so
+## walk 1 L8's click still select_alls untitled.sxp.
+func _wire_file_name_edit() -> void:
+	var edit := _file_dialog_name_edit()
+	if edit == null:
+		return
+	edit.select_all_on_focus = true
+	if not edit.text_changed.is_connected(_sync_open_button):
+		edit.text_changed.connect(_sync_open_button)
+	if not edit.gui_input.is_connected(_on_file_name_gui_input):
+		edit.gui_input.connect(_on_file_name_gui_input)
+	if not edit.focus_entered.is_connected(_on_file_name_focus_entered):
+		edit.focus_entered.connect(_on_file_name_focus_entered)
+
+
+func _on_file_name_focus_entered() -> void:
+	_restore_save_as_selection()
+
+
+func _restore_save_as_selection() -> void:
+	if file_dialog == null or not file_dialog.visible:
+		return
+	if _file_action != FileAction.SAVE_AS:
+		return
+	var edit := _file_dialog_name_edit()
+	if edit == null:
+		return
+	var file := str(file_dialog.current_file)
+	if file != "" and edit.text.strip_edges() == "":
+		edit.text = file
+	edit.select_all()
+
+
 ## Save As name field: a click must keep the filename selected so typing
 ## replaces untitled.sxp (walk 1 L8). A caret click otherwise appends.
 func _on_file_name_gui_input(event: InputEvent) -> void:
@@ -4577,10 +4626,9 @@ func _on_file_name_gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
 		return
-	var edit := _file_dialog_name_edit()
-	if edit == null:
-		return
-	edit.call_deferred("select_all")
+	_restore_save_as_selection()
+	_restore_save_as_selection.call_deferred()
+	_select_file_name_next_frame(true)
 
 
 func _on_file_dialog_window_input(event: InputEvent) -> void:
@@ -4664,6 +4712,9 @@ func _on_file_dialog_visibility_changed() -> void:
 	if not file_dialog.visible:
 		file_dialog.current_file = ""
 		return
+	_wire_file_name_edit()
+	if _file_action == FileAction.SAVE_AS:
+		_focus_file_name_field(true)
 	if _file_action == FileAction.OPEN:
 		_hook_open_file_lists()
 		_hook_open_file_lists.call_deferred()
@@ -4746,6 +4797,7 @@ func _show_file_dialog(action: FileAction, mode: FileDialog.FileMode, filter: St
 			if not ok.pressed.is_connected(_on_file_dialog_ok_pressed):
 				ok.pressed.connect(_on_file_dialog_ok_pressed)
 	file_dialog.popup_centered()
+	_wire_file_name_edit()
 	if action == FileAction.EXPORT_3MF:
 		_focus_export_3mf_filename.call_deferred()
 		_watch_export_3mf_path_edit.call_deferred()
@@ -5194,6 +5246,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _esc_menu_is_live(win):
 					live_menu = true
 				win.hide()
+				win.visible = false
 			_suppress_esc_menu_frame = false
 			if live_menu:
 				get_viewport().set_input_as_handled()
