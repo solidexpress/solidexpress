@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP walk 1 `--subsections`: blank expect **PASS** (A4/A5 PASS; L8/N17 logged). jaw **PASS**. cut expect PASS, N21/N26/N24b FAIL. slot/fillets/finish missing goldens. Frozen blank/jaw/cut.sxp. Next: walk 4/6/7/8 checkpoints. No PR.
 - WIP walk 1: A5 **PASS** (export status). L8 still `untitled.sxpblank.sxp` (3rd try: reselect after wait_idle). N17 Esc on Interaction but no Selection cleared (3-strike, log). Frozen blank.sxp from checker **5/5**. Re-run `--subsections`. No PR.
 - WIP walk 1 try 2: A5/L8/N17 still red (stale S(); untitled.sxpblank.sxp; Esc on ViewsDrop). Now: export refresh; dialog_dir waits then select_all; Esc returns keys when no popup; HUD hide returns keys. Re-running `--subsections`. No PR.
 - WIP walk 1 checkpoint **before**: blank checker 5/5; A5 empty export status; L8 `untitled.sxpblank.sxp`; N17 Esc stuck on Extrude chip; later sections missing goldens. Fix: export_body HUD sentence; FileDialog dir keeps name selection; Extrude returns viewport keys; return_viewport_keys skips Save As. Re-running walk 1 `--subsections`. No PR.

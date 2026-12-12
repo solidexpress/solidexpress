@@ -80,7 +80,16 @@ Walk A29 Convert+Offset is the lesson pocket when the walk reaches it. Film Conv
 
 ### Walk 1 FAIL 11 vs confirm-r15 77/77
 
-confirm-r16 walk 1 **76 FAIL 11** + runner-gap (A4/A5/L8/N17/N21/N26/N24 + A15 godot floor). Not isolated this turn (3-try then log). Carry. Do not treat as environment.
+confirm-r16 walk 1 **76 FAIL 11** (A4/A5/L8/N17/N21/N26/N24 + A15 godot floor). Checkpoint `--subsections` this turn:
+
+- **A4 PASS** — FinishBar Delete no longer swallows a selected shaft.
+- **A5 PASS** — `export_body` now emits `Exported 3MF` and the walk refreshes status. Checker blank **5/5**.
+- **L8** (3 tries) — Save As types `untitled.sxpblank.sxp`. Name field is not selected when typing; Ctrl+A is not part of the row. Logged.
+- **N17** (3 tries) — third Esc after HudView hide does not emit `Selection cleared` (`cancel_stack` same-frame menu skip / ViewsDrop). Logged.
+- **jaw PASS** independent (dims 20 / 45°). Golden frozen.
+- **cut** expect bodies=1 PASS; N21 glyph Del wipes sketch, N26 badges under rail, N24b wall. Golden `cut.sxp` frozen from A9b save. slot/fillets/finish missing goldens until cut rows green.
+
+Do not loosen. Carry L8/N17/N21/N26/N24b.
 
 ### Walk 8 final 6/10 vs confirm-r15 48/48 10/10
 
