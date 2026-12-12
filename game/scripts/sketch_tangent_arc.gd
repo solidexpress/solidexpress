@@ -165,14 +165,15 @@ static func rebuild_keep_ends(sketch, arc_id: String, radius: float) -> bool:
 	if span0 < 1e-9:
 		span0 = TAU
 	var bulge: Vector2 = old_c + Vector2.from_angle(sa0 + span0 * 0.5) * float(info.get("radius", radius))
-	# Keep start=p1 / end=p3. Pick the centre whose CCW sweep contains the bulge.
-	var c: Vector2 = c_a
-	var sa := (p1 - c_a).angle()
-	var ea := (p3 - c_a).angle()
-	if not _ccw_contains((bulge - c_a).angle(), sa, ea):
-		c = c_b
-		sa = (p1 - c_b).angle()
-		ea = (p3 - c_b).angle()
+	# Same side of the chord as the live centre. _ccw_contains on a swapped
+	# start/end pair picked the short lower R20 (walk 6 hook xmax 188.6).
+	var c: Vector2 = c_a if old_c.distance_squared_to(c_a) <= old_c.distance_squared_to(c_b) else c_b
+	var sa := (p1 - c).angle()
+	var ea := (p3 - c).angle()
+	if not _ccw_contains((bulge - c).angle(), sa, ea):
+		var tmp := sa
+		sa = ea
+		ea = tmp
 	sketch.set_entity_geometry(arc_id, {
 		"center": c,
 		"radius": radius,

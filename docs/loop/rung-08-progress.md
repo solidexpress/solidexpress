@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP typed R20 keep-ends now stays on the live centre side (walk 6 hook was the short lower bulge, xmax 188.6). Restored rung06 goldens (write-goldens overwrote an open-loop profile). Walk 4 hex/path/sweep **PASS**. Next: walk 7/8 checkpoints. No PR.
 - WIP walk 4 checkpoints **hex/path/sweep PASS** (final 5/5). Goldens frozen. Next: walks 6/7/8 then walk 1 cut retry. No PR.
 - WIP frame_target must still frame a first-point UV (walk 4 A9 empty path). Auto-click skip-empty stays. Walk 4 hex **PASS**; path expect lengths 37/94. Next: re-run path/sweep + 6/7/8. No PR.
 - WIP empty-canvas zoom: N21/N26/N24b from framing sketch=(300,80) off the jaw. Skip zoom-to-target unless UV is on geometry; drag frames union of sketch AABB. Walk 4 hex **PASS**; path rows PASS, expect now lengths 37/94 not dim labels. Frozen hex.sxp. Next: re-run path/sweep + walks 6/7/8 checkpoints. No PR.
