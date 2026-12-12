@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP walk 6 N1–A15 **19/19**: A13 revolve PASS, A14 **3/3** bbox 223.993. Walk 4 next. No PR.
 - WIP A12 R60 now (90,80) / R12 xmax 112 after trim-V; A13 revolve refused leftover 70 mm T-stem. sketch_remove remnant by id. No PR.
 - WIP walk 6 A13 revolve **PASS**; A14 bbox 223.8 vs 224. A7 trim dropped Vertical so 80 rotated R60. Copy H/V onto remnants. No PR.
 - WIP origin_anchor infer-off rect DOF **14** (4 lines − 2 lengths); replan5 Ø10 **66/0**; replan16 C2 **93/0**; state_delta **52/0**. Walk 6 A13 next. No PR.
