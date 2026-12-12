@@ -1,3 +1,4 @@
+- WIP walk 8 pipes **PASS** (JSON checker). bolted/wrench in flight. Next: walk 1 cut retry, walk 6 sweep after bulge-side, then confirm. No PR.
 # Rung 8 progress
 
 - WIP walk 8 insert/pin/copies **PASS**. pipes A19 checker JSON **PASS**; SUB used merged 3MF (nut bbox) — now JSON. Next: pipes/bolted/wrench. No PR.
