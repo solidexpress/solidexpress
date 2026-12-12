@@ -234,6 +234,10 @@ func _frame_geometry_pick(req: Dictionary) -> bool:
 	var sm = main.get("sketch_mode")
 	if req.has("sketch") and sm != null and bool(sm.get("active")):
 		var uv := _vec2(req["sketch"])
+		# Geometry picks only. Framing empty space (300,80) zoomed the
+		# camera off the part so later screen-coord glyph/wall clicks missed.
+		if sm.has_method("uv_near_geometry") and not bool(sm.uv_near_geometry(uv, 20.0)):
+			return false
 		var world: Vector3 = sm.to_model(uv)
 		if cam.has_method("frame_sketch_rect"):
 			cam.frame_sketch_rect(sm.plane_normal(), world, span * 0.5, span * 0.5, sm.plane_y)
@@ -277,13 +281,30 @@ func _release_focus_after_frame() -> void:
 
 
 ## Drag spans src→dst. Framing only src at 48 mm left the other end off-screen
-## (walk 1 A9 trim 250→190).
+## (walk 1 A9 trim 250→190). Union the live sketch AABB so a throwaway
+## box-select (N24 circle at 40,40) does not hide the jaw for later wall hits.
 func _frame_drag(src: Dictionary, dst: Dictionary) -> void:
 	if src.has("sketch") and dst.has("sketch"):
 		var a := _vec2(src["sketch"])
 		var b := _vec2(dst["sketch"])
+		var sm = _main().get("sketch_mode") if _main() != null else null
+		if sm != null and sm.has_method("uv_near_geometry") \
+				and not bool(sm.uv_near_geometry(a, 20.0)) \
+				and not bool(sm.uv_near_geometry(b, 20.0)):
+			return
 		var span := maxf(a.distance_to(b), 24.0) * 1.5 + 16.0
 		var mid := (a + b) * 0.5
+		if sm != null and sm.has_method("sketch_extents"):
+			var ext: Dictionary = sm.sketch_extents(0.1)
+			if not ext.is_empty():
+				var cam = _main().get("camera")
+				var hx := maxf(float(ext.get("half_x", 24.0)), span * 0.5)
+				var hy := maxf(float(ext.get("half_y", 24.0)), span * 0.5)
+				if cam != null and cam.has_method("frame_sketch_rect"):
+					cam.frame_sketch_rect(
+							sm.plane_normal(), ext["center"], hx, hy, sm.plane_y)
+					_release_focus_after_frame()
+					return
 		_frame_geometry_pick({"sketch": [mid.x, mid.y], "span": span})
 		_release_focus_after_frame()
 		return

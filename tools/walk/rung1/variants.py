@@ -27,7 +27,7 @@ class WalkVariants:
             if "Selected 1 sketch entity" in got and "Constraint selected" not in got:
                 hit = True
                 break
-            self.click(sketch=[300, 80])
+            self.click(sketch=[300, 80], no_frame=True)
         self.clause("wall", hit, got)
         s1 = self.esc()
         s2 = self.esc()

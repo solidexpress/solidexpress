@@ -3121,6 +3121,21 @@ func _entity_distance(info: Dictionary, p: Vector2) -> float:
 	return INF
 
 
+## True when `uv` is on live geometry. Empty-canvas clicks (walk 1 N21
+## sketch=(300,80)) must not zoom-to-target — that parked the jaw under the
+## rail so glyph/wall screen hits missed.
+func uv_near_geometry(uv: Vector2, rad: float = 20.0) -> bool:
+	if sketch == null:
+		return false
+	for id in sketch.entity_ids():
+		var info: Dictionary = sketch.entity_info(id)
+		if info.is_empty():
+			continue
+		if _entity_distance(info, uv) <= rad:
+			return true
+	return false
+
+
 ## Closest sketch-plane point on `eid` to `pos2` (the measure ✕ sits here).
 func closest_on_entity(eid: String, pos2: Vector2) -> Vector2:
 	if sketch == null or eid == "":

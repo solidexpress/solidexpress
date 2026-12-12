@@ -47,7 +47,7 @@ only; later sections still run.
 | Section | Rows | Loads | Saves | Expect |
 |---|---|---|---|---|
 | hex | N1–A6 | (empty) | hex.sxp | dim 7.65; lines 6–8 |
-| path | A7–A14 | hex.sxp | path.sxp | dims 37 / 94 |
+| path | A7–A14 | hex.sxp | path.sxp | lengths 37 / 94; lines 2–8; arc 1–3 |
 | sweep | N4–A21 | path.sxp | final.sxp | 1 body; `check_rung04 final` |
 
 ## Walk 6 (candlestick)
@@ -96,7 +96,15 @@ failing section’s output as the next load.
 
 `BLOCKED-by-flag` rows (A37 without `--a15`) do not fail a section’s golden freeze.
 
-Checkpoint results (this rework, product `c9aa8837`): walk 6 profile/revolve/path **PASS**; sweep bbox 300.6 **FAIL** (logged); cut hung (logged). Walk 7 c_head/sketch/neck/dress **PASS**; typed R15 **15.0** in 3/3 c_head runs; `check_rung07` neck **5/5** final **8/8**. Full-chain confirm-r16 does **not** pass `--subsections` (pass gate stays chain-from-row-1).
+Checkpoint results (this rework):
+
+- Walk 1: blank expect **PASS** (A4/A5 PASS; L8/N17 logged). jaw **PASS**. cut expect PASS; N21/N26/N24b were empty-frame regressions (fix: do not zoom-to-target off geometry). slot/fillets/finish missing goldens until cut rows green.
+- Walk 4: hex **PASS** (golden frozen). path rows A7–A14 **PASS**; expect was dim labels 37/94 (typed lengths, not live labels) — now line lengths 37/94. sweep not yet frozen.
+- Walk 6: profile/revolve/path **PASS**; sweep bbox 300.6 **FAIL** (logged); cut hung (logged).
+- Walk 7: c_head/sketch/neck/dress **PASS**; typed R15 **15.0** in 3/3 c_head runs; `check_rung07` neck **5/5** final **8/8**.
+- Walk 8: goldens empty; not yet run this round.
+
+Full-chain confirm-r16 does **not** pass `--subsections` (pass gate stays chain-from-row-1). Product after confirm-r16: `1a2bcaea` plus empty-frame skip.
 
 A ground sketch whose first line starts on the origin is pinned there
 (`SketchOriginAnchor.pin_vertex_at_origin`) so Exit Sketch / regenerate

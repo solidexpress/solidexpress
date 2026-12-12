@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP empty-canvas zoom: N21/N26/N24b from framing sketch=(300,80) off the jaw. Skip zoom-to-target unless UV is on geometry; drag frames union of sketch AABB. Walk 4 hex **PASS**; path rows PASS, expect now lengths 37/94 not dim labels. Frozen hex.sxp. Next: re-run path/sweep + walks 6/7/8 checkpoints. No PR.
 - WIP walk 1 `--subsections`: blank expect **PASS** (A4/A5 PASS; L8/N17 logged). jaw **PASS**. cut expect PASS, N21/N26/N24b FAIL. slot/fillets/finish missing goldens. Frozen blank/jaw/cut.sxp. Next: walk 4/6/7/8 checkpoints. No PR.
 - WIP walk 1: A5 **PASS** (export status). L8 still `untitled.sxpblank.sxp` (3rd try: reselect after wait_idle). N17 Esc on Interaction but no Selection cleared (3-strike, log). Frozen blank.sxp from checker **5/5**. Re-run `--subsections`. No PR.
 - WIP walk 1 try 2: A5/L8/N17 still red (stale S(); untitled.sxpblank.sxp; Esc on ViewsDrop). Now: export refresh; dialog_dir waits then select_all; Esc returns keys when no popup; HUD hide returns keys. Re-running `--subsections`. No PR.

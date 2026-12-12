@@ -87,9 +87,10 @@ confirm-r16 walk 1 **76 FAIL 11** (A4/A5/L8/N17/N21/N26/N24 + A15 godot floor). 
 - **L8** (3 tries) — Save As types `untitled.sxpblank.sxp`. Name field is not selected when typing; Ctrl+A is not part of the row. Logged.
 - **N17** (3 tries) — third Esc after HudView hide does not emit `Selection cleared` (`cancel_stack` same-frame menu skip / ViewsDrop). Logged.
 - **jaw PASS** independent (dims 20 / 45°). Golden frozen.
-- **cut** expect bodies=1 PASS; N21 glyph Del wipes sketch, N26 badges under rail, N24b wall. Golden `cut.sxp` frozen from A9b save. slot/fillets/finish missing goldens until cut rows green.
+- **cut** expect bodies=1 PASS; N21/N26/N24b were empty-frame (zoom to 300,80 parked the jaw under the rail). Product now skips zoom-to-target unless the UV is on geometry. Re-run cut before carrying.
+- slot/fillets/finish missing goldens until cut rows green.
 
-Do not loosen. Carry L8/N17/N21/N26/N24b.
+Do not loosen. Carry L8/N17. N21/N26/N24b retry once after empty-frame skip.
 
 ### Walk 8 final 6/10 vs confirm-r15 48/48 10/10
 

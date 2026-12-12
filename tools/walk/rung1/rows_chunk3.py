@@ -155,7 +155,7 @@ class RowsChunk3:
             self.refresh("status")
             self.clause("glyph click", "Constraint selected" in self.S(), self.S())
             clicked += 1
-            self.click(sketch=[300, 80])
+            self.click(sketch=[300, 80], no_frame=True)
         if clicked == 0:
             self.clause("glyph hit", False, str(glyphs)[:300])
 
@@ -168,7 +168,7 @@ class RowsChunk3:
         if len(samples) < 9:
             notes.append(f"only {len(samples)} wall samples clear of badges")
         for i, pt in enumerate(samples[:9]):
-            self.click(sketch=[300, 80])
+            self.click(sketch=[300, 80], no_frame=True)
             self.click(screen=pt)
             self.refresh("status")
             ok = "Selected 1 sketch entity" in self.S() and "Constraint selected" not in self.S()
@@ -347,7 +347,7 @@ class RowsChunk3:
         # The mid-stroke point only arms the hover label.
         click_pt = self.ctx.get("wall_click") or (samples[0] if samples else pt)
         if click_pt is not None:
-            self.click(sketch=[300, 80])
+            self.click(sketch=[300, 80], no_frame=True)
             self.click(screen=click_pt)
         self.refresh("status", "measure")
         texts = " ".join(str(m.get("text", "")) for m in (self.st.get("measure") or []))

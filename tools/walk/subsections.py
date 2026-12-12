@@ -27,6 +27,7 @@ class Subsection:
     load: str | None = None
     reenter: bool = False
     dims: tuple[str, ...] = ()
+    lengths: tuple[tuple[float, float], ...] = ()  # (want_mm, tol)
     entities: tuple[tuple[str, int, int], ...] = ()  # kind, min, max
     bodies: int | None = None
     checker: tuple[str, str] | None = None  # (stage, 3mf name)
@@ -106,7 +107,10 @@ SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
             _slice(_R4, "A7", "A14"),
             "path.sxp",
             load="hex.sxp",
-            dims=("37", "94"),
+            # 37/94 are typed line lengths (A9), not live dim labels after
+            # Exit Sketch. Surviving labels are Ø30 → r=15.
+            lengths=((37.0, 0.5), (94.0, 0.5)),
+            entities=(("line", 2, 8), ("arc", 1, 3)),
         ),
         Subsection(
             "sweep",
@@ -311,7 +315,7 @@ def run_expect(walk, spec: Subsection) -> str:
     walk.clauses = []
     started = time.monotonic()
     try:
-        if spec.reenter or spec.entities or spec.dims:
+        if spec.reenter or spec.entities or spec.dims or spec.lengths:
             try:
                 n = len(walk._entities() if hasattr(walk, "_entities") else [])
                 if n == 0:
@@ -327,6 +331,24 @@ def run_expect(walk, spec: Subsection) -> str:
                     else tok in texts
                 )
                 walk.clause(f"dim {tok}", ok, texts)
+        if spec.lengths:
+            if hasattr(walk, "ents"):
+                lines = walk.ents("line")
+            elif hasattr(walk, "_entities"):
+                lines = [
+                    e for e in walk._entities()
+                    if str(e.get("type", "")) == "line"
+                ]
+            else:
+                lines = []
+            lens: list[float] = []
+            for ln in lines:
+                L = walk.line_length(ln) if hasattr(walk, "line_length") else None
+                if L is not None:
+                    lens.append(float(L))
+            for want, tol in spec.lengths:
+                ok = any(abs(L - want) <= tol for L in lens)
+                walk.clause(f"len {want:g}", ok, str([round(L, 2) for L in lens]))
         if spec.entities:
             for kind, lo, hi in spec.entities:
                 n = _count_kind(walk, kind)
