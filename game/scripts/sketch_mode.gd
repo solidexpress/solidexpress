@@ -12057,6 +12057,10 @@ func delete_selected_constraint() -> bool:
 func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
 	if hit < 0:
 		return false
+	# A radius callout parked on an arc centre must not steal the Smart Dim
+	# first pick (walk 6 A12: 80 never minted, extra 90 mm lengths instead).
+	if tool == Tool.SMART_DIM and not _center_ref_near(pos2).is_empty():
+		return false
 	if _radius_label_on_own_rim(hit, pos2):
 		return false
 	# The letters, and the label anchor itself, open the editor. A headless
@@ -12068,10 +12072,6 @@ func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
 	# that halo covers the upper shaft line, and on a 7.65 mm hex it covers
 	# the opposite flat. Select and Smart Dim keep the entity under the pointer.
 	if (tool == Tool.SELECT or tool == Tool.SMART_DIM) and entity_at(pos2) != "":
-		return false
-	# A radius callout parked near an arc centre used to steal the Smart Dim
-	# first pick (walk 6 A12: 80 never minted, extra 90 mm lengths instead).
-	if tool == Tool.SMART_DIM and not _center_ref_near(pos2).is_empty():
 		return false
 	return true
 
