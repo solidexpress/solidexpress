@@ -2538,9 +2538,16 @@ func _set_selected(ids: Array[String]) -> void:
 func _set_picks(picks: Array) -> void:
 	var ids: Array[String] = []
 	selected_roles.clear()
+	var seen: Dictionary = {}
 	for pick in picks:
-		ids.append(str(pick.get("id", "")))
-		selected_roles.append(str(pick.get("role", "self")))
+		var sid := str(pick.get("id", ""))
+		var role := str(pick.get("role", "self"))
+		var key := "%s:%s" % [sid, role]
+		if sid == "" or seen.has(key):
+			continue
+		seen[key] = true
+		ids.append(sid)
+		selected_roles.append(role)
 	selected = ids
 	_redraw_selected()
 	_rebuild_constraint_glyphs()
@@ -6763,6 +6770,32 @@ func has_pending_dim_pick() -> bool:
 	return tool == Tool.SMART_DIM and not _smart_dim_pending.is_empty()
 
 
+## Sketch UV of the pending Smart Dim first pick, or INF when none.
+## Automation frames this with the second click so zoom-to-target on pick 1
+## does not hide pick 2 (walk 6 A12 centre → baseline).
+func smart_dim_pending_uv() -> Vector2:
+	if _smart_dim_pending.is_empty() or sketch == null:
+		return Vector2.INF
+	var id := str(_smart_dim_pending.get("entity", ""))
+	if id == "":
+		return Vector2.INF
+	var info: Dictionary = sketch.entity_info(id)
+	if info.is_empty():
+		return Vector2.INF
+	var role := str(_smart_dim_pending.get("role", "self"))
+	if role == "center" and info.has("center"):
+		return info["center"]
+	if role == "start" and info.has("start"):
+		return info["start"]
+	if role == "end" and info.has("end"):
+		return info["end"]
+	if info.has("center"):
+		return info["center"]
+	if info.has("start") and info.has("end"):
+		return ((info["start"] as Vector2) + (info["end"] as Vector2)) * 0.5
+	return Vector2.INF
+
+
 ## The status line just told the user the next Esc leaves the sketch.
 func promise_next_esc_exits() -> void:
 	_esc_exit_promised = true
@@ -7033,18 +7066,23 @@ func _click_smart_dim(pos2: Vector2) -> void:
 
 
 ## Click nearer a circle/arc centre than its curve → that centre, else {}.
+## Cap is the looser of snap_radius and 0.55 r so a millimetre of
+## sketch-to-screen drift after fit_sketch still hits the centre (walk 6
+## A12). A rim click stays a rim click: there d > curve.
 func _center_ref_near(pos2: Vector2) -> Dictionary:
 	var best: Dictionary = {}
-	var best_d := _snap_radius()
+	var best_d := 1.0e9
 	for id in sketch.entity_ids():
 		var info: Dictionary = sketch.entity_info(id)
 		var kind := str(info.get("type", ""))
 		if kind != "circle" and kind != "arc":
 			continue
 		var c: Vector2 = info["center"]
+		var r := float(info.get("radius", 0.0))
 		var d := pos2.distance_to(c)
 		var curve := _entity_distance(info, pos2)
-		if d < curve and d <= best_d:
+		var cap := maxf(_snap_radius(), r * 0.55)
+		if d < curve and d <= cap and d < best_d:
 			best_d = d
 			best = {"entity": id, "role": "center"}
 	return best
@@ -12030,6 +12068,10 @@ func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
 	# that halo covers the upper shaft line, and on a 7.65 mm hex it covers
 	# the opposite flat. Select and Smart Dim keep the entity under the pointer.
 	if (tool == Tool.SELECT or tool == Tool.SMART_DIM) and entity_at(pos2) != "":
+		return false
+	# A radius callout parked near an arc centre used to steal the Smart Dim
+	# first pick (walk 6 A12: 80 never minted, extra 90 mm lengths instead).
+	if tool == Tool.SMART_DIM and not _center_ref_near(pos2).is_empty():
 		return false
 	return true
 

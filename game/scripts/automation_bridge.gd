@@ -243,10 +243,20 @@ func _frame_geometry_pick(req: Dictionary, skip_empty: bool = false) -> bool:
 		var uv := _vec2(req["sketch"])
 		# Geometry picks only. Framing empty space (300,80) zoomed the
 		# camera off the part so later screen-coord glyph/wall clicks missed.
+		var pending := Vector2.INF
+		if sm.has_method("smart_dim_pending_uv"):
+			pending = sm.smart_dim_pending_uv()
 		if skip_empty and sm.has_method("uv_near_geometry") \
-				and not bool(sm.uv_near_geometry(uv, 20.0)):
+				and not bool(sm.uv_near_geometry(uv, 20.0)) \
+				and not pending.is_finite():
 			return false
 		var world: Vector3 = sm.to_model(uv)
+		# Leftover zoom-to-target on Smart Dim pick 1 hid pick 2 (walk 6 A12
+		# R60 centre then baseline 65,0). Frame the union of both.
+		if pending.is_finite() and pending.distance_to(uv) > 1.0:
+			var mid := (pending + uv) * 0.5
+			span = maxf(span, pending.distance_to(uv) * 2.2 + 24.0)
+			world = sm.to_model(mid)
 		if cam.has_method("frame_sketch_rect"):
 			cam.frame_sketch_rect(sm.plane_normal(), world, span * 0.5, span * 0.5, sm.plane_y)
 			return true

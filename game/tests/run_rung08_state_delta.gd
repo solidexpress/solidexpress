@@ -26,6 +26,8 @@ func _run() -> void:
 	_leftover_pair_empty_click_no_angle(ctx)
 	_vertical_smartdim_no_90(ctx)
 	_tangent_clears_selection(ctx)
+	_center_to_baseline_height_dim(ctx)
+	_center_pick_inside_disk(ctx)
 	ctx.main.queue_free()
 	await process_frame
 
@@ -177,6 +179,71 @@ func _vertical_smartdim_no_90(ctx: FilmContext) -> void:
 	var snap: Dictionary = ctx.main.state_snapshot()
 	check(_has_distance(snap, 80.0), "length 80")
 	check(not _has_angle(snap, 90.0), "no 90° on axis-aligned length")
+	sm.cancel()
+
+
+func _center_to_baseline_height_dim(ctx: FilmContext) -> void:
+	print("- Smart Dim R60 centre then baseline is height, not extra 90 mm")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0, 0))
+	sm.click(Vector2(90, 0))
+	sm.end_chain()
+	sm.set_tool(SketchMode.Tool.CIRCLE)
+	sm.click(Vector2(90, 60))
+	sm.click(Vector2(90, 0))
+	var circ := ""
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "circle":
+			circ = str(id)
+	check(circ != "", "R60 circle")
+	var rid: String = sm.sketch.add_constraint("radius", [
+		{"entity": circ, "role": "self"}], 60.0)
+	sm.dimensions.append({
+		"type": "radius", "ids": [circ], "value": 60.0, "cid": rid,
+		"label_pos": Vector2(90, 60),
+	})
+	var none: Array[String] = []
+	sm._set_selected(none)
+	sm.set_tool(SketchMode.Tool.SMART_DIM)
+	var before: Dictionary = ctx.main.state_snapshot()
+	sm.click(Vector2(90, 60))
+	check(sm.has_pending_dim_pick(), "centre pending (label must not steal)")
+	sm.click(Vector2(65, 0))
+	var after: Dictionary = ctx.main.state_snapshot()
+	check(_has_distance(after, 60.0), "point-line height 60")
+	var added := _added_constraint_types(before, after)
+	var extra_90 := 0
+	for c in _cons(after):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		if str(c.get("type", "")) != "distance":
+			continue
+		if absf(float(c.get("value", 0.0)) - 90.0) > 0.05:
+			continue
+		extra_90 += 1
+	check(extra_90 == 0, "no leftover 90 mm length (n=%d added=%s)" % [extra_90, str(added)])
+	check(not _has_angle(after, 90.0), "no stray 90°")
+	sm.cancel()
+
+
+func _center_pick_inside_disk(ctx: FilmContext) -> void:
+	print("- Smart Dim click 8 mm off an R60 centre is still a centre pick")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	sm.set_tool(SketchMode.Tool.CIRCLE)
+	sm.click(Vector2(90, 60))
+	sm.click(Vector2(90, 0))
+	sm.set_tool(SketchMode.Tool.SMART_DIM)
+	sm.click(Vector2(98, 60))
+	check(sm.has_pending_dim_pick(), "inside-disk centre pending")
+	var uv: Vector2 = sm.smart_dim_pending_uv()
+	check(uv.distance_to(Vector2(90, 60)) <= 0.5, "pending UV is the centre")
 	sm.cancel()
 
 

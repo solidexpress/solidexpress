@@ -166,6 +166,7 @@ class ProfileGestures:
         Smart Dim BETWEEN an arc centre and a line is point-line distance, not
         the 90° angle you get from two line picks.
         """
+        self.refresh("sketch", "dims")
         arc = self.nearest_arc(None, 60)
         if arc:
             uv = self._pt(arc.get("center") or uv)
@@ -174,16 +175,28 @@ class ProfileGestures:
         self.fit_sketch()
         self.click("rail:SmartDim")
         was = self._set_snap(False)
-        self.click(sketch=list(uv))
+        self.show_sketch_point(uv)
+        self._click_sketch_geom(uv)
         self.d.wait_idle(frames=2)
-        self.click(sketch=[65.0, 0.0])
+        base = [65.0, 0.0]
+        self.show_sketch_point(base)
+        self._click_sketch_geom(base)
         self._set_snap(was)
         self.d.wait_idle(frames=3)
         fresh = [
             d for d in self.dims()
             if str(d.get("text", "")) not in before and "°" not in str(d.get("text", ""))
         ]
-        dim = fresh[-1] if fresh else None
+        # Prefer a new height (not a duplicate 90 mm baseline length).
+        dim = None
+        for d in reversed(fresh):
+            txt = str(d.get("text", "")).replace(" ", "")
+            if txt in ("90", "90.0", "90.00"):
+                continue
+            dim = d
+            break
+        if dim is None and fresh:
+            dim = fresh[-1]
         if dim is not None:
             self.open_label(dim)
             self._type_dim_editor(value)

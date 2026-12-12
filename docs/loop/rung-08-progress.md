@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP A12 leak: `_center_ref_near` now ≤0.55 r (not 4 mm snap); Smart Dim union-frame pending+pick2; radius label does not steal centre; unique (id,role) selection. Next: state_delta + walk 6 through A12. No PR.
 - WIP export bbox **322.5×229×1040** (pipe mesh via body_ids[0]); inside nut-metal still 9/10. state_delta **23/0**. Kernel **499/0**. Walk 6 next. No PR.
 - WIP `rung08_state_delta` **23/0**: leftover 2-line empty Smart Dim no 90°; Tangent clears selection; vertical length not 90°; 17° holds; R15 keeps 80. Kernel **499/0**. Next: export, walk 6/7 full-chain, confirm. No PR.
 - WIP source leaks: leftover 2-line Smart Dim empty-click no longer mints 90°; Tangent/Parallel clear selection; axis-aligned Smart Dim is length only. Env: OCCT+Godot install in flight. No PR.
