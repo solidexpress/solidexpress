@@ -1,3 +1,4 @@
+- WIP walk 8 bolted **PASS** JSON 13s (no print tessellate hang) 7/7. Frozen bolted.sxp. Kernel **499/0**. Next: wrench subsection then confirm_all. No PR.
 - WIP walk 1 cut: N21/N26/N24b **PASS** (empty-frame). N21b 1/9 badge samples; L12 ctx H missing in checkpoint (jaw_basis now). Frozen cut.sxp. Walk 8 bolted JSON in flight. No PR.
 - WIP walk 6 cut **PASS** (A31 22.7s, no hang) final checker bbox 304.1. Frozen final.sxp. Walk 1 cut in flight. No PR.
 - WIP walk 6 sweep **PASS 4/4** bbox **304.109** (was 300.6). Frozen sweep.sxp. Next: kernel rebuild section_cap 0.2 then cut. No PR.
