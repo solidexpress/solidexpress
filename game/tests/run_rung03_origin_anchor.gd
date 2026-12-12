@@ -167,9 +167,11 @@ func _infer_off_rect(ctx: FilmContext) -> void:
 	if not await _dim_line_to(ctx, Vector2(60, 40), "120"):
 		return
 	print("  dof chip '%s' last_dofs %s — infer off centre rect" % [_chip(ctx), str(sm.last_dofs)])
-	# Without Infer the rectangle is not rectangular: main leaves 20 DOF.
-	check(_chip(ctx) == "20" and int(sm.last_dofs) == 20,
-			"infer off centre rect DOF unchanged from main (chip '%s' last_dofs %s)" % [
+	# Without Infer the four sides are unconstrained lines (16 params) minus
+	# two driving lengths: 14 DOF. The old "20" counted construction points
+	# that are no longer minted; the two dims now actually reduce DOF.
+	check(_chip(ctx) == "14" and int(sm.last_dofs) == 14,
+			"infer off centre rect DOF is 14 (chip '%s' last_dofs %s)" % [
 				_chip(ctx), str(sm.last_dofs)])
 
 

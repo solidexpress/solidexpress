@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP origin_anchor infer-off rect DOF **14** (4 lines − 2 lengths); replan5 Ø10 **66/0**; replan16 C2 **93/0**; state_delta **52/0**. Walk 6 A13 next. No PR.
 - WIP 3-point vertex coincident is arc-only (not line ends) so walk 7 / film R15 still slides. OCCT resume after fontconfig. No PR.
 - WIP Ø10 rim / L8 / N17: `_center_ref_near` cap is 0.35 r (max 12 mm), not snap; Save As `dialog_dir` keeps the filename selected; HUD ▼ FOCUS_NONE + leftover popup hide so third Esc clears selection. state_delta rim+dialog tests. OCCT still installing. No PR.
 - WIP walk 6 A13: 3-point R12.5 now coincidents to the R60 vertex (0.5 mm), so typing 80 cannot open the rim. Kernel + state_delta tests added. OCCT install in flight. No PR.
