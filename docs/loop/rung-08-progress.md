@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP walk 6 A12 **PASS** full-chain labels include **80**. state_delta **30/0**. Next: walk 7 L2 90° / A22 bodies. No PR.
 - WIP A12: radius callout no longer steals Smart Dim centre (`_dimension_claims_click` centre-first). state_delta **30/0**. Next: walk 6 through A12 full-chain. No PR.
 - WIP A12 leak: `_center_ref_near` now ≤0.55 r (not 4 mm snap); Smart Dim union-frame pending+pick2; radius label does not steal centre; unique (id,role) selection. Next: state_delta + walk 6 through A12. No PR.
 - WIP export bbox **322.5×229×1040** (pipe mesh via body_ids[0]); inside nut-metal still 9/10. state_delta **23/0**. Kernel **499/0**. Walk 6 next. No PR.
