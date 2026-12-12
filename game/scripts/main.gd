@@ -1350,6 +1350,10 @@ func _watch_esc_popup(win: Window) -> void:
 
 func _on_esc_menu_hide() -> void:
 	_esc_menu_frame = Engine.get_process_frames()
+	# View ▸ HUD / File menus leave focus on the chip that opened them.
+	# The next Esc must reach cancel_stack (walk 1 N17), not stay on ▼.
+	if interaction != null and interaction.has_method("return_viewport_keys"):
+		interaction.return_viewport_keys()
 
 
 ## True when this Esc closed a menu, or a watched menu is still up.
@@ -4359,6 +4363,7 @@ func _focus_file_name_field(select_all := true) -> void:
 	var edit := _file_dialog_name_edit()
 	if edit == null or not is_instance_valid(edit) or not edit.is_inside_tree():
 		return
+	edit.select_all_on_focus = true
 	edit.grab_focus()
 	if select_all:
 		edit.select_all()

@@ -141,7 +141,7 @@ func _commands() -> Dictionary:
 		"screenshot": {call=_cmd_screenshot, frames=1, reports=false},
 		"pixels": {call=_cmd_pixels, frames=1, reports=false},
 		"project": {call=_cmd_project, frames=1, reports=false},
-		"dialog_dir": {call=_cmd_dialog_dir, frames=1, reports=false},
+		"dialog_dir": {call=_cmd_dialog_dir, frames=3, reports=false},
 		"dialog_commit": {call=_cmd_dialog_commit, frames=2, reports=true},
 		"dialog_dismiss": {call=_cmd_dialog_dismiss, frames=2, reports=true},
 		"finish_extrude": {call=_cmd_finish_extrude, frames=8, reports=true},
@@ -1032,6 +1032,38 @@ func _camera_nav_key(key: Key) -> bool:
 			return false
 
 
+func _popup_owns_esc() -> bool:
+	var main := _main()
+	if main == null:
+		return false
+	var dlg = main.get("file_dialog")
+	if dlg is FileDialog and (dlg as FileDialog).visible:
+		return true
+	for n in main.find_children("*", "PopupMenu", true, false):
+		if n is PopupMenu and (n as PopupMenu).visible:
+			return true
+	for n in main.find_children("*", "PopupPanel", true, false):
+		if n is PopupPanel and (n as PopupPanel).visible:
+			return true
+	return false
+
+
+func _maybe_return_viewport_for_esc() -> void:
+	# After HudView ▼ closes, focus stays on ViewsDrop so the next Esc never
+	# reaches cancel_stack (walk 1 N17). Steal keys only when no popup is up.
+	if _popup_owns_esc():
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var owner := vp.gui_get_focus_owner()
+	if owner is LineEdit or owner is TextEdit:
+		return
+	var ix = _main().get("interaction")
+	if ix != null and ix.has_method("return_viewport_keys"):
+		ix.return_viewport_keys()
+
+
 func _maybe_return_viewport_for_nav(key: Key) -> void:
 	# Rail/Snap/Select keep FOCUS_CLICK; camera arrows then walk the rail
 	# instead of panning (walk 7 A18 hung sending Right into SnapToggle).
@@ -1057,6 +1089,8 @@ func _cmd_key(req: Dictionary) -> Dictionary:
 	var key: Key = parsed["key"]
 	if action != "down" and action != "up":
 		_maybe_return_viewport_for_nav(key)
+		if key == KEY_ESCAPE:
+			_maybe_return_viewport_for_esc()
 	var key_is_mod := _is_pure_mod(key)
 	if action == "down":
 		if key_is_mod:
@@ -1754,10 +1788,18 @@ func _cmd_dialog_dir(req: Dictionary) -> Dictionary:
 	var path := str(req.get("path", ""))
 	if path != "":
 		dlg.current_dir = path
-	# Godot FileDialog clears the name selection when current_dir changes.
-	# Walk 1 L8 types blank.sxp as a replacement, not an append.
-	if dlg.visible and main.has_method("_focus_file_name_field"):
-		main.call("_focus_file_name_field")
+	# Godot FileDialog clears the name selection after current_dir settles.
+	# Wait a frame, then re-select so L8 typing replaces untitled.sxp.
+	if dlg.visible and is_inside_tree():
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if main.has_method("_focus_file_name_field"):
+			main.call("_focus_file_name_field")
+		if main.has_method("_file_dialog_name_edit"):
+			var edit: Variant = main.call("_file_dialog_name_edit")
+			if edit is LineEdit:
+				(edit as LineEdit).grab_focus()
+				(edit as LineEdit).select_all()
 	return {"dir": dlg.current_dir, "file": dlg.current_file}
 
 
