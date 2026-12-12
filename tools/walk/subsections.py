@@ -451,6 +451,8 @@ def run_subsections(walk) -> None:
                 walk.d.wait_idle(frames=4)
                 walk.refresh("status", "sketch", "bodies")
                 print(f"subsection-load {load}", flush=True)
+                if hasattr(walk, "_dump_state_snapshot"):
+                    walk._dump_state_snapshot(f"LOAD-{spec.name}")
             except SxError as exc:
                 print(f"subsection {spec.name}: open {load} failed: {exc}", flush=True)
             if spec.reenter:

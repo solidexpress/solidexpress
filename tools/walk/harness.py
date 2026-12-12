@@ -269,9 +269,19 @@ class Walk:
             self.rows.append(rec)
         prefix = "resume-replay " if not record else ""
         print(f"{prefix}{rid:5} {verdict:8} {rec['seconds']:6.1f}s  {evidence[:220]}", flush=True)
+        self._dump_state_snapshot(rid)
         if str(verdict).startswith("PASS") and not os.environ.get("SX_CONFIRM_DIR", "").strip():
             self._snapshot_row(rid)
         return verdict
+
+    def _dump_state_snapshot(self, rid: str) -> None:
+        dest = self.out / "state" / f"{rid}.json"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            snap = self.d.state_snapshot()
+            dest.write_text(json.dumps(snap, indent=2, sort_keys=True) + "\n")
+        except SxError as exc:
+            print(f"state-snapshot: {rid} {exc}", flush=True)
 
     # --- bridge sugar -----------------------------------------------------
 

@@ -137,6 +137,7 @@ func _commands() -> Dictionary:
 		"wheel": {call=_cmd_wheel, frames=2, reports=true},
 		"wait_idle": {call=_exec_empty, frames=2, reports=true},
 		"state": {call=_exec_state, frames=1, reports=false},
+		"state_snapshot": {call=_exec_state_snapshot, frames=1, reports=false},
 		"trace": {call=_exec_trace, frames=1, reports=false},
 		"screenshot": {call=_cmd_screenshot, frames=1, reports=false},
 		"pixels": {call=_cmd_pixels, frames=1, reports=false},
@@ -173,6 +174,10 @@ func _exec_empty(_req: Dictionary) -> Dictionary:
 
 func _exec_state(req: Dictionary) -> Dictionary:
 	return {"state": _state(_as_filter(req.get("filter", [])))}
+
+
+func _exec_state_snapshot(_req: Dictionary) -> Dictionary:
+	return {"state": SxStateSnapshot.capture(_main())}
 
 
 func _exec_trace(req: Dictionary) -> Dictionary:
@@ -2454,12 +2459,21 @@ func _sketch_state(sm) -> Dictionary:
 		if sm.sketch.has_method("constraint_ids"):
 			for cid in sm.sketch.constraint_ids():
 				var cinfo: Dictionary = sm.sketch.constraint_info(str(cid))
+				var refs: Array = []
+				for r in cinfo.get("refs", []):
+					if r is Dictionary:
+						refs.append({
+							"entity": str(r.get("entity", "")),
+							"role": str(r.get("role", "")),
+						})
 				constraints.append({
 					"id": str(cid),
 					"type": str(cinfo.get("type", "")),
+					"value": float(cinfo.get("value", 0.0)),
+					"driving": bool(cinfo.get("driving", true)),
+					"weak": bool(cinfo.get("weak", false)),
+					"refs": refs,
 				})
-				if constraints.size() >= 80:
-					break
 	var plane := {}
 	if bool(sm.active):
 		plane = {

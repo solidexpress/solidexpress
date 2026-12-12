@@ -136,6 +136,17 @@ class MutationTests(unittest.TestCase):
             "final", ImplicitPipeline.for_stage("final", stacked=True), "bbox")
 
 
+class SidecarTests(unittest.TestCase):
+    def test_json_without_meshes_bbox_is_origin(self):
+        dump = c.AssemblyDump(
+            {"instances": [{"source": "nut", "translation": [0, 0, 0]}]},
+            Path("."),
+        )
+        mn, mx = dump.bbox()
+        self.assertTrue((mn == 0).all() and (mx == 0).all())
+        self.assertFalse(dump._meshes)
+
+
 class VolumeToleranceTests(unittest.TestCase):
     def test_pin_half_percent_band(self):
         want = c.VOLUMES["pin"]

@@ -27,6 +27,14 @@ static func reset_input_state() -> void:
 	key_trace_log.clear()
 
 
+## Process-wide leftover input (echo-burst memo). Snapshot/diff only.
+static func input_scratch() -> Dictionary:
+	return {
+		"last_accepted_code": _last_accepted_code,
+		"memo_n": _accept_memo.size(),
+	}
+
+
 static func _now_msec() -> int:
 	if _now_msec_override.is_valid():
 		return int(_now_msec_override.call())

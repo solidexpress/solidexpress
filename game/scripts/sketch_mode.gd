@@ -2023,13 +2023,21 @@ func session_scratch() -> Dictionary:
 		"c_pad": _c_pad_golden.size(),
 		"c_pad_fid": _c_pad_fid,
 		"selected": selected.size(),
+		"selected_constraint": selected_constraint,
 		"tool_points": _tool_points.size(),
 		"trim_dragging": _trim_dragging,
+		"trim_hover": _trim_hover_id,
+		"smart_dim_pending": _smart_dim_pending.size(),
 		"has_sketch": sketch != null,
 		"editing_fid": editing_fid,
 		"jaw_armed": _jaw_armed,
+		"angle_datum_n": _angle_datum_lines.size(),
 		"tool": int(tool),
 		"last_dofs": last_dofs,
+		"last_solve_status": last_solve_status,
+		"intersection_n": intersection_points.size(),
+		"undo_n": _undo_stack.size(),
+		"redo_n": _redo_stack.size(),
 	}
 
 

@@ -41,6 +41,7 @@ func _write_fixtures(ctx: FilmContext) -> Dictionary:
 	var nut_mf := OUT.path_join("nut.3mf")
 	check(ctx.view.save(nut_sxp) and ctx.view.doc.export_3mf_for_body(nut, nut_mf), "save nut")
 	out["nut"] = nut_sxp
+	out["nut_mf"] = nut_mf
 
 	ctx.view.new_document()
 	var pipe := PipeFixture.build_final(ctx.view.doc)
@@ -49,8 +50,10 @@ func _write_fixtures(ctx: FilmContext) -> Dictionary:
 	for _i in 12:
 		await process_frame
 	var pipe_sxp := OUT.path_join("pipe.sxp")
-	check(ctx.view.save(pipe_sxp), "save pipe")
+	var pipe_mf := OUT.path_join("pipe.3mf")
+	check(ctx.view.save(pipe_sxp) and ctx.view.doc.export_3mf_for_body(pipe, pipe_mf), "save pipe")
 	out["pipe"] = pipe_sxp
+	out["pipe_mf"] = pipe_mf
 
 	ctx.view.new_document()
 	var wrench := WrenchFix.build(ctx.view.doc)
@@ -60,8 +63,9 @@ func _write_fixtures(ctx: FilmContext) -> Dictionary:
 		await process_frame
 	var wrench_sxp := OUT.path_join("wrench.sxp")
 	var wrench_mf := OUT.path_join("wrench.3mf")
-	check(ctx.view.save(wrench_sxp) and ctx.view.doc.export_3mf(wrench_mf), "save wrench")
+	check(ctx.view.save(wrench_sxp) and ctx.view.doc.export_3mf_for_body(wrench, wrench_mf), "save wrench")
 	out["wrench"] = wrench_sxp
+	out["wrench_mf"] = wrench_mf
 	var wrench_chk := SxChecker.run("rung01", ["wrench", wrench_mf])
 	check(int(wrench_chk["code"]) == 0, "part wrench 3MF unchanged")
 	return out
@@ -114,8 +118,8 @@ func _assemble_place_and_export(ctx: FilmContext, files: Dictionary) -> void:
 	await process_frame
 	var sxp := OUT.path_join("assembly.sxp")
 	check(view.save(sxp), "save assembly.sxp")
-	await _export_and_check(doc, kinds, "assembly.3mf")
-	await _reopen_and_reexport(ctx, sxp)
+	await _export_and_check(doc, kinds, "assembly.3mf", files)
+	await _reopen_and_reexport(ctx, sxp, files)
 
 
 func _place_pass_bar(doc: SxDocument, kinds: Dictionary) -> void:
@@ -142,17 +146,17 @@ func _place_pass_bar(doc: SxDocument, kinds: Dictionary) -> void:
 			"wrench 180 Y at (200,94,250)")
 
 
-func _export_and_check(doc: SxDocument, kinds: Dictionary, name: String) -> void:
+func _export_and_check(doc: SxDocument, kinds: Dictionary, name: String, files: Dictionary) -> void:
 	print("- export %s" % name)
 	var mf := OUT.path_join(name)
 	check(doc.export_3mf(mf), "export_3mf instances")
-	_write_sidecar(kinds, mf.get_basename() + ".json")
-	var result := SxChecker.run("rung08", ["final", mf])
+	var json_path := _write_sidecar(doc, kinds, files, mf.get_basename() + ".json")
+	var result := SxChecker.run("rung08", ["final", json_path])
 	check(int(result["code"]) == 0,
 			"check_rung08.py final (got %d)\n%s" % [int(result["code"]), str(result["text"])])
 
 
-func _reopen_and_reexport(ctx: FilmContext, sxp: String) -> void:
+func _reopen_and_reexport(ctx: FilmContext, sxp: String, files: Dictionary) -> void:
 	print("- File → New Assembly, Open")
 	ctx.main._do_new_assembly()
 	await process_frame
@@ -168,21 +172,35 @@ func _reopen_and_reexport(ctx: FilmContext, sxp: String) -> void:
 				kinds["pipe"].size(), kinds["nut"].size(), kinds["pin"].size(),
 				kinds["wrench"].size()])
 	check(doc.instance_list().size() == 27, "27 instances (got %d)" % doc.instance_list().size())
-	await _export_and_check(doc, kinds, "assembly-reopen.3mf")
+	await _export_and_check(doc, kinds, "assembly-reopen.3mf", files)
 
 
-func _write_sidecar(kinds: Dictionary, path: String) -> void:
+func _write_sidecar(doc: SxDocument, kinds: Dictionary, files: Dictionary, path: String) -> String:
+	var pin_src := _source(doc, str(kinds["pin"][0])) if kinds["pin"].size() > 0 else ""
+	var pin_mf := OUT.path_join("pin.3mf")
+	if pin_src != "":
+		check(doc.export_3mf_for_body(pin_src, pin_mf), "export pin mesh")
 	var hole_axes: Array = []
 	var nut_zs: Array = []
-	for i in 8:
-		var xy := Vector2(94.0 * cos(deg_to_rad(90.0 + i * 45.0)),
-				94.0 * sin(deg_to_rad(90.0 + i * 45.0)))
-		hole_axes.append([xy.x, xy.y])
-		nut_zs.append(250.0)
-	for _i in 8:
-		nut_zs.append(270.0)
+	for iid in kinds["pin"]:
+		var t: Vector3 = _inst(doc, str(iid)).get("translation", Vector3.ZERO)
+		hole_axes.append([t.x, t.y])
+	if hole_axes.size() < 8:
+		for i in 8:
+			var xy := Vector2(94.0 * cos(deg_to_rad(90.0 + i * 45.0)),
+					94.0 * sin(deg_to_rad(90.0 + i * 45.0)))
+			hole_axes.append([xy.x, xy.y])
+	for iid in kinds["nut"]:
+		var t: Vector3 = _inst(doc, str(iid)).get("translation", Vector3.ZERO)
+		nut_zs.append(t.z)
 	var data := {
 		"instances": [],
+		"meshes": {
+			"pipe": str(files.get("pipe_mf", "")),
+			"nut": str(files.get("nut_mf", "")),
+			"pin": pin_mf,
+			"wrench": str(files.get("wrench_mf", "")),
+		},
 		"coaxial": true,
 		"joint_z": 260.0,
 		"hole_axes": hole_axes,
@@ -197,12 +215,45 @@ func _write_sidecar(kinds: Dictionary, path: String) -> void:
 	}
 	for key in ["pipe", "nut", "pin", "wrench"]:
 		for iid in kinds[key]:
-			data["instances"].append({"source": key, "name": key, "id": str(iid)})
+			var inst := _inst(doc, str(iid))
+			data["instances"].append({
+				"source": key,
+				"name": str(inst.get("name", key)),
+				"translation": _v3(inst.get("translation", Vector3.ZERO)),
+				"rotation": _quat(inst),
+			})
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	check(f != null, "write sidecar %s" % path)
 	if f != null:
 		f.store_string(JSON.stringify(data))
 		f.close()
+	return path
+
+
+func _source(doc: SxDocument, iid: String) -> String:
+	return str(_inst(doc, iid).get("source_body", ""))
+
+
+func _inst(doc: SxDocument, iid: String) -> Dictionary:
+	for inst in doc.instance_list():
+		if str(inst.get("id", "")) == iid:
+			return inst
+	return {}
+
+
+func _v3(v: Vector3) -> Array:
+	return [v.x, v.y, v.z]
+
+
+func _quat(inst: Dictionary) -> Array:
+	var axis: Vector3 = inst.get("rotation_axis", Vector3(0, 0, 1))
+	var deg := float(inst.get("rotation_angle_deg", 0.0))
+	if axis.length_squared() < 1e-12 or absf(deg) < 1e-9:
+		return [0.0, 0.0, 0.0, 1.0]
+	var half := deg_to_rad(deg) * 0.5
+	var s := sin(half)
+	axis = axis.normalized()
+	return [axis.x * s, axis.y * s, axis.z * s, cos(half)]
 
 
 func _copy_n(view: DocumentView, iid: String, extra: int) -> void:

@@ -1,0 +1,68 @@
+# Side effects — leftover state after a walk step
+
+Checkpoint mode can pass a section by loading a known-good `.sxp`. The
+full-chain walk inherits whatever the previous step left on long-lived
+nodes and in the sketch graph. This file is the ledger: expected delta
+vs leftover.
+
+## Snapshot tool
+
+After every walk row the harness writes `out/state/<row>.json` via the
+automation command `state_snapshot` (`SxStateSnapshot.capture` in
+`game/scripts/state_snapshot.gd`). The dump is camera-independent:
+
+- every sketch (live session + committed features): entities, all
+  constraints (inferred / weak / driving / value / refs)
+- dimension records (type, value, driving, text)
+- features, bodies (bbox + volume), instances, mates
+- active tool / mode, finish-bar contours, sweep armed
+- selection, hover UV, snap, infer hint, intersection cache
+- `session_scratch` on SketchMode / ViewportInteraction / Main
+- undo/redo depths, SxUi echo-burst memo
+
+Python:
+
+```bash
+python3 -m state_snapshot dump build/walk6/state/A12.json
+python3 -m state_snapshot diff build/walk6/state/A11.json build/walk6/state/A12.json
+python3 -m state_snapshot boundary live.json golden.json   # id-stripped
+```
+
+Canonical form (`tools/state_snapshot/dump.py`) replaces entity ids with
+geometry signatures so a live section can be compared to File→Open of
+that section’s golden.
+
+Walks always dump. Isolation tests call `SxStateSnapshot.capture(main)`
+and assert the operation’s delta is exactly the expected prefixes in
+`tools/state_snapshot/expected.py`.
+
+## Ledger (walk operations)
+
+| Op | Expected delta | Leftover if present |
+|----|----------------|---------------------|
+| line / arc | +entity, inferred coincident/H/V/tangent on the new geom, tool_points, undo+1 | extra perpendicular/90° on a **typed** angle line; Fix-pin on 3-point ends |
+| dimension | +driving constraint + dim record; geometry of that entity | other dims deleted; new 90°; C-pad golden rewrite |
+| coincident / H / V | +that constraint; solve may move endpoints | inferred 90°; origin Fix on a construction CL |
+| trim | entity split/open; constraints remapped | C-pad restore onto the wrong fid; angle-datum tagging a profile line |
+| extrude / cut / sweep | +feature +body; sketch session ends | armed sweep/fillet/place; leftover finish contours |
+| finish sketch | commit feature; `session_scratch` idle; origin **vertex** Fix only | whole-line Fix; hovered infer hint; parked length override |
+| Esc | tool none, selection empty, infer hidden, preview buffer empty | C-pad hold; place_kind; `_preview_length_typed`; echo KEY_0 |
+| Delete | selected entity/dim gone | FinishBar swallowing a sketch delete; leftover dim editor |
+| undo | stack-1, geometry of last op reversed | stale `_angle_datum_lines` ids |
+| mode switch | tool/scratch of the **new** mode only | previous mode’s pending pick / Radius meta |
+| checkpoint load | whole document replaced; scratch idle | previous sketch’s C-pad golden / tool_points |
+
+A leftover is any dump path not covered by that row’s expected prefixes.
+
+## Boundary leaks (full chain vs golden)
+
+First divergence per walk names the source. Recorded as they are found:
+
+| Walk | Boundary | Live vs golden | Source fix |
+|------|----------|----------------|------------|
+| 6 | profile (A12) | 80 height dim missing | *(hunt)* |
+| 7 | c_head (L2) | stray 90° next to 17°; A22 bodies=0 | *(hunt)* |
+| 4 | sweep | final checker 2/5 | *(hunt)* |
+
+Do not reset between tests. Fix why the state is shared (per-sketch /
+per-mode), then add a delta test that the leftover path stays empty.

@@ -75,6 +75,7 @@ record unit_rung05 python3 tools/test_check_rung05.py &
 record unit_rung06 python3 tools/test_check_rung06.py &
 record unit_rung07 python3 tools/test_check_rung07.py &
 record unit_rung08 python3 tools/test_check_rung08.py &
+record unit_state_snapshot python3 tools/test_state_snapshot.py &
 record unit_sx_exact python3 tools/test_sx_exact.py &
 record registry python3 tools/test_walk_registry.py &
 record godot env GODOT_BIN="${GODOT}" packaging/ci/run_suites.sh --tier full --keep-going --jobs "${JOBS}" &

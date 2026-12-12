@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP side-effect hunt: `tools/state_snapshot` + `SxStateSnapshot.capture` dumps after every walk row; `docs/loop/side-effects.md` ledger; export sidecar now has poses+meshes; `rung08_state_delta` for 17°/R15 residue. Next: walk 6/7/4 full-chain dumps, first divergence, source fix. No PR.
 - confirm-r17 **finished** 2026-12-12T08:01:27Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r17`. Confirm product `fe140141`. Kernel **499/0**. Lint **267**. Godot **263/1** (`run_rung08_export`). Walks **76 FAIL4 / 44 FAIL2 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL14 / 46 FAIL8 / 48 FAIL1**. Walk 8 final **10/10**. film_spanner **12/0**. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
 - WIP confirm-r17 r6 **46 FAIL14** (A12 80 missing full-chain). r7 A22 bodies=0 cascade. Checkpoint independently green. Walk 7 dress in flight. No PR.
 - WIP confirm-r17 r1 76 FAIL4 / r2 44 FAIL2 / r3 46 FAIL2 / r4 32 FAIL6 (full-chain hex still red) / r5 36 FAIL1 (floor). r6 in flight. Godot 263/1. No PR.

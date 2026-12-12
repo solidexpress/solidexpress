@@ -385,9 +385,13 @@ func session_scratch() -> Dictionary:
 		pending = int(ops_panel.pending_kind())
 	return {
 		"placing": is_placing(),
+		"place_kind": _place_kind,
 		"drag_mode": int(_drag_mode),
 		"pending": pending,
 		"pressed": _pressed,
+		"preview_typed": _preview_length_typed,
+		"sketch_dragging": _sketch_dragging,
+		"lmb_depth": _sketch_lmb_depth,
 	}
 
 

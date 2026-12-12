@@ -483,7 +483,9 @@ def load_subject(path):
         dump = AssemblyDump(data, p.parent)
         # Instance JSON is the assembly pose. A merged-at-identity 3MF is a
         # leftover source part (nut 23×20×7.5) and must not replace bbox.
-        if dump.instances:
+        # JSON without source meshes has no tessellation: bbox collapses to
+        # 0 (or translation-only points) and must not hide the 3MF.
+        if dump.instances and dump._meshes:
             return dump
         dump._mesh_override = TriMesh(V, T)
 

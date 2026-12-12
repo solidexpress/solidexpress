@@ -178,6 +178,14 @@ class SxDrive:
     def wait_idle(self, frames: int = 2) -> dict[str, Any]:
         return self.call("wait_idle", frames=frames)
 
+    def state_snapshot(self) -> dict[str, Any]:
+        """Camera-independent full app+model dump (constraints, scratch, undo)."""
+        reply = self.call("state_snapshot")
+        state = reply.get("state")
+        if not isinstance(state, dict):
+            raise SxError("state_snapshot reply missing the state object")
+        return state
+
     def state(self, filter: str | list[str] | None = None) -> dict[str, Any]:
         fields: dict[str, Any] = {}
         if filter is not None:

@@ -3951,6 +3951,11 @@ func _reset_document_tool_state() -> void:
 			sketch_chrome.sync_for_tool()
 
 
+## Camera-independent app+model dump (walk leftover-state hunt).
+func state_snapshot() -> Dictionary:
+	return SxStateSnapshot.capture(self)
+
+
 ## Diagnostic snapshot for mode-teardown / isolation tests.
 func session_scratch() -> Dictionary:
 	var out := {
