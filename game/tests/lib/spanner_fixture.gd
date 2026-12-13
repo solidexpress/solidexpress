@@ -396,6 +396,8 @@ static func select_pair(ctx: FilmContext, first: Vector2, second: Vector2, desc:
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	if _failed():
 		return
+	var span := maxf(first.distance_to(second) + 40.0, maxf(span_at(first), span_at(second)))
+	await frame_uv(ctx, (first + second) * 0.5, span, "Frame %s" % desc)
 	await click(ctx, first, "%s first" % desc, 0.0)
 	await FilmUI.wait_frames(ctx.tree, 2)
 	await shift_click_uv(ctx, second, "%s second" % desc)
@@ -409,8 +411,12 @@ static func constrain_chip(ctx: FilmContext, name: String, first: Vector2, secon
 		return
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and sm.selected.size() < 2:
-		await click(ctx, first + Vector2(3, 0), "%s first nudge" % name, span_at(first))
-		await shift_click_uv(ctx, second + Vector2(-3, 0), "%s second nudge" % name)
+		var n1 := first + Vector2(3, 0)
+		var n2 := second + Vector2(-3, 0)
+		var span := maxf(n1.distance_to(n2) + 40.0, maxf(span_at(n1), span_at(n2)))
+		await frame_uv(ctx, (n1 + n2) * 0.5, span, "Frame %s nudge" % name)
+		await click(ctx, n1, "%s first nudge" % name, 0.0)
+		await shift_click_uv(ctx, n2, "%s second nudge" % name)
 		await FilmUI.wait_frames(ctx.tree, 4)
 	await _click_action_chip(ctx, name, name != "Coincident" and name != "Horizontal")
 
