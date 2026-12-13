@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8q: Power Trim interior refuse + 1280 FinishBar canvas (film 006-A4 / 012-A10). Kernel+state_delta next. No PR.
 - WIP fix8q: OCCT 8.0.1 + Godot 4.7 built. Filming walk 7 sketch A18 Power Trim at 1280×800 (`build/films/walk7-a18`, 3 fps x11grab). Kernel `[rung07][trim]` 11/11. No PR.
 - WIP fix8q: tip 564add36. Walk 7 Power Trim C-pad first (film then source). Installing OCCT+Godot. No PR.
 - WIP films cited: walk4 after2 `008-A5` Vertical: success point-up. Walk6 `walk6-1280-a12` t0435 Dim 80, t0474 accidental Revolve, t0477 Deleted body. Revolve+Done on FinishCommitRow. Walk1 `016-N17` body still selected. No PR.

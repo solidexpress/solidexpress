@@ -752,6 +752,12 @@ bool trim_ellipse(Sketch& s, EntityId id, double px, double py) {
     if (!e || e->type != SketchEntityType::Ellipse) return false;
     auto ax = axes_of(s, *e);
     if (!ax) return false;
+    // Interior of the pad is not a curve pick. ellipse_param(0,0) or
+    // (18, ±10) mapped to the long remaining sector and left a ~21 mm²
+    // west crumb (walk 7 A18 confirm-r19; film walk7-full-a18/012-A10).
+    Vec2 pick{px, py};
+    Vec2 on = ellipse_xy(*ax, ellipse_param(*ax, pick));
+    if (hypot2(sub(pick, on)) > k_trim_on_line_mm) return false;
     const bool construction = e->construction;
     const bool external = e->external;
     const std::string projected_from = e->projected_from;

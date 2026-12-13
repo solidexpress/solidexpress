@@ -1358,6 +1358,14 @@ func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO) -> Rect2:
 	if is_inside_tree():
 		for node in get_tree().get_nodes_in_group("sx_main"):
 			left = maxf(left, _left_stack_frame_left(node, vp_size))
+			# Live FinishBar is 3 rows (Dim / End / Revolve+Done). The static
+			# 48 px inset left walk 7 A4–A10 under the bar at 1280×800
+			# (film walk7-full-a18/006-A4, 012-A10).
+			var chrome: Variant = node.get("sketch_chrome")
+			if chrome != null and chrome.has_method("top_chrome_bottom"):
+				var chrome_bottom := float(chrome.call("top_chrome_bottom"))
+				if chrome_bottom > 8.0:
+					top = maxf(top, chrome_bottom)
 			break
 	left += SKETCH_FIT_MARGIN_PX
 	top += SKETCH_FIT_MARGIN_PX

@@ -6815,6 +6815,19 @@ func smart_dim_pending_uv() -> Vector2:
 	return Vector2.INF
 
 
+## Live draw/dim anchors that zoom-to-target must keep on canvas with the
+## next click (ellipse centre+major, Smart Dim pick 1). Empty when idle.
+func pending_frame_uvs() -> Array:
+	var out: Array = []
+	for p in _tool_points:
+		if p is Vector2:
+			out.append(p)
+	var sd := smart_dim_pending_uv()
+	if sd.is_finite():
+		out.append(sd)
+	return out
+
+
 ## The status line just told the user the next Esc leaves the sketch.
 func promise_next_esc_exits() -> void:
 	_esc_exit_promised = true
@@ -12098,6 +12111,10 @@ func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
 	# covers the upper shaft line, and on a 7.65 mm hex it covers the
 	# opposite flat. Select and Smart Dim keep the entity under the pointer.
 	if (tool == Tool.SELECT or tool == Tool.SMART_DIM) and entity_at(pos2) != "":
+		return false
+	# TRIM/EXTEND never open the editor. Halo-true at 1280×800 covered the
+	# C mouth and handle overflow (walk 7 film 012-A10, A18 21.1 mm² crumb).
+	if tool == Tool.TRIM or tool == Tool.EXTEND:
 		return false
 	return true
 

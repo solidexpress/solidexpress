@@ -279,7 +279,7 @@ void add_af_hex(Sketch& sk, double cx, double cy, double af, double rot) {
     }
 }
 
-void add_spanner_c(Sketch& sk) {
+sx::EntityId add_spanner_c_closed(Sketch& sk) {
     const double xj = -25.0 * std::sqrt(1.0 - (12.5 / 27.5) * (12.5 / 27.5));
     auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, kDeg + kPi * 0.5);
     auto o_hi = world(xj, 12.5);
@@ -302,6 +302,11 @@ void add_spanner_c(Sketch& sk) {
         if (ea < sa) ea += 2.0 * kPi;
     }
     sk.add_arc(c15[0], c15[1], 15.0, sa, ea);
+    return ell;
+}
+
+void add_spanner_c(Sketch& sk) {
+    auto ell = add_spanner_c_closed(sk);
     auto pick = world(-25.0, 0.0);
     REQUIRE(sketch_tools::trim_entity(sk, ell.str(), pick[0], pick[1]));
 }
@@ -602,4 +607,69 @@ TEST_CASE("rung07 mirror of C+handle does not clone the elliptical arc",
     }
     CHECK_FALSE(extra_lens);
     CHECK(handle_xmin_of(outlines) <= 23.4);
+}
+
+TEST_CASE("rung07 interior pick does not Power Trim the C into a 21 mm2 crumb",
+          "[rung07][replica][trim][interior]") {
+    Sketch sk("InteriorC");
+    auto ell = add_spanner_c_closed(sk);
+    CHECK_FALSE(sketch_tools::trim_entity(sk, ell.str(), 0.0, 0.0));
+    CHECK_FALSE(sketch_tools::trim_entity(sk, ell.str(), 18.0, 10.0));
+    CHECK_FALSE(sketch_tools::trim_entity(sk, ell.str(), 18.0, -10.0));
+    int n_ell = 0;
+    int n_arc = 0;
+    for (const auto& e : sk.entities()) {
+        if (e.type == SketchEntityType::Ellipse) ++n_ell;
+        if (e.type == SketchEntityType::EllipticalArc) ++n_arc;
+    }
+    CHECK(n_ell == 1);
+    CHECK(n_arc == 0);
+    auto pick = world(-25.0, 0.0);
+    REQUIRE(sketch_tools::trim_entity(sk, ell.str(), pick[0], pick[1]));
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    double c_area = 0.0;
+    for (const auto& o : outlines) {
+        const double a = std::abs(o.area);
+        if (a > 1000.0 && a < 2000.0) c_area = a;
+    }
+    INFO(err << " n=" << outlines.size() << " c=" << c_area);
+    CHECK(c_area == Approx(1495.80).margin(40.0));
+    CHECK(c_area > 200.0);
+}
+
+TEST_CASE("interior trim copies Vertical not Horizontal",
+          "[rung07][trim][remnant]") {
+    Sketch vert("VStem");
+    auto stem = vert.add_line(30, 210, 30, 60);
+    vert.add_constraint(ConstraintType::Vertical, {{stem, PointRole::Self}});
+    vert.add_arc(30, 150, 20, -kPi / 2.0, kPi / 2.0);
+    REQUIRE(sketch_tools::trim_entity(vert, stem.str(), 30.0, 150.0));
+    int n_v = 0;
+    int n_h = 0;
+    for (const auto& c : vert.constraints()) {
+        if (c.type == ConstraintType::Vertical) ++n_v;
+        if (c.type == ConstraintType::Horizontal) ++n_h;
+    }
+    CHECK(n_v >= 2);
+    CHECK(n_h == 0);
+
+    Sketch horz("HHandle");
+    auto hi = horz.add_line(18.0, 10.0, 226.876, 10.0);
+    horz.add_constraint(ConstraintType::Horizontal, {{hi, PointRole::Self}});
+    horz.add_circle(120.0, 10.0, 8.0);
+    REQUIRE(sketch_tools::trim_entity(horz, hi.str(), 120.0, 10.0));
+    int n_h2 = 0;
+    int n_v2 = 0;
+    int n_lines = 0;
+    for (const auto& c : horz.constraints()) {
+        if (c.type == ConstraintType::Horizontal) ++n_h2;
+        if (c.type == ConstraintType::Vertical) ++n_v2;
+    }
+    for (const auto& e : horz.entities()) {
+        if (e.type == SketchEntityType::Line && !e.construction) ++n_lines;
+    }
+    CHECK(n_lines == 2);
+    CHECK(n_h2 == 0);
+    CHECK(n_v2 == 0);
 }

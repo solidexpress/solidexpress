@@ -252,11 +252,31 @@ func _frame_geometry_pick(req: Dictionary, skip_empty: bool = false) -> bool:
 			return false
 		var world: Vector3 = sm.to_model(uv)
 		# Leftover zoom-to-target on Smart Dim pick 1 hid pick 2 (walk 6 A12
-		# R60 centre then baseline 65,0). Frame the union of both.
-		if pending.is_finite() and pending.distance_to(uv) > 1.0:
-			var mid := (pending + uv) * 0.5
-			span = maxf(span, pending.distance_to(uv) * 2.2 + 24.0)
-			world = sm.to_model(mid)
+		# R60 centre then baseline 65,0). Frame the union of both, including
+		# ellipse/line tool_points (walk 7 A4 film 006-A4: three clicks at
+		# the same pixel after a 48 mm origin zoom).
+		var frame_uvs: Array = [uv]
+		if sm.has_method("pending_frame_uvs"):
+			for p in sm.pending_frame_uvs():
+				if p is Vector2:
+					frame_uvs.append(p)
+		elif pending.is_finite():
+			frame_uvs.append(pending)
+		if frame_uvs.size() > 1:
+			var min_u := uv
+			var max_u := uv
+			for p in frame_uvs:
+				var q: Vector2 = p
+				min_u = Vector2(minf(min_u.x, q.x), minf(min_u.y, q.y))
+				max_u = Vector2(maxf(max_u.x, q.x), maxf(max_u.y, q.y))
+			var need := maxf(max_u.x - min_u.x, max_u.y - min_u.y)
+			if need > 1.0:
+				span = maxf(span, need * 2.2 + 24.0)
+				world = sm.to_model((min_u + max_u) * 0.5)
+		# Already on the chrome-free canvas: do not yank to 48 mm (A4/A10
+		# 1280 clicks all landed at canvas centre 777,405).
+		if skip_empty and _sketch_uvs_on_canvas(frame_uvs, 20.0):
+			return false
 		if cam.has_method("frame_sketch_rect"):
 			cam.frame_sketch_rect(sm.plane_normal(), world, span * 0.5, span * 0.5, sm.plane_y)
 			return true
@@ -1814,6 +1834,31 @@ func _sketch_to_screen(uv: Vector2) -> Vector2:
 		return Vector2.INF
 	var world: Vector3 = sm.to_global(sm.to_model(uv))
 	return cam.unproject_position(world)
+
+
+## True when every UV already sits in the chrome-free canvas (with margin).
+func _sketch_uvs_on_canvas(uvs: Array, margin: float = 20.0) -> bool:
+	if uvs.is_empty():
+		return false
+	var main := _main()
+	if main == null:
+		return false
+	var cam = main.get("camera")
+	if cam == null or not cam.has_method("sketch_fit_canvas_rect"):
+		return false
+	var canvas: Rect2 = cam.sketch_fit_canvas_rect()
+	if canvas.size.x < 8.0 or canvas.size.y < 8.0:
+		return false
+	var inner := canvas.grow(-margin)
+	if inner.size.x < 4.0 or inner.size.y < 4.0:
+		inner = canvas
+	for p in uvs:
+		if not (p is Vector2):
+			return false
+		var sp := _sketch_to_screen(p)
+		if sp == Vector2.INF or not inner.has_point(sp):
+			return false
+	return true
 
 
 func _model_to_screen(p: Vector3) -> Vector2:

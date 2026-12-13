@@ -2102,6 +2102,29 @@ func done_button() -> Button:
 	return find_child("DoneButton", true, false) as Button
 
 
+## Lowest viewport Y of the live top sketch chrome (FinishBar + contour +
+## variant rows). Camera sketch-fit and dock insets use this so a 3-row
+## FinishBar at 1280×800 does not cover pick targets (walk 7 film 012-A10).
+func top_chrome_bottom() -> float:
+	var bottom := 40.0
+	for bar in [_finish_bar, _contour_bar, _variant_bar]:
+		if bar == null or not bar.visible:
+			continue
+		bar.reset_size()
+		var r := bar.get_global_rect()
+		var h := maxf(r.size.y, bar.get_combined_minimum_size().y)
+		if h > 1.0:
+			bottom = maxf(bottom, r.position.y + h)
+	return bottom
+
+
+func _publish_top_inset() -> void:
+	if _finish_bar != null and _finish_bar.visible:
+		ChromeDock.top_inset = maxf(48.0, top_chrome_bottom())
+	else:
+		ChromeDock.top_inset = 48.0
+
+
 func show_for_session(on: bool, fid: String = "") -> void:
 	_finish_bar.visible = on
 	if not on and offset_tool != null:
@@ -2146,6 +2169,7 @@ func show_for_session(on: bool, fid: String = "") -> void:
 		if sketch_mode != null:
 			sketch_mode.set_contour_highlight([], -1)
 		_dim_editing = false
+	_publish_top_inset()
 
 
 func show_variants(kind: String, variants: Array, screen_pos: Vector2) -> void:
@@ -2297,6 +2321,7 @@ func _process(_delta: float) -> void:
 		_sync_dim_affordance()
 		_place_finish_session()
 		_stack_sketch_rows()
+	_publish_top_inset()
 
 
 func _sketch_tools_rail() -> Control:

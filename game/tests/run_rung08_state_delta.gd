@@ -31,10 +31,13 @@ func _run() -> void:
 	_rim_of_small_bore_is_diameter(ctx)
 	_height_80_keeps_r60_closed(ctx)
 	_trim_vertical_stem_keeps_both_vertical(ctx)
+	_trim_horizontal_handle_does_not_copy_horizontal(ctx)
+	_trim_c_mouth_not_interior(ctx)
 	_three_point_line_ends_not_vertex_coincident(ctx)
 	_dialog_dir_keeps_save_as_name(ctx)
 	_two_endpoints_plus_extra_still_offer_vertical(ctx)
 	await _revolve_and_done_do_not_overlap_at_1280(ctx)
+	await _finish_bar_clears_sketch_canvas_at_1280(ctx)
 	await _leftover_hud_esc_clears_selection(ctx)
 	ctx.main.queue_free()
 	await process_frame
@@ -330,6 +333,61 @@ func _trim_vertical_stem_keeps_both_vertical(ctx: FilmContext) -> void:
 	sm.cancel()
 
 
+func _trim_horizontal_handle_does_not_copy_horizontal(ctx: FilmContext) -> void:
+	print("- interior trim of a horizontal handle does not copy Horizontal")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	var handle: String = sm.sketch.add_line(18, 10, 226.876, 10)
+	sm.sketch.add_constraint("horizontal", [{"entity": handle, "role": "self"}], 0.0)
+	sm.sketch.add_circle(120, 10, 8)
+	var before: Dictionary = ctx.main.state_snapshot()
+	check(sm.sketch.trim_entity(handle, 120.0, 10.0), "trim handle interior")
+	var after: Dictionary = ctx.main.state_snapshot()
+	var n_h := 0
+	for c in _cons(after):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		if str(c.get("type", "")) == "horizontal":
+			n_h += 1
+	check(n_h == 0, "horizontal not copied onto remnants (n=%d)" % n_h)
+	var added := _added_constraint_types(before, after)
+	check(not added.has("horizontal"), "handle trim leftover %s" % str(added))
+	sm.cancel()
+
+
+func _trim_c_mouth_not_interior(ctx: FilmContext) -> void:
+	print("- Power Trim mouth opens the C; interior (0,0)/(18,10) does not")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	var ell: String = sm.sketch.add_ellipse(0, 0, 27.5, 25.0, 0.0)
+	sm.sketch.add_line(-27.5, 12.5, -7.5, 12.5)
+	sm.sketch.add_line(-27.5, -12.5, -7.5, -12.5)
+	check(ell != "", "ellipse")
+	sm.set_tool(SketchMode.Tool.TRIM)
+	check(not sm.trim_at(Vector2(0.0, 0.0)), "interior origin is not a trim")
+	check(not sm.trim_at(Vector2(18.0, 10.0)), "overflow interior is not a trim")
+	var still_ell := false
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "ellipse":
+			still_ell = true
+	check(still_ell, "C still a full ellipse after interior picks")
+	check(sm.trim_at(Vector2(-27.5, 0.0)), "mouth trim on the west rim")
+	var n_arc := 0
+	var n_ell := 0
+	for id in sm.sketch.entity_ids():
+		var kind := str(sm.sketch.entity_info(id).get("type", ""))
+		if kind == "elliptical_arc":
+			n_arc += 1
+		elif kind == "ellipse":
+			n_ell += 1
+	check(n_arc >= 1 and n_ell == 0, "mouth trim keeps elliptical_arc (arc=%d ell=%d)" % [n_arc, n_ell])
+	sm.cancel()
+
+
 func _three_point_line_ends_not_vertex_coincident(ctx: FilmContext) -> void:
 	print("- 3-point on two line interiors is not vertex-coincident (R15 must slide)")
 	var sm: SketchMode = ctx.main.sketch_mode
@@ -580,6 +638,25 @@ func _revolve_and_done_do_not_overlap_at_1280(ctx: FilmContext) -> void:
 	var b: Rect2 = done.get_global_rect()
 	check(a.size.x >= 8.0 and b.size.x >= 8.0, "Revolve/Done have width (rv %s done %s)" % [str(a), str(b)])
 	check(not a.intersects(b), "Revolve/Done disjoint at 1280 (rv %s done %s)" % [str(a), str(b)])
+
+
+func _finish_bar_clears_sketch_canvas_at_1280(ctx: FilmContext) -> void:
+	# Walk 7 film 006-A4 / 012-A10: 3-row FinishBar covered the C at 1280×800.
+	print("- sketch canvas sits below the FinishBar at 1280")
+	_fresh_sketch(ctx)
+	await process_frame
+	await process_frame
+	await process_frame
+	var chrome: SketchContextChrome = ctx.main.sketch_chrome
+	var cam = ctx.main.camera
+	check(chrome != null and cam != null, "chrome and camera")
+	check(chrome.has_method("top_chrome_bottom"), "top_chrome_bottom")
+	var bottom := float(chrome.top_chrome_bottom())
+	var canvas: Rect2 = cam.sketch_fit_canvas_rect()
+	check(bottom >= 80.0, "FinishBar is more than one row (bottom=%.1f)" % bottom)
+	check(canvas.position.y + 0.5 >= bottom,
+			"canvas y=%.1f is below chrome bottom=%.1f" % [canvas.position.y, bottom])
+	check(canvas.size.y >= 200.0, "canvas still has height (h=%.1f)" % canvas.size.y)
 
 
 func _fresh_sketch(ctx: FilmContext) -> void:
