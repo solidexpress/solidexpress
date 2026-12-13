@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8q: confirm-r20 r6 **32 FAIL13 BLOCKED1** (A12 **80 PASS**). r7 **42 FAIL4** bbox **281.45** C kept vol 38540. r8 in flight. Godot **264/12**. Product `87023e3f`. No PR.
 - WIP fix8q: confirm-r20 r3 **45 FAIL1** (A26 floor, N2 PASS). r4 **31 FAIL1** final **5/5**. r5 **27 FAIL8** (A12 Vertical popup). r6 A30. Godot **264/12**. Product `87023e3f`. No PR.
 - WIP fix8q: confirm-r20 r1 **70 FAIL6 BLOCKED1** (A4/A8r/A9/N17/N21b/A15). r2 **43 FAIL1** floor. r3 in flight (N2 PASS). Godot **264/12**. Product `87023e3f`. No PR.
 - WIP fix8q: confirm-r20 walks started. Godot **264/12** (film_spanner C overflow n=2 4000/275; +11). Kernel **506/0**. Lint **268**. Product `87023e3f`. No PR.
