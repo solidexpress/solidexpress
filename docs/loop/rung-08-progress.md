@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8q: confirm-r20 godot ~114/268 (`run_rung01_replan17_walk`). Kernel **506/0**. Lint **268**. Product `87023e3f`. No PR.
 - WIP fix8q: confirm-r20 kernel **506/0** (11540). Lint **268**. Godot in-suite (film_ubc_wrench). Product `87023e3f`. No PR.
 - WIP fix8q: confirm-r20 started (`SX_JOBS=1 SX_WALK_JOBS=1`, product `87023e3f`). Kernel/lint/godot then walks. No PR.
 - WIP fix8q: walk 6 Xvfb 1280 A12 **80 PASS**; A13 open-loop (bodies=0). Walk 4 A5 Vertical PASS. Kernel 506/0. Starting confirm-r20. No PR.
