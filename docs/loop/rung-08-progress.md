@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8q: typed Control in top_chrome_bottom (GDScript infer). Re-run state_delta. No PR.
 - WIP fix8q: Power Trim interior refuse + 1280 FinishBar canvas (film 006-A4 / 012-A10). Kernel+state_delta next. No PR.
 - WIP fix8q: OCCT 8.0.1 + Godot 4.7 built. Filming walk 7 sketch A18 Power Trim at 1280×800 (`build/films/walk7-a18`, 3 fps x11grab). Kernel `[rung07][trim]` 11/11. No PR.
 - WIP fix8q: tip 564add36. Walk 7 Power Trim C-pad first (film then source). Installing OCCT+Godot. No PR.
@@ -52,6 +53,7 @@
 - WIP walk 8 pipes **PASS** (JSON checker). bolted/wrench in flight. Next: walk 1 cut retry, walk 6 sweep after bulge-side, then confirm. No PR.
 # Rung 8 progress
 
+- WIP fix8q: typed Control in top_chrome_bottom (GDScript infer). Re-run state_delta. No PR.
 - confirm-r17 **finished** 2026-12-12T08:01:27Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r17`. Confirm product `fe140141`. Kernel **499/0**. Lint **267**. Godot **263/1** (`run_rung08_export`). Walks **76 FAIL4 / 44 FAIL2 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL14 / 46 FAIL8 / 48 FAIL1**. Walk 8 final **10/10**. film_spanner **12/0**. wrench-t14 **18/22 DIAG**. Result + failing rewritten. No second confirm. No PR.
 
 - WIP walk 8 insert/pin/copies **PASS**. pipes A19 checker JSON **PASS**; SUB used merged 3MF (nut bbox) — now JSON. Next: pipes/bolted/wrench. No PR.

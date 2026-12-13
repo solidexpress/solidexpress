@@ -2108,11 +2108,12 @@ func done_button() -> Button:
 func top_chrome_bottom() -> float:
 	var bottom := 40.0
 	for bar in [_finish_bar, _contour_bar, _variant_bar]:
-		if bar == null or not bar.visible:
+		if bar == null or not (bar as Control).visible:
 			continue
-		bar.reset_size()
-		var r := bar.get_global_rect()
-		var h := maxf(r.size.y, bar.get_combined_minimum_size().y)
+		var c := bar as Control
+		c.reset_size()
+		var r: Rect2 = c.get_global_rect()
+		var h := maxf(r.size.y, c.get_combined_minimum_size().y)
 		if h > 1.0:
 			bottom = maxf(bottom, r.position.y + h)
 	return bottom
