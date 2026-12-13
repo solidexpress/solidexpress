@@ -1,8 +1,8 @@
-# Rung 8 failing — confirm-r18 (side-effect hunt)
+# Rung 8 failing — confirm-r19 (side-effect hunt)
 
-Test-and-fix on `cursor/rung-08-20261019` confirm product `e2cc0f3a`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+Test-and-fix on `cursor/rung-08-20261019` confirm product `eab5b463`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-12T17:57:02Z at `build/confirm-r18`. Kernel **499/0**. Lint **268**. Headless **264/3**. Walks **76 FAIL4 / 44 FAIL1 / 46 FAIL2 / 32 FAIL6 / 36 FAIL1 / 46 FAIL13 / 46 FAIL1 / 48 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 7 final **8/8**. Walk 8 final **10/10**.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-13T00:45:44Z at `build/confirm-r19`. Kernel **501/0**. Lint **268**. Headless **264/1**. Walks **75 FAIL2 / 43 FAIL1 / 44 FAIL2 / 20 FAIL6 / 35 FAIL1 / 30 FAIL12 / 35 FAIL10 / 47 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 7 final **4/8** (C crumb). Walk 8 final **10/10**.
 
 ## Closed this round (confirm-r16)
 
@@ -54,13 +54,13 @@ FinishBar Delete and skip-`pin_ends` restored labels `20 220 90 10 20 40 60 12.5
 
 ## Remaining (log; do not loosen bands)
 
-### Walk 7 Fix-pin inferred 90° / A22 bodies=0 — closed on confirm-r18
+### Walk 7 Fix-pin inferred 90° / A22 bodies=0 — closed on confirm-r18; C-trim reopened on confirm-r19
 
-confirm-r18 L2 labels `17°` (twice) + R15, **no 90°**. A22 **bodies=1**. C **1495.6**. final **8/8** vol **38967**. A37 is the godot **264/3** floor only.
+confirm-r18 L2 labels `17°` (twice) + R15, **no 90°**. A22 **bodies=1**. C **1495.6**. final **8/8** vol **38967**. confirm-r19 keeps 17° / A22 bodies=1 but A18 trim ate C (area **21.1**). A37 is the godot **264/1** floor.
 
-### Walk 6 A13 open-loop revolve after 80 (new)
+### Walk 6 A13 open-loop revolve after 80 — closed in isolation
 
-confirm-r18 A12 **80 PASS**. A13 `profile has an open loop` (R60 moved by the height dim; `clip_rim_for_revolve` did not reseal). Cascade FAIL 13. Carry to **rung 9**.
+confirm-r18 A12 **80 PASS**. A13 `profile has an open loop`. Source: A7 interior trim dropped Vertical; leftover 70 mm T-stem; 3-point R12.5 lacked vertex coincident. `trim_line` copies Vertical (not Horizontal) + `prepare_lower_stem` `sketch_remove` by id + 0.5 mm end coincidents. Isolated 1920×1143 N1–A15 **19/19** revolve **3/3** bbox **223.993**. confirm-r19 A12 is a different class: `sketch point is not on screen (no active sketch camera)` at 1280×800 cascade FAIL 12. Carry camera/1280 to **rung 9**.
 
 ### Walk 6 sweep bbox 300.6 vs 304.1 — closed in checkpoint
 
@@ -117,8 +117,12 @@ Merged-at-identity 3MF (leftover nut bbox) and print 0.01 mm assembly tessellate
 - **Walk 1 FAIL 11.** Cut N21/N26/N24b closed. Confirm-r17 **FAIL4** (L8/N17/N14/A15 floor).
 - **Walk 8 final 6/10.** Closed: confirm-r17 **10/10**, 48 FAIL 1 (A37 floor).
 - **run_rung08_export 6/10.** Sidecar JSON instances have no translation/meshes so bbox is 0 after preferring JSON over 3MF. Logged. Godot **263/1**.
-- **N21b 2/9 wall samples** under badges after fit_sketch (2 tries). Logged.
+- **N21b 2/9 wall samples** under badges after fit_sketch (2 tries). Confirm-r19 N21b **9/9 PASS**.
+- **Walk 7 A18 Power Trim ate C** (confirm-r19). A18 `trimmed at c` lefts x=22.94; A21 contour 3 area **21.1** not C **1495**. Cascade FAIL 10 / final **4/8**. Same class as in-suite `film_spanner` n=2. Confirm-r18 was **8/8**. Isolated V-only + Select-only pad still leaves confirm 1280 C-mouth. Carry to **rung 9**.
+- **Walk 4 A5 Vertical popup** at confirm 1280×800 (`popup item not found: Vertical`). Isolated 1920×1143 **31/31** final **5/5**. Carry to **rung 9**.
+- **Walk 1 N17** third Esc leftover HudView (3-strike). Confirm-r19 still FAIL. L8 closed.
+- **Walk 3 N2** refuse_dim never opens editor (2-strike). N4 Offset 0 **PASS**. final **29/29**.
 
 ## Not this round
 
-No second confirm. No band move. No racetrack inset. No PR. Headless **263/1**. Walk 7 not product-green on this confirm (A22 bodies=0). Walk 6 not 46/46 on this confirm (A12 80). Walk 1 not 77/77 on this confirm. Walk 8 product-green except A37 floor.
+No second confirm. No band move. No racetrack inset. No PR. Headless **264/1**. Walk 7 not product-green on this confirm (C crumb). Walk 6 not 46/46 on this confirm (A12 camera at 1280). Walk 1 not 77/77 (N17 + A15 floor). Walks 2/5/8 1-fail are the `--a15` godot floor, not product vs main. Walk 8 product-green except A37 floor.

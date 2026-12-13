@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- confirm-r19 **finished** 2026-12-13T00:45:44Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r19`. Confirm product `eab5b463`. Head `eafb6419`. Kernel **501/0**. Lint **268**. Godot **264/1**. Walks **75 FAIL2 / 43 FAIL1 / 44 FAIL2 / 20 FAIL6 / 35 FAIL1 / 30 FAIL12 / 35 FAIL10 / 47 FAIL1**. Walk 8 final **10/10**. Walk 7 final **4/8** C crumb. wrench-t14 **18/22 DIAG**. Critique **7/10**. Result + failing rewritten. No second confirm. No PR.
 - WIP confirm-r19 godot **264/1** (`film_spanner` in-suite). Kernel **501/0**. Walks started. No PR.
 - WIP starting confirm-r19 (`SX_JOBS=1 SX_WALK_JOBS=1`). Kernel **501/0**. L8 **PASS**. N17/N2 logged. Walk 6 revolve **3/3**. Walk 4 **31/31**. No PR.
 - WIP walk 3 **44 PASS** N2 dim-0 editor miss (try 2); N4 Offset 0 **PASS**; final **29/29**. Film n=6 then C-mouth flake. V-only remnant copy. Kernel **501/0**. No PR.
