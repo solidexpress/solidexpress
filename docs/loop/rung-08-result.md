@@ -1,12 +1,12 @@
 # Rung 8 result — confirm-r19 (side-effect hunt)
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r19`. Start 2026-12-12T21:41:58Z, end 2026-12-13T00:45:44Z. Confirm product `eab5b463`. Head `eafb6419`. No PR.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r19`. Start 2026-12-12T21:41:58Z, end 2026-12-13T00:45:44Z. Confirm product `eab5b463`. Head `72bb77b4`. No PR.
 
 Harness: zoom-to-target before geometry clicks; tutorial numbers typed. Snapshots after every walk row (`tools/state_snapshot`, `docs/loop/side-effects.md`). Confirm_all stays full-chain.
 
 | Bar | Count |
 |---|---|
-| Head sha | `eafb6419` / confirm product `eab5b463` |
+| Head sha | `72bb77b4` / confirm product `eab5b463` |
 | Confirm sha | `eab5b463` (`build/confirm-r19`) |
 | Walk 1 | **75** FAIL 2. L8 **PASS** `blank.sxp`. N14 **PASS**. N21b **9/9 PASS**. N17 leftover Esc logged. A15 godot floor. wrench **28/28** blank **5/5** nut **7/7** |
 | Walk 2 | **43** FAIL 1 (A25 godot floor only). final **16/16**. Not a product regression vs confirm-r18 / main |
