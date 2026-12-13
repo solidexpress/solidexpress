@@ -34,6 +34,7 @@ func _run() -> void:
 	_three_point_line_ends_not_vertex_coincident(ctx)
 	_dialog_dir_keeps_save_as_name(ctx)
 	_two_endpoints_plus_extra_still_offer_vertical(ctx)
+	await _revolve_and_done_do_not_overlap_at_1280(ctx)
 	await _leftover_hud_esc_clears_selection(ctx)
 	ctx.main.queue_free()
 	await process_frame
@@ -560,6 +561,25 @@ func _two_endpoints_plus_extra_still_offer_vertical(ctx: FilmContext) -> void:
 			on_y += 1
 	check(on_y >= 2, "point-up after Vertical with extra circle (on_y=%d)" % on_y)
 	sm.cancel()
+
+
+func _revolve_and_done_do_not_overlap_at_1280(ctx: FilmContext) -> void:
+	# Walk 6 A12 film t0375–t0470: Revolve and Done painted on the same
+	# pixels; t0474 is the accidental Revolve body, t0477 Deleted body.
+	print("- Revolve and Done do not overlap at 1280")
+	_fresh_sketch(ctx)
+	await process_frame
+	await process_frame
+	var chrome: SketchContextChrome = ctx.main.sketch_chrome
+	var rv: Button = chrome.revolve_button()
+	var done: Button = chrome.done_button()
+	check(rv != null and done != null, "Revolve and Done exist")
+	rv.reset_size()
+	done.reset_size()
+	var a: Rect2 = rv.get_global_rect()
+	var b: Rect2 = done.get_global_rect()
+	check(a.size.x >= 8.0 and b.size.x >= 8.0, "Revolve/Done have width (rv %s done %s)" % [str(a), str(b)])
+	check(not a.intersects(b), "Revolve/Done disjoint at 1280 (rv %s done %s)" % [str(a), str(b)])
 
 
 func _fresh_sketch(ctx: FilmContext) -> void:

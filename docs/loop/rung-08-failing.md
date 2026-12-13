@@ -60,7 +60,7 @@ confirm-r18 L2 labels `17°` (twice) + R15, **no 90°**. A22 **bodies=1**. C **1
 
 ### Walk 6 A13 open-loop revolve after 80 — closed in isolation; 1280 camera filmed
 
-confirm-r18 A12 **80 PASS**. A13 `profile has an open loop`. Source: A7 interior trim dropped Vertical; leftover 70 mm T-stem; 3-point R12.5 lacked vertex coincident. Isolated 1920×1143 (film `build/films/walk6-arc/` **t580** Dim 80, R60 joined) N1–A15 revolve **3/3**. confirm-r19 / film `build/films/walk6-1280/` A12 is leftover Line after `_ensure_clip_stub` (**t265**) then `sketch_mode.active` false (**015-A12.png**). Select after clip stub + before Smart Dim. Carry any remaining 1280 camera miss to **rung 9**.
+confirm-r18 A12 **80 PASS**. A13 `profile has an open loop`. Isolated 1920 (film `walk6-arc/` **t580**) revolve **3/3**. confirm-r19 / film `walk6-1280-a12/` A12: **t0435** types 80, **t0474** accidental Revolve (FinishEndRow overlap), **t0477** Deleted body. Revolve+Done moved to FinishCommitRow. Carry a 1280 re-walk of A12 to the next confirm.
 
 ### Walk 6 sweep bbox 300.6 vs 304.1 — closed in checkpoint
 

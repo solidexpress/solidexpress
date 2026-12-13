@@ -41,6 +41,10 @@ var _action_dock_to_rail := false
 var _finish_bar: VBoxContainer
 var _finish_dim_row: HBoxContainer
 var _finish_end_row: HBoxContainer
+## Revolve + Done sit on their own row. Walk 6 A12 film
+## `build/films/walk6-1280-a12/x11/t0375.png`–`t0470.png`: they overlapped
+## each other on FinishEndRow at 1280; `t0474.png` is the Revolve body.
+var _finish_commit_row: HBoxContainer
 ## Sketch feature id the Op/End/distance belong to. Empty = a new sketch.
 var _finish_owner := ""
 ## Process-frame when the bar was last hidden. Save As hide+show is same-frame.
@@ -147,8 +151,11 @@ func _ready() -> void:
 	_finish_dim_row.name = "FinishDimRow"
 	_finish_end_row = _make_hbox()
 	_finish_end_row.name = "FinishEndRow"
+	_finish_commit_row = _make_hbox()
+	_finish_commit_row.name = "FinishCommitRow"
 	_finish_bar.add_child(_finish_dim_row)
 	_finish_bar.add_child(_finish_end_row)
+	_finish_bar.add_child(_finish_commit_row)
 	_contour_bar = _make_bar()
 	_contour_bar.name = "ContourBar"
 	_build_finish_bar()
@@ -403,14 +410,14 @@ func _build_finish_bar() -> void:
 	rv.text = "Revolve"
 	rv.custom_minimum_size = Vector2(72, _chip_h())
 	rv.pressed.connect(func() -> void: action_chosen.emit("revolve"))
-	_finish_end_row.add_child(rv)
+	_finish_commit_row.add_child(rv)
 	var done := Button.new()
 	done.name = "DoneButton"
 	done.text = "Done"
 	done.custom_minimum_size = Vector2(56, _chip_h())
 	done.tooltip_text = "End line / spline chain (Esc · right-click · double-click)"
 	done.pressed.connect(func() -> void: action_chosen.emit("done"))
-	_finish_end_row.add_child(done)
+	_finish_commit_row.add_child(done)
 	_wire_finish_popup_traces()
 
 
