@@ -489,16 +489,12 @@ static func trim_at(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 	if sm == null or sm.sketch == null:
 		return
 	if before != "" and sm.sketch.has_method("snapshot") and sm.sketch.snapshot() != before:
-		if sm.has_method("seat_handle_on_c_pad"):
-			sm.seat_handle_on_c_pad()
 		return
 	# Overflow (18, ±10) sits inside the C. Picker skips the pad at x>5 so
-	# trim_at hits the handle line. A missed dummy click used to skip the
-	# kernel fallback; untrimmed (18→ring) lines split C into 589/585/427.
+	# trim_at hits the handle line. Do not call seat_handle_on_c_pad here —
+	# restoring golden after a live trim opened the C (film n=2, no 1495).
 	if uv.x > 5.0 and uv.x < 22.0 and absf(absf(uv.y) - mm("HANDLE_HALF")) <= 1.5:
 		sm.trim_at(uv)
-		if sm.has_method("seat_handle_on_c_pad"):
-			sm.seat_handle_on_c_pad()
 		return
 	sm.trim_at(uv)
 

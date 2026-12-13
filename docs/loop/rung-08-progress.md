@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8q: extra seat_handle after overflow UI trim restored golden and dropped C (n=2). Kernel-trim line only; no golden restore. Film retry 3. No PR.
 - WIP fix8q: film C mouth opened then overflow split C 589/585/427 (xmin 22.9). Drop y=±10 interior chords; overflow trims the handle line. Kernel overflow test next. No PR.
 - WIP fix8q: film_spanner Horizontal pair framed before shift-click (1629 x on 1600 vp). Re-run film then 1280 walks 4/6. No PR.
 - WIP fix8q: nest_plus_split_outers no longer lets a 21 mm² C sliver hide the 1495 split pad when the AF hex closes (walk 7 A18 / film_spanner). Kernel [rung07] 41/41. Rebuild sxcore + film next. No PR.
