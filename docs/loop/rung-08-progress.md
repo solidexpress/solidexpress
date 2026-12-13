@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8q: tip 564add36. Walk 7 Power Trim C-pad first (film then source). Installing OCCT+Godot. No PR.
 - WIP films cited: walk4 after2 `008-A5` Vertical: success point-up. Walk6 `walk6-1280-a12` t0435 Dim 80, t0474 accidental Revolve, t0477 Deleted body. Revolve+Done on FinishCommitRow. Walk1 `016-N17` body still selected. No PR.
 - WIP Andy film rule: 3 fps x11grab + `SX_WALK_FILM_DIR` row PNGs of walk 6 A7–A14, walk 4 A5, walk 1 L8/N17 at 1280×800 **before** more product edits. No PR.
 - confirm-r19 **finished** 2026-12-13T00:45:44Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r19`. Confirm product `eab5b463`. Head `72bb77b4`. Kernel **501/0**. Lint **268**. Godot **264/1**. Walks **75 FAIL2 / 43 FAIL1 / 44 FAIL2 / 20 FAIL6 / 35 FAIL1 / 30 FAIL12 / 35 FAIL10 / 47 FAIL1**. Walk 8 final **10/10**. Walk 7 final **4/8** C crumb. wrench-t14 **18/22 DIAG**. Critique **7/10**. Result + failing rewritten. No second confirm. No PR.
