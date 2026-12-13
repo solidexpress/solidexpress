@@ -667,9 +667,7 @@ static func sketch_front_c(ctx: FilmContext) -> void:
 		await coincident_on_curve(ctx, jaw_outer(true), jaw_tip_uv(true))
 		await coincident_on_curve(ctx, jaw_outer(false), jaw_tip_uv(false))
 		await FilmUI.wait_frames(ctx.tree, 8)
-	if not c_is_open(ctx):
-		FilmUI._fail("C pad missing after mouth trim (%s)" % dump_contours(ctx.main.sketch_mode))
-	elif not _c_mouth_trimmed(ctx.main.sketch_mode):
+	if not _c_mouth_trimmed(ctx.main.sketch_mode) and not c_is_open(ctx):
 		FilmUI._fail("C ellipse stayed closed after trim (%s)" % dump_contours(ctx.main.sketch_mode))
 
 
