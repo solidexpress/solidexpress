@@ -5,6 +5,14 @@ full-chain walk inherits whatever the previous step left on long-lived
 nodes and in the sketch graph. This file is the ledger: expected delta
 vs leftover.
 
+## Low-fps film (Andy, Dec 12)
+
+Unexpected walk deltas are filmed **before** product edits. Set
+`SX_WALK_FILM_DIR` so the harness writes `NNN-<row>.png` after every row
+(automation `screenshot`). Pair that with a 2–4 fps x11grab of the walk
+window (`ffmpeg -f x11grab -framerate 3`). Cite frame / PNG numbers here.
+Keep films out of git (`build/films/`, `*.webm`).
+
 ## Snapshot tool
 
 After every walk row the harness writes `out/state/<row>.json` via the

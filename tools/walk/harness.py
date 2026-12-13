@@ -270,9 +270,24 @@ class Walk:
         prefix = "resume-replay " if not record else ""
         print(f"{prefix}{rid:5} {verdict:8} {rec['seconds']:6.1f}s  {evidence[:220]}", flush=True)
         self._dump_state_snapshot(rid)
+        self._dump_row_film(rid)
         if str(verdict).startswith("PASS") and not os.environ.get("SX_CONFIRM_DIR", "").strip():
             self._snapshot_row(rid)
         return verdict
+
+    def _dump_row_film(self, rid: str) -> None:
+        """PNG after every row when SX_WALK_FILM_DIR is set (Andy Dec 12 film rule)."""
+        film = os.environ.get("SX_WALK_FILM_DIR", "").strip()
+        if not film:
+            return
+        dest = Path(film)
+        dest.mkdir(parents=True, exist_ok=True)
+        n = len(self.rows)
+        path = dest / f"{n:03d}-{rid}.png"
+        try:
+            self.d.screenshot(str(path))
+        except SxError as exc:
+            print(f"film-shot: {rid} {exc}", flush=True)
 
     def _dump_state_snapshot(self, rid: str) -> None:
         dest = self.out / "state" / f"{rid}.json"
