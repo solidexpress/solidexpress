@@ -2778,9 +2778,10 @@ func _nearest_trim_entity_at(pos2: Vector2, skip: Dictionary = {}) -> String:
 			best_id = str(id)
 	if best_line != "" and best_line != best_id and best_line_d <= best_d + 2.0:
 		var k := str(sketch.entity_info(best_id).get("type", ""))
-		# Only the C elliptical pad: overflow clicks sit on the remaining
-		# ellipse. Jaw trim is a circle/arc and must keep winning over walls.
-		if k == "ellipse" or k == "elliptical_arc":
+		# Overflow (x>5) clicks sit on the remaining ellipse; prefer the
+		# handle. Mouth trim is x<0 — a jaw wall must not steal the C
+		# (film_spanner stayed a 2159 mm² closed ellipse).
+		if (k == "ellipse" or k == "elliptical_arc") and pos2.x > 5.0:
 			return best_line
 	if best_line != "" and best_id == "":
 		return best_line
@@ -8082,7 +8083,7 @@ func _c_head_ready() -> bool:
 		return false
 	if _profile_has_type("circle"):
 		_c_head_armed = true
-		if _c_pad_golden.is_empty():
+		if _c_pad_golden.is_empty() and _profile_has_type("elliptical_arc"):
 			_c_pad_golden = _c_pad_only()
 			_c_pad_fid = editing_fid
 		return true
@@ -8111,8 +8112,7 @@ func _front_c_ring_present() -> bool:
 func _capture_c_pad_golden() -> void:
 	if sketch == null or not _c_pad_golden.is_empty():
 		return
-	if not _profile_has_type("elliptical_arc") and not (
-			_profile_has_type("ellipse") and _profile_has_type("circle")):
+	if not _profile_has_type("elliptical_arc"):
 		return
 	var pad := _c_pad_only()
 	if not pad.is_empty():
@@ -8137,7 +8137,7 @@ func _rearm_c_head_from_sketch() -> void:
 	if _front_c_ring_present() or _profile_has_type("elliptical_arc") \
 			or _profile_has_type("ellipse"):
 		_c_head_armed = true
-		if _c_pad_golden.is_empty():
+		if _c_pad_golden.is_empty() and _profile_has_type("elliptical_arc"):
 			_c_pad_golden = _c_pad_only()
 			_c_pad_fid = editing_fid
 		return
@@ -8155,7 +8155,7 @@ func _c_pad_only() -> Dictionary:
 			continue
 		var info: Dictionary = sketch.entity_info(id)
 		var kind := str(info.get("type", ""))
-		if kind == "elliptical_arc" or kind == "ellipse":
+		if kind == "elliptical_arc":
 			out[id] = info.duplicate(true)
 	return out
 

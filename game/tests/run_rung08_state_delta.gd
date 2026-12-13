@@ -385,6 +385,34 @@ func _trim_c_mouth_not_interior(ctx: FilmContext) -> void:
 		elif kind == "ellipse":
 			n_ell += 1
 	check(n_arc >= 1 and n_ell == 0, "mouth trim keeps elliptical_arc (arc=%d ell=%d)" % [n_arc, n_ell])
+	# Film trim_opening is world(-24.73, 4) beside a 17° jaw. That wall
+	# must not steal the C (film_spanner n=1 area 2159).
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	var deg := deg_to_rad(17.0)
+	var ca := cos(deg)
+	var sa := sin(deg)
+	check(sm.sketch.add_ellipse(0, 0, 27.5, 25.0, deg + PI * 0.5) != "", "17° ellipse")
+	var xj := -25.0 * sqrt(1.0 - (12.5 / 27.5) * (12.5 / 27.5))
+	var o_hi := Vector2(xj * ca - 12.5 * sa, xj * sa + 12.5 * ca)
+	var i_hi := Vector2((xj + 20.0) * ca - 12.5 * sa, (xj + 20.0) * sa + 12.5 * ca)
+	var o_lo := Vector2(xj * ca - (-12.5) * sa, xj * sa + (-12.5) * ca)
+	var i_lo := Vector2((xj + 20.0) * ca - (-12.5) * sa, (xj + 20.0) * sa + (-12.5) * ca)
+	sm.sketch.add_line(o_hi.x, o_hi.y, i_hi.x, i_hi.y)
+	sm.sketch.add_line(o_lo.x, o_lo.y, i_lo.x, i_lo.y)
+	sm.set_tool(SketchMode.Tool.TRIM)
+	var mouth := Vector2(-24.73 * ca - 4.0 * sa, -24.73 * sa + 4.0 * ca)
+	check(sm.trim_at(mouth), "17° mouth trim at film trim_opening")
+	n_arc = 0
+	n_ell = 0
+	for id in sm.sketch.entity_ids():
+		var kind17 := str(sm.sketch.entity_info(id).get("type", ""))
+		if kind17 == "elliptical_arc":
+			n_arc += 1
+		elif kind17 == "ellipse":
+			n_ell += 1
+	check(n_arc >= 1 and n_ell == 0, "17° mouth keeps elliptical_arc (arc=%d ell=%d)" % [n_arc, n_ell])
 	sm.cancel()
 
 
