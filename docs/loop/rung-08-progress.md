@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8q: walk 4 at Xvfb 1280×800 A5 Vertical PASS; 28 PASS / 3 FAIL save-path hex.sxp/path.sxp/final.sxp (game/ not --out); sweep 5/5. Walk 6 next. No PR.
 - WIP fix8q: film_spanner overflow split C 3× logged (n=5 617/585/415). Kernel 506/0. state_delta 95/0 C 1495.8. 1280 walks 4/6 next. No PR.
 - WIP fix8q: extra seat_handle after overflow UI trim restored golden and dropped C (n=2). Kernel-trim line only; no golden restore. Film retry 3. No PR.
 - WIP fix8q: film C mouth opened then overflow split C 589/585/427 (xmin 22.9). Drop y=±10 interior chords; overflow trims the handle line. Kernel overflow test next. No PR.
