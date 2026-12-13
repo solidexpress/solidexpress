@@ -93,6 +93,11 @@ static func shift_click_uv(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 	var screen := FilmUI.sketch_uv_to_screen(ctx, uv)
 	if screen == Vector2.ZERO:
 		screen = FilmUI.model_to_screen(ctx, sm.to_model(uv))
+	if not FilmUI.is_on_screen(ctx, screen):
+		await frame_uv(ctx, uv, span_at(uv), "Frame %s" % desc)
+		screen = FilmUI.sketch_uv_to_screen(ctx, uv)
+		if screen == Vector2.ZERO:
+			screen = FilmUI.model_to_screen(ctx, sm.to_model(uv))
 	if not FilmUI.require_on_screen(ctx, screen, desc):
 		return
 	await FilmUI.viewport_click(ctx, screen, FilmUICues.alert("Click", desc), false,

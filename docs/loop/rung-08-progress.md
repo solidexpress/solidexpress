@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8q: film_spanner Horizontal pair framed before shift-click (1629 x on 1600 vp). Re-run film then 1280 walks 4/6. No PR.
 - WIP fix8q: nest_plus_split_outers no longer lets a 21 mm² C sliver hide the 1495 split pad when the AF hex closes (walk 7 A18 / film_spanner). Kernel [rung07] 41/41. Rebuild sxcore + film next. No PR.
 - WIP fix8q: typed Control in top_chrome_bottom (GDScript infer). Re-run state_delta. No PR.
 - WIP fix8q: Power Trim interior refuse + 1280 FinishBar canvas (film 006-A4 / 012-A10). Kernel+state_delta next. No PR.
