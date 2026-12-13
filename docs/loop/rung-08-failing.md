@@ -60,7 +60,7 @@ confirm-r18 L2 labels `17°` (twice) + R15, **no 90°**. A22 **bodies=1**. C **1
 
 ### Walk 6 A13 open-loop revolve after 80 — closed in isolation; 1280 camera filmed
 
-confirm-r18 A12 **80 PASS**. A13 `profile has an open loop`. Isolated 1920 (film `walk6-arc/` **t580**) revolve **3/3**. confirm-r19 / film `walk6-1280-a12/` A12: **t0435** types 80, **t0474** accidental Revolve (FinishEndRow overlap), **t0477** Deleted body. Revolve+Done moved to FinishCommitRow. Carry a 1280 re-walk of A12 to the next confirm.
+confirm-r18 A12 **80 PASS**. A13 `profile has an open loop`. Isolated 1920 (film `walk6-arc/` **t580**) revolve **3/3**. confirm-r19 / film `walk6-1280-a12/` A12: **t0435** types 80, **t0474** accidental Revolve (FinishEndRow overlap), **t0477** Deleted body. Revolve+Done moved to FinishCommitRow. Isolated Xvfb 1280×800 (fix8q): A12 **80 PASS** (labels include 80); A13 still `profile has an open loop` (bodies=0). Camera/overlap closed; open-loop remains. Carry A13 1280 to **rung 9**.
 
 ### Walk 6 sweep bbox 300.6 vs 304.1 — closed in checkpoint
 
