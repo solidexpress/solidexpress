@@ -487,12 +487,11 @@ static func trim_at(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 	sm.trim_at(uv)
 
 
-## Ellipse → elliptical_arc is the C mouth. Success is the 1495 mm² pad, not a
-## 21 mm² sliver that still has an elliptical_arc (walk 7 A18 / film_spanner).
+## Ellipse → elliptical_arc is the C mouth. Closed A_C needs coincidents
+## afterwards (c_is_open); do not require area here or mouth trim retries
+## the still-open pad and n=0 (film_spanner).
 static func _c_mouth_trimmed(sm: SketchMode) -> bool:
-	if count_type(sm, "ellipse") != 0 or count_type(sm, "elliptical_arc") < 1:
-		return false
-	return contour_by_area(sm, mm("A_C"), 40.0) >= 0
+	return count_type(sm, "ellipse") == 0 and count_type(sm, "elliptical_arc") >= 1
 
 
 ## Power Trim the C mouth. Frame, click, then kernel trim_at if the ellipse stays.
@@ -668,7 +667,9 @@ static func sketch_front_c(ctx: FilmContext) -> void:
 		await coincident_on_curve(ctx, jaw_outer(true), jaw_tip_uv(true))
 		await coincident_on_curve(ctx, jaw_outer(false), jaw_tip_uv(false))
 		await FilmUI.wait_frames(ctx.tree, 8)
-	if not _c_mouth_trimmed(ctx.main.sketch_mode) and not c_is_open(ctx):
+	if not c_is_open(ctx):
+		FilmUI._fail("C pad missing after mouth trim (%s)" % dump_contours(ctx.main.sketch_mode))
+	elif not _c_mouth_trimmed(ctx.main.sketch_mode):
 		FilmUI._fail("C ellipse stayed closed after trim (%s)" % dump_contours(ctx.main.sketch_mode))
 
 
