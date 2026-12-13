@@ -609,6 +609,93 @@ TEST_CASE("rung07 mirror of C+handle does not clone the elliptical arc",
     CHECK(handle_xmin_of(outlines) <= 23.4);
 }
 
+TEST_CASE("rung07 walk A18 dumped C+handles still nest 1495",
+          "[rung07][replica][trim][a18dump]") {
+    Sketch sk("A18Dump");
+    sk.add_line(-24.9498, 5.4426, -5.8237, 11.29);
+    sk.add_line(-17.6402, -18.4647, 1.4856, -12.6176);
+    sk.add_arc(-10.0983, -3.088, 15.0, -0.6884, 1.2818);
+    sk.add_elliptical_arc(0.0, 0.0, 27.5, 25.0, kDeg + kPi * 0.5, 2.0427, 7.3821);
+    sk.add_circle(240.0, 0.0, 16.5);
+    sk.add_line(22.9437, 10.0, 226.8756, 10.0);
+    sk.add_line(23.9322, -9.9893, 226.8756, -10.0);
+    // Walk A18 construction-looking 8.367 chord and 12-point leftovers.
+    sk.add_line(-30.3867, 8.367, -0.3867, 8.367);
+    sk.add_line(254.4338, 0.0, 247.2169, 12.5);
+    sk.add_line(247.2169, 12.5, 232.7831, 12.5);
+    sk.add_line(232.7831, 12.5, 225.5662, 0.0);
+    sk.add_line(225.5662, 0.0, 232.7831, -12.5);
+    sk.add_line(232.7831, -12.5, 247.2169, -12.5);
+    sk.add_line(247.2169, -12.5, 254.4338, 0.0);
+    sk.add_line(252.5, 7.2169, 240.0, 14.4338);
+    sk.add_line(227.5, 7.2169, 227.5, -7.2169);
+    sk.add_line(240.0, -14.4338, 252.5, -7.2169);
+    sk.add_line(252.5, -7.2169, 252.5, 7.2169);
+    // Walk A18 leftover 12-point stubs (profile, not construction).
+    sk.add_line(240.0, 14.4338, 236.6506, 12.5);
+    sk.add_line(230.8494, 9.1506, 227.5, 7.2169);
+    sk.add_line(227.5, -7.2169, 230.8494, -9.1506);
+    sk.add_line(236.6506, -12.5, 240.0, -14.4338);
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    std::vector<double> areas;
+    std::ostringstream dump;
+    dump << err << " n=" << outlines.size();
+    for (const auto& o : outlines) {
+        areas.push_back(std::abs(o.area));
+        dump << " a=" << std::abs(o.area) << " w=" << o.size[0] << " h=" << o.size[1]
+             << " c=(" << (o.min[0] + o.size[0] * 0.5) << ","
+             << (o.min[1] + o.size[1] * 0.5) << ")";
+    }
+    std::sort(areas.begin(), areas.end(), std::greater<double>());
+    INFO(dump.str());
+    bool has_c = false;
+    for (double a : areas) {
+        if (std::abs(a - 1495.80) <= 40.0) has_c = true;
+    }
+    CHECK(has_c);
+    CHECK_FALSE((!areas.empty() && areas.back() > 10.0 && areas.back() < 40.0));
+}
+
+TEST_CASE("closed AF hex outline does not collapse the C pad to 21 mm2",
+          "[rung07][replica][contours][hexc]") {
+    // Walk A18: Power Trim lefts stay at (22.94, 10); the remaining C arc is
+    // unchanged. Closing the Ø33 AF hex (6th side) nested a 21.1 mm² sliver
+    // whose bbox is the C; that sliver hid the 1495 split pad (confirm-r19).
+    Sketch sk("HexOutlineC");
+    sk.add_line(-24.9498, 5.4426, -5.8237, 11.29);
+    sk.add_line(-17.6402, -18.4647, 1.4856, -12.6176);
+    sk.add_arc(-10.0983, -3.088, 15.0, -0.6884, 1.2818);
+    sk.add_elliptical_arc(0.0, 0.0, 27.5, 25.0, kDeg + kPi * 0.5, 2.0427, 7.3821);
+    sk.add_circle(240.0, 0.0, 16.5);
+    sk.add_line(22.9437, 10.0, 226.8756, 10.0);
+    sk.add_line(23.9322, -9.9893, 226.8756, -10.0);
+    const double hex[][4] = {
+        {254.4338, 0.0, 247.2169, 12.5},
+        {247.2169, 12.5, 232.7831, 12.5},
+        {232.7831, 12.5, 225.5662, 0.0},
+        {225.5662, 0.0, 232.7831, -12.5},
+        {232.7831, -12.5, 247.2169, -12.5},
+        {247.2169, -12.5, 254.4338, 0.0},
+    };
+    for (const auto& ln : hex) sk.add_line(ln[0], ln[1], ln[2], ln[3]);
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    std::ostringstream dump;
+    dump << err << " n=" << outlines.size();
+    double c_area = 0.0;
+    double crumb = 0.0;
+    for (const auto& o : outlines) {
+        const double a = std::abs(o.area);
+        dump << " a=" << a;
+        if (a > 1000.0 && a < 2000.0) c_area = a;
+        if (a > 10.0 && a < 40.0) crumb = a;
+    }
+    INFO(dump.str());
+    CHECK(c_area == Approx(1495.80).margin(40.0));
+    CHECK(crumb == 0.0);
+}
+
 TEST_CASE("rung07 interior pick does not Power Trim the C into a 21 mm2 crumb",
           "[rung07][replica][trim][interior]") {
     Sketch sk("InteriorC");

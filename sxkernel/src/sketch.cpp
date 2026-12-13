@@ -1440,7 +1440,14 @@ std::vector<TopoDS_Shape> nest_plus_split_outers(const gp_Pln& pln,
         if (s.IsNull() || s.ShapeType() != TopAbs_FACE) return false;
         return point_inside_face(TopoDS::Face(s), p);
     };
-    std::vector<TopoDS_Shape> out = nested;
+    // Chain can close a ~21 mm² elliptical-arc sliver whose UV bbox is the
+    // C pad (walk 7 A18 / film_spanner). That sliver's face then classifies
+    // the real 1495 mm² split pad as "inside nested" and the C is dropped.
+    // Keep nested pads; never let a smaller face hide a larger split pad.
+    std::vector<TopoDS_Shape> out;
+    for (const auto& n : nested) {
+        if (std::abs(shape::area(n)) >= kPadArea) out.push_back(n);
+    }
     for (const auto& f : split) {
         const double a = std::abs(shape::area(f));
         if (a < kPadArea) continue;
@@ -1448,6 +1455,7 @@ std::vector<TopoDS_Shape> nest_plus_split_outers(const gp_Pln& pln,
         if (com_inside_circle(c, circs)) continue;
         bool skip = false;
         for (const auto& n : nested) {
+            if (std::abs(shape::area(n)) + 1.0 < a) continue;
             if (inside(c, n)) {
                 skip = true;
                 break;
@@ -1455,6 +1463,7 @@ std::vector<TopoDS_Shape> nest_plus_split_outers(const gp_Pln& pln,
         }
         if (skip) continue;
         for (const auto& d : outers) {
+            if (std::abs(shape::area(d)) + 1.0 < a) continue;
             if (inside(c, d)) {
                 skip = true;
                 break;

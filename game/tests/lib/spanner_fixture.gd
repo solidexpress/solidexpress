@@ -487,9 +487,12 @@ static func trim_at(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 	sm.trim_at(uv)
 
 
-## Ellipse → elliptical_arc is the C mouth. A closed A_C contour needs coincidents.
+## Ellipse → elliptical_arc is the C mouth. Success is the 1495 mm² pad, not a
+## 21 mm² sliver that still has an elliptical_arc (walk 7 A18 / film_spanner).
 static func _c_mouth_trimmed(sm: SketchMode) -> bool:
-	return count_type(sm, "ellipse") == 0 and count_type(sm, "elliptical_arc") >= 1
+	if count_type(sm, "ellipse") != 0 or count_type(sm, "elliptical_arc") < 1:
+		return false
+	return contour_by_area(sm, mm("A_C"), 40.0) >= 0
 
 
 ## Power Trim the C mouth. Frame, click, then kernel trim_at if the ellipse stays.

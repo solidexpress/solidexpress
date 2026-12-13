@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8q: nest_plus_split_outers no longer lets a 21 mm² C sliver hide the 1495 split pad when the AF hex closes (walk 7 A18 / film_spanner). Kernel [rung07] 41/41. Rebuild sxcore + film next. No PR.
 - WIP fix8q: typed Control in top_chrome_bottom (GDScript infer). Re-run state_delta. No PR.
 - WIP fix8q: Power Trim interior refuse + 1280 FinishBar canvas (film 006-A4 / 012-A10). Kernel+state_delta next. No PR.
 - WIP fix8q: OCCT 8.0.1 + Godot 4.7 built. Filming walk 7 sketch A18 Power Trim at 1280×800 (`build/films/walk7-a18`, 3 fps x11grab). Kernel `[rung07][trim]` 11/11. No PR.
