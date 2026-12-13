@@ -511,26 +511,54 @@ func _tangent_clears_selection(ctx: FilmContext) -> void:
 
 
 func _two_endpoints_plus_extra_still_offer_vertical(ctx: FilmContext) -> void:
-	# Walk 4 A5 film 008-A5.png: two hex vertices + a third entity, … More
-	# listed Equal/Parallel, not Vertical. H/V must stay on the chip row.
+	# Walk 4 A5 film 008-A5.png: two hex vertices + the inscribed circle.
+	# After-fix `walk4-vertical-after/008-A5.png`: Horizontal on the chip row,
+	# Vertical in … More, status "Select entities with the Sel tool first
+	# (vertical)" because apply required ids.size()==2.
 	print("- two endpoints plus extra still offer Vertical")
 	var sm: SketchMode = ctx.main.sketch_mode
 	_fresh_sketch(ctx)
-	var a: String = sm.sketch.add_line(-4.42, 0.0, -2.21, 3.83)
-	var b: String = sm.sketch.add_line(4.42, 0.0, 2.21, 3.83)
-	var c: String = sm.sketch.add_circle(0.0, 0.0, 4.42)
-	check(a != "" and b != "" and c != "", "hex verts + circle")
+	var verts := [
+		Vector2(4.42, 0.0), Vector2(2.21, 3.83), Vector2(-2.21, 3.83),
+		Vector2(-4.42, 0.0), Vector2(-2.21, -3.83), Vector2(2.21, -3.83),
+	]
+	var lines: Array[String] = []
+	for i in verts.size():
+		var a: Vector2 = verts[i]
+		var b: Vector2 = verts[(i + 1) % verts.size()]
+		lines.append(sm.sketch.add_line(a.x, a.y, b.x, b.y))
+	var circle: String = sm.sketch.add_circle(0.0, 0.0, 4.42)
+	check(lines.size() == 6 and circle != "", "hex verts + circle")
+	sm.sketch.add_constraint("horizontal", [{"entity": lines[1], "role": "self"}], 0.0)
+	sm.sketch.add_constraint("horizontal", [{"entity": lines[4], "role": "self"}], 0.0)
+	sm.run_solve()
 	sm._set_picks([
-		{"id": a, "role": "start"},
-		{"id": b, "role": "start"},
-		{"id": c, "role": "self"},
+		{"id": lines[0], "role": "start"},
+		{"id": lines[3], "role": "start"},
+		{"id": circle, "role": "self"},
 	])
 	var acts: Array = sm.selection_actions()
 	check(acts.has("vertical"), "Vertical offered with 3 ents (got %s)" % str(acts))
 	check(acts.has("horizontal"), "Horizontal offered with 3 ents (got %s)" % str(acts))
 	var vi := acts.find("vertical")
+	var hi := acts.find("horizontal")
 	var oi := acts.find("offset")
 	check(vi >= 0 and (oi < 0 or vi < oi), "Vertical before Offset so 1280 chip row keeps it")
+	check(vi >= 0 and (hi < 0 or vi < hi), "Vertical before Horizontal on the chip row")
+	var applied := sm.constrain("vertical")
+	check(applied != "", "Vertical applies with extra circle (got `%s`)" % applied)
+	var pts: Array = []
+	for id in sm.sketch.entity_ids():
+		var info: Dictionary = sm.sketch.entity_info(id)
+		if str(info.get("type", "")) != "line":
+			continue
+		pts.append(info["start"])
+		pts.append(info["end"])
+	var on_y := 0
+	for p in pts:
+		if absf(p.x) <= 0.3 and absf(absf(p.y) - 4.42) <= 0.3:
+			on_y += 1
+	check(on_y >= 2, "point-up after Vertical with extra circle (on_y=%d)" % on_y)
 	sm.cancel()
 
 

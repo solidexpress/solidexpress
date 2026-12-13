@@ -1531,7 +1531,10 @@ func _on_sketch_solve(dofs: int, solve_status: String, conflicts: int) -> void:
 func _apply_constraint(type: String, value: float) -> void:
 	var result := sketch_mode.constrain(type, value)
 	if result == "":
-		_on_status("Select entities with the Sel tool first (%s)" % type)
+		if sketch_mode.last_relation_note != "":
+			pass  # constrain() already named the miss / conflict
+		else:
+			_on_status("Select entities with the Sel tool first (%s)" % type)
 	elif sketch_mode.last_relation_note != "":
 		pass  # constrain() already named the conflict or redundant set
 	else:

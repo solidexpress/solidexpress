@@ -119,7 +119,7 @@ Merged-at-identity 3MF (leftover nut bbox) and print 0.01 mm assembly tessellate
 - **run_rung08_export 6/10.** Sidecar JSON instances have no translation/meshes so bbox is 0 after preferring JSON over 3MF. Logged. Godot **263/1**.
 - **N21b 2/9 wall samples** under badges after fit_sketch (2 tries). Confirm-r19 N21b **9/9 PASS**.
 - **Walk 7 A18 Power Trim ate C** (confirm-r19). A18 `trimmed at c` lefts x=22.94; A21 contour 3 area **21.1** not C **1495**. Cascade FAIL 10 / final **4/8**. Same class as in-suite `film_spanner` n=2. Confirm-r18 was **8/8**. Isolated V-only + Select-only pad still leaves confirm 1280 C-mouth. Carry to **rung 9**.
-- **Walk 4 A5 Vertical popup** at confirm 1280×800. Film `008-A5.png`: 3 ents, More had no Vertical. H/V now prepended for ≥2 endpoint roles (`_two_endpoints_plus_extra_still_offer_vertical`). Re-film after this HEAD before calling it closed.
+- **Walk 4 A5 Vertical popup** at confirm 1280×800. Films `walk4-vertical/008-A5.png` (3 ents, no Vertical) and `walk4-vertical-after/008-A5.png` (Horizontal on row, Sel-tool-first). Apply two endpoints + V-before-H. Re-walk `walk4-vertical-after2` A5 **PASS** `Vertical: success` point-up. A6 save-path is film `--out`, not product.
 - **Walk 1 N17** third Esc leftover HudView (3-strike). Confirm-r19 still FAIL. L8 closed.
 - **Walk 3 N2** refuse_dim never opens editor (2-strike). N4 Offset 0 **PASS**. final **29/29**.
 

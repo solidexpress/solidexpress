@@ -2159,8 +2159,11 @@ func selection_actions() -> Array:
 		if _role_at(i) != "self":
 			n_ends += 1
 	if n_ends >= 2:
-		acts.append("horizontal")
+		# Vertical before Horizontal so the 1280 chip row keeps V (walk 4
+		# after-fix `008-A5.png`: Horizontal took the last slot, Vertical
+		# sat in … More, click applied with the 3-ent pick and returned "").
 		acts.append("vertical")
+		acts.append("horizontal")
 	elif selected.size() == 1 and _SketchVertical.offers(sketch, selected, selected_roles):
 		acts.append("vertical")
 	if selected.size() == 1 and sketch.entity_info(selected[0]).get("type", "") == "spline":
@@ -2171,8 +2174,8 @@ func selection_actions() -> Array:
 		# Endpoint pair first so Vertical/Horizontal stay on the chip row
 		# instead of … More (a More click would drop the selection).
 		if _endpoint_pick():
-			acts.append("horizontal")
 			acts.append("vertical")
+			acts.append("horizontal")
 		var t0: String = sketch.entity_info(selected[0]).get("type", "")
 		var t1: String = sketch.entity_info(selected[1]).get("type", "")
 		if (t0 == "circle" or t0 == "arc") and (t1 == "circle" or t1 == "arc"):
@@ -3032,10 +3035,15 @@ func _apply_region_pick(idx: int) -> void:
 ## A click nearer an endpoint than the line midpoint stores that endpoint.
 ## Arc / ellipse major-axis ends are the same: the R20 hook and the 35 mm ellipse.
 func _endpoint_pick() -> bool:
+	return _endpoint_count() > 0
+
+
+func _endpoint_count() -> int:
+	var n := 0
 	for i in selected.size():
 		if _role_at(i) != "self":
-			return true
-	return false
+			n += 1
+	return n
 
 
 func _is_point_pair(refs: Array) -> bool:
@@ -3524,15 +3532,17 @@ func constrain(type: String, value: float = 0.0) -> String:
 				cid = _SketchVertical.apply(sketch, selected, selected_roles)
 				added = cid != ""
 				if not added:
-					if _endpoint_pick() and selected.size() != 2:
-						status.emit("Vertical needs two endpoints")
+					if _endpoint_pick() and _endpoint_count() < 2:
+						last_relation_note = "Vertical needs two endpoints"
+						status.emit(last_relation_note)
 					return ""
 			else:
 				cid = _SketchHorizontal.apply(sketch, selected, selected_roles)
 				added = cid != ""
 				if not added:
-					if _endpoint_pick() and selected.size() != 2:
-						status.emit("Horizontal needs two endpoints")
+					if _endpoint_pick() and _endpoint_count() < 2:
+						last_relation_note = "Horizontal needs two endpoints"
+						status.emit(last_relation_note)
 					return ""
 		"parallel", "perpendicular", "equal":
 			if selected.size() == 2:

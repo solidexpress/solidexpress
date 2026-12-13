@@ -1,6 +1,6 @@
 # Rung 8 progress
 
-- WIP films cited: walk4 `008-A5` 3-ent More no Vertical; walk6-1280 t265 Line leftover / t310 Smart Dim circle; walk6-arc t580 80 holds R60; walk1 `016-N17` body still selected. H/V pin + clip-stub Select. No PR.
+- WIP films cited: walk4 `008-A5` 3-ent More no Vertical; after-fix `walk4-vertical-after/008-A5` Horizontal on row / Vertical in More / Sel-tool-first because apply required size==2 (vertices on inscribed circle). Apply two endpoints; V before H. Walk6-1280 t265 Line leftover / t310 Smart Dim circle; walk6-arc t580 80 holds R60; walk1 `016-N17` body still selected. No PR.
 - WIP Andy film rule: 3 fps x11grab + `SX_WALK_FILM_DIR` row PNGs of walk 6 A7–A14, walk 4 A5, walk 1 L8/N17 at 1280×800 **before** more product edits. No PR.
 - confirm-r19 **finished** 2026-12-13T00:45:44Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r19`. Confirm product `eab5b463`. Head `72bb77b4`. Kernel **501/0**. Lint **268**. Godot **264/1**. Walks **75 FAIL2 / 43 FAIL1 / 44 FAIL2 / 20 FAIL6 / 35 FAIL1 / 30 FAIL12 / 35 FAIL10 / 47 FAIL1**. Walk 8 final **10/10**. Walk 7 final **4/8** C crumb. wrench-t14 **18/22 DIAG**. Critique **7/10**. Result + failing rewritten. No second confirm. No PR.
 - WIP confirm-r19 godot **264/1** (`film_spanner` in-suite). Kernel **501/0**. Walks started. No PR.
