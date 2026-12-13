@@ -33,6 +33,7 @@ func _run() -> void:
 	_trim_vertical_stem_keeps_both_vertical(ctx)
 	_three_point_line_ends_not_vertex_coincident(ctx)
 	_dialog_dir_keeps_save_as_name(ctx)
+	_two_endpoints_plus_extra_still_offer_vertical(ctx)
 	await _leftover_hud_esc_clears_selection(ctx)
 	ctx.main.queue_free()
 	await process_frame
@@ -506,6 +507,30 @@ func _tangent_clears_selection(ctx: FilmContext) -> void:
 	var st := sm.constrain("tangent")
 	check(st != "failed", "tangent applied (%s)" % st)
 	check(sm.selected.is_empty(), "selection empty after tangent")
+	sm.cancel()
+
+
+func _two_endpoints_plus_extra_still_offer_vertical(ctx: FilmContext) -> void:
+	# Walk 4 A5 film 008-A5.png: two hex vertices + a third entity, … More
+	# listed Equal/Parallel, not Vertical. H/V must stay on the chip row.
+	print("- two endpoints plus extra still offer Vertical")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	var a: String = sm.sketch.add_line(-4.42, 0.0, -2.21, 3.83)
+	var b: String = sm.sketch.add_line(4.42, 0.0, 2.21, 3.83)
+	var c: String = sm.sketch.add_circle(0.0, 0.0, 4.42)
+	check(a != "" and b != "" and c != "", "hex verts + circle")
+	sm._set_picks([
+		{"id": a, "role": "start"},
+		{"id": b, "role": "start"},
+		{"id": c, "role": "self"},
+	])
+	var acts: Array = sm.selection_actions()
+	check(acts.has("vertical"), "Vertical offered with 3 ents (got %s)" % str(acts))
+	check(acts.has("horizontal"), "Horizontal offered with 3 ents (got %s)" % str(acts))
+	var vi := acts.find("vertical")
+	var oi := acts.find("offset")
+	check(vi >= 0 and (oi < 0 or vi < oi), "Vertical before Offset so 1280 chip row keeps it")
 	sm.cancel()
 
 

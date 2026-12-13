@@ -58,9 +58,9 @@ FinishBar Delete and skip-`pin_ends` restored labels `20 220 90 10 20 40 60 12.5
 
 confirm-r18 L2 labels `17°` (twice) + R15, **no 90°**. A22 **bodies=1**. C **1495.6**. final **8/8** vol **38967**. confirm-r19 keeps 17° / A22 bodies=1 but A18 trim ate C (area **21.1**). A37 is the godot **264/1** floor.
 
-### Walk 6 A13 open-loop revolve after 80 — closed in isolation
+### Walk 6 A13 open-loop revolve after 80 — closed in isolation; 1280 camera filmed
 
-confirm-r18 A12 **80 PASS**. A13 `profile has an open loop`. Source: A7 interior trim dropped Vertical; leftover 70 mm T-stem; 3-point R12.5 lacked vertex coincident. `trim_line` copies Vertical (not Horizontal) + `prepare_lower_stem` `sketch_remove` by id + 0.5 mm end coincidents. Isolated 1920×1143 N1–A15 **19/19** revolve **3/3** bbox **223.993**. confirm-r19 A12 is a different class: `sketch point is not on screen (no active sketch camera)` at 1280×800 cascade FAIL 12. Carry camera/1280 to **rung 9**.
+confirm-r18 A12 **80 PASS**. A13 `profile has an open loop`. Source: A7 interior trim dropped Vertical; leftover 70 mm T-stem; 3-point R12.5 lacked vertex coincident. Isolated 1920×1143 (film `build/films/walk6-arc/` **t580** Dim 80, R60 joined) N1–A15 revolve **3/3**. confirm-r19 / film `build/films/walk6-1280/` A12 is leftover Line after `_ensure_clip_stub` (**t265**) then `sketch_mode.active` false (**015-A12.png**). Select after clip stub + before Smart Dim. Carry any remaining 1280 camera miss to **rung 9**.
 
 ### Walk 6 sweep bbox 300.6 vs 304.1 — closed in checkpoint
 
@@ -119,7 +119,7 @@ Merged-at-identity 3MF (leftover nut bbox) and print 0.01 mm assembly tessellate
 - **run_rung08_export 6/10.** Sidecar JSON instances have no translation/meshes so bbox is 0 after preferring JSON over 3MF. Logged. Godot **263/1**.
 - **N21b 2/9 wall samples** under badges after fit_sketch (2 tries). Confirm-r19 N21b **9/9 PASS**.
 - **Walk 7 A18 Power Trim ate C** (confirm-r19). A18 `trimmed at c` lefts x=22.94; A21 contour 3 area **21.1** not C **1495**. Cascade FAIL 10 / final **4/8**. Same class as in-suite `film_spanner` n=2. Confirm-r18 was **8/8**. Isolated V-only + Select-only pad still leaves confirm 1280 C-mouth. Carry to **rung 9**.
-- **Walk 4 A5 Vertical popup** at confirm 1280×800 (`popup item not found: Vertical`). Isolated 1920×1143 **31/31** final **5/5**. Carry to **rung 9**.
+- **Walk 4 A5 Vertical popup** at confirm 1280×800. Film `008-A5.png`: 3 ents, More had no Vertical. H/V now prepended for ≥2 endpoint roles (`_two_endpoints_plus_extra_still_offer_vertical`). Re-film after this HEAD before calling it closed.
 - **Walk 1 N17** third Esc leftover HudView (3-strike). Confirm-r19 still FAIL. L8 closed.
 - **Walk 3 N2** refuse_dim never opens editor (2-strike). N4 Offset 0 **PASS**. final **29/29**.
 

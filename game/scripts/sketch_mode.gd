@@ -2152,7 +2152,16 @@ func selection_actions() -> Array:
 		return acts
 	acts.append("construction")
 	acts.append("delete")
-	if selected.size() == 1 and _SketchVertical.offers(sketch, selected, selected_roles):
+	# Endpoint verts first so H/V stay on the chip row at 1280. Walk 4 A5 film
+	# `008-A5.png` / x11 t70: 3 ents selected, … More had Equal/Parallel, no Vertical.
+	var n_ends := 0
+	for i in selected.size():
+		if _role_at(i) != "self":
+			n_ends += 1
+	if n_ends >= 2:
+		acts.append("horizontal")
+		acts.append("vertical")
+	elif selected.size() == 1 and _SketchVertical.offers(sketch, selected, selected_roles):
 		acts.append("vertical")
 	if selected.size() == 1 and sketch.entity_info(selected[0]).get("type", "") == "spline":
 		acts.append("spline_fit")

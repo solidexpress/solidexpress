@@ -180,6 +180,8 @@ class ProfileGestures:
         if arc:
             uv = self._pt(arc.get("center") or uv)
         before = {str(d.get("text", "")) for d in self.dims()}
+        self.click("rail:Select")
+        self.d.wait_idle(frames=1)
         self.clear_sketch_selection()
         self.fit_sketch()
         self.click("rail:SmartDim")
@@ -752,6 +754,10 @@ class ProfileGestures:
         self._set_snap(False)
         self.click(sketch=list(R12_CLIP))
         self._set_snap(was)
+        # Walk 6 A12 film t265: leftover Line drew along the baseline and the
+        # next show_sketch_point died ("no active sketch camera") at 1280.
+        self.click("rail:Select")
+        self.d.wait_idle(frames=1)
         self.refresh("sketch", "status")
 
 
