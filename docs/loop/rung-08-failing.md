@@ -1,8 +1,8 @@
-# Rung 8 failing — confirm-r19 (side-effect hunt)
+# Rung 8 failing — confirm-r20 (fix8q)
 
-Test-and-fix on `cursor/rung-08-20261019` confirm product `eab5b463`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+Test-and-fix on `cursor/rung-08-20261019` confirm product `87023e3f`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-13T00:45:44Z at `build/confirm-r19`. Kernel **501/0**. Lint **268**. Headless **264/1**. Walks **75 FAIL2 / 43 FAIL1 / 44 FAIL2 / 20 FAIL6 / 35 FAIL1 / 30 FAIL12 / 35 FAIL10 / 47 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 7 final **4/8** (C crumb). Walk 8 final **10/10**.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-13T22:31:33Z at `build/confirm-r20`. Kernel **506/0** (11540). Lint **268**. Headless **264/12**. Walks **70 FAIL6 BLOCKED1 / 43 FAIL1 / 45 FAIL1 / 31 FAIL1 / 27 FAIL8+gap1 / 32 FAIL13 BLOCKED1 / 42 FAIL4 / 47 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 7 final **7/8** C **1495.8** bbox **281.450**. Walk 8 final **10/10**. Walk 4 final **5/5**.
 
 ## Closed this round (confirm-r16)
 
@@ -54,13 +54,13 @@ FinishBar Delete and skip-`pin_ends` restored labels `20 220 90 10 20 40 60 12.5
 
 ## Remaining (log; do not loosen bands)
 
-### Walk 7 Fix-pin inferred 90° / A22 bodies=0 — closed on confirm-r18; C-trim reopened on confirm-r19
+### Walk 7 Fix-pin inferred 90° / A22 bodies=0 — closed; C-trim closed on confirm-r20 (volume still short)
 
-confirm-r18 L2 labels `17°` (twice) + R15, **no 90°**. A22 **bodies=1**. C **1495.6**. final **8/8** vol **38967**. confirm-r19 keeps 17° / A22 bodies=1 but A18 trim ate C (area **21.1**). A37 is the godot **264/1** floor.
+confirm-r18 L2 labels `17°` (twice) + R15, **no 90°**. A22 **bodies=1**. C **1495.6**. final **8/8** vol **38967**. confirm-r19 A18 ate C (area **21.1**). confirm-r20 A18 **PASS** xmin **22.944**, A21 C **1495.8**, boss **5/5**, final **7/8** bbox **281.450** vol **38540** (0.62% below 38782). A37 is the godot **264/12** floor.
 
-### Walk 6 A13 open-loop revolve after 80 — closed in isolation; 1280 camera filmed
+### Walk 6 A13 open-loop revolve after 80 — 1280 camera closed; open-loop remains
 
-confirm-r18 A12 **80 PASS**. A13 `profile has an open loop`. Isolated 1920 (film `walk6-arc/` **t580**) revolve **3/3**. confirm-r19 / film `walk6-1280-a12/` A12: **t0435** types 80, **t0474** accidental Revolve (FinishEndRow overlap), **t0477** Deleted body. Revolve+Done moved to FinishCommitRow. Isolated Xvfb 1280×800 (fix8q): A12 **80 PASS** (labels include 80); A13 still `profile has an open loop` (bodies=0). Camera/overlap closed; open-loop remains. Carry A13 1280 to **rung 9**.
+confirm-r18 A12 **80 PASS**. A13 `profile has an open loop`. Isolated 1920 (film `walk6-arc/` **t580**) revolve **3/3**. confirm-r19 / film `walk6-1280-a12/` A12: **t0435** types 80, **t0474** accidental Revolve (FinishEndRow overlap), **t0477** Deleted body. Revolve+Done moved to FinishCommitRow. confirm-r20 A12 **80 PASS** at 1280; A13 still `profile has an open loop` (bodies=0). Camera/overlap closed; open-loop remains. Carry A13 1280 to **rung 9**.
 
 ### Walk 6 sweep bbox 300.6 vs 304.1 — closed in checkpoint
 
@@ -118,11 +118,15 @@ Merged-at-identity 3MF (leftover nut bbox) and print 0.01 mm assembly tessellate
 - **Walk 8 final 6/10.** Closed: confirm-r17 **10/10**, 48 FAIL 1 (A37 floor).
 - **run_rung08_export 6/10.** Sidecar JSON instances have no translation/meshes so bbox is 0 after preferring JSON over 3MF. Logged. Godot **263/1**.
 - **N21b 2/9 wall samples** under badges after fit_sketch (2 tries). Confirm-r19 N21b **9/9 PASS**.
-- **Walk 7 A18 Power Trim ate C** (confirm-r19). A18 `trimmed at c` lefts x=22.94; A21 contour 3 area **21.1** not C **1495**. Cascade FAIL 10 / final **4/8**. Hex-nest sliver (21.1 hiding 1495) closed in kernel (`nest_plus_split_outers`, replica 41/41). Film then opened the mouth (`ellipse=0 arc=1`) but handle overflow at (18, ±10) still splits C at y=±10: n=5 **3945.8 / 617.8 / 585.4 / 415.5 / 275.2** (xmin 22.9). Isolated `trim_at`+seat keeps **1495.8** (state_delta). 3 film tries: (1) nest sliver (2) extra `seat_handle_on_c_pad` restored golden → n=2 no C (3) line-only overflow trim, still 3 lobes. Carry film overflow split / in-suite `film_spanner` to **rung 9**. Confirm-r18 was **8/8**.
-- **Walk 4 A5 Vertical popup** at confirm 1280×800. Films `walk4-vertical/008-A5.png` (3 ents, no Vertical) and `walk4-vertical-after/008-A5.png` (Horizontal on row, Sel-tool-first). Apply two endpoints + V-before-H. Re-walk `walk4-vertical-after2` A5 **PASS** `Vertical: success` point-up. A6 save-path is film `--out`, not product.
-- **Walk 1 N17** third Esc leftover HudView (3-strike). Confirm-r19 still FAIL. L8 closed.
-- **Walk 3 N2** refuse_dim never opens editor (2-strike). N4 Offset 0 **PASS**. final **29/29**.
+- **Walk 7 A18 Power Trim ate C** (confirm-r19) — **closed on confirm-r20** (C **1495.8**, bbox **281.450**). Hex-nest sliver skip <50 mm²; y=±10 remnants not frozen; overflow line-only trim. Exact-delta kernel `handle overflow trim does not split the C pad into 589/427` + `rung08_state_delta` `_handle_overflow_trim_keeps_c_pad`. Volume **38540** still 0.62% low. In-suite `film_spanner` still overflow n=2 **4000.1 / 275.2** (3 film tries). Carry film overflow / volume to **rung 9**.
+- **Walk 4 A5 Vertical popup** at confirm 1280×800 — **closed on confirm-r20** (A5 PASS, **31 FAIL 1** floor, final **5/5**). Film `walk4-vertical-after2/008-A5.png`.
+- **Walk 1 N17** third Esc leftover HudView (3-strike). confirm-r20 still FAIL. L8 closed.
+- **Walk 3 N2** — **closed on confirm-r20** (N2 PASS). final **29/29**. A26 godot floor only.
+- **Walk 1 A4/A8r/A9/N21b** (confirm-r20). A4 line-2 miss; A8r Jaw click 3 uncommitted; A9 first trim inert; N21b **2/9** (r19 was **9/9**). 1280 pick/chrome. Carry **rung 9**.
+- **Walk 5 A12 Vertical popup** at confirm 1280 (`popup item not found: Vertical`) → circular n=1, final **9/10**. New vs r19 **35 FAIL 1**. Carry **rung 9**.
+- **Walk 6 A13 open-loop** after A12 **80 PASS** at 1280. Carry **rung 9**.
+- **Headless 264/12** (r19 **264/1**). Failed: `run_automation_bridge_tests`, `run_film_manifest_smoke`, `run_film_spanner_tests`, `run_film_ubc_wrench_pointer_tests`, `run_rung01_replan17_input`, `run_rung01_replan19_glyphs`, `run_rung01_replan20_glyphs`, `run_rung01_replan20_jaw`, `run_rung01_sx038_regress`, `run_rung03_fillet_face`, `run_rung08_state_sharing`, `run_sweep_loft_solid_tests`. Carry **rung 9**.
 
 ## Not this round
 
-No second confirm. No band move. No racetrack inset. No PR. Headless **264/1**. Walk 7 not product-green on this confirm (C crumb). Walk 6 not 46/46 on this confirm (A12 camera at 1280). Walk 1 not 77/77 (N17 + A15 floor). Walks 2/5/8 1-fail are the `--a15` godot floor, not product vs main. Walk 8 product-green except A37 floor.
+No second confirm. No band move. No racetrack inset. No PR. Headless **264/12**. Walk 7 C pad product-green on this confirm except volume/film_spanner. Walk 6 not 46/46 (A13 open-loop). Walk 1 not 77/77 (A4/A8r/A9/N17/N21b + A15 floor). Walks 2/8 1-fail are the `--a15` godot floor. Walk 5 not the floor (Vertical popup). Walk 8 product-green except A37 floor.
