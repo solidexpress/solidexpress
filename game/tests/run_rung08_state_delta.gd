@@ -33,6 +33,7 @@ func _run() -> void:
 	_trim_vertical_stem_keeps_both_vertical(ctx)
 	_trim_horizontal_handle_does_not_copy_horizontal(ctx)
 	_trim_c_mouth_not_interior(ctx)
+	_handle_overflow_trim_keeps_c_pad(ctx)
 	_three_point_line_ends_not_vertex_coincident(ctx)
 	_dialog_dir_keeps_save_as_name(ctx)
 	_two_endpoints_plus_extra_still_offer_vertical(ctx)
@@ -413,6 +414,50 @@ func _trim_c_mouth_not_interior(ctx: FilmContext) -> void:
 		elif kind17 == "ellipse":
 			n_ell += 1
 	check(n_arc >= 1 and n_ell == 0, "17° mouth keeps elliptical_arc (arc=%d ell=%d)" % [n_arc, n_ell])
+	sm.cancel()
+
+
+func _handle_overflow_trim_keeps_c_pad(ctx: FilmContext) -> void:
+	print("- handle overflow trim keeps one C pad (~1495), not 589/427 lobes")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(false)
+	sm.infer_enabled = false
+	var deg := deg_to_rad(17.0)
+	var ell: String = sm.sketch.add_ellipse(0, 0, 27.5, 25.0, deg + PI * 0.5)
+	var xj := -25.0 * sqrt(1.0 - (12.5 / 27.5) * (12.5 / 27.5))
+	var ca := cos(deg)
+	var sa := sin(deg)
+	var o_hi := Vector2(xj * ca - 12.5 * sa, xj * sa + 12.5 * ca)
+	var i_hi := Vector2((xj + 20.0) * ca - 12.5 * sa, (xj + 20.0) * sa + 12.5 * ca)
+	var o_lo := Vector2(xj * ca - (-12.5) * sa, xj * sa + (-12.5) * ca)
+	var i_lo := Vector2((xj + 20.0) * ca - (-12.5) * sa, (xj + 20.0) * sa + (-12.5) * ca)
+	sm.sketch.add_line(o_hi.x, o_hi.y, i_hi.x, i_hi.y)
+	sm.sketch.add_line(o_lo.x, o_lo.y, i_lo.x, i_lo.y)
+	var cx_local := (xj + 20.0) - sqrt(15.0 * 15.0 - 12.5 * 12.5)
+	var c15 := Vector2(cx_local * ca, cx_local * sa)
+	sm.sketch.add_arc(c15.x, c15.y, 15.0, atan2(i_lo.y - c15.y, i_lo.x - c15.x),
+			atan2(i_hi.y - c15.y, i_hi.x - c15.x))
+	check(sm.sketch.trim_entity(ell, -25.0 * ca, -25.0 * sa), "mouth open")
+	sm.sketch.add_circle(240, 0, 16.5)
+	sm.sketch.add_line(18, 10, 226.876, 10)
+	sm.sketch.add_line(18, -10, 226.876, -10)
+	sm.set_tool(SketchMode.Tool.TRIM)
+	check(sm.trim_at(Vector2(18, 10)), "overflow upper")
+	check(sm.trim_at(Vector2(18, -10)), "overflow lower")
+	if sm.has_method("seat_handle_on_c_pad"):
+		sm.seat_handle_on_c_pad()
+	var c_area := 0.0
+	var lobes := 0
+	if sm.sketch.has_method("contour_outlines"):
+		for row in sm.sketch.contour_outlines():
+			var a := absf(float(row.get("area", 0.0)))
+			if a > 1000.0 and a < 2000.0:
+				c_area = a
+			if a > 400.0 and a < 700.0:
+				lobes += 1
+	check(absf(c_area - 1495.8) <= 40.0, "C pad after overflow (got %.1f)" % c_area)
+	check(lobes == 0, "no 589/427 C lobes (n=%d)" % lobes)
 	sm.cancel()
 
 

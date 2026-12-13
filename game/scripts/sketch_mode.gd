@@ -8182,7 +8182,13 @@ func _c_head_row_is_west(row: Dictionary) -> bool:
 	# Handle overflow 18→227 has an end inside the C; its midpoint (~122)
 	# is the ring half. Only freeze entities that live on the open end.
 	if row.has("start") and row.has("end"):
-		var mid: Vector2 = ((row["start"] as Vector2) + (row["end"] as Vector2)) * 0.5
+		var a: Vector2 = row["start"]
+		var b: Vector2 = row["end"]
+		var mid: Vector2 = (a + b) * 0.5
+		# Interior remnant (18, ±10)→C rim. Restoring it after Power Trim
+		# splits the pad into 589/585/427 (film after-handle, xmin 22.9).
+		if absf(a.y - b.y) < 1.5 and absf(absf(mid.y) - 10.0) < 0.8:
+			return false
 		if mid.x < 80.0:
 			return true
 	if row.has("center") and (row["center"] as Vector2).x < 80.0:
@@ -8414,7 +8420,51 @@ func _seat_handle_on_c_pad() -> void:
 			{"entity": str(id), "role": role},
 			{"entity": ell_id, "role": "self"},
 		], 0.0)
+	_drop_handle_c_interior_chords()
 	_drop_c_handle_west_cap()
+
+
+## Interior Power Trim of the handle (C hit + ring hit) keeps the west
+## remnant through the pad. Film after-handle dump: C split into 589/585/427
+## at y=±10 instead of one 1495 pad (xmin 22.9, vol 26749). Drop those
+## chords; do not drop the long handle (xmax past the ring).
+func _drop_handle_c_interior_chords() -> void:
+	if sketch == null:
+		return
+	var ell: Dictionary = {}
+	for id in sketch.entity_ids():
+		if sketch.is_construction(id):
+			continue
+		var info: Dictionary = sketch.entity_info(id)
+		var kind := str(info.get("type", ""))
+		if kind == "elliptical_arc" or kind == "ellipse":
+			ell = info
+			break
+	if ell.is_empty():
+		return
+	var drop_ids: Array[String] = []
+	for id in sketch.entity_ids():
+		if sketch.is_construction(id):
+			continue
+		var info: Dictionary = sketch.entity_info(id)
+		if str(info.get("type", "")) != "line":
+			continue
+		var a: Vector2 = info.get("start", Vector2.ZERO)
+		var b: Vector2 = info.get("end", Vector2.ZERO)
+		if absf(a.y - b.y) > 1.5:
+			continue
+		var y := (a.y + b.y) * 0.5
+		if absf(absf(y) - 10.0) > 0.8:
+			continue
+		var hit := _ellipse_plus_x_at_y(ell, y)
+		if hit == Vector2.ZERO:
+			continue
+		var west_x := minf(a.x, b.x)
+		var east_x := maxf(a.x, b.x)
+		if east_x <= hit.x + 1.5 and west_x < hit.x - 0.4:
+			drop_ids.append(str(id))
+	for eid in drop_ids:
+		sketch.remove_entity(eid)
 
 
 ## Leftover near-vertical chord at x≈23 after trim (t0285 west is the

@@ -725,6 +725,35 @@ TEST_CASE("rung07 interior pick does not Power Trim the C into a 21 mm2 crumb",
     CHECK(c_area > 200.0);
 }
 
+TEST_CASE("handle overflow trim does not split the C pad into 589/427",
+          "[rung07][replica][trim][overflow]") {
+    // Film after-handle: n=5 areas 4000 / 589.7 / 585.4 / 427.1 / 275.2.
+    // Untrimmed (18, ±10)→ring lines chord the open C. Power Trim at the
+    // overflow click must leave one ~1495 pad (confirm-r18 / walk 7 A18).
+    Sketch sk("OverflowC");
+    add_spanner_c(sk);
+    sk.add_circle(240.0, 0.0, 16.5);
+    auto hi = sk.add_line(18.0, 10.0, 226.876, 10.0);
+    auto lo = sk.add_line(18.0, -10.0, 226.876, -10.0);
+    REQUIRE(sketch_tools::trim_entity(sk, hi.str(), 18.0, 10.0));
+    REQUIRE(sketch_tools::trim_entity(sk, lo.str(), 18.0, -10.0));
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    double c_area = 0.0;
+    int split_lobes = 0;
+    std::ostringstream dump;
+    dump << err << " n=" << outlines.size();
+    for (const auto& o : outlines) {
+        const double a = std::abs(o.area);
+        dump << " a=" << a;
+        if (a > 1000.0 && a < 2000.0) c_area = a;
+        if (a > 400.0 && a < 700.0) ++split_lobes;
+    }
+    INFO(dump.str());
+    CHECK(c_area == Approx(1495.80).margin(40.0));
+    CHECK(split_lobes == 0);
+}
+
 TEST_CASE("interior trim copies Vertical not Horizontal",
           "[rung07][trim][remnant]") {
     Sketch vert("VStem");
