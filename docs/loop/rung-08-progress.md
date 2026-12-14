@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r24 kernel **508/0** (11551, +mixed R30). Lint **268**. Godot in-suite `film_spanner`. Product `03a23dc1`. No PR.
 - WIP fix8s: iso-walk7 **45 FAIL1** A24 **PASS** final **38967.9 8/8**. iso-walk3 **45 FAIL1** L7 cap **[158,168,184]**. Starting confirm-r24. No PR.
 - WIP fix8s: iso-walk7 A24 **PASS** fillet 30 n=2, A26 neck **5/5** vol **42831**. Try 3 of A24. L7 try3 in flight. No PR.
 - WIP fix8s: L7 try2 isolated same `[29,32,41]`. Hide Timeline before cap sample. iso-walk7 still before A24. No PR.
