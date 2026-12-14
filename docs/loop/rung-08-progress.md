@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r23 r7 **40 FAIL5+gap1** A24 `graph_add_fillet failed` (same class as r22). r8 in flight A15. r1 **77** r2 **44** r4 **32** r5 **36** r6 **46** floors. r3 **46 FAIL2** L7. No PR.
 - WIP fix8s: confirm-r23 r5 **36 FAIL1** r6 **46 FAIL1** (A12/A13 **PASS**). r7 in flight N1. r1 **77** r2 **44** r4 **32** floors. r3 **46 FAIL2** L7 cap-colour. No PR.
 - WIP fix8s: confirm-r23 r1 **77 FAIL1** r2 **44 FAIL1** r3 **46 FAIL2** (A19 fillet **PASS**, extra L7 cap-colour, A26 floor). r4 **32 FAIL1** A10 **PASS**. r5 in flight N4. Godot **264/2**. No PR.
 - WIP fix8s: confirm-r23 r1 **77 FAIL1** (N17+N21b **PASS**, A15 floor). r2 **44 FAIL1** (Fillet r=100 closed). r3 in flight N8. Godot **264/2** (spanner + replan19 echo 200, overflow narrowed to camera digits). No PR.
