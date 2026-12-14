@@ -1,0 +1,12 @@
+{
+  "cause": "Shaft midpoints sat under the circle; the thin line was not the pick. Closed on confirm-r21.",
+  "does": "Select both shaft lines as thin construction (not fat profile) then delete/undo.",
+  "expected": "Each shaft-line click is Selected 1 sketch entity. Lines stay construction.",
+  "happened": "confirm-r20: click yanked the circle (lines-as-fat skip-yank). Film 008-A4.png.",
+  "resolution": "1280x800",
+  "row": "A4",
+  "short": "lines-as-fat",
+  "source": "r20-film",
+  "verdict": "FAIL",
+  "walk": 1
+}

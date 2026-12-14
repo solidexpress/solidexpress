@@ -15,6 +15,7 @@ from pathlib import Path
 
 from sxdrive import SxDrive, SxError
 from walk.expect import State, gate as gate_reasons
+from walk import failure_shots
 
 class RowAbort(Exception):
     """A clause already failed; the rest of the row cannot run."""
@@ -224,6 +225,7 @@ class Walk:
             print(f"{prefix}{rid:5} {rec['verdict']:16} {rec['seconds']:6.1f}s  {rec['evidence'][:220]}", flush=True)
             return rec["verdict"]
         bodies_before = [str(b.get("name", "")) for b in (self.refresh("bodies").get("bodies") or [])]
+        shot = failure_shots.begin(self, rid) if record else None
         try:
             self._row_fn(rid)(self)
         except RowAbort:
@@ -271,6 +273,8 @@ class Walk:
         print(f"{prefix}{rid:5} {verdict:8} {rec['seconds']:6.1f}s  {evidence[:220]}", flush=True)
         self._dump_state_snapshot(rid)
         self._dump_row_film(rid)
+        if shot is not None:
+            failure_shots.finish(self, rid, rec, shot)
         if str(verdict).startswith("PASS") and not os.environ.get("SX_CONFIRM_DIR", "").strip():
             self._snapshot_row(rid)
         return verdict

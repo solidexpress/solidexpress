@@ -1,0 +1,12 @@
+{
+  "cause": "\u00d810 was too small at 1280 fit; Vertical offered the two circles instead of the centres. Closed on confirm-r21.",
+  "does": "\u00d810 on +Y, dim \u00d810 and 94, Vertical the two centres.",
+  "expected": "Vertical: success; seed on +Y.",
+  "happened": "confirm-r20: Vertical skipped (yank / two-circle offer). Film 015-A12.png.",
+  "resolution": "1280x800",
+  "row": "A12",
+  "short": "vertical-skip",
+  "source": "r20-film",
+  "verdict": "FAIL",
+  "walk": 5
+}

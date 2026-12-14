@@ -1,0 +1,12 @@
+{
+  "cause": "Suite-count, not a viewport miss.",
+  "does": "Walk 2 headless floor (kernel / godot / lint / unit / registry / errors).",
+  "expected": "Godot clause ok (0 failed suites).",
+  "happened": "godot floor \u2014 same 264/8 as confirm-r21. Box part is fine.",
+  "resolution": "1280x800",
+  "row": "A25",
+  "short": "godot-floor",
+  "source": "godot-floor",
+  "verdict": "FAIL",
+  "walk": 2
+}

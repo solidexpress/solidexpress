@@ -1,0 +1,12 @@
+{
+  "cause": "In-suite UI tests, not the walk part. See Headless bar in docs/loop/rung-08-result.md.",
+  "does": "End-of-walk headless floor: lint + make test-godot (not a viewport action).",
+  "expected": "Godot suites 0 failed.",
+  "happened": "suites: 264 run, 8 failed (confirm-r21). Viewport is the finished wrench.",
+  "resolution": "1280x800",
+  "row": "A15",
+  "short": "godot-floor",
+  "source": "godot-floor",
+  "verdict": "FAIL",
+  "walk": 1
+}

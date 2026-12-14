@@ -1,0 +1,12 @@
+{
+  "cause": "Trim overflow / nest sliver hid the split pad. 50 mm\u00b2 floor + elliptical mouth closed volume on r21.",
+  "does": "Coincident handle ends on the C, Power Trim overflow, seat on the ellipse.",
+  "expected": "C pad kept (~1495 mm\u00b2); xmin<=23.4; not a 21 mm\u00b2 sliver.",
+  "happened": "confirm-r19 ate C (area 21.1). confirm-r20 A18 PASS but final volume 38540 (0.62% low).",
+  "resolution": "1280x800",
+  "row": "A18",
+  "short": "power-trim",
+  "source": "r20-state",
+  "verdict": "FAIL",
+  "walk": 7
+}

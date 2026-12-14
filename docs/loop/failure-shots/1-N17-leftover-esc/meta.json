@@ -1,0 +1,12 @@
+{
+  "cause": "Esc ladder treats leftover-body Esc as keep-selection (same class as ViewHud Esc). 3-strike finding.",
+  "does": "Select the blank body, Esc out of View menu and ViewHud, then a third Esc.",
+  "expected": "Menu/Hud Esc keep the body selected. Third Esc clears selection.",
+  "happened": "Third Esc left Selected body (confirm-r21 still FAIL). Live recapture overwrites this folder.",
+  "resolution": "1280x800",
+  "row": "N17",
+  "short": "leftover-esc",
+  "source": "r20-film",
+  "verdict": "FAIL",
+  "walk": 1
+}

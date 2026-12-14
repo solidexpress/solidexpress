@@ -13,6 +13,20 @@ Unexpected walk deltas are filmed **before** product edits. Set
 window (`ffmpeg -f x11grab -framerate 3`). Cite frame / PNG numbers here.
 Keep films out of git (`build/films/`, `*.webm`).
 
+## Failure shots (Andy, Dec 13)
+
+Every FAIL in any walk or confirm run is recaptured as images Andy can
+read. `tools/walk/harness.py` `run_row` screenshots **before** the row,
+grabs the display at 3 fps during it, then on FAIL writes:
+
+`docs/loop/failure-shots/<walk>-<row>-<short>/{before.png,after.png,f###.png}`
+
+plus a `README.md` (step / expected / happened / state-snapshot diff /
+cause) and regenerates [`docs/loop/failure-shots/INDEX.md`](failure-shots/INDEX.md).
+Frames are ≤20, downscaled to ~960 px wide. Godot-floor rows skip the
+x11grab (the miss is a suite count, not a viewport click). Disable with
+`SX_FAILURE_SHOTS=0`.
+
 ## Snapshot tool
 
 After every walk row the harness writes `out/state/<row>.json` via the

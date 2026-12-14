@@ -1,0 +1,12 @@
+{
+  "cause": "C-pad nest sliver from A18-era trim. confirm-r21 vol 38967.9 (8/8).",
+  "does": "Final volume probe after dress (fillets + mirror).",
+  "expected": "Volume inside 38782 \u00b10.5% (~38968 class).",
+  "happened": "confirm-r20: vol 38540 (7/8). C was 1495.8; recess/handle short.",
+  "resolution": "1280x800",
+  "row": "A34",
+  "short": "volume-short",
+  "source": "r20-state",
+  "verdict": "FAIL",
+  "walk": 7
+}

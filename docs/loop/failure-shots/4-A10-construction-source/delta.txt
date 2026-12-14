@@ -1,0 +1,13 @@
+hover.snap[1] 94.0 -> 47.0
+hover.uv[1] 94.0 -> 47.0
+scratch.sketch.selected 0 -> 2
+scratch.sketch.tool 1 -> 6
+scratch.sketch.tool_points 2 -> 0
+scratch.sketch.undo_n 2 -> 4
+selection.sketch len 0->2
+sketch_live.entities list 2->2 [{"construction": false, "end": [37.0, 0.0], "id": "e09f5cfc-8a30-4cdc-8efb-880… -> [{"construction": false, "end": [37.0, 0.0], "id": "e09f5cfc-8a30-4cdc-8efb-880…
+sketch_live.snap[1] 94.0 -> 47.0
+sketch_live.tool_points len 2->0
+status 'Line — click 2 points (or type a length)' -> 'Construction on'
+tool.id 1 -> 6
+undo.sketch 2 -> 4
