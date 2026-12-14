@@ -123,6 +123,11 @@ class Rows03Chunk5:
 
     @row("L7", chunk=5, on="rung03", expect={"blocker": "A23", "part": True})
     def row_L7(self) -> None:
+        # Timeline leftover covers the −X wall sample (iso left). Cap then
+        # reads chrome [29,32,41] instead of SectionPlane.CAP_COLOUR.
+        self._hide_timeline()
+        self.view_key("7")
+        self.d.wait_idle(frames=8)
         cap = self.pixel_is(WALL_POINT, CAP_COLOUR, tol=6)
         self.clause("cap colour", cap["ok"], f"got={cap['got']} want={cap['want']}")
         removed = self.pixel_at(REMOVED_POINT)

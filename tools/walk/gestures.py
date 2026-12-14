@@ -463,6 +463,12 @@ class WalkGestures(Walk):
         self.menu("View", "Timeline")
         self.d.wait_idle(frames=2)
 
+    def _hide_timeline(self) -> None:
+        if not self._timeline_visible():
+            return
+        self.menu("View", "Timeline")
+        self.d.wait_idle(frames=2)
+
 
 def label_reads(token: str, text: str) -> bool:
     t = str(text).replace(" ", "")

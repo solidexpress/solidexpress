@@ -132,3 +132,4 @@ First divergence per walk names the source. Recorded as they are found:
 
 Do not reset between tests. Fix why the state is shared (per-sketch /
 per-mode), then add a delta test that the leftover path stays empty.
+| 3 | L7 cap-colour | `[29,32,41]` background | confirm-r23 / iso-walk3: Timeline leftover covers the −X wall under iso. Source: `_hide_timeline` then view 7 before `pixel_is`. |
