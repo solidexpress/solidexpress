@@ -2,12 +2,12 @@ finish.extrude_distance 1.0 -> 20.0
 input.last_accepted_code 55 -> -1
 input.memo_n 53 -> 0
 scratch.sketch.has_sketch True -> False
-scratch.sketch.intersection_n 38 -> 0
+scratch.sketch.intersection_n 37 -> 0
 scratch.sketch.last_dofs 4 -> -1
 scratch.sketch.last_solve_status 'success' -> ''
 scratch.sketch.tool 1 -> 0
 scratch.sketch.undo_n 4 -> 0
-status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r22/walk7/final-reopen.3mf'
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r23/walk7/final-reopen.3mf'
 tool.id 1 -> 0
 undo.doc 26 -> 0
 undo.sketch 4 -> 0

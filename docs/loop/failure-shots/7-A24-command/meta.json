@@ -5,7 +5,7 @@
   "happened": "command=FAIL: graph_add_fillet failed",
   "resolution": "1280x800",
   "row": "A24",
-  "seconds": 8.34,
+  "seconds": 8.61,
   "short": "command",
   "source": "live-rerun",
   "verdict": "FAIL runner-gap",

@@ -32,4 +32,4 @@ command=FAIL: graph_add_fillet failed
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png, f007.png, f008.png, f009.png, f010.png, f011.png, f012.png
+- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png, f007.png, f008.png, f009.png, f010.png, f011.png

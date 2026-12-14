@@ -16,7 +16,7 @@
 
 ## What happened
 
-order=FAIL: ['sketch', 'extrude', 'extrude', 'fillet']; names distinct=ok: ['sketch 1', 'extrude 2', 'extrude 3']; one body=ok: [{'aim': [5.934, -26.834, 0.0], 'hidden': False, 'id': 'bad52bf9-fef7-4bf9-b270-72fedd5e253d', 'max': [256.5, 27.295, 5.0], 'min': [-24.95, -27.295, -5.0], 'name': 'extrude 2', 'screen': [507.5, 497.04], 'volume': 41868.6107604049}]
+order=FAIL: ['sketch', 'extrude', 'extrude', 'fillet']; names distinct=ok: ['sketch 1', 'extrude 2', 'extrude 3']; one body=ok: [{'aim': [5.934, -26.834, 0.0], 'hidden': False, 'id': 'df1bbbce-27f0-4e58-9ca4-806e96f8b344', 'max': [256.5, 27.295, 5.0], 'min': [-24.95, -27.295, -5.0], 'name': 'extrude 2', 'screen': [507.5, 497.04], 'volume': 41868.6085590599}]
 
 ## State-snapshot diff
 

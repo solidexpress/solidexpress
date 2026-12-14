@@ -1,24 +1,23 @@
-# Rung 8 failing — confirm-r22 (fix8s)
+# Rung 8 failing — confirm-r23 (fix8s)
 
-Test-and-fix on `cursor/rung-08-20261019` confirm product `5ed383e6`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+Test-and-fix on `cursor/rung-08-20261019` confirm product `df1395f2`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-14T17:17:06Z at `build/confirm-r22`. Kernel **507/0** (11542). Lint **268**. Headless **264/5**. Walks **75 FAIL2 / 31 FAIL12+B1 / 40 FAIL6 / 31 FAIL1 / 35 FAIL1 / 45 FAIL1 / 40 FAIL5+gap1 / 47 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 4 A10 **PASS cons=2** vol **6311.7**. Walk 1 N17 **PASS**. Walk 7 final **7/8** vol **37988.8**. Walk 8 final **10/10**.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-14T21:59:17Z at `build/confirm-r23`. Kernel **507/0** (11542). Lint **268**. Headless **264/2**. Walks **76 FAIL1 / 43 FAIL1 / 44 FAIL2 / 31 FAIL1 / 35 FAIL1 / 45 FAIL1 / 40 FAIL5+gap1 / 47 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 4 A10 **PASS cons=2**. Walk 1 N17 **PASS**. Walk 2 A9 Fillet **10.00**. Walk 7 final **7/8** vol **37995**. Walk 8 final **10/10**.
 
-## Closed this round (confirm-r22)
+## Closed this round (confirm-r23)
 
-- **Walk 4 A10 construction** — **VERIFIED** cons=2 bbox 7.650×98.417 vol 6311.7. A21 floor only.
-- **Walk 1 N17 leftover Esc** — full-chain **PASS** `Selection cleared`. Exact-delta `_leftover_hud_esc_clears_selection` still in force.
-- Headless vs r21 **264/8**: `replan15` C2, `replan16` V3, `film_ubc`, `film_manifest_smoke` already green in-suite. Still red in r22: `film_spanner` overflow n=2 (3-strike class), `rung01_wrench` `5` off-canvas, plus new `place_tests` ORBIT / `select_tests` empty-click / `visibility_tests` BOX_SELECT from C2 `_pointer_off_model`.
+- **Walk 4 A10 construction** — **VERIFIED** again cons=2.
+- **Walk 1 N17 leftover Esc** — full-chain **PASS** `Selection cleared`.
+- **Walk 1 N21b** — **PASS** (8/9 wall samples).
+- **Walk 2 A9 / walk 3 A19 Fillet r=100 leftover** — A9 **Fillet 4 edges 10.00 applied**; A19 **Fillet 9 edges 5.00 applied**. StripR overflow view-key + Tab-after-type. Exact-delta `_view_key_does_not_inflate_strip_radius`.
+- Headless vs r22 **264/5**: empty-click / orbit / BOX_SELECT / wrench `5` green in-suite. Still red: `film_spanner` overflow n=2; `replan19_keys` echo `'200'` (fixed on disk `89182b73` after this godot run).
 
-## Remaining after r22 (fix in product this HEAD)
+## Remaining after r23 (product this HEAD `773e1def`)
 
-- **Walk 2 A9 / walk 3 A19 Fillet r=100 leftover.** N5 typed 10; failure-shot isometric 7 while StripR focused → 107 clamp 100. Product + harness + exact-delta this HEAD. Confirm-r23 is the gate.
-- **Walk 1 N21b 7/9** wall samples under badges (r21 was 9/9). 3 tries then finding.
-- **Walk 7 A24** `graph_add_fillet failed` cascade neck 4/5 final 7/8. 3 tries then finding.
-- **`film_spanner` overflow n=2 4000.9/275.2** — 3-strike class (isolated still 4/2). Carry **rung 9**.
-- **Godot empty-click / orbit / BOX_SELECT / wrench `5`.** Isolated green this HEAD: select **100/0**, place **110/0**, visibility **34/0**, wrench **711/0**. Confirm-r23 is the gate.
-
-## Closed this round (confirm-r16)
+- **Walk 7 A24** `graph_add_fillet failed` (`limit 26.000; 6.000 mm vertical at (22.944, 10.000)`). Mixed neck+extra refused before void-wedge. Product: `XY_ALIGN_MM` 1.0 + drop extras then wedge; walk catches `SxError`. Catch2 `R30 mixed neck plus a long plate edge still wedges the neck`. Isolated walk 7 is try 3.
+- **Walk 3 L7 cap-colour** `[29,32,41]` vs `(158,168,184)`. Try 1 (r23). Isolated then finding.
+- **`film_spanner` overflow n=2 4001.4/275.2** — 3-strike class. Carry **rung 9**.
+- **`replan19_keys` echo '200'** — overflow ate final 0; narrowed to camera digits 1–4,6–8 after this godot run. Next confirm is the gate.
 
 ## Closed this round (confirm-r16)
 
