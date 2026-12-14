@@ -1,6 +1,6 @@
 # Rung 8 progress
 
-- WIP fix8r: Godot `rung04_vertical` **12/0** (one-endpoint Vertical refuses) + `rung03_offset` **61/0** (Ø60 callout). Remaining: film_manifest_smoke / film_spanner / film_ubc / replan15 / replan16 / rung01_wrench. Walks run 1 https://github.com/solidexpress/solidexpress/actions/runs/49213507446 in_progress; run 3 https://github.com/solidexpress/solidexpress/actions/runs/49215942165 pending. No PR.
+- WIP fix8r: walks run 4 https://github.com/solidexpress/solidexpress/actions/runs/49216171002 **failure** as designed (`--check-only` after confirm_all). confirm_all step green; `failure-shots` artifact uploaded. Job-summary step also exited 1 — write-summary now returns 0. Run 1 same class. No PR.
 - WIP fix8r: confirm-r21 failure-shots on the branch (`docs/loop/failure-shots/INDEX.md`). Live N17 leftover-Esc + walk 4 A16–N5 volume cascade at 1280×800; A10 stills; godot floors including 8-A37. Runner auto-captures. Next: remaining Godot 8. No PR.
 - WIP fix8r: walks CI run 1 (push `bc26a1db`, branch `cursor/rung-08-20261019`): https://github.com/solidexpress/solidexpress/actions/runs/49213507446 — `.github/workflows/walks.yml` confirm_all 1280×800 Xvfb, artifact `failure-shots`, job summary. Separate from kernel/godot-smoke. Next: remaining Godot 8. No PR.
 - WIP fix8r: walk 4 A10 **PASS** cons=2 (Esc-clear before Construction; profile wins coincident CL). Path A11–A18 **PASS** vol **6311.7**. Failure-shots INDEX live. Next: remaining Godot 8. No PR.

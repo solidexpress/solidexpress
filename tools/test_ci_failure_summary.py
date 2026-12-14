@@ -87,7 +87,7 @@ class CiFailureSummary(unittest.TestCase):
                 "--summary", str(summary),
                 "--no-embed",
             ])
-            self.assertEqual(rc, 1)
+            self.assertEqual(rc, 0)
             text = summary.read_text(encoding="utf-8")
             self.assertIn("Expected", text)
             self.assertTrue((shots / "report.html").is_file())

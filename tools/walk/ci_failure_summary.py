@@ -7,7 +7,8 @@ expected vs happened and inlined thumbnails so the run page shows the miss
 without downloading. Also writes report.html next to INDEX.md for the
 failure-shots artifact zip.
 
-Exit 1 when confirm_all recorded a non-zero rc or a walk SUMMARY has FAIL.
+`--check-only` exits 1 when confirm_all recorded a non-zero rc or a walk
+SUMMARY has FAIL. Writing the job summary always exits 0.
 """
 from __future__ import annotations
 
@@ -251,7 +252,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         sys.stdout.write(md if md.endswith("\n") else md + "\n")
     (shots / "report.html").write_text(html_report(shots), encoding="utf-8")
-    return 1 if missed else 0
+    # Writing the summary must not fail the step — --check-only is the gate.
+    return 0
 
 
 if __name__ == "__main__":
