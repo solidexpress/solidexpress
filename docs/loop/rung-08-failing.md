@@ -122,11 +122,13 @@ Merged-at-identity 3MF (leftover nut bbox) and print 0.01 mm assembly tessellate
 - **Walk 4 A5 Vertical popup** at confirm 1280×800 — **closed on confirm-r20** (A5 PASS, **31 FAIL 1** floor, final **5/5**). Film `walk4-vertical-after2/008-A5.png`.
 - **Walk 1 N17** third Esc leftover HudView (3-strike). confirm-r20 still FAIL. L8 closed.
 - **Walk 3 N2** — **closed on confirm-r20** (N2 PASS). final **29/29**. A26 godot floor only.
-- **Walk 1 A4/A8r/A9** (confirm-r20) — **closed isolated** (film `walk1-1280-a9-after`). N17 leftover Esc (3-strike). N21b **2/9** not re-walked this round; carry if confirm-r21 still red.
-- **Walk 5 A12 Vertical popup** (confirm-r20) — **closed isolated** at 1280 (skip-yank Ø10 + two-circle Vertical). Carry only if confirm-r21 still misses the item.
-- **Walk 6 A13 open-loop** (confirm-r20) — **closed isolated** N1–A13 **17/17** (stem-drop + R20 weld). Carry only if confirm-r21 still open-loop.
-- **Headless 264/12** (r20). Isolated closed this round: automation_bridge, replan17_input, replan19/20_glyphs, sx038, fillet_face, state_sharing, sweep_loft **30/0**, replan20_jaw **219/0**. Still red / 3-strike: `film_spanner` overflow n=2, `film_ubc`/`film_manifest_smoke` loft_guide_rail FilmUI offscreen. Carry those to **rung 9** if confirm-r21 still lists them.
+- **Walk 1 A4/A8r/A9/N21b** (confirm-r20) — **closed on confirm-r21** (A4 shaft, A8r Jaw, A9 trim, N21b **9/9**). N17 leftover Esc (3-strike, film `016-N17`). A15 godot floor.
+- **Walk 5 A12 Vertical popup** (confirm-r20) — **closed on confirm-r21** (`Vertical: success`, seed +Y). **35 FAIL 1** A25 floor. final **10/10**.
+- **Walk 6 A13 open-loop** (confirm-r20) — **closed on confirm-r21** A13 **PASS** revolve **3/3** bbox **223.993**, sweep **4/4**, final **7/7**. **45 FAIL 1** A36 floor.
+- **Walk 4 A10 construction** (confirm-r21 **23 FAIL 9**). A5 Vertical **PASS**. One construction leg became profile (`cons=1`); cascade vol **4436** vs **6313**. New vs r20 **31 FAIL 1**. Carry **rung 9**.
+- **Headless 264/8** (r21). Closed vs r20: automation_bridge, replan17_input, replan19/20_glyphs, replan20_jaw, sx038, fillet_face, state_sharing, sweep_loft. Still red: `film_manifest_smoke` + `film_ubc` loft_guide_rail y=941, `film_spanner` overflow n=2, `replan15_armedkeys` C2 empty-canvas fillet, `replan16_sketchvis` V3 slot `5`, `rung01_wrench` 1, `rung03_offset` 1, `rung04_vertical` 6. Carry **rung 9**.
+- **Walk 7 volume** (confirm-r20 **38540**) — **closed on confirm-r21** **38967.9** / **8/8**.
 
 ## Not this round
 
-No second confirm. No band move. No racetrack inset. No PR. Headless **264/12**. Walk 7 C pad product-green on this confirm except volume/film_spanner. Walk 6 not 46/46 (A13 open-loop). Walk 1 not 77/77 (A4/A8r/A9/N17/N21b + A15 floor). Walks 2/8 1-fail are the `--a15` godot floor. Walk 5 not the floor (Vertical popup). Walk 8 product-green except A37 floor.
+No second confirm. No band move. No racetrack inset. No PR. Headless **264/8**. Walk 7 product-green **8/8** vol **38967.9**. Walk 6 product-green except A36 floor. Walk 1 product-green except N17 + A15 floor. Walk 4 not 32/32 (A10 construction). Walks 2/3/5/6/7/8 1-fail are the `--a15` godot floor.

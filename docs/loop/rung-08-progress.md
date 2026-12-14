@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- confirm-r21 **finished** 2026-12-14T04:02:17Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r21`. Confirm product `20eb221e`. Kernel **507/0**. Lint **268**. Godot **264/8**. Walks **75 FAIL2 / 43 FAIL1 / 45 FAIL1 / 23 FAIL9 / 35 FAIL1 / 45 FAIL1 / 45 FAIL1 / 47 FAIL1**. Walk 7 final **8/8** vol **38967.9**. Walk 6 A13 **3/3**. Walk 5 Vertical **PASS**. Walk 4 A10 cons=1. wrench-t14 **18/22 DIAG**. Critique **9/10**. Result + failing rewritten. No second confirm. No PR.
 - WIP fix8r: confirm-r21 r5 **35 FAIL1** (Vertical closed, A25 floor). r6 **45 FAIL1** (A13 revolve closed, A36 floor). r7 in flight (A9 r=15 A10 C). Godot **264/8**. No PR.
 - WIP fix8r: confirm-r21 r1 **75 FAIL2** (N17+A15 floor; A4/A8r/A9 closed). r2 **43 FAIL1** floor. r3 **45 FAIL1** floor. r4 **23 FAIL9** (A10 cons=1 cascade). r5 in flight. Godot **264/8**. Kernel **507/0**. No PR.
 - WIP fix8r: confirm-r21 godot ~230/268 (`rung08_pin`). Fails so far: film_spanner, film_ubc loft_guide_rail y=941, replan15 C2, replan16 V3, wrench 1, offset 1, vertical 6. No PR.
