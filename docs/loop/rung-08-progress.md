@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: iso-walk7 A24 **PASS** fillet 30 n=2, A26 neck **5/5** vol **42831**. Try 3 of A24. L7 try3 in flight. No PR.
 - WIP fix8s: L7 try2 isolated same `[29,32,41]`. Hide Timeline before cap sample. iso-walk7 still before A24. No PR.
 - WIP fix8s: Catch2 mixed R30 **dv=971** (43/0 `[rung07]`). Isolated `replan19_keys` **157/0**. iso-walk7 + iso-walk3 in flight. No PR.
 - WIP fix8s: confirm-r23 **DONE** r1 76/1 r2 43/1 r3 44/2 (L7) r4 31/1 r5 35/1 r6 45/1 r7 40+gap1 A24 r8 47/1. Godot 264/2. A24 kernel fix 773e1def unverified. No PR.
