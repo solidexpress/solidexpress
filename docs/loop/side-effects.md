@@ -27,6 +27,18 @@ Frames are ≤20, downscaled to ~960 px wide. Godot-floor rows skip the
 x11grab (the miss is a suite count, not a viewport click). Disable with
 `SX_FAILURE_SHOTS=0`.
 
+## Walks CI (Andy, Dec 13)
+
+`.github/workflows/walks.yml` is a **separate** non-required check (not
+`ci.yml`, no `needs: kernel`). It runs `tools/confirm_all.sh` at
+1280×800 under Xvfb on push to `main` and `cursor/rung-*`, plus
+`workflow_dispatch`. Job timeout 300 min; confirm_all step 270 min plus
+GNU `timeout` 4h. On any miss it uploads `docs/loop/failure-shots/` as
+the `failure-shots` artifact and writes `$GITHUB_STEP_SUMMARY` (expected
+vs happened, before/after thumbs). Open `report.html` in the zip for
+side-by-side PNGs. Docs-only pushes are ignored so a progress note does
+not re-queue the run.
+
 ## Snapshot tool
 
 After every walk row the harness writes `out/state/<row>.json` via the
