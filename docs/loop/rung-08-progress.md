@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r22 godot ~53/268. `film_manifest_smoke` **65/0**. `film_spanner` **4/2** handle overflow n=2 **4000.9/275.2** (C gone). `film_ubc_wrench_pointer` **38/0**. New: `click-to-place` **110/3** empty-drag ORBIT. Walks next. No PR.
 - WIP fix8s: kernel **507/0** (11542) + sxvoice **8/0**. Starting confirm-r22 (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, 1280×800, checkpoint OFF) at `build/confirm-r22`. Product `8a779eea`. No PR.
 - WIP fix8s: OCCT 8.0.1 installed; Godot 4.7-stable. Building kernel then confirm-r22 (`SX_JOBS=1 SX_WALK_JOBS=1`, 1280×800, checkpoint OFF). No PR.
 - WIP fix8s: OCCT+Godot 4.7 installing, then kernel/godot then one-clean confirm-r22 (`SX_JOBS=1 SX_WALK_JOBS=1`, 1280×800, checkpoint OFF) to verify walk 4 A10. Then N17 Esc + remaining Godot 6. No PR.
