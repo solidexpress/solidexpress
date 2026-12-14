@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8r: confirm-r21 started 2026-12-14T01:35:38Z (`SX_JOBS=1 SX_WALK_JOBS=1`) product `20eb221e`. Kernel/lint/godot then walks. No PR.
 - WIP fix8r: loft inner-disk pick **30/0** vol 5410; jaw **219/0** (20/45 stack + J4 240 px). Next: kernel/lint then confirm-r21. No PR.
 - WIP fix8r: loft picks simply-connected disk (not Catmull hull ±20.7); jaw 20/45° stack vertically when ViewHud eats the right slide. Then remaining Godot / confirm. No PR.
 - WIP fix8r: 50 mm² contour floor only when a pad exists (sweep R=2). Rebuild kernel then remaining Godot / confirm. No PR.
