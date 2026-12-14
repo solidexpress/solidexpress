@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8r: OCCT 8.0.1 + Godot 4.7 + sxcore built. Filming walk 6 A12–A13 open-loop at 1280×800 before product edits. No PR.
 - WIP fix8r: tip 6831b845 (confirm-r20). Installing OCCT 8.0.1 + Godot 4.7. Next: film walk 6 A12–A13 open-loop and walk 5 A12 Vertical at 1280×800 before product edits. No PR.
 - confirm-r20 **finished** 2026-12-13T22:31:33Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r20`. Confirm product `87023e3f`. Kernel **506/0**. Lint **268**. Godot **264/12**. Walks **70 FAIL6+B1 / 43 FAIL1 / 45 FAIL1 / 31 FAIL1 / 27 FAIL8+gap1 / 32 FAIL13+B1 / 42 FAIL4 / 47 FAIL1**. Walk 7 A18 C **1495.8** bbox **281.450** final **7/8**. Walk 4 final **5/5**. Walk 8 final **10/10**. wrench-t14 **18/22 DIAG**. Critique **8/10**. Result + failing rewritten. No second confirm. No PR.
 - WIP fix8q: confirm-r20 r6 **32 FAIL13 BLOCKED1** (A12 **80 PASS**). r7 **42 FAIL4** bbox **281.45** C kept vol 38540. r8 in flight. Godot **264/12**. Product `87023e3f`. No PR.
