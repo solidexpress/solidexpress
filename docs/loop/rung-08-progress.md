@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8r: confirm-r21 godot ~230/268 (`rung08_pin`). Fails so far: film_spanner, film_ubc loft_guide_rail y=941, replan15 C2, replan16 V3, wrench 1, offset 1, vertical 6. No PR.
 - WIP fix8r: confirm-r21 kernel **507/0** (11542). Lint **268**. Godot ~92/268 (`replan14_undo`). loft_guide_rail FilmUI y=941 (3-strike). No PR.
 - WIP fix8r: confirm-r21 started 2026-12-14T01:35:38Z (`SX_JOBS=1 SX_WALK_JOBS=1`) product `20eb221e`. Kernel/lint/godot then walks. No PR.
 - WIP fix8r: loft inner-disk pick **30/0** vol 5410; jaw **219/0** (20/45 stack + J4 240 px). Next: kernel/lint then confirm-r21. No PR.
