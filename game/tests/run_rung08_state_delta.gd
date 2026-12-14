@@ -40,6 +40,7 @@ func _run() -> void:
 	_two_circles_plus_extra_still_offer_vertical(ctx)
 	await _small_hole_on_flange_fit_is_not_fat(ctx)
 	await _shaft_line_at_blank_fit_is_not_fat(ctx)
+	_two_circles_keep_shaft_lines_on_chip_row(ctx)
 	await _revolve_and_done_do_not_overlap_at_1280(ctx)
 	await _finish_bar_clears_sketch_canvas_at_1280(ctx)
 	await _view_hud_clears_sketch_canvas_at_1280(ctx)
@@ -722,6 +723,27 @@ func _two_circles_plus_extra_still_offer_vertical(ctx: FilmContext) -> void:
 	check(vi >= 0 and (oi < 0 or vi < oi), "Vertical before Offset on the chip row")
 	var applied := sm.constrain("vertical")
 	check(applied != "", "Vertical applies with extra line (got `%s`)" % applied)
+	sm.cancel()
+
+
+func _two_circles_keep_shaft_lines_on_chip_row(ctx: FilmContext) -> void:
+	# Walk 1 / replan12: Construction Delete Shaft Lines … More at 1280.
+	# Prepending Vertical for two circles hid the Shaft Lines chip
+	# (replan19/20/sx038 "Shaft Lines chip is visible").
+	print("- two circles keep Shaft Lines before Vertical")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	var a: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
+	var b: String = sm.sketch.add_circle(200.0, 0.0, 22.5)
+	check(a != "" and b != "", "two blank circles")
+	sm._set_selected([a, b])
+	var acts: Array = sm.selection_actions()
+	check(acts.has("shaft_lines"), "two circles offer Shaft Lines (got %s)" % str(acts))
+	check(acts.has("vertical"), "two circles still offer Vertical (got %s)" % str(acts))
+	var si := acts.find("shaft_lines")
+	var vi := acts.find("vertical")
+	check(si >= 0 and (vi < 0 or si < vi),
+			"Shaft Lines before Vertical (got %s)" % str(acts))
 	sm.cancel()
 
 

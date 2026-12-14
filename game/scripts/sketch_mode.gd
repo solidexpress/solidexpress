@@ -2171,8 +2171,13 @@ func selection_actions() -> Array:
 		acts.append("vertical")
 		acts.append("horizontal")
 	elif n_circ >= 2:
-		# Walk 5 film 015-A12.png: two circle centres must stay on the chip
-		# row / in … More even when a leftover third entity is selected.
+		# Two circles: Shaft Lines is the blank's next click (replan12
+		# SIXTEEN_CHIPS; walk 1 A4). Prepend it so 1280 keeps the chip on
+		# the open row (Construction Delete Shaft Lines … More). Vertical
+		# stays offered — walk 5 A12 opens … More. A leftover third entity
+		# still gets H/V (film 015-A12.png) without a Shaft Lines chip.
+		if selected.size() == 2:
+			acts.append("shaft_lines")
 		acts.append("vertical")
 		acts.append("horizontal")
 	elif selected.size() == 1 and _SketchVertical.offers(sketch, selected, selected_roles):
@@ -2189,7 +2194,8 @@ func selection_actions() -> Array:
 			acts.append("horizontal")
 		var t0: String = sketch.entity_info(selected[0]).get("type", "")
 		var t1: String = sketch.entity_info(selected[1]).get("type", "")
-		if (t0 == "circle" or t0 == "arc") and (t1 == "circle" or t1 == "arc"):
+		if (t0 == "circle" or t0 == "arc") and (t1 == "circle" or t1 == "arc") \
+				and not acts.has("shaft_lines"):
 			acts.append("shaft_lines")
 		# Two circle centres: Vertical sits next to Shaft Lines, not in More.
 		if _SketchVertical.offers(sketch, selected, selected_roles) and not acts.has("vertical"):

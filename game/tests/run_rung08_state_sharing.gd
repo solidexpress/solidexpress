@@ -86,7 +86,14 @@ func _enter_mode(ctx: FilmContext, name: String) -> void:
 			check(sm.begin_on_plane(Vector3.ZERO, Vector3.RIGHT, Vector3.UP), "begin C-pad sketch")
 			await process_frame
 			if sm.sketch != null:
-				sm.sketch.add_ellipse(0.0, 0.0, 27.5, 25.0, 0.0)
+				# Closed ellipse is not a C pad (mouth not open). Golden is
+				# the remaining elliptical_arc after Power Trim (walk 7 A18).
+				if sm.sketch.has_method("add_elliptical_arc"):
+					sm.sketch.add_elliptical_arc(
+							0.0, 0.0, 27.5, 25.0, 0.0, deg_to_rad(-153.0),
+							deg_to_rad(153.0))
+				else:
+					sm.sketch.add_ellipse(0.0, 0.0, 27.5, 25.0, 0.0)
 			sm.call("_rearm_c_head_from_sketch")
 			await process_frame
 		"place":
