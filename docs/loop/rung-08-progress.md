@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: OCCT+Godot 4.7 installing, then kernel/godot then one-clean confirm-r22 (`SX_JOBS=1 SX_WALK_JOBS=1`, 1280×800, checkpoint OFF) to verify walk 4 A10. Then N17 Esc + remaining Godot 6. No PR.
 - WIP fix8r: Godot 8 after r21: C2 **116/0**, V3 **51/0**, loft_guide_rail **38/0**, offset **61/0**, vertical **12/0**. Still red: `film_spanner` C-trim closed (3-strike), `rung01_wrench` head-redraw `5` off-canvas **711/1**. Walks CI run 6 (this push) https://github.com/solidexpress/solidexpress/actions/runs/49255866881 pending; run 4 https://github.com/solidexpress/solidexpress/actions/runs/49216171002. No PR.
 - WIP fix8r: replan15 C2 — StatusBar IGNORE no longer fillets through the bar (`armedkeys` **116/0**). Next: remaining Godot 8 (V3 / loft y=941 / spanner / wrench). No PR.
 - WIP fix8r: walks run 4 https://github.com/solidexpress/solidexpress/actions/runs/49216171002 **failure** as designed (`--check-only` after confirm_all). confirm_all step green; `failure-shots` artifact uploaded. Job-summary step also exited 1 — write-summary now returns 0. Run 1 same class. No PR.
