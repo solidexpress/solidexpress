@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r23 r1 **77 FAIL1** (N17+N21b **PASS**, A15 floor). r2 **44 FAIL1** (Fillet r=100 closed). r3 in flight N8. Godot **264/2** (spanner + replan19 echo 200, overflow narrowed to camera digits). No PR.
 - WIP fix8s: confirm-r23 godot **264/2** (`film_spanner` overflow, `replan19_keys` 157/1). Walk 1 in flight N8a. Kernel **507/0**. Product `df1395f2`. No PR.
 - WIP fix8s: confirm-r23 Godot `rung07_boss`. Kernel **507/0**. Product `df1395f2`. Walks after. No PR.
 - WIP fix8s: confirm-r23 Godot still in-suite (`replan13_uts_status`). Kernel **507/0**. Product `df1395f2`. Walks after. No PR.
