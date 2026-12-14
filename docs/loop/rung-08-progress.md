@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: Catch2 mixed R30 **dv=971** (43/0 `[rung07]`). Isolated `replan19_keys` **157/0**. iso-walk7 + iso-walk3 in flight. No PR.
 - WIP fix8s: confirm-r23 **DONE** r1 76/1 r2 43/1 r3 44/2 (L7) r4 31/1 r5 35/1 r6 45/1 r7 40+gap1 A24 r8 47/1. Godot 264/2. A24 kernel fix 773e1def unverified. No PR.
 - WIP fix8s: A24 source: `fillet failed (limit 26.000; 6.000 mm vertical at (22.944, 10.000))` — mixed neck+extra refused before void-wedge. Product: XY_ALIGN 1.0 + drop extras then wedge. Harness: catch SxError so UI retry runs. r8 in flight A19. No PR.
 - WIP fix8s: confirm-r23 r7 **40 FAIL5+gap1** A24 `graph_add_fillet failed` (same class as r22). r8 in flight A15. r1 **77** r2 **44** r4 **32** r5 **36** r6 **46** floors. r3 **46 FAIL2** L7. No PR.
