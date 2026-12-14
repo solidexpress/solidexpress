@@ -32,4 +32,4 @@ Cascade of A10 construction-source (one profile leg became the pad).
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png
+- frames: f001.png

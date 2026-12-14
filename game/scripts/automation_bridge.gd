@@ -281,7 +281,13 @@ func _frame_geometry_pick(req: Dictionary, skip_empty: bool = false) -> bool:
 				and _sketch_pick_already_fat(uv):
 			return false
 		if cam.has_method("frame_sketch_rect"):
-			cam.frame_sketch_rect(sm.plane_normal(), world, span * 0.5, span * 0.5, sm.plane_y)
+			var half_x := float(req.get("half_x", span * 0.5))
+			var half_y := float(req.get("half_y", span * 0.5))
+			if half_x <= 0.5:
+				half_x = span * 0.5
+			if half_y <= 0.5:
+				half_y = span * 0.5
+			cam.frame_sketch_rect(sm.plane_normal(), world, half_x, half_y, sm.plane_y)
 			return true
 		return false
 	var world3 := Vector3.ZERO

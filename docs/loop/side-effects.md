@@ -23,9 +23,12 @@ grabs the display at 3 fps during it, then on FAIL writes:
 
 plus a `README.md` (step / expected / happened / state-snapshot diff /
 cause) and regenerates [`docs/loop/failure-shots/INDEX.md`](failure-shots/INDEX.md).
-Frames are ≤20, downscaled to ~960 px wide. Godot-floor rows skip the
-x11grab (the miss is a suite count, not a viewport click). Disable with
-`SX_FAILURE_SHOTS=0`.
+Frames are ≤20, downscaled to ~960 px wide. Before each still the
+harness fits the live sketch AABB (or isometric + zoom extents in
+part mode) so the geometry the step acts on is on camera — a zoomed
+corner is not a diagnosis shot. Look-rows that flush no x11grab
+frame still get f001/f002 copied from before/after. Godot-floor rows skip the x11grab (the miss is a suite count,
+not a viewport click). Disable with `SX_FAILURE_SHOTS=0`.
 
 ## Walks CI (Andy, Dec 13)
 

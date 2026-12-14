@@ -21,7 +21,7 @@ exported=ok: final.3mf; bbox=FAIL: PASS  bbox        got 7.650×98.417×41.417 m
 ## State-snapshot diff
 
 ```
-status 'Sweep solid created along path' -> 'Exported 3MF → /tmp/sx-r21-w4/final.3mf'
+status 'Isometric view' -> 'Exported 3MF → /tmp/sx-a16-iso/final.3mf'
 ```
 
 ## Cause (read)
@@ -32,4 +32,4 @@ Cascade of A10 construction-source.
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png
+- frames: f001.png, f002.png, f003.png, f004.png, f005.png

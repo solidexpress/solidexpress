@@ -1,11 +1,11 @@
 {
-  "cause": "toggle_construction hit one leg only (or flipped it back). The leftover profile line becomes the pad source.",
+  "cause": "Leftover selection + coincident CL: second Construction toggled both. Esc-clear + profile-prefer pick closed it after r21.",
   "does": "Toggle both hex legs (18.5,0) and (37,47) to construction.",
   "expected": "cons>=2 and solid==0 (both legs construction, no profile line).",
   "happened": "both construction=FAIL: cons=1; not profile=FAIL: solid=1",
   "resolution": "1280x800",
   "row": "A10",
-  "seconds": 4.55,
+  "seconds": 4.5,
   "short": "construction-source",
   "source": "live-rerun",
   "verdict": "FAIL",

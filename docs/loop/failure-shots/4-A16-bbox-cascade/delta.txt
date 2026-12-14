@@ -1,1 +1,1 @@
-status 'Sweep solid created along path' -> 'Exported 3MF → /tmp/sx-r21-w4/final.3mf'
+status 'Isometric view' -> 'Exported 3MF → /tmp/sx-a16-iso/final.3mf'

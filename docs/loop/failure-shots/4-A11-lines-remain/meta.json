@@ -2,11 +2,12 @@
   "cause": "Cascade of A10 construction-source.",
   "does": "Perimeter \u00d830 tangent to both construction legs.",
   "expected": "Tangent circle \u00d830; construction lines still >=2.",
-  "happened": "confirm-r21: lines remain FAIL (cons=1)",
+  "happened": "tangent pair=ok: Tangent circle \u00d830.0000; diameter 30=ok: ['\u00d830']; centre=ok: [{'center': [22.0, 15.0], 'construction': False, 'external': False, 'id': '2a15f0b4-2d96-45b2-b6cd-888a6a78c567', 'params': [22.0000076293945, 14.9999961853027, 14.9999961853027], 'projected_from': '', 'radius': 14.9999961853027, 'type': 'circle'}]; lines remain=FAIL: construction lines",
   "resolution": "1280x800",
   "row": "A11",
+  "seconds": 7.42,
   "short": "lines-remain",
-  "source": "r21-cascade",
+  "source": "live-rerun",
   "verdict": "FAIL",
   "walk": 4
 }

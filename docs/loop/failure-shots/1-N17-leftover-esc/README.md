@@ -28,7 +28,7 @@ selection.body 'a9bfe0c4-685a-4281-a6c4-7bb0ca95b736' -> ''
 
 ## Cause (read)
 
-Esc ladder treats leftover-body Esc as keep-selection (same class as ViewHud Esc). 3-strike finding.
+Esc ladder treats leftover-body Esc as keep-selection (same class as ViewHud Esc). 3-strike finding. Isolated N22–N17 from a blank window PASSes (face pick + third Esc); this folder is the full-chain miss with the body selected.
 
 ## Images
 

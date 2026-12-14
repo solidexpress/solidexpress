@@ -5,7 +5,7 @@
   "happened": "inside short=FAIL: FAIL  inside      got (0.000,0.000,5.000) out (0.000,4.393,32.607) out (0.000,50.000,37.000) in  want all three on the centred spine; inside arc=FAIL: FAIL  inside      got (0.000,0.000,5.000) out (0.000,4.393,32.607) out (0.000,50.000,37.000) in  want all three on the centred spine; inside long=FAIL: FAIL  inside      got (0.000,0.000,5.000) out (0.000,4.393,32.607) out (0.000,50.000,37.000) in  want all three on the centred spine",
   "resolution": "1280x800",
   "row": "A18",
-  "seconds": 1.86,
+  "seconds": 3.07,
   "short": "spine-cascade",
   "source": "live-rerun",
   "verdict": "FAIL",

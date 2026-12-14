@@ -1,8 +1,6 @@
-bodies list 1->1 [{"id": "d8fc0fe8-912a-449e-a394-52214bbd236a", "max": [3.825, 94.0, 41.4167], … -> [{"id": "eab231a9-7a7f-4e0a-9596-1293fca0cd1b", "max": [3.825, 94.0, 41.4167], …
-features list 4->4 [{"failed": false, "id": "c47775b5-efce-4fbd-8bb3-9580c4b4e413", "name": "sketc… -> [{"failed": false, "id": "c47775b5-efce-4fbd-8bb3-9580c4b4e413", "name": "sketc…
-input.last_accepted_code 4194305 -> -1
-input.memo_n 1 -> 0
-scratch.path_fid 'e41b197c-3676-4a10-92ce-f3f3e91f6262' -> ''
-status 'Exported 3MF → /tmp/sx-r21-w4/final.3mf' -> 'Exported 3MF → /tmp/sx-r21-w4/final-reopen.3mf'
-ui.path_fid 'e41b197c-3676-4a10-92ce-f3f3e91f6262' -> ''
+input.last_accepted_code 55 -> -1
+input.memo_n 16 -> 0
+scratch.path_fid '85121b0c-7f0a-4eda-a82e-74a94985dfd7' -> ''
+status 'Isometric view' -> 'Exported 3MF → /tmp/sx-a16-iso/final-reopen.3mf'
+ui.path_fid '85121b0c-7f0a-4eda-a82e-74a94985dfd7' -> ''
 undo.doc 2 -> 0

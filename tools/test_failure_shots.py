@@ -55,6 +55,19 @@ class FailureShots(unittest.TestCase):
     def test_slug(self) -> None:
         self.assertEqual(failure_shots.slug("Third Esc!!"), "third-esc")
 
+    def test_frame_span_covers_path_legs(self) -> None:
+        pts = failure_shots.entity_uvs([
+            {"type": "line", "start": [0, 0], "end": [37, 0], "construction": False},
+            {"type": "line", "start": [37, 0], "end": [37, 94], "construction": False},
+        ])
+        boxed = failure_shots.frame_span(pts)
+        self.assertIsNotNone(boxed)
+        cx, cy, span, half_x, half_y = boxed
+        self.assertGreater(span, 90.0)
+        self.assertGreater(half_y, half_x)
+        self.assertAlmostEqual(cx, 18.5, places=1)
+        self.assertAlmostEqual(cy, 47.0, places=1)
+
 
 if __name__ == "__main__":
     unittest.main()

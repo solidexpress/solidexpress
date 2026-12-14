@@ -2,7 +2,7 @@
 
 - Walk: **4**
 - Row: **L4**
-- Source: r21-cascade
+- Source: live-rerun
 - Verdict: FAIL
 - Resolution: 1280x800
 
@@ -16,7 +16,7 @@ cons>=2 construction legs.
 
 ## What happened
 
-confirm-r21: construction style n=1
+construction style=FAIL: n=1; labels visible=ok: construction legs; no overlap=ok: labels
 
 ## State-snapshot diff
 
@@ -32,4 +32,4 @@ Cascade of A10 construction-source.
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png, f007.png
+- frames: f001.png, f002.png

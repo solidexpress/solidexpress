@@ -5,7 +5,7 @@
   "happened": "volume=FAIL: FAIL  volume      got 4436.494  want 6313.045 \u00b1 0.5%",
   "resolution": "1280x800",
   "row": "A17",
-  "seconds": 1.87,
+  "seconds": 3.13,
   "short": "volume-cascade",
   "source": "live-rerun",
   "verdict": "FAIL",

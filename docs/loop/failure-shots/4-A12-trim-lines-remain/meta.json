@@ -2,11 +2,12 @@
   "cause": "Cascade of A10 construction-source.",
   "does": "Trim the \u00d830 to a quarter arc; construction legs stay.",
   "expected": "One R15 quarter; construction lines still >=2.",
-  "happened": "confirm-r21: lines remain FAIL after trim",
+  "happened": "one arc=ok: arcs=1 circles=0; radius 15=ok: [{'center': [22.0, 15.0], 'construction': False, 'end': [37.0, 15.0], 'end_angle': 6.28318530717959, 'external': False, 'id': '34e9e4dd-b612-4ed4-806b-1bbbb285992e', 'params': [22.0000076293945, 15.0, 15.0, 4.71238898038469, 6.28318530717959, 22.0000076293945, 0.0, 37.0000076293945, 15.0], 'projected_from': '', 'radius': 15.0, 'start': [22.0, 0.0], 'start_angle': 4.71238898038469, 'type': 'arc'}]; quarter=ok: span=90.0000000000002; endpoints=ok: [{'center': [22.0, 15.0], 'construction': False, 'end': [37.0, 15.0], 'end_angle': 6.28318530717959, 'external': False, 'id': '34e9e4dd-b612-4ed4-806b-1bbbb285992e', 'params': [22.0000076293945, 15.0, 15.0, 4.71238898038469, 6.28318530717959, 22.0000076293945, 0.0, 37.0000076293945, 15.0], 'projected_from': '', 'radius': 15.0, 'start': [22.0, 0.0], 'start_angle': 4.71238898038469, 'type': 'arc'}]; lines remain=FAIL: construction",
   "resolution": "1280x800",
   "row": "A12",
+  "seconds": 2.77,
   "short": "trim-lines-remain",
-  "source": "r21-cascade",
+  "source": "live-rerun",
   "verdict": "FAIL",
   "walk": 4
 }

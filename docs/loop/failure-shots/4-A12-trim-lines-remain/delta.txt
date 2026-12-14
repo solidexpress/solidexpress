@@ -1,0 +1,16 @@
+dims list 1->0 [{"constraint": "d28ab03a-b9b0-4c19-9b9b-466e92071f10", "driving": true, "expr"… -> []
+dof '2' -> '7'
+hover.uv[0] 40.4914 -> 7.0
+hover.uv[1] 7.3486 -> 15.0
+scratch.interaction.lmb_depth 1 -> 0
+scratch.sketch.last_dofs 2 -> 7
+scratch.sketch.selected 1 -> 0
+scratch.sketch.tool 9 -> 7
+scratch.sketch.undo_n 7 -> 8
+selection.sketch len 1->0
+sketch_live.constraint_count 7 -> 4
+sketch_live.constraints list 7->4 [{"driving": true, "expr": "", "id": "d19a01c5-a9b6-40a7-8f7c-f32522ae2195", "r… -> [{"driving": true, "expr": "", "id": "d19a01c5-a9b6-40a7-8f7c-f32522ae2195", "r…
+sketch_live.entities list 3->3 [{"construction": false, "end": [37.0, 0.0], "id": "f2ee40c8-728b-44f1-8dc3-1b6… -> [{"construction": false, "end": [37.0, 0.0], "id": "f2ee40c8-728b-44f1-8dc3-1b6…
+status 'Dimension updated' -> 'Trimmed'
+tool.id 9 -> 7
+undo.sketch 7 -> 8

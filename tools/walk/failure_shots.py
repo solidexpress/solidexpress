@@ -93,6 +93,7 @@ CATALOG: dict[tuple[int, str], dict[str, str]] = {
         "expected": "cons>=2 and solid==0 (both legs construction, no profile line).",
         "happened": "confirm-r21: cons=1 solid=1 — one leg stayed profile. Cascade vol 4436 vs 6313.",
         "cause": "Leftover selection + coincident CL: second Construction toggled both. Esc-clear + profile-prefer pick closed it after r21.",
+        "frame_uvs": ((0.0, 0.0), (37.0, 0.0), (37.0, 94.0)),
     },
     (4, "L4"): {
         "short": "construction-style",
@@ -300,6 +301,109 @@ def downscale_png(src: Path, dest: Path, width: int = SCALE_WIDTH) -> None:
         shutil.copy2(src, dest)
 
 
+def entity_uvs(entities: list[dict] | None) -> list[tuple[float, float]]:
+    """Sketch-plane points that bound the live entities (including construction)."""
+    pts: list[tuple[float, float]] = []
+    for ent in entities or []:
+        for key in ("start", "end", "center"):
+            val = ent.get(key)
+            if isinstance(val, (list, tuple)) and len(val) >= 2:
+                pts.append((float(val[0]), float(val[1])))
+        if ent.get("type") == "circle" and ent.get("center") is not None and ent.get("radius") is not None:
+            cx, cy = float(ent["center"][0]), float(ent["center"][1])
+            radius = float(ent["radius"])
+            pts.extend((
+                (cx + radius, cy),
+                (cx - radius, cy),
+                (cx, cy + radius),
+                (cx, cy - radius),
+            ))
+    return pts
+
+
+def frame_span(
+    pts: list[tuple[float, float]],
+    *,
+    pad: float = 1.25,
+    extra: float = 12.0,
+    floor: float = 24.0,
+) -> tuple[float, float, float, float, float] | None:
+    """Return (cx, cy, span_mm, half_x, half_y) covering pts, or None when empty."""
+    if not pts:
+        return None
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    dx = max(max(xs) - min(xs), floor)
+    dy = max(max(ys) - min(ys), floor)
+    span = max(dx, dy) * pad + extra
+    half_x = max(dx * 0.5 * pad + extra * 0.5, 8.0)
+    half_y = max(dy * 0.5 * pad + extra * 0.5, 8.0)
+    return ((min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5, span, half_x, half_y)
+
+
+def frame_geometry(walk, rid: str = "") -> None:
+    """Fit the camera on the live sketch AABB or the part bbox before a shot."""
+    if is_floor_row(walk_number(walk), rid):
+        return
+    try:
+        sketch_on = bool(hasattr(walk, "_sketch_active") and walk._sketch_active())
+        if sketch_on:
+            ents = walk._entities() if hasattr(walk, "_entities") else []
+            pts = entity_uvs(ents)
+            extra = CATALOG.get((walk_number(walk), rid), {}).get("frame_uvs") or ()
+            for uv in extra:
+                pts.append((float(uv[0]), float(uv[1])))
+            boxed = frame_span(pts)
+            if boxed is not None:
+                cx, cy, span, half_x, half_y = boxed
+                walk.d.frame_target(
+                    sketch=[cx, cy], span=float(span),
+                    half_x=float(half_x), half_y=float(half_y),
+                )
+            elif hasattr(walk, "fit_sketch"):
+                walk.fit_sketch()
+            else:
+                walk.d.key("f")
+        else:
+            # Isometric + zoom extents (key 7). A leftover sketch-normal camera
+            # otherwise shows only the end of a sweep (walk 4 A16 hex-key).
+            try:
+                if hasattr(walk, "view_key"):
+                    walk.view_key("7")
+                else:
+                    walk.d.key("7")
+            except Exception:
+                try:
+                    walk.d.click("hud:Frame")
+                except Exception:
+                    walk.d.key("f")
+            bodies = []
+            if hasattr(walk, "refresh"):
+                bodies = list((walk.refresh("bodies").get("bodies") or []))
+            lo: list[float] | None = None
+            hi: list[float] | None = None
+            for body in bodies:
+                mn, mx = body.get("min"), body.get("max")
+                if not (isinstance(mn, (list, tuple)) and isinstance(mx, (list, tuple))):
+                    continue
+                if len(mn) < 3 or len(mx) < 3:
+                    continue
+                cur_lo = [float(mn[0]), float(mn[1]), float(mn[2])]
+                cur_hi = [float(mx[0]), float(mx[1]), float(mx[2])]
+                if lo is None:
+                    lo, hi = cur_lo, cur_hi
+                else:
+                    lo = [min(lo[i], cur_lo[i]) for i in range(3)]
+                    hi = [max(hi[i], cur_hi[i]) for i in range(3)]
+            if lo is not None and hi is not None:
+                center = [(lo[i] + hi[i]) * 0.5 for i in range(3)]
+                extent = max(hi[i] - lo[i] for i in range(3))
+                walk.d.frame_target(model=center, span=float(max(extent * 1.6, 40.0)))
+        walk.d.wait_idle(frames=6)
+    except Exception as exc:
+        print(f"failshot-frame: {rid} {exc}", flush=True)
+
+
 def _stop_ffmpeg(proc: subprocess.Popen | None) -> None:
     if proc is None or proc.poll() is not None:
         return
@@ -320,6 +424,7 @@ def begin(walk, rid: str) -> dict[str, Any] | None:
         return None
     tmp = Path(tempfile.mkdtemp(prefix=f"sx-failshot-{rid}-"))
     before = tmp / "raw-before.png"
+    frame_geometry(walk, rid)
     snap: dict[str, Any] = {}
     try:
         snap = walk.d.state_snapshot() or {}
@@ -533,13 +638,16 @@ def finish(walk, rid: str, rec: dict, session: dict[str, Any] | None) -> Path | 
     tmp: Path = session["tmp"]
     proc = session.get("proc")
     _stop_ffmpeg(proc)
+    frame_geometry(walk, rid)
     after_raw = tmp / "raw-after.png"
     try:
         walk.d.screenshot(str(after_raw))
     except Exception as exc:
         print(f"failshot-after: {rid} {exc}", flush=True)
     verdict = str(rec.get("verdict") or "")
-    keep = verdict.startswith("FAIL")
+    keep = verdict.startswith("FAIL") or os.environ.get("SX_FAILURE_SHOTS_KEEP", "").strip() in (
+        "1", "pass", "always",
+    )
     dest = None
     try:
         if keep:
@@ -565,6 +673,13 @@ def _commit_session(walk, rid: str, rec: dict, session: dict, after_raw: Path) -
     mp4 = tmp_mp4(session)
     if mp4 is not None:
         extract_frames(mp4, dest)
+    if not list(dest.glob("f*.png")):
+        # Look-rows can finish before x11grab flushes a frame. Andy still
+        # wants a listed f###.png on every FAIL.
+        for i, name in enumerate(("before.png", "after.png"), start=1):
+            src = dest / name
+            if src.is_file():
+                shutil.copy2(src, dest / f"f{i:03d}.png")
     after_snap = _load_json(walk.out / "state" / f"{rid}.json")
     diff = _diff_text(session.get("snap") or {}, after_snap)
     (dest / "delta.txt").write_text(diff + "\n", encoding="utf-8")
