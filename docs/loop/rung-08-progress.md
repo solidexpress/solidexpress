@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r23 in flight product `df1395f2`. Kernel **507/0**. Lint **268**. Godot on `film_spanner` (keep-going). Walks next. No PR.
 - WIP fix8s: isolated Godot: select **100/0** place **110/0** visibility **34/0** wrench **711/0** state_delta **115/0** (KEY_7 stays r=10) replan15 **116/0**. `film_spanner` still overflow n=2 (3-strike). Starting confirm-r23. No PR.
 - WIP fix8s: confirm-r22 counts recorded. Product: StripR view-key 7 no longer inflates r=10→100; `_viewport_owns_pointer` C2 StatusBar without FileMenu empty-click miss; label clamp adds. N17 **PASS**. A10 **VERIFIED**. Next: targeted Godot then confirm-r23. No PR.
 - WIP fix8s: confirm-r22 r5 **35 FAIL1** floor, r6 **45 FAIL1** floor (A12/A13 product-green). r7 in flight L2 **17°+15**. r4 A10 **PASS**. r2/r3 Fillet r=100 leftover. Godot **264/5**. No PR.
