@@ -42,7 +42,7 @@ Findings that keep it off 10:
 2. **Walk 1 N17** third Esc leftover body (film `walk1-esc/016-N17.png`) — 3-strike.
 3. **Hex wires** — [t0235.jpg](rung-07-frames/t0235.jpg) two closed AF-25 polygons.
 4. **Hidden Lines Removed** — [t0321.jpg](rung-07-frames/t0321.jpg). W cycle stays Shade / Edges / Wire.
-5. In-suite `film_spanner` overflow n=2; loft_guide_rail FilmUI y=941 at 1600×900.
+5. In-suite `film_spanner` C ellipse stayed closed after trim (3-strike). loft_guide_rail y=941 **closed** post-r21.
 
 Closed vs confirm-r20: walk 1 A4/A8r/A9/N21b **9/9**; walk 5 A12 Vertical; walk 6 A13 revolve **3/3** + sweep **4/4**; walk 7 final **8/8** vol **38967.9**. Walks 2/3/5/6/7/8 1-fail remain the `--a15` godot floor (264/8). Walk 4 is the leftover product miss.
 

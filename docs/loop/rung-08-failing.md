@@ -125,10 +125,10 @@ Merged-at-identity 3MF (leftover nut bbox) and print 0.01 mm assembly tessellate
 - **Walk 1 A4/A8r/A9/N21b** (confirm-r20) — **closed on confirm-r21** (A4 shaft, A8r Jaw, A9 trim, N21b **9/9**). N17 leftover Esc (3-strike, film `016-N17`). A15 godot floor.
 - **Walk 5 A12 Vertical popup** (confirm-r20) — **closed on confirm-r21** (`Vertical: success`, seed +Y). **35 FAIL 1** A25 floor. final **10/10**.
 - **Walk 6 A13 open-loop** (confirm-r20) — **closed on confirm-r21** A13 **PASS** revolve **3/3** bbox **223.993**, sweep **4/4**, final **7/7**. **45 FAIL 1** A36 floor.
-- **Walk 4 A10 construction** (confirm-r21 **23 FAIL 9**). A5 Vertical **PASS**. One construction leg became profile (`cons=1`); cascade vol **4436** vs **6313**. New vs r20 **31 FAIL 1**. Carry **rung 9**.
-- **Headless 264/8** (r21). Closed vs r20: automation_bridge, replan17_input, replan19/20_glyphs, replan20_jaw, sx038, fillet_face, state_sharing, sweep_loft. Still red: `film_manifest_smoke` + `film_ubc` loft_guide_rail y=941, `film_spanner` overflow n=2, `replan15_armedkeys` C2 empty-canvas fillet, `replan16_sketchvis` V3 slot `5`, `rung01_wrench` 1, `rung03_offset` 1, `rung04_vertical` 6. Carry **rung 9**.
+- **Walk 4 A10 construction** (confirm-r21 **23 FAIL 9**) — **closed post-r21** Esc-clear before Construction; isolated path A10–A18 **PASS** vol **6311.7**. Confirm-r21 stills stay FAIL (Esc-clear was off for recapture).
+- **Headless 264/8** (r21). Closed post-r21: `replan15_armedkeys` C2 **116/0**, `replan16_sketchvis` V3 **51/0**, `film_ubc_wrench_pointer` loft y=941 **38/0**, `rung03_offset` **61/0**, `rung04_vertical` **12/0**. Still red: `film_spanner` C ellipse closed after trim (3-strike class), `rung01_wrench` `5` outside canvas after head re-draw (**711/1**). Carry **rung 9**.
 - **Walk 7 volume** (confirm-r20 **38540**) — **closed on confirm-r21** **38967.9** / **8/8**.
 
 ## Not this round
 
-No second confirm. No band move. No racetrack inset. No PR. Headless **264/8**. Walk 7 product-green **8/8** vol **38967.9**. Walk 6 product-green except A36 floor. Walk 1 product-green except N17 + A15 floor. Walk 4 not 32/32 (A10 construction). Walks 2/3/5/6/7/8 1-fail are the `--a15` godot floor.
+No second confirm. No band move. No racetrack inset. No PR. Headless remaining: `film_spanner`, `rung01_wrench` (plus `--a15` floors). Walk 7 product-green **8/8** vol **38967.9**. Walk 6 product-green except A36 floor. Walk 1 product-green except N17 + A15 floor. Walk 4 A10 closed isolated. Walks 2/3/5/6/7/8 1-fail are the `--a15` godot floor.

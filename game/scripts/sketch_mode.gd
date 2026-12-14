@@ -10468,10 +10468,6 @@ func _clamp_dimension_labels_into_view(cam: Camera3D, k: float) -> void:
 		var dim: Dictionary = dimensions[i]
 		if typeof(dim) != TYPE_DICTIONARY or dim.get("label_pos", null) == null:
 			continue
-		# Slot-cap R is seated beside the stadium. Pulling it into the
-		# chrome canvas walked the far `5` 40 mm off the slot (V3).
-		if _is_slot_cap_radius(dim):
-			continue
 		var rect := _projected_label_rect(dim, cam, k)
 		var delta := Vector2.ZERO
 		if rect.size.y <= safe.size.y:
