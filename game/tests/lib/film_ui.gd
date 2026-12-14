@@ -537,6 +537,7 @@ static func select_sketch_tool(ctx: FilmContext, sm: SketchMode, tool: int) -> v
 
 
 static func click_sketch(ctx: FilmContext, _sm: SketchMode, uv: Vector2, desc: String = "Place sketch point") -> void:
+	await _ensure_sketch_uv_on_screen(ctx, uv)
 	var screen := sketch_uv_to_screen(ctx, uv)
 	if screen == Vector2.ZERO:
 		_fail("could not project sketch UV %s to screen" % str(uv))
@@ -545,6 +546,7 @@ static func click_sketch(ctx: FilmContext, _sm: SketchMode, uv: Vector2, desc: S
 
 
 static func hover_uv(ctx: FilmContext, uv: Vector2, desc: String = "Hover") -> void:
+	await _ensure_sketch_uv_on_screen(ctx, uv)
 	var screen := sketch_uv_to_screen(ctx, uv)
 	if screen == Vector2.ZERO:
 		_fail("could not project hover UV %s to screen" % str(uv))
@@ -1269,6 +1271,31 @@ static func pad_screen_center(ctx: FilmContext, fid: String) -> Vector2:
 	if world == Vector3.INF:
 		return Vector2.ZERO
 	return model_to_screen(ctx, world)
+
+
+## Fit the live sketch so `uv` is on the chrome canvas before a click.
+## Empty face sketches used to frame only the host AABB (origin at a corner),
+## so loft_guide_rail's U keel at y=-13 projected to screen y=941 on 1600×900.
+static func _ensure_sketch_uv_on_screen(ctx: FilmContext, uv: Vector2) -> void:
+	if ctx == null or ctx.main == null:
+		return
+	if is_on_screen(ctx, sketch_uv_to_screen(ctx, uv)):
+		return
+	var sm: SketchMode = ctx.main.sketch_mode
+	var cam = ctx.main.camera
+	if sm == null or not sm.active or cam == null or not cam.has_method("frame_sketch_rect"):
+		return
+	var mn := Vector2(minf(0.0, uv.x), minf(0.0, uv.y))
+	var mx := Vector2(maxf(0.0, uv.x), maxf(0.0, uv.y))
+	var ext: Dictionary = sm.sketch_extents(0.2)
+	if not ext.is_empty() and ext.has("min2") and ext.has("max2"):
+		mn = mn.min(ext["min2"])
+		mx = mx.max(ext["max2"])
+	var mid := (mn + mx) * 0.5
+	var hx := maxf((mx.x - mn.x) * 0.5 * 1.25, 12.0)
+	var hy := maxf((mx.y - mn.y) * 0.5 * 1.25, 12.0)
+	cam.frame_sketch_rect(sm.plane_normal(), sm.to_model(mid), hx, hy, sm.plane_y)
+	await wait_frames(ctx.tree, 2)
 
 
 static func sketch_uv_to_screen(ctx: FilmContext, uv: Vector2) -> Vector2:

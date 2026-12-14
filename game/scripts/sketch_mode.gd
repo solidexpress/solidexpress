@@ -552,6 +552,14 @@ func sketch_extents(pad_frac := 0.2) -> Dictionary:
 			mn = mn.min(host["min"])
 			mx = mx.max(host["max"])
 			have = true
+		# Host AABB + origin at a face corner used to fit only the plate.
+		# A first click a few millimetres off 0 (loft U keel y=-13) sat at
+		# screen y=941 on the 1600×900 film canvas. Keep a working square.
+		if sketch.entity_ids().is_empty():
+			var work := MIN_SKETCH_VIEW_RADIUS_MM
+			mn = mn.min(Vector2(-work, -work))
+			mx = mx.max(Vector2(work, work))
+			have = true
 	if not have or not is_finite(mn.x):
 		return {}
 	var size := mx - mn
