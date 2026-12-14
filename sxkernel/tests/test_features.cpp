@@ -531,6 +531,17 @@ TEST_CASE("contour_faces splits a circle by a shared chord", "[sketch][contours]
     CHECK(shape::area(contours[1]) == Approx(half).epsilon(1e-3));
 }
 
+TEST_CASE("contour_faces keeps a small closed disk under 50 mm2", "[sketch][contours]") {
+    // Sweep/loft R=2 spline profile is ~12.6 mm². The 50 mm² sliver floor
+    // must not drop it when it is the only / largest face.
+    Sketch sk("SmallDisk");
+    sk.add_circle(0, 0, 2.0);
+    std::string err;
+    auto contours = sk.contour_faces(&err);
+    REQUIRE(contours.size() == 1);
+    CHECK(shape::area(contours[0]) == Approx(3.141592653589793 * 4.0).epsilon(1e-3));
+}
+
 TEST_CASE("contour_faces pliers head: circle plus exterior nose", "[sketch][contours]") {
     // Video 2 Boss-Extrude1: disk + tapered nose that shares the circle's arc.
     Sketch sk("PliersHead");

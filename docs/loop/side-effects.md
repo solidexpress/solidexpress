@@ -88,6 +88,7 @@ First divergence per walk names the source. Recorded as they are found:
 | 8 | state_sharing C-pad | closed ellipse golden=0 | `_capture_c_pad_golden` only snapshots an open `elliptical_arc` (Power Trim mouth). Isolation now adds that arc, not a closed ellipse. |
 | 1 | K2 Circle | drop:not-owner:StatusBar | FilmUI canvas click at UV (6,−14) landed on StatusBar (STOP). StatusBar is display-only: IGNORE + place-through while a draw tool is placing. |
 | 3 | fillet_face / automation cut | vol 316546 vs 372702 | Click-radius [30,0] after 48 mm yank snapped onto the Ø70 boss. Tests type 30 (walk rule). |
+| 8 | sweep R=2 profile | no contours | `nest_plus_split_outers` 50 mm² floor dropped the only face (~12.6). Floor applies only when a ≥50 mm² pad exists (C 1495 vs 21 sliver). Exact-delta: kernel `contour_faces keeps a small closed disk under 50 mm2`. |
 
 Do not reset between tests. Fix why the state is shared (per-sketch /
 per-mode), then add a delta test that the leftover path stays empty.

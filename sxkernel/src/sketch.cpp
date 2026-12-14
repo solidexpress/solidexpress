@@ -1444,13 +1444,19 @@ std::vector<TopoDS_Shape> nest_plus_split_outers(const gp_Pln& pln,
     // C pad (walk 7 A18 / film_spanner). That sliver's face then classifies
     // the real 1495 mm² split pad as "inside nested" and the C is dropped.
     // Keep nested pads; never let a smaller face hide a larger split pad.
+    // Do not apply the 50 mm² floor when every face is small — a R=2 spline
+    // sweep profile is ~12 mm² and is the intended contour (sweep_loft).
+    double max_a = 0.0;
+    for (const auto& n : nested) max_a = std::max(max_a, std::abs(shape::area(n)));
+    for (const auto& f : split) max_a = std::max(max_a, std::abs(shape::area(f)));
+    const bool drop_slivers = max_a >= kPadArea;
     std::vector<TopoDS_Shape> out;
     for (const auto& n : nested) {
-        if (std::abs(shape::area(n)) >= kPadArea) out.push_back(n);
+        if (!drop_slivers || std::abs(shape::area(n)) >= kPadArea) out.push_back(n);
     }
     for (const auto& f : split) {
         const double a = std::abs(shape::area(f));
-        if (a < kPadArea) continue;
+        if (drop_slivers && a < kPadArea) continue;
         const gp_Pnt c = face_com(f);
         if (com_inside_circle(c, circs)) continue;
         bool skip = false;
