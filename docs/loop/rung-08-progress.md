@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8r: walk 4 A10 **PASS** cons=2 (Esc-clear before Construction; profile wins coincident CL). Path A11–A18 **PASS** vol **6311.7**. Failure-shots INDEX live. Next: remaining Godot 8. No PR.
 - WIP fix8r: Andy failure-shots — harness auto-captures `docs/loop/failure-shots/` on every walk FAIL (before/after + ≤20 frames @960px, INDEX). Packed r20 stills + live walk 4 A10. N17 isolated from blank PASSed; film `016-N17` is the full-chain miss. Next: A10 construction. No PR.
 - confirm-r21 **finished** 2026-12-14T04:02:17Z (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, no restores, checkpoint OFF) at `build/confirm-r21`. Confirm product `20eb221e`. Kernel **507/0**. Lint **268**. Godot **264/8**. Walks **75 FAIL2 / 43 FAIL1 / 45 FAIL1 / 23 FAIL9 / 35 FAIL1 / 45 FAIL1 / 45 FAIL1 / 47 FAIL1**. Walk 7 final **8/8** vol **38967.9**. Walk 6 A13 **3/3**. Walk 5 Vertical **PASS**. Walk 4 A10 cons=1. wrench-t14 **18/22 DIAG**. Critique **9/10**. Result + failing rewritten. No second confirm. No PR.
 - WIP fix8r: confirm-r21 r5 **35 FAIL1** (Vertical closed, A25 floor). r6 **45 FAIL1** (A13 revolve closed, A36 floor). r7 in flight (A9 r=15 A10 C). Godot **264/8**. No PR.

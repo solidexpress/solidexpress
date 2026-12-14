@@ -2822,14 +2822,26 @@ func _point_on_trim_curve(p: Vector2, tol := 0.08) -> bool:
 
 
 ## Nearest entity id within the pick radius of pos2, or "" if none.
+## A profile line coincident with a construction CL (walk 4 A10 37 mm on
+## the sketch U axis) must win the tie — otherwise Construction toggles
+## the axis and the profile leg stays solid.
 func _nearest_entity_at(pos2: Vector2) -> String:
 	var best_id := ""
 	var best_d := _pick_tolerance()
+	var best_con := true
+	const TIE_MM := 0.35
 	for id in sketch.entity_ids():
-		var d := _entity_distance(sketch.entity_info(id), pos2)
-		if d < best_d:
+		var info: Dictionary = sketch.entity_info(id)
+		var d := _entity_distance(info, pos2)
+		var con := bool(info.get("construction", false))
+		if d + TIE_MM < best_d:
 			best_d = d
-			best_id = id
+			best_id = str(id)
+			best_con = con
+		elif d <= best_d + TIE_MM and best_con and not con:
+			best_d = minf(best_d, d)
+			best_id = str(id)
+			best_con = false
 	return best_id
 
 

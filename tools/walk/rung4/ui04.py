@@ -113,15 +113,51 @@ class WalkUI04(WalkChrome):
         self.refresh("sketch", "status")
 
     def toggle_construction(self, uv) -> str:
+        # Do not "clear" at (10, 50): after zoom-to-target on the first
+        # midpoint that UV is off-canvas, so the leftover pick stays and
+        # the second Construction chip flips *both* legs (walk 4 A10:
+        # cons=1 solid=1 — the axis-coincident 37 mm line bounced back).
         self.click("rail:Select")
-        self.show_sketch_point((10, 50))
-        self.click(sketch=[10, 50])
+        self.refresh("selection", "status")
+        if (self.st.get("selection") or {}).get("sketch"):
+            self.esc()
+            self.refresh("selection", "status")
         self.show_sketch_point(uv)
         self.click(sketch=list(uv))
-        self.refresh("controls", "status")
+        self.refresh("controls", "status", "selection")
         self.click("chip:Construction")
         self.refresh("sketch", "status")
+        if not self._uv_line_is_construction(uv):
+            if (self.st.get("selection") or {}).get("sketch"):
+                self.esc()
+            nudged = [float(uv[0]), float(uv[1]) + 0.6]
+            self.click(sketch=nudged)
+            self.click("chip:Construction")
+            self.refresh("sketch", "status")
         return self.S()
+
+    def _uv_line_is_construction(self, uv) -> bool:
+        u, v = float(uv[0]), float(uv[1])
+        for ln in self.ents("line"):
+            if not ln.get("construction"):
+                continue
+            a = self._pt(ln.get("start") or [0, 0])
+            b = self._pt(ln.get("end") or [0, 0])
+            if self._point_on_seg((u, v), a, b, 0.8):
+                return True
+        return False
+
+    def _point_on_seg(self, p, a, b, tol: float) -> bool:
+        ax, ay = float(a[0]), float(a[1])
+        bx, by = float(b[0]), float(b[1])
+        px, py = float(p[0]), float(p[1])
+        dx, dy = bx - ax, by - ay
+        len2 = dx * dx + dy * dy
+        if len2 <= 1e-9:
+            return abs(px - ax) <= tol and abs(py - ay) <= tol
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / len2))
+        qx, qy = ax + t * dx, ay + t * dy
+        return (px - qx) ** 2 + (py - qy) ** 2 <= tol * tol
 
     def perimeter_circle(self, first, second, side) -> dict:
         self.click("rail:Circle")

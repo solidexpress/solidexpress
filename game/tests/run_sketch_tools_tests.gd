@@ -20,6 +20,7 @@ func _init() -> void:
 	test_offset_selected_circle(main)
 	test_construction_binding()
 	test_toggle_construction_selected(main)
+	test_pick_prefers_profile_on_construction(main)
 	test_toggle_section(main)
 	test_snap_endpoint(main)
 	test_snap_midpoint(main)
@@ -256,6 +257,20 @@ func test_toggle_construction_selected(main) -> void:
 	sm.toggle_construction_selected()
 	check(not sm.sketch.is_construction(a), "a cleared after second toggle")
 	check(not sm.sketch.is_construction(b), "b cleared after second toggle")
+	sm.cancel()
+
+
+func test_pick_prefers_profile_on_construction(main) -> void:
+	print("- pick prefers a profile line coincident with a construction CL")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.SELECT)
+	var cl: String = sm.sketch.add_line(0, 0, 40, 0)
+	sm.sketch.set_construction(cl, true)
+	var prof: String = sm.sketch.add_line(0, 0, 40, 0)
+	var hit := sm._nearest_entity_at(Vector2(20, 0))
+	check(hit == prof, "profile wins on coincident construction (got %s)" % hit)
 	sm.cancel()
 
 
