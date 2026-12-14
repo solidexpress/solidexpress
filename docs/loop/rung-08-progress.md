@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r23 Godot `rung07_boss`. Kernel **507/0**. Product `df1395f2`. Walks after. No PR.
 - WIP fix8s: confirm-r23 Godot still in-suite (`replan13_uts_status`). Kernel **507/0**. Product `df1395f2`. Walks after. No PR.
 - WIP fix8s: confirm-r23 in flight product `df1395f2`. Kernel **507/0**. Lint **268**. Godot on `film_spanner` (keep-going). Walks next. No PR.
 - WIP fix8s: isolated Godot: select **100/0** place **110/0** visibility **34/0** wrench **711/0** state_delta **115/0** (KEY_7 stays r=10) replan15 **116/0**. `film_spanner` still overflow n=2 (3-strike). Starting confirm-r23. No PR.
