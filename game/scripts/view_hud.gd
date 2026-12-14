@@ -205,8 +205,8 @@ func set_camera(cam: OrbitCamera) -> void:
 		origin_triad.set_camera(cam)
 
 
-## Draw/trim tools place through Shade/Section/Frame. Cube stays IGNORE.
-## View strip (▼ / Save) stays STOP so Front-view still opens.
+## Draw/trim/Jaw tools place through Shade/Section/Zebra/Frame. Cube stays
+## IGNORE. View strip (▼ / Save) stays STOP so Front-view still opens.
 func set_place_through(on: bool) -> void:
 	if view_cube != null:
 		view_cube.place_through = true
@@ -217,6 +217,10 @@ func set_place_through(on: bool) -> void:
 		_display_btn.mouse_filter = filt
 	if _section_btn != null:
 		_section_btn.mouse_filter = filt
+	if _zebra_btn != null:
+		_zebra_btn.mouse_filter = filt
+	if _explode_btn != null:
+		_explode_btn.mouse_filter = filt
 	if _fit_btn != null:
 		_fit_btn.mouse_filter = filt
 

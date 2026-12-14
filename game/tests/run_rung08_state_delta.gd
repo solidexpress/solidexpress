@@ -39,8 +39,10 @@ func _run() -> void:
 	_two_endpoints_plus_extra_still_offer_vertical(ctx)
 	_two_circles_plus_extra_still_offer_vertical(ctx)
 	await _small_hole_on_flange_fit_is_not_fat(ctx)
+	await _shaft_line_at_blank_fit_is_not_fat(ctx)
 	await _revolve_and_done_do_not_overlap_at_1280(ctx)
 	await _finish_bar_clears_sketch_canvas_at_1280(ctx)
+	await _view_hud_clears_sketch_canvas_at_1280(ctx)
 	await _leftover_hud_esc_clears_selection(ctx)
 	ctx.main.queue_free()
 	await process_frame
@@ -744,6 +746,28 @@ func _small_hole_on_flange_fit_is_not_fat(ctx: FilmContext) -> void:
 	sm.cancel()
 
 
+func _shaft_line_at_blank_fit_is_not_fat(ctx: FilmContext) -> void:
+	# Walk 1 film 008-A4.png: skip-yank left the y=+10 shaft under H/⊥ so
+	# Select reported No sketch entities. Lines must still frame.
+	print("- shaft line at blank fit is not already-fat")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.sketch.add_circle(0.0, 0.0, 10.0)
+	sm.sketch.add_circle(200.0, 0.0, 22.5)
+	sm.sketch.add_line(0.0, 10.0, 200.0, 10.0)
+	var cam = ctx.main.camera
+	cam.frame_sketch_rect(sm.plane_normal(), sm.to_model(Vector2(100, 0)), 140.0, 40.0, sm.plane_y)
+	await process_frame
+	await process_frame
+	var bridge = load("res://scripts/automation_bridge.gd").new()
+	ctx.main.add_child(bridge)
+	check(not bridge._sketch_pick_already_fat(Vector2(90.0, 10.0)),
+			"shaft mid is not fat at blank-fit zoom")
+	if is_instance_valid(bridge):
+		bridge.queue_free()
+	sm.cancel()
+
+
 func _revolve_and_done_do_not_overlap_at_1280(ctx: FilmContext) -> void:
 	# Walk 6 A12 film t0375–t0470: Revolve and Done painted on the same
 	# pixels; t0474 is the accidental Revolve body, t0477 Deleted body.
@@ -780,6 +804,24 @@ func _finish_bar_clears_sketch_canvas_at_1280(ctx: FilmContext) -> void:
 	check(canvas.position.y + 0.5 >= bottom,
 			"canvas y=%.1f is below chrome bottom=%.1f" % [canvas.position.y, bottom])
 	check(canvas.size.y >= 200.0, "canvas still has height (h=%.1f)" % canvas.size.y)
+
+
+func _view_hud_clears_sketch_canvas_at_1280(ctx: FilmContext) -> void:
+	# Walk 1 film 022-A8r.png / 029-A9.png: head packed under Zebra/Frame.
+	print("- sketch canvas sits left of ViewHud at 1280")
+	_fresh_sketch(ctx)
+	await process_frame
+	await process_frame
+	await process_frame
+	var hud: ViewHud = ctx.main.view_hud
+	var cam = ctx.main.camera
+	check(hud != null and cam != null, "hud and camera")
+	var hr: Rect2 = hud.get_global_rect()
+	var canvas: Rect2 = cam.sketch_fit_canvas_rect()
+	check(hr.size.x >= 40.0, "ViewHud has width (w=%.1f)" % hr.size.x)
+	check(canvas.end.x <= hr.position.x + 0.5,
+			"canvas right=%.1f is left of ViewHud x=%.1f" % [canvas.end.x, hr.position.x])
+	check(canvas.size.x >= 200.0, "canvas still has width (w=%.1f)" % canvas.size.x)
 
 
 func _fresh_sketch(ctx: FilmContext) -> void:

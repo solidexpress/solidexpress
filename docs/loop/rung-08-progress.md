@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8r: walk 1 film 008-A4 line-2 under glyphs; 022-A8r Jaw click 3 on Zebra; 029-A9 first trim on Zebra. Lines not fat; ViewHud canvas inset; Zebra place-through. No PR.
 - WIP fix8r: walk 5 film 015-A12 Selected 1 / More Mirror-Block-Split. Skip-yank Ø10 + Vertical with extra. Walk 6 overlapping x=30 stem drop. No PR.
 - WIP fix8r: OCCT 8.0.1 + Godot 4.7 + sxcore built. Filming walk 6 A12–A13 open-loop at 1280×800 before product edits. No PR.
 - WIP fix8r: tip 6831b845 (confirm-r20). Installing OCCT 8.0.1 + Godot 4.7. Next: film walk 6 A12–A13 open-loop and walk 5 A12 Vertical at 1280×800 before product edits. No PR.

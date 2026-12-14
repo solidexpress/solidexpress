@@ -519,6 +519,8 @@ func test_view_hud(main) -> void:
 		"Shade IGNORE while Line is placing")
 	check(hud._fit_btn.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 		"Frame IGNORE while Line is placing")
+	check(hud._zebra_btn.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		"Zebra IGNORE while Line is placing")
 	var shade_at: Vector2 = hud._display_btn.get_global_rect().get_center()
 	var who: String = ix._over_chrome_who(shade_at)
 	check(who == "", "Line place is not chrome on Shade (got %s)" % who)
@@ -532,6 +534,8 @@ func test_view_hud(main) -> void:
 		"Shade STOP when Select is armed")
 	check(hud._fit_btn.mouse_filter == Control.MOUSE_FILTER_STOP,
 		"Frame STOP when Select is armed")
+	check(hud._zebra_btn.mouse_filter == Control.MOUSE_FILTER_STOP,
+		"Zebra STOP when Select is armed")
 	sm.cancel()
 	await process_frame
 	ix._sync_view_cube_place_through()
@@ -539,6 +543,8 @@ func test_view_hud(main) -> void:
 		"Shade STOP after sketch cancel")
 	check(hud._fit_btn.mouse_filter == Control.MOUSE_FILTER_STOP,
 		"Frame STOP after sketch cancel")
+	check(hud._zebra_btn.mouse_filter == Control.MOUSE_FILTER_STOP,
+		"Zebra STOP after sketch cancel")
 
 
 func test_push_pull_preview_state(main) -> void:

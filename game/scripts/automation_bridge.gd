@@ -1861,7 +1861,9 @@ func _sketch_pick_already_fat(uv: Vector2, min_px: float = 16.0) -> bool:
 		return false
 	if kind == "circle" or kind == "arc":
 		return float(info.get("radius", 0.0)) * ppm >= min_px
-	return true
+	# Lines stay a pixel wide (walk 1 film 008-A4.png: shaft y=+10 under
+	# H/⊥ glyphs at blank-fit). Only a fat circle/arc may skip the yank.
+	return false
 
 
 ## True when every UV already sits in the chrome-free canvas (with margin).

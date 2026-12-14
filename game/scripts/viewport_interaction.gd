@@ -3397,7 +3397,7 @@ func _sync_view_cube_place_through() -> void:
 	hud.set_place_through(_sketch_places_point())
 
 
-## Cube + Shade/Section/Frame must not eat Line/Trim on the model.
+## Cube + Shade/Section/Zebra/Frame must not eat Line/Trim/Jaw on the model.
 func _hud_places_through(ctrl: Control) -> bool:
 	if ctrl == null or not _sketch_places_point():
 		return false
@@ -3406,7 +3406,9 @@ func _hud_places_through(ctrl: Control) -> bool:
 	var hud := _named_chrome_control("ViewHud") as ViewHud
 	if hud == null:
 		return false
-	return ctrl == hud._display_btn or ctrl == hud._section_btn or ctrl == hud._fit_btn
+	return ctrl == hud._display_btn or ctrl == hud._section_btn \
+			or ctrl == hud._zebra_btn or ctrl == hud._explode_btn \
+			or ctrl == hud._fit_btn
 
 
 ## Camera snap when the pointer is on the cube. An open sketch locks

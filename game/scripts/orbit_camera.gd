@@ -1366,6 +1366,11 @@ func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO) -> Rect2:
 				var chrome_bottom := float(chrome.call("top_chrome_bottom"))
 				if chrome_bottom > 8.0:
 					top = maxf(top, chrome_bottom)
+			# ViewHud (cube + Edges/Zebra/Frame) is bottom-right. At 1280×800
+			# the blank's head sat under Zebra (walk 1 film 022-A8r.png Jaw
+			# click 3; 029-A9.png first trim start). Keep fitted geometry
+			# off that column so a real user can still click it.
+			right = maxf(right, _view_hud_frame_right(node, vp_size))
 			break
 	left += SKETCH_FIT_MARGIN_PX
 	top += SKETCH_FIT_MARGIN_PX
@@ -1390,6 +1395,25 @@ func _left_stack_frame_left(main_node: Node, vp_size: Vector2) -> float:
 	if sc.size.x > 4.0 and sc.size.x <= max_col:
 		col_w = maxf(col_w, sc.size.x)
 	return sc.position.x + col_w
+
+
+## Pixels to keep free on the right so ViewHud does not cover fitted sketch
+## points. A rect that covers half the window is layout noise.
+func _view_hud_frame_right(main_node: Node, vp_size: Vector2) -> float:
+	var hud: Variant = main_node.get("view_hud")
+	if not (hud is Control) or not (hud as Control).is_visible_in_tree():
+		return SKETCH_FIT_MARGIN_PX
+	var hc := hud as Control
+	var r := hc.get_global_rect()
+	if r.size.x < 8.0 or r.size.y < 8.0:
+		return SKETCH_FIT_MARGIN_PX
+	var max_col := maxf(120.0, vp_size.x * 0.35)
+	var inset := vp_size.x - r.position.x
+	if inset > max_col:
+		inset = hc.get_combined_minimum_size().x
+	if inset < 8.0 or inset > max_col:
+		return SKETCH_FIT_MARGIN_PX
+	return inset + SKETCH_FIT_MARGIN_PX
 
 
 ## Leave sketch view: unlock orientation and restore the pre-entry pose.
