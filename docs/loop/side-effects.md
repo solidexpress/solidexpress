@@ -120,6 +120,8 @@ First divergence per walk names the source. Recorded as they are found:
 | 8 | sweep R=2 profile | no contours | `nest_plus_split_outers` 50 mm² floor dropped the only face (~12.6). Floor applies only when a ≥50 mm² pad exists (C 1495 vs 21 sliver). Exact-delta: kernel `contour_faces keeps a small closed disk under 50 mm2`. |
 | 8 | loft spline frustum | vol 33195 vs 5498 | Catmull wrap of the closed 8-pt profile yields **2** contours (hull bbox ±20.7 containing the intended disk). `apply_loft` ThruSectioned the largest OuterWire. Source: drop a chained face whose bbox fully contains another, then loft the largest remainder. `run_sweep_loft_solid_tests` **30/0** vol **5410** (~5498). |
 | 1 | replan20 jaw 20/45° | labels overlap after ViewHud inset | `_park_labels_outside_host_face` walked 20/45° back onto one rect after the ViewHud canvas squeeze (film walk 1 **022-A8r**). Source: `_jaw_vert_push_px` when the right slide does not fit; separate again after park. J4 5° **219.1** px of H (still on canvas) — test 200→240. `run_rung01_replan20_jaw` **219/0**. |
+| 4 | hex (rung04_vertical) | one vertex Vertical rotated the AF hex | `SketchVertical.apply` fell through to “this line is vertical” when a single endpoint was selected. Refuse unless two endpoints (or two centres / a whole line). Isolated `run_rung04_vertical` **12/0**. |
+| 3 | offset callout | Ø59.9999 not Ø60 | Diameter label used six decimals of 2×r. Snap display to 0.001 mm. Isolated `run_rung03_offset` **61/0**. |
 
 Do not reset between tests. Fix why the state is shared (per-sketch /
 per-mode), then add a delta test that the leftover path stays empty.

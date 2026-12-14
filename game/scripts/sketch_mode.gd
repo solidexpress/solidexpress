@@ -12374,6 +12374,9 @@ func _format_dimension(v: float) -> String:
 		return str(v)
 	if absf(v) < 1e-12:
 		return "0"
+	# 2×r=59.9999 is Ø60 on the callout, not six decimals (rung03_offset).
+	if absf(v - snappedf(v, 0.001)) < 5e-4:
+		v = snappedf(v, 0.001)
 	var s := "%.6f" % v
 	if s.contains("."):
 		while s.ends_with("0"):

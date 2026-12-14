@@ -28,6 +28,9 @@ static func apply(sketch, ids: Array, roles: Array) -> String:
 		var pair := _endpoint_pair(ids, roles)
 		if pair.size() >= 2:
 			return PolygonPose.vertical_pair(sketch, pair[0], pair[1])
+		# One hex vertex: do not fall through to "this line is vertical",
+		# which rotates the loop (rung04_vertical one-endpoint refuse).
+		return ""
 	var circ := _circle_pair(sketch, ids)
 	if circ.size() >= 2:
 		return str(sketch.add_constraint("vertical", [
