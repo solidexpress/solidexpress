@@ -635,12 +635,7 @@ func _view_key_does_not_inflate_strip_radius(ctx: FilmContext) -> void:
 	le.caret_column = le.text.length()
 	await process_frame
 	var before: Dictionary = ctx.main.state_snapshot()
-	var ev := InputEventKey.new()
-	ev.keycode = KEY_7
-	ev.physical_keycode = KEY_7
-	ev.pressed = true
-	ev.unicode = "7".unicode_at(0)
-	le.gui_input(ev)
+	await _push_key(ctx.main.get_viewport(), KEY_7, "7".unicode_at(0))
 	await process_frame
 	var after: Dictionary = ctx.main.state_snapshot()
 	check(is_equal_approx(ops.dressup_radius(), 10.0),

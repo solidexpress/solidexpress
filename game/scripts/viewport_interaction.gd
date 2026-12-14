@@ -2933,8 +2933,9 @@ func _gui_input(event: InputEvent) -> void:
 	# StatusBar is IGNORE so sketch places through it (K2). `_input` drops
 	# that press without marking handled, then this fallback would fillet
 	# the solid behind the bar (replan15 C2). Treat off-model chrome as
-	# a miss here too.
-	if event is InputEventMouse:
+	# a miss here too — but an in-progress empty-orbit / box-select must
+	# keep moving when the cursor crosses the bar (visibility crossing).
+	if event is InputEventMouse and not _pressed:
 		var part_at := _pointer_viewport_pos(event as InputEventMouse)
 		if _over_chrome(part_at) or not _viewport_owns_pointer(part_at):
 			return

@@ -15,8 +15,8 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 20
 - **Walk 2 A9 / walk 3 A19 Fillet r=100 leftover.** N5 typed 10; failure-shot isometric 7 while StripR focused → 107 clamp 100. Product + harness + exact-delta this HEAD. Confirm-r23 is the gate.
 - **Walk 1 N21b 7/9** wall samples under badges (r21 was 9/9). 3 tries then finding.
 - **Walk 7 A24** `graph_add_fillet failed` cascade neck 4/5 final 7/8. 3 tries then finding.
-- **`film_spanner` overflow n=2 4000.9/275.2** — 3-strike class, carry rung 9.
-- **Godot empty-click / orbit / BOX_SELECT / wrench `5`.** Product this HEAD (`_over_chrome` pointer; label clamp add). Confirm-r23 is the gate.
+- **`film_spanner` overflow n=2 4000.9/275.2** — 3-strike class (isolated still 4/2). Carry **rung 9**.
+- **Godot empty-click / orbit / BOX_SELECT / wrench `5`.** Isolated green this HEAD: select **100/0**, place **110/0**, visibility **34/0**, wrench **711/0**. Confirm-r23 is the gate.
 
 ## Closed this round (confirm-r16)
 
