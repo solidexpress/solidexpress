@@ -10240,6 +10240,10 @@ func _resolve_label_overlaps() -> void:
 	_nudge_labels_off_leaders(cam, k)
 	_rebuild_circle_label_leaders(cam)
 	_park_labels_outside_host_face(cam, k)
+	# Park can walk 20/45° back onto the same rect after the ViewHud inset
+	# squeezed the canvas (replan20 J2/J3). Separate once more at the end.
+	_separate_capped_jaw_labels(cam, k, glyphs)
+	_clamp_dimension_labels_into_view(cam, k)
 
 
 func _label_rect_hits(dim: Dictionary, index: int, cam: Camera3D, k: float,
@@ -10327,13 +10331,20 @@ func _separate_capped_jaw_labels(cam: Camera3D, k: float, glyphs: Array[Rect2]) 
 				continue
 			var rect := _projected_label_rect(dim, cam, k)
 			var push := _jaw_side_push_px(rect, i, cam, k, glyphs)
+			var vpush := 0.0
 			if absf(push) < 0.5:
+				vpush = _jaw_vert_push_px(rect, i, cam, k, glyphs)
+			if absf(push) < 0.5 and absf(vpush) < 0.5:
 				continue
 			var clamp_off := Vector2.ZERO
 			var raw: Variant = dim.get("label_clamp", Vector2.ZERO)
 			if raw is Vector2:
 				clamp_off = raw
-			clamp_off.x += push / k
+			# Screen +x grows clamp.x; screen +y (down) shrinks clamp.y.
+			if absf(push) >= 0.5:
+				clamp_off.x += push / k
+			else:
+				clamp_off.y += -vpush / k
 			dim["label_clamp"] = clamp_off
 			dimensions[i] = dim
 			moved = true
@@ -10368,9 +10379,38 @@ func _jaw_side_push_px(rect: Rect2, index: int, cam: Camera3D, k: float,
 		return push_right
 	if push_left < 0.0 and rect.position.x + push_left >= safe.position.x:
 		return push_left
-	if push_right > 0.0:
-		return push_right
-	return push_left
+	# Do not shove the callout off the canvas — _jaw_vert_push_px stacks instead.
+	return 0.0
+
+
+## When the ViewHud column eats the right-side slide, stack the later jaw
+## callout above or below so 20 / 45° do not share a rect (replan20 J2/J3).
+func _jaw_vert_push_px(rect: Rect2, index: int, cam: Camera3D, k: float,
+		glyphs: Array[Rect2]) -> float:
+	var gap := GLYPH_LABEL_GAP_PX
+	var push_down := 0.0
+	var push_up := 0.0
+	var obstacles: Array[Rect2] = []
+	for gr in glyphs:
+		obstacles.append(gr)
+	for j in range(index):
+		var other: Dictionary = dimensions[j]
+		if typeof(other) != TYPE_DICTIONARY or other.get("label_pos", null) == null:
+			continue
+		obstacles.append(_projected_label_rect(other, cam, k))
+	for ob in obstacles:
+		if not rect.intersects(ob):
+			continue
+		push_down = maxf(push_down, ob.end.y + gap - rect.position.y)
+		push_up = minf(push_up, ob.position.y - gap - rect.end.y)
+	if push_down <= 0.0 and push_up >= 0.0:
+		return 0.0
+	var safe := _label_safe_screen_rect()
+	if push_up < 0.0 and rect.position.y + push_up >= safe.position.y:
+		return push_up
+	if push_down > 0.0 and rect.end.y + push_down <= safe.end.y:
+		return push_down
+	return 0.0
 
 
 func _projected_label_anchor(dim: Dictionary, cam: Camera3D) -> Vector2:

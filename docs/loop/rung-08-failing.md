@@ -122,10 +122,10 @@ Merged-at-identity 3MF (leftover nut bbox) and print 0.01 mm assembly tessellate
 - **Walk 4 A5 Vertical popup** at confirm 1280×800 — **closed on confirm-r20** (A5 PASS, **31 FAIL 1** floor, final **5/5**). Film `walk4-vertical-after2/008-A5.png`.
 - **Walk 1 N17** third Esc leftover HudView (3-strike). confirm-r20 still FAIL. L8 closed.
 - **Walk 3 N2** — **closed on confirm-r20** (N2 PASS). final **29/29**. A26 godot floor only.
-- **Walk 1 A4/A8r/A9/N21b** (confirm-r20). A4 line-2 miss; A8r Jaw click 3 uncommitted; A9 first trim inert; N21b **2/9** (r19 was **9/9**). 1280 pick/chrome. Carry **rung 9**.
-- **Walk 5 A12 Vertical popup** at confirm 1280 (`popup item not found: Vertical`) → circular n=1, final **9/10**. New vs r19 **35 FAIL 1**. Carry **rung 9**.
-- **Walk 6 A13 open-loop** after A12 **80 PASS** at 1280. Carry **rung 9**.
-- **Headless 264/12** (r19 **264/1**). Failed: `run_automation_bridge_tests`, `run_film_manifest_smoke`, `run_film_spanner_tests`, `run_film_ubc_wrench_pointer_tests`, `run_rung01_replan17_input`, `run_rung01_replan19_glyphs`, `run_rung01_replan20_glyphs`, `run_rung01_replan20_jaw`, `run_rung01_sx038_regress`, `run_rung03_fillet_face`, `run_rung08_state_sharing`, `run_sweep_loft_solid_tests`. Carry **rung 9**.
+- **Walk 1 A4/A8r/A9** (confirm-r20) — **closed isolated** (film `walk1-1280-a9-after`). N17 leftover Esc (3-strike). N21b **2/9** not re-walked this round; carry if confirm-r21 still red.
+- **Walk 5 A12 Vertical popup** (confirm-r20) — **closed isolated** at 1280 (skip-yank Ø10 + two-circle Vertical). Carry only if confirm-r21 still misses the item.
+- **Walk 6 A13 open-loop** (confirm-r20) — **closed isolated** N1–A13 **17/17** (stem-drop + R20 weld). Carry only if confirm-r21 still open-loop.
+- **Headless 264/12** (r20). Isolated closed this round: automation_bridge, replan17_input, replan19/20_glyphs, sx038, fillet_face, state_sharing, sweep_loft **30/0**, replan20_jaw **219/0**. Still red / 3-strike: `film_spanner` overflow n=2, `film_ubc`/`film_manifest_smoke` loft_guide_rail FilmUI offscreen. Carry those to **rung 9** if confirm-r21 still lists them.
 
 ## Not this round
 

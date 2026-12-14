@@ -1,5 +1,7 @@
 # Rung 8 progress
 
+- WIP fix8r: loft inner-disk pick **30/0** vol 5410; jaw **219/0** (20/45 stack + J4 240 px). Next: kernel/lint then confirm-r21. No PR.
+- WIP fix8r: loft picks simply-connected disk (not Catmull hull ±20.7); jaw 20/45° stack vertically when ViewHud eats the right slide. Then remaining Godot / confirm. No PR.
 - WIP fix8r: 50 mm² contour floor only when a pad exists (sweep R=2). Rebuild kernel then remaining Godot / confirm. No PR.
 - WIP fix8r: StatusBar IGNORE (K2 Circle); typed cut Ø60; jaw width 19.999. Next: remaining Godot then confirm. No PR.
 - WIP fix8r: walk 6 N1–A13 **17/17** at 1280 (A13 revolve bbox 224). Walk 1 A4/A8r/A9 PASS. Shaft Lines before Vertical on two-circle chip row. No PR.

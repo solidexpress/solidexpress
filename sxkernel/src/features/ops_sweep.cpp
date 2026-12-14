@@ -498,13 +498,45 @@ bool apply_loft(ApplyCtx& ctx) {
                     std::string perr;
                     auto chained = skf->sketch->chained_faces(&perr);
                     TopoDS_Shape face_shape;
-                    double best_a = -1.0;
+                    struct LoftCand {
+                        TopoDS_Shape s;
+                        double a = 0.0;
+                        Bnd_Box box;
+                    };
+                    std::vector<LoftCand> cands;
                     for (const auto& c : chained) {
                         if (c.IsNull() || c.ShapeType() != TopAbs_FACE) continue;
-                        const double a = std::abs(shape::area(c));
-                        if (a > best_a) {
-                            best_a = a;
-                            face_shape = c;
+                        LoftCand cand;
+                        cand.s = c;
+                        cand.a = std::abs(shape::area(c));
+                        BRepBndLib::Add(c, cand.box);
+                        cands.push_back(std::move(cand));
+                    }
+                    // Self-overlapping Catmull wrap (sweep_loft spline frustum)
+                    // yields a hull that contains the intended disk. Picking
+                    // the largest face ThruSectioned the hull (bbox ±20.7,
+                    // vol ~33195 vs ~5498). Drop a candidate that fully
+                    // contains another; then take the largest remainder.
+                    std::vector<char> drop(cands.size(), 0);
+                    for (size_t i = 0; i < cands.size(); ++i) {
+                        if (cands[i].box.IsVoid()) continue;
+                        double xmin, ymin, zmin, xmax, ymax, zmax;
+                        cands[i].box.Get(xmin, ymin, zmin, xmax, ymax, zmax);
+                        for (size_t j = 0; j < cands.size(); ++j) {
+                            if (i == j || cands[j].box.IsVoid()) continue;
+                            double u1, v1, w1, u2, v2, w2;
+                            cands[j].box.Get(u1, v1, w1, u2, v2, w2);
+                            if (xmin <= u1 && ymin <= v1 && zmin <= w1 && xmax >= u2 &&
+                                ymax >= v2 && zmax >= w2)
+                                drop[i] = 1;
+                        }
+                    }
+                    double best_a = -1.0;
+                    for (size_t i = 0; i < cands.size(); ++i) {
+                        if (drop[i]) continue;
+                        if (cands[i].a > best_a) {
+                            best_a = cands[i].a;
+                            face_shape = cands[i].s;
                         }
                     }
                     if (face_shape.IsNull())

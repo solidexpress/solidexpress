@@ -1344,7 +1344,7 @@ func _frame_radius_in_chrome_canvas(frame_radius: float) -> void:
 ## Left inset is `ChromeDock.rail_right` plus the compact LeftStack column —
 ## never a stale/expanded `get_global_rect()` that can swallow most of the
 ## window (that made HUD Frame zoom out further than key F).
-func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO) -> Rect2:
+func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO, keep_view_hud: bool = true) -> Rect2:
 	if vp_size.y < 1.0:
 		var vp := get_viewport()
 		if vp != null:
@@ -1369,8 +1369,11 @@ func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO) -> Rect2:
 			# ViewHud (cube + Edges/Zebra/Frame) is bottom-right. At 1280×800
 			# the blank's head sat under Zebra (walk 1 film 022-A8r.png Jaw
 			# click 3; 029-A9.png first trim start). Keep fitted geometry
-			# off that column so a real user can still click it.
-			right = maxf(right, _view_hud_frame_right(node, vp_size))
+			# off that column so a real user can still click it. Dimension
+			# labels still use the chrome-free canvas (keep_view_hud=false)
+			# so 20°/45° callouts are not stacked into the same right edge.
+			if keep_view_hud:
+				right = maxf(right, _view_hud_frame_right(node, vp_size))
 			break
 	left += SKETCH_FIT_MARGIN_PX
 	top += SKETCH_FIT_MARGIN_PX
