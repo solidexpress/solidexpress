@@ -1,0 +1,1 @@
+status 'Sweep solid created along path' -> 'Exported 3MF → /tmp/sx-r21-w4/final.3mf'

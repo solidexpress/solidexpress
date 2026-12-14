@@ -105,7 +105,10 @@ def main() -> int:
         source="r20-state",
         diff=_diff("walk7/state/A33.json", "walk7/state/A34.json"),
     )
-    for walk_n, rid in ((1, "A15"), (2, "A25"), (3, "A26"), (5, "A25"), (6, "A36"), (7, "A37")):
+    for walk_n, rid in (
+        (1, "A15"), (2, "A25"), (3, "A26"), (4, "A21"),
+        (5, "A25"), (6, "A36"), (7, "A37"), (8, "A37"),
+    ):
         seed_folder(
             ROOT, walk_n, rid,
             source="godot-floor",

@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8r: confirm-r21 failure-shots on the branch (`docs/loop/failure-shots/INDEX.md`). Live N17 leftover-Esc + walk 4 A16–N5 volume cascade at 1280×800; A10 stills; godot floors including 8-A37. Runner auto-captures. Next: remaining Godot 8. No PR.
 - WIP fix8r: walks CI run 1 (push `bc26a1db`, branch `cursor/rung-08-20261019`): https://github.com/solidexpress/solidexpress/actions/runs/49213507446 — `.github/workflows/walks.yml` confirm_all 1280×800 Xvfb, artifact `failure-shots`, job summary. Separate from kernel/godot-smoke. Next: remaining Godot 8. No PR.
 - WIP fix8r: walk 4 A10 **PASS** cons=2 (Esc-clear before Construction; profile wins coincident CL). Path A11–A18 **PASS** vol **6311.7**. Failure-shots INDEX live. Next: remaining Godot 8. No PR.
 - WIP fix8r: Andy failure-shots — harness auto-captures `docs/loop/failure-shots/` on every walk FAIL (before/after + ≤20 frames @960px, INDEX). Packed r20 stills + live walk 4 A10. N17 isolated from blank PASSed; film `016-N17` is the full-chain miss. Next: A10 construction. No PR.

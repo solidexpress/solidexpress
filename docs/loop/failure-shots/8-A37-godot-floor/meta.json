@@ -1,0 +1,12 @@
+{
+  "cause": "Suite-count, not a viewport miss.",
+  "does": "Walk 8 headless floor.",
+  "expected": "Godot clause ok.",
+  "happened": "godot floor \u2014 same 264/8. pin/pipes/bolted/final all 10/10.",
+  "resolution": "1280x800",
+  "row": "A37",
+  "short": "godot-floor",
+  "source": "godot-floor",
+  "verdict": "FAIL",
+  "walk": 8
+}
