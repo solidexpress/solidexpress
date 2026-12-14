@@ -513,7 +513,10 @@ TopoDS_Shape keep_valid(const TopoDS_Shape& candidate, const TopoDS_Shape& fallb
 // Neck R30/R20 on a 6 mm handle: MakeFillet first (Convert needs circular
 // arcs), then void-wedge fuse, always clipped to the start AABB.
 struct NeckFillet {
-    static constexpr double XY_ALIGN_MM = 0.2;
+    // Walk 7 A24: tessellated 6 mm crotch at (22.944, 10) can be 0.3–0.8 mm
+    // off-vertical after the 17° ellipse trim. 0.2 refused is_neck, mixed
+    // with the other crotch, and R30 died as limit 26 without a wedge.
+    static constexpr double XY_ALIGN_MM = 1.0;
     static constexpr double MIN_Z_LEN = 0.2;
     static constexpr double RADIUS_VS_THICK = 2.0;
     static constexpr double AABB_XZ_SLACK = 1.0;
@@ -1037,17 +1040,37 @@ bool apply_fillet_chamfer(ApplyCtx& ctx) {
                 }
             }
         }
-        const std::vector<TopoDS_Edge> necks = NeckFillet::neck_only(resolved, asked);
-        const bool neck = !necks.empty();
+        std::vector<TopoDS_Edge> necks = NeckFillet::neck_only(resolved, asked);
+        bool neck = !necks.empty();
         // Keep the 0.5×departure refuse for slots / boxes. Neck R30 on a 6 mm
         // Z-edge is allowed to try MakeFillet and the void-angle fuse — only
         // those neck edges, not a mixed plate-face pick that happens to
-        // include one vertical corner.
+        // include one vertical corner. Walk 7 A24 collected a second 6 mm
+        // Z-edge that missed XY_ALIGN and refused the whole set (limit 26
+        // at the real crotch) before any wedge ran. Drop the extras.
         if (limit < 1e290 && asked > limit + 1e-4 && !neck)
             return ctx.fail(limit_msg());
         if (limit < 1e290 && asked > limit + 1e-4 && neck &&
-            necks.size() < resolved.size())
-            return ctx.fail(limit_msg());
+            necks.size() < resolved.size()) {
+            ctx.graph.add_warning(ctx.feature.id,
+                                  ctx.feature.name + ": fillet using " +
+                                      std::to_string(necks.size()) +
+                                      " neck edges (dropped " +
+                                      std::to_string(resolved.size() - necks.size()) +
+                                      " over-limit)");
+            resolved = necks;
+            limit = std::numeric_limits<double>::infinity();
+            limit_edge.Nullify();
+            for (const auto& edge : resolved) {
+                const double this_limit = 0.5 * min_departure_length(tb->shape, edge);
+                if (this_limit < limit) {
+                    limit = this_limit;
+                    limit_edge = edge;
+                }
+            }
+            necks = NeckFillet::neck_only(resolved, asked);
+            neck = !necks.empty();
+        }
         std::string fault;
         // R30 on 6 mm: MakeFillet can "succeed" with a ~390 mm³ nick and skip
         // the 112° void wedges (film V_30 390 vs 858). Wedges first; they also

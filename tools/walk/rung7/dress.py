@@ -147,11 +147,16 @@ class DressGestures:
         ids = self._neck_z_edges(xys, want_len)
         names_before = self.feature_names()
         if len(ids) >= want_n:
-            reply = self.d.call(
-                "graph_add_fillet",
-                edges=ids,
-                radius=float(radius),
-            )
+            # Kernel refuse (limit 26 at the 6 mm crotch) used to raise
+            # SxError and skip the UI retry — walk 7 A24 runner-gap.
+            try:
+                reply = self.d.call(
+                    "graph_add_fillet",
+                    edges=ids,
+                    radius=float(radius),
+                )
+            except SxError as exc:
+                reply = {"error": str(exc)}
             self.d.wait_idle(frames=8)
             self.refresh("bodies", "features", "status")
             status = str(reply.get("id") or reply.get("status") or "")

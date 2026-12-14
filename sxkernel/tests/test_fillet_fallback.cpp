@@ -180,6 +180,87 @@ TEST_CASE("fillet wedge recovers R30 on elliptical C neck", "[exactness][fillet]
     CHECK(dv == Approx(858.0).margin(120.0));
 }
 
+TEST_CASE("R30 mixed neck plus a long plate edge still wedges the neck",
+          "[exactness][fillet][rung07]") {
+    // Walk 7 A24: graph_add_fillet of both 6 mm crotches plus a long
+    // handle-top edge used to refuse the whole set (limit 26) before
+    // the void-wedge ran. Drop the extras; R30 still lands.
+    Document doc;
+    FeatureGraph& g = doc.graph();
+
+    Feature csk;
+    csk.type = FeatureType::Sketch;
+    csk.sketch = std::make_shared<Sketch>("C");
+    add_c_profile(*csk.sketch);
+    auto csk_id = g.add(std::move(csk));
+    Feature cext;
+    cext.type = FeatureType::Extrude;
+    cext.params = {{"sketch", csk_id.str()},
+                   {"distance", 10.0},
+                   {"op", "new"},
+                   {"end", "midplane"}};
+    auto cext_id = g.add(std::move(cext));
+
+    Feature hsk;
+    hsk.type = FeatureType::Sketch;
+    hsk.sketch = std::make_shared<Sketch>("Handle");
+    hsk.sketch->add_line(22.0, 10.0, 80.0, 10.0);
+    hsk.sketch->add_line(80.0, 10.0, 80.0, -10.0);
+    hsk.sketch->add_line(80.0, -10.0, 22.0, -10.0);
+    hsk.sketch->add_line(22.0, -10.0, 22.0, 10.0);
+    auto hsk_id = g.add(std::move(hsk));
+    Feature hext;
+    hext.type = FeatureType::Extrude;
+    hext.params = {{"sketch", hsk_id.str()},
+                   {"distance", 6.0},
+                   {"op", "fuse"},
+                   {"end", "midplane"},
+                   {"target", cext_id.str()}};
+    g.add(std::move(hext));
+
+    std::string err;
+    REQUIRE(g.regenerate(doc, &err));
+    INFO(err);
+    const Body* body = doc.body(g.feature(cext_id)->output_body);
+    REQUIRE(body != nullptr);
+    const double v0 = shape::volume(body->shape);
+
+    json mixed = json::array();
+    json long_edge;
+    for (const auto& eid : body->subshape_ids.at(EntityKind::Edge)) {
+        TopoDS_Shape s = doc.resolve(eid);
+        if (s.IsNull() || s.ShapeType() != TopAbs_EDGE) continue;
+        const TopoDS_Edge e = TopoDS::Edge(s);
+        const double len = edge_len(e);
+        const gp_Pnt m = edge_mid(e);
+        if (std::abs(len - 6.0) <= 0.6 &&
+            (std::abs(m.Y() - 10.0) <= 0.6 || std::abs(m.Y() + 10.0) <= 0.6) &&
+            m.X() > 15.0 && m.X() < 35.0) {
+            mixed.push_back(eid.str());
+        } else if (len > 40.0 && std::abs(m.Z()) < 0.6 && long_edge.is_null()) {
+            long_edge = eid.str();
+        }
+    }
+    REQUIRE(mixed.size() >= 2);
+    REQUIRE_FALSE(long_edge.is_null());
+    mixed.push_back(long_edge);
+
+    Feature fil;
+    fil.type = FeatureType::Fillet;
+    fil.name = "fillet R30 mixed";
+    fil.params = {{"target", cext_id.str()}, {"radius", 30.0}, {"edges", mixed}};
+    g.add(std::move(fil));
+    err.clear();
+    REQUIRE(g.regenerate(doc, &err));
+    INFO(err);
+    const Body* after = doc.body(g.feature(cext_id)->output_body);
+    REQUIRE(after != nullptr);
+    REQUIRE(shape::is_valid(after->shape));
+    const double dv = shape::volume(after->shape) - v0;
+    WARN("mixed R30 dv=" << dv << " edges=" << mixed.size());
+    CHECK(dv == Approx(858.0).margin(120.0));
+}
+
 void add_twelve_point(Sketch& sk, double cx, double cy, double af) {
     const double outer = af / std::sqrt(3.0);
     const double inner = (af * 0.5) / std::cos(15.0 * kPi / 180.0);
