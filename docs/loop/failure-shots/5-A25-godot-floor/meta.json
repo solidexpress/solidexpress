@@ -2,11 +2,12 @@
   "cause": "Suite-count, not a viewport miss.",
   "does": "Walk 5 headless floor.",
   "expected": "Godot clause ok.",
-  "happened": "godot floor \u2014 same 264/8. Flange 10/10.",
+  "happened": "kernel=ok: All tests passed (8 assertions in 1 test case); godot=FAIL: suites: 264 run, 5 failed; lint=ok: lint_suites: 268 suites ok (91 ci, 173 full, 4 known-red); unit=ok: OK; registry=ok: OK; errors=ok: none",
   "resolution": "1280x800",
   "row": "A25",
+  "seconds": 2.22,
   "short": "godot-floor",
-  "source": "godot-floor",
+  "source": "live-rerun",
   "verdict": "FAIL",
   "walk": 5
 }

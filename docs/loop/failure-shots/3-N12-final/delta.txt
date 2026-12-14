@@ -1,0 +1,6 @@
+input.last_accepted_code 55 -> -1
+input.memo_n 40 -> 0
+selection.bodies len 1->0
+selection.body '0c2edfb5-cb30-4f4f-989e-f420f753dd8f' -> ''
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r22/walk3/final-reopen.3mf'
+undo.doc 15 -> 0

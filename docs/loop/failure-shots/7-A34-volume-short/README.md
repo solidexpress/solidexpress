@@ -2,7 +2,7 @@
 
 - Walk: **7**
 - Row: **A34**
-- Source: r20-state
+- Source: live-rerun
 - Verdict: FAIL
 - Resolution: 1280x800
 
@@ -16,12 +16,12 @@ Volume inside 38782 ±0.5% (~38968 class).
 
 ## What happened
 
-confirm-r20: vol 38540 (7/8). C was 1495.8; recess/handle short.
+volume=FAIL: FAIL  volume      got 37988.847  want 38782.000 ± 0.5%
 
 ## State-snapshot diff
 
 ```
-confirm-r20: vol 38540 (7/8). C was 1495.8; recess/handle short.
+(no delta)
 ```
 
 ## Cause (read)
@@ -32,4 +32,4 @@ C-pad nest sliver from A18-era trim. confirm-r21 vol 38967.9 (8/8).
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png
+- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png

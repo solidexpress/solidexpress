@@ -356,6 +356,12 @@ class WalkChrome:
         return []
 
     def view_key(self, key: str) -> str:
+        # Failure-shot framing sends isometric 7 before the row. A leftover
+        # StripR LineEdit (N5 typed 10, no Tab) would swallow 7 as 107→100.
+        focus = str(self.refresh("focus").get("focus", ""))
+        if "LineEdit" in focus or "SpinBox" in focus:
+            self.d.key("tab")
+            self.d.wait_idle(frames=1)
         mark = self.mark()
         self.d.key(key)
         self.d.wait_idle(frames=2)

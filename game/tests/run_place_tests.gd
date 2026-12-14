@@ -244,7 +244,7 @@ func test_empty_drag_orbits(main) -> void:
 	cam.pivot = Vector3.ZERO
 	cam._update_transform()
 	await process_frame
-	var miss := Vector2(20, 20)
+	var miss := Vector2(200, 200)
 	var ray := ix._model_ray(miss)
 	var hit: Dictionary = main.view.pick_info(ray[0], ray[1])
 	check(hit.is_empty(), "miss point has no pick hit")

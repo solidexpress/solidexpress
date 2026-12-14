@@ -367,10 +367,16 @@ def frame_geometry(walk, rid: str = "") -> None:
         else:
             # Isometric + zoom extents (key 7). A leftover sketch-normal camera
             # otherwise shows only the end of a sweep (walk 4 A16 hex-key).
+            # Tab first: a focused StripR would swallow 7 as 107 clamped to 100.
             try:
                 if hasattr(walk, "view_key"):
                     walk.view_key("7")
                 else:
+                    focus = ""
+                    if hasattr(walk, "refresh"):
+                        focus = str((walk.refresh("focus") or {}).get("focus", ""))
+                    if "LineEdit" in focus or "SpinBox" in focus:
+                        walk.d.key("tab")
                     walk.d.key("7")
             except Exception:
                 try:

@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "order=FAIL: ['sketch', 'extrude', 'extrude', 'fillet']; names distinct=ok: ['sketch 1', 'extrude 2', 'extrude 3']; one body=ok: [{'aim': [5.934, -26.834, 0.0], 'hidden': False, 'id': 'bad52bf9-fef7-4bf9-b270-72fedd5e253d', 'max': [256.5, 27.295, 5.0], 'min': [-24.95, -27.295, -5.0], 'name': 'extrude 2', 'screen': [507.5, 497.04], 'volume': 41868.6107604049}]",
+  "resolution": "1280x800",
+  "row": "L4",
+  "seconds": 8.2,
+  "short": "order",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

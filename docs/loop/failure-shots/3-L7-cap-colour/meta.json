@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "cap colour=FAIL: got=[29, 32, 41] want=(158, 168, 184); removed is background=FAIL: removed=[29, 32, 41] cap=[29, 32, 41]; outline inside=ok: [578.61, 711.58]; [701.39, 88.42]; [291.82, 352.56]; [988.18, 431.48]",
+  "resolution": "1280x800",
+  "row": "L7",
+  "seconds": 5.8,
+  "short": "cap-colour",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 3
+}

@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "reopened=ok: Opened /agent/repos/solidexpress/build/confirm-r22/walk2/final.sxp; order=FAIL: ['sketch 1', 'extrude 2', 'Shell 5.0000 mm', 'sketch 4', 'extrude 5']; no error=ok: ; final 60=FAIL: 11/16 passed",
+  "resolution": "1280x800",
+  "row": "N12",
+  "seconds": 13.74,
+  "short": "order",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

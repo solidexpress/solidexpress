@@ -1,0 +1,8 @@
+bodies list 1->1 [{"id": "930adb73-cfba-4b69-b0b1-2927ee90d6f5", "max": [100.0, 65.0, 50.0], "mi… -> [{"id": "930adb73-cfba-4b69-b0b1-2927ee90d6f5", "max": [100.0, 60.0, 50.0], "mi…
+hover.uv[0] 94.9037 -> 95.0279
+hover.uv[1] 30.0048 -> 32.4986
+input.last_accepted_code 55 -> 4194309
+input.memo_n 13 -> 16
+sketches list 2->2 [{"constraint_count": 12, "constraints": [{"driving": true, "expr": "", "id": "… -> [{"constraint_count": 12, "constraints": [{"driving": true, "expr": "", "id": "…
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r22/walk2/final-60b.3mf'
+undo.doc 13 -> 14

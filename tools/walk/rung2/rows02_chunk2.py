@@ -77,7 +77,12 @@ class Rows02Chunk2:
         self.clause("timeline unchanged", before == after, f"{before} -> {after}")
         self.clause("picks kept", self.fillet_count(self.S()) == 4 or "4 edge" in status or "4 edge" in self.S(), self.S())
         shown = self.type_into("finish:StripR", "10")
-        self.clause("radius 10", "10" in shown or "10" in self.field("finish:StripR"), shown or self.field("finish:StripR"))
+        self.d.key("tab")
+        self.d.wait_idle(frames=1)
+        self.refresh("status", "finish", "focus")
+        field = self.field("finish:StripR")
+        blob = f"{shown} {field}"
+        self.clause("radius 10", "10" in blob and "100" not in blob, shown or field)
 
     @row("A9", chunk=2, on="rung02", expect={"blocker": "A8", "part": True, "min_bodies": 1})
     def row_A9(self) -> None:

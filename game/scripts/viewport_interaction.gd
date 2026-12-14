@@ -744,6 +744,18 @@ func _build_selection_strip() -> void:
 			return
 		if not strip_le.has_focus() or not strip_le.is_editing():
 			SxUi.claim_keyboard_focus(strip_le)
+		# Walk failure-shots send isometric "7" while StripR still holds "10"
+		# from the previous row (N5 type_into, no Tab). "10"+"7" clamps to
+		# 100 and A9 applies r=100. A complete committed number plus a digit
+		# that would exceed max is a view key, not a radius edit (1+"7"=17
+		# still types).
+		if _strip_digit_is_view_overflow(strip_le, ch):
+			return_viewport_keys()
+			strip_le.accept_event()
+			if camera != null:
+				camera.handle_input(event, true)
+			_emit_view_key_status(event)
+			return
 		SxUi.write_typed_text(strip_le, SxUi.compose_typed_char(strip_le, ch))
 		strip_le.accept_event())
 	_strip_radius_box.add_child(_strip_radius)
@@ -3116,9 +3128,12 @@ func _viewport_owns_pointer(event_pos: Vector2 = Vector2.INF) -> bool:
 	# press is a canvas click — hide_variants, LINE rubber-band, no set_tool.
 	# StatusBar is IGNORE so draw tools place through it (K2 Circle), but it
 	# is still chrome for part picks — an armed fillet must not take edges
-	# through the bar (replan15 C2). `_pointer_off_model` skips StatusBar
-	# only while `_sketch_places_point()`.
-	if event_pos != Vector2.INF and _pointer_off_model(event_pos):
+	# through the bar (replan15 C2). `_over_chrome` already names StatusBar
+	# in part mode. Do not also use `_pointer_off_model` here: that extra
+	# TopChrome/FileMenu rect made empty-canvas `_input` at the top-left
+	# miss (place_tests orbit, select empty-click) even when hover was the
+	# canvas. Live FileMenu/dock clicks still drop via sibling hover below.
+	if event_pos != Vector2.INF and _over_chrome(event_pos):
 		return false
 	var vp := get_viewport()
 	if vp == null:
@@ -7405,6 +7420,25 @@ func _parse_strip_radius_text(text: String) -> float:
 	return float(t)
 
 
+## True when appending `ch` would clamp past max while the line already
+## equals the committed dressup radius (view-key leftover, not typing 17).
+func _strip_digit_is_view_overflow(le: LineEdit, ch: String) -> bool:
+	if le == null or ch.is_empty() or _strip_radius == null:
+		return false
+	# A replace-on-focus / selection is a new number (7 → 7), not 107.
+	if SxUi.replace_armed(le) or le.has_selection():
+		return false
+	var next_val := _parse_strip_radius_text(str(le.text) + ch)
+	if is_nan(next_val) or next_val <= _strip_radius.max_value + 1e-6:
+		return false
+	var current := _parsed_strip_radius()
+	if is_nan(current):
+		return false
+	if ops_panel == null or not ops_panel.has_method("dressup_radius"):
+		return false
+	return is_equal_approx(current, ops_panel.dressup_radius())
+
+
 func _strip_line_focused() -> bool:
 	if _strip_radius == null:
 		return false
@@ -7441,9 +7475,10 @@ func _commit_strip_radius() -> void:
 			or ops_panel._pending == OpsPanel.Pending.CHAMFER_EDGES
 	if not armed:
 		return
-	# Only push strip → panel when the user typed here. A stale LineEdit
-	# (default 0.5, or a latched partial 0 from panel typing) must not win.
-	if _panel_changed_while_strip_focused or not _strip_user_typed():
+	# Unfocused leftover LineEdit (box dim 100, or view-key 107 clamped)
+	# must not overwrite the panel value the walker already typed (N5=10).
+	if not _strip_line_focused() or _panel_changed_while_strip_focused \
+			or not _strip_user_typed():
 		if ops_panel.has_method("dressup_radius"):
 			_write_strip_radius(ops_panel.dressup_radius())
 		return

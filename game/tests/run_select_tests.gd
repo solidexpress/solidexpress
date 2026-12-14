@@ -178,10 +178,13 @@ func _find_empty_screen(main, view: DocumentView, vi: ViewportInteraction) -> Ve
 	main.camera._update_transform()
 	var sz := Vector2(1280, 720)
 	var candidates: Array[Vector2] = []
-	for x in [8.0, 32.0, sz.x * 0.5, sz.x - 32.0, sz.x - 8.0]:
-		for y in [8.0, 32.0, sz.y - 32.0, sz.y - 8.0]:
+	# Interior first: corners sit on FileMenu / StatusBar chrome (C2).
+	for x in [200.0, sz.x * 0.5, sz.x - 200.0, 32.0, sz.x - 32.0, 8.0, sz.x - 8.0]:
+		for y in [200.0, sz.y * 0.5, sz.y - 200.0, 32.0, sz.y - 32.0, 8.0, sz.y - 8.0]:
 			candidates.append(Vector2(x, y))
 	for candidate in candidates:
+		if vi._over_chrome(candidate):
+			continue
 		var ray := vi._model_ray(candidate)
 		if not view.pick_info(ray[0], ray[1]).is_empty():
 			continue

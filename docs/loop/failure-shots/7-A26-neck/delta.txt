@@ -1,0 +1,1 @@
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r22/walk7/neck.3mf'

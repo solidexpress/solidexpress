@@ -1,0 +1,9 @@
+bodies list 1->1 [{"id": "0c2edfb5-cb30-4f4f-989e-f420f753dd8f", "max": [60.0, 60.0, 55.0], "min… -> [{"id": "0c2edfb5-cb30-4f4f-989e-f420f753dd8f", "max": [60.0, 60.0, 55.0], "min…
+features list 7->8 [{"failed": false, "id": "f1ccb1e5-11f3-465d-8c8a-033398fa08d9", "name": "sketc… -> [{"failed": false, "id": "f1ccb1e5-11f3-465d-8c8a-033398fa08d9", "name": "sketc…
+input.last_accepted_code 55 -> 4194309
+input.memo_n 13 -> 17
+selection.body '0c2edfb5-cb30-4f4f-989e-f420f753dd8f' -> ''
+selection.face '2624939e-4ab0-48b8-b418-63ceb6564470' -> ''
+selection.faces len 1->0
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r22/walk3/final.3mf'
+undo.doc 14 -> 15

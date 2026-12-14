@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "applied=FAIL: Fillet r=100.00 \u2014 4 edge(s) selected. Edit Radius, Enter to apply | Fillet r=100.00 exceeds the 30.000 mm limit set by the 50.000 mm vertical edge \u2014 click it again to remove it, or reduce Radius; one feature=FAIL: []; four edges=FAIL: Fillet r=100.00 \u2014 4 edge(s) selected. Edit Radius, Enter to apply | Fillet r=100.00 exceeds the 30.000 mm limit set by the 50.000 mm vertical edge \u2014 click it again to remove it, or reduce Radius; disarmed=FAIL: Fillet r=100.00 \u2014 4 edge(s) selected. Edit Radius, Enter to apply | Fillet r=100.00 exceeds the 30.000 mm limit set by the 50.000 mm vertical edge \u2014 click it again to remove it, or reduce Radius; S0=ok: extrude 2 (300000.0) bbox 100.000\u00d760.000\u00d750.000 want 100\u00d760\u00d750; rounded=FAIL: 2/7 passed; saved=ok: Saved /agent/repos/solidexpress/build/confirm-r22/walk2/rounded.sxp",
+  "resolution": "1280x800",
+  "row": "A9",
+  "seconds": 7.3,
+  "short": "applied",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

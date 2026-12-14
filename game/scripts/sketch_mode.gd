@@ -10481,7 +10481,14 @@ func _clamp_dimension_labels_into_view(cam: Camera3D, k: float) -> void:
 			elif rect.end.x > safe.end.x:
 				delta.x -= rect.end.x - safe.end.x
 		if delta != Vector2.ZERO:
-			dim["label_clamp"] = Vector2(delta.x / k, -delta.y / k)
+			# Add to the existing clamp. Replacing it with only this frame's
+			# screen-delta treated an already-clamped rect as unclamped, so a
+			# leftover offset (head re-draw `5` at x=-702) stayed off-canvas.
+			var clamp_off := Vector2.ZERO
+			var raw: Variant = dim.get("label_clamp", Vector2.ZERO)
+			if raw is Vector2:
+				clamp_off = raw
+			dim["label_clamp"] = clamp_off + Vector2(delta.x / k, -delta.y / k)
 			dimensions[i] = dim
 
 

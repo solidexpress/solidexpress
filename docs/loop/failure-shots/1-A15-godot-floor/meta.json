@@ -2,11 +2,12 @@
   "cause": "In-suite UI tests, not the walk part. See Headless bar in docs/loop/rung-08-result.md.",
   "does": "End-of-walk headless floor: lint + make test-godot (not a viewport action).",
   "expected": "Godot suites 0 failed.",
-  "happened": "suites: 264 run, 8 failed (confirm-r21). Viewport is the finished wrench.",
+  "happened": "lint_rung01_e2e=ok: lint_rung01_e2e: 5 replan21 scripts are clean; lint_suites=ok: lint_suites: 268 suites ok (91 ci, 173 full, 4 known-red); headless tier=FAIL: suites: 264 run, 5 failed; suite floors=FAIL: rung01 wrench walk: 711 checks, 1 failures (floor 702); rung01 replan19 keys: 157 checks, 0 failures (floor 151); rung01 replan19 shield: 32 checks, 0 failures (floor 32); rung01 replan19 jaw: 77 checks, 0 failures (floor 77); rung01 replan19 hint: 30 checks, 0 failures (floor 30); rung01 replan19 glyphs: 88 checks, 0 failures (floor 83); rung01 replan19 timeline: 75 checks, 0 failures (floor 75); rung01 replan19 camera: 25 checks, 0 failures (floor 25); rung01 replan19 fillet pick: 44 checks, 0 failures (floor 44); rung01 replan19 polish: 69 checks, 0 failures (floor 68); rung01 replan21 sketch undo: 49 checks, 0 failures (floor 40); rung01 replan21 angle: 112 checks, 0 failures (floor 80); rung01 replan21 pick: 62 checks, 0 failures (floor 36); rung01 replan21 dressup: 20 checks, 0 failures (floor 20); rung01 replan21 state: 45 checks, 0 failures (floor 40)",
   "resolution": "1280x800",
   "row": "A15",
+  "seconds": 1.46,
   "short": "godot-floor",
-  "source": "godot-floor",
+  "source": "live-rerun",
   "verdict": "FAIL",
   "walk": 1
 }

@@ -2,7 +2,7 @@
 
 - Walk: **6**
 - Row: **A36**
-- Source: godot-floor
+- Source: live-rerun
 - Verdict: FAIL
 - Resolution: 1280x800
 
@@ -16,12 +16,12 @@ Godot clause ok.
 
 ## What happened
 
-godot floor — same 264/8. Sweep 4/4 final 7/7.
+kernel=ok: All tests passed (8 assertions in 1 test case); godot=FAIL: suites: 264 run, 5 failed; lint=ok: lint_suites: 268 suites ok (91 ci, 173 full, 4 known-red); unit=ok: OK; registry=ok: OK; errors=ok: none
 
 ## State-snapshot diff
 
 ```
-godot floor — same 264/8. Sweep 4/4 final 7/7.
+(no delta)
 ```
 
 ## Cause (read)
@@ -32,4 +32,4 @@ Suite-count, not a viewport miss.
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png
+- frames: f001.png, f002.png

@@ -45,6 +45,7 @@ func _run() -> void:
 	await _finish_bar_clears_sketch_canvas_at_1280(ctx)
 	await _view_hud_clears_sketch_canvas_at_1280(ctx)
 	await _leftover_hud_esc_clears_selection(ctx)
+	await _view_key_does_not_inflate_strip_radius(ctx)
 	ctx.main.queue_free()
 	await process_frame
 
@@ -605,6 +606,50 @@ func _leftover_hud_esc_clears_selection(ctx: FilmContext) -> void:
 	check(ctx.view.selected_body == "",
 			"leftover exclusive menu Esc clears selection (got `%s`)" % ctx.view.selected_body)
 	leftover.queue_free()
+
+
+func _view_key_does_not_inflate_strip_radius(ctx: FilmContext) -> void:
+	print("- KEY_7 on focused StripR at 10 does not become r=100")
+	var sm: SketchMode = ctx.main.sketch_mode
+	if sm != null and sm.active:
+		sm.cancel()
+	ctx.main._do_new()
+	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(100, 60, 50))
+	await process_frame
+	check(body != "", "view-key box exists")
+	ctx.view.selected_body = body
+	var ops: OpsPanel = ctx.main.ops_panel
+	ops.arm_or_apply_fillet()
+	await process_frame
+	ops.set_dressup_radius(10.0)
+	ctx.main.interaction._sync_strip_dressup_radius()
+	await process_frame
+	var spin: SpinBox = ctx.main.interaction._strip_radius
+	check(spin != null, "StripR exists")
+	var le: LineEdit = spin.get_line_edit()
+	check(le != null, "StripR LineEdit exists")
+	le.grab_focus()
+	le.text = "10"
+	SxUi.disarm_replace(le)
+	le.deselect()
+	le.caret_column = le.text.length()
+	await process_frame
+	var before: Dictionary = ctx.main.state_snapshot()
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_7
+	ev.physical_keycode = KEY_7
+	ev.pressed = true
+	ev.unicode = "7".unicode_at(0)
+	le.gui_input(ev)
+	await process_frame
+	var after: Dictionary = ctx.main.state_snapshot()
+	check(is_equal_approx(ops.dressup_radius(), 10.0),
+			"KEY_7 does not inflate dressup radius (got %s)" % str(ops.dressup_radius()))
+	var shown := str(le.text).strip_edges()
+	check(shown.begins_with("10"), "StripR text stays 10 (got `%s`)" % shown)
+	var added := _added_constraint_types(before, after)
+	check(added.is_empty(), "view-key leftover delta is empty (got %s)" % str(added))
+	ops._pending = OpsPanel.Pending.NONE
 
 
 func _center_pick_inside_disk(ctx: FilmContext) -> void:

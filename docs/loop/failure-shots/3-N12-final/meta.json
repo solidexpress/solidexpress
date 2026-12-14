@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "reopened=ok: Opened /agent/repos/solidexpress/build/confirm-r22/walk3/final.sxp; order=ok: ['sketch 1', 'extrude 2', 'sketch 3', 'extrude 4', 'sketch 5', 'extrude 6', 'fillet 7', 'Shell 1.0000 mm']; bbox=ok: size=(120.0, 120.0, 55.0); no error=ok: Opened /agent/repos/solidexpress/build/confirm-r22/walk3/final.sxp; section off=ok: {'normal': [0.0, -1.0, 0.0], 'on': False, 'plane': 'Top', 'point': [0.0, 0.0, 0.0]}; final=FAIL: 15/29 passed",
+  "resolution": "1280x800",
+  "row": "N12",
+  "seconds": 10.83,
+  "short": "final",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 3
+}
