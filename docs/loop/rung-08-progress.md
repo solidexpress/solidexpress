@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r22 r5 **35 FAIL1** floor, r6 **45 FAIL1** floor (A12/A13 product-green). r7 in flight L2 **17°+15**. r4 A10 **PASS**. r2/r3 Fillet r=100 leftover. Godot **264/5**. No PR.
 - WIP fix8s: confirm-r22 r4 **31 FAIL1** A10 **PASS cons=2** bbox **7.650×98.417** A21 floor only. r3 **40 FAIL6** A19 Fillet r=100 leftover. r2 **31 FAIL12** same 100. r1 **75 FAIL2** N17 PASS N21b 7/9. Godot **264/5**. r5 next. No PR.
 - WIP fix8s: confirm-r22 r1 **75 FAIL2** (N17 **PASS**; N21b 7/9 + A15 floor). r2 **31 FAIL12** A9 Fillet r=100 leftover (limit 30) cascade. r3 in flight. Godot **264/5**. No PR.
 - WIP fix8s: confirm-r22 godot **264/5** (spanner overflow n=2, place empty-drag ORBIT, wrench `5` off-canvas, select empty-click, visibility BOX_SELECT). Walk 1 in flight; N17 **PASS** `Selection cleared`. Kernel **507/0**. Lint **268**. No PR.
