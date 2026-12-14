@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8r: confirm-r21 r5 **35 FAIL1** (Vertical closed, A25 floor). r6 **45 FAIL1** (A13 revolve closed, A36 floor). r7 in flight (A9 r=15 A10 C). Godot **264/8**. No PR.
 - WIP fix8r: confirm-r21 r1 **75 FAIL2** (N17+A15 floor; A4/A8r/A9 closed). r2 **43 FAIL1** floor. r3 **45 FAIL1** floor. r4 **23 FAIL9** (A10 cons=1 cascade). r5 in flight. Godot **264/8**. Kernel **507/0**. No PR.
 - WIP fix8r: confirm-r21 godot ~230/268 (`rung08_pin`). Fails so far: film_spanner, film_ubc loft_guide_rail y=941, replan15 C2, replan16 V3, wrench 1, offset 1, vertical 6. No PR.
 - WIP fix8r: confirm-r21 kernel **507/0** (11542). Lint **268**. Godot ~92/268 (`replan14_undo`). loft_guide_rail FilmUI y=941 (3-strike). No PR.
