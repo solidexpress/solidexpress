@@ -37,6 +37,8 @@ func _run() -> void:
 	_three_point_line_ends_not_vertex_coincident(ctx)
 	_dialog_dir_keeps_save_as_name(ctx)
 	_two_endpoints_plus_extra_still_offer_vertical(ctx)
+	_two_circles_plus_extra_still_offer_vertical(ctx)
+	await _small_hole_on_flange_fit_is_not_fat(ctx)
 	await _revolve_and_done_do_not_overlap_at_1280(ctx)
 	await _finish_bar_clears_sketch_canvas_at_1280(ctx)
 	await _leftover_hud_esc_clears_selection(ctx)
@@ -693,6 +695,52 @@ func _two_endpoints_plus_extra_still_offer_vertical(ctx: FilmContext) -> void:
 		if absf(p.x) <= 0.3 and absf(absf(p.y) - 4.42) <= 0.3:
 			on_y += 1
 	check(on_y >= 2, "point-up after Vertical with extra circle (on_y=%d)" % on_y)
+	sm.cancel()
+
+
+func _two_circles_plus_extra_still_offer_vertical(ctx: FilmContext) -> void:
+	# Walk 5 film 015-A12.png: Ø130 + Ø10. A leftover third entity must
+	# not hide Vertical (More was Mirror/Block/Split, selected 1).
+	print("- two circle centres plus extra still offer Vertical")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	var a: String = sm.sketch.add_circle(0.0, 0.0, 65.0)
+	var b: String = sm.sketch.add_circle(0.0, 94.0, 5.0)
+	var extra: String = sm.sketch.add_line(-10.0, 0.0, 10.0, 0.0)
+	check(a != "" and b != "" and extra != "", "Ø130 + Ø10 + line")
+	sm._set_picks([
+		{"id": a, "role": "self"},
+		{"id": b, "role": "self"},
+		{"id": extra, "role": "self"},
+	])
+	var acts: Array = sm.selection_actions()
+	check(acts.has("vertical"), "Vertical offered with 2 circles + line (got %s)" % str(acts))
+	var vi := acts.find("vertical")
+	var oi := acts.find("offset")
+	check(vi >= 0 and (oi < 0 or vi < oi), "Vertical before Offset on the chip row")
+	var applied := sm.constrain("vertical")
+	check(applied != "", "Vertical applies with extra line (got `%s`)" % applied)
+	sm.cancel()
+
+
+func _small_hole_on_flange_fit_is_not_fat(ctx: FilmContext) -> void:
+	# Walk 5 film 015-A12.png: skip-yank left Ø10 at ~14 px so Shift-click
+	# missed. Zoom-to-target must still frame a small on-canvas circle.
+	print("- Ø10 at flange fit is not already-fat")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.sketch.add_circle(0.0, 0.0, 65.0)
+	sm.sketch.add_circle(0.0, 94.0, 5.0)
+	var cam = ctx.main.camera
+	cam.frame_sketch_rect(sm.plane_normal(), sm.to_model(Vector2(0, 47)), 120.0, 120.0, sm.plane_y)
+	await process_frame
+	await process_frame
+	var bridge = load("res://scripts/automation_bridge.gd").new()
+	ctx.main.add_child(bridge)
+	check(not bridge._sketch_pick_already_fat(Vector2(0, 99)),
+			"Ø10 north rim is not fat at flange zoom")
+	if is_instance_valid(bridge):
+		bridge.queue_free()
 	sm.cancel()
 
 

@@ -2158,10 +2158,21 @@ func selection_actions() -> Array:
 	for i in selected.size():
 		if _role_at(i) != "self":
 			n_ends += 1
+	var n_circ := 0
+	if sketch != null:
+		for id in selected:
+			var kind := str(sketch.entity_info(id).get("type", ""))
+			if kind == "circle" or kind == "arc":
+				n_circ += 1
 	if n_ends >= 2:
 		# Vertical before Horizontal so the 1280 chip row keeps V (walk 4
 		# after-fix `008-A5.png`: Horizontal took the last slot, Vertical
 		# sat in … More, click applied with the 3-ent pick and returned "").
+		acts.append("vertical")
+		acts.append("horizontal")
+	elif n_circ >= 2:
+		# Walk 5 film 015-A12.png: two circle centres must stay on the chip
+		# row / in … More even when a leftover third entity is selected.
 		acts.append("vertical")
 		acts.append("horizontal")
 	elif selected.size() == 1 and _SketchVertical.offers(sketch, selected, selected_roles):

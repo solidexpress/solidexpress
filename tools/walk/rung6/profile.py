@@ -689,17 +689,25 @@ class ProfileGestures:
 
 
     def _drop_duplicate_stems(self) -> None:
-        """A10 redraw left two 50 mm stems on top of each other."""
-        seen: set[tuple] = set()
+        """Drop extra x=30 stems that overlap a longer one.
+
+        Exact AABB keys miss (30,210)–(30,165) on (30,205)–(30,165)
+        (walk6-1280-a13 A13 dump / A12 film 015-A12.png). The leftover
+        chain is confirm A13 `profile has an open loop` when R20 is
+        0.06 mm off the kernel 0.05 mm weld.
+        """
+        stems: list[tuple] = []
         for ln in list(self.profile_lines()):
             sa, sb = self._pt(ln.get("start") or [0, 0]), self._pt(ln.get("end") or [0, 0])
             if abs(sa[0] - 30.0) > 3.0 or abs(sb[0] - 30.0) > 3.0:
                 continue
-            key = (
-                round(min(sa[0], sb[0]), 1), round(min(sa[1], sb[1]), 1),
-                round(max(sa[0], sb[0]), 1), round(max(sa[1], sb[1]), 1),
-            )
-            if key in seen:
+            lo, hi = min(sa[1], sb[1]), max(sa[1], sb[1])
+            stems.append((hi - lo, lo, hi, ln))
+        stems.sort(reverse=True)
+        kept: list[tuple[float, float]] = []
+        for _length, lo, hi, ln in stems:
+            overlap = any(min(hi, khi) - max(lo, klo) > 1.0 for klo, khi in kept)
+            if overlap:
                 eid = str(ln.get("id") or "")
                 if eid:
                     try:
@@ -707,7 +715,7 @@ class ProfileGestures:
                     except SxError:
                         pass
             else:
-                seen.add(key)
+                kept.append((lo, hi))
         self.refresh("sketch", "status")
 
 
@@ -718,7 +726,9 @@ class ProfileGestures:
             return
         for role in ("start", "end"):
             p = self._pt(r20.get(role) or [0, 0])
-            if abs(p[1] - 130.0) > 5.0:
+            # Centre drifted to y=145 in walk6-1280-a13; y≈130 skipped both
+            # ends (124.99 / 164.99). Any R20 end on the x=30 stem welds.
+            if abs(p[0] - 30.0) > 4.0:
                 continue
             for ln in self.profile_lines():
                 if not ln.get("id"):

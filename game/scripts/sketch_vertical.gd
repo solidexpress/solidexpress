@@ -17,9 +17,8 @@ static func offers(sketch, ids: Array, roles: Array) -> bool:
 	var pair := _endpoint_pair(ids, roles)
 	if pair.size() >= 2:
 		return true
-	if ids.size() != 2:
-		return false
-	return _both(sketch, ids, CENTRE_KINDS)
+	# Walk 5 A12 film 015-A12.png: Ø130 + Ø10 + a leftover still need V.
+	return _circle_pair(sketch, ids).size() >= 2
 
 
 static func apply(sketch, ids: Array, roles: Array) -> String:
@@ -29,16 +28,27 @@ static func apply(sketch, ids: Array, roles: Array) -> String:
 		var pair := _endpoint_pair(ids, roles)
 		if pair.size() >= 2:
 			return PolygonPose.vertical_pair(sketch, pair[0], pair[1])
-		return ""
-	if ids.size() == 2 and _both(sketch, ids, CENTRE_KINDS):
+	var circ := _circle_pair(sketch, ids)
+	if circ.size() >= 2:
 		return str(sketch.add_constraint("vertical", [
-			{"entity": ids[0], "role": "center"},
-			{"entity": ids[1], "role": "center"}], 0.0))
+			{"entity": circ[0], "role": "center"},
+			{"entity": circ[1], "role": "center"}], 0.0))
 	var cid := ""
 	for id in ids:
 		if str(sketch.entity_info(id).get("type", "")) == "line":
 			cid = str(sketch.add_constraint("vertical", [{"entity": id, "role": "self"}], 0.0))
 	return cid
+
+
+## First two circle/arc ids. Extra lines/dims (walk 5 A12) are ignored.
+static func _circle_pair(sketch, ids: Array) -> Array:
+	var out: Array = []
+	for id in ids:
+		if str(sketch.entity_info(id).get("type", "")) in CENTRE_KINDS:
+			out.append(id)
+			if out.size() == 2:
+				break
+	return out
 
 
 ## Walk 4 A5 after-fix film `build/films/walk4-vertical-after/008-A5.png`:
@@ -62,10 +72,3 @@ static func _any_endpoint(roles: Array) -> bool:
 		if r == "start" or r == "end":
 			return true
 	return false
-
-
-static func _both(sketch, ids: Array, kinds: Array) -> bool:
-	for id in ids:
-		if str(sketch.entity_info(id).get("type", "")) not in kinds:
-			return false
-	return true

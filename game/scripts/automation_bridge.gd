@@ -274,8 +274,11 @@ func _frame_geometry_pick(req: Dictionary, skip_empty: bool = false) -> bool:
 				span = maxf(span, need * 2.2 + 24.0)
 				world = sm.to_model((min_u + max_u) * 0.5)
 		# Already on the chrome-free canvas: do not yank to 48 mm (A4/A10
-		# 1280 clicks all landed at canvas centre 777,405).
-		if skip_empty and _sketch_uvs_on_canvas(frame_uvs, 20.0):
+		# 1280 clicks all landed at canvas centre 777,405). A Ø10 hole
+		# can sit on that canvas at ~14 px (walk 5 film 015-A12.png:
+		# Shift-click missed, More had Mirror/Block/Split, no Vertical).
+		if skip_empty and _sketch_uvs_on_canvas(frame_uvs, 20.0) \
+				and _sketch_pick_already_fat(uv):
 			return false
 		if cam.has_method("frame_sketch_rect"):
 			cam.frame_sketch_rect(sm.plane_normal(), world, span * 0.5, span * 0.5, sm.plane_y)
@@ -1834,6 +1837,31 @@ func _sketch_to_screen(uv: Vector2) -> Vector2:
 		return Vector2.INF
 	var world: Vector3 = sm.to_global(sm.to_model(uv))
 	return cam.unproject_position(world)
+
+
+## True when the entity under `uv` is already easy to hit (screen radius
+## ≥ 16 px). Empty / tiny (Ø10 after flange fit) must still frame.
+func _sketch_pick_already_fat(uv: Vector2, min_px: float = 16.0) -> bool:
+	var main := _main()
+	if main == null:
+		return false
+	var sm = main.get("sketch_mode")
+	var cam = main.get("camera")
+	if sm == null or cam == null or not sm.has_method("entity_at"):
+		return false
+	var eid := str(sm.entity_at(uv))
+	if eid == "" or sm.sketch == null:
+		return false
+	var info: Dictionary = sm.sketch.entity_info(eid)
+	var kind := str(info.get("type", ""))
+	var ppm := 1.0
+	if cam.has_method("pixels_per_mm_at_pivot"):
+		ppm = float(cam.pixels_per_mm_at_pivot())
+	if ppm < 1e-4:
+		return false
+	if kind == "circle" or kind == "arc":
+		return float(info.get("radius", 0.0)) * ppm >= min_px
+	return true
 
 
 ## True when every UV already sits in the chrome-free canvas (with margin).
