@@ -10218,6 +10218,7 @@ func _resolve_label_overlaps() -> void:
 		# that Shaft Lines clicks. Leave it on the anchor.
 		if _seated_curve_dimension(dim) or _is_slot_cap_radius(dim):
 			dim["label_stack"] = 0
+			dim["label_clamp"] = Vector2.ZERO
 			dimensions[i] = dim
 			continue
 		# A previous frame's clamp must not shift the overlap test.
@@ -10459,6 +10460,10 @@ func _clamp_dimension_labels_into_view(cam: Camera3D, k: float) -> void:
 		var dim: Dictionary = dimensions[i]
 		if typeof(dim) != TYPE_DICTIONARY or dim.get("label_pos", null) == null:
 			continue
+		# Slot-cap R is seated beside the stadium. Pulling it into the
+		# chrome canvas walked the far `5` 40 mm off the slot (V3).
+		if _is_slot_cap_radius(dim):
+			continue
 		var rect := _projected_label_rect(dim, cam, k)
 		var delta := Vector2.ZERO
 		if rect.size.y <= safe.size.y:
@@ -10652,7 +10657,9 @@ func _open_label_glyph_gap(cam: Camera3D, k: float) -> void:
 			var dim: Dictionary = dimensions[i]
 			if typeof(dim) != TYPE_DICTIONARY or dim.get("label_pos", null) == null:
 				continue
-			if _seated_curve_dimension(dim):
+			# Slot-cap R stays beside the stadium (V3 1.5r+6). Glyph-gap
+			# walks used to shove the far `5` 40 mm off the AABB.
+			if _seated_curve_dimension(dim) or _is_slot_cap_radius(dim):
 				continue
 			var rect := _projected_label_rect(dim, cam, k)
 			var push := Vector2.ZERO
