@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r22 r1 **75 FAIL2** (N17 **PASS**; N21b 7/9 + A15 floor). r2 **31 FAIL12** A9 Fillet r=100 leftover (limit 30) cascade. r3 in flight. Godot **264/5**. No PR.
 - WIP fix8s: confirm-r22 godot **264/5** (spanner overflow n=2, place empty-drag ORBIT, wrench `5` off-canvas, select empty-click, visibility BOX_SELECT). Walk 1 in flight; N17 **PASS** `Selection cleared`. Kernel **507/0**. Lint **268**. No PR.
 - WIP fix8s: confirm-r22 godot ~160/268. Still red: `film_spanner` **4/2** overflow n=2, `click-to-place` **110/3**. replan15 C2 **116/0**, replan16 V3 **51/0**, ubc pointer **38/0**. wrench next. No PR.
 - WIP fix8s: confirm-r22 godot ~53/268. `film_manifest_smoke` **65/0**. `film_spanner` **4/2** handle overflow n=2 **4000.9/275.2** (C gone). `film_ubc_wrench_pointer` **38/0**. New: `click-to-place` **110/3** empty-drag ORBIT. Walks next. No PR.
