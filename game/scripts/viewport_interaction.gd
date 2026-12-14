@@ -2918,6 +2918,14 @@ func _gui_input(event: InputEvent) -> void:
 				return
 		_sketch_input(event)
 		return
+	# StatusBar is IGNORE so sketch places through it (K2). `_input` drops
+	# that press without marking handled, then this fallback would fillet
+	# the solid behind the bar (replan15 C2). Treat off-model chrome as
+	# a miss here too.
+	if event is InputEventMouse:
+		var part_at := _pointer_viewport_pos(event as InputEventMouse)
+		if _over_chrome(part_at) or not _viewport_owns_pointer(part_at):
+			return
 	if _handle_model_pointer(event):
 		accept_event()
 
@@ -3106,12 +3114,11 @@ func _viewport_owns_pointer(event_pos: Vector2 = Vector2.INF) -> bool:
 	# Control, which marks the event handled so GUI hover never updates onto
 	# the rail. Slot (and every other rail button) then looks painted but the
 	# press is a canvas click — hide_variants, LINE rubber-band, no set_tool.
-	if event_pos != Vector2.INF and _over_chrome(event_pos):
-		return false
-	# Timeline and the Modify column sit above the plate. A stale hover (the
-	# Interaction itself) used to treat a press on a row or the Radius field
-	# as a canvas click, so the second press of a double-click selected a face.
-	if event_pos != Vector2.INF and _point_on_dock_panel(event_pos):
+	# StatusBar is IGNORE so draw tools place through it (K2 Circle), but it
+	# is still chrome for part picks — an armed fillet must not take edges
+	# through the bar (replan15 C2). `_pointer_off_model` skips StatusBar
+	# only while `_sketch_places_point()`.
+	if event_pos != Vector2.INF and _pointer_off_model(event_pos):
 		return false
 	var vp := get_viewport()
 	if vp == null:
@@ -3319,6 +3326,32 @@ func _over_chrome_who(global_mouse: Vector2) -> String:
 		var hud_who := _tree_blocking_name(view_hud, global_mouse, max_area)
 		if hud_who != "":
 			return hud_who
+	# StatusBar is IGNORE so draw tools place through it. In part mode it
+	# is still chrome — an armed fillet must not take edges through the bar.
+	if not _sketch_places_point():
+		var bar_who := _status_bar_who(global_mouse)
+		if bar_who != "":
+			return bar_who
+	return ""
+
+
+## StatusBar rect, or the bottom 30 px when the bar has not laid out yet.
+func _status_bar_who(global_mouse: Vector2) -> String:
+	var host := get_parent()
+	if host == null:
+		return ""
+	var bar := host.find_child("StatusBar", true, false) as Control
+	if bar == null or not bar.visible or not bar.is_visible_in_tree():
+		return ""
+	var r: Rect2 = bar.get_global_rect()
+	if r.get_area() < 4.0:
+		var vp := get_viewport()
+		if vp == null:
+			return ""
+		var vs := vp.get_visible_rect()
+		r = Rect2(Vector2(vs.position.x, vs.position.y + vs.size.y - 30.0), Vector2(vs.size.x, 30.0))
+	if r.has_point(global_mouse):
+		return "StatusBar"
 	return ""
 
 

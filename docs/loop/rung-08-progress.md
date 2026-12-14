@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8r: replan15 C2 — StatusBar IGNORE no longer fillets through the bar (`armedkeys` **116/0**). Next: remaining Godot 8 (V3 / loft y=941 / spanner / wrench). No PR.
 - WIP fix8r: walks run 4 https://github.com/solidexpress/solidexpress/actions/runs/49216171002 **failure** as designed (`--check-only` after confirm_all). confirm_all step green; `failure-shots` artifact uploaded. Job-summary step also exited 1 — write-summary now returns 0. Run 1 same class. No PR.
 - WIP fix8r: confirm-r21 failure-shots on the branch (`docs/loop/failure-shots/INDEX.md`). Live N17 leftover-Esc + walk 4 A16–N5 volume cascade at 1280×800; A10 stills; godot floors including 8-A37. Runner auto-captures. Next: remaining Godot 8. No PR.
 - WIP fix8r: walks CI run 1 (push `bc26a1db`, branch `cursor/rung-08-20261019`): https://github.com/solidexpress/solidexpress/actions/runs/49213507446 — `.github/workflows/walks.yml` confirm_all 1280×800 Xvfb, artifact `failure-shots`, job summary. Separate from kernel/godot-smoke. Next: remaining Godot 8. No PR.
