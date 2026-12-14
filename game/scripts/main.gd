@@ -1008,14 +1008,17 @@ func _build_ui() -> void:
 	variables_panel.status.connect(_on_status)
 	_apply_chrome_docks()
 
-	# Bottom: status bar.
+	# Bottom: status bar. IGNORE so a Circle/Line place near the bottom of
+	# the 1280 canvas is not eaten (replan17 K2 drop:not-owner:StatusBar).
 	var status_bar := PanelContainer.new()
 	status_bar.name = "StatusBar"
+	status_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	status_bar.anchor_top = 1.0
 	status_bar.offset_top = -30
 	ui.add_child(status_bar)
 	status_label = Label.new()
+	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status_label.text = IDLE_STATUS
 	status_label.add_theme_font_size_override("font_size", UiScale.body())
 	status_bar.add_child(status_label)

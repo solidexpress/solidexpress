@@ -3244,6 +3244,9 @@ func _pointer_off_model(pos: Vector2) -> bool:
 		var panel := host.find_child(panel_name, true, false) as Control
 		if panel == null or not panel.visible or not panel.is_visible_in_tree():
 			continue
+		# Status is display-only; draw tools place through it (K2 Circle).
+		if panel_name == "StatusBar" and _sketch_places_point():
+			continue
 		if panel.get_global_rect().has_point(pos):
 			return true
 	return false

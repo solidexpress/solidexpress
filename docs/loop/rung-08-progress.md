@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8r: StatusBar IGNORE (K2 Circle); typed cut Ø60; jaw width 19.999. Next: remaining Godot then confirm. No PR.
 - WIP fix8r: walk 6 N1–A13 **17/17** at 1280 (A13 revolve bbox 224). Walk 1 A4/A8r/A9 PASS. Shaft Lines before Vertical on two-circle chip row. No PR.
 - WIP fix8r: walk 1 film 008-A4 line-2 under glyphs; 022-A8r Jaw click 3 on Zebra; 029-A9 first trim on Zebra. Lines not fat; ViewHud canvas inset; Zebra place-through. No PR.
 - WIP fix8r: walk 5 film 015-A12 Selected 1 / More Mirror-Block-Split. Skip-yank Ø10 + Vertical with extra. Walk 6 overlapping x=30 stem drop. No PR.

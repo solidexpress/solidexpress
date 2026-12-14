@@ -316,7 +316,8 @@ func _build_cut_part() -> bool:
 	check(_near(cut_plane, 55.0, 0.5), "cut sketch on z=55 (got %s)" % str(cut_plane))
 	await _rpc({"cmd": "click", "target": "rail:Circle"})
 	await _rpc({"cmd": "click", "sketch": [0, 0]})
-	await _rpc({"cmd": "click", "sketch": [30, 0]})
+	await _rpc({"cmd": "type", "text": "30"})
+	await _rpc({"cmd": "key", "combo": "enter", "frames": 4})
 	if not await _extrude_finish("10", "Cut", "Through All"):
 		return false
 	var cut := await _body_volume()

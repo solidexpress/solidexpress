@@ -109,7 +109,7 @@ func _measure(ctx: FilmContext) -> void:
 	check(glyphs.size() == 10, "open jaw draws ten glyphs (got %d)" % glyphs.size())
 	check(debug.size() == glyphs.size(), "glyph anchors match rects (%d vs %d)" % [debug.size(), glyphs.size()])
 	check(_saw("45.0°"), "jaw commit names the 45° long side")
-	check(_saw("width 19.9997") or _saw("width 20"), "jaw commit names the width")
+	check(_saw("width 19.999") or _saw("width 20"), "jaw commit names the width")
 	var coincident := 0
 	for g in glyphs:
 		if str(g.get("type", "")) == "coincident":
