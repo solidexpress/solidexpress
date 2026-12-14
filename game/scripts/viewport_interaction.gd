@@ -7426,6 +7426,10 @@ func _parse_strip_radius_text(text: String) -> float:
 func _strip_digit_is_view_overflow(le: LineEdit, ch: String) -> bool:
 	if le == null or ch.is_empty() or _strip_radius == null:
 		return false
+	# Only camera digits (1–4, 6–8). 0/5/9 still type so echo "200" can
+	# reach the line (replan19_keys); 7 from failure-shot iso does not.
+	if not "1234678".contains(ch):
+		return false
 	# A replace-on-focus / selection is a new number (7 → 7), not 107.
 	if SxUi.replace_armed(le) or le.has_selection():
 		return false
