@@ -5012,7 +5012,7 @@ func _on_release(pos: Vector2) -> void:
 			# click (trackpad jitter); a real tumble keeps selection like peers.
 			if _press_travel < ORBIT_CLICK_SLOP and not keep_additive:
 				view.clear_selection()
-				status.emit("")
+				status.emit("Selection cleared")
 			_press_travel = 0.0
 			return
 		DragMode.BOX_SELECT:
@@ -5023,7 +5023,7 @@ func _on_release(pos: Vector2) -> void:
 			elif view.selection_size() == 1:
 				status.emit("Selected body " + view.selected_body.left(8))
 			else:
-				status.emit("")
+				status.emit("Selection cleared")
 			_clear_box_band()
 			_box_drag = false
 			_additive_click = false
@@ -5201,7 +5201,7 @@ func _on_release(pos: Vector2) -> void:
 		if not _additive_click:
 			view.clear_selection()
 			_commit_property_panel_on_deselect()
-			status.emit("")
+			status.emit("Selection cleared")
 			_box_drag = false
 			_additive_click = false
 			_press_empty = false
@@ -5249,7 +5249,7 @@ func _on_release(pos: Vector2) -> void:
 	elif not _additive_click:
 		# Deselect keeps PropertyPanel live-preview edits (no OK button).
 		_commit_property_panel_on_deselect()
-		status.emit("")
+		status.emit("Selection cleared")
 	_box_drag = false
 	_additive_click = false
 	_press_empty = false

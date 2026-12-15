@@ -16,19 +16,22 @@ Keep films out of git (`build/films/`, `*.webm`).
 ## Failure shots (Andy, Dec 13)
 
 Every FAIL in any walk or confirm run is recaptured as images Andy can
-read. `tools/walk/harness.py` `run_row` screenshots **before** the row,
-grabs the display at 3 fps during it, then on FAIL writes:
+read. `tools/walk/harness.py` `run_row` screenshots **before** the row
+**without** moving the camera (key 7 in `begin` hid walk 1 N17's leaked
+Top-ortho view — `docs/loop/repro/walk1-N17-esc.md`). It grabs the
+display at 3 fps during the row, then on FAIL writes:
 
 `docs/loop/failure-shots/<walk>-<row>-<short>/{before.png,after.png,f###.png}`
 
 plus a `README.md` (step / expected / happened / state-snapshot diff /
 cause) and regenerates [`docs/loop/failure-shots/INDEX.md`](failure-shots/INDEX.md).
-Frames are ≤20, downscaled to ~960 px wide. Before each still the
-harness fits the live sketch AABB (or isometric + zoom extents in
-part mode) so the geometry the step acts on is on camera — a zoomed
-corner is not a diagnosis shot. Look-rows that flush no x11grab
-frame still get f001/f002 copied from before/after. Godot-floor rows skip the x11grab (the miss is a suite count,
-not a viewport click). Disable with `SX_FAILURE_SHOTS=0`.
+Frames are ≤20, downscaled to ~960 px wide. `frame_geometry` (sketch AABB
+or isometric + zoom extents in part mode) runs in `finish` **after** the
+row so diagnosis shots show the solid, without making the row pass.
+Look-rows that flush no x11grab frame still get f001/f002 copied from
+before/after. Godot-floor rows skip the x11grab (the miss is a suite
+count, not a viewport click). Disable with `SX_FAILURE_SHOTS=0`. Judge
+walk 1 N17 with shots off until the aim/status/camera source is green.
 
 ## Walks CI (Andy, Dec 13)
 
@@ -46,7 +49,9 @@ not re-queue the run.
 
 After every walk row the harness writes `out/state/<row>.json` via the
 automation command `state_snapshot` (`SxStateSnapshot.capture` in
-`game/scripts/state_snapshot.gd`). The dump is camera-independent:
+`game/scripts/state_snapshot.gd`). The dump includes the camera
+(projection, yaw, pitch, size, target) so a Top-ortho leak is visible;
+`canonicalize` drops it for goldens:
 
 - every sketch (live session + committed features): entities, all
   constraints (inferred / weak / driving / value / refs)
@@ -54,6 +59,7 @@ automation command `state_snapshot` (`SxStateSnapshot.capture` in
 - features, bodies (bbox + volume), instances, mates
 - active tool / mode, finish-bar contours, sweep armed
 - selection, hover UV, snap, infer hint, intersection cache
+- camera (projection / yaw / pitch / size / target)
 - `session_scratch` on SketchMode / ViewportInteraction / Main
 - undo/redo depths, SxUi echo-burst memo
 
@@ -101,13 +107,13 @@ First divergence per walk names the source. Recorded as they are found:
 | 6 | revolve (A13) | open loop after 80; bbox 223.8 vs 224 | A12 80 is point-line on the R60 centre. 3-point R12.5 landed on the R60 free end geometrically but had no coincident (only on-line when the three clicks share a line). Solving 80 moved R60 off that join; `clip_rim_for_revolve` did not reseal. Source: `add_three_point` coincidents each end to a nearby line/arc/point vertex at 0.5 mm (`constrain_ends_to_nearby_vertices`). Walk 7 / film R15 clicks interiors farther than 0.5 mm so the chord still slides. Exact-delta: `rung08_state_delta` `_height_80_keeps_r60_closed` + `_three_point_line_ends_not_vertex_coincident`; kernel `driving 80 height keeps R60 endpoints coincident`. |
 | 7 | c_head (L2) | stray 90° next to 17°; A22 bodies=0 | Full-chain N1–A22 **27/27**: L2 labels `17°` (twice) + R15, **no 90°**; A21 C **1495.6** ring **275.2**; A22 **bodies=1**. Same leftover-pair / axis-aligned 90° source as walk 6. Duplicate 17° (dim_two re-click) is leftover-but-not-fail. |
 | 1 | blank (L8) | Save As types `untitled.sxpblank.sxp` | Synthetic `_cmd_type` keys do not replace a LineEdit selection. Source: `consume_save_as_suggested_name` clears untitled.sxp before the first typed char. Exact-delta: `rung08_state_delta` `_dialog_dir_keeps_save_as_name`. Blank walk **L8 PASS**. |
-| 1 | blank (N17) | third Esc after HudView hide does not emit `Selection cleared` | Leftover HudView stayed live (exclusive/focus). Source: `_esc_live_menu` is the `about_to_popup` window; leftover is not live. replan16 C2 **93/0**; leftover-Esc state_delta **PASS**. Walk N17 still red after 3 tries — finding. |
+| 1 | blank (N17) | third Esc after HudView hide does not emit `Selection cleared` | Spy repro (`docs/loop/repro/walk1-N17-esc.md`): not Esc depth. A5 leaves Top ortho; L11 zooms to 48 mm; `_body_aim` picked an edge-on side wall so the click deselected; empty `status.emit("")` left stale `Selected body`. Failure-shot key 7 in `begin` masked it. Source: ortho depth + skip edge-on + pick-ray verify; clear status on emptying deselect; iso on leaving Top/Bottom sketch; camera in `state_snapshot`; N17 asserts `selection.bodies`; `frame_geometry` only in `finish`. Judge with `SX_FAILURE_SHOTS=0`. Exact-delta: `run_n17_aim.gd`. |
 | 4 | sweep | final checker 2/5 | Full-chain this HEAD **31 PASS** final **5/5** bbox 7.650×98.417 vol 6311.7. confirm-r18 2/5 was leftover from earlier path/hex; A21 is `--a15` godot-floor only. |
 | 6 | A7→A12 | 80 rotates R60 (centre x 90→92.7); leftover 70 mm T-junction | A7 interior-trim of the x=30 stem `remove_entity`s the original and drops Vertical. The 70 mm remnant rotates when A12 types 80; clip_rim rebuilds R12 inside 224 mm (bbox 223.8). Source: `trim_line` copies **Vertical** onto both remnants (not Horizontal — that closed extra film C chords, n=6) and rebinds start/end coincidents. A10 `prepare_lower_stem` `sketch_remove`s the 70 mm remnant by id. Isolated N1–A15 **19/19** revolve **3/3**. confirm-r19 A12 is camera (`no active sketch camera`) at 1280×800, not this 80-gap. Exact-delta: kernel `trim vertical stem then 80 keeps R60 centre on x=90`; `rung08_state_delta` `_trim_vertical_stem_keeps_both_vertical`. |
 | 7 | sketch (A18) | C pad area 21.1 not 1495; bbox xmin 22.944 | confirm-r18 C **1495.6**. confirm-r19 A18 lefts `[(22.94,10),(23.93,-9.99)]` but contour 3 is a **21.1** crumb. Film `walk7-full-a18/` **006-A4.png**: ellipse three-clicks at the same pixel (777,405) after 48 mm zoom-to-target. **012-A10.png**: C jammed under the 3-row FinishBar; `sketch-drag:TRIM` at canvas centre mapped through `ellipse_param` of an interior point and kept the short west sector. Retry `walk7-retry-a18/` **006-A4** real ellipse below FinishBar; **012-A10** open C; A18 lefts 22.94/23.93, remaining arc sa=2.04 ea=7.38 **unchanged**. Saved `sketch.sxp` still nested **21.063** (bbox 47.9×39.9 at (−1, 7.3)) while planar split had **1495.8**. Closing the Ø33 AF hex (6th side) nested a 21 mm² sliver; that sliver classified the 1495 COM as inside nested so `nest_plus_split_outers` skipped the real pad. Source: skip nested faces < 50 mm² as filters; a smaller nested face cannot hide a larger split pad. Interior trim refuse + FinishBar canvas stay. Vertical remnant copy for walk 6 A7 is unchanged. Exact-delta: kernel `closed AF hex outline does not collapse the C pad to 21 mm2` + `interior pick does not Power Trim the C into a 21 mm2 crumb`; `rung08_state_delta` `_trim_c_mouth_not_interior`. film `_c_mouth_trimmed` requires A_C ~1495, not merely `elliptical_arc`. Film after hex-nest fix (`1a8857a1` framing): C mouth opened (`ellipse=0 arc=1`) then handle overflow at (18, ±10) left n=5 **4000 / 589.7 / 585.4 / 427.1 / 275.2** — C split at y=±10, bbox xmin **22.9** vol **26749**, R30 `fillet failed`. Source: untrimmed (18→ring) lines / interior west remnants restored as `_c_head_row_is_west` (mid x<80). Fix: do not freeze y=±10 horizontal remnants; drop interior chords; overflow miss kernel-trims the handle line (picker skips C at x>5). Exact-delta: kernel `handle overflow trim does not split the C pad into 589/427`; `rung08_state_delta` `_handle_overflow_trim_keeps_c_pad`. |
 | 4 | hex (A5) | Vertical popup miss at 1280×800 | Film `build/films/walk4-vertical/` (x11grab 3 fps, not in git). **008-A5.png**: status `Selected 3 sketch entities`; … More open with Mirror/Block/Split/Equal?/Parallel? — no Vertical. x11 **t50–t70**. Source: H/V only prepended when `selected.size()==2`. After that pin, film `build/films/walk4-vertical-after/008-A5.png`: Horizontal on the chip row, Vertical in … More, status `Select entities with the Sel tool first (vertical)`. The two hex vertices sit on the inscribed circle, so Select keeps 3 ents and `SketchVertical.apply` required `ids.size()==2`. Fix: apply the two endpoint roles and ignore extra self; Vertical before Horizontal on the chip row. Exact-delta: `_two_endpoints_plus_extra_still_offer_vertical` applies and point-up. Re-walk `build/films/walk4-vertical-after2/008-A5.png` A5 **PASS** `Vertical: success` point-up (A6 save-path is film `--out`). |
 | 6 | A12 1280 | `sketch point is not on screen (no active sketch camera)` | Film `build/films/walk6-1280-a12/` (3 fps x11grab, not in git). After Select-after-clip-stub: **t0435** types Dim 80 (`centre-to-flat 79.9998`); **t0450** label 80 on the closed profile. **t0375–t0470** Revolve and Done paint on the same pixels at 1280. **t0474** accidental body `revolve 2` 224 mm; **t0477** `Deleted body`. Source: FinishEndRow overflow. Fix: Revolve+Done on `FinishCommitRow`. Same 1280 chrome also covered sketch picks (walk 7 **012-A10**): live `top_chrome_bottom()` insets the fit canvas; zoom-to-target skips when the UV is already on that canvas. Contrast `build/films/walk6-arc/` 1920 **t580** Dim 80, revolve **3/3**. |
-| 1 | N17 | third Esc keeps `Selected body` | Film `build/films/walk1-esc/` **016-N17.png**: no popup, status `Selected body 145fcbad`, body fills the view. x11 **t85** is L8 saved `blank.sxp` (name replace PASS; exists-FAIL is film `--out` vs `game/blank.sxp`). Third Esc has no live menu to close — 3-strike finding. |
+| 1 | N17 | third Esc keeps `Selected body` | Film `build/films/walk1-esc/` **016-N17.png** plus Spy probe `docs/loop/repro/walk1-N17-esc.md`: click never selected (edge-on aim + stale status). Source as the blank (N17) row above. |
 | 7 | A18 confirm-r20 | C **1495.8** kept (r19 crumb **21.1**) | confirm-r20 A18 **PASS** xmin **22.944**; A21 contours C **1495.8** + ring **275.2** + strip **3998.2**. Hex-nest skip <50 mm² + y=±10 remnant not frozen + overflow line-only trim. Isolated `_handle_overflow_trim_keeps_c_pad` C **1495.8**. In-suite `film_spanner` still n=2 **4000.1 / 275.2** (golden path, 3 film tries). Final vol **38540** (band 38782 ±0.5%). |
 | 4 | A5 confirm-r20 | Vertical at 1280 | confirm-r20 A5 **PASS** at Xvfb 1280×800; **31 FAIL 1** (A21 floor) final **5/5**. Film `walk4-vertical-after2/008-A5.png`. |
 | 6 | A12 confirm-r20 | 80 at 1280 | confirm-r20 A12 **80 PASS** labels `20 220 90 20 40 10 60 12.5 12.5 80`. Film `walk6-1280-a12/` **t0435**. Isolated 1280 film `walk6-1280-a13/` **015-A12.png** / **017-A13.png**: A13 revolved (bbox 224) but A12 had a leftover overlapping x=30 stem + extra 12.5. `_drop_duplicate_stems` now drops interval-overlap (not exact AABB); `_weld_r20_to_stem` welds any R20 end on x=30 (centre y=145 skipped the old y≈130 gate). A13 dump `entities-a13.json` frame. |

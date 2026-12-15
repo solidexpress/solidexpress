@@ -2895,8 +2895,8 @@ func _camera_state(cam) -> Dictionary:
 	}
 
 
-## Face sample closest to the camera. A nearer face is in front of the
-## hole, so its screen point is metal rather than the void at the centre.
+## Face sample a click on `bodies[].screen` will hit. Ortho Top used to
+## pick an edge-on side wall (walk 1 N17, docs/loop/repro/walk1-N17-esc.md).
 func _body_aim(view, body_id: String) -> Vector3:
 	if view == null or view.doc == null or body_id == "":
 		return Vector3.ZERO
@@ -2905,25 +2905,11 @@ func _body_aim(view, body_id: String) -> Vector3:
 	var cam: Camera3D = null
 	if host != null:
 		cam = host.get_viewport().get_camera_3d()
-	var cam_pos := Vector3.ZERO
-	var have_cam := cam != null and ms != null
-	if have_cam:
-		cam_pos = cam.global_position
-	var best := Vector3.ZERO
-	var best_d := 1.0e30
-	var found := false
-	for fid in view.doc.get_face_ids(body_id):
-		var pick := FacePick.point(view.doc, str(fid))
-		if pick == Vector3.ZERO:
-			continue
-		var dist := 0.0
-		if have_cam:
-			dist = ms.to_global(pick).distance_squared_to(cam_pos)
-		if not found or dist < best_d:
-			best = pick
-			best_d = dist
-			found = true
-	return best
+	if cam != null and ms != null:
+		var aimed := FacePick.aim_on_camera(view, body_id, cam, ms)
+		if aimed != Vector3.ZERO:
+			return aimed
+	return Vector3.ZERO
 
 
 func _bodies_state(view) -> Array:

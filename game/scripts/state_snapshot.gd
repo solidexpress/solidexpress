@@ -1,9 +1,10 @@
 class_name SxStateSnapshot
 extends RefCounted
-## Camera-independent dump of app + model state. Used by the automation
-## bridge (`state_snapshot`), walks (`tools/state_snapshot`), and isolation
+## Dump of app + model state. Used by the automation bridge
+## (`state_snapshot`), walks (`tools/state_snapshot`), and isolation
 ## tests. Ids stay for in-session diffs; Python canonicalizes them for
-## golden / boundary comparison.
+## golden / boundary comparison. Camera is included so a Top-ortho leak
+## (walk 1 N17) is visible; canonicalize drops it.
 
 
 static func capture(main: Node) -> Dictionary:
@@ -35,6 +36,7 @@ static func capture(main: Node) -> Dictionary:
 		"edit_component": _edit_component(main),
 		"ui": _ui_flags(main, ix, sm),
 		"input": _input_scratch(),
+		"camera": _camera(main),
 	}
 	return out
 
@@ -43,6 +45,32 @@ static func _kind(view) -> String:
 	if view == null or view.doc == null or not view.doc.has_method("kind"):
 		return "part"
 	return str(view.doc.kind())
+
+
+static func _camera(main: Node) -> Dictionary:
+	var cam = main.get("camera")
+	if cam == null:
+		return {}
+	var pos: Vector3 = cam.global_position
+	var target: Vector3 = cam.pivot
+	var ms = main.get("model_space")
+	if ms != null and cam.is_inside_tree():
+		var inv: Transform3D = ms.global_transform.affine_inverse()
+		pos = inv * pos
+		target = inv * target
+	var proj := "perspective"
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		proj = "orthogonal"
+	return {
+		"projection": proj,
+		"yaw": snappedf(float(cam.yaw), 0.0001),
+		"pitch": snappedf(float(cam.pitch), 0.0001),
+		"size": snappedf(float(cam.size), 0.0001),
+		"target": _v3(target),
+		"distance": snappedf(float(cam.distance), 0.0001),
+		"position": _v3(pos),
+		"ortho": cam.projection == Camera3D.PROJECTION_ORTHOGONAL,
+	}
 
 
 static func _status(main: Node) -> String:

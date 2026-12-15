@@ -1426,6 +1426,11 @@ func leave_sketch_view() -> void:
 	if not _sketch_pose.is_empty():
 		apply_pose(_sketch_pose)
 		_sketch_pose.clear()
+	# File → New starts Top ortho (main._do_new). Restoring that pose leaves
+	# the part edge-on (walk 1 A5 → N17). Straight-down/up part views become
+	# isometric (key 7). Front/iso-ortho restores stay.
+	if projection == PROJECTION_ORTHOGONAL and absf(pitch) > deg_to_rad(80.0):
+		apply_standard_view_id("iso")
 	else:
 		_update_transform()
 

@@ -406,16 +406,30 @@ class RowsChunk1:
         self.refresh("bodies")
         bodies = self.st.get("bodies") or []
         self.need(bool(bodies), "body", "no body")
+        body_id = str(bodies[0]["id"])
         self.click(screen=bodies[0]["screen"])
         self.refresh("status", "selection")
         self.clause("selected", self.S().startswith("Selected "), self.S())
+        self.clause("selection.bodies", self._n17_bodies() == [body_id], str(self.st.get("selection")))
         self.click("menu:View")
         self.esc()
         self.refresh("status", "selection")
         self.clause("esc keeps selection", "Selection cleared" not in self.S(), self.S())
+        self.clause("esc keeps bodies", self._n17_bodies() == [body_id], str(self.st.get("selection")))
         self.click("hud:View")
         self.esc()
-        self.refresh("status")
+        self.refresh("status", "selection")
         self.clause("hud esc keeps selection", "Selection cleared" not in self.S(), self.S())
+        self.clause("hud esc keeps bodies", self._n17_bodies() == [body_id], str(self.st.get("selection")))
         self.esc()
+        self.refresh("status", "selection")
         self.clause("third esc", "Selection cleared" in self.S(), self.S())
+        self.clause("third esc bodies", self._n17_bodies() == [], str(self.st.get("selection")))
+
+    def _n17_bodies(self) -> list[str]:
+        sel = self.st.get("selection") or {}
+        got = [str(x) for x in (sel.get("bodies") or [])]
+        bid = str(sel.get("body") or "")
+        if bid and bid not in got:
+            got.append(bid)
+        return got

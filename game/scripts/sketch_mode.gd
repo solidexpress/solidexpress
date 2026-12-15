@@ -1609,11 +1609,10 @@ func _finish_feature(sk_fid: String, feat_fid: String, op: String, fail_msg: Str
 	view.document_changed.emit()
 	view.select_entity(body_id, "")
 	finished.emit(body_id)
-	# The pose restored above is the view from before the sketch. On a new
-	# part that pose is still the empty-scene orbit (~15 mm), which sits
-	# inside a blank the size of the wrench. Frame the new body the way F
-	# does. Cuts and fuses keep the restored pose (the part was already in
-	# view). Do not emit "Framed …" — the Extrude sentence owns the status.
+	# leave_sketch_view restores the pre-sketch pose, except Top/Bottom ortho
+	# which becomes isometric (walk 1 N17). Frame a new body the way F does
+	# so the empty-scene orbit is not left inside the blank. Cuts keep the
+	# restored (or iso) pose. Do not emit "Framed …" — Extrude owns status.
 	if op == "new":
 		_frame_new_body()
 

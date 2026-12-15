@@ -64,7 +64,7 @@ CATALOG: dict[tuple[int, str], dict[str, str]] = {
         "does": "Select the blank body, Esc out of View menu and ViewHud, then a third Esc.",
         "expected": "Menu/Hud Esc keep the body selected. Third Esc clears selection.",
         "happened": "Third Esc left status at Selected body <uuid> (confirm-r21 3.45s).",
-        "cause": "Esc ladder treats leftover-body Esc as keep-selection (same class as ViewHud Esc). 3-strike finding.",
+        "cause": "Top-ortho aim hit an edge-on side wall; click deselected; empty status left Selected body. See docs/loop/repro/walk1-N17-esc.md.",
     },
     (1, "A15"): {
         "short": "godot-floor",
@@ -430,7 +430,8 @@ def begin(walk, rid: str) -> dict[str, Any] | None:
         return None
     tmp = Path(tempfile.mkdtemp(prefix=f"sx-failshot-{rid}-"))
     before = tmp / "raw-before.png"
-    frame_geometry(walk, rid)
+    # Do not frame_geometry here: key 7 in part mode hid walk 1 N17's leaked
+    # Top-ortho camera (docs/loop/repro/walk1-N17-esc.md). Frame on finish.
     snap: dict[str, Any] = {}
     try:
         snap = walk.d.state_snapshot() or {}

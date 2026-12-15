@@ -3254,12 +3254,24 @@ func _on_status(text: String) -> void:
 	if text != "":
 		_set_status_label(text, "result")
 		_status_hold_until = _now_msec() + STATUS_HOLD_MS
+	elif _status_claims_selection():
+		# Empty-space deselect used to emit "" and this drop left the old
+		# "Selected body …" on screen (walk 1 N17, probe f006).
+		_set_status_label("Selection cleared", "result")
+		_status_hold_until = _now_msec() + STATUS_HOLD_MS
 	# Timeline double-click calls begin_edit without the pad-click path, so
 	# sketch chrome (Exit Sketch, tools) would stay hidden. Show it whenever
 	# a live session has no rail yet.
 	if sketch_mode != null and sketch_mode.active \
 			and sketch_toolbar != null and not sketch_toolbar.visible:
 		_on_sketch_session_started(text)
+
+
+func _status_claims_selection() -> bool:
+	if status_label == null:
+		return false
+	var t := str(status_label.text)
+	return t.begins_with("Selected ") or t.ends_with(" selected")
 
 
 ## Hover copy yields while a command result is still on the hold timer.
