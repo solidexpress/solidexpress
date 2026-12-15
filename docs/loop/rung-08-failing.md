@@ -1,8 +1,24 @@
-# Rung 8 failing — confirm-r23 (fix8s)
+# Rung 8 failing — confirm-r24 (fix8s)
 
-Test-and-fix on `cursor/rung-08-20261019` confirm product `df1395f2`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+Test-and-fix on `cursor/rung-08-20261019` confirm product `03a23dc1`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-14T21:59:17Z at `build/confirm-r23`. Kernel **507/0** (11542). Lint **268**. Headless **264/2**. Walks **76 FAIL1 / 43 FAIL1 / 44 FAIL2 / 31 FAIL1 / 35 FAIL1 / 45 FAIL1 / 40 FAIL5+gap1 / 47 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 4 A10 **PASS cons=2**. Walk 1 N17 **PASS**. Walk 2 A9 Fillet **10.00**. Walk 7 final **7/8** vol **37995**. Walk 8 final **10/10**.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-15T02:27:04Z at `build/confirm-r24`. Kernel **508/0** (11551). Lint **268**. Headless **264/1**. Walks **75 FAIL2 / 43 FAIL1 / 45 FAIL1 / 31 FAIL1 / 35 FAIL1 / 45 FAIL1 / 41 FAIL5 / 47 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 4 A10 **PASS cons=2**. Walk 1 N17 **PASS**. Walk 3 L7 **PASS**. Walk 8 final **10/10**. Walk 7 final **7/8** vol **37988.8**.
+
+## Closed this round (confirm-r24)
+
+- **Walk 4 A10 construction** — **VERIFIED** cons=2 (r22/r23/r24).
+- **Walk 1 N17 leftover Esc** — full-chain **PASS** `Selection cleared` (r22/r23/r24).
+- **Walk 3 L7 cap-colour** — **PASS** `[158,168,184]` (hide Timeline then iso). Isolated + r24 full-chain.
+- **Walk 2 A9 / walk 3 A19 Fillet r=100 leftover** — still **CLOSED** (10.00 / 5.00).
+- Headless vs r21 **264/8** / r22 **264/5** / r23 **264/2**: original 6 Godot minus `film_spanner` green (`film_manifest_smoke`, `film_ubc`, `replan15`, `replan16`, `rung01_wrench`). `replan19_keys` echo 200 green in-suite.
+- **Walk 7 A24 isolated** — iso-walk7 **45 FAIL1** A24 **PASS** n=2 vol **42669** neck **5/5** **42831** final **8/8** **38967.9**. Full-chain r24 still missed (below).
+- `.github/workflows/walks.yml` present (push `main` + `cursor/rung-*`, failure-shots artifact, non-required).
+
+## Remaining after r24
+
+- **Walk 7 A24 full-chain** — r24 A24 n=2 **PASS** but fillet did not apply: status `Fillet r=30.00 exceeds the 26.000 mm limit set by the 6.000 mm vertical edge`, vol **41698** unchanged, Timeline no fillet ([7-A26-neck](failure-shots/7-A26-neck/) f001). Cascade A26 **4/5** **41852**, L4 one-fillet, A34/N4 **37988.8** **7/8**. Cause: tessellated crotch XY drift >1 mm failed `is_neck`; UI retry returned on bbox_y + 2 ids. Product after this run: `XY_ALIGN_MM` 3.0 + harness requires a new fillet feature. Catch2 `R30 wedges a 6 mm Z-edge 2.5 mm off-vertical`. Isolated walk 7 is the verify. Walk 7 **worse than main**.
+- **Walk 1 N21b** 7/9 wall samples — 3-try flake (r22 7/9, r23 8/9, r24 7/9). Finding. Carry **rung 9**.
+- **`film_spanner` overflow n=5 4000/589.7/585.4/427.1/275.2** — 3-strike class (also n=2). Carry **rung 9**. Walk 7 A21 still keeps C **1495.8**.
 
 ## Closed this round (confirm-r23)
 

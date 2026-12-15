@@ -7,7 +7,7 @@ scratch.sketch.last_dofs 4 -> -1
 scratch.sketch.last_solve_status 'success' -> ''
 scratch.sketch.tool 1 -> 0
 scratch.sketch.undo_n 4 -> 0
-status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r23/walk7/final-reopen.3mf'
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r24/walk7/final-reopen.3mf'
 tool.id 1 -> 0
 undo.doc 26 -> 0
 undo.sketch 4 -> 0

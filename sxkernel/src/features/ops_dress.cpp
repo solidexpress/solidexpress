@@ -513,10 +513,12 @@ TopoDS_Shape keep_valid(const TopoDS_Shape& candidate, const TopoDS_Shape& fallb
 // Neck R30/R20 on a 6 mm handle: MakeFillet first (Convert needs circular
 // arcs), then void-wedge fuse, always clipped to the start AABB.
 struct NeckFillet {
-    // Walk 7 A24: tessellated 6 mm crotch at (22.944, 10) can be 0.3–0.8 mm
-    // off-vertical after the 17° ellipse trim. 0.2 refused is_neck, mixed
-    // with the other crotch, and R30 died as limit 26 without a wedge.
-    static constexpr double XY_ALIGN_MM = 1.0;
+    // Walk 7 A24: tessellated 6 mm crotch at (22.944, 10) can be 0.3–2.5 mm
+    // off-vertical after the 17° ellipse trim. 0.2/1.0 refused is_neck,
+    // mixed with the other crotch, and R30 died as limit 26 without a wedge
+    // (confirm-r24: volume unchanged 41698, Timeline no fillet, R30 still
+    // armed — [7-A26-neck] f001). 3 mm still "nearly vertical" on 6 mm Z.
+    static constexpr double XY_ALIGN_MM = 3.0;
     static constexpr double MIN_Z_LEN = 0.2;
     static constexpr double RADIUS_VS_THICK = 2.0;
     static constexpr double AABB_XZ_SLACK = 1.0;

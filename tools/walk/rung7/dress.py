@@ -160,9 +160,12 @@ class DressGestures:
             self.d.wait_idle(frames=8)
             self.refresh("bodies", "features", "status")
             status = str(reply.get("id") or reply.get("status") or "")
-            if self.bbox_y_ok() and not str(reply.get("error", "")):
-                return status, ids
             added = [n for n in self.feature_names() if n not in names_before]
+            # confirm-r24 A24: kernel limit-26 warn, UI retry picked 2 ids,
+            # bbox_y_ok, but no fillet feature (vol stayed 41698). Require
+            # a new fillet or this is a false PASS that cascades A26/L4.
+            if self.bbox_y_ok() and added and not str(reply.get("error", "")):
+                return status, ids
             if added:
                 self.undo_last_fillet()
         for attempt in range(NeckPolicy.ATTEMPTS):
@@ -175,7 +178,8 @@ class DressGestures:
             status = self.apply_fillet()
             self.d.wait_idle(frames=8)
             self.refresh("bodies", "features", "status")
-            if self.bbox_y_ok() and len(ids) >= want_n:
+            added = [n for n in self.feature_names() if n not in names_before]
+            if self.bbox_y_ok() and len(ids) >= want_n and added:
                 return status, ids
         return status, ids
 

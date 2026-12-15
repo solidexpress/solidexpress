@@ -16,7 +16,7 @@ Volume inside 38782 ±0.5% (~38968 class).
 
 ## What happened
 
-volume=FAIL: FAIL  volume      got 37994.982  want 38782.000 ± 0.5%
+volume=FAIL: FAIL  volume      got 37988.846  want 38782.000 ± 0.5%
 
 ## State-snapshot diff
 

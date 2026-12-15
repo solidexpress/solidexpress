@@ -185,6 +185,9 @@ TEST_CASE("R30 mixed neck plus a long plate edge still wedges the neck",
     // Walk 7 A24: graph_add_fillet of both 6 mm crotches plus a long
     // handle-top edge used to refuse the whole set (limit 26) before
     // the void-wedge ran. Drop the extras; R30 still lands.
+    // confirm-r24: tessellated crotch XY drift >1 mm still hit !neck
+    // refuse; XY_ALIGN_MM is 3.0 so a 2.5 mm off-vertical 6 mm Z-edge
+    // still wedges.
     Document doc;
     FeatureGraph& g = doc.graph();
 
@@ -523,4 +526,71 @@ TEST_CASE("fillet r=30 on a thick plate edge set is refused", "[fillet][rung03]"
     REQUIRE_FALSE(g.regenerate(doc, &err));
     INFO(err);
     CHECK(err.find("limit") != std::string::npos);
+}
+
+TEST_CASE("R30 wedges a 6 mm Z-edge 2.5 mm off-vertical",
+          "[exactness][fillet][rung07]") {
+    // confirm-r24: tessellated crotch XY drift >1 mm refused is_neck
+    // (XY_ALIGN 1.0). A 20×20 loft 6 mm tall, top shifted +2.5 Y, has
+    // ~6.5 mm edges with 2.5 mm XY; R30 must still wedge (not limit 26).
+    Document doc;
+    FeatureGraph& g = doc.graph();
+
+    auto bottom = std::make_shared<Sketch>("Bot");
+    bottom->add_line(0.0, 0.0, 20.0, 0.0);
+    bottom->add_line(20.0, 0.0, 20.0, 20.0);
+    bottom->add_line(20.0, 20.0, 0.0, 20.0);
+    bottom->add_line(0.0, 20.0, 0.0, 0.0);
+    Feature bsk;
+    bsk.type = FeatureType::Sketch;
+    bsk.sketch = bottom;
+    auto b_id = g.add(std::move(bsk));
+
+    SketchPlane top_pl;
+    top_pl.origin = {0.0, 2.5, 6.0};
+    auto top = std::make_shared<Sketch>("Top", top_pl);
+    top->add_line(0.0, 0.0, 20.0, 0.0);
+    top->add_line(20.0, 0.0, 20.0, 20.0);
+    top->add_line(20.0, 20.0, 0.0, 20.0);
+    top->add_line(0.0, 20.0, 0.0, 0.0);
+    Feature tsk;
+    tsk.type = FeatureType::Sketch;
+    tsk.sketch = top;
+    auto t_id = g.add(std::move(tsk));
+
+    Feature loft;
+    loft.type = FeatureType::Loft;
+    loft.params = {{"sketches", json::array({b_id.str(), t_id.str()})}, {"ruled", true}};
+    auto loft_id = g.add(std::move(loft));
+    std::string err;
+    REQUIRE(g.regenerate(doc, &err));
+    INFO(err);
+    const Body* body = doc.body(g.feature(loft_id)->output_body);
+    REQUIRE(body != nullptr);
+    const double v0 = shape::volume(body->shape);
+
+    json necks = json::array();
+    for (const auto& eid : body->subshape_ids.at(EntityKind::Edge)) {
+        TopoDS_Shape s = doc.resolve(eid);
+        if (s.IsNull() || s.ShapeType() != TopAbs_EDGE) continue;
+        const TopoDS_Edge e = TopoDS::Edge(s);
+        const double len = edge_len(e);
+        if (len > 5.0 && len < 8.0) necks.push_back(eid.str());
+    }
+    REQUIRE(necks.size() >= 1);
+
+    Feature fil;
+    fil.type = FeatureType::Fillet;
+    fil.name = "fillet R30 drift";
+    fil.params = {{"target", loft_id.str()}, {"radius", 30.0}, {"edges", necks}};
+    g.add(std::move(fil));
+    err.clear();
+    REQUIRE(g.regenerate(doc, &err));
+    INFO(err);
+    const Body* after = doc.body(g.feature(loft_id)->output_body);
+    REQUIRE(after != nullptr);
+    REQUIRE(shape::is_valid(after->shape));
+    const double dv = shape::volume(after->shape) - v0;
+    WARN("drift R30 dv=" << dv << " edges=" << necks.size());
+    CHECK(std::abs(dv) > 1.0);
 }

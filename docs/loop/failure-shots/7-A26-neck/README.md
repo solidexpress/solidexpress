@@ -16,12 +16,12 @@
 
 ## What happened
 
-exported=ok: neck.3mf; neck=FAIL: 4/5 passed; bbox=ok: PASS  bbox        got 281.450×54.590×10.000 min (-24.950,-27.295,-5.000)  want 281.4×54.6×10.0 min (-24.95,-27.30,-5.00) ± 0.2; volume=FAIL: FAIL  volume      got 41858.369  want 42733.000 ± 0.5%
+exported=ok: neck.3mf; neck=FAIL: 4/5 passed; bbox=ok: PASS  bbox        got 281.450×54.590×10.000 min (-24.950,-27.295,-5.000)  want 281.4×54.6×10.0 min (-24.95,-27.30,-5.00) ± 0.2; volume=FAIL: FAIL  volume      got 41852.233  want 42733.000 ± 0.5%
 
 ## State-snapshot diff
 
 ```
-status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r23/walk7/neck.3mf'
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r24/walk7/neck.3mf'
 ```
 
 ## Cause (read)

@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r24 **DONE** 75/2 43/1 45/1 31/1 35/1 45/1 **41/5** 47/1. Godot **264/1**. A10/N17/L7 **PASS**. A24 full-chain no-wedge (iso 8/8). XY_ALIGN 3.0 + require-fillet after. Critique **8/10**. No PR.
 - WIP fix8s: confirm-r24 r7 **41 FAIL5** A24 **PASS** (limit-warn n=2) A26 neck 4/5 vol 41852 L4 extra-fillet A34/N4 cascade A37 floor. r8 in flight A5. Isolated r7 was 45/1. No PR.
 - WIP fix8s: confirm-r24 r6 **45 FAIL1** A36 floor. r7 in flight A16. r1 75/2 r2 43/1 r3 45/1 L7 r4 31/1 r5 35/1. Godot **264/1**. No PR.
 - WIP fix8s: confirm-r24 r5 **35 FAIL1**. r6 in flight L4. r1 75/2 r2 43/1 r3 45/1 L7 r4 31/1. Godot **264/1**. No PR.
