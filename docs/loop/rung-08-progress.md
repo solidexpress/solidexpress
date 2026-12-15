@@ -1,5 +1,7 @@
 # Rung 8 progress
 
+- WIP fix8u: FilmUI click_sketch pans into Frame canvas (not full window). Tangent (0,40) sat at y=85 under FinishBar so the second line never landed. Labels stay in canvas (wrench 711/0). Next: re-run tangent then confirm_all. No PR.
+- WIP fix8u: glyphs **88/0** wrench **711/0** (label clamp stays in canvas; Timeline-left restore ate wrench `10`/`200`/`5` at x=134). Tangent 9/4 still red — diagnosing Perimeter vs dim-steal. Isolated 1–7 A-rows green. Next: tangent then confirm_all. No PR.
 - WIP fix8u: iso1-n21c **35/35** N21b **9/9** L12 **PASS** A13 **PASS**. L7b **40/40**. Isolated 5/6/7 A4/A12 **PASS**. iso-walk1 A15 godot-floor still in flight (old N21b crash). Next: confirm_all. No PR.
 - WIP fix8u: L12 **PASS**. N21b 0/9 Selected 2 — empty 0.62,0.18 sat on Ø45 after frame_wall. Empty is now the free-rect corner farthest from the wall. iso3 **44/2** (old L7 + A26 godot 266/5). No PR.
 - WIP fix8u: iso3-l7b **40/40** L7 [158,168,184]. iso-walk1 A13 **PASS**; N21b/L12 runner-gap `window_size` (WalkUI not WalkChrome). empty_canvas uses window refresh. section **52/0**. No PR.

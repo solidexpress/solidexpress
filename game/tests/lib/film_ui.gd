@@ -1273,17 +1273,41 @@ static func pad_screen_center(ctx: FilmContext, fid: String) -> Vector2:
 	return model_to_screen(ctx, world)
 
 
+## True when `screen` is inside the Frame canvas (FinishBar / Timeline out).
+## `is_on_screen` is the full window — a 40 mm +Y click at y=85 is still
+## "on screen" on 1280×800 while FinishBar eats it (rung04_tangent_circle).
+static func _sketch_screen_in_canvas(ctx: FilmContext, screen: Vector2, margin: float = 8.0) -> bool:
+	if ctx == null or ctx.main == null:
+		return is_on_screen(ctx, screen)
+	var cam = ctx.main.camera
+	if cam == null or not cam.has_method("sketch_fit_canvas_rect"):
+		return is_on_screen(ctx, screen)
+	var canvas: Rect2 = cam.sketch_fit_canvas_rect()
+	if canvas.size.x < 32.0 or canvas.size.y < 32.0:
+		return is_on_screen(ctx, screen)
+	return canvas.grow(-margin).has_point(screen)
+
+
 ## Fit the live sketch so `uv` is on the chrome canvas before a click.
 ## Empty face sketches used to frame only the host AABB (origin at a corner),
 ## so loft_guide_rail's U keel at y=-13 projected to screen y=941 on 1600×900.
 static func _ensure_sketch_uv_on_screen(ctx: FilmContext, uv: Vector2) -> void:
 	if ctx == null or ctx.main == null:
 		return
-	if is_on_screen(ctx, sketch_uv_to_screen(ctx, uv)):
+	if _sketch_screen_in_canvas(ctx, sketch_uv_to_screen(ctx, uv)):
 		return
 	var sm: SketchMode = ctx.main.sketch_mode
 	var cam = ctx.main.camera
-	if sm == null or not sm.active or cam == null or not cam.has_method("frame_sketch_rect"):
+	if sm == null or not sm.active or cam == null:
+		return
+	# On-screen under FinishBar: pan into the Frame canvas, no zoom
+	# (tangent second line (0,40) at y=85 never committed).
+	if cam.has_method("keep_world_in_canvas") and cam.has_method("sketch_fit_canvas_rect"):
+		cam.keep_world_in_canvas(sm.to_model(uv), cam.sketch_fit_canvas_rect(), 8.0)
+		await wait_frames(ctx.tree, 1)
+		if _sketch_screen_in_canvas(ctx, sketch_uv_to_screen(ctx, uv)):
+			return
+	if not cam.has_method("frame_sketch_rect"):
 		return
 	var mn := Vector2(minf(0.0, uv.x), minf(0.0, uv.y))
 	var mx := Vector2(maxf(0.0, uv.x), maxf(0.0, uv.y))
@@ -1299,7 +1323,8 @@ static func _ensure_sketch_uv_on_screen(ctx: FilmContext, uv: Vector2) -> void:
 	# After Frame, a leftover chrome pan can still leave this UV at y<0
 	# (hexkey Clear selection at y=-17). Shift that world point into the
 	# canvas without a second zoom.
-	if not is_on_screen(ctx, sketch_uv_to_screen(ctx, uv)) and cam.has_method("keep_world_in_canvas"):
+	if not _sketch_screen_in_canvas(ctx, sketch_uv_to_screen(ctx, uv)) \
+			and cam.has_method("keep_world_in_canvas"):
 		var canvas: Rect2 = cam.sketch_fit_canvas_rect()
 		cam.keep_world_in_canvas(sm.to_model(uv), canvas, 8.0)
 		await wait_frames(ctx.tree, 1)

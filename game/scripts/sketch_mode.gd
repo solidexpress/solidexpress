@@ -10529,13 +10529,9 @@ func _label_safe_screen_rect() -> Rect2:
 		var canvas: Rect2 = camera.sketch_fit_canvas_rect(Vector2.ZERO, false)
 		if canvas.size.x > 32.0 and canvas.size.y > 32.0 and rect.intersects(canvas):
 			rect = rect.intersection(canvas)
-			# Timeline-left is for Frame/picks (walk 3 L7). Labels keep the
-			# rail inset so 4 px glyph gaps still fit (replan19 2 breaches).
-			var rail := maxf(4.0, ChromeDock.sketch_rail_right)
-			if rect.position.x > rail + 1.0:
-				var extra := rect.position.x - rail
-				rect.position.x = rail
-				rect.size.x += extra
+			# Do not open the left into the Timeline band: wrench `10`/`200`/`5`
+			# sat at x=134 vs canvas x=137 (711/3). Glyph pairs still get
+			# LABEL_PAIR_GAP (replan19 88/0).
 			# A label flush with the canvas edge fails encloses() on float error.
 			if rect.size.x > 4.0 and rect.size.y > 4.0:
 				rect = Rect2(rect.position + Vector2(1, 1), rect.size - Vector2(2, 2))
