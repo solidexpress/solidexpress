@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8t: repair-in-trim_at stacked 19 arcs (n=9 area=4341). Drop all C arcs once after mouth; do not arm C-head. film_spanner 5/5 failed early. Try 3. No PR.
 - WIP fix8t: C mouth trim used H/17° CLs as cutters (solid jaw hits <2) → 185° leftover n=0 pad. Skip axis CLs; 3 mm jaw-end hits; repair_c_mouth recipe; film requires A_C after trim. rung07 **46/0**. Re-running film_spanner. No PR.
 - WIP fix8t: film_spanner run1 FAIL handle overflow n=1 ring 275.2 (C gone) — origin pin held through Dim 20 (no centre-jump). Deterministic. Dumping overflow steps. No PR.
 - WIP fix8t: non-required `run_suites.sh` job in ci.yml / linux-test-build.yml / walks.yml. Repro write-up `docs/loop/repro/godot-film_spanner/`. No PR.

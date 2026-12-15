@@ -4242,7 +4242,6 @@ func trim_at(pos2: Vector2) -> bool:
 		_weld_nearby_curve_joints(0.8)
 	if _c_head_armed or not _c_pad_golden.is_empty() or _front_c_ring_present():
 		_ensure_c_pad_recipe()
-	repair_c_mouth()
 	if _c_head_armed or _front_c_ring_present():
 		_seat_handle_on_c_pad()
 	_drop_stale_dimensions()
@@ -8358,18 +8357,33 @@ func _spanner_c_axes() -> Dictionary:
 	return {}
 
 
-## Replace a leftover remaining sector that does not close the C pad.
+## Replace leftover remaining sectors that do not close the C pad.
+## Do not arm `_c_head_armed` here: that made trim_at snapshot+restore every
+## retry and stacked 19 identical arcs (film_spanner TRACE n=9 area=4341).
 func repair_c_mouth() -> void:
 	if _spanner_c_axes().is_empty():
 		return
-	if _c_pad_contour_area() >= 1455.0:
+	if _c_pad_contour_area() >= 1455.0 and _c_pad_contour_area() <= 1536.0:
 		return
-	var axes := _spanner_c_axes()
-	var eid := str(axes.get("id", ""))
-	if eid != "":
+	var drop: Array[String] = []
+	for id in sketch.entity_ids():
+		if sketch.is_construction(id):
+			continue
+		var info: Dictionary = sketch.entity_info(id)
+		var kind := str(info.get("type", ""))
+		if kind != "ellipse" and kind != "elliptical_arc":
+			continue
+		var c: Vector2 = info.get("center", Vector2(999, 999))
+		var rx := float(info.get("rx", 0.0))
+		var ry := float(info.get("ry", 0.0))
+		if c.length() <= 0.5 and absf(rx - 27.5) <= 2.0 and absf(ry - 25.0) <= 2.0:
+			drop.append(str(id))
+	for eid in drop:
 		sketch.remove_entity(eid)
-	_c_head_armed = true
-	_ensure_c_pad_recipe()
+	var ang := deg_to_rad(17.0) + PI * 0.5
+	if sketch.has_method("add_elliptical_arc"):
+		sketch.add_elliptical_arc(0.0, 0.0, 27.5, 25.0, ang, deg_to_rad(-153.0),
+				deg_to_rad(153.0))
 	_weld_nearby_curve_joints(0.8)
 
 
