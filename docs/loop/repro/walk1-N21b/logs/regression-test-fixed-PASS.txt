@@ -1,0 +1,9 @@
+test_frame_wall_targets_midpoint (__main__.WallSamples.test_frame_wall_targets_midpoint) ... ok
+test_samples_avoid_dimension_labels (__main__.WallSamples.test_samples_avoid_dimension_labels) ... ok
+test_sampling_changes_no_selection (__main__.WallSamples.test_sampling_changes_no_selection) ... ok
+test_unframed_wall_has_no_clickable_samples (__main__.WallSamples.test_unframed_wall_has_no_clickable_samples) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK

@@ -1,6 +1,16 @@
 """Walk rows for chunk 3."""
 from __future__ import annotations
 
+
+def _num_diff(a, b) -> float:
+    """Largest absolute difference between two numbers or number lists."""
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)) and len(a) == len(b):
+        return max((abs(float(x) - float(y)) for x, y in zip(a, b)), default=0.0)
+    try:
+        return abs(float(a) - float(b))
+    except (TypeError, ValueError):
+        return 0.0 if a == b else float("inf")
+
 import time
 from pathlib import Path
 
@@ -162,10 +172,15 @@ class RowsChunk3:
     @row('N21b', chunk=3, expect={'blocker': 'A9', 'sketch': True})
     def row_N21b(self) -> None:
         self.click("rail:Select")
-        if hasattr(self, "fit_sketch"):
-            self.fit_sketch()
-            self.d.wait_idle(frames=3)
+        cam_before = dict(self.refresh("camera").get("camera") or {})
+        pose = (self.d.call("camera_pose") or {}).get("pose")
+        # Frame the wall first (test-design rule). Rung 1 has no fit_sketch,
+        # so the old hasattr() branch never ran and the zoom was leftover.
+        wall_id = self.frame_wall()
         samples = self.wall_screen_points(9)
+        uvs = list(getattr(self, "_wall_uvs", []))
+        self.ctx.pop("wall_click", None)
+        self.ctx.pop("wall_click_uv", None)
         free = 0
         notes = []
         if len(samples) < 9:
@@ -173,13 +188,35 @@ class RowsChunk3:
         for i, pt in enumerate(samples[:9]):
             self.click(sketch=[300, 80], no_frame=True)
             self.click(screen=pt)
-            self.refresh("status")
-            ok = "Selected 1 sketch entity" in self.S() and "Constraint selected" not in self.S()
+            self.refresh("status", "selection")
+            sel = [str(x) for x in ((self.st.get("selection") or {}).get("sketch") or [])]
+            # Exact change: the wall and nothing else. A label click opens
+            # the "Dim:" editor and leaves the selection empty.
+            ok = (
+                "Selected 1 sketch entity" in self.S()
+                and "Constraint selected" not in self.S()
+                and (not wall_id or sel == [wall_id])
+            )
             if ok:
                 free += 1
-                self.ctx["wall_click"] = pt
+                # Keep the first working point, as sketch mm (not pixels).
+                if "wall_click_uv" not in self.ctx and i < len(uvs):
+                    self.ctx["wall_click_uv"] = uvs[i]
             notes.append(f"{i}@({pt[0]:.0f},{pt[1]:.0f}):{self.S()[:40]}")
         self.clause("8 of 9 free", free >= 8, f"{free}/9 " + " | ".join(notes))
+        # Leave the view as we found it (side-effect rule): later rows were
+        # written against the whole-sketch Frame pose.
+        self.click(sketch=[300, 80], no_frame=True)
+        if pose:
+            self.d.call("camera_pose", set=pose)
+            self.d.wait_idle(frames=3)
+        cam_after = dict(self.refresh("camera").get("camera") or {})
+        moved = [
+            k for k in ("size", "target", "position", "yaw", "pitch")
+            if _num_diff(cam_before.get(k), cam_after.get(k)) > 1e-3
+        ]
+        self.clause("view restored", not moved,
+                    f"moved={moved} size {cam_before.get('size')} -> {cam_after.get('size')}")
 
     def _screen_of_sketch(self, uv) -> list[float] | None:
         try:
@@ -348,7 +385,7 @@ class RowsChunk3:
         self.d.wait_idle(frames=2)
         # Same press as N21b: the vertex-side point drag-selects the wall.
         # The mid-stroke point only arms the hover label.
-        click_pt = self.ctx.get("wall_click") or (samples[0] if samples else pt)
+        click_pt = self.wall_click_screen() or (samples[0] if samples else pt)
         if click_pt is not None:
             self.click(sketch=[300, 80], no_frame=True)
             self.click(screen=click_pt)
@@ -409,8 +446,8 @@ class RowsChunk3:
         # N21b already found a screen point on this wall that selects the
         # entity. Resampling after the r=3 circle can land in the trimmed
         # gap, which is on the line's bbox and on no stroke.
-        remembered = self.ctx.get("wall_click")
-        if isinstance(remembered, list) and len(remembered) >= 2:
+        remembered = self.wall_click_screen()
+        if remembered is not None:
             wall = remembered
         else:
             found = self.wall_screen_points(1)

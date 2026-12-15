@@ -153,6 +153,7 @@ func _commands() -> Dictionary:
 		"save_path": {call=_cmd_save_path, frames=2, reports=true},
 		"open_path": {call=_cmd_open_path, frames=4, reports=true},
 		"frame_target": {call=_cmd_frame_target, frames=1, reports=true},
+		"camera_pose": {call=_cmd_camera_pose, frames=2, reports=true},
 		"instance_nudge": {call=_cmd_instance_nudge, frames=2, reports=true},
 		"instance_transform": {call=_cmd_instance_transform, frames=2, reports=true},
 		"mate_remove": {call=_cmd_mate_remove, frames=2, reports=true},
@@ -221,6 +222,33 @@ func _cmd_open_path(req: Dictionary) -> Dictionary:
 
 
 ## Frame the camera on a sketch UV or model point (walk zoom-to-target).
+## Read (no args) or restore (set=<pose>) the orbit camera pose. A walk row
+## that frames its own target puts the view back so the next row sees the
+## pose it was written against (side-effect rule, 1-N21b). Test bridge only.
+func _cmd_camera_pose(req: Dictionary) -> Dictionary:
+	var main := _main()
+	var cam = main.get("camera") if main != null else null
+	if cam == null or not cam.has_method("capture_pose"):
+		return {"error": "no orbit camera"}
+	if req.has("set") and req["set"] is Dictionary:
+		var want: Dictionary = (req["set"] as Dictionary).duplicate()
+		if want.has("pivot"):
+			want["pivot"] = _vec3(want["pivot"])
+		if want.has("projection"):
+			want["projection"] = int(want["projection"])
+		cam.apply_pose(want)
+	var pose: Dictionary = cam.capture_pose()
+	var pv: Vector3 = pose.get("pivot", Vector3.ZERO)
+	return {"pose": {
+		"yaw": float(pose.get("yaw", 0.0)),
+		"pitch": float(pose.get("pitch", 0.0)),
+		"distance": float(pose.get("distance", 0.0)),
+		"pivot": [pv.x, pv.y, pv.z],
+		"projection": int(pose.get("projection", 0)),
+		"look_at_content": bool(pose.get("look_at_content", false)),
+	}}
+
+
 func _cmd_frame_target(req: Dictionary) -> Dictionary:
 	if not _frame_geometry_pick(req, false):
 		return {"error": "frame_target needs sketch, model, edge, or face"}

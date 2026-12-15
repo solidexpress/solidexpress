@@ -1,0 +1,53 @@
+N21BDBG top uv=(0.000015, 0.000001) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG top uv=(0.0, -0.0) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG top uv=(200.0, 0.000001) dhit_raw=-1 text=- anchor=- pad=- ent=fd5c61c1-7c67-4a5f-bbcb-80f091a046d6 claims=-
+N21BDBG top uv=(200.0, 0.0) dhit_raw=-1 text=- anchor=- pad=- ent=fd5c61c1-7c67-4a5f-bbcb-80f091a046d6 claims=-
+N21BDBG top uv=(160.0, 40.0) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG top uv=(240.0, -40.0) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG top uv=(221.5335, 3.066763) dhit_raw=0 text=true anchor=true pad=true ent=dd681581-312f-488f-a970-396126d1fb3d claims=true
+N21BDBG top uv=(210.1675, 22.80467) dhit_raw=-1 text=- anchor=- pad=- ent=dd681581-312f-488f-a970-396126d1fb3d claims=-
+N21BDBG click uv=(210.1675, 22.80467) chit=086413ca-5153-4728-99c1-e7124bc6b0c2 dhit=-1 claims=false ent=dd681581-312f-488f-a970-396126d1fb3d tol=5.732 region=-1
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(229.9425, 23.66445) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(229.9425, 23.66445) chit=1533a470-b1ec-4de8-be4d-64644c4301fe dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(208.7796, -5.359312) dhit_raw=0 text=false anchor=false pad=true ent=d76988aa-e1d0-48d0-a872-787da59e85b7 claims=true
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(209.6353, -4.503634) dhit_raw=0 text=false anchor=false pad=true ent=d76988aa-e1d0-48d0-a872-787da59e85b7 claims=true
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(210.491, -3.652037) dhit_raw=0 text=false anchor=false pad=true ent=d76988aa-e1d0-48d0-a872-787da59e85b7 claims=true
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(211.3466, -2.79634) dhit_raw=0 text=false anchor=false pad=true ent=d76988aa-e1d0-48d0-a872-787da59e85b7 claims=true
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(212.1983, -1.940662) dhit_raw=0 text=true anchor=false pad=true ent=d76988aa-e1d0-48d0-a872-787da59e85b7 claims=true
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(213.054, -1.084965) dhit_raw=0 text=true anchor=false pad=true ent=d76988aa-e1d0-48d0-a872-787da59e85b7 claims=true
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(213.9096, -0.229287) dhit_raw=0 text=true anchor=false pad=true ent=d76988aa-e1d0-48d0-a872-787da59e85b7 claims=true
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(214.7653, 0.62641) dhit_raw=0 text=true anchor=false pad=true ent=d76988aa-e1d0-48d0-a872-787da59e85b7 claims=true
+N21BDBG top uv=(300.0, 79.99999) dhit_raw=-1 text=- anchor=- pad=- ent= claims=-
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG top uv=(215.621, 1.477988) dhit_raw=0 text=true anchor=false pad=true ent=d76988aa-e1d0-48d0-a872-787da59e85b7 claims=true

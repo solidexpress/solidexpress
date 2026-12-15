@@ -1,0 +1,32 @@
+diff --git a/game/scripts/sketch_mode.gd b/game/scripts/sketch_mode.gd
+index 05a2fca1..c7ebbd72 100644
+--- a/game/scripts/sketch_mode.gd
++++ b/game/scripts/sketch_mode.gd
+@@ -2894,6 +2894,8 @@ func _select_at(pos2: Vector2) -> void:
+ 	# Stroke vs fill: a 0.75 mm rim is Vertical (A12); the interior of a
+ 	# Ø10 is a cut-region click (lesson 2). Zoomed-out pick_tol is wider.
+ 	var on_stroke := best_id != "" and _on_stroke(best_id, pos2)
++	if OS.has_environment("SX_N21B_DBG"):
++		print("N21BDBG select_at best=%s region=%d on_stroke=%s selected_before=%s" % [best_id, region_idx, str(on_stroke), str(selected)])
+ 	# Additive is selection arithmetic. A region fill is a finish gesture
+ 	# and must not run under Shift (A12 second circle).
+ 	if _additive_pick():
+@@ -6249,6 +6251,8 @@ func click(pos2: Vector2) -> void:
+ 	# in that halo, so Select opened a broken editor and reported no
+ 	# entities. The text rect still opens the editor. The curve wins when
+ 	# the pointer is on it and only the halo matches.
++	if OS.has_environment("SX_N21B_DBG"):
++		print("N21BDBG top uv=%s dhit_raw=%d text=%s anchor=%s pad=%s ent=%s claims=%s" % [str(pos2), dhit_raw, str(_dimension_text_contains(pos2, dhit_raw)) if dhit_raw >= 0 else "-", str(_dimension_anchor_contains(pos2, dhit_raw)) if dhit_raw >= 0 else "-", str(_dimension_pad_contains(pos2, dhit_raw)) if dhit_raw >= 0 else "-", entity_at(pos2), str(_dimension_claims_click(pos2, dhit_raw)) if dhit_raw >= 0 else "-"])
+ 	if dhit_raw >= 0 and _length_override < 0.0 and _dimension_claims_click(pos2, dhit_raw):
+ 		_emit_dimension_edit(dhit_raw)
+ 		return
+@@ -6285,6 +6289,9 @@ func click(pos2: Vector2) -> void:
+ 			# vertex press still picks the point (Vertical), while n21 clicks
+ 			# the published glyph centre.
+ 			var chit := constraint_hit(select_pos)
++			if OS.has_environment("SX_N21B_DBG"):
++				var _dh := dimension_hit(select_pos)
++				print("N21BDBG click uv=%s chit=%s dhit=%d claims=%s ent=%s tol=%.3f region=%d" % [str(select_pos), chit, _dh, str(_dimension_claims_click(select_pos, _dh)), _nearest_entity_at(select_pos), _pick_tolerance(), _region_index_at(select_pos)])
+ 			if chit != "" and not _endpoint_nearer_than_glyph(select_pos, chit):
+ 				select_constraint(chit)
+ 				return

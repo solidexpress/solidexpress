@@ -1,0 +1,1716 @@
+ninja: Entering directory `/workspace/sx-050/build-n21b'
+[0/2] Re-checking globbed directories...
+[1/1295] Building C object CMakeFiles/miniz.dir/thirdparty/miniz/miniz.c.o
+/tmp/sx-wt-n21b/thirdparty/miniz/miniz.c:3185:9: note: ‘#pragma message: Using fopen, ftello, fseeko, stat() etc. path for file I/O - this path may not support large files.’
+ 3185 | #pragma message("Using fopen, ftello, fseeko, stat() etc. path for file I/O - this path may not support large files.")
+      |         ^~~~~~~
+[2/1295] Building CXX object CMakeFiles/planegcs.dir/thirdparty/planegcs/Geo.cpp.o
+[3/1295] Linking C static library libminiz.a
+[4/1295] Building CXX object CMakeFiles/planegcs.dir/thirdparty/planegcs/SubSystem.cpp.o
+[5/1295] Generating bindings
+Built-in type config: float_64
+[6/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/cam.cpp.o
+[7/1295] Building CXX object CMakeFiles/planegcs.dir/thirdparty/planegcs/Constraints.cpp.o
+[8/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/autodim.cpp.o
+[9/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/catalog.cpp.o
+[10/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/cards.cpp.o
+[11/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/assembly_ops.cpp.o
+[12/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/command.cpp.o
+[13/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_assembly.cpp.o
+[14/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_boolean.cpp.o
+[15/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_draft.cpp.o
+[16/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_basic.cpp.o
+[17/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_graph.cpp.o
+[18/1295] Building CXX object CMakeFiles/planegcs.dir/thirdparty/planegcs/qp_eq.cpp.o
+[19/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_dress.cpp.o
+[20/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_hole.cpp.o
+[21/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_hollow.cpp.o
+[22/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_sketch.cpp.o
+[23/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_sweep.cpp.o
+/tmp/sx-wt-n21b/sxkernel/src/commands_sweep.cpp: In member function ‘virtual void sx::SweepCommand::execute(sx::Document&)’:
+/tmp/sx-wt-n21b/sxkernel/src/commands_sweep.cpp:163:96: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  163 |         throw std::runtime_error(std::string("Sweep: path build failed: ") + e.GetMessageString());
+      |                                                                              ~~~~~~~~~~~~~~~~~~^~
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_DomainError.hxx:22,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_RangeError.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_OutOfRange.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/gp_Mat.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/gp_Trsf.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Datum3D.hxx:23,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Location.lxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Location.hxx:163,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Shape.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Edge.hxx:20,
+                 from /tmp/sx-wt-n21b/sxkernel/include/sx/sketch.hpp:15,
+                 from /tmp/sx-wt-n21b/sxkernel/include/sx/commands_sweep.hpp:11,
+                 from /tmp/sx-wt-n21b/sxkernel/src/commands_sweep.cpp:1:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/commands_sweep.cpp:197:90: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  197 |         throw std::runtime_error(std::string("Sweep: pipe failed: ") + e.GetMessageString());
+      |                                                                        ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/commands_sweep.cpp: In member function ‘virtual void sx::LoftCommand::execute(sx::Document&)’:
+/tmp/sx-wt-n21b/sxkernel/src/commands_sweep.cpp:252:52: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  252 |                                  e.GetMessageString());
+      |                                  ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+[24/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/curves.cpp.o
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Shape.hxx:20,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Wire.hxx:20,
+                 from /tmp/sx-wt-n21b/sxkernel/include/sx/curves.hpp:4,
+                 from /tmp/sx-wt-n21b/sxkernel/src/curves.cpp:1:
+/tmp/sx-wt-n21b/sxkernel/src/curves.cpp: In function ‘TopoDS_Wire sx::curves::spiral(const gp_Ax2&, double, double, double)’:
+/tmp/sx-wt-n21b/sxkernel/src/curves.cpp:71:12: warning: ‘TColgp_HArray1OfPnt’ is deprecated: TColgp_HArray1OfPnt is deprecated, use NCollection_HArray1<gp_Pnt> directly [-Wdeprecated-declarations]
+   71 |     Handle(TColgp_HArray1OfPnt) pts = new TColgp_HArray1OfPnt(1, n);
+      |            ^~~~~~~~~~~~~~~~~~~
+In file included from /tmp/sx-wt-n21b/sxkernel/src/curves.cpp:17:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_HArray1OfPnt.hxx:31:37: note: declared here
+   31 | typedef NCollection_HArray1<gp_Pnt> TColgp_HArray1OfPnt;
+      |                                     ^~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/curves.cpp:71:43: warning: ‘TColgp_HArray1OfPnt’ is deprecated: TColgp_HArray1OfPnt is deprecated, use NCollection_HArray1<gp_Pnt> directly [-Wdeprecated-declarations]
+   71 |     Handle(TColgp_HArray1OfPnt) pts = new TColgp_HArray1OfPnt(1, n);
+      |                                           ^~~~~~~~~~~~~~~~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_HArray1OfPnt.hxx:31:37: note: declared here
+   31 | typedef NCollection_HArray1<gp_Pnt> TColgp_HArray1OfPnt;
+      |                                     ^~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/curves.cpp:72:28: warning: ‘TColgp_Array1OfVec’ is deprecated: TColgp_Array1OfVec is deprecated, use NCollection_Array1<gp_Vec> directly [-Wdeprecated-declarations]
+   72 |     TColgp_Array1OfVec tans(1, n);
+      |                            ^
+In file included from /tmp/sx-wt-n21b/sxkernel/src/curves.cpp:16:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_Array1OfVec.hxx:30:36: note: declared here
+   30 | typedef NCollection_Array1<gp_Vec> TColgp_Array1OfVec;
+      |                                    ^~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/curves.cpp:73:12: warning: ‘TColStd_HArray1OfBoolean’ is deprecated: TColStd_HArray1OfBoolean is deprecated, use NCollection_HArray1<bool> directly [-Wdeprecated-declarations]
+   73 |     Handle(TColStd_HArray1OfBoolean) flags = new TColStd_HArray1OfBoolean(1, n);
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/sx-wt-n21b/sxkernel/src/curves.cpp:15:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColStd_HArray1OfBoolean.hxx:31:35: note: declared here
+   31 | typedef NCollection_HArray1<bool> TColStd_HArray1OfBoolean;
+      |                                   ^~~~~~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/curves.cpp:73:50: warning: ‘TColStd_HArray1OfBoolean’ is deprecated: TColStd_HArray1OfBoolean is deprecated, use NCollection_HArray1<bool> directly [-Wdeprecated-declarations]
+   73 |     Handle(TColStd_HArray1OfBoolean) flags = new TColStd_HArray1OfBoolean(1, n);
+      |                                                  ^~~~~~~~~~~~~~~~~~~~~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColStd_HArray1OfBoolean.hxx:31:35: note: declared here
+   31 | typedef NCollection_HArray1<bool> TColStd_HArray1OfBoolean;
+      |                                   ^~~~~~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/curves.cpp:85:32: warning: ‘Standard_True’ is deprecated: Standard_True is deprecated, use true directly [-Wdeprecated-declarations]
+   85 |         flags->SetValue(i + 1, Standard_True);
+      |                                ^~~~~~~~~~~~~
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Integer.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Transient.hxx:18,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Handle.hxx:22:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_TypeDef.hxx:64:23: note: declared here
+   64 | inline constexpr bool Standard_True = true;
+      |                       ^~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/curves.cpp:88:37: warning: ‘Standard_False’ is deprecated: Standard_False is deprecated, use false directly [-Wdeprecated-declarations]
+   88 |     GeomAPI_Interpolate interp(pts, Standard_False, 1.0e-7);
+      |                                     ^~~~~~~~~~~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_TypeDef.hxx:60:23: note: declared here
+   60 | inline constexpr bool Standard_False = false;
+      |                       ^~~~~~~~~~~~~~
+[25/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/commands_transform.cpp.o
+[26/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/context.cpp.o
+[27/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/diagnose.cpp.o
+[28/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/datum.cpp.o
+[29/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/entity.cpp.o
+[30/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/drawings.cpp.o
+[31/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/fea.cpp.o
+[32/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/drawing_doc.cpp.o
+[33/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/document.cpp.o
+[34/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/dxf.cpp.o
+[35/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/exactness.cpp.o
+[36/1295] Building CXX object CMakeFiles/planegcs.dir/thirdparty/planegcs/GCS.cpp.o
+[37/1295] Linking CXX shared library /tmp/sx-wt-n21b/game/bin/libplanegcs.so
+[38/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/ops_boolean.cpp.o
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_boolean.cpp: In function ‘TopoDS_Shape sx::feature_ops::{anonymous}::run_op(bool, const TopoDS_Shape&, const TopoDS_Shape&, double, BOPAlgo_GlueEnum)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_boolean.cpp:72:30: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+   72 |         TopTools_ListOfShape args, tools;
+      |                              ^~~~
+In file included from /tmp/sx-wt-n21b/sxkernel/src/features/ops_boolean.cpp:9:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_boolean.cpp:72:36: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+   72 |         TopTools_ListOfShape args, tools;
+      |                                    ^~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_boolean.cpp:84:26: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+   84 |     TopTools_ListOfShape args, tools;
+      |                          ^~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_boolean.cpp:84:32: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+   84 |     TopTools_ListOfShape args, tools;
+      |                                ^~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+[39/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/cue_memory.cpp.o
+[40/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/exact_wire.cpp.o
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Shape.hxx:20,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Edge.hxx:20,
+                 from /tmp/sx-wt-n21b/sxkernel/src/features/ops.hpp:11,
+                 from /tmp/sx-wt-n21b/sxkernel/src/features/exact_wire.cpp:1:
+/tmp/sx-wt-n21b/sxkernel/src/features/exact_wire.cpp: In function ‘opencascade::handle<Geom_BSplineCurve> sx::feature_ops::{anonymous}::interpolate_curve(const std::vector<gp_Pnt>&)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/exact_wire.cpp:45:12: warning: ‘TColgp_HArray1OfPnt’ is deprecated: TColgp_HArray1OfPnt is deprecated, use NCollection_HArray1<gp_Pnt> directly [-Wdeprecated-declarations]
+   45 |     Handle(TColgp_HArray1OfPnt) arr =
+      |            ^~~~~~~~~~~~~~~~~~~
+In file included from /tmp/sx-wt-n21b/sxkernel/src/features/exact_wire.cpp:34:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_HArray1OfPnt.hxx:31:37: note: declared here
+   31 | typedef NCollection_HArray1<gp_Pnt> TColgp_HArray1OfPnt;
+      |                                     ^~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/exact_wire.cpp:46:13: warning: ‘TColgp_HArray1OfPnt’ is deprecated: TColgp_HArray1OfPnt is deprecated, use NCollection_HArray1<gp_Pnt> directly [-Wdeprecated-declarations]
+   46 |         new TColgp_HArray1OfPnt(1, static_cast<int>(pts.size()));
+      |             ^~~~~~~~~~~~~~~~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_HArray1OfPnt.hxx:31:37: note: declared here
+   31 | typedef NCollection_HArray1<gp_Pnt> TColgp_HArray1OfPnt;
+      |                                     ^~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/exact_wire.cpp:48:37: warning: ‘Standard_False’ is deprecated: Standard_False is deprecated, use false directly [-Wdeprecated-declarations]
+   48 |     GeomAPI_Interpolate interp(arr, Standard_False, 1.0e-7);
+      |                                     ^~~~~~~~~~~~~~
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Integer.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Transient.hxx:18,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Handle.hxx:22:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_TypeDef.hxx:60:23: note: declared here
+   60 | inline constexpr bool Standard_False = false;
+      |                       ^~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/exact_wire.cpp: In function ‘bool sx::feature_ops::{anonymous}::wire_ends(const TopoDS_Wire&, gp_Pnt&, gp_Pnt&)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/exact_wire.cpp:100:62: warning: ‘Standard_True’ is deprecated: Standard_True is deprecated, use true directly [-Wdeprecated-declarations]
+  100 |     start = BRep_Tool::Pnt(TopExp::FirstVertex(ex.Current(), Standard_True));
+      |                                                              ^~~~~~~~~~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_TypeDef.hxx:64:23: note: declared here
+   64 | inline constexpr bool Standard_True = true;
+      |                       ^~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/exact_wire.cpp:103:51: warning: ‘Standard_True’ is deprecated: Standard_True is deprecated, use true directly [-Wdeprecated-declarations]
+  103 |     end = BRep_Tool::Pnt(TopExp::LastVertex(last, Standard_True));
+      |                                                   ^~~~~~~~~~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_TypeDef.hxx:64:23: note: declared here
+   64 | inline constexpr bool Standard_True = true;
+      |                       ^~~~~~~~~~~~~
+[41/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features.cpp.o
+/tmp/sx-wt-n21b/sxkernel/src/features.cpp: In member function ‘bool sx::FeatureGraph::apply(sx::Document&, sx::Feature&, const std::map<std::__cxx11::basic_string<char>, double>&, std::string*)’:
+/tmp/sx-wt-n21b/sxkernel/src/features.cpp:1215:39: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+ 1215 |         return fail(e.GetMessageString());
+      |                     ~~~~~~~~~~~~~~~~~~^~
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_DomainError.hxx:22,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_RangeError.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_OutOfRange.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/gp_Mat.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/gp_Trsf.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Datum3D.hxx:23,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Location.lxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Location.hxx:163,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Shape.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Edge.hxx:20,
+                 from /tmp/sx-wt-n21b/sxkernel/src/features/topo_cue.h:7,
+                 from /tmp/sx-wt-n21b/sxkernel/src/features/cue_memory.h:10,
+                 from /tmp/sx-wt-n21b/sxkernel/include/sx/features.hpp:19,
+                 from /tmp/sx-wt-n21b/sxkernel/src/features.cpp:1:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+[42/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/ops_common.cpp.o
+[43/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/ops_hole.cpp.o
+[44/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/ops_import.cpp.o
+[45/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/ops_solid.cpp.o
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_solid.cpp: In static member function ‘static TopoDS_Shape sx::feature_ops::{anonymous}::ExtrudeFuse::run_fuse(const TopoDS_Shape&, const TopoDS_Shape&, double)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_solid.cpp:229:34: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  229 |             TopTools_ListOfShape args;
+      |                                  ^~~~
+In file included from /tmp/sx-wt-n21b/sxkernel/src/features/ops_solid.cpp:30:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_solid.cpp:230:34: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  230 |             TopTools_ListOfShape tools;
+      |                                  ^~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_solid.cpp: In static member function ‘static TopoDS_Shape sx::feature_ops::{anonymous}::ExtrudeFuse::run_cut(const TopoDS_Shape&, const TopoDS_Shape&, double)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_solid.cpp:248:30: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  248 |         TopTools_ListOfShape args;
+      |                              ^~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_solid.cpp:249:30: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  249 |         TopTools_ListOfShape tools;
+      |                              ^~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+[46/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/ops_dress.cpp.o
+[47/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/ops_misc.cpp.o
+[48/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/ids.cpp.o
+[49/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/ops_sweep.cpp.o
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp: In static member function ‘static TopoDS_Shape sx::feature_ops::SweepFuse::run_fuse(const TopoDS_Shape&, const TopoDS_Shape&, double)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:185:30: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  185 |         TopTools_ListOfShape args;
+      |                              ^~~~
+In file included from /tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:32:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:186:30: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  186 |         TopTools_ListOfShape tools;
+      |                              ^~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp: In static member function ‘static TopoDS_Shape sx::feature_ops::SweepFuse::run_cut(const TopoDS_Shape&, const TopoDS_Shape&, double)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:199:30: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  199 |         TopTools_ListOfShape args;
+      |                              ^~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:200:30: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  200 |         TopTools_ListOfShape tools;
+      |                              ^~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp: In function ‘bool sx::feature_ops::apply_sweep(ApplyCtx&)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:407:91: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  407 |                             return fail(std::string("sweep failed: ") + e.GetMessageString());
+      |                                                                         ~~~~~~~~~~~~~~~~~~^~
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_DomainError.hxx:22,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_RangeError.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_OutOfRange.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/gp_Mat.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/gp_Trsf.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Datum3D.hxx:23,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Location.lxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Location.hxx:163,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Shape.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Edge.hxx:20,
+                 from /tmp/sx-wt-n21b/sxkernel/src/features/ops.hpp:11,
+                 from /tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:1:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp: In function ‘bool sx::feature_ops::apply_loft(ApplyCtx&)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:689:94: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  689 |                         return fail(std::string("ThruSections failed: ") + e.GetMessageString());
+      |                                                                            ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp: In function ‘bool sx::feature_ops::apply_helix_sweep(ApplyCtx&)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:724:89: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  724 |                     return fail(std::string("helix sweep failed: ") + e.GetMessageString());
+      |                                                                       ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp: In function ‘bool sx::feature_ops::apply_thread(ApplyCtx&)’:
+/tmp/sx-wt-n21b/sxkernel/src/features/ops_sweep.cpp:763:91: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  763 |                     return fail(std::string("thread cutter failed: ") + e.GetMessageString());
+      |                                                                         ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+[50/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/ops_transform.cpp.o
+[51/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/shell_open_half.cpp.o
+[52/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/materials.cpp.o
+[53/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/log.cpp.o
+[54/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/instances.cpp.o
+[55/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/joints.cpp.o
+[56/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/features/topo_cue.cpp.o
+[57/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/interop.cpp.o
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp: In function ‘bool sx::interop::export_step(const sx::Document&, const std::string&, std::string*)’:
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp:129:71: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  129 |         set_err(err, std::string("STEP export: ") + e.GetMessageString());
+      |                                                     ~~~~~~~~~~~~~~~~~~^~
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_DomainError.hxx:22,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_RangeError.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_OutOfRange.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/gp_Mat.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/gp_Trsf.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Datum3D.hxx:23,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Location.lxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopLoc_Location.hxx:163,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Shape.hxx:21,
+                 from /tmp/sx-wt-n21b/sxkernel/include/sx/interop.hpp:7,
+                 from /tmp/sx-wt-n21b/sxkernel/src/interop.cpp:1:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp: In function ‘std::vector<sx::EntityId> sx::interop::import_step(sx::Document&, const std::string&, std::string*)’:
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp:155:71: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  155 |         set_err(err, std::string("STEP import: ") + e.GetMessageString());
+      |                                                     ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp: In function ‘bool sx::interop::export_iges(const sx::Document&, const std::string&, std::string*)’:
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp:187:71: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  187 |         set_err(err, std::string("IGES export: ") + e.GetMessageString());
+      |                                                     ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp: In function ‘std::vector<sx::EntityId> sx::interop::import_iges(sx::Document&, const std::string&, std::string*)’:
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp:213:71: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  213 |         set_err(err, std::string("IGES import: ") + e.GetMessageString());
+      |                                                     ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp: In function ‘bool sx::interop::export_stl(const sx::Document&, const std::string&, bool, std::string*)’:
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp:351:70: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  351 |         set_err(err, std::string("STL export: ") + e.GetMessageString());
+      |                                                    ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp: In function ‘std::vector<sx::EntityId> sx::interop::import_stl(sx::Document&, const std::string&, std::string*)’:
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp:369:70: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  369 |         set_err(err, std::string("STL import: ") + e.GetMessageString());
+      |                                                    ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp: In function ‘TopoDS_Shape sx::interop::heal_shape(const TopoDS_Shape&, std::string*)’:
+/tmp/sx-wt-n21b/sxkernel/src/interop.cpp:403:90: warning: ‘const char* Standard_Failure::GetMessageString() const’ is deprecated: Use what() instead [-Wdeprecated-declarations]
+  403 |         if (report) *report = std::string("heal: ShapeFix failed (") + e.GetMessageString() + ")";
+      |                                                                        ~~~~~~~~~~~~~~~~~~^~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Failure.hxx:60:15: note: declared here
+   60 |   const char* GetMessageString() const noexcept { return what(); }
+      |               ^~~~~~~~~~~~~~~~
+[58/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/pdf.cpp.o
+[59/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/naming.cpp.o
+[60/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/measure.cpp.o
+[61/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/mates.cpp.o
+[62/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/pick.cpp.o
+[63/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/section_cap.cpp.o
+[64/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/shape_utils.cpp.o
+[65/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/rules.cpp.o
+[66/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/query.cpp.o
+[67/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/print.cpp.o
+[68/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/sheet_metal.cpp.o
+[69/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/sketch_regions.cpp.o
+[70/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/sketch_json.cpp.o
+[71/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/sketch_tools.cpp.o
+[72/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/sketch3d.cpp.o
+[73/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/solver_planegcs.cpp.o
+[74/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/specialized.cpp.o
+[75/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/surface_ops.cpp.o
+[76/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/thread_standards.cpp.o
+[77/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/sketch.cpp.o
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Shape.hxx:20,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopoDS_Edge.hxx:20,
+                 from /tmp/sx-wt-n21b/sxkernel/include/sx/sketch.hpp:15,
+                 from /tmp/sx-wt-n21b/sxkernel/src/sketch.cpp:1:
+/tmp/sx-wt-n21b/sxkernel/src/sketch.cpp: In function ‘opencascade::handle<Geom_BSplineCurve> sx::{anonymous}::interpolate_fits(const sx::SketchPlane&, const std::vector<std::array<double, 2> >&, const std::optional<std::array<double, 2> >&, const std::optional<std::array<double, 2> >&)’:
+/tmp/sx-wt-n21b/sxkernel/src/sketch.cpp:78:12: warning: ‘TColgp_HArray1OfPnt’ is deprecated: TColgp_HArray1OfPnt is deprecated, use NCollection_HArray1<gp_Pnt> directly [-Wdeprecated-declarations]
+   78 |     Handle(TColgp_HArray1OfPnt) arr = new TColgp_HArray1OfPnt(1, n);
+      |            ^~~~~~~~~~~~~~~~~~~
+In file included from /tmp/sx-wt-n21b/sxkernel/src/sketch.cpp:43:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_HArray1OfPnt.hxx:31:37: note: declared here
+   31 | typedef NCollection_HArray1<gp_Pnt> TColgp_HArray1OfPnt;
+      |                                     ^~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/src/sketch.cpp:78:43: warning: ‘TColgp_HArray1OfPnt’ is deprecated: TColgp_HArray1OfPnt is deprecated, use NCollection_HArray1<gp_Pnt> directly [-Wdeprecated-declarations]
+   78 |     Handle(TColgp_HArray1OfPnt) arr = new TColgp_HArray1OfPnt(1, n);
+      |                                           ^~~~~~~~~~~~~~~~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_HArray1OfPnt.hxx:31:37: note: declared here
+   31 | typedef NCollection_HArray1<gp_Pnt> TColgp_HArray1OfPnt;
+      |                                     ^~~~~~~~~~~~~~~~~~~
+[78/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/tessellate.cpp.o
+[79/1295] Building CXX object sxvoice/CMakeFiles/sxvoice.dir/src/voice_stt.cpp.o
+[80/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/variables.cpp.o
+[81/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/user_feature.cpp.o
+[82/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/classes/editor_plugin_registration.cpp.o
+[83/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/classes/low_level.cpp.o
+[84/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/core/error_macros.cpp.o
+[85/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/classes/wrapped.cpp.o
+[86/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/core/memory.cpp.o
+[87/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/voice.cpp.o
+[88/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/core/method_bind.cpp.o
+[89/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/core/object.cpp.o
+[90/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/core/print_string.cpp.o
+[91/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/core/class_db.cpp.o
+[92/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/godot.cpp.o
+[93/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/aabb.cpp.o
+[94/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/xref.cpp.o
+[95/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/callable_custom.cpp.o
+[96/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/callable_method_pointer.cpp.o
+[97/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/basis.cpp.o
+[98/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/packed_arrays.cpp.o
+[99/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/plane.cpp.o
+[100/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/color.cpp.o
+[101/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/char_string.cpp.o
+[102/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/quaternion.cpp.o
+[103/1295] Building CXX object sxkernel/CMakeFiles/sxkernel.dir/src/sxp.cpp.o
+[104/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/rect2i.cpp.o
+[105/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/rect2.cpp.o
+[106/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/transform2d.cpp.o
+[107/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/vector2.cpp.o
+[108/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/variant_internal.cpp.o
+[109/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/projection.cpp.o
+[110/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/transform3d.cpp.o
+[111/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/vector2i.cpp.o
+[112/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/vector3.cpp.o
+[113/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/variant.cpp.o
+[114/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/vector3i.cpp.o
+[115/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/vector4i.cpp.o
+[116/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/gdextension_interface_loader.cpp.o
+[117/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/src/variant/vector4.cpp.o
+[118/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/node_path.cpp.o
+[119/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/rid.cpp.o
+[120/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/string_name.cpp.o
+[121/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/callable.cpp.o
+[122/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/signal.cpp.o
+[123/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/string.cpp.o
+[124/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/dictionary.cpp.o
+[125/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_int32_array.cpp.o
+[126/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_byte_array.cpp.o
+[127/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/array.cpp.o
+[128/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_float32_array.cpp.o
+[129/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_int64_array.cpp.o
+[130/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_float64_array.cpp.o
+[131/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_vector3_array.cpp.o
+[132/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_string_array.cpp.o
+[133/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_vector2_array.cpp.o
+[134/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_color_array.cpp.o
+[135/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/packed_vector4_array.cpp.o
+[136/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/aes_context.cpp.o
+[137/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/a_star2d.cpp.o
+[138/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/a_star_grid2d.cpp.o
+[139/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/a_star3d.cpp.o
+[140/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/accept_dialog.cpp.o
+[141/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/aim_modifier3d.cpp.o
+[142/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/accessibility_server.cpp.o
+[143/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animatable_body2d.cpp.o
+[144/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animatable_body3d.cpp.o
+[145/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animated_sprite2d.cpp.o
+[146/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animated_sprite3d.cpp.o
+[147/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animated_texture.cpp.o
+[148/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_library.cpp.o
+[149/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_mixer.cpp.o
+[150/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node.cpp.o
+[151/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_add2.cpp.o
+[152/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_add3.cpp.o
+[153/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation.cpp.o
+[154/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_blend2.cpp.o
+[155/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_animation.cpp.o
+[156/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_blend3.cpp.o
+[157/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_blend_space1_d.cpp.o
+[158/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_blend_tree.cpp.o
+[159/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_extension.cpp.o
+[160/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_blend_space2d.cpp.o
+[161/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_output.cpp.o
+[162/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_one_shot.cpp.o
+[163/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_state_machine_playback.cpp.o
+[164/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_state_machine.cpp.o
+[165/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_state_machine_transition.cpp.o
+[166/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_sync.cpp.o
+[167/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_sub2.cpp.o
+[168/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_time_scale.cpp.o
+[169/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_time_seek.cpp.o
+[170/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_node_transition.cpp.o
+[171/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_root_node.cpp.o
+[172/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_tree.cpp.o
+[173/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/animation_player.cpp.o
+[174/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/array_occluder3d.cpp.o
+[175/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/area_light3d.cpp.o
+[176/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/area2d.cpp.o
+[177/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/area3d.cpp.o
+[178/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/array_mesh.cpp.o
+[179/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/aspect_ratio_container.cpp.o
+[180/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_bus_layout.cpp.o
+[181/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/atlas_texture.cpp.o
+[182/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect.cpp.o
+[183/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_amplify.cpp.o
+[184/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_band_limit_filter.cpp.o
+[185/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_band_pass_filter.cpp.o
+[186/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_capture.cpp.o
+[187/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_distortion.cpp.o
+[188/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_compressor.cpp.o
+[189/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_chorus.cpp.o
+[190/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_delay.cpp.o
+[191/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_eq.cpp.o
+[192/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_eq6.cpp.o
+[193/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_eq21.cpp.o
+[194/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_eq10.cpp.o
+[195/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_filter.cpp.o
+[196/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_hard_limiter.cpp.o
+[197/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_high_pass_filter.cpp.o
+[198/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_instance.cpp.o
+[199/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_high_shelf_filter.cpp.o
+[200/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_limiter.cpp.o
+[201/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_low_pass_filter.cpp.o
+[202/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_notch_filter.cpp.o
+[203/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_low_shelf_filter.cpp.o
+[204/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_phaser.cpp.o
+[205/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_panner.cpp.o
+[206/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_record.cpp.o
+[207/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_pitch_shift.cpp.o
+[208/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_spectrum_analyzer.cpp.o
+[209/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_reverb.cpp.o
+[210/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_spectrum_analyzer_instance.cpp.o
+[211/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_effect_stereo_enhance.cpp.o
+[212/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_sample.cpp.o
+[213/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_listener3d.cpp.o
+[214/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_listener2d.cpp.o
+[215/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_sample_playback.cpp.o
+[216/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream.cpp.o
+[217/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_generator.cpp.o
+[218/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_server.cpp.o
+[219/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_microphone.cpp.o
+[220/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_generator_playback.cpp.o
+[221/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_mp3.cpp.o
+[222/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_interactive.cpp.o
+[223/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_playback_interactive.cpp.o
+[224/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_ogg_vorbis.cpp.o
+[225/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_playback_ogg_vorbis.cpp.o
+[226/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_playback_playlist.cpp.o
+[227/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_playback.cpp.o
+[228/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_playback_polyphonic.cpp.o
+[229/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_playback_resampled.cpp.o
+[230/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_playback_synchronized.cpp.o
+[231/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_player.cpp.o
+[232/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_player2d.cpp.o
+[233/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_playlist.cpp.o
+[234/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_player3d.cpp.o
+[235/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_polyphonic.cpp.o
+[236/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_randomizer.cpp.o
+[237/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_synchronized.cpp.o
+[238/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/audio_stream_wav.cpp.o
+[239/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/await_tweener.cpp.o
+[240/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/back_buffer_copy.cpp.o
+[241/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/bit_map.cpp.o
+[242/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/base_button.cpp.o
+[243/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/bone2d.cpp.o
+[244/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/blit_material.cpp.o
+[245/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/bone_map.cpp.o
+[246/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/bone_attachment3d.cpp.o
+[247/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/bone_constraint3d.cpp.o
+[248/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/base_material3d.cpp.o
+[249/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/box_occluder3d.cpp.o
+[250/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/box_container.cpp.o
+[251/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/box_shape3d.cpp.o
+[252/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/bone_twist_disperser3d.cpp.o
+[253/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/box_mesh.cpp.o
+[254/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/ccdik3d.cpp.o
+[255/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/button_group.cpp.o
+[256/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/button.cpp.o
+[257/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/csg_box3d.cpp.o
+[258/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/csg_combiner3d.cpp.o
+[259/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/cpu_particles3d.cpp.o
+[260/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/cpu_particles2d.cpp.o
+[261/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/csg_cylinder3d.cpp.o
+[262/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/csg_mesh3d.cpp.o
+[263/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/csg_polygon3d.cpp.o
+[264/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/csg_primitive3d.cpp.o
+[265/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/csg_shape3d.cpp.o
+[266/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/csg_sphere3d.cpp.o
+[267/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/callback_tweener.cpp.o
+[268/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/csg_torus3d.cpp.o
+[269/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/camera_attributes.cpp.o
+[270/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/camera3d.cpp.o
+[271/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/camera_attributes_physical.cpp.o
+[272/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/camera_attributes_practical.cpp.o
+[273/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/camera2d.cpp.o
+[274/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/camera_feed.cpp.o
+[275/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/camera_server.cpp.o
+[276/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/canvas_group.cpp.o
+[277/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/canvas_item_material.cpp.o
+[278/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/camera_texture.cpp.o
+[279/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/canvas_modulate.cpp.o
+[280/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/canvas_layer.cpp.o
+[281/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/capsule_mesh.cpp.o
+[282/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/capsule_shape2d.cpp.o
+[283/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/canvas_texture.cpp.o
+[284/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/canvas_item.cpp.o
+[285/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/capsule_shape3d.cpp.o
+[286/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/center_container.cpp.o
+[287/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/chain_ik3d.cpp.o
+[288/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/char_fx_transform.cpp.o
+[289/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/circle_shape2d.cpp.o
+[290/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/check_box.cpp.o
+[291/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/check_button.cpp.o
+[292/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/character_body2d.cpp.o
+[293/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/character_body3d.cpp.o
+[294/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/class_db_singleton.cpp.o
+[295/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/code_highlighter.cpp.o
+[296/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/collision_object3d.cpp.o
+[297/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/collision_object2d.cpp.o
+[298/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/collision_polygon2d.cpp.o
+[299/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/collision_polygon3d.cpp.o
+[300/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/collision_shape2d.cpp.o
+[301/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/code_edit.cpp.o
+[302/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/collision_shape3d.cpp.o
+[303/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/color_palette.cpp.o
+[304/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/color_picker.cpp.o
+[305/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/color_rect.cpp.o
+[306/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/color_picker_button.cpp.o
+[307/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/compositor.cpp.o
+[308/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/compressed_cubemap.cpp.o
+[309/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/compositor_effect.cpp.o
+[310/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/compressed_cubemap_array.cpp.o
+[311/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/compressed_texture2d.cpp.o
+[312/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/compressed_texture2d_array.cpp.o
+[313/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/compressed_texture3d.cpp.o
+[314/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/compressed_texture_layered.cpp.o
+[315/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/concave_polygon_shape2d.cpp.o
+[316/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/concave_polygon_shape3d.cpp.o
+[317/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/cone_twist_joint3d.cpp.o
+[318/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/config_file.cpp.o
+[319/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/container.cpp.o
+[320/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/confirmation_dialog.cpp.o
+[321/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/convex_polygon_shape2d.cpp.o
+[322/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/convex_polygon_shape3d.cpp.o
+[323/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/convert_transform_modifier3d.cpp.o
+[324/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/crypto.cpp.o
+[325/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/copy_transform_modifier3d.cpp.o
+[326/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/cubemap_array.cpp.o
+[327/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/crypto_key.cpp.o
+[328/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/cubemap.cpp.o
+[329/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/control.cpp.o
+[330/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/curve2d.cpp.o
+[331/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/curve.cpp.o
+[332/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/curve_texture.cpp.o
+[333/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/curve3d.cpp.o
+[334/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/curve_xyz_texture.cpp.o
+[335/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/cylinder_mesh.cpp.o
+[336/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/cylinder_shape3d.cpp.o
+[337/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/dpi_texture.cpp.o
+[338/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/dtls_server.cpp.o
+[339/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/damped_spring_joint2d.cpp.o
+[340/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/dir_access.cpp.o
+[341/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/directional_light2d.cpp.o
+[342/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/decal.cpp.o
+[343/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/directional_light3d.cpp.o
+[344/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/drawable_texture2d.cpp.o
+[345/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/e_net_multiplayer_peer.cpp.o
+[346/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/e_net_connection.cpp.o
+[347/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/e_net_packet_peer.cpp.o
+[348/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_command_palette.cpp.o
+[349/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_debugger_plugin.cpp.o
+[350/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_debugger_session.cpp.o
+[351/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_context_menu_plugin.cpp.o
+[352/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform.cpp.o
+[353/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_dock.cpp.o
+[354/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_android.cpp.o
+[355/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_apple_embedded.cpp.o
+[356/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_extension.cpp.o
+[357/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_linux_bsd.cpp.o
+[358/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_ios.cpp.o
+[359/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/display_server.cpp.o
+[360/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_mac_os.cpp.o
+[361/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_pc.cpp.o
+[362/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_vision_os.cpp.o
+[363/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_web.cpp.o
+[364/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_platform_windows.cpp.o
+[365/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_plugin.cpp.o
+[366/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_feature_profile.cpp.o
+[367/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_export_preset.cpp.o
+[368/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_file_system.cpp.o
+[369/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_file_system_directory.cpp.o
+[370/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_file_dialog.cpp.o
+[371/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_file_system_import_format_support_query.cpp.o
+[372/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_import_plugin.cpp.o
+[373/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_inspector_plugin.cpp.o
+[374/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_inspector.cpp.o
+[375/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_node3d_gizmo.cpp.o
+[376/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_node3d_gizmo_plugin.cpp.o
+[377/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_paths.cpp.o
+[378/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_property.cpp.o
+[379/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_resource_conversion_plugin.cpp.o
+[380/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_interface.cpp.o
+[381/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_resource_preview.cpp.o
+[382/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_plugin.cpp.o
+[383/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_resource_picker.cpp.o
+[384/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_resource_preview_generator.cpp.o
+[385/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_scene_format_importer.cpp.o
+[386/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_resource_tooltip_plugin.cpp.o
+[387/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_scene_format_importer_fbx2_gltf.cpp.o
+[388/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_scene_format_importer_gltf.cpp.o
+[389/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_scene_format_importer_blend.cpp.o
+[390/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_scene_format_importer_ufbx.cpp.o
+[391/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_scene_post_import.cpp.o
+[392/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_script.cpp.o
+[393/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_scene_post_import_plugin.cpp.o
+[394/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_selection.cpp.o
+[395/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_script_picker.cpp.o
+[396/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_settings.cpp.o
+[397/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_syntax_highlighter.cpp.o
+[398/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_translation_parser_plugin.cpp.o
+[399/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_toaster.cpp.o
+[400/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_spin_slider.cpp.o
+[401/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_undo_redo_manager.cpp.o
+[402/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/editor_vcs_interface.cpp.o
+[403/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/encoded_object_as_id.cpp.o
+[404/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/engine.cpp.o
+[405/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/engine_profiler.cpp.o
+[406/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/expression.cpp.o
+[407/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/engine_debugger.cpp.o
+[408/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/external_texture.cpp.o
+[409/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/fabrik3d.cpp.o
+[410/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/fast_noise_lite.cpp.o
+[411/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/fbx_document.cpp.o
+[412/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/fbx_state.cpp.o
+[413/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/fog_material.cpp.o
+[414/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/environment.cpp.o
+[415/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/file_system_dock.cpp.o
+[416/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/flow_container.cpp.o
+[417/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/file_dialog.cpp.o
+[418/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/file_access.cpp.o
+[419/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/foldable_group.cpp.o
+[420/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/fog_volume.cpp.o
+[421/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/foldable_container.cpp.o
+[422/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/font_variation.cpp.o
+[423/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/font.cpp.o
+[424/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/framebuffer_cache_rd.cpp.o
+[425/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gd_extension.cpp.o
+[426/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gd_extension_manager.cpp.o
+[427/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gd_script.cpp.o
+[428/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/font_file.cpp.o
+[429/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gd_script_language_protocol.cpp.o
+[430/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gd_script_workspace.cpp.o
+[431/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gd_script_syntax_highlighter.cpp.o
+[432/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gd_script_text_document.cpp.o
+[433/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_animation.cpp.o
+[434/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_accessor.cpp.o
+[435/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_buffer_view.cpp.o
+[436/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_document_extension_convert_importer_mesh.cpp.o
+[437/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_camera.cpp.o
+[438/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_document.cpp.o
+[439/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_document_extension.cpp.o
+[440/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_light.cpp.o
+[441/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_object_model_property.cpp.o
+[442/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_mesh.cpp.o
+[443/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_skeleton.cpp.o
+[444/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_node.cpp.o
+[445/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_physics_shape.cpp.o
+[446/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_physics_body.cpp.o
+[447/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_spec_gloss.cpp.o
+[448/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_skin.cpp.o
+[449/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_texture.cpp.o
+[450/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_texture_sampler.cpp.o
+[451/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles_attractor3d.cpp.o
+[452/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles2d.cpp.o
+[453/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles_attractor_box3d.cpp.o
+[454/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gltf_state.cpp.o
+[455/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles_attractor_sphere3d.cpp.o
+[456/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles_attractor_vector_field3d.cpp.o
+[457/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles3d.cpp.o
+[458/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles_collision_box3d.cpp.o
+[459/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles_collision3d.cpp.o
+[460/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles_collision_height_field3d.cpp.o
+[461/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles_collision_sphere3d.cpp.o
+[462/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gpu_particles_collision_sdf3d.cpp.o
+[463/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/generic6_dof_joint3d.cpp.o
+[464/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/geometry2d.cpp.o
+[465/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/geometry3d.cpp.o
+[466/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/geometry_instance3d.cpp.o
+[467/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/godot_instance.cpp.o
+[468/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gradient_texture1_d.cpp.o
+[469/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gradient.cpp.o
+[470/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/gradient_texture2d.cpp.o
+[471/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/graph_element.cpp.o
+[472/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/graph_frame.cpp.o
+[473/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/grid_container.cpp.o
+[474/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/graph_node.cpp.o
+[475/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/graph_edit.cpp.o
+[476/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/grid_map_editor_plugin.cpp.o
+[477/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/groove_joint2d.cpp.o
+[478/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/grid_map.cpp.o
+[479/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/h_box_container.cpp.o
+[480/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/h_flow_container.cpp.o
+[481/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/hmac_context.cpp.o
+[482/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/h_separator.cpp.o
+[483/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/h_slider.cpp.o
+[484/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/h_scroll_bar.cpp.o
+[485/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/h_split_container.cpp.o
+[486/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/http_client.cpp.o
+[487/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/height_map_shape3d.cpp.o
+[488/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/hashing_context.cpp.o
+[489/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/http_request.cpp.o
+[490/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/hinge_joint3d.cpp.o
+[491/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/image_format_loader.cpp.o
+[492/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/ik_modifier3d.cpp.o
+[493/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/ip.cpp.o
+[494/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/image_format_loader_extension.cpp.o
+[495/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/image_texture.cpp.o
+[496/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/image_texture3d.cpp.o
+[497/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/image.cpp.o
+[498/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/image_texture_layered.cpp.o
+[499/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/immediate_mesh.cpp.o
+[500/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/importer_mesh.cpp.o
+[501/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/importer_mesh_instance3d.cpp.o
+[502/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_action.cpp.o
+[503/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_gesture.cpp.o
+[504/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_from_window.cpp.o
+[505/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event.cpp.o
+[506/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_joypad_button.cpp.o
+[507/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_joypad_motion.cpp.o
+[508/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input.cpp.o
+[509/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_key.cpp.o
+[510/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_midi.cpp.o
+[511/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_magnify_gesture.cpp.o
+[512/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_mouse.cpp.o
+[513/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_mouse_button.cpp.o
+[514/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_mouse_motion.cpp.o
+[515/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_pan_gesture.cpp.o
+[516/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_screen_touch.cpp.o
+[517/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_screen_drag.cpp.o
+[518/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_with_modifiers.cpp.o
+[519/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_event_shortcut.cpp.o
+[520/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/interval_tweener.cpp.o
+[521/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/instance_placeholder.cpp.o
+[522/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/input_map.cpp.o
+[523/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/jni_singleton.cpp.o
+[524/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/json.cpp.o
+[525/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/iterate_ik3d.cpp.o
+[526/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/jsonrpc.cpp.o
+[527/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/item_list.cpp.o
+[528/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/jacobian_ik3d.cpp.o
+[529/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/java_class.cpp.o
+[530/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/java_class_wrapper.cpp.o
+[531/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/java_object.cpp.o
+[532/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/java_script_object.cpp.o
+[533/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/joint2d.cpp.o
+[534/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/joint3d.cpp.o
+[535/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/java_script_bridge.cpp.o
+[536/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/joint_limitation3d.cpp.o
+[537/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/joint_limitation_cone3d.cpp.o
+[538/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/kinematic_collision2d.cpp.o
+[539/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/kinematic_collision3d.cpp.o
+[540/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/label3d.cpp.o
+[541/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/label.cpp.o
+[542/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/label_settings.cpp.o
+[543/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/light_occluder2d.cpp.o
+[544/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/light2d.cpp.o
+[545/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/light3d.cpp.o
+[546/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/lightmap_gi_data.cpp.o
+[547/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/lightmap_probe.cpp.o
+[548/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/lightmap_gi.cpp.o
+[549/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/lightmapper_rd.cpp.o
+[550/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/lightmapper.cpp.o
+[551/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/limit_angular_velocity_modifier3d.cpp.o
+[552/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/logger.cpp.o
+[553/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/link_button.cpp.o
+[554/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/line2d.cpp.o
+[555/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/main_loop.cpp.o
+[556/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/line_edit.cpp.o
+[557/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/look_at_modifier3d.cpp.o
+[558/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/margin_container.cpp.o
+[559/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/marker2d.cpp.o
+[560/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/marshalls.cpp.o
+[561/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/marker3d.cpp.o
+[562/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/material.cpp.o
+[563/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/menu_bar.cpp.o
+[564/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/menu_button.cpp.o
+[565/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/mesh_convex_decomposition_settings.cpp.o
+[566/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/mesh_instance2d.cpp.o
+[567/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/mesh.cpp.o
+[568/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/mesh_data_tool.cpp.o
+[569/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/mesh_texture.cpp.o
+[570/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/method_tweener.cpp.o
+[571/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/missing_node.cpp.o
+[572/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/mesh_instance3d.cpp.o
+[573/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/missing_resource.cpp.o
+[574/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/mesh_library.cpp.o
+[575/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/modifier_bone_target3d.cpp.o
+[576/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/movie_writer.cpp.o
+[577/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/mobile_vr_interface.cpp.o
+[578/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/multi_mesh_instance3d.cpp.o
+[579/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/multi_mesh_instance2d.cpp.o
+[580/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/multiplayer_api.cpp.o
+[581/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/multi_mesh.cpp.o
+[582/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/multiplayer_api_extension.cpp.o
+[583/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/multiplayer_peer.cpp.o
+[584/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/multiplayer_peer_extension.cpp.o
+[585/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/multiplayer_spawner.cpp.o
+[586/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/multiplayer_synchronizer.cpp.o
+[587/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/mutex.cpp.o
+[588/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_agent2d.cpp.o
+[589/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_link3d.cpp.o
+[590/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_link2d.cpp.o
+[591/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_agent3d.cpp.o
+[592/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/native_menu.cpp.o
+[593/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_mesh.cpp.o
+[594/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_mesh_generator.cpp.o
+[595/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_mesh_source_geometry_data2d.cpp.o
+[596/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_mesh_source_geometry_data3d.cpp.o
+[597/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_obstacle2d.cpp.o
+[598/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_obstacle3d.cpp.o
+[599/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_path_query_parameters2d.cpp.o
+[600/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_path_query_result2d.cpp.o
+[601/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_path_query_result3d.cpp.o
+[602/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_path_query_parameters3d.cpp.o
+[603/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_polygon.cpp.o
+[604/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_region2d.cpp.o
+[605/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_region3d.cpp.o
+[606/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_server2d_manager.cpp.o
+[607/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_server3d_manager.cpp.o
+[608/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/nine_patch_rect.cpp.o
+[609/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_server2d.cpp.o
+[610/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/node3d_gizmo.cpp.o
+[611/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/node2d.cpp.o
+[612/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/navigation_server3d.cpp.o
+[613/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/node3d.cpp.o
+[614/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/noise.cpp.o
+[615/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/node.cpp.o
+[616/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/orm_material3d.cpp.o
+[617/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/noise_texture3d.cpp.o
+[618/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/noise_texture2d.cpp.o
+[619/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/occluder3d.cpp.o
+[620/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/object.cpp.o
+[621/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/offline_multiplayer_peer.cpp.o
+[622/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/occluder_polygon2d.cpp.o
+[623/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/occluder_instance3d.cpp.o
+[624/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/omni_light3d.cpp.o
+[625/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/ogg_packet_sequence.cpp.o
+[626/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/os.cpp.o
+[627/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/ogg_packet_sequence_playback.cpp.o
+[628/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_action.cpp.o
+[629/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xrapi_extension.cpp.o
+[630/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_action_binding_modifier.cpp.o
+[631/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_action_set.cpp.o
+[632/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_analog_threshold_modifier.cpp.o
+[633/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_action_map.cpp.o
+[634/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_anchor_tracker.cpp.o
+[635/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_android_thread_settings_extension.cpp.o
+[636/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_binding_modifier.cpp.o
+[637/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_binding_modifier_editor.cpp.o
+[638/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_composition_layer_cylinder.cpp.o
+[639/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_composition_layer_equirect.cpp.o
+[640/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_composition_layer_quad.cpp.o
+[641/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_composition_layer.cpp.o
+[642/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_dpad_binding_modifier.cpp.o
+[643/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_extension_wrapper.cpp.o
+[644/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_extension_wrapper_extension.cpp.o
+[645/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_future_extension.cpp.o
+[646/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_frame_synthesis_extension.cpp.o
+[647/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_future_result.cpp.o
+[648/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_haptic_base.cpp.o
+[649/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_hand.cpp.o
+[650/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_haptic_vibration.cpp.o
+[651/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xrip_binding.cpp.o
+[652/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xrip_binding_modifier.cpp.o
+[653/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_interaction_profile.cpp.o
+[654/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_interaction_profile_editor.cpp.o
+[655/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_interaction_profile_metadata.cpp.o
+[656/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_interaction_profile_editor_base.cpp.o
+[657/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_marker_tracker.cpp.o
+[658/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_interface.cpp.o
+[659/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_plane_tracker.cpp.o
+[660/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_render_model.cpp.o
+[661/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_render_model_extension.cpp.o
+[662/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_render_model_manager.cpp.o
+[663/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_anchor_capability.cpp.o
+[664/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_capability_configuration_anchor.cpp.o
+[665/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_capability_configuration_april_tag.cpp.o
+[666/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_capability_configuration_aruco.cpp.o
+[667/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_capability_configuration_micro_qr_code.cpp.o
+[668/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_capability_configuration_base_header.cpp.o
+[669/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_capability_configuration_qr_code.cpp.o
+[670/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_capability_configuration_plane_tracking.cpp.o
+[671/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_anchor_list.cpp.o
+[672/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_bounded2d_list.cpp.o
+[673/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_bounded3d_list.cpp.o
+[674/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_data.cpp.o
+[675/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_marker_list.cpp.o
+[676/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_mesh2d_list.cpp.o
+[677/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_mesh3d_list.cpp.o
+[678/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_parent_list.cpp.o
+[679/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_persistence_list.cpp.o
+[680/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_plane_alignment_list.cpp.o
+[681/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_plane_semantic_label_list.cpp.o
+[682/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_component_polygon2d_list.cpp.o
+[683/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_context_persistence_config.cpp.o
+[684/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_entity_tracker.cpp.o
+[685/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_marker_tracking_capability.cpp.o
+[686/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_entity_extension.cpp.o
+[687/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_plane_tracking_capability.cpp.o
+[688/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_structure_base.cpp.o
+[689/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_spatial_query_result_data.cpp.o
+[690/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/open_xr_visibility_mask.cpp.o
+[691/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/optimized_translation.cpp.o
+[692/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/packed_data_container.cpp.o
+[693/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/pck_packer.cpp.o
+[694/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/packed_data_container_ref.cpp.o
+[695/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/packed_scene.cpp.o
+[696/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/option_button.cpp.o
+[697/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/packet_peer.cpp.o
+[698/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/packet_peer_dtls.cpp.o
+[699/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/packet_peer_extension.cpp.o
+[700/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/packet_peer_stream.cpp.o
+[701/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/panel.cpp.o
+[702/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/packet_peer_udp.cpp.o
+[703/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/panel_container.cpp.o
+[704/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/panorama_sky_material.cpp.o
+[705/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/parallax_background.cpp.o
+[706/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/parallax2d.cpp.o
+[707/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/parallax_layer.cpp.o
+[708/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/path2d.cpp.o
+[709/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/path_follow3d.cpp.o
+[710/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/path3d.cpp.o
+[711/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/path_follow2d.cpp.o
+[712/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/performance.cpp.o
+[713/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/particle_process_material.cpp.o
+[714/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physical_bone_simulator3d.cpp.o
+[715/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physical_bone2d.cpp.o
+[716/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physical_bone3d.cpp.o
+[717/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physical_sky_material.cpp.o
+[718/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_body2d.cpp.o
+[719/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_direct_body_state2d_extension.cpp.o
+[720/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_body3d.cpp.o
+[721/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_direct_body_state2d.cpp.o
+[722/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_direct_body_state3d_extension.cpp.o
+[723/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_direct_space_state2d.cpp.o
+[724/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_direct_body_state3d.cpp.o
+[725/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_direct_space_state2d_extension.cpp.o
+[726/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_material.cpp.o
+[727/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_direct_space_state3d_extension.cpp.o
+[728/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_direct_space_state3d.cpp.o
+[729/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_point_query_parameters3d.cpp.o
+[730/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_point_query_parameters2d.cpp.o
+[731/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_ray_query_parameters2d.cpp.o
+[732/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_server2d_extension.cpp.o
+[733/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_ray_query_parameters3d.cpp.o
+[734/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_server2d_manager.cpp.o
+[735/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_server3d_rendering_server_handler.cpp.o
+[736/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_server3d_extension.cpp.o
+[737/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_server3d_manager.cpp.o
+[738/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_shape_query_parameters2d.cpp.o
+[739/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_server2d.cpp.o
+[740/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_shape_query_parameters3d.cpp.o
+[741/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_test_motion_parameters2d.cpp.o
+[742/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_test_motion_parameters3d.cpp.o
+[743/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_test_motion_result3d.cpp.o
+[744/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_server3d.cpp.o
+[745/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/physics_test_motion_result2d.cpp.o
+[746/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/pin_joint3d.cpp.o
+[747/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/placeholder_cubemap_array.cpp.o
+[748/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/placeholder_cubemap.cpp.o
+[749/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/pin_joint2d.cpp.o
+[750/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/placeholder_material.cpp.o
+[751/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/placeholder_mesh.cpp.o
+[752/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/placeholder_texture2d.cpp.o
+[753/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/placeholder_texture3d.cpp.o
+[754/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/placeholder_texture2d_array.cpp.o
+[755/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/placeholder_texture_layered.cpp.o
+[756/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/plane_mesh.cpp.o
+[757/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/point_light2d.cpp.o
+[758/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/point_mesh.cpp.o
+[759/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/polygon_occluder3d.cpp.o
+[760/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/popup.cpp.o
+[761/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/polygon_path_finder.cpp.o
+[762/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/polygon2d.cpp.o
+[763/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/portable_compressed_texture2d.cpp.o
+[764/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/popup_panel.cpp.o
+[765/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/prism_mesh.cpp.o
+[766/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/primitive_mesh.cpp.o
+[767/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/procedural_sky_material.cpp.o
+[768/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/progress_bar.cpp.o
+[769/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/popup_menu.cpp.o
+[770/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/project_settings.cpp.o
+[771/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/property_tweener.cpp.o
+[772/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/quad_mesh.cpp.o
+[773/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/quad_occluder3d.cpp.o
+[774/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_attachment_format.cpp.o
+[775/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_framebuffer_pass.cpp.o
+[776/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_hit_group.cpp.o
+[777/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_acceleration_structure_geometry.cpp.o
+[778/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_acceleration_structure_instance.cpp.o
+[779/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_pipeline_color_blend_state.cpp.o
+[780/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_pipeline_shader.cpp.o
+[781/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_pipeline_rasterization_state.cpp.o
+[782/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_pipeline_color_blend_state_attachment.cpp.o
+[783/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_pipeline_specialization_constant.cpp.o
+[784/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_pipeline_multisample_state.cpp.o
+[785/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_pipeline_depth_stencil_state.cpp.o
+[786/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_sampler_state.cpp.o
+[787/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_shader_spirv.cpp.o
+[788/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_shader_file.cpp.o
+[789/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_shader_source.cpp.o
+[790/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_texture_view.cpp.o
+[791/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_texture_format.cpp.o
+[792/1295] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_uniform.cpp.o
+ninja: build stopped: interrupted by user.
+ninja: Entering directory `/workspace/sx-050/build-n21b'
+[0/2] Re-checking globbed directories...
+[1/504] Linking CXX shared library /tmp/sx-wt-n21b/game/bin/libplanegcs.so
+[2/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rectangle_shape2d.cpp.o
+[3/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/ray_cast2d.cpp.o
+[4/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/random_number_generator.cpp.o
+[5/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rd_vertex_attribute.cpp.o
+[6/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/ray_cast3d.cpp.o
+[7/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/range.cpp.o
+[8/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/ref_counted.cpp.o
+[9/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/reg_ex_match.cpp.o
+[10/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/reg_ex.cpp.o
+[11/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/reference_rect.cpp.o
+[12/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/remote_transform2d.cpp.o
+[13/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/reflection_probe.cpp.o
+[14/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/remote_transform3d.cpp.o
+[15/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_data_rd.cpp.o
+[16/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_data.cpp.o
+[17/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_data_extension.cpp.o
+[18/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_scene_buffers.cpp.o
+[19/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_scene_buffers_configuration.cpp.o
+[20/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_scene_data.cpp.o
+[21/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_scene_data_extension.cpp.o
+[22/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_scene_buffers_extension.cpp.o
+[23/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_scene_data_rd.cpp.o
+[24/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/render_scene_buffers_rd.cpp.o
+[25/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_format_loader.cpp.o
+[26/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_format_saver.cpp.o
+[27/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource.cpp.o
+[28/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer.cpp.o
+[29/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_bm_font.cpp.o
+[30/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_bit_map.cpp.o
+[31/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_csv_translation.cpp.o
+[32/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_dynamic_font.cpp.o
+[33/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_image_font.cpp.o
+[34/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_image.cpp.o
+[35/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rendering_device.cpp.o
+[36/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_mp3.cpp.o
+[37/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_layered_texture.cpp.o
+[38/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_svg.cpp.o
+[39/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_ogg_vorbis.cpp.o
+[40/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_obj.cpp.o
+[41/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_shader_file.cpp.o
+[42/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_scene.cpp.o
+[43/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_texture.cpp.o
+[44/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_texture_atlas.cpp.o
+[45/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_importer_wav.cpp.o
+[46/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_preloader.cpp.o
+[47/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_loader.cpp.o
+[48/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_saver.cpp.o
+[49/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/retarget_modifier3d.cpp.o
+[50/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/resource_uid.cpp.o
+[51/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/ribbon_trail_mesh.cpp.o
+[52/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rich_text_effect.cpp.o
+[53/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rigid_body3d.cpp.o
+[54/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/scene_multiplayer.cpp.o
+[55/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/root_motion_view.cpp.o
+[56/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rigid_body2d.cpp.o
+[57/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/scene_tree_timer.cpp.o
+[58/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rendering_server.cpp.o
+[59/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/scene_replication_config.cpp.o
+[60/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/scene_state.cpp.o
+[61/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/rich_text_label.cpp.o
+[62/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/scene_tree.cpp.o
+[63/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/script.cpp.o
+[64/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/script_create_dialog.cpp.o
+[65/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/script_backtrace.cpp.o
+[66/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/script_editor_base.cpp.o
+[67/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/script_editor.cpp.o
+[68/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/script_language.cpp.o
+[69/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/script_extension.cpp.o
+[70/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/script_language_extension.cpp.o
+[71/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/scroll_bar.cpp.o
+[72/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/segment_shape2d.cpp.o
+[73/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/semaphore.cpp.o
+[74/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/scroll_container.cpp.o
+[75/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/separation_ray_shape2d.cpp.o
+[76/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/separation_ray_shape3d.cpp.o
+[77/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shader_globals_override.cpp.o
+[78/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/separator.cpp.o
+[79/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shader_include_db.cpp.o
+[80/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shader.cpp.o
+[81/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shader_include.cpp.o
+[82/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shader_material.cpp.o
+[83/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shape2d.cpp.o
+[84/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shape3d.cpp.o
+[85/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shape_cast2d.cpp.o
+[86/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shortcut.cpp.o
+[87/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/shape_cast3d.cpp.o
+[88/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton2d.cpp.o
+[89/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_ik3d.cpp.o
+[90/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modification2d.cpp.o
+[91/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modification2dccdik.cpp.o
+[92/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton3d.cpp.o
+[93/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modification2dfabrik.cpp.o
+[94/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modification2d_stack_holder.cpp.o
+[95/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modification2d_jiggle.cpp.o
+[96/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modification2d_physical_bones.cpp.o
+[97/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modification2d_look_at.cpp.o
+[98/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modification2d_two_bone_ik.cpp.o
+[99/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modification_stack2d.cpp.o
+[100/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_modifier3d.cpp.o
+[101/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_profile_humanoid.cpp.o
+[102/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sky.cpp.o
+[103/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skin.cpp.o
+[104/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skeleton_profile.cpp.o
+[105/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/slider.cpp.o
+[106/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/skin_reference.cpp.o
+[107/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sphere_shape3d.cpp.o
+[108/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/socket_server.cpp.o
+[109/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/slider_joint3d.cpp.o
+[110/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sphere_mesh.cpp.o
+[111/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sphere_occluder3d.cpp.o
+[112/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/soft_body3d.cpp.o
+[113/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/spline_ik3d.cpp.o
+[114/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/spin_box.cpp.o
+[115/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/spring_arm3d.cpp.o
+[116/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/split_container.cpp.o
+[117/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/spot_light3d.cpp.o
+[118/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/spring_bone_collision3d.cpp.o
+[119/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/spring_bone_collision_plane3d.cpp.o
+[120/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/spring_bone_collision_capsule3d.cpp.o
+[121/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/spring_bone_collision_sphere3d.cpp.o
+[122/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sprite3d.cpp.o
+[123/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sprite_base3d.cpp.o
+[124/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sprite2d.cpp.o
+[125/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sprite_frames.cpp.o
+[126/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/spring_bone_simulator3d.cpp.o
+[127/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/static_body2d.cpp.o
+[128/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/standard_material3d.cpp.o
+[129/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/status_indicator.cpp.o
+[130/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/static_body3d.cpp.o
+[131/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/stream_peer.cpp.o
+[132/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/stream_peer_buffer.cpp.o
+[133/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/stream_peer_gzip.cpp.o
+[134/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/stream_peer_socket.cpp.o
+[135/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/stream_peer_extension.cpp.o
+[136/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/stream_peer_uds.cpp.o
+[137/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/stream_peer_tcp.cpp.o
+[138/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/style_box_empty.cpp.o
+[139/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/stream_peer_tls.cpp.o
+[140/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/style_box.cpp.o
+[141/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/style_box_line.cpp.o
+[142/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/style_box_flat.cpp.o
+[143/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sub_viewport.cpp.o
+[144/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/style_box_texture.cpp.o
+[145/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/sub_viewport_container.cpp.o
+[146/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/subtween_tweener.cpp.o
+[147/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tls_options.cpp.o
+[148/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/surface_tool.cpp.o
+[149/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/syntax_highlighter.cpp.o
+[150/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/system_font.cpp.o
+[151/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tcp_server.cpp.o
+[152/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tab_bar.cpp.o
+[153/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/text_mesh.cpp.o
+[154/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tab_container.cpp.o
+[155/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/text_line.cpp.o
+[156/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/text_paragraph.cpp.o
+[157/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/text_server_advanced.cpp.o
+[158/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/text_server_dummy.cpp.o
+[159/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/text_server_extension.cpp.o
+[160/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture.cpp.o
+[161/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/text_server_manager.cpp.o
+[162/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture2d.cpp.o
+[163/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture2d_array_rd.cpp.o
+[164/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture2d_array.cpp.o
+[165/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture3d.cpp.o
+[166/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture2drd.cpp.o
+[167/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/text_server.cpp.o
+[168/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/text_edit.cpp.o
+[169/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture3drd.cpp.o
+[170/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture_cubemap_array_rd.cpp.o
+[171/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture_layered_rd.cpp.o
+[172/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture_button.cpp.o
+[173/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture_cubemap_rd.cpp.o
+[174/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture_layered.cpp.o
+[175/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture_progress_bar.cpp.o
+[176/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/theme_db.cpp.o
+[177/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/texture_rect.cpp.o
+[178/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/thread.cpp.o
+[179/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/theme.cpp.o
+[180/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tile_data.cpp.o
+[181/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tile_map_pattern.cpp.o
+[182/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tile_map_layer.cpp.o
+[183/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tile_set_scenes_collection_source.cpp.o
+[184/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tile_map.cpp.o
+[185/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tile_set.cpp.o
+[186/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tile_set_atlas_source.cpp.o
+[187/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tile_set_source.cpp.o
+[188/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/timer.cpp.o
+[189/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/translation.cpp.o
+[190/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/torus_mesh.cpp.o
+[191/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/time.cpp.o
+[192/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/touch_screen_button.cpp.o
+[193/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/translation_domain.cpp.o
+[194/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/triangle_mesh.cpp.o
+[195/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tube_trail_mesh.cpp.o
+[196/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/translation_server.cpp.o
+[197/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tweener.cpp.o
+[198/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tween.cpp.o
+[199/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tree.cpp.o
+[200/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/udp_server.cpp.o
+[201/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/tree_item.cpp.o
+[202/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/uds_server.cpp.o
+[203/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/two_bone_ik3d.cpp.o
+[204/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/upnp.cpp.o
+[205/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/upnp_device.cpp.o
+[206/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/undo_redo.cpp.o
+[207/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/uniform_set_cache_rd.cpp.o
+[208/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/v_flow_container.cpp.o
+[209/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/v_box_container.cpp.o
+[210/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/v_separator.cpp.o
+[211/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/v_scroll_bar.cpp.o
+[212/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/v_split_container.cpp.o
+[213/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/v_slider.cpp.o
+[214/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/video_stream.cpp.o
+[215/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/vehicle_wheel3d.cpp.o
+[216/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/video_stream_playback.cpp.o
+[217/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/vehicle_body3d.cpp.o
+[218/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/video_stream_theora.cpp.o
+[219/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/viewport_texture.cpp.o
+[220/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/video_stream_player.cpp.o
+[221/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visible_on_screen_enabler2d.cpp.o
+[222/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/virtual_joystick.cpp.o
+[223/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visible_on_screen_enabler3d.cpp.o
+[224/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visible_on_screen_notifier2d.cpp.o
+[225/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visible_on_screen_notifier3d.cpp.o
+[226/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_instance3d.cpp.o
+[227/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/viewport.cpp.o
+[228/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node.cpp.o
+[229/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader.cpp.o
+[230/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_billboard.cpp.o
+[231/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_boolean_constant.cpp.o
+[232/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_boolean_parameter.cpp.o
+[233/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_clamp.cpp.o
+[234/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_color_constant.cpp.o
+[235/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_color_func.cpp.o
+[236/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_color_op.cpp.o
+[237/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_color_parameter.cpp.o
+[238/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_comment.cpp.o
+[239/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_constant.cpp.o
+[240/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_compare.cpp.o
+[241/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_cubemap_parameter.cpp.o
+[242/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_cubemap.cpp.o
+[243/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_custom.cpp.o
+[244/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_curve_texture.cpp.o
+[245/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_curve_xyz_texture.cpp.o
+[246/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_determinant.cpp.o
+[247/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_derivative_func.cpp.o
+[248/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_distance_fade.cpp.o
+[249/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_dot_product.cpp.o
+[250/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_expression.cpp.o
+[251/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_face_forward.cpp.o
+[252/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_float_constant.cpp.o
+[253/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_float_func.cpp.o
+[254/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_float_op.cpp.o
+[255/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_float_parameter.cpp.o
+[256/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_frame.cpp.o
+[257/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_fresnel.cpp.o
+[258/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_global_expression.cpp.o
+[259/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_group_base.cpp.o
+[260/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_input.cpp.o
+[261/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_if.cpp.o
+[262/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_int_func.cpp.o
+[263/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_int_constant.cpp.o
+[264/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_int_op.cpp.o
+[265/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_linear_scene_depth.cpp.o
+[266/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_is.cpp.o
+[267/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_mix.cpp.o
+[268/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_multiply_add.cpp.o
+[269/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_int_parameter.cpp.o
+[270/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_outer_product.cpp.o
+[271/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_output.cpp.o
+[272/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_parameter.cpp.o
+[273/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_parameter_ref.cpp.o
+[274/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_accelerator.cpp.o
+[275/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_cone_velocity.cpp.o
+[276/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_box_emitter.cpp.o
+[277/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_emit.cpp.o
+[278/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_emitter.cpp.o
+[279/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_multiply_by_axis_angle.cpp.o
+[280/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_mesh_emitter.cpp.o
+[281/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_randomness.cpp.o
+[282/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_output.cpp.o
+[283/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_sphere_emitter.cpp.o
+[284/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_random_range.cpp.o
+[285/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_particle_ring_emitter.cpp.o
+[286/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_proximity_fade.cpp.o
+[287/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_remap.cpp.o
+[288/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_sample3d.cpp.o
+[289/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_rotation_by_axis.cpp.o
+[290/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_reroute.cpp.o
+[291/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_resizable_base.cpp.o
+[292/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_sdf_raymarch.cpp.o
+[293/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_sdf_to_screen_uv.cpp.o
+[294/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_screen_normal_world_space.cpp.o
+[295/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_smooth_step.cpp.o
+[296/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_step.cpp.o
+[297/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_screen_uv_to_sdf.cpp.o
+[298/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_switch.cpp.o
+[299/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture.cpp.o
+[300/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture2d_array_parameter.cpp.o
+[301/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture2d_array.cpp.o
+[302/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture3d_parameter.cpp.o
+[303/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture_parameter.cpp.o
+[304/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture2d_parameter.cpp.o
+[305/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture3d.cpp.o
+[306/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture_sdf.cpp.o
+[307/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture_parameter_triplanar.cpp.o
+[308/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_texture_sdf_normal.cpp.o
+[309/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_transform_constant.cpp.o
+[310/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_transform_compose.cpp.o
+[311/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_transform_decompose.cpp.o
+[312/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_transform_func.cpp.o
+[313/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_transform_vec_mult.cpp.o
+[314/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_transform_parameter.cpp.o
+[315/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_transform_op.cpp.o
+[316/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_u_int_constant.cpp.o
+[317/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_u_int_func.cpp.o
+[318/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_u_int_op.cpp.o
+[319/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_u_int_parameter.cpp.o
+[320/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_uv_func.cpp.o
+[321/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_uv_polar_coord.cpp.o
+[322/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_varying_getter.cpp.o
+[323/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_varying.cpp.o
+[324/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_varying_setter.cpp.o
+[325/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vec3_constant.cpp.o
+[326/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vec2_parameter.cpp.o
+[327/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vec2_constant.cpp.o
+[328/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vec3_parameter.cpp.o
+[329/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vector_base.cpp.o
+[330/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vec4_parameter.cpp.o
+[331/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vec4_constant.cpp.o
+[332/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vector_compose.cpp.o
+[333/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vector_decompose.cpp.o
+[334/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vector_distance.cpp.o
+[335/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vector_op.cpp.o
+[336/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vector_func.cpp.o
+[337/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vector_len.cpp.o
+[338/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_vector_refract.cpp.o
+[339/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/visual_shader_node_world_position_from_depth.cpp.o
+[340/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/voxel_gi.cpp.o
+[341/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/voxel_gi_data.cpp.o
+[342/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/web_rtc_multiplayer_peer.cpp.o
+[343/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/web_rtc_data_channel.cpp.o
+[344/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/weak_ref.cpp.o
+[345/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/web_rtc_data_channel_extension.cpp.o
+[346/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/web_rtc_peer_connection.cpp.o
+[347/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/web_rtc_peer_connection_extension.cpp.o
+[348/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/web_socket_multiplayer_peer.cpp.o
+[349/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/web_xr_interface.cpp.o
+[350/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/web_socket_peer.cpp.o
+[351/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/world2d.cpp.o
+[352/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/worker_thread_pool.cpp.o
+[353/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/world3d.cpp.o
+[354/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/world_boundary_shape2d.cpp.o
+[355/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/world_boundary_shape3d.cpp.o
+[356/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/window.cpp.o
+[357/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/world_environment.cpp.o
+[358/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/x509_certificate.cpp.o
+[359/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_body_modifier3d.cpp.o
+[360/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_camera3d.cpp.o
+[361/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_anchor3d.cpp.o
+[362/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_body_tracker.cpp.o
+[363/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xml_parser.cpp.o
+[364/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_controller3d.cpp.o
+[365/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_controller_tracker.cpp.o
+[366/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_face_tracker.cpp.o
+[367/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_face_modifier3d.cpp.o
+[368/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_hand_modifier3d.cpp.o
+[369/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_hand_tracker.cpp.o
+[370/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_interface_extension.cpp.o
+[371/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_interface.cpp.o
+[372/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_node3d.cpp.o
+[373/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_pose.cpp.o
+[374/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_origin3d.cpp.o
+[375/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_positional_tracker.cpp.o
+[376/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_tracker.cpp.o
+[377/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xrvrs.cpp.o
+[378/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/zip_reader.cpp.o
+[379/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/xr_server.cpp.o
+[380/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/classes/zip_packer.cpp.o
+[381/504] Linking CXX static library sxkernel/libsxkernel.a
+[382/504] Building CXX object thirdparty/godot-cpp/CMakeFiles/godot-cpp.dir/gen/src/variant/utility_functions.cpp.o
+[383/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_cards.cpp.o
+[384/504] Building CXX object CMakeFiles/sxcli.dir/sxcli/main.cpp.o
+[385/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_body_props.cpp.o
+[386/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_assembly_export.cpp.o
+[387/504] Building CXX object sxkernel/CMakeFiles/sx_exact.dir/cli/sx_exact.cpp.o
+[388/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_booleans.cpp.o
+[389/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_catalog_tools.cpp.o
+[390/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_commands.cpp.o
+[391/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_clearance.cpp.o
+[392/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_configurations.cpp.o
+[393/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_context.cpp.o
+[394/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_curves.cpp.o
+[395/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_convert_ellipse.cpp.o
+[396/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_convert_analytic.cpp.o
+[397/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_convert_spline.cpp.o
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Type.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Geom_Curve.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Adaptor3d_Curve.hxx:20,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/GeomAdaptor_TransformedCurve.hxx:17,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/BRepAdaptor_Curve.hxx:20,
+                 from /tmp/sx-wt-n21b/sxkernel/tests/test_convert_spline.cpp:12:
+/tmp/sx-wt-n21b/sxkernel/tests/test_convert_spline.cpp: In function ‘opencascade::handle<Geom_BSplineCurve> {anonymous}::zigzag_bspline()’:
+/tmp/sx-wt-n21b/sxkernel/tests/test_convert_spline.cpp:67:12: warning: ‘TColgp_HArray1OfPnt’ is deprecated: TColgp_HArray1OfPnt is deprecated, use NCollection_HArray1<gp_Pnt> directly [-Wdeprecated-declarations]
+   67 |     Handle(TColgp_HArray1OfPnt) arr = new TColgp_HArray1OfPnt(1, static_cast<int>(pts.size()));
+      |            ^~~~~~~~~~~~~~~~~~~
+In file included from /tmp/sx-wt-n21b/sxkernel/tests/test_convert_spline.cpp:23:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_HArray1OfPnt.hxx:31:37: note: declared here
+   31 | typedef NCollection_HArray1<gp_Pnt> TColgp_HArray1OfPnt;
+      |                                     ^~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/tests/test_convert_spline.cpp:67:43: warning: ‘TColgp_HArray1OfPnt’ is deprecated: TColgp_HArray1OfPnt is deprecated, use NCollection_HArray1<gp_Pnt> directly [-Wdeprecated-declarations]
+   67 |     Handle(TColgp_HArray1OfPnt) arr = new TColgp_HArray1OfPnt(1, static_cast<int>(pts.size()));
+      |                                           ^~~~~~~~~~~~~~~~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_HArray1OfPnt.hxx:31:37: note: declared here
+   31 | typedef NCollection_HArray1<gp_Pnt> TColgp_HArray1OfPnt;
+      |                                     ^~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/tests/test_convert_spline.cpp:69:37: warning: ‘Standard_False’ is deprecated: Standard_False is deprecated, use false directly [-Wdeprecated-declarations]
+   69 |     GeomAPI_Interpolate interp(arr, Standard_False, 1.0e-7);
+      |                                     ^~~~~~~~~~~~~~
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Integer.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Geom_Curve.hxx:20:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_TypeDef.hxx:60:23: note: declared here
+   60 | inline constexpr bool Standard_False = false;
+      |                       ^~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/tests/test_convert_spline.cpp: In function ‘void C_A_T_C_H_T_E_S_T_2()’:
+/tmp/sx-wt-n21b/sxkernel/tests/test_convert_spline.cpp:121:29: warning: ‘TColgp_Array1OfPnt’ is deprecated: TColgp_Array1OfPnt is deprecated, use NCollection_Array1<gp_Pnt> directly [-Wdeprecated-declarations]
+  121 |     TColgp_Array1OfPnt poles(1, 4);
+      |                             ^
+In file included from /tmp/sx-wt-n21b/sxkernel/tests/test_convert_spline.cpp:22:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TColgp_Array1OfPnt.hxx:30:36: note: declared here
+   30 | typedef NCollection_Array1<gp_Pnt> TColgp_Array1OfPnt;
+      |                                    ^~~~~~~~~~~~~~~~~~
+[398/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_datum.cpp.o
+[399/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_datum_doc.cpp.o
+[400/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_cue_memory.cpp.o
+[401/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_datum_cards.cpp.o
+[402/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_datum_feature.cpp.o
+[403/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_document.cpp.o
+[404/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_draft.cpp.o
+[405/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_drawings.cpp.o
+[406/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_dxf_curves.cpp.o
+[407/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_dress.cpp.o
+[408/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_draft_dprism.cpp.o
+[409/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_export_tolerance.cpp.o
+[410/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_exactness_probes.cpp.o
+[411/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_exact_spine.cpp.o
+/tmp/sx-wt-n21b/sxkernel/tests/test_exact_spine.cpp: In function ‘double {anonymous}::thread_flank_included_deg(const TopoDS_Shape&)’:
+/tmp/sx-wt-n21b/sxkernel/tests/test_exact_spine.cpp:97:23: warning: ‘Standard_True’ is deprecated: Standard_True is deprecated, use true directly [-Wdeprecated-declarations]
+   97 |     sec.Approximation(Standard_True);
+      |                       ^~~~~~~~~~~~~
+In file included from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_Integer.hxx:19,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard.hxx:21,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Geom_Curve.hxx:20,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Adaptor3d_Curve.hxx:20,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/GeomAdaptor_TransformedCurve.hxx:17,
+                 from /workspace/sx-build/deps/occt/V8_0_1/include/opencascade/BRepAdaptor_Curve.hxx:20,
+                 from /tmp/sx-wt-n21b/sxkernel/tests/test_exact_spine.cpp:8:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/Standard_TypeDef.hxx:64:23: note: declared here
+   64 | inline constexpr bool Standard_True = true;
+      |                       ^~~~~~~~~~~~~
+[412/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_extrude.cpp.o
+[413/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_face_pick_point.cpp.o
+[414/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features_hole.cpp.o
+[415/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features_import.cpp.o
+[416/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features_helix.cpp.o
+[417/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features_mirror.cpp.o
+[418/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features.cpp.o
+[419/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features_order.cpp.o
+[420/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features_ops.cpp.o
+[421/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features_uuid_refs.cpp.o
+[422/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features_thread.cpp.o
+[423/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_features_sweep.cpp.o
+[424/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_hollow.cpp.o
+[425/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_guided_loft.cpp.o
+[426/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_hole.cpp.o
+[427/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_fillet_fallback.cpp.o
+[428/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_ids.cpp.o
+[429/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_honest_boolean.cpp.o
+[430/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_interop.cpp.o
+[431/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_insert_sxp.cpp.o
+[432/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_materials.cpp.o
+[433/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_instances.cpp.o
+[434/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_mirror_entities.cpp.o
+[435/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_measure.cpp.o
+[436/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_mates.cpp.o
+[437/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_naming.cpp.o
+[438/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_pick.cpp.o
+[439/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_offset_relation.cpp.o
+[440/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_parked.cpp.o
+[441/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_pierce_kernel.cpp.o
+[442/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_print.cpp.o
+[443/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_print_paint.cpp.o
+[444/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_regen_resize.cpp.o
+[445/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_repair_wave.cpp.o
+[446/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung01_replan.cpp.o
+[447/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung01_extrude.cpp.o
+[448/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_main.cpp.o
+[449/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung01_replan12_fillet.cpp.o
+[450/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung01_replan13_dirty.cpp.o
+[451/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung01_sx038_fillet.cpp.o
+[452/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung03_part.cpp.o
+[453/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung01_replan3_fillet.cpp.o
+[454/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung05_shell.cpp.o
+[455/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung05_mirror.cpp.o
+[456/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung06_height_dim.cpp.o
+[457/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung07_coincident.cpp.o
+[458/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung06_spine.cpp.o
+[459/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung06_draft.cpp.o
+[460/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung06_sweep.cpp.o
+/tmp/sx-wt-n21b/sxkernel/tests/test_rung06_sweep.cpp: In function ‘TopoDS_Shape {anonymous}::try_fuse(const TopoDS_Shape&, const TopoDS_Shape&, double)’:
+/tmp/sx-wt-n21b/sxkernel/tests/test_rung06_sweep.cpp:122:26: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  122 |     TopTools_ListOfShape args, tools;
+      |                          ^~~~
+In file included from /tmp/sx-wt-n21b/sxkernel/tests/test_rung06_sweep.cpp:11:
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+/tmp/sx-wt-n21b/sxkernel/tests/test_rung06_sweep.cpp:122:32: warning: ‘TopTools_ListOfShape’ is deprecated: TopTools_ListOfShape is deprecated, use NCollection_List<TopoDS_Shape> directly [-Wdeprecated-declarations]
+  122 |     TopTools_ListOfShape args, tools;
+      |                                ^~~~~
+/workspace/sx-build/deps/occt/V8_0_1/include/opencascade/TopTools_ListOfShape.hxx:31:40: note: declared here
+   31 | typedef NCollection_List<TopoDS_Shape> TopTools_ListOfShape;
+      |                                        ^~~~~~~~~~~~~~~~~~~~
+[461/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_section_cap.cpp.o
+[462/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sketch.cpp.o
+[463/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung07_replica.cpp.o
+[464/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_rung07_fillet_mirror.cpp.o
+[465/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sketch_ellipse.cpp.o
+[466/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_shell_filleted.cpp.o
+[467/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sketch_construction.cpp.o
+[468/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sketch_external_circle.cpp.o
+[469/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_solver_determinism.cpp.o
+[470/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sketch_json_weak.cpp.o
+[471/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_spline_edit.cpp.o
+[472/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sketch_regions.cpp.o
+[473/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sketch_sw_upgrades.cpp.o
+[474/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sketch_tools.cpp.o
+[475/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_spline_interpolate.cpp.o
+[476/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sweep.cpp.o
+[477/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_thread_standards.cpp.o
+[478/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_tessellate.cpp.o
+[479/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_sxp.cpp.o
+[480/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_topo_cue.cpp.o
+[481/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_transform.cpp.o
+[482/504] Linking CXX static library sxvoice/libsxvoice.a
+[483/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_tier0_real.cpp.o
+[484/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_variables.cpp.o
+[485/504] Building CXX object sxvoice/CMakeFiles/sxvoice_tests.dir/tests/test_voice_stt.cpp.o
+[486/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_wave0.cpp.o
+[487/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_voice.cpp.o
+[488/504] Linking CXX static library bin/libgodot-cpp.linux.template_debug.x86_64.a
+[489/504] Building CXX object sxcore/CMakeFiles/sxcore.dir/src/sx_ffmpeg_movie_writer.cpp.o
+[490/504] Building CXX object sxkernel/CMakeFiles/sxkernel_tests.dir/tests/test_wave14.cpp.o
+[491/504] Building CXX object sxcore/CMakeFiles/sxcore.dir/src/register_types.cpp.o
+[492/504] Building CXX object sxcore/CMakeFiles/sxcore.dir/src/sx_interop.cpp.o
+[493/504] Building CXX object sxcore/CMakeFiles/sxcore.dir/src/sx_voice.cpp.o
+[494/504] Building CXX object sxcore/CMakeFiles/sxcore.dir/src/sx_voice_stt.cpp.o
+[495/504] Building CXX object sxcore/CMakeFiles/sxcore.dir/src/sx_measure.cpp.o
+[496/504] Linking CXX executable sxcli
+[497/504] Linking CXX executable sxkernel/sx_exact
+[498/504] Linking CXX executable sxkernel/sxkernel_tests
+[499/504] Building CXX object sxcore/CMakeFiles/sxcore.dir/src/sx_sketch.cpp.o
+[500/504] Building CXX object sxvoice/CMakeFiles/sxvoice_tests.dir/tests/test_main.cpp.o
+[501/504] Linking CXX executable sxvoice/sxvoice_tests
+[502/504] Building CXX object sxcore/CMakeFiles/sxcore.dir/src/sx_document.cpp.o
+[503/504] Linking CXX shared library /tmp/sx-wt-n21b/game/bin/libsxcore.so

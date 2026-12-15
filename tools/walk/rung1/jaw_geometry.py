@@ -21,6 +21,67 @@ class WalkJaw:
                 rects.append([float(v) for v in r[:4]])
         return rects
 
+    def _label_rects(self) -> list[list[float]]:
+        """Dimension label hit areas (45°, 20, 22.5 ...) as the app tests them.
+
+        A click inside a label's padded rect opens that dimension's editor
+        instead of picking the curve under it (sketch_mode._dimension_claims_click).
+        The bridge reports that area as hit_rect; fall back to the text rect.
+        """
+        rects = []
+        for d in self.st.get("dims") or []:
+            r = d.get("hit_rect") or d.get("rect") or []
+            if len(r) >= 4 and float(r[2]) > 1.0 and float(r[3]) > 1.0:
+                rects.append([float(v) for v in r[:4]])
+        return rects
+
+    def _longest_wall(self):
+        """(length, start, dx, dy, id) of the longest slanted profile line, or None."""
+        best = None
+        for e in self._entities():
+            if str(e.get("type", "")) != "line" or e.get("construction"):
+                continue
+            a, b = e.get("start"), e.get("end")
+            if not a or not b:
+                continue
+            dx = float(b[0]) - float(a[0])
+            dy = float(b[1]) - float(a[1])
+            length = (dx * dx + dy * dy) ** 0.5
+            if length < 4.0 or abs(dy) < 0.5:
+                continue
+            if best is None or length > best[0]:
+                best = (length, a, dx, dy, str(e.get("id", "")))
+        return best
+
+    def frame_wall(self) -> str:
+        """Zoom onto the longest jaw wall before picking it (test-design rule).
+
+        Rung 1 has no fit_sketch, so N21b used whatever zoom earlier rows left.
+        At the whole-part zoom (~2.4 px/mm) the 20 mm wall is ~49 px and the
+        45° label covers most of it. Returns the wall's entity id.
+        """
+        self.refresh("sketch")
+        wall = self._longest_wall()
+        if wall is None:
+            return ""
+        length, a, dx, dy, wid = wall
+        mid = [float(a[0]) + dx * 0.5, float(a[1]) + dy * 0.5]
+        self.d.call("frame_target", sketch=mid, span=float(max(length * 2.4, 40.0)))
+        # The bridge replies after the camera tween settles; a few more frames
+        # so labels and glyph rects are laid out for the new pose.
+        self.d.wait_idle(frames=3)
+        return wid
+
+    def wall_click_screen(self) -> list[float] | None:
+        """N21b's working wall point, re-projected for the current camera."""
+        uv = self.ctx.get("wall_click_uv")
+        if not (isinstance(uv, list) and len(uv) >= 2):
+            return None
+        try:
+            return self.d.project(sketch=[float(uv[0]), float(uv[1])])["screen"]
+        except (SxError, TypeError, KeyError):
+            return None
+
     def _panel_covers_screen(self, screen) -> bool:
         try:
             st = self.d.state(filter="panels")
@@ -45,8 +106,9 @@ class WalkJaw:
 
     def wall_screen_points(self, count: int = 9) -> list[list[float]]:
         """Screen samples along the two longest slanted walls, outside badge rects."""
-        self.refresh("sketch", "glyphs")
+        self.refresh("sketch", "glyphs", "dims")
         badges = self._badge_rects()
+        labels = self._label_rects()
         lines = []
         for e in self._entities():
             if str(e.get("type", "")) != "line" or e.get("construction"):
@@ -65,6 +127,10 @@ class WalkJaw:
         # after the checklist zoom, and the safe band is only a few pixels wide.
         lines = lines[:1]
         points: list[list[float]] = []
+        # Sketch-plane mm of each returned point, same order. A screen point
+        # goes stale when the camera moves; rows that reuse a sample later
+        # re-project this instead (1-N21b: L12/N24b reused N21b's pixels).
+        self._wall_uvs: list[list[float]] = []
         # Walk the wall and keep samples that are clear of badge rects.
         # A fixed 0.21–0.37 band sits under the perpendicular glyph at
         # 1280×800; the middle of the same wall is still a plain entity pick.
@@ -79,6 +145,12 @@ class WalkJaw:
                 # A point on the rect's edge still hits the glyph after the
                 # click is reprojected. Keep a few pixels of clearance.
                 if self._in_badge(screen, badges, pad=6.0):
+                    continue
+                # Dimension labels are badges too: a click there edits the
+                # dimension, it does not pick the wall (1-N21b, "Dim: 45.0").
+                # The app claims hit_rect plus an 8 px pad (DIM_LABEL_PAD_PX),
+                # so keep 10 px off it.
+                if self._in_badge(screen, labels, pad=10.0):
                     continue
                 if self._panel_covers_screen(screen):
                     continue
@@ -98,6 +170,7 @@ class WalkJaw:
                 if any((screen[0] - p[0]) ** 2 + (screen[1] - p[1]) ** 2 < 4.0 for p in points):
                     continue
                 points.append(screen)
+                self._wall_uvs.append(uv)
                 if len(points) >= count:
                     return points
             frac += 0.02
