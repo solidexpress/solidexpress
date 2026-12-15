@@ -52,7 +52,12 @@ func _busy_document(ctx: FilmContext) -> void:
 	doc.add_instance(src, Vector3(0, 80, 0), Vector3(0, 0, 1), 0.0, "Box-1")
 	view.graph_changed()
 	await process_frame
+	main.show_timeline = true
 	main._update_panel_visibility()
+	if main.timeline != null:
+		main.timeline.refresh()
+	if main.camera != null:
+		main.camera.frame_contents()
 	if main.interaction != null:
 		main.interaction.toggle_section()
 	await process_frame
@@ -69,6 +74,8 @@ func _case(ctx: FilmContext, size: Vector2i, tag: String) -> void:
 	print("- %s" % tag)
 	await FilmUI.ensure_test_viewport(ctx, size)
 	var main = ctx.main
+	if main.has_method("_reflow_left_stack"):
+		main._reflow_left_stack()
 	if main.has_method("_apply_chrome_docks"):
 		main._apply_chrome_docks()
 	for _i in 4:
@@ -94,7 +101,14 @@ func _case(ctx: FilmContext, size: Vector2i, tag: String) -> void:
 func _assert_no_overlap(layout, tag: String) -> void:
 	var pair: PackedStringArray = layout.overlap_pair()
 	if pair.size() >= 2:
-		check(false, "%s overlap %s vs %s" % [tag, pair[0], pair[1]])
+		var a_r := Rect2()
+		var b_r := Rect2()
+		for rec in layout.report():
+			if str(rec["name"]) == pair[0]:
+				a_r = rec["rect"]
+			if str(rec["name"]) == pair[1]:
+				b_r = rec["rect"]
+		check(false, "%s overlap %s %s vs %s %s" % [tag, pair[0], str(a_r), pair[1], str(b_r)])
 		return
 	check(true, "%s no two visible panels overlap" % tag)
 	var items: Array = layout.report()
@@ -121,11 +135,14 @@ func _assert_target_clear(ctx: FilmContext, layout, tag: String) -> void:
 	if cam == null or ms == null:
 		check(false, "%s no camera" % tag)
 		return
+	cam.frame_contents()
 	cam.keep_world_in_canvas(ms.to_global(mid), layout.free_rect())
 	var screen: Vector2 = cam.unproject_position(ms.to_global(mid))
+	var free: Rect2 = layout.free_rect()
 	var covers: PackedStringArray = layout.covers_point(screen)
 	if covers.size() > 0:
 		check(false, "%s %s cover target (%.0f, %.0f)" % [
 				tag, ", ".join(covers), screen.x, screen.y])
 		return
-	check(true, "%s target (%.0f, %.0f) is in the free area" % [tag, screen.x, screen.y])
+	check(free.has_point(screen),
+			"%s target (%.0f, %.0f) is in the free area %s" % [tag, screen.x, screen.y, str(free)])

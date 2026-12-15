@@ -46,19 +46,32 @@ func reflow(main: Node = null) -> void:
 	var occupied: Array = []
 	var edges: Array = []
 	# Edge chrome is already laid out; reserve it, do not move it.
+	# Clip the left column so it never occupies the StatusBar band (1024×700).
+	var status_top := vp.y
 	for spec in slots:
-		if bool(spec.get("edge", false)):
-			var er := _live_rect(spec)
-			if er.size.x >= 2.0 and er.size.y >= 2.0:
-				_reserve(str(spec["name"]), er)
-				occupied.append(er)
-				edges.append(er)
+		if str(spec.get("name", "")) == "StatusBar":
+			status_top = minf(status_top, _live_rect(spec).position.y)
+	for spec in slots:
+		if not bool(spec.get("edge", false)):
+			continue
+		var er := _live_rect(spec)
+		if str(spec["name"]) == "LeftStack" and er.end.y > status_top - GAP:
+			er.size.y = maxf(8.0, status_top - GAP - er.position.y)
+			var c: Control = spec["control"]
+			if c.size.y > er.size.y:
+				c.size.y = er.size.y
+		if er.size.x >= 2.0 and er.size.y >= 2.0:
+			_reserve(str(spec["name"]), er)
+			occupied.append(er)
+			edges.append(er)
 	var floating: Array = []
 	for spec in slots:
 		if not bool(spec.get("edge", false)):
 			floating.append(spec)
 	floating.sort_custom(func(a, b): return int(a["priority"]) > int(b["priority"]))
-	var guarded := _main.has_method("_relayout_guarded") and _main._relayout_guarded()
+	var guarded := false
+	if _main.has_method("_relayout_guarded"):
+		guarded = bool(_main.call("_relayout_guarded"))
 	for spec in floating:
 		var ctrl: Control = spec["control"]
 		if guarded and str(spec["name"]) == "Timeline":

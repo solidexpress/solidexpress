@@ -2858,9 +2858,27 @@ func _reflow_left_stack() -> void:
 		var card_h := minf(_CARD_H, maxf(80.0, max_h - used))
 		card_box.custom_minimum_size = Vector2(_CARD_W, card_h)
 	left_stack.reset_size()
+	left_stack.clip_contents = true
+	call_deferred("_clamp_left_stack_above_status")
 	# Rail width may have changed (Modify ↔ Palette ↔ Sketch): re-dock the
 	# floating panels so they never land on top of the icons.
 	_sync_bottom_docks()
+
+
+func _clamp_left_stack_above_status() -> void:
+	if left_stack == null or not is_instance_valid(left_stack):
+		return
+	var vp_h := get_viewport().get_visible_rect().size.y if get_viewport() else 900.0
+	var status_top := vp_h - ChromeDock.bottom_inset
+	var ui_root := get_node_or_null("UI")
+	var sb: Control = null
+	if ui_root != null:
+		sb = ui_root.find_child("StatusBar", true, false) as Control
+	if sb != null and sb.visible:
+		status_top = minf(status_top, sb.get_global_rect().position.y)
+	var want := maxf(40.0, status_top - 8.0 - left_stack.position.y)
+	if left_stack.size.y > want:
+		left_stack.size.y = want
 
 
 ## After creating a feature: open params ONLY if Timeline is already user-shown.
