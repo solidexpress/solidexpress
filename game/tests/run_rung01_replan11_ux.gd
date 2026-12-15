@@ -129,10 +129,10 @@ func _run() -> void:
 		dist_spin.value = 14.0
 	await process_frame
 	var previewed := 14.0 if dist_spin == null else float(dist_spin.value)
-	ix._commit_property_panel_on_deselect()
+	var kept_open := ix._commit_property_panel_on_deselect()
 	await process_frame
 	var kept := _param_float(view.doc, ex_fid, "distance")
-	check(not pp.visible and absf(kept - previewed) < 0.05,
+	check(kept_open and not pp.visible and absf(kept - previewed) < 0.05,
 			"deselect hides the panel and keeps the previewed distance (vis=%s dist=%.3f want=%.3f)" % [
 				str(pp.visible), kept, previewed])
 

@@ -439,7 +439,9 @@ func _reserve(pname: String, rect: Rect2) -> void:
 
 func _compute_free(vp: Vector2) -> Rect2:
 	var l := PAD
-	var t := PAD
+	# FinishBar publishes ChromeDock.top_inset. Starting at PAD (4) left
+	# Frame/picks under Done (walk 6 A4 f015, walk 7 A4 f006, walk 5 A12).
+	var t := maxf(PAD, ChromeDock.top_inset)
 	var rgt := vp.x - PAD
 	var b := vp.y - PAD
 	# Only a panel that spans most of an edge eats that whole band.
@@ -454,7 +456,10 @@ func _compute_free(vp: Vector2) -> Rect2:
 		var n := str(rec.get("name", ""))
 		var cx := rect.get_center().x
 		var cy := rect.get_center().y
-		if n == "LeftStack" or n == "SketchTools" \
+		# Timeline is a short tl float (3 rows on walk 3 L7). Height < tall
+		# so it would not eat the left; Frame then parked the −X cap under it
+		# ([29,32,41] vs 158,168,184). Named, like LeftStack — not the bottom.
+		if n == "LeftStack" or n == "SketchTools" or n == "Timeline" \
 				or (cx < vp.x * 0.35 and rect.size.y > tall):
 			l = maxf(l, rect.end.x + GAP)
 		if n == "ViewHud" or (cx > vp.x * 0.65 and rect.size.y > tall):

@@ -185,8 +185,9 @@ class RowsChunk3:
         notes = []
         if len(samples) < 9:
             notes.append(f"only {len(samples)} wall samples clear of badges")
+        empty = self.empty_canvas_screen()
         for i, pt in enumerate(samples[:9]):
-            self.click(sketch=[300, 80], no_frame=True)
+            self.click(screen=empty)
             self.click(screen=pt)
             self.refresh("status", "selection")
             sel = [str(x) for x in ((self.st.get("selection") or {}).get("sketch") or [])]
@@ -206,7 +207,7 @@ class RowsChunk3:
         self.clause("8 of 9 free", free >= 8, f"{free}/9 " + " | ".join(notes))
         # Leave the view as we found it (side-effect rule): later rows were
         # written against the whole-sketch Frame pose.
-        self.click(sketch=[300, 80], no_frame=True)
+        self.click(screen=empty)
         if pose:
             self.d.call("camera_pose", set=pose)
             self.d.wait_idle(frames=3)
@@ -366,6 +367,12 @@ class RowsChunk3:
 
     @row('L12', chunk=3, expect={'blocker': 'A9', 'sketch': True})
     def row_L12(self) -> None:
+        # Same zoom-and-restore as N21b: at whole-part zoom the 45° label
+        # covers the 20 mm wall (box repro). Restore so later rows keep
+        # their leftover pose.
+        cam_before = dict(self.refresh("camera").get("camera") or {})
+        pose = (self.d.call("camera_pose") or {}).get("pose")
+        self.frame_wall()
         samples = self.wall_screen_points(9) or [self.jaw_px(16, -6)]
         # The vertex-side clicks select the wall, but the hover label is read
         # at mid-stroke, where the measure overlay actually arms.
@@ -381,17 +388,28 @@ class RowsChunk3:
         self.refresh("status")
         self.clause("hover delta", pt is not None and "Δ" in texts, texts or self.S())
         # Leave the entity so the hover label clears, then click from elsewhere.
-        self.d.hover(sketch=[400, 200])
+        empty = self.empty_canvas_screen()
+        self.d.hover(screen=empty)
         self.d.wait_idle(frames=2)
         # Same press as N21b: the vertex-side point drag-selects the wall.
         # The mid-stroke point only arms the hover label.
         click_pt = self.wall_click_screen() or (samples[0] if samples else pt)
         if click_pt is not None:
-            self.click(sketch=[300, 80], no_frame=True)
+            self.click(screen=empty)
             self.click(screen=click_pt)
         self.refresh("status", "measure")
         texts = " ".join(str(m.get("text", "")) for m in (self.st.get("measure") or []))
         self.clause("click clears", "Selected 1 sketch entity" in self.S() and "Δ" not in texts, f"{self.S()} {texts}")
+        if pose:
+            self.d.call("camera_pose", set=pose)
+            self.d.wait_idle(frames=3)
+        cam_after = dict(self.refresh("camera").get("camera") or {})
+        moved = [
+            k for k in ("size", "target", "position", "yaw", "pitch")
+            if _num_diff(cam_before.get(k), cam_after.get(k)) > 1e-3
+        ]
+        self.clause("view restored", not moved,
+                    f"moved={moved} size {cam_before.get('size')} -> {cam_after.get('size')}")
 
     @row('N24', chunk=3, expect={'blocker': 'A9', 'sketch': True})
     def row_N24(self) -> None:

@@ -95,6 +95,21 @@ func _case(ctx: FilmContext, size: Vector2i, tag: String) -> void:
 	# Ø20 at y=-175 when free height was 392 of 800).
 	check(free.size.y >= float(size.y) * 0.50,
 			"%s free height is not a top remnant (got %s on %s)" % [tag, str(free), str(size)])
+	# FinishBar publishes ChromeDock.top_inset. Frame used to start at PAD
+	# (walk 6 A4 Done, walk 7 A4 three-click at one pixel).
+	check(free.position.y + 0.5 >= ChromeDock.top_inset,
+			"%s free top is below FinishBar inset (got %s inset=%.1f)" % [
+				tag, str(free), ChromeDock.top_inset])
+	var tl_rect := Rect2()
+	for rec in layout.report():
+		if str(rec.get("name", "")) == "Timeline":
+			tl_rect = rec["rect"]
+	if tl_rect.size.x > 8.0:
+		# Short Timeline still eats the left so Frame does not park the −X
+		# cap under it (walk 3 L7 [29,32,41]).
+		check(free.position.x + 0.5 >= tl_rect.end.x,
+				"%s free left is right of Timeline (free=%s tl=%s)" % [
+					tag, str(free), str(tl_rect)])
 	var cam: OrbitCamera = main.camera
 	if cam != null and cam.has_method("sketch_fit_canvas_rect"):
 		var canvas: Rect2 = cam.sketch_fit_canvas_rect(Vector2(size))

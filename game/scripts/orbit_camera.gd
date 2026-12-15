@@ -1397,9 +1397,19 @@ func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO, keep_view_hud: bool
 						and free.position.x >= -1.0 and free.position.y >= -1.0 \
 						and free.end.x <= vp_size.x + 1.0 \
 						and free.end.y <= vp_size.y + 1.0:
-					# Frame, walk sampling, and labels all use the chrome-free
-					# rect so a target never sits under a panel (8-A37, 3-L7).
-					return free
+					# FinishBar is not a PanelLayout panel. Returning free_rect
+					# raw (3e6e521c) parked walk 6 A4 / walk 7 A4 clicks on
+					# Done (film 6-A4 f010 arc, f015 Sketch+Framed all).
+					var canvas := free
+					var sketch_chrome: Variant = node.get("sketch_chrome")
+					if sketch_chrome != null and sketch_chrome.has_method("top_chrome_bottom"):
+						var bar_bottom := float(sketch_chrome.call("top_chrome_bottom"))
+						if bar_bottom > canvas.position.y + 0.5:
+							var drop := bar_bottom - canvas.position.y
+							canvas.position.y = bar_bottom
+							canvas.size.y = maxf(8.0, canvas.size.y - drop)
+					if canvas.size.x >= 64.0 and canvas.size.y >= 64.0:
+						return canvas
 			left = maxf(left, _left_stack_frame_left(node, vp_size))
 			# Live FinishBar is 3 rows (Dim / End / Revolve+Done). The static
 			# 48 px inset left walk 7 A4–A10 under the bar at 1280×800

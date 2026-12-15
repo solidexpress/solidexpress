@@ -5012,7 +5012,11 @@ func _on_release(pos: Vector2) -> void:
 			# click (trackpad jitter); a real tumble keeps selection like peers.
 			if _press_travel < ORBIT_CLICK_SLOP and not keep_additive:
 				view.clear_selection()
-				status.emit("Selection cleared")
+				# Deselect keeps a live PropertyPanel preview (no OK). Do not
+				# shout Selection cleared over that keep (walk 1 A13: click-away
+				# after typing 14).
+				if not _commit_property_panel_on_deselect():
+					status.emit("Selection cleared")
 			_press_travel = 0.0
 			return
 		DragMode.BOX_SELECT:
@@ -5200,8 +5204,8 @@ func _on_release(pos: Vector2) -> void:
 	if _press_empty and not armed_pick:
 		if not _additive_click:
 			view.clear_selection()
-			_commit_property_panel_on_deselect()
-			status.emit("Selection cleared")
+			if not _commit_property_panel_on_deselect():
+				status.emit("Selection cleared")
 			_box_drag = false
 			_additive_click = false
 			_press_empty = false
@@ -5248,8 +5252,8 @@ func _on_release(pos: Vector2) -> void:
 			status.emit("Selected %s %s" % [level, picked_id.left(8)])
 	elif not _additive_click:
 		# Deselect keeps PropertyPanel live-preview edits (no OK button).
-		_commit_property_panel_on_deselect()
-		status.emit("Selection cleared")
+		if not _commit_property_panel_on_deselect():
+			status.emit("Selection cleared")
 	_box_drag = false
 	_additive_click = false
 	_press_empty = false
@@ -5282,14 +5286,16 @@ func _click_hits_pad() -> bool:
 	return true
 
 
-func _commit_property_panel_on_deselect() -> void:
+## True when a live PropertyPanel preview was kept (panel was open).
+func _commit_property_panel_on_deselect() -> bool:
 	var main_n: Node = _find_main()
 	if main_n == null or main_n.timeline == null:
-		return
+		return false
 	var pp = main_n.timeline.property_panel
 	if pp == null or not pp.visible:
-		return
+		return false
 	pp.dismiss_keep_preview()
+	return true
 
 
 func _sync_dof_after_part_history() -> void:

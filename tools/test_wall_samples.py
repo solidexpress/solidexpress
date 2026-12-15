@@ -77,6 +77,9 @@ class FakeWalk(WalkJaw):
         self.st: dict = {}
         self.ctx: dict = {}
 
+    def window_size(self):
+        return [1280, 800]
+
     def refresh(self, *keys):
         self.st.update({
             "sketch": {"entities": [WALL]},
@@ -116,6 +119,14 @@ class WallSamples(unittest.TestCase):
         w.wall_screen_points(9)
         self.assertEqual(w.selection, before)
         self.assertEqual([c for c in w.d.calls if c[0] == "click"], [])
+
+    def test_empty_canvas_click_stays_on_window(self):
+        w = FakeWalk([DIM_45, DIM_20], zoom=5.0)
+        pt = w.empty_canvas_screen()
+        self.assertGreaterEqual(pt[0], 0.0)
+        self.assertGreaterEqual(pt[1], 0.0)
+        self.assertLess(pt[0], 1280.0)
+        self.assertLess(pt[1], 800.0)
 
     def test_frame_wall_targets_midpoint(self):
         w = FakeWalk([DIM_45])

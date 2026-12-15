@@ -53,6 +53,26 @@ class WalkJaw:
                 best = (length, a, dx, dy, str(e.get("id", "")))
         return best
 
+    def empty_canvas_screen(self) -> list[float]:
+        """A visible empty canvas point after frame_wall zoom.
+
+        Sketch mm (300, 80) projects off-window once the wall is framed
+        (N21b README: clear-selection click at (1585, −477)). Use the
+        chrome-free canvas instead so the click still lands on screen.
+        """
+        size = self.window_size()
+        w = float(size[0]) if size else 1280.0
+        h = float(size[1]) if size else 800.0
+        try:
+            st = self.d.state(filter="panels")
+            free = ((st or {}).get("panels") or {}).get("free") or []
+            if len(free) >= 4 and float(free[2]) > 80.0 and float(free[3]) > 80.0:
+                return [float(free[0]) + float(free[2]) * 0.62,
+                        float(free[1]) + float(free[3]) * 0.18]
+        except SxError:
+            pass
+        return [max(220.0, w * 0.58), max(96.0, h * 0.20)]
+
     def frame_wall(self) -> str:
         """Zoom onto the longest jaw wall before picking it (test-design rule).
 
