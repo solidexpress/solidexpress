@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r24 Godot ~proj-200 `rung04_sweep`. Kernel **508/0**. Product `03a23dc1`. No PR.
 - WIP fix8s: confirm-r24 Godot ~proj-131 `replan21_angle`. Kernel **508/0**. Product `03a23dc1`. No PR.
 - WIP fix8s: confirm-r24 Godot ~proj-48 `rung01_l12_measure`. Kernel **508/0**. Product `03a23dc1`. No PR.
 - WIP fix8s: confirm-r24 kernel **508/0** (11551, +mixed R30). Lint **268**. Godot in-suite `film_spanner`. Product `03a23dc1`. No PR.
