@@ -755,6 +755,70 @@ TEST_CASE("handle overflow trim does not split the C pad into 589/427",
     CHECK(split_lobes == 0);
 }
 
+TEST_CASE("axis construction CLs are not C-mouth cutters",
+          "[rung07][replica][trim][origin][mouth]") {
+    Sketch sk("AxisCLMouth");
+    auto pin = sk.add_point(0.0, 0.0);
+    sk.set_construction(pin, true);
+    sk.add_constraint(ConstraintType::Fix, {{pin, PointRole::Self}});
+    auto hcl = sk.add_line(-40, 0, 80, 0);
+    sk.set_construction(hcl, true);
+    auto cl17 = sk.add_line(-50 * std::cos(kDeg), -50 * std::sin(kDeg),
+                            80 * std::cos(kDeg), 80 * std::sin(kDeg));
+    sk.set_construction(cl17, true);
+    auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, kDeg + kPi * 0.5);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{ell, PointRole::Center}, {pin, PointRole::Self}});
+    auto pick = world(-24.73, 4.0);
+    CHECK_FALSE(sketch_tools::trim_entity(sk, ell.str(), pick[0], pick[1]));
+    int n_ell = 0;
+    for (const auto& e : sk.entities()) {
+        if (e.type == SketchEntityType::Ellipse) ++n_ell;
+    }
+    CHECK(n_ell == 1);
+}
+
+TEST_CASE("origin-pinned film C mouth trim keeps the 1495 pad",
+          "[rung07][replica][trim][origin][mouth]") {
+    Sketch sk("PinnedMouth");
+    auto pin = sk.add_point(0.0, 0.0);
+    sk.set_construction(pin, true);
+    sk.add_constraint(ConstraintType::Fix, {{pin, PointRole::Self}});
+    auto hcl = sk.add_line(-40, 0, 80, 0);
+    sk.set_construction(hcl, true);
+    auto cl17 = sk.add_line(-50 * std::cos(kDeg), -50 * std::sin(kDeg),
+                            80 * std::cos(kDeg), 80 * std::sin(kDeg));
+    sk.set_construction(cl17, true);
+    auto ell = add_spanner_c_closed(sk);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{ell, PointRole::Center}, {pin, PointRole::Self}});
+    auto pick = world(-24.73, 4.0);
+    REQUIRE(sketch_tools::trim_entity(sk, ell.str(), pick[0], pick[1]));
+    double sa = 0.0;
+    double ea = 0.0;
+    int n_arc = 0;
+    for (const auto& e : sk.entities()) {
+        if (e.type != SketchEntityType::EllipticalArc || e.params.size() < 7) continue;
+        ++n_arc;
+        sa = sk.param(e.params[5]);
+        ea = sk.param(e.params[6]);
+    }
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    double c_area = 0.0;
+    std::ostringstream dump;
+    dump << err << " n=" << outlines.size() << " arc=" << n_arc << " sa=" << sa
+         << " ea=" << ea;
+    for (const auto& o : outlines) {
+        const double a = std::abs(o.area);
+        dump << " a=" << a;
+        if (a > 1000.0 && a < 2000.0) c_area = a;
+    }
+    INFO(dump.str());
+    CHECK(n_arc == 1);
+    CHECK(c_area == Approx(1495.80).margin(40.0));
+}
+
 TEST_CASE("origin-pinned C pad survives handle overflow trim after solve",
           "[rung07][replica][trim][overflow][origin]") {
     Sketch sk("PinnedOverflowC");

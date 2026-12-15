@@ -666,14 +666,26 @@ bool trim_circle(Sketch& s, EntityId id, double px, double py) {
     return true;
 }
 
+bool line_through_ellipse_centre(Vec2 a0, Vec2 a1, const EllipseAxes& ax) {
+    Vec2 d = sub(a1, a0);
+    double len2 = dot(d, d);
+    if (len2 < 1e-20) return false;
+    Vec2 c = {ax.cx, ax.cy};
+    Vec2 f = sub(c, a0);
+    double t = dot(f, d) / len2;
+    Vec2 on = add(a0, mul(d, t));
+    return hypot2(sub(c, on)) < 1.0;
+}
+
 bool collect_ellipse_intersections(const Sketch& s, const SketchEntity& ell,
                                    EntityId self_id, std::vector<double>& angs) {
     auto ax = axes_of(s, ell);
     if (!ax) return false;
     std::vector<double> solid;
     std::vector<double> construction;
-    auto push_hit = [&](Vec2 p, bool constr) {
-        if (!point_on_ellipse(*ax, p)) return;
+    auto push_hit = [&](Vec2 p, bool constr, double tol = 0.05) {
+        Vec2 q = ellipse_xy(*ax, ellipse_param(*ax, p));
+        if (hypot2(sub(p, q)) > tol) return;
         (constr ? construction : solid).push_back(normalize_angle(ellipse_param(*ax, p)));
     };
     for (const SketchEntity& other : s.entities()) {
@@ -682,12 +694,17 @@ bool collect_ellipse_intersections(const Sketch& s, const SketchEntity& ell,
         if (other.type == SketchEntityType::Line) {
             Vec2 a0 = line_end(s, other, PointRole::Start);
             Vec2 a1 = line_end(s, other, PointRole::End);
+            // Axis CLs through the ellipse centre (H and 17°) split the
+            // ellipse into semicircles. Mouth trim then kept a ~185° leftover
+            // and n=0 pad (film_spanner after origin pin; TRACE sa=4.40 ea=7.63).
+            if (constr && line_through_ellipse_centre(a0, a1, *ax)) continue;
             Vec2 d = sub(a1, a0);
             for (double t : line_ellipse_intersect_t(a0, a1, *ax, true)) {
                 push_hit(add(a0, mul(d, t)), constr);
             }
-            push_hit(a0, constr);
-            push_hit(a1, constr);
+            // Solved jaw tips sit 0.05–3 mm off the curve; still mouth cutters.
+            push_hit(a0, constr, k_trim_on_line_mm);
+            push_hit(a1, constr, k_trim_on_line_mm);
         } else if (other.type == SketchEntityType::Circle) {
             Vec2 c = {s.param(other.params[0]), s.param(other.params[1])};
             double r = s.param(other.params[2]);

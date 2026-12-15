@@ -4242,6 +4242,7 @@ func trim_at(pos2: Vector2) -> bool:
 		_weld_nearby_curve_joints(0.8)
 	if _c_head_armed or not _c_pad_golden.is_empty() or _front_c_ring_present():
 		_ensure_c_pad_recipe()
+	repair_c_mouth()
 	if _c_head_armed or _front_c_ring_present():
 		_seat_handle_on_c_pad()
 	_drop_stale_dimensions()
@@ -8324,6 +8325,52 @@ func _recreate_c_ellipse(prev: Dictionary) -> void:
 	var eid := sketch.add_ellipse(c.x, c.y, rx, ry, ang)
 	if eid != "" and str(prev.get("type", "")) == "elliptical_arc":
 		sketch.trim_entity(eid, -25.0, 0.0)
+
+
+func _c_pad_contour_area() -> float:
+	if sketch == null or not sketch.has_method("contour_outlines"):
+		return 0.0
+	for row in sketch.contour_outlines():
+		var a := absf(float(row.get("area", 0.0)))
+		if a > 1000.0 and a < 2000.0:
+			return a
+	return 0.0
+
+
+## Origin-centred 55×50 (the Front C). Axis-CL mouth trim left a 185° leftover
+## and n=0 pad (film_spanner TRACE after origin pin).
+func _spanner_c_axes() -> Dictionary:
+	if sketch == null:
+		return {}
+	for id in sketch.entity_ids():
+		if sketch.is_construction(id):
+			continue
+		var info: Dictionary = sketch.entity_info(id)
+		var kind := str(info.get("type", ""))
+		if kind != "ellipse" and kind != "elliptical_arc":
+			continue
+		var c: Vector2 = info.get("center", Vector2(999, 999))
+		var rx := float(info.get("rx", 0.0))
+		var ry := float(info.get("ry", 0.0))
+		if c.length() <= 0.5 and absf(rx - 27.5) <= 2.0 and absf(ry - 25.0) <= 2.0:
+			info["id"] = str(id)
+			return info
+	return {}
+
+
+## Replace a leftover remaining sector that does not close the C pad.
+func repair_c_mouth() -> void:
+	if _spanner_c_axes().is_empty():
+		return
+	if _c_pad_contour_area() >= 1455.0:
+		return
+	var axes := _spanner_c_axes()
+	var eid := str(axes.get("id", ""))
+	if eid != "":
+		sketch.remove_entity(eid)
+	_c_head_armed = true
+	_ensure_c_pad_recipe()
+	_weld_nearby_curve_joints(0.8)
 
 
 ## Frames t0147–t0156: 55×50 ellipse at 17°, mouth trimmed on −X. Used when

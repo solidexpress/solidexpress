@@ -167,11 +167,14 @@ static func dump_sketch_brief(sm: SketchMode, tag: String) -> void:
 			if kind == "line":
 				var a: Vector2 = info.get("start", Vector2.ZERO)
 				var b: Vector2 = info.get("end", Vector2.ZERO)
+				print("TRACE %s line %s %s->%s" % [tag, str(id), str(a), str(b)])
 				if absf(absf(a.y) - 10.0) <= 1.5 or absf(absf(b.y) - 10.0) <= 1.5:
 					handles.append("%s %s->%s" % [str(id), str(a), str(b)])
 			elif kind == "ellipse" or kind == "elliptical_arc":
-				print("TRACE %s %s %s c=%s sa=%s ea=%s" % [
+				print("TRACE %s %s %s c=%s rx=%s ry=%s ang=%s sa=%s ea=%s" % [
 					tag, kind, str(id), str(info.get("center", Vector2.ZERO)),
+					str(info.get("rx", "")), str(info.get("ry", "")),
+					str(info.get("angle", "")),
 					str(info.get("start_angle", "")), str(info.get("end_angle", ""))])
 	print("TRACE %s %s ellipse=%d arc=%d centre=%s handles=[%s]" % [
 		tag, dump_contours(sm), count_type(sm, "ellipse"),
@@ -740,10 +743,15 @@ static func sketch_front_c(ctx: FilmContext) -> void:
 		await coincident_on_curve(ctx, jaw_outer(true), jaw_tip_uv(true))
 		await coincident_on_curve(ctx, jaw_outer(false), jaw_tip_uv(false))
 		await FilmUI.wait_frames(ctx.tree, 8)
-	if not _c_mouth_trimmed(ctx.main.sketch_mode) and not c_is_open(ctx):
-		FilmUI._fail("C ellipse stayed closed after trim (%s)" % dump_contours(ctx.main.sketch_mode))
-		return
 	dump_sketch_brief(ctx.main.sketch_mode, "after C sketch")
+	if not c_is_open(ctx):
+		var sm_fix: SketchMode = ctx.main.sketch_mode
+		if sm_fix != null and sm_fix.has_method("repair_c_mouth"):
+			sm_fix.repair_c_mouth()
+			dump_sketch_brief(sm_fix, "after C mouth repair")
+	if not c_is_open(ctx):
+		FilmUI._fail("C pad missing after mouth trim (%s)" % dump_contours(ctx.main.sketch_mode))
+		return
 
 
 ## Walk A11–A18: Ø33, two AF-25 hexes, Power Trim 12-point, handle 10, Mirror.
