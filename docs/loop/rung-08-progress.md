@@ -1,6 +1,7 @@
 # Rung 8 progress
 
-- WIP fix8s: PanelLayout owns Timeline/Selection/Assembly/ViewHud/StatusBar. Stack + collapse; free rect for Frame/labels/walk. Suite `panel_layout`. Walk post-row overlap/target check. No PR.
+- WIP fix8s: confirm-r25 **DONE**. Kernel **0**. lint_suites now **270 ok** (confirm captured the old `panel_layout.suite` name). Godot **266/51** (first pass, before Timeline-left / SketchTools / Frame cap). Walks **5/76 12/44 4/46 9/32 3/36 14/46 10/46 47/48**. Panel overlap **0** on walks 3–8 (w1/w2 SketchTools∩LeftStack). Walk 8 A37 floor. No PR.
+- WIP fix8s: PanelLayout owns Timeline/Selection/Assembly/ViewHud/StatusBar. Stack + collapse; free rect for Frame/labels/walk. Suite `panel_layout_tests` **19/0**. Walk post-row overlap/target check. No PR.
 - WIP fix8s: N17 **PASS** with `SX_FAILURE_SHOTS=0` (16/16 N22…N17). `run_n17_aim` **49/0**. extrude_frame **20/0**. replan16 C1 iso **93/0**. Head `ff6aebbd`. No PR.
 - WIP fix8s: N17 source (not Esc): camera leak + edge-on aim + stale status. Repro `docs/loop/repro/walk1-N17-esc.md`. `frame_geometry` no longer in `begin`. Judge with `SX_FAILURE_SHOTS=0`. No PR.
 - WIP fix8s: iso-walk7 after XY_ALIGN 3.0: A24 **fillet 4** vol **42674** A26 neck **5/5** **42836** L4 two fillets. A28 face-pick blocked later (not A24). r24 remains the gate. Critique **8/10**. No PR.
