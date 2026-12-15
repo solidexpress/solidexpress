@@ -178,7 +178,7 @@ func _collect() -> Array:
 	_add_edge(out, "TopChrome", m.get("top_chrome"), "top", 100)
 	_add_edge(out, "StatusBar", _named(m, "StatusBar"), "bottom", 100)
 	_add_edge(out, "LeftStack", m.get("left_stack"), "left", 90)
-	_add_edge(out, "SketchTools", _named(m, "SketchTools"), "left", 88)
+	# SketchTools lives inside LeftStack — do not reserve it twice.
 	var ix = m.get("interaction")
 	var strip: Control = null
 	if ix != null:
