@@ -12,7 +12,8 @@ const PAD_PX := 16.0
 
 var view: DocumentView
 
-var _key := ""
+var _mesh_key := ""
+var _tris: Array[PackedVector3Array] = []
 var _polys: Array[PackedVector2Array] = []
 
 
@@ -20,22 +21,39 @@ func _process(_dt: float) -> void:
 	if view == null or not view.section_enabled or view.doc == null:
 		if not _polys.is_empty() or visible:
 			_polys.clear()
-			_key = ""
+			_tris.clear()
+			_mesh_key = ""
 			visible = false
 			queue_redraw()
 		return
 	visible = true
 	var key := "%s|%s|%s" % [view.doc.revision(), view.section_point(), view.section_normal()]
-	if key != _key:
-		_key = key
-		_rebuild()
+	if key != _mesh_key:
+		_mesh_key = key
+		_fetch_tris()
+	# Screen AABBs. A pan (walk 3 L7 pan_only) used to keep the old
+	# rectangles while WALL_POINT moved onto the discarded cut.
+	_project()
 	queue_redraw()
 
 
-func _rebuild() -> void:
-	_polys.clear()
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null or view == null or view.doc == null:
+func screen_centroid() -> Vector2:
+	if _polys.is_empty():
+		return Vector2.INF
+	var acc := Vector2.ZERO
+	var n := 0
+	for poly in _polys:
+		for p in poly:
+			acc += p
+			n += 1
+	if n == 0:
+		return Vector2.INF
+	return acc / float(n)
+
+
+func _fetch_tris() -> void:
+	_tris.clear()
+	if view == null or view.doc == null:
 		return
 	if not view.doc.has_method("section_cap_mesh"):
 		return
@@ -53,10 +71,25 @@ func _rebuild() -> void:
 				continue
 			var t := 0
 			while t + 2 < idx.size():
-				var poly := _screen_rect(cam, verts[idx[t]], verts[idx[t + 1]], verts[idx[t + 2]])
-				if poly.size() == 4:
-					_polys.append(poly)
+				var tri := PackedVector3Array()
+				tri.append(verts[idx[t]])
+				tri.append(verts[idx[t + 1]])
+				tri.append(verts[idx[t + 2]])
+				_tris.append(tri)
 				t += 3
+
+
+func _project() -> void:
+	_polys.clear()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or view == null:
+		return
+	for tri in _tris:
+		if tri.size() < 3:
+			continue
+		var poly := _screen_rect(cam, tri[0], tri[1], tri[2])
+		if poly.size() == 4:
+			_polys.append(poly)
 
 
 func _screen_rect(cam: Camera3D, a: Vector3, b: Vector3, c: Vector3) -> PackedVector2Array:

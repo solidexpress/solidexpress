@@ -10529,18 +10529,16 @@ func _label_safe_screen_rect() -> Rect2:
 		var canvas: Rect2 = camera.sketch_fit_canvas_rect(Vector2.ZERO, false)
 		if canvas.size.x > 32.0 and canvas.size.y > 32.0 and rect.intersects(canvas):
 			rect = rect.intersection(canvas)
+			# Timeline-left is for Frame/picks (walk 3 L7). Labels keep the
+			# rail inset so 4 px glyph gaps still fit (replan19 2 breaches).
+			var rail := maxf(4.0, ChromeDock.sketch_rail_right)
+			if rect.position.x > rail + 1.0:
+				var extra := rect.position.x - rail
+				rect.position.x = rail
+				rect.size.x += extra
 			# A label flush with the canvas edge fails encloses() on float error.
 			if rect.size.x > 4.0 and rect.size.y > 4.0:
 				rect = Rect2(rect.position + Vector2(1, 1), rect.size - Vector2(2, 2))
-	var host := get_parent()
-	while host != null and host.get("panel_layout") == null:
-		host = host.get_parent()
-	if host != null:
-		var layout = host.get("panel_layout")
-		if layout != null and layout.has_method("free_rect"):
-			var free: Rect2 = layout.free_rect()
-			if free.size.x > 32.0 and free.size.y > 32.0 and rect.intersects(free):
-				rect = rect.intersection(free)
 	return rect
 
 
@@ -10753,19 +10751,37 @@ func _open_label_glyph_gap(cam: Camera3D, k: float) -> void:
 			if typeof(dim) != TYPE_DICTIONARY or dim.get("label_pos", null) == null:
 				continue
 			# Slot-cap R stays beside the stadium (V3 1.5r+6). Glyph-gap
-			# walks used to shove the far `5` 40 mm off the AABB.
-			if _seated_curve_dimension(dim) or _is_slot_cap_radius(dim):
-				continue
+			# walks used to shove the far `5` 40 mm off the AABB. Still
+			# separate 45° vs Ø22.5 (replan19 sep=0.14).
+			var skip_glyph := _seated_curve_dimension(dim) or _is_slot_cap_radius(dim)
 			var rect := _projected_label_rect(dim, cam, k)
 			var push := Vector2.ZERO
-			for gr in glyphs:
-				var sep := _rect_separation(rect, gr)
-				if sep >= min_gap:
+			if not skip_glyph:
+				for gr in glyphs:
+					var sep := _rect_separation(rect, gr)
+					if sep >= min_gap:
+						continue
+					var away := rect.get_center() - gr.get_center()
+					if away.length_squared() < 1.0:
+						away = Vector2(0.0, -1.0)
+					push += away.normalized() * (min_gap - sep + 1.5)
+			# replan19: one label pair sat 0–4 px apart after Timeline-left
+			# squeezed the safe rect (2 breaches = A-vs-B counted twice).
+			const LABEL_PAIR_GAP := 4.0
+			for j in range(dimensions.size()):
+				if j == i:
 					continue
-				var away := rect.get_center() - gr.get_center()
-				if away.length_squared() < 1.0:
-					away = Vector2(0.0, -1.0)
-				push += away.normalized() * (min_gap - sep + 1.5)
+				var other: Dictionary = dimensions[j]
+				if typeof(other) != TYPE_DICTIONARY or other.get("label_pos", null) == null:
+					continue
+				var orect := _projected_label_rect(other, cam, k)
+				var osep := _rect_separation(rect, orect)
+				if osep >= LABEL_PAIR_GAP:
+					continue
+				var oaway := rect.get_center() - orect.get_center()
+				if oaway.length_squared() < 1.0:
+					oaway = Vector2(0.0, -1.0)
+				push += oaway.normalized() * (LABEL_PAIR_GAP - osep + 1.5)
 			if push.length_squared() < 0.25:
 				continue
 			var clamp_off := Vector2.ZERO

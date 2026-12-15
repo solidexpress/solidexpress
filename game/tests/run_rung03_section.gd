@@ -123,6 +123,7 @@ func _section_top_and_cap(ctx: FilmContext) -> void:
 	check(status_text.contains("Section Top") or joined.contains("Section Top"),
 			"status names Top (got '%s' / '%s')" % [status_text, joined])
 	await _assert_cap_pixels(ctx, true)
+	await _assert_cap_follows_pan(ctx)
 	# Second click turns off.
 	await FilmUI.click_control(ctx, btn, FilmUICues.alert("Section", "Section off"))
 	await process_frame
@@ -244,6 +245,7 @@ func _shell_last_thickness_and_k(ctx: FilmContext) -> void:
 	check(ctx.view.section_enabled and str(ctx.view.section_plane_name) == "Top",
 			"Top section on the 1 mm shell")
 	await _assert_cap_pixels(ctx, true)
+	await _assert_cap_follows_pan(ctx)
 	var btn: Button = ctx.main.find_child("Section", true, false) as Button
 	if btn != null and ctx.main.view_hud != null:
 		ctx.main.view_hud.sync_from_view(ctx.view)
@@ -255,6 +257,37 @@ func _shell_last_thickness_and_k(ctx: FilmContext) -> void:
 	await process_frame
 	await process_frame
 	check(field.text == "1", "refused 30 mm restores last thickness 1 (got '%s')" % field.text)
+
+
+func _assert_cap_follows_pan(ctx: FilmContext) -> void:
+	# Walk 3 L7 pan_only moved WALL_POINT while SectionCap kept the old
+	# screen AABBs (mesh key ignored the camera). Overlay must follow.
+	var cap: SectionCap = ctx.main.find_child("SectionCap", true, false) as SectionCap
+	check(cap != null, "SectionCap node exists")
+	if cap == null:
+		return
+	await process_frame
+	await process_frame
+	var before: Vector2 = cap.screen_centroid()
+	check(before.is_finite(), "cap overlay has screen polys before pan")
+	var cam: OrbitCamera = ctx.main.camera
+	if cam == null:
+		return
+	var old_pivot: Vector3 = cam.pivot
+	cam.pivot = old_pivot + cam.global_transform.basis.x * 25.0
+	if cam.has_method("_update_transform"):
+		cam._update_transform()
+	await process_frame
+	await process_frame
+	var after: Vector2 = cap.screen_centroid()
+	check(after.is_finite(), "cap overlay has screen polys after pan")
+	check(before.distance_to(after) > 8.0,
+			"cap overlay follows pan (before %s after %s)" % [str(before), str(after)])
+	cam.pivot = old_pivot
+	if cam.has_method("_update_transform"):
+		cam._update_transform()
+	await process_frame
+	await _assert_cap_pixels(ctx, true)
 
 
 func _assert_cap_pixels(ctx: FilmContext, section_on: bool) -> void:
