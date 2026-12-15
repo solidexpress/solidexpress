@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8t: confirm-r27 Godot 128/5 (spanner, property, fillet, replan14 fill 0.533, replan19_glyphs). Kernel **514/0**. Walks after. No PR.
 - WIP fix8t: confirm-r27 Godot 35/1 (`film_spanner` only — known). Kernel **514/0**. Layout-class fails from r26 gone. Walks after. No PR.
 - WIP fix8t: starting confirm-r27 after free-rect fix. Isolated green: panel_layout **21/0**, camera **104/0**, replan13_frame, hexkey, jaw_label, automation_bridge, replan17_glyphs. replan14 fill 0.533 leftover. No input-design. No PR.
 - WIP fix8t: killed confirm-r26 before walks. Godot 136/32 — Frame pan from corner Assembly eating the bottom band (Ø20 y=-175, hexkey y=-17). Free-rect only full-span edges; sketch Frame pans once. Re-running layout + replan13. No PR.
