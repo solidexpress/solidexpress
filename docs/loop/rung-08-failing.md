@@ -1,6 +1,16 @@
-# Rung 8 failing — confirm-r24 (fix8s)
+# Rung 8 failing — confirm-r24 (fix8s) + fix8t film_spanner finding
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `03a23dc1`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+
+## Finding (fix8t, 3 tries) — `film_spanner` C pad after origin pin
+
+Solver is now bit-identical (run1==run2 logs). Origin pin holds the ellipse centre through every dim (≤0.5 mm). That made mouth trim *hit*, which exposed the next bug.
+
+TRACE after C sketch (try 3, `a308ce9a`): **one** jaw line `(-25.22, 1.40)→(-5.36, 7.48)`, **no** mirrored lower jaw, elliptical_arc sa=1.72 ea=7.63 (~338° leftover), **n=0** contours. Recipe remaining (−153°…153°) still n=0 — jaws+R15 do not close. Mirror of the upper jaw is missing (origin construction point likely stole the axis pick).
+
+Tries: (1) origin coincident + Fix-on-center + centre-drift check → overflow n=1 ring 275.2 (pad already gone). (2) skip axis CLs + 3 mm jaw-end hits + repair in `trim_at` → stacked 19 arcs, n=9 area=4341. (3) drop-all C arcs once, do not arm C-head → still n=0, one jaw.
+
+Carry **rung 9**: film C pad after origin pin (missing Mirror jaw / mouth remaining). Do not loosen A_C. Walk 7 A21 still the product C. Input design (step 5) not started (1–4 not green).
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 2026-12-15T02:27:04Z at `build/confirm-r24`. Kernel **508/0** (11551). Lint **268**. Headless **264/1**. Walks **75 FAIL2 / 43 FAIL1 / 45 FAIL1 / 31 FAIL1 / 35 FAIL1 / 45 FAIL1 / 41 FAIL5 / 47 FAIL1**. wrench-t14 **18/22** stays DIAG (T=14). Walk 4 A10 **PASS cons=2**. Walk 1 N17 **PASS**. Walk 3 L7 **PASS**. Walk 8 final **10/10**. Walk 7 final **7/8** vol **37988.8**.
 
