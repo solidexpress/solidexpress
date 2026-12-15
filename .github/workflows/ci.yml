@@ -62,7 +62,7 @@ jobs:
       - name: Run solver determinism (Catch2)
         run: |
           export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          ctest --test-dir build -R '^test_solver_determinism$' --output-on-failure
+          ctest --test-dir build/sxkernel -R '^test_solver_determinism$' --output-on-failure
 
   # PR/push compile check: macOS kernel against source-built OCCT 8.0.1.
   macos-kernel:
@@ -98,7 +98,7 @@ jobs:
       - name: Run solver determinism (Catch2)
         run: |
           export DYLD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
-          ctest --test-dir build -R '^test_solver_determinism$' --output-on-failure
+          ctest --test-dir build/sxkernel -R '^test_solver_determinism$' --output-on-failure
 
   # Godot headless suites need a local Godot binary (tools/godot/godot).
   godot-smoke:

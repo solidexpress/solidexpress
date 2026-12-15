@@ -111,7 +111,7 @@ jobs:
             -DSX_BUILD_TESTS=ON
           cmake --build build -j "$(nproc)" --target sxkernel_tests
           ./build/sxkernel/sxkernel_tests
-          ctest --test-dir build -R '^test_solver_determinism$' --output-on-failure
+          ctest --test-dir build/sxkernel -R '^test_solver_determinism$' --output-on-failure
 
       - name: Run packaging/ci/run_suites.sh (full tier, non-required)
         continue-on-error: true
