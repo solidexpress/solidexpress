@@ -8,6 +8,7 @@ Disable with `SX_FAILURE_SHOTS=0`.
 
 | Walk | Row | Short | Source | Verdict | Folder |
 |------|-----|-------|--------|---------|--------|
+| 1 | A13 | commit-14 | live-rerun | FAIL | [1-A13-commit-14](1-A13-commit-14/) |
 | 1 | A15 | godot-floor | live-rerun | FAIL | [1-A15-godot-floor](1-A15-godot-floor/) |
 | 1 | A4 | lines-as-fat | r20-film | FAIL | [1-A4-lines-as-fat](1-A4-lines-as-fat/) |
 | 1 | A8r | viewhud-z | r20-film | FAIL | [1-A8r-viewhud-z](1-A8r-viewhud-z/) |
@@ -41,10 +42,21 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 4 | A21 | godot-floor | live-rerun | FAIL | [4-A21-godot-floor](4-A21-godot-floor/) |
 | 4 | L4 | construction-style | live-rerun | FAIL | [4-L4-construction-style](4-L4-construction-style/) |
 | 4 | N5 | reopen-cascade | live-rerun | FAIL | [4-N5-reopen-cascade](4-N5-reopen-cascade/) |
-| 5 | A12 | vertical-skip | r20-film | FAIL | [5-A12-vertical-skip](5-A12-vertical-skip/) |
+| 5 | A12 | vertical-skip | live-rerun | FAIL runner-gap | [5-A12-vertical-skip](5-A12-vertical-skip/) |
+| 5 | A13 | eight-circles | live-rerun | FAIL | [5-A13-eight-circles](5-A13-eight-circles/) |
+| 5 | A15 | cut | live-rerun | FAIL | [5-A15-cut](5-A15-cut/) |
+| 5 | A18 | mirror | live-rerun | FAIL | [5-A18-mirror](5-A18-mirror/) |
+| 5 | A20 | reshell | live-rerun | FAIL | [5-A20-reshell](5-A20-reshell/) |
+| 5 | A23 | final | live-rerun | FAIL | [5-A23-final](5-A23-final/) |
 | 5 | A25 | godot-floor | live-rerun | FAIL | [5-A25-godot-floor](5-A25-godot-floor/) |
+| 5 | L3 | eight-visible | live-rerun | FAIL | [5-L3-eight-visible](5-L3-eight-visible/) |
+| 5 | N3 | refused | live-rerun | FAIL | [5-N3-refused](5-N3-refused/) |
+| 5 | N6 | final | live-rerun | FAIL | [5-N6-final](5-N6-final/) |
 | 6 | A13 | open-loop | r20-film | FAIL | [6-A13-open-loop](6-A13-open-loop/) |
+| 6 | A23 | one-body | live-rerun | FAIL | [6-A23-one-body](6-A23-one-body/) |
 | 6 | A36 | godot-floor | live-rerun | FAIL | [6-A36-godot-floor](6-A36-godot-floor/) |
+| 6 | A4 | command | live-rerun | FAIL runner-gap | [6-A4-command](6-A4-command/) |
+| 6 | N3 | one-body | live-rerun | FAIL | [6-N3-one-body](6-N3-one-body/) |
 | 7 | A18 | power-trim | r20-state | FAIL | [7-A18-power-trim](7-A18-power-trim/) |
 | 7 | A24 | command | live-rerun | FAIL runner-gap | [7-A24-command](7-A24-command/) |
 | 7 | A26 | neck | live-rerun | FAIL | [7-A26-neck](7-A26-neck/) |
@@ -54,4 +66,4 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 
-45 captured miss(es).
+57 captured miss(es).

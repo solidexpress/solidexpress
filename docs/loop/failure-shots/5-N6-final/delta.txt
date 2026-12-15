@@ -1,0 +1,20 @@
+camera.distance 542.1418 -> 604.5576
+camera.pitch 0.6981 -> 1.5708
+camera.position[0] -238.209 -> 13.3863
+camera.position[1] -340.1977 -> 2.8993
+camera.position[2] 348.482 -> 604.5576
+camera.size 832.0 -> 927.7867
+camera.target[0] 0.0 -> 13.3863
+camera.target[1] 0.0 -> 2.8993
+camera.yaw -0.6109 -> 0.0
+input.last_accepted_code 55 -> -1
+input.memo_n 30 -> 0
+panels.free[0] 334.0 -> 112.0
+panels.free[1] 122.0 -> 43.0
+panels.free[2] 811.0 -> 1033.0
+panels.free[3] 640.0 -> 719.0
+panels.items list 6->5 [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", … -> [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", …
+selection.bodies len 1->0
+selection.body 'a142d3a6-a1ec-40d0-90a5-95891e1c69c5' -> ''
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r27/walk5/final-reopen.3mf'
+undo.doc 14 -> 0

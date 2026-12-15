@@ -1,0 +1,5 @@
+input.last_accepted_code 48 -> 4194305
+input.memo_n 6 -> 15
+scratch.sketch.tool 12 -> 6
+status 'Pattern needs a selection' -> 'Tool dropped — Esc again exits the sketch'
+tool.id 12 -> 6

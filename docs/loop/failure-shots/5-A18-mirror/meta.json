@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "exported=ok: mirror.3mf; mirror=FAIL: 7/8 passed; solid half=ok: PASS  solidHalf   got True  want inside (0,0,-125); bbox=ok: PASS  bbox        got 225.000\u00d7224.930\u00d7520.000 min (-112.500,-112.465,-260.000)  want 225.000\u00d7225.000\u00d7520.000 min (-112.500,-112.500,-260.000) \u00b1 0.2",
+  "resolution": "1280x800",
+  "row": "A18",
+  "seconds": 2.29,
+  "short": "mirror",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 5
+}

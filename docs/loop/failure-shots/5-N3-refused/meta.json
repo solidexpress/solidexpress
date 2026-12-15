@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "refused=FAIL: Pattern needs a selection; no extra=ok: 0 -> 0; esc=ok: count=None; field 8=FAIL: field='1'",
+  "resolution": "1280x800",
+  "row": "N3",
+  "seconds": 6.92,
+  "short": "refused",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 5
+}

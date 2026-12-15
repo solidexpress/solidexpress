@@ -1,0 +1,9 @@
+hover.snap len 2->0
+input.last_accepted_code 4194325 -> 48
+input.memo_n 62 -> 6
+scratch.sketch.tool 6 -> 12
+sketch_live.snap len 2->0
+status 'No sketch entities' -> 'Pattern needs a selection'
+tool.id 6 -> 12
+tool.name 'center' -> 'circular'
+tool.variant 'center' -> 'circular'
