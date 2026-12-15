@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: iso3 L7 still [29,32,41] — F framed leftover body size 529 (f010 1 mm wall ~1 px). pan_only frame_target WALL_POINT. fillet **30/0** replan14 **42/0**. glyphs/traces still red. No PR.
 - WIP fix8u: iso7 A4 **PASS** ellipse (0,0). iso6 A4 **PASS** r=10. iso5 A12 Vertical **PASS** A13 n=8. panel_layout **27/0** HUD BR. property **17/0**. origin_anchor **140/0**. visual_ux **147/0**. iso-walk3 in flight. No PR.
 - WIP fix8u: product `04d5c889`. Kernel **514/0**. panel_layout **25/0** (FinishBar+Timeline). state_delta **115/0**. wall_samples **5/5**. iso-walk7 A4 + Godot ux/origin/visual/property in flight. No PR.
 - WIP fix8u: Frame canvas insets FinishBar + Timeline-left (walk 6 f010→f015 Done; walk 7 A4 2 pts; walk 3 L7 Timeline). A13 deselect-keep stays quiet. L12 zoom-and-restore. OCCT building. No PR.

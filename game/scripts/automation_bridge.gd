@@ -342,6 +342,15 @@ func _frame_geometry_pick(req: Dictionary, skip_empty: bool = false) -> bool:
 	if not have:
 		return false
 	var ms = main.get("model_space")
+	# L7: leftover body selection + F zoomed out to size 529 so the 1 mm
+	# shell wall was ~1 px (f010 postage-stamp, sample [29,32,41]). Pan the
+	# wall into the free canvas without changing iso zoom.
+	if bool(req.get("pan_only", false)):
+		var world_pan: Vector3 = ms.to_global(world3) if ms != null else world3
+		var layout_pan = main.get("panel_layout")
+		if layout_pan != null and cam.has_method("keep_world_in_canvas"):
+			cam.keep_world_in_canvas(world_pan, layout_pan.free_rect())
+		return true
 	cam.pivot = ms.to_global(world3) if ms != null else world3
 	var half := tan(deg_to_rad(float(cam.fov)) * 0.5)
 	cam.distance = clampf(span / (2.0 * maxf(half, 1e-6)), 1.0, 20000.0)
