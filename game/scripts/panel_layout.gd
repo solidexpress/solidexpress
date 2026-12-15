@@ -50,7 +50,11 @@ func reflow(main: Node = null) -> void:
 	var status_top := vp.y
 	for spec in slots:
 		if str(spec.get("name", "")) == "StatusBar":
-			status_top = minf(status_top, _live_rect(spec).position.y)
+			var sr := _live_rect(spec)
+			# Ignore a StatusBar that is not actually on the bottom of this
+			# viewport (headless 64px window vs 1280 fallback).
+			if sr.position.y > vp.y * 0.6:
+				status_top = minf(status_top, sr.position.y)
 	for spec in slots:
 		if not bool(spec.get("edge", false)):
 			continue
@@ -63,7 +67,7 @@ func reflow(main: Node = null) -> void:
 		if er.size.x >= 2.0 and er.size.y >= 2.0:
 			_reserve(str(spec["name"]), er)
 			occupied.append(er)
-			edges.append(er)
+			edges.append({"name": str(spec["name"]), "rect": er})
 	var floating: Array = []
 	for spec in slots:
 		if not bool(spec.get("edge", false)):
@@ -80,10 +84,22 @@ func reflow(main: Node = null) -> void:
 			occupied.append(stay)
 			continue
 		var want: Vector2 = spec["size"]
-		var placed := _place(spec, want, occupied, edges, vp, false)
+		var preferred := str(spec.get("anchor", "tl"))
+		var order: Array = FALLBACK.get(preferred, [preferred])
+		var home: Array = [preferred]
+		var rest: Array = []
+		for a in order:
+			if str(a) != preferred:
+				rest.append(str(a))
+		var placed := _place(spec, want, occupied, edges, vp, false, home)
 		if placed.size == Vector2.ZERO and bool(spec.get("collapsible", false)):
 			var header := Vector2(want.x, float(spec.get("header", HEADER_H)))
-			placed = _place(spec, header, occupied, edges, vp, true)
+			placed = _place(spec, header, occupied, edges, vp, true, home)
+		if placed.size == Vector2.ZERO:
+			placed = _place(spec, want, occupied, edges, vp, false, rest)
+		if placed.size == Vector2.ZERO and bool(spec.get("collapsible", false)):
+			var header2 := Vector2(want.x, float(spec.get("header", HEADER_H)))
+			placed = _place(spec, header2, occupied, edges, vp, true, rest)
 		if placed.size == Vector2.ZERO:
 			placed = _force(spec, want, edges, vp)
 		_apply(ctrl, placed, bool(spec.get("collapsible", false)) and placed.size.y <= HEADER_H + 1.0)
@@ -140,6 +156,7 @@ static func apply_rect(ctrl: Control, r: Rect2) -> void:
 	ctrl.grow_vertical = Control.GROW_DIRECTION_END
 	ctrl.position = r.position
 	ctrl.size = r.size
+	ctrl.custom_minimum_size.x = r.size.x
 	ctrl.offset_left = r.position.x
 	ctrl.offset_top = r.position.y
 	ctrl.offset_right = r.end.x
@@ -170,7 +187,7 @@ func _collect() -> Array:
 	_add_float(out, "ViewHud", m.get("view_hud"), "br", 85, false)
 	_add_float(out, "Assembly", m.get("assembly_panel"), "br", 55, true)
 	_add_float(out, "Timeline", m.get("timeline"), "tl", 50, true)
-	_add_float(out, "Variables", m.get("variables_panel"), "tl", 40, true)
+	_add_float(out, "Variables", m.get("variables_panel"), "tr", 40, true)
 	return out
 
 
@@ -222,14 +239,22 @@ func _live_rect(spec: Dictionary) -> Rect2:
 	return c.get_global_rect()
 
 
-func _place(spec: Dictionary, size: Vector2, occupied: Array, edges: Array, vp: Vector2, collapsed: bool) -> Rect2:
-	var preferred := str(spec.get("anchor", "tl"))
-	var order: Array = FALLBACK.get(preferred, ["tl", "tr", "bl", "br"])
+func _place(spec: Dictionary, size: Vector2, occupied: Array, edges: Array, vp: Vector2, collapsed: bool, order: Array = []) -> Rect2:
+	if order.is_empty():
+		var preferred := str(spec.get("anchor", "tl"))
+		order = FALLBACK.get(preferred, ["tl", "tr", "bl", "br"])
 	for anchor in order:
 		var origin := _origin(str(anchor), size, occupied, edges, vp)
 		if origin.x < -1.0:
 			continue
-		var rect := Rect2(origin, size)
+		var sz := size
+		var a := str(anchor)
+		if a == "tl" or a == "bl" or a == "left":
+			var budget := vp.x * 0.5 - origin.x - PAD
+			if budget < 80.0:
+				continue
+			sz.x = minf(sz.x, budget)
+		var rect := Rect2(origin, sz)
 		if _fits(rect, vp) and not _hits(rect, occupied):
 			_collapsed[str(spec["name"])] = collapsed
 			return rect
@@ -241,8 +266,13 @@ func _force(spec: Dictionary, size: Vector2, edges: Array, vp: Vector2) -> Rect2
 	var origin := _origin(preferred, size, [], edges, vp)
 	if origin.x < 0.0:
 		origin = Vector2(PAD, ChromeDock.top_inset)
-	var rect := Rect2(origin, size)
-	rect.position.x = clampf(rect.position.x, PAD, maxf(PAD, vp.x - size.x - PAD))
+	var sz := size
+	if preferred == "tl" or preferred == "bl" or preferred == "left":
+		var budget := vp.x * 0.5 - origin.x - PAD
+		if budget >= 80.0:
+			sz.x = minf(sz.x, budget)
+	var rect := Rect2(origin, sz)
+	rect.position.x = clampf(rect.position.x, PAD, maxf(PAD, vp.x - sz.x - PAD))
 	rect.position.y = clampf(rect.position.y, ChromeDock.top_inset,
 			maxf(ChromeDock.top_inset, vp.y - ChromeDock.bottom_inset - size.y))
 	return rect
@@ -309,12 +339,27 @@ func _stack_up(x: float, y: float, size: Vector2, occupied: Array, top: float) -
 	return trial
 
 
+func _edge_rect(item) -> Rect2:
+	if item is Dictionary:
+		return item["rect"]
+	return item as Rect2
+
+
+func _edge_name(item) -> String:
+	if item is Dictionary:
+		return str(item.get("name", ""))
+	return ""
+
+
 func _band_left(occupied: Array, vp: Vector2) -> float:
 	var left := maxf(PAD, ChromeDock.rail_right)
 	var min_h := maxf(80.0, vp.y * 0.18)
 	for r in occupied:
-		var rect := r as Rect2
-		if rect.get_center().x < vp.x * 0.35 and rect.size.y > min_h:
+		var n := _edge_name(r)
+		if n == "SelectionStrip" or n == "StatusBar" or n == "TopChrome":
+			continue
+		var rect := _edge_rect(r)
+		if rect.position.x < vp.x * 0.22 and rect.size.y > min_h:
 			left = maxf(left, rect.end.x + GAP)
 	return left
 
@@ -323,7 +368,10 @@ func _band_right(occupied: Array, vp: Vector2) -> float:
 	var right := vp.x - PAD
 	var min_h := maxf(80.0, vp.y * 0.18)
 	for r in occupied:
-		var rect := r as Rect2
+		var n := _edge_name(r)
+		if n == "SelectionStrip" or n == "StatusBar" or n == "TopChrome":
+			continue
+		var rect := _edge_rect(r)
 		if rect.get_center().x > vp.x * 0.65 and rect.size.y > min_h:
 			right = minf(right, rect.position.x - GAP)
 	return right
@@ -332,8 +380,11 @@ func _band_right(occupied: Array, vp: Vector2) -> float:
 func _band_top(occupied: Array, vp: Vector2) -> float:
 	var top := maxf(PAD, ChromeDock.top_inset)
 	for r in occupied:
-		var rect := r as Rect2
-		if rect.get_center().y < vp.y * 0.22 and rect.size.x > 40.0:
+		var n := _edge_name(r)
+		if n == "StatusBar" or n == "LeftStack" or n == "SketchTools":
+			continue
+		var rect := _edge_rect(r)
+		if rect.position.y < vp.y * 0.22 and rect.size.x > 40.0:
 			top = maxf(top, rect.end.y + GAP)
 	return top
 
@@ -341,7 +392,14 @@ func _band_top(occupied: Array, vp: Vector2) -> float:
 func _band_bottom(occupied: Array, vp: Vector2) -> float:
 	var bottom := vp.y - maxf(PAD, ChromeDock.bottom_inset)
 	for r in occupied:
-		var rect := r as Rect2
+		var n := _edge_name(r)
+		if n != "StatusBar" and n != "":
+			var rect_skip := _edge_rect(r)
+			if rect_skip.position.y < vp.y * 0.6:
+				continue
+		var rect := _edge_rect(r)
+		if n == "StatusBar" and rect.position.y < vp.y * 0.6:
+			continue
 		if rect.get_center().y > vp.y * 0.78 and rect.size.x > 40.0:
 			bottom = minf(bottom, rect.position.y - GAP)
 	return bottom

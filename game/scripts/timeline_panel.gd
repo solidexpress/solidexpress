@@ -202,7 +202,10 @@ func _get_minimum_size() -> Vector2:
 	var h := custom_minimum_size.y
 	if h <= 0.0:
 		h = 160.0
-	return Vector2(PANEL_WIDTH, h)
+	var w := custom_minimum_size.x
+	if w <= 0.0:
+		w = PANEL_WIDTH
+	return Vector2(minf(PANEL_WIDTH, w), h)
 
 
 func set_layout_collapsed(on: bool) -> void:
@@ -254,11 +257,13 @@ func _clamp_height() -> void:
 			var pinned: float = host.pinned_timeline_top()
 			if pinned >= 0.0:
 				top = pinned
-	custom_minimum_size = Vector2(PANEL_WIDTH, h)
-	size = Vector2(PANEL_WIDTH, h)
 	if host != null and host.get("panel_layout") != null:
+		custom_minimum_size.y = h
+		size.y = h
 		host.panel_layout.reflow(host)
 		return
+	custom_minimum_size = Vector2(PANEL_WIDTH, h)
+	size = Vector2(PANEL_WIDTH, h)
 	position = Vector2(left, top)
 	offset_left = left
 	offset_top = top

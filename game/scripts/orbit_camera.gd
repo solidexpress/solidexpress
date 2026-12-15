@@ -953,7 +953,7 @@ func _frame_world_aabb(united: AABB, center_on_bounds := false) -> void:
 			if center_on_bounds:
 				distance *= _centered_fit_scale(vp_size, canvas)
 			else:
-				distance *= maxf(vp_size.x / canvas.size.x, vp_size.y / canvas.size.y)
+				distance *= minf(maxf(vp_size.x / canvas.size.x, vp_size.y / canvas.size.y), 2.0)
 	distance = clampf(distance, MIN_DISTANCE, MAX_DISTANCE)
 	_update_transform()
 	# Standard views look at the part. Frame / F shifts into the free canvas.
@@ -975,7 +975,10 @@ func _centered_fit_scale(vp_size: Vector2, canvas: Rect2) -> float:
 	var bot_room := canvas.end.y - vp_c.y
 	var half_w := maxf(minf(left_room, right_room), 32.0)
 	var half_h := maxf(minf(top_room, bot_room), 32.0)
-	return maxf(vp_size.x / (half_w * 2.0), vp_size.y / (half_h * 2.0))
+	# Cap so a top-heavy chrome stack cannot shrink a standard view to a
+	# postage stamp (extrude_frame: 123 px of 1280). Frame / F still pans
+	# into the free canvas without this cap.
+	return minf(maxf(vp_size.x / (half_w * 2.0), vp_size.y / (half_h * 2.0)), 2.0)
 
 
 func _pan_by_pixels(dc: Vector2) -> void:
