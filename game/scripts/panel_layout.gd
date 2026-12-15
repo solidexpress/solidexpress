@@ -442,20 +442,26 @@ func _compute_free(vp: Vector2) -> Rect2:
 	var t := PAD
 	var rgt := vp.x - PAD
 	var b := vp.y - PAD
+	# Only a panel that spans most of an edge eats that whole band.
+	# A corner Assembly/ViewHud with cy>0.75 used to shrink the *entire*
+	# bottom, so Frame panned the sketch to y=-175 (replan13 Ø20/Ø45).
+	var wide := vp.x * 0.45
+	var tall := maxf(80.0, vp.y * 0.45)
 	for rec in _reserved:
 		var rect: Rect2 = rec["rect"]
 		if rect.size.x < 2.0 or rect.size.y < 2.0:
 			continue
+		var n := str(rec.get("name", ""))
 		var cx := rect.get_center().x
 		var cy := rect.get_center().y
-		var min_h := maxf(80.0, vp.y * 0.18)
-		if cx < vp.x * 0.35 and rect.size.y > min_h:
+		if n == "LeftStack" or n == "SketchTools" \
+				or (cx < vp.x * 0.35 and rect.size.y > tall):
 			l = maxf(l, rect.end.x + GAP)
-		if cx > vp.x * 0.65 and rect.size.y > min_h:
+		if n == "ViewHud" or (cx > vp.x * 0.65 and rect.size.y > tall):
 			rgt = minf(rgt, rect.position.x - GAP)
-		if cy < vp.y * 0.25 and rect.size.x > 40.0:
+		if n == "TopChrome" or (cy < vp.y * 0.25 and rect.size.x > wide):
 			t = maxf(t, rect.end.y + GAP)
-		if cy > vp.y * 0.75 and rect.size.x > 40.0:
+		if n == "StatusBar" or (cy > vp.y * 0.75 and rect.size.x > wide):
 			b = minf(b, rect.position.y - GAP)
 	if rgt - l < 64.0 or b - t < 64.0:
 		return Rect2(Vector2.ZERO, vp)

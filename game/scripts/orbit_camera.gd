@@ -947,7 +947,10 @@ func _frame_world_aabb(united: AABB, center_on_bounds := false) -> void:
 	if vp != null:
 		vp_size = vp.get_visible_rect().size
 	var canvas := Rect2()
-	if vp_size.y > 1.0:
+	# Headless unit tests boot a ~64px window. Chrome-pan against a 1280
+	# fallback free_rect walked the pivot off the body (camera_tests).
+	var chrome_pan := vp_size.x >= 400.0 and vp_size.y >= 300.0
+	if chrome_pan:
 		canvas = sketch_fit_canvas_rect(vp_size)
 		if canvas.size.x > 1.0 and canvas.size.y > 1.0:
 			if center_on_bounds:
@@ -959,7 +962,7 @@ func _frame_world_aabb(united: AABB, center_on_bounds := false) -> void:
 	# Standard views look at the part. Frame / F shifts into the free canvas.
 	if center_on_bounds:
 		return
-	if canvas.size.x > 1.0 and canvas.size.y > 1.0:
+	if chrome_pan and canvas.size.x > 1.0 and canvas.size.y > 1.0:
 		var dc := canvas.get_center() - vp_size * 0.5
 		if dc.length_squared() >= 1e-8:
 			_pan_by_pixels(dc)
@@ -1258,7 +1261,7 @@ func apply_pose(pose: Dictionary) -> void:
 ## Pass `model_up` = sketch plane +Y so screen axes match the plane (not world UP).
 func enter_sketch_view(
 		normal: Vector3, frame_center: Vector3, frame_radius: float,
-		model_up: Vector3 = Vector3.ZERO) -> void:
+		model_up: Vector3 = Vector3.ZERO, fit_canvas: bool = true) -> void:
 	# Keep the pose from the first entry. Fit / reassert call this again while
 	# locked; overwriting _sketch_pose made Extrude restore the zoomed sketch.
 	if not sketch_orientation_locked:
@@ -1285,7 +1288,8 @@ func enter_sketch_view(
 	else:
 		_sketch_view_up = Vector3.UP
 	_look_at_content = true
-	_frame_radius_in_chrome_canvas(maxf(frame_radius, 5.0))
+	if fit_canvas:
+		_frame_radius_in_chrome_canvas(maxf(frame_radius, 5.0))
 
 
 ## Frame a sketch AABB (half extents in plane X/Y, mm) into the chrome-free
@@ -1295,7 +1299,9 @@ func frame_sketch_rect(
 		normal: Vector3, frame_center: Vector3, half_x: float, half_y: float,
 		model_up: Vector3 = Vector3.ZERO) -> void:
 	var span := maxf(maxf(half_x, half_y), 5.0)
-	enter_sketch_view(normal, frame_center, span, model_up)
+	# Orient without the radius pan — _frame_rect_in_chrome_canvas pans once.
+	# Doing both sent Ø20/Ø45 to y=-175 after F (replan13_frame).
+	enter_sketch_view(normal, frame_center, span, model_up, false)
 	_frame_rect_in_chrome_canvas(maxf(half_x, 0.5), maxf(half_y, 0.5))
 
 
@@ -1384,7 +1390,13 @@ func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO, keep_view_hud: bool
 			var layout = node.get("panel_layout")
 			if layout != null and layout.has_method("free_rect"):
 				var free: Rect2 = layout.free_rect()
-				if free.size.x >= 64.0 and free.size.y >= 64.0:
+				# Reject a 1280 fallback rect on a tiny/other viewport — Frame
+				# then panned as if chrome lived on a different window
+				# (camera_tests 64px, hexkey y=-17).
+				if free.size.x >= 64.0 and free.size.y >= 64.0 \
+						and free.position.x >= -1.0 and free.position.y >= -1.0 \
+						and free.end.x <= vp_size.x + 1.0 \
+						and free.end.y <= vp_size.y + 1.0:
 					# Frame, walk sampling, and labels all use the chrome-free
 					# rect so a target never sits under a panel (8-A37, 3-L7).
 					return free

@@ -91,6 +91,10 @@ func _case(ctx: FilmContext, size: Vector2i, tag: String) -> void:
 	var free: Rect2 = layout.free_rect()
 	check(free.size.x >= 64.0 and free.size.y >= 64.0,
 			"%s free rect is usable (got %s)" % [tag, str(free)])
+	# Corner Assembly/ViewHud must not eat the whole bottom band (replan13
+	# Ø20 at y=-175 when free height was 392 of 800).
+	check(free.size.y >= float(size.y) * 0.50,
+			"%s free height is not a top remnant (got %s on %s)" % [tag, str(free), str(size)])
 	var cam: OrbitCamera = main.camera
 	if cam != null and cam.has_method("sketch_fit_canvas_rect"):
 		var canvas: Rect2 = cam.sketch_fit_canvas_rect(Vector2(size))

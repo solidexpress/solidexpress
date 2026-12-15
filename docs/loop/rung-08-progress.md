@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8t: killed confirm-r26 before walks. Godot 136/32 — Frame pan from corner Assembly eating the bottom band (Ø20 y=-175, hexkey y=-17). Free-rect only full-span edges; sketch Frame pans once. Re-running layout + replan13. No PR.
 - WIP fix8t: confirm-r26 Godot ~42/270, 7 fail so far (automation_bridge FinishBar, camera frame pivot, candlestick, hexkey y=-17, manifest_smoke, film_spanner C-pad, move_snap). panel_layout_tests **0**. Kernel **514/0** (11612). Lint **270**. Walks after. No PR.
 - WIP fix8t: film_spanner 3-strike (missing Mirror jaw, n=0 pad). Finding in rung-08-failing.md. Starting confirm-r26 (`SX_JOBS=1 SX_WALK_JOBS=1`, 1280×800). No input-design. No PR.
 - WIP fix8t: repair-in-trim_at stacked 19 arcs (n=9 area=4341). Drop all C arcs once after mouth; do not arm C-head. film_spanner 5/5 failed early. Try 3. No PR.

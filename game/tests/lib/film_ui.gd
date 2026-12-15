@@ -1296,6 +1296,13 @@ static func _ensure_sketch_uv_on_screen(ctx: FilmContext, uv: Vector2) -> void:
 	var hy := maxf((mx.y - mn.y) * 0.5 * 1.25, 12.0)
 	cam.frame_sketch_rect(sm.plane_normal(), sm.to_model(mid), hx, hy, sm.plane_y)
 	await wait_frames(ctx.tree, 2)
+	# After Frame, a leftover chrome pan can still leave this UV at y<0
+	# (hexkey Clear selection at y=-17). Shift that world point into the
+	# canvas without a second zoom.
+	if not is_on_screen(ctx, sketch_uv_to_screen(ctx, uv)) and cam.has_method("keep_world_in_canvas"):
+		var canvas: Rect2 = cam.sketch_fit_canvas_rect()
+		cam.keep_world_in_canvas(sm.to_model(uv), canvas, 8.0)
+		await wait_frames(ctx.tree, 1)
 
 
 static func sketch_uv_to_screen(ctx: FilmContext, uv: Vector2) -> Vector2:
