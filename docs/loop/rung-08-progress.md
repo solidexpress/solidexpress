@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: iso1-n21c **35/35** N21b **9/9** L12 **PASS** A13 **PASS**. L7b **40/40**. Isolated 5/6/7 A4/A12 **PASS**. iso-walk1 A15 godot-floor still in flight (old N21b crash). Next: confirm_all. No PR.
 - WIP fix8u: L12 **PASS**. N21b 0/9 Selected 2 — empty 0.62,0.18 sat on Ø45 after frame_wall. Empty is now the free-rect corner farthest from the wall. iso3 **44/2** (old L7 + A26 godot 266/5). No PR.
 - WIP fix8u: iso3-l7b **40/40** L7 [158,168,184]. iso-walk1 A13 **PASS**; N21b/L12 runner-gap `window_size` (WalkUI not WalkChrome). empty_canvas uses window refresh. section **52/0**. No PR.
 - WIP fix8u: glyphs **88/0** (seated 45° vs 22.5 pair-gap). traces **47/0**. iso3 L7 full-chain FAIL [29,32,41] same zoom as iso3-l7 PASS — SectionCap screen AABBs ignored pan. Reproject every frame. iso-walk1 in flight. No PR.
