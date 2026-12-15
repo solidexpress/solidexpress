@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: product `04d5c889`. Kernel **514/0**. panel_layout **25/0** (FinishBar+Timeline). state_delta **115/0**. wall_samples **5/5**. iso-walk7 A4 + Godot ux/origin/visual/property in flight. No PR.
 - WIP fix8u: Frame canvas insets FinishBar + Timeline-left (walk 6 f010→f015 Done; walk 7 A4 2 pts; walk 3 L7 Timeline). A13 deselect-keep stays quiet. L12 zoom-and-restore. OCCT building. No PR.
 - WIP fix8t: confirm-r27 **DONE**. Walks **74/43/44/31/26/21/25/47**. Godot **266/9**. Kernel **514/0**. Lint **270**. Critique **6/10**. Product `8578378e`. No PR. No input-design.
 - WIP fix8t: confirm-r27 w6 **21 FAIL12** blocked-from-A4. w7 in flight N2. w1 74/3 w2 43/1 w3 44/2 w4 31/1 w5 26/9. Godot **266/9**. No PR.
