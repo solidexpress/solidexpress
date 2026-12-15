@@ -68,15 +68,40 @@ class WalkJaw:
                 w, h = float(raw[0]), float(raw[1])
         except (SxError, TypeError, ValueError, KeyError, IndexError, AttributeError):
             pass
+        corners: list[list[float]] = []
         try:
             st = self.d.state(filter="panels")
             free = ((st or {}).get("panels") or {}).get("free") or []
             if len(free) >= 4 and float(free[2]) > 80.0 and float(free[3]) > 80.0:
-                return [float(free[0]) + float(free[2]) * 0.62,
-                        float(free[1]) + float(free[3]) * 0.18]
+                # 0.62,0.18 sat on the Ø45 head after frame_wall (N21b 0/9
+                # "Selected 2"). Corners of the free rect stay on the grid.
+                for fx, fy in ((0.92, 0.12), (0.92, 0.82), (0.12, 0.12), (0.12, 0.82)):
+                    corners.append([
+                        float(free[0]) + float(free[2]) * fx,
+                        float(free[1]) + float(free[3]) * fy,
+                    ])
         except SxError:
             pass
-        return [max(220.0, w * 0.58), max(96.0, h * 0.20)]
+        if not corners:
+            corners = [[max(220.0, w * 0.90), max(96.0, h * 0.12)]]
+        avoid: list[list[float]] = []
+        wall = self._longest_wall()
+        if wall is not None:
+            _length, a, dx, dy, _wid = wall
+            for t in (0.0, 0.5, 1.0):
+                try:
+                    avoid.append(self.d.project(sketch=[
+                        float(a[0]) + dx * t, float(a[1]) + dy * t,
+                    ])["screen"])
+                except (SxError, TypeError, KeyError, IndexError):
+                    pass
+        def _score(pt: list[float]) -> float:
+            if self._panel_covers_screen(pt):
+                return -1.0
+            if not avoid:
+                return 0.0
+            return min((pt[0] - q[0]) ** 2 + (pt[1] - q[1]) ** 2 for q in avoid)
+        return max(corners, key=_score)
 
     def frame_wall(self) -> str:
         """Zoom onto the longest jaw wall before picking it (test-design rule).

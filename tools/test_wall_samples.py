@@ -126,9 +126,16 @@ class WallSamples(unittest.TestCase):
         self.assertGreaterEqual(pt[1], 0.0)
         self.assertLess(pt[0], 1280.0)
         self.assertLess(pt[1], 800.0)
-        # Inside the chrome-free rect from FakeDriver.state.
+        # Inside the chrome-free rect from FakeDriver.state, and not on the
+        # framed wall (0.62,0.18 sat on the Ø45 head → Selected 2).
         self.assertGreaterEqual(pt[0], 200.0)
         self.assertLess(pt[0], 1100.0)
+        wall_box = (min(WALL_SCREEN[0][0], WALL_SCREEN[1][0]) - 20,
+                    min(WALL_SCREEN[0][1], WALL_SCREEN[1][1]) - 20,
+                    max(WALL_SCREEN[0][0], WALL_SCREEN[1][0]) + 20,
+                    max(WALL_SCREEN[0][1], WALL_SCREEN[1][1]) + 20)
+        self.assertFalse(wall_box[0] <= pt[0] <= wall_box[2] and wall_box[1] <= pt[1] <= wall_box[3],
+                         f"empty {pt} sits on the wall {WALL_SCREEN}")
 
     def test_frame_wall_targets_midpoint(self):
         w = FakeWalk([DIM_45])
