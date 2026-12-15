@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r24 r6 **45 FAIL1** A36 floor. r7 in flight A16. r1 75/2 r2 43/1 r3 45/1 L7 r4 31/1 r5 35/1. Godot **264/1**. No PR.
 - WIP fix8s: confirm-r24 r5 **35 FAIL1**. r6 in flight L4. r1 75/2 r2 43/1 r3 45/1 L7 r4 31/1. Godot **264/1**. No PR.
 - WIP fix8s: confirm-r24 r3 **45 FAIL1** L7 **PASS**. r4 **31 FAIL1** A10 class. r5 in flight. r1 N21b 7/9. Godot **264/1**. No PR.
 - WIP fix8s: confirm-r24 r1 **75 FAIL2** (N21b 7/9 + A15). r2 **43 FAIL1** A9 floor class. r3 in flight. Godot **264/1**. No PR.

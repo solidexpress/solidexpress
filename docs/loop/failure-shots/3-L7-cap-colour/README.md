@@ -32,4 +32,4 @@ cap colour=FAIL: got=[29, 32, 41] want=(158, 168, 184); removed is background=FA
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png, f007.png
+- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png, f007.png, f008.png

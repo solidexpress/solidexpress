@@ -16,7 +16,7 @@ Godot clause ok (0 failed suites).
 
 ## What happened
 
-kernel=ok: All tests passed (8 assertions in 1 test case); godot=FAIL: suites: 264 run, 2 failed; lint=ok: lint_suites: 268 suites ok (91 ci, 173 full, 4 known-red); unit=ok: OK; registry=ok: OK; errors=ok: none
+kernel=ok: All tests passed (8 assertions in 1 test case); godot=FAIL: suites: 264 run, 1 failed; lint=ok: lint_suites: 268 suites ok (91 ci, 173 full, 4 known-red); unit=ok: OK; registry=ok: OK; errors=ok: none
 
 ## State-snapshot diff
 
