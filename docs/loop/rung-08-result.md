@@ -28,7 +28,7 @@ Harness: zoom-to-target before geometry clicks; tutorial numbers typed. Snapshot
 
 ## Recess / volume (one line)
 
-Walk 7 confirm-r24 C pad kept through A21 (C **1495.8** ring **275.2**). A24 R30 kernel/UI refused `limit 26` at the 6 mm crotch (`is_neck` XY_ALIGN 1.0 too tight on tessellated drift); harness false-PASSed on bbox_y + 2 ids with **no fillet feature**. Neck vol **41852** / final **37988.8** (2.0% below 38782). Isolated same product: A24 dv **+972** vol **42669** then **8/8** **38967.9**. `XY_ALIGN_MM` 3.0 + require-fillet-feature pushed after this run.
+Walk 7 confirm-r24 C pad kept through A21 (C **1495.8** ring **275.2**). A24 R30 kernel/UI refused `limit 26` at the 6 mm crotch (`is_neck` XY_ALIGN 1.0 too tight on tessellated drift); harness false-PASSed on bbox_y + 2 ids with **no fillet feature**. Neck vol **41852** / final **37988.8** (2.0% below 38782). Isolated same product (pre-3.0): A24 dv **+972** vol **42669** then **8/8** **38967.9**. After r24, `XY_ALIGN_MM` 3.0 + require-fillet-feature; isolated verify A24 **fillet 4** vol **42674**, neck **5/5** **42836**.
 
 ## Critique — 8/10 (pass ≥ 9)
 
