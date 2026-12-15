@@ -16,7 +16,7 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 finished 20
 
 ## Remaining after r24
 
-- **Walk 7 A24 full-chain** — r24 A24 n=2 **PASS** but fillet did not apply: status `Fillet r=30.00 exceeds the 26.000 mm limit set by the 6.000 mm vertical edge`, vol **41698** unchanged, Timeline no fillet ([7-A26-neck](failure-shots/7-A26-neck/) f001). Cascade A26 **4/5** **41852**, L4 one-fillet, A34/N4 **37988.8** **7/8**. Cause: tessellated crotch XY drift >1 mm failed `is_neck`; UI retry returned on bbox_y + 2 ids. Product after this run: `XY_ALIGN_MM` 3.0 + harness requires a new fillet feature. Catch2 `R30 wedges a 6 mm Z-edge 2.5 mm off-vertical`. Isolated walk 7 is the verify. Walk 7 **worse than main**.
+- **Walk 7 A24 full-chain** — r24 A24 n=2 **PASS** but fillet did not apply: status `Fillet r=30.00 exceeds the 26.000 mm limit set by the 6.000 mm vertical edge`, vol **41698** unchanged, Timeline no fillet ([7-A26-neck](failure-shots/7-A26-neck/) f001). Cascade A26 **4/5** **41852**, L4 one-fillet, A34/N4 **37988.8** **7/8**. Cause: tessellated crotch XY drift >1 mm failed `is_neck`; UI retry returned on bbox_y + 2 ids. Product after this run: `XY_ALIGN_MM` 3.0 + harness requires a new fillet feature. Catch2 mixed R30 still wedges. Isolated walk 7 is the verify. Walk 7 **worse than main**.
 - **Walk 1 N21b** 7/9 wall samples — 3-try flake (r22 7/9, r23 8/9, r24 7/9). Finding. Carry **rung 9**.
 - **`film_spanner` overflow n=5 4000/589.7/585.4/427.1/275.2** — 3-strike class (also n=2). Carry **rung 9**. Walk 7 A21 still keeps C **1495.8**.
 
