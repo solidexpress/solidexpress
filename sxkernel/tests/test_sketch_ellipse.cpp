@@ -129,3 +129,53 @@ TEST_CASE("trimmed 55x50 ellipse C contour area", "[sketch][rung07]") {
     INFO(err);
     REQUIRE(contours.size() == 1);
 }
+
+TEST_CASE("fix on ellipse center snapshots locked coords", "[sketch][solver]") {
+    Sketch sk("FixCentre");
+    constexpr double kPi = 3.14159265358979323846;
+    const double ang = 17.0 * kPi / 180.0 + kPi * 0.5;
+    auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, ang);
+    auto cid = sk.add_constraint(ConstraintType::Fix, {{ell, PointRole::Center}});
+    REQUIRE_FALSE(cid.is_null());
+    bool found = false;
+    for (const auto& c : sk.constraints()) {
+        if (c.id != cid) continue;
+        found = true;
+        REQUIRE(c.locked.size() >= 2);
+        REQUIRE(c.locked[0] == Approx(0.0).margin(1e-12));
+        REQUIRE(c.locked[1] == Approx(0.0).margin(1e-12));
+    }
+    REQUIRE(found);
+}
+
+TEST_CASE("fix on ellipse center holds against a translating jaw dim", "[sketch][solver]") {
+    Sketch sk("SpannerCPin");
+    constexpr double kPi = 3.14159265358979323846;
+    const double a17 = 17.0 * kPi / 180.0;
+    auto hcl = sk.add_line(-40, 0, 80, 0);
+    sk.set_construction(hcl, true);
+    auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, a17 + kPi * 0.5);
+    sk.add_constraint(ConstraintType::Fix, {{ell, PointRole::Center}});
+    auto cl17 = sk.add_line(-50 * std::cos(a17), -50 * std::sin(a17), 80 * std::cos(a17),
+                           80 * std::sin(a17));
+    sk.set_construction(cl17, true);
+    sk.add_constraint(ConstraintType::Angle, {{hcl, PointRole::Self}, {cl17, PointRole::Self}}, a17);
+    auto jaw = sk.add_line(-24.95, 5.44, -5.82, 11.29);
+    sk.add_constraint(ConstraintType::Parallel, {{jaw, PointRole::Self}, {cl17, PointRole::Self}},
+                      0.0);
+    sk.add_constraint(ConstraintType::PointOnLine, {{jaw, PointRole::Start}, {hcl, PointRole::Self}},
+                      0.0);
+    sk.add_constraint(ConstraintType::Distance, {{ell, PointRole::Start}, {ell, PointRole::End}},
+                      55.0);
+    sk.add_constraint(ConstraintType::Distance,
+                      {{ell, PointRole::MinorStart}, {ell, PointRole::MinorEnd}}, 50.0);
+    sk.add_constraint(ConstraintType::Distance, {{jaw, PointRole::Start}, {jaw, PointRole::End}},
+                      20.0);
+    auto solver = make_planegcs_backend();
+    auto result = solver->solve(sk);
+    REQUIRE(result.ok());
+    auto ax = sk.ellipse_axes(ell);
+    REQUIRE(ax.has_value());
+    REQUIRE((*ax)[0] == Approx(0.0).margin(0.5));
+    REQUIRE((*ax)[1] == Approx(0.0).margin(0.5));
+}

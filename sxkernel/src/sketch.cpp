@@ -434,6 +434,20 @@ EntityId Sketch::add_constraint(ConstraintType type, std::vector<PointRef> refs,
                     c.locked = {params_[e->params[0]], params_[e->params[1]]};
                 else
                     c.locked = {params_[e->params[0]], params_[e->params[1]], params_[e->params[2]]};
+            } else if (e->type == SketchEntityType::Ellipse ||
+                       e->type == SketchEntityType::EllipticalArc) {
+                // Centre role (and Self) snapshot cx,cy so Fix is not a silent
+                // no-op. Extra locked values freeze focus1 + radmin (projected).
+                if (c.refs[0].role == PointRole::Center || c.refs[0].role == PointRole::Self) {
+                    c.locked = {params_[e->params[0]], params_[e->params[1]]};
+                    if (c.refs[0].role == PointRole::Self && e->params.size() >= 5) {
+                        c.locked.push_back(params_[e->params[2]]);
+                        c.locked.push_back(params_[e->params[3]]);
+                        c.locked.push_back(params_[e->params[4]]);
+                    }
+                } else {
+                    c.locked = {params_[e->params[0]], params_[e->params[1]]};
+                }
             } else if (e->type == SketchEntityType::Spline) {
                 c.locked.clear();
                 for (size_t i = 1; i < e->params.size(); ++i)

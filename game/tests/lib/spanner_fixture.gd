@@ -623,6 +623,33 @@ static func coincident_on_curve(ctx: FilmContext, point: Vector2, on_curve: Vect
 	await constrain_chip(ctx, "Coincident", point, on_curve)
 
 
+static func _ellipse_centre_uv(sm: SketchMode) -> Vector2:
+	if sm == null or sm.sketch == null:
+		return Vector2(9999, 9999)
+	for id in sm.sketch.entity_ids():
+		if sm.sketch.is_construction(id):
+			continue
+		var info: Dictionary = sm.sketch.entity_info(id)
+		var kind := str(info.get("type", ""))
+		if kind == "ellipse" or kind == "elliptical_arc":
+			return info.get("center", Vector2(9999, 9999))
+	return Vector2(9999, 9999)
+
+
+## Dim 20 used to translate the whole C (centre 0,0 → −16 mm). Catch that
+## at the step that does it: centre must stay within 0.5 mm of the placed origin.
+static func _ellipse_centre_held(ctx: FilmContext, before: Vector2, step: String) -> bool:
+	if _failed():
+		return false
+	var after := _ellipse_centre_uv(ctx.main.sketch_mode)
+	var drift := after.distance_to(before)
+	if drift > 0.5:
+		FilmUI._fail("ellipse centre moved %.3f mm after %s (was %s now %s)" % [
+			drift, step, str(before), str(after)])
+		return false
+	return true
+
+
 ## Walk A3–A10: 17° CL, ellipse 55×50, Parallel jaws, Mirror, R15, Power Trim C.
 static func sketch_front_c(ctx: FilmContext) -> void:
 	await frame_uv(ctx, Vector2.ZERO, SPAN_HEAD, "Frame C")
@@ -632,11 +659,15 @@ static func sketch_front_c(ctx: FilmContext) -> void:
 	await ellipse3(ctx, Vector2.ZERO, ellipse_major_uv(), ellipse_minor_uv())
 	if _failed():
 		return
+	var c0 := _ellipse_centre_uv(ctx.main.sketch_mode)
+	if c0.distance_to(Vector2.ZERO) > 0.5:
+		FilmUI._fail("ellipse centre not at origin after place (got %s)" % str(c0))
+		return
 	await construction_line(ctx, world(-50.0, 0.0), world(80.0, 0.0), "17° CL")
 	if _failed():
 		return
 	await dim_two(ctx, Vector2(50, 0), world(50.0, 0.0), mm_text("ANGLE_DEG"))
-	if _failed():
+	if not _ellipse_centre_held(ctx, c0, "Dim %s" % mm_text("ANGLE_DEG")):
 		return
 	var o_hi := jaw_outer(true)
 	var i_hi := jaw_inner(true)
@@ -652,10 +683,16 @@ static func sketch_front_c(ctx: FilmContext) -> void:
 	if _failed():
 		return
 	await dim_one(ctx, ellipse_major_uv(), mm_text("ELLIPSE_MAJ"))
+	if not _ellipse_centre_held(ctx, c0, "Dim %s" % mm_text("ELLIPSE_MAJ")):
+		return
 	await dim_one(ctx, ellipse_minor_uv(), mm_text("ELLIPSE_MIN"))
+	if not _ellipse_centre_held(ctx, c0, "Dim %s" % mm_text("ELLIPSE_MIN")):
+		return
 	await dim_two(ctx, axis_17(), jaw_mid, mm_text("JAW_OFF"))
+	if not _ellipse_centre_held(ctx, c0, "Dim %s" % mm_text("JAW_OFF")):
+		return
 	await dim_one(ctx, jaw_mid, mm_text("JAW_LEN"))
-	if _failed():
+	if not _ellipse_centre_held(ctx, c0, "Dim %s" % mm_text("JAW_LEN")):
 		return
 	await mirror_entities(ctx, axis_17(), jaw_mid, jaw_outer(false))
 	if _failed():

@@ -650,6 +650,28 @@ struct Xlate {
                     }
                     return true;
                 }
+                auto eit_ell = ellipses.find(c.refs[0].entity);
+                if (eit_ell != ellipses.end() && c.locked.size() >= 2) {
+                    dim_values.push_back(c.locked[0]);
+                    sys.addConstraintCoordinateX(eit_ell->second.center, &dim_values.back(), tag,
+                                                drv);
+                    dim_values.push_back(c.locked[1]);
+                    sys.addConstraintCoordinateY(eit_ell->second.center, &dim_values.back(), tag,
+                                                drv);
+                    if (c.locked.size() >= 4) {
+                        dim_values.push_back(c.locked[2]);
+                        sys.addConstraintCoordinateX(eit_ell->second.focus1, &dim_values.back(), tag,
+                                                    drv);
+                        dim_values.push_back(c.locked[3]);
+                        sys.addConstraintCoordinateY(eit_ell->second.focus1, &dim_values.back(), tag,
+                                                    drv);
+                    }
+                    if (c.locked.size() >= 5) {
+                        dim_values.push_back(c.locked[4]);
+                        sys.addConstraintEqual(eit_ell->second.radmin, &dim_values.back(), tag, drv);
+                    }
+                    return true;
+                }
                 auto sit = splines.find(c.refs[0].entity);
                 if (sit != splines.end() && c.locked.size() >= 2 * sit->second.poles.size()) {
                     for (size_t i = 0; i < sit->second.poles.size(); ++i) {

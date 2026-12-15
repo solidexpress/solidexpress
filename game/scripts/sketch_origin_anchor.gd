@@ -12,6 +12,7 @@ const RULES: Array[Dictionary] = [
 	{"tool": "rect.center", "lock": "diagonal", "enabled": true},
 	{"tool": "circle.center", "lock": "centre", "enabled": true},
 	{"tool": "polygon.af", "lock": "centre", "enabled": true},
+	{"tool": "ellipse", "lock": "centre", "enabled": true},
 ]
 
 
@@ -117,24 +118,40 @@ static func _lock_rect(sketch, entity_ids: Array) -> void:
 		{"entity": diag, "role": "self"}], 0.0)
 
 
-## Circle: fix or coincident the centre. Loop (AF hex): origin point only;
-## the inscribed construction circle pins the loop, without a diagonal line.
+## Circle/ellipse: fix or coincident the centre. Loop (AF hex): origin point
+## only; the inscribed construction circle pins the loop, without a diagonal.
 static func _lock_centre(sketch, entity_ids: Array) -> void:
 	if entity_ids.is_empty():
 		return
 	var info: Dictionary = sketch.entity_info(str(entity_ids[0]))
-	if str(info.get("type", "")) == "circle":
+	var kind := str(info.get("type", ""))
+	if kind == "circle" or kind == "ellipse" or kind == "elliptical_arc":
 		_lock_circle(sketch, entity_ids)
 		return
 	_ensure_origin_point(sketch)
 
 
 ## Centre-only fix, or coincident to an origin anchor that already exists.
-## A centre-distance dimension must not invent that point (T14).
+## A centre-distance dimension must not invent that point (T14). Ellipse at
+## the origin always coincidents to an origin point (tutorial); Fix-on-center
+## used to return an id and not hold.
 static func _lock_circle(sketch, entity_ids: Array) -> void:
 	if entity_ids.is_empty():
 		return
 	var id := str(entity_ids[0])
+	var kind := str(sketch.entity_info(id).get("type", ""))
+	if kind == "ellipse" or kind == "elliptical_arc":
+		var origin := _ensure_origin_point(sketch)
+		if origin == "":
+			if not _has_constraint(sketch, id, "fix"):
+				sketch.add_constraint("fix", [{"entity": id, "role": "center"}], 0.0)
+			return
+		if _already_coincident(sketch, id, origin):
+			return
+		sketch.add_constraint("coincident", [
+			{"entity": id, "role": "center"},
+			{"entity": origin, "role": "self"}], 0.0)
+		return
 	var anchor := _find_origin_point(sketch)
 	if anchor == "":
 		if not _has_constraint(sketch, id, "fix"):

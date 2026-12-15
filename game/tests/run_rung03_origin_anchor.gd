@@ -26,6 +26,7 @@ func _run() -> void:
 	await _case("corner rect", _corner_rect)
 	await _case("infer off circle", _infer_off_circle)
 	await _case("infer off rect", _infer_off_rect)
+	await _case("ellipse centre at origin", _ellipse_origin)
 
 
 func _centre_rect_origin(ctx: FilmContext) -> void:
@@ -173,6 +174,68 @@ func _infer_off_rect(ctx: FilmContext) -> void:
 	check(_chip(ctx) == "14" and int(sm.last_dofs) == 14,
 			"infer off centre rect DOF is 14 (chip '%s' last_dofs %s)" % [
 				_chip(ctx), str(sm.last_dofs)])
+
+
+func _ellipse_origin(ctx: FilmContext) -> void:
+	await FilmUI.select_sketch_tool(ctx, ctx.main.sketch_mode, SketchMode.Tool.ELLIPSE)
+	await _click_uv(ctx, ctx.main.get_viewport(), Vector2(0, 0))
+	await _click_uv(ctx, ctx.main.get_viewport(), Vector2(27.5, 0))
+	await _click_uv(ctx, ctx.main.get_viewport(), Vector2(0, 25))
+	await process_frame
+	var sm: SketchMode = ctx.main.sketch_mode
+	var ells := _ellipses(sm)
+	check(ells.size() == 1, "one ellipse (got %d)" % ells.size())
+	if ells.size() != 1:
+		return
+	var c: Vector2 = ells[0]["center"]
+	print("  ellipse centre %s" % str(c))
+	check(c.distance_to(Vector2.ZERO) <= CENTRE_TOL, "ellipse centre is the origin (got %s)" % str(c))
+	check(_ellipse_pinned_to_origin(sm, str(ells[0]["id"])),
+			"ellipse centre is coincident or Fix-pinned to the origin")
+	if not await _dim_line_to(ctx, Vector2(27.5, 0), "55"):
+		return
+	var after := _ellipses(sm)
+	check(after.size() == 1, "still one ellipse after Dim 55")
+	if after.size() != 1:
+		return
+	var c2: Vector2 = after[0]["center"]
+	print("  ellipse centre after Dim 55 %s" % str(c2))
+	check(c2.distance_to(Vector2.ZERO) <= 0.5, "Dim 55 does not move the ellipse centre (got %s)" % str(c2))
+
+
+func _ellipses(sm: SketchMode) -> Array:
+	var out: Array = []
+	if sm.sketch == null:
+		return out
+	for id in sm.sketch.entity_ids():
+		if sm.sketch.is_construction(id):
+			continue
+		var info: Dictionary = sm.sketch.entity_info(id)
+		var kind := str(info.get("type", ""))
+		if kind == "ellipse" or kind == "elliptical_arc":
+			info["id"] = str(id)
+			out.append(info)
+	return out
+
+
+func _ellipse_pinned_to_origin(sm: SketchMode, eid: String) -> bool:
+	if sm.sketch == null or eid == "":
+		return false
+	for cid in sm.sketch.constraint_ids():
+		var info: Dictionary = sm.sketch.constraint_info(cid)
+		var kind := str(info.get("type", ""))
+		var refs: Array = info.get("refs", [])
+		if kind == "fix":
+			for ref in refs:
+				if typeof(ref) == TYPE_DICTIONARY and str(ref.get("entity", "")) == eid \
+						and str(ref.get("role", "")) == "center":
+					return true
+		elif kind == "coincident" and refs.size() == 2:
+			var a := str(refs[0].get("entity", ""))
+			var b := str(refs[1].get("entity", ""))
+			if a == eid or b == eid:
+				return true
+	return false
 
 
 func _turn_infer_off(ctx: FilmContext) -> bool:

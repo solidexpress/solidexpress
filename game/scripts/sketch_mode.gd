@@ -6398,6 +6398,8 @@ func click(pos2: Vector2) -> void:
 				var eid := SketchEllipse.build(sketch, _tool_points[0], _tool_points[1], _tool_points[2])
 				if eid != "":
 					_coincident_ellipse_to_path(eid, _tool_points[0])
+					if infer_enabled:
+						SketchOriginAnchor.apply(sketch, [eid], "ellipse", _tool_points[0])
 					var info: Dictionary = sketch.entity_info(eid)
 					remember_numeric(float(info.get("rx", 0.0)) * 2.0)
 					run_solve()
