@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "parallel=ok: ['horizontal', 'angle', 'parallel']; coincident ellipse=FAIL: ['horizontal', 'angle', 'parallel']; not centre=ok: {'construction': False, 'end': [-5.82, 11.29], 'external': False, 'id': '74eaeb98-2886-427c-9085-46938ae047f7', 'params': [-24.9497299194336, 5.44324937341325, -5.82363700866699, 11.2906827926636], 'projected_from': '', 'start': [-24.95, 5.44], 'type': 'line'}",
+  "resolution": "1280x800",
+  "row": "A6",
+  "seconds": 9.43,
+  "short": "coincident-ellipse",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

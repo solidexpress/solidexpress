@@ -54,16 +54,28 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 5 | N6 | final | live-rerun | FAIL | [5-N6-final](5-N6-final/) |
 | 6 | A13 | open-loop | r20-film | FAIL | [6-A13-open-loop](6-A13-open-loop/) |
 | 6 | A23 | one-body | live-rerun | FAIL | [6-A23-one-body](6-A23-one-body/) |
+| 6 | A28 | sweep | live-rerun | FAIL | [6-A28-sweep](6-A28-sweep/) |
+| 6 | A30 | face-selected | live-rerun | FAIL | [6-A30-face-selected](6-A30-face-selected/) |
+| 6 | A31 | op-cut | live-rerun | FAIL | [6-A31-op-cut](6-A31-op-cut/) |
+| 6 | A32 | bbox | live-rerun | FAIL | [6-A32-bbox](6-A32-bbox/) |
+| 6 | A33 | volume | live-rerun | FAIL | [6-A33-volume](6-A33-volume/) |
+| 6 | A34 | inside | live-rerun | FAIL | [6-A34-inside](6-A34-inside/) |
 | 6 | A36 | godot-floor | live-rerun | FAIL | [6-A36-godot-floor](6-A36-godot-floor/) |
 | 6 | A4 | command | live-rerun | FAIL runner-gap | [6-A4-command](6-A4-command/) |
+| 6 | L4 | order | live-rerun | FAIL | [6-L4-order](6-L4-order/) |
+| 6 | L5 | order | live-rerun | FAIL | [6-L5-order](6-L5-order/) |
 | 6 | N3 | one-body | live-rerun | FAIL | [6-N3-one-body](6-N3-one-body/) |
+| 6 | N5 | bbox | live-rerun | FAIL | [6-N5-bbox](6-N5-bbox/) |
 | 7 | A18 | power-trim | r20-state | FAIL | [7-A18-power-trim](7-A18-power-trim/) |
 | 7 | A24 | command | live-rerun | FAIL runner-gap | [7-A24-command](7-A24-command/) |
 | 7 | A26 | neck | live-rerun | FAIL | [7-A26-neck](7-A26-neck/) |
 | 7 | A34 | volume-short | live-rerun | FAIL | [7-A34-volume-short](7-A34-volume-short/) |
 | 7 | A37 | godot-floor | live-rerun | FAIL | [7-A37-godot-floor](7-A37-godot-floor/) |
+| 7 | A4 | ellipse-entity | live-rerun | FAIL | [7-A4-ellipse-entity](7-A4-ellipse-entity/) |
+| 7 | A6 | coincident-ellipse | live-rerun | FAIL | [7-A6-coincident-ellipse](7-A6-coincident-ellipse/) |
+| 7 | A7 | major-55-steep | live-rerun | FAIL | [7-A7-major-55-steep](7-A7-major-55-steep/) |
 | 7 | L4 | order | live-rerun | FAIL | [7-L4-order](7-L4-order/) |
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 
-57 captured miss(es).
+69 captured miss(es).
