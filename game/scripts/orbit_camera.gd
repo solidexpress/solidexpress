@@ -962,12 +962,7 @@ func _frame_world_aabb(united: AABB, center_on_bounds := false) -> void:
 	if canvas.size.x > 1.0 and canvas.size.y > 1.0:
 		var dc := canvas.get_center() - vp_size * 0.5
 		if dc.length_squared() >= 1e-8:
-			var ppm := pixels_per_mm_at_pivot()
-			var mm_per_px := 1.0 / maxf(ppm, 1e-9)
-			var basis := global_transform.basis if is_inside_tree() else transform.basis
-			pivot -= basis.x * (dc.x * mm_per_px)
-			pivot += basis.y * (dc.y * mm_per_px)
-			_update_transform()
+			_pan_by_pixels(dc)
 
 
 ## Zoom so a viewport-centered part still clears the left rail. The pivot
@@ -981,6 +976,32 @@ func _centered_fit_scale(vp_size: Vector2, canvas: Rect2) -> float:
 	var half_w := maxf(minf(left_room, right_room), 32.0)
 	var half_h := maxf(minf(top_room, bot_room), 32.0)
 	return maxf(vp_size.x / (half_w * 2.0), vp_size.y / (half_h * 2.0))
+
+
+func _pan_by_pixels(dc: Vector2) -> void:
+	var ppm := pixels_per_mm_at_pivot()
+	var mm_per_px := 1.0 / maxf(ppm, 1e-9)
+	var basis := global_transform.basis if is_inside_tree() else transform.basis
+	pivot -= basis.x * (dc.x * mm_per_px)
+	pivot += basis.y * (dc.y * mm_per_px)
+	_update_transform()
+
+
+## Shift the camera so `world` projects inside `canvas` (walk sampling / Frame).
+func keep_world_in_canvas(world: Vector3, canvas: Rect2, margin: float = 16.0) -> void:
+	if canvas.size.x < 32.0 or canvas.size.y < 32.0 or not is_inside_tree():
+		return
+	_update_transform()
+	var screen := unproject_position(world)
+	var inner := canvas.grow(-margin)
+	if inner.size.x < 8.0 or inner.size.y < 8.0:
+		inner = canvas
+	if inner.has_point(screen):
+		return
+	var goal := screen
+	goal.x = clampf(goal.x, inner.position.x, inner.end.x)
+	goal.y = clampf(goal.y, inner.position.y, inner.end.y)
+	_pan_by_pixels(goal - screen)
 
 
 ## Minimum orbit distance so `united` fills the view with FRAME_PADDING margin.
@@ -1357,6 +1378,13 @@ func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO, keep_view_hud: bool
 	var right := SKETCH_FIT_MARGIN_PX
 	if is_inside_tree():
 		for node in get_tree().get_nodes_in_group("sx_main"):
+			var layout = node.get("panel_layout")
+			if layout != null and layout.has_method("free_rect"):
+				var free: Rect2 = layout.free_rect()
+				if free.size.x >= 64.0 and free.size.y >= 64.0:
+					# Frame, walk sampling, and labels all use the chrome-free
+					# rect so a target never sits under a panel (8-A37, 3-L7).
+					return free
 			left = maxf(left, _left_stack_frame_left(node, vp_size))
 			# Live FinishBar is 3 rows (Dim / End / Revolve+Done). The static
 			# 48 px inset left walk 7 A4–A10 under the bar at 1280×800

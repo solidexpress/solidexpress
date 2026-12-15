@@ -7,6 +7,7 @@ const _CamRail := preload("res://scripts/cam_rail.gd")
 const _SimRail := preload("res://scripts/sim_rail.gd")
 const _PrintStrip := preload("res://scripts/print_strip.gd")
 const ChromeDock := preload("res://scripts/chrome_dock.gd")
+const PanelLayout := preload("res://scripts/panel_layout.gd")
 const _EditComponent := preload("res://scripts/edit_component.gd")
 const ViewportExport := preload("res://scripts/viewport_export.gd")
 
@@ -59,6 +60,8 @@ var sim_rail
 var palette: PanelContainer
 var top_chrome: Control
 var left_stack: VBoxContainer
+## Owns Timeline / Assembly / ViewHud stacking so no two floating panels overlap.
+var panel_layout: PanelLayout
 var _rail_extrude: Button
 var _rail_revolve: Button
 var _rail_sweep: Button
@@ -1006,6 +1009,8 @@ func _build_ui() -> void:
 	variables_panel.view = view
 	ui.add_child(variables_panel)
 	variables_panel.status.connect(_on_status)
+	panel_layout = PanelLayout.new()
+	panel_layout.bind(self)
 	_apply_chrome_docks()
 
 	# Bottom: status bar. IGNORE so a Circle/Line place near the bottom of
@@ -1022,6 +1027,7 @@ func _build_ui() -> void:
 	status_label.text = IDLE_STATUS
 	status_label.add_theme_font_size_override("font_size", UiScale.body())
 	status_bar.add_child(status_label)
+	_apply_chrome_docks()
 
 	# Compact left-rail sketch primaries (icons only); variants live on-canvas.
 	sketch_toolbar = PanelContainer.new()
@@ -1208,6 +1214,7 @@ func _build_ui() -> void:
 	_attach_move_delta_to_stack()
 	_order_left_stack()
 	_reflow_left_stack()
+	_apply_chrome_docks()
 
 ## Window theme: readable default font that does not track window size.
 ## PopupPanel / PopupMenu panels are opaque (sx-033 leftover 11).
@@ -2415,28 +2422,13 @@ func _apply_chrome_docks() -> void:
 	ChromeDock.timeline_min_top = timeline_top
 	var max_h := maxf(120.0, vp.y - timeline_top - ChromeDock.bottom_inset - 8.0)
 	if timeline.visible:
-		timeline.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		timeline.custom_minimum_size = Vector2(max_w, 120)
 		timeline.size = Vector2(max_w, minf(200.0, max_h * 0.45))
-		timeline.position = Vector2(dock_left, timeline_top)
-		timeline.offset_left = dock_left
-		timeline.offset_top = timeline_top
-		timeline.offset_right = dock_left + max_w
-		timeline.offset_bottom = timeline_top + timeline.size.y
 	if variables_panel.visible:
-		var vtop := top
-		if timeline.visible:
-			vtop = timeline.offset_bottom + 4.0
-		variables_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		var vh := minf(220.0, maxf(120.0, vp.y - top - ChromeDock.bottom_inset))
 		variables_panel.custom_minimum_size = Vector2(max_w, 120)
-		var vh := minf(220.0, maxf(120.0, vp.y - vtop - ChromeDock.bottom_inset))
 		variables_panel.size = Vector2(max_w, vh)
-		variables_panel.position = Vector2(dock_left, vtop)
-		variables_panel.offset_left = dock_left
-		variables_panel.offset_top = vtop
-		variables_panel.offset_right = dock_left + max_w
-		variables_panel.offset_bottom = vtop + vh
-	# Assembly: only with real assembly content; always docked to the RIGHT edge.
+	# Assembly: only with real assembly content.
 	if assembly_panel != null:
 		var has_inst: bool = false
 		if view != null and view.doc != null:
@@ -2447,28 +2439,13 @@ func _apply_chrome_docks() -> void:
 		var editing_part: bool = edit_component != null and bool(edit_component.active)
 		var want_asm: bool = (has_inst or editing_part) and not sketching_now
 		assembly_panel.visible = want_asm
-		if want_asm:
-			_dock_assembly_right(vp)
+	if panel_layout != null:
+		panel_layout.reflow(self)
 
 
-func _dock_assembly_right(vp: Vector2 = Vector2.ZERO) -> void:
-	if assembly_panel == null:
-		return
-	if vp.x < 1.0:
-		vp = get_viewport().get_visible_rect().size if get_viewport() != null \
-				else Vector2(1280, 720)
-	var aw := minf(260.0, maxf(200.0, vp.x * 0.20))
-	assembly_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	assembly_panel.anchor_left = 1.0
-	assembly_panel.anchor_right = 1.0
-	assembly_panel.anchor_top = 1.0
-	assembly_panel.anchor_bottom = 1.0
-	assembly_panel.offset_left = -aw - _CHROME_PAD
-	assembly_panel.offset_right = -_CHROME_PAD
-	assembly_panel.offset_top = -minf(280.0, vp.y * 0.40) - 100.0
-	assembly_panel.offset_bottom = -100.0
-	assembly_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	assembly_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+func _dock_assembly_right(_vp: Vector2 = Vector2.ZERO) -> void:
+	if panel_layout != null:
+		panel_layout.reflow(self)
 
 
 ## Push Timeline / Variables using ChromeDock (resize / rail width changes).

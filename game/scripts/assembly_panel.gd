@@ -110,10 +110,22 @@ func _clamp_height() -> void:
 	var budget := vp.get_visible_rect().size.y - 42.0 - 12.0
 	var want := _content.get_combined_minimum_size().y
 	_scroll.custom_minimum_size = Vector2(240, minf(want, maxf(140.0, budget * 0.5)))
+	var main := get_tree().get_first_node_in_group("sx_main") if get_tree() != null else null
+	if main != null and main.get("panel_layout") != null:
+		main.panel_layout.reflow(main)
+		return
 	# Bottom-right dock: grow upward, stay above the status bar.
 	offset_bottom = -42.0
 	offset_top = -(_scroll.custom_minimum_size.y + 24.0)
 	reset_size()
+
+
+func set_layout_collapsed(on: bool) -> void:
+	clip_contents = true
+	if on:
+		custom_minimum_size.y = 28.0
+	elif custom_minimum_size.y < 80.0:
+		custom_minimum_size.y = 120.0
 
 
 func _labeled_spin(parent: Container, text: String, min_v: float, max_v: float,

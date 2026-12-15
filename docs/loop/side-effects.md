@@ -139,4 +139,7 @@ First divergence per walk names the source. Recorded as they are found:
 
 Do not reset between tests. Fix why the state is shared (per-sketch /
 per-mode), then add a delta test that the leftover path stays empty.
-| 3 | L7 cap-colour | `[29,32,41]` background | confirm-r23 / iso-walk3: Timeline leftover covers the −X wall under iso. Source: `_hide_timeline` then view 7 before `pixel_is`. |
+| 3 | L7 cap-colour | `[29,32,41]` background | Timeline leftover covered the −X wall under iso (3-L7). Source: `PanelLayout` owns Timeline / ViewHud / Assembly / StatusBar; same-anchor stack; free rect drives Frame and walk sampling. `_hide_timeline` before the cap sample is gone. |
+| 8 | A37 floor | Assembly on ViewHud | Assembly and ViewHud both PRESET_BOTTOM_RIGHT (8-A37). Source: one `PanelLayout` stacks BR by priority; Assembly collapses or hops when the column is full. |
+| 1 | N21b 8-of-9 | status under wall samples | StatusBar ate wall clicks (1-N21b). Source: free rect insets StatusBar; `wall_screen_points` skips panel-covered samples; Frame/fit uses the free rect. |
+| 2 | L6 labels | dim labels overlap | Labels clamped to the chrome-free rect (`_label_safe_screen_rect` ∩ `PanelLayout.free_rect`). |

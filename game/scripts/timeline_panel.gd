@@ -204,6 +204,16 @@ func _get_minimum_size() -> Vector2:
 		h = 160.0
 	return Vector2(PANEL_WIDTH, h)
 
+
+func set_layout_collapsed(on: bool) -> void:
+	clip_contents = true
+	if on:
+		custom_minimum_size.y = 28.0
+		if property_panel != null:
+			property_panel.visible = false
+	elif custom_minimum_size.y < 120.0:
+		custom_minimum_size.y = 120.0
+
 func _clamp_height() -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(self):
@@ -246,6 +256,9 @@ func _clamp_height() -> void:
 				top = pinned
 	custom_minimum_size = Vector2(PANEL_WIDTH, h)
 	size = Vector2(PANEL_WIDTH, h)
+	if host != null and host.get("panel_layout") != null:
+		host.panel_layout.reflow(host)
+		return
 	position = Vector2(left, top)
 	offset_left = left
 	offset_top = top

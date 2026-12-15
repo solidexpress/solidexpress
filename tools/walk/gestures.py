@@ -14,7 +14,7 @@ class WalkGestures(Walk):
     def refresh(self, *keys: str) -> dict:
         filt = ",".join(keys) if keys else (
             "status,focus,focus_text,dof,sketch,finish,tool,rail,dims,timeline,"
-            "selection,bodies,features,popups,measure,infer,glyphs,contours,window,card,camera"
+            "selection,bodies,features,popups,measure,infer,glyphs,contours,window,card,camera,panels"
         )
         self.st = self.d.state(filter=filt)
         return self.st

@@ -283,7 +283,29 @@ class WalkChrome:
         ]
 
     def project_model(self, model) -> list:
-        return list(self.d.project(model=list(model))["screen"])
+        screen = list(self.d.project(model=list(model))["screen"])
+        if self._panel_covers_screen(screen):
+            self.d.key("f")
+            self.d.wait_idle(frames=4)
+            screen = list(self.d.project(model=list(model))["screen"])
+        return screen
+
+    def _panel_covers_screen(self, screen) -> bool:
+        try:
+            st = self.d.state(filter="panels")
+        except SxError:
+            return False
+        panels = (st or {}).get("panels") or {}
+        if not screen or len(screen) < 2:
+            return False
+        x, y = float(screen[0]), float(screen[1])
+        for rec in panels.get("items") or []:
+            r = rec.get("rect") or []
+            if len(r) < 4:
+                continue
+            if r[0] <= x <= r[0] + r[2] and r[1] <= y <= r[1] + r[3]:
+                return True
+        return False
 
     def refuse_dim(self, token: str, bad: str) -> dict:
         dim = self.find_dim(lambda d: self._reads(token, str(d.get("text", ""))))

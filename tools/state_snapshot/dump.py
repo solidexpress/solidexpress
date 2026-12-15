@@ -30,6 +30,7 @@ def canonicalize(state: dict[str, Any]) -> dict[str, Any]:
     data.pop("status", None)
     data.pop("hover", None)
     data.pop("camera", None)
+    data.pop("panels", None)
     live = data.get("sketch_live") or {}
     if isinstance(live, dict):
         live.pop("tool_points", None)

@@ -252,6 +252,7 @@ class Walk:
                     self.dismiss_modals()
             except SxError as exc:
                 self.clause("dialog closed", False, str(exc), kind="runner-gap")
+        self._check_panel_layout(rid)
         verdict = self.verdict_of(self.clauses)
         if verdict == "FAIL":
             verdict = "FAIL runner-gap" if self._all_runner_gaps() else "FAIL"
@@ -292,6 +293,32 @@ class Walk:
             self.d.screenshot(str(path))
         except SxError as exc:
             print(f"film-shot: {rid} {exc}", flush=True)
+
+    def _check_panel_layout(self, rid: str) -> None:
+        """Fail the row when two floating panels overlap or a panel covers the last geom click."""
+        try:
+            st = self.d.state(filter="panels")
+        except SxError as exc:
+            print(f"panel-layout: {rid} {exc}", flush=True)
+            return
+        panels = (st or {}).get("panels") or {}
+        overlap = list(panels.get("overlap") or [])
+        if len(overlap) >= 2:
+            self.clause(
+                "panel overlap",
+                False,
+                f"{overlap[0]} overlaps {overlap[1]}",
+                kind="runner-gap",
+            )
+        covers = [str(n) for n in (panels.get("covers") or []) if str(n)]
+        if covers:
+            click = panels.get("last_click") or []
+            self.clause(
+                "panel covers target",
+                False,
+                f"{' and '.join(covers)} cover target {click}",
+                kind="runner-gap",
+            )
 
     def _dump_state_snapshot(self, rid: str) -> None:
         dest = self.out / "state" / f"{rid}.json"

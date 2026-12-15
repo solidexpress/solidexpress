@@ -19,6 +19,9 @@ var _trace: PackedStringArray = PackedStringArray()
 var _trace_marks := {}
 var _edge_cache := ViewCache.new()
 var _face_cache := ViewCache.new()
+var _last_click_screen := Vector2.INF
+var _last_click_geom := false
+var _last_sample_points: Array = []
 
 func _tool_names() -> PackedStringArray:
 	return SketchToolSpec.tool_names()
@@ -316,6 +319,11 @@ func _frame_geometry_pick(req: Dictionary, skip_empty: bool = false) -> bool:
 	cam.distance = clampf(span / (2.0 * maxf(half, 1e-6)), 1.0, 20000.0)
 	if cam.has_method("_update_transform"):
 		cam._update_transform()
+	var layout = main.get("panel_layout")
+	if layout != null and cam.has_method("keep_world_in_canvas"):
+		var free: Rect2 = layout.free_rect()
+		var world_cam: Vector3 = cam.pivot
+		cam.keep_world_in_canvas(world_cam, free)
 	return true
 
 
@@ -938,6 +946,11 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 		return spec
 	var vp: Viewport = spec["vp"]
 	var pos: Vector2 = spec["pos"]
+	if kind != "hover":
+		_last_click_screen = pos
+		_last_click_geom = named == "" and (
+				req.has("sketch") or req.has("model") or req.has("world")
+				or req.has("edge") or req.has("face") or req.has("screen"))
 	if kind == "hover":
 		_motion(vp, pos)
 	elif kind == "double_click":
@@ -2274,6 +2287,7 @@ func _state_full() -> Dictionary:
 		"instances": _instances_state(view),
 		"mates": _mates_state(view),
 		"hidden_bodies": _hidden_bodies(view),
+		"panels": _panels_state(main),
 	}
 
 
@@ -3102,6 +3116,37 @@ func _card_text(main: Node) -> String:
 	return str(card.text)
 
 
+func _panels_state(main: Node) -> Dictionary:
+	var layout = main.get("panel_layout") if main != null else null
+	if layout == null:
+		return {}
+	var items: Array = []
+	for rec in layout.report():
+		var r: Rect2 = rec["rect"]
+		items.append({"name": str(rec["name"]), "rect": _rect(r)})
+	var overlap: Array = []
+	for n in layout.overlap_pair():
+		overlap.append(str(n))
+	var covers: Array = []
+	if _last_click_geom and _last_click_screen != Vector2.INF:
+		for n in layout.covers_point(_last_click_screen):
+			covers.append(str(n))
+	for p in _last_sample_points:
+		if p is Vector2:
+			for n in layout.covers_point(p):
+				var s := str(n)
+				if not covers.has(s):
+					covers.append(s)
+	var free: Rect2 = layout.free_rect()
+	return {
+		"items": items,
+		"overlap": overlap,
+		"covers": covers,
+		"last_click": _v2(_last_click_screen) if _last_click_screen != Vector2.INF else [],
+		"free": _rect(free),
+	}
+
+
 func _window_state(main: Node) -> Dictionary:
 	var win := main.get_window()
 	if win == null:
@@ -3187,8 +3232,10 @@ func _cmd_pixels(req: Dictionary) -> Dictionary:
 		return {"error": "viewport has no image"}
 	var pts: Array = req.get("points", [])
 	var out: Array = []
+	_last_sample_points.clear()
 	for p in pts:
 		var v := _vec2(p)
+		_last_sample_points.append(v)
 		var x := clampi(int(v.x), 0, img.get_width() - 1)
 		var y := clampi(int(v.y), 0, img.get_height() - 1)
 		out.append({"x": x, "y": y, "rgba": _color255(img.get_pixel(x, y))})

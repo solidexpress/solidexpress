@@ -37,6 +37,7 @@ static func capture(main: Node) -> Dictionary:
 		"ui": _ui_flags(main, ix, sm),
 		"input": _input_scratch(),
 		"camera": _camera(main),
+		"panels": _panels(main),
 	}
 	return out
 
@@ -382,6 +383,31 @@ static func _edit_component(main: Node) -> Dictionary:
 	if ec == null or not ec.has_method("snapshot"):
 		return {"on": false, "pending": false, "instance": "", "source": ""}
 	return ec.snapshot()
+
+
+static func _panels(main: Node) -> Dictionary:
+	var layout = main.get("panel_layout") if main != null else null
+	if layout == null or not layout.has_method("report"):
+		return {}
+	var items: Array = []
+	for rec in layout.report():
+		var r: Rect2 = rec["rect"]
+		items.append({
+			"name": str(rec["name"]),
+			"rect": [_f(r.position.x), _f(r.position.y), _f(r.size.x), _f(r.size.y)],
+		})
+	var overlap: Array = []
+	if layout.has_method("overlap_pair"):
+		for n in layout.overlap_pair():
+			overlap.append(str(n))
+	var free := Rect2()
+	if layout.has_method("free_rect"):
+		free = layout.free_rect()
+	return {
+		"items": items,
+		"overlap": overlap,
+		"free": [_f(free.position.x), _f(free.position.y), _f(free.size.x), _f(free.size.y)],
+	}
 
 
 static func _ui_flags(main: Node, ix, sm) -> Dictionary:

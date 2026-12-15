@@ -10450,12 +10450,21 @@ func _label_safe_screen_rect() -> Rect2:
 	# The chrome canvas is tighter than the window on the right. A label that
 	# only clears the window edge still hangs off the canvas (5° / 10° jaws).
 	if camera != null and camera.has_method("sketch_fit_canvas_rect"):
-		var canvas: Rect2 = camera.sketch_fit_canvas_rect()
+		var canvas: Rect2 = camera.sketch_fit_canvas_rect(Vector2.ZERO, false)
 		if canvas.size.x > 32.0 and canvas.size.y > 32.0 and rect.intersects(canvas):
 			rect = rect.intersection(canvas)
 			# A label flush with the canvas edge fails encloses() on float error.
 			if rect.size.x > 4.0 and rect.size.y > 4.0:
 				rect = Rect2(rect.position + Vector2(1, 1), rect.size - Vector2(2, 2))
+	var host := get_parent()
+	while host != null and host.get("panel_layout") == null:
+		host = host.get_parent()
+	if host != null:
+		var layout = host.get("panel_layout")
+		if layout != null and layout.has_method("free_rect"):
+			var free: Rect2 = layout.free_rect()
+			if free.size.x > 32.0 and free.size.y > 32.0 and rect.intersects(free):
+				rect = rect.intersection(free)
 	return rect
 
 

@@ -21,6 +21,21 @@ class WalkJaw:
                 rects.append([float(v) for v in r[:4]])
         return rects
 
+    def _panel_covers_screen(self, screen) -> bool:
+        try:
+            st = self.d.state(filter="panels")
+        except SxError:
+            return False
+        panels = (st or {}).get("panels") or {}
+        x, y = float(screen[0]), float(screen[1])
+        for rec in panels.get("items") or []:
+            r = rec.get("rect") or []
+            if len(r) < 4:
+                continue
+            if r[0] <= x <= r[0] + r[2] and r[1] <= y <= r[1] + r[3]:
+                return True
+        return False
+
     def _in_badge(self, pt: list[float], rects: list[list[float]], pad: float = 2.0) -> bool:
         x, y = float(pt[0]), float(pt[1])
         for r in rects:
@@ -64,6 +79,8 @@ class WalkJaw:
                 # A point on the rect's edge still hits the glyph after the
                 # click is reprojected. Keep a few pixels of clearance.
                 if self._in_badge(screen, badges, pad=6.0):
+                    continue
+                if self._panel_covers_screen(screen):
                     continue
                 # Coincident marks are hidden until the pointer is near the
                 # vertex. Hover and skip a sample that lands in the badge.
