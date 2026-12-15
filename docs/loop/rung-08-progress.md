@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8s: confirm-r24 r1 **75 FAIL2** (N21b 7/9 + A15). r2 **43 FAIL1** A9 floor class. r3 in flight. Godot **264/1**. No PR.
 - WIP fix8s: confirm-r24 Godot **264/1** (`film_spanner` only). Walk 1 in flight N17 **PASS** N21b 7/9. Kernel **508/0**. Product `03a23dc1`. No PR.
 - WIP fix8s: confirm-r24 Godot ~proj-200 `rung04_sweep`. Kernel **508/0**. Product `03a23dc1`. No PR.
 - WIP fix8s: confirm-r24 Godot ~proj-131 `replan21_angle`. Kernel **508/0**. Product `03a23dc1`. No PR.
