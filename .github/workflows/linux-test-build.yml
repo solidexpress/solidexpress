@@ -113,6 +113,14 @@ jobs:
           ./build/sxkernel/sxkernel_tests
           ctest --test-dir build -R '^test_solver_determinism$' --output-on-failure
 
+      - name: Run packaging/ci/run_suites.sh (full tier, non-required)
+        continue-on-error: true
+        run: |
+          export CMAKE_PREFIX_PATH="/opt/occt-${OCCT_VERSION}${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+          export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          chmod +x packaging/ci/run_suites.sh
+          packaging/ci/run_suites.sh --tier full --keep-going
+
       - name: Export Linux client
         run: |
           export CMAKE_PREFIX_PATH="/opt/occt-${OCCT_VERSION}${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"

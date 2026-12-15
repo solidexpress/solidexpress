@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8t: non-required `run_suites.sh` job in ci.yml / linux-test-build.yml / walks.yml. Repro write-up `docs/loop/repro/godot-film_spanner/`. No PR.
 - WIP fix8t: ellipse at origin coincidents to origin point; Fix on ellipse center snapshots+holds. sketch_front_c centre ≤0.5 mm after every dim. Catch2 + origin_anchor case. OCCT/Godot installing. No PR.
 - WIP fix8t: planegcs determinism (StableDoubles arena + Constraint serial order) + Catch2 `[determinism]` in ctest/CI. Building kernel tests. No PR.
 - WIP fix8s: confirm-r25 **DONE**. Kernel **0**. lint_suites now **270 ok** (confirm captured the old `panel_layout.suite` name). Godot **266/51** (first pass, before Timeline-left / SketchTools / Frame cap). Walks **5/76 12/44 4/46 9/32 3/36 14/46 10/46 47/48**. Panel overlap **0** on walks 3–8 (w1/w2 SketchTools∩LeftStack). Walk 8 A37 floor. No PR.
