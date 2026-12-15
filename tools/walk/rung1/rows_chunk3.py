@@ -176,48 +176,50 @@ class RowsChunk3:
         pose = (self.d.call("camera_pose") or {}).get("pose")
         # Frame the wall first (test-design rule). Rung 1 has no fit_sketch,
         # so the old hasattr() branch never ran and the zoom was leftover.
-        wall_id = self.frame_wall()
-        samples = self.wall_screen_points(9)
-        uvs = list(getattr(self, "_wall_uvs", []))
-        self.ctx.pop("wall_click", None)
-        self.ctx.pop("wall_click_uv", None)
-        free = 0
-        notes = []
-        if len(samples) < 9:
-            notes.append(f"only {len(samples)} wall samples clear of badges")
-        empty = self.empty_canvas_screen()
-        for i, pt in enumerate(samples[:9]):
+        try:
+            wall_id = self.frame_wall()
+            samples = self.wall_screen_points(9)
+            uvs = list(getattr(self, "_wall_uvs", []))
+            self.ctx.pop("wall_click", None)
+            self.ctx.pop("wall_click_uv", None)
+            free = 0
+            notes = []
+            if len(samples) < 9:
+                notes.append(f"only {len(samples)} wall samples clear of badges")
+            empty = self.empty_canvas_screen()
+            for i, pt in enumerate(samples[:9]):
+                self.click(screen=empty)
+                self.click(screen=pt)
+                self.refresh("status", "selection")
+                sel = [str(x) for x in ((self.st.get("selection") or {}).get("sketch") or [])]
+                # Exact change: the wall and nothing else. A label click opens
+                # the "Dim:" editor and leaves the selection empty.
+                ok = (
+                    "Selected 1 sketch entity" in self.S()
+                    and "Constraint selected" not in self.S()
+                    and (not wall_id or sel == [wall_id])
+                )
+                if ok:
+                    free += 1
+                    # Keep the first working point, as sketch mm (not pixels).
+                    if "wall_click_uv" not in self.ctx and i < len(uvs):
+                        self.ctx["wall_click_uv"] = uvs[i]
+                notes.append(f"{i}@({pt[0]:.0f},{pt[1]:.0f}):{self.S()[:40]}")
+            self.clause("8 of 9 free", free >= 8, f"{free}/9 " + " | ".join(notes))
             self.click(screen=empty)
-            self.click(screen=pt)
-            self.refresh("status", "selection")
-            sel = [str(x) for x in ((self.st.get("selection") or {}).get("sketch") or [])]
-            # Exact change: the wall and nothing else. A label click opens
-            # the "Dim:" editor and leaves the selection empty.
-            ok = (
-                "Selected 1 sketch entity" in self.S()
-                and "Constraint selected" not in self.S()
-                and (not wall_id or sel == [wall_id])
-            )
-            if ok:
-                free += 1
-                # Keep the first working point, as sketch mm (not pixels).
-                if "wall_click_uv" not in self.ctx and i < len(uvs):
-                    self.ctx["wall_click_uv"] = uvs[i]
-            notes.append(f"{i}@({pt[0]:.0f},{pt[1]:.0f}):{self.S()[:40]}")
-        self.clause("8 of 9 free", free >= 8, f"{free}/9 " + " | ".join(notes))
-        # Leave the view as we found it (side-effect rule): later rows were
-        # written against the whole-sketch Frame pose.
-        self.click(screen=empty)
-        if pose:
-            self.d.call("camera_pose", set=pose)
-            self.d.wait_idle(frames=3)
-        cam_after = dict(self.refresh("camera").get("camera") or {})
-        moved = [
-            k for k in ("size", "target", "position", "yaw", "pitch")
-            if _num_diff(cam_before.get(k), cam_after.get(k)) > 1e-3
-        ]
-        self.clause("view restored", not moved,
-                    f"moved={moved} size {cam_before.get('size')} -> {cam_after.get('size')}")
+        finally:
+            # Leave the view as we found it even if the empty-canvas helper
+            # throws (iso-walk1 N21b left size 89 and broke L12).
+            if pose:
+                self.d.call("camera_pose", set=pose)
+                self.d.wait_idle(frames=3)
+            cam_after = dict(self.refresh("camera").get("camera") or {})
+            moved = [
+                k for k in ("size", "target", "position", "yaw", "pitch")
+                if _num_diff(cam_before.get(k), cam_after.get(k)) > 1e-3
+            ]
+            self.clause("view restored", not moved,
+                        f"moved={moved} size {cam_before.get('size')} -> {cam_after.get('size')}")
 
     def _screen_of_sketch(self, uv) -> list[float] | None:
         try:
@@ -372,44 +374,46 @@ class RowsChunk3:
         # their leftover pose.
         cam_before = dict(self.refresh("camera").get("camera") or {})
         pose = (self.d.call("camera_pose") or {}).get("pose")
-        self.frame_wall()
-        samples = self.wall_screen_points(9) or [self.jaw_px(16, -6)]
-        # The vertex-side clicks select the wall, but the hover label is read
-        # at mid-stroke, where the measure overlay actually arms.
-        mid = self._longest_wall_screen(0.5)
-        hover_pts = ([mid] if mid else []) + list(samples)
-        self.click("rail:Circle")
-        self.d.hover(screen=samples[0])
-        self.d.wait_idle(frames=3)
-        self.refresh("measure")
-        self.clause("circle has no measure", not (self.st.get("measure") or []), str(self.st.get("measure")))
-        self.click("rail:Select")
-        pt, texts = self._hover_wall_delta(hover_pts)
-        self.refresh("status")
-        self.clause("hover delta", pt is not None and "Δ" in texts, texts or self.S())
-        # Leave the entity so the hover label clears, then click from elsewhere.
-        empty = self.empty_canvas_screen()
-        self.d.hover(screen=empty)
-        self.d.wait_idle(frames=2)
-        # Same press as N21b: the vertex-side point drag-selects the wall.
-        # The mid-stroke point only arms the hover label.
-        click_pt = self.wall_click_screen() or (samples[0] if samples else pt)
-        if click_pt is not None:
-            self.click(screen=empty)
-            self.click(screen=click_pt)
-        self.refresh("status", "measure")
-        texts = " ".join(str(m.get("text", "")) for m in (self.st.get("measure") or []))
-        self.clause("click clears", "Selected 1 sketch entity" in self.S() and "Δ" not in texts, f"{self.S()} {texts}")
-        if pose:
-            self.d.call("camera_pose", set=pose)
+        try:
+            self.frame_wall()
+            samples = self.wall_screen_points(9) or [self.jaw_px(16, -6)]
+            # The vertex-side clicks select the wall, but the hover label is read
+            # at mid-stroke, where the measure overlay actually arms.
+            mid = self._longest_wall_screen(0.5)
+            hover_pts = ([mid] if mid else []) + list(samples)
+            self.click("rail:Circle")
+            self.d.hover(screen=samples[0])
             self.d.wait_idle(frames=3)
-        cam_after = dict(self.refresh("camera").get("camera") or {})
-        moved = [
-            k for k in ("size", "target", "position", "yaw", "pitch")
-            if _num_diff(cam_before.get(k), cam_after.get(k)) > 1e-3
-        ]
-        self.clause("view restored", not moved,
-                    f"moved={moved} size {cam_before.get('size')} -> {cam_after.get('size')}")
+            self.refresh("measure")
+            self.clause("circle has no measure", not (self.st.get("measure") or []), str(self.st.get("measure")))
+            self.click("rail:Select")
+            pt, texts = self._hover_wall_delta(hover_pts)
+            self.refresh("status")
+            self.clause("hover delta", pt is not None and "Δ" in texts, texts or self.S())
+            # Leave the entity so the hover label clears, then click from elsewhere.
+            empty = self.empty_canvas_screen()
+            self.d.hover(screen=empty)
+            self.d.wait_idle(frames=2)
+            # Same press as N21b: the vertex-side point drag-selects the wall.
+            # The mid-stroke point only arms the hover label.
+            click_pt = self.wall_click_screen() or (samples[0] if samples else pt)
+            if click_pt is not None:
+                self.click(screen=empty)
+                self.click(screen=click_pt)
+            self.refresh("status", "measure")
+            texts = " ".join(str(m.get("text", "")) for m in (self.st.get("measure") or []))
+            self.clause("click clears", "Selected 1 sketch entity" in self.S() and "Δ" not in texts, f"{self.S()} {texts}")
+        finally:
+            if pose:
+                self.d.call("camera_pose", set=pose)
+                self.d.wait_idle(frames=3)
+            cam_after = dict(self.refresh("camera").get("camera") or {})
+            moved = [
+                k for k in ("size", "target", "position", "yaw", "pitch")
+                if _num_diff(cam_before.get(k), cam_after.get(k)) > 1e-3
+            ]
+            self.clause("view restored", not moved,
+                        f"moved={moved} size {cam_before.get('size')} -> {cam_after.get('size')}")
 
     @row('N24', chunk=3, expect={'blocker': 'A9', 'sketch': True})
     def row_N24(self) -> None:

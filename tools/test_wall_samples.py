@@ -62,7 +62,7 @@ class FakeDriver:
         return {}
 
     def state(self, filter=""):
-        return {"panels": {"items": []}}
+        return {"panels": {"free": [200.0, 80.0, 900.0, 600.0], "items": []}}
 
     def call(self, cmd, **kw):
         self.calls.append((cmd, kw))
@@ -77,15 +77,13 @@ class FakeWalk(WalkJaw):
         self.st: dict = {}
         self.ctx: dict = {}
 
-    def window_size(self):
-        return [1280, 800]
-
     def refresh(self, *keys):
         self.st.update({
             "sketch": {"entities": [WALL]},
             "glyphs": [],
             "dims": self.dims,
             "selection": {"sketch": list(self.selection)},
+            "window": {"size": [1280, 800]},
         })
         return self.st
 
@@ -122,11 +120,15 @@ class WallSamples(unittest.TestCase):
 
     def test_empty_canvas_click_stays_on_window(self):
         w = FakeWalk([DIM_45, DIM_20], zoom=5.0)
+        self.assertFalse(hasattr(w, "window_size"))
         pt = w.empty_canvas_screen()
         self.assertGreaterEqual(pt[0], 0.0)
         self.assertGreaterEqual(pt[1], 0.0)
         self.assertLess(pt[0], 1280.0)
         self.assertLess(pt[1], 800.0)
+        # Inside the chrome-free rect from FakeDriver.state.
+        self.assertGreaterEqual(pt[0], 200.0)
+        self.assertLess(pt[0], 1100.0)
 
     def test_frame_wall_targets_midpoint(self):
         w = FakeWalk([DIM_45])

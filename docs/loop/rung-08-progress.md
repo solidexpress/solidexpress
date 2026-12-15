@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: iso3-l7b **40/40** L7 [158,168,184]. iso-walk1 A13 **PASS**; N21b/L12 runner-gap `window_size` (WalkUI not WalkChrome). empty_canvas uses window refresh. section **52/0**. No PR.
 - WIP fix8u: glyphs **88/0** (seated 45° vs 22.5 pair-gap). traces **47/0**. iso3 L7 full-chain FAIL [29,32,41] same zoom as iso3-l7 PASS — SectionCap screen AABBs ignored pan. Reproject every frame. iso-walk1 in flight. No PR.
 - WIP fix8u: iso3 L7 still [29,32,41] — F framed leftover body size 529 (f010 1 mm wall ~1 px). pan_only frame_target WALL_POINT. fillet **30/0** replan14 **42/0**. glyphs/traces still red. No PR.
 - WIP fix8u: iso7 A4 **PASS** ellipse (0,0). iso6 A4 **PASS** r=10. iso5 A12 Vertical **PASS** A13 n=8. panel_layout **27/0** HUD BR. property **17/0**. origin_anchor **140/0**. visual_ux **147/0**. iso-walk3 in flight. No PR.

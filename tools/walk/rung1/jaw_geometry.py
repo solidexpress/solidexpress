@@ -59,10 +59,15 @@ class WalkJaw:
         Sketch mm (300, 80) projects off-window once the wall is framed
         (N21b README: clear-selection click at (1585, −477)). Use the
         chrome-free canvas instead so the click still lands on screen.
+        Walk 1 is WalkUI, not WalkChrome — do not call window_size().
         """
-        size = self.window_size()
-        w = float(size[0]) if size else 1280.0
-        h = float(size[1]) if size else 800.0
+        w, h = 1280.0, 800.0
+        try:
+            raw = ((self.refresh("window").get("window") or {}).get("size") or [])
+            if len(raw) >= 2:
+                w, h = float(raw[0]), float(raw[1])
+        except (SxError, TypeError, ValueError, KeyError, IndexError, AttributeError):
+            pass
         try:
             st = self.d.state(filter="panels")
             free = ((st or {}).get("panels") or {}).get("free") or []
