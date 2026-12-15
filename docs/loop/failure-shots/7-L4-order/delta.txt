@@ -1,1 +1,1 @@
-(no delta)
+status 'Timeline hidden' -> 'Timeline shown'

@@ -67,15 +67,26 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 6 | N3 | one-body | live-rerun | FAIL | [6-N3-one-body](6-N3-one-body/) |
 | 6 | N5 | bbox | live-rerun | FAIL | [6-N5-bbox](6-N5-bbox/) |
 | 7 | A18 | power-trim | r20-state | FAIL | [7-A18-power-trim](7-A18-power-trim/) |
+| 7 | A21 | contours-heads | live-rerun | FAIL | [7-A21-contours-heads](7-A21-contours-heads/) |
+| 7 | A22 | one-body | live-rerun | FAIL | [7-A22-one-body](7-A22-one-body/) |
 | 7 | A24 | command | live-rerun | FAIL runner-gap | [7-A24-command](7-A24-command/) |
 | 7 | A26 | neck | live-rerun | FAIL | [7-A26-neck](7-A26-neck/) |
+| 7 | A28 | face-selected | live-rerun | FAIL | [7-A28-face-selected](7-A28-face-selected/) |
+| 7 | A29 | arcs | live-rerun | FAIL | [7-A29-arcs](7-A29-arcs/) |
+| 7 | A30 | fillet-3 | live-rerun | FAIL | [7-A30-fillet-3](7-A30-fillet-3/) |
+| 7 | A31 | features-fillet3-cut | live-rerun | FAIL | [7-A31-features-fillet3-cut](7-A31-features-fillet3-cut/) |
+| 7 | A32 | fillet-1-heads | live-rerun | FAIL | [7-A32-fillet-1-heads](7-A32-fillet-1-heads/) |
+| 7 | A33 | exported | live-rerun | FAIL | [7-A33-exported](7-A33-exported/) |
 | 7 | A34 | volume-short | live-rerun | FAIL | [7-A34-volume-short](7-A34-volume-short/) |
+| 7 | A35 | inside | live-rerun | FAIL | [7-A35-inside](7-A35-inside/) |
 | 7 | A37 | godot-floor | live-rerun | FAIL | [7-A37-godot-floor](7-A37-godot-floor/) |
 | 7 | A4 | ellipse-entity | live-rerun | FAIL | [7-A4-ellipse-entity](7-A4-ellipse-entity/) |
 | 7 | A6 | coincident-ellipse | live-rerun | FAIL | [7-A6-coincident-ellipse](7-A6-coincident-ellipse/) |
 | 7 | A7 | major-55-steep | live-rerun | FAIL | [7-A7-major-55-steep](7-A7-major-55-steep/) |
 | 7 | L4 | order | live-rerun | FAIL | [7-L4-order](7-L4-order/) |
+| 7 | L5 | order | live-rerun | FAIL | [7-L5-order](7-L5-order/) |
+| 7 | N4 | one-body | live-rerun | FAIL | [7-N4-one-body](7-N4-one-body/) |
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 
-69 captured miss(es).
+80 captured miss(es).

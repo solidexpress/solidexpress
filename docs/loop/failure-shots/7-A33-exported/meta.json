@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "exported=FAIL: final.3mf; bbox=FAIL: missing bbox; handle plus x=FAIL: missing handleSide; open minus x=FAIL: missing openEnd",
+  "resolution": "1280x800",
+  "row": "A33",
+  "seconds": 2.21,
+  "short": "exported",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

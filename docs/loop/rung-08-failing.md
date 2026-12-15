@@ -1,3 +1,21 @@
+# Rung 8 failing — confirm-r27 (fix8t)
+
+Test-and-fix on `cursor/rung-08-20261019` confirm product `8578378e`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+
+## Finding (fix8t confirm-r27) — walks 5/6/7 layout + origin pin
+
+confirm-r27 Godot **266/9** (r25 was 266/51; r24 264/1). Walks **74/43/44/31/26/21/25/47**. Walks 2/4/8 at expected class. Walks 5/6/7 worse than r24 and main.
+
+- **Walk 7 A4** Ellipse three-click → `['line']` centre (99,99) ([7-A4-ellipse-entity](failure-shots/7-A4-ellipse-entity/) f001). Origin coincident on first centre click. Carry **rung 9**.
+- **Walk 5 A12** `chip:Vertical` missing in LeftStack ([5-A12-vertical-skip](failure-shots/5-A12-vertical-skip/)). Cascade 26/36.
+- **Walk 6 A4** `no active sketch camera` ([6-A4-command](failure-shots/6-A4-command/)). Cascade 21/46.
+- **Walk 3 L7** cap `[29,32,41]` again ([3-L7-cap-colour](failure-shots/3-L7-cap-colour/) f001). r24 had `[158,168,184]`.
+- **Walk 1 A13** Extrude 14 previewed, commit=`Selection cleared` ([1-A13-commit-14](failure-shots/1-A13-commit-14/)).
+- **Walk 1 N21b** 2/9 (r24 7/9).
+- **`film_spanner`** still n=0 pad (3-strike below). Input design not started.
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` finished 2026-12-15T19:52:37Z at `build/confirm-r27`. Kernel **514/0**. Lint **270**. Headless **266/9**. wrench-t14 **18/22** DIAG.
+
 # Rung 8 failing — confirm-r24 (fix8s) + fix8t film_spanner finding
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `03a23dc1`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.

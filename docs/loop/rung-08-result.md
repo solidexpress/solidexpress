@@ -1,46 +1,47 @@
-# Rung 8 result — confirm-r24 (fix8s)
+# Rung 8 result — confirm-r27 (fix8t)
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r24`. Start 2026-12-14T22:38:07Z, end 2026-12-15T02:27:04Z. Confirm product `03a23dc1`. Head after this run adds `XY_ALIGN_MM` 3.0 + A24 harness require-fillet. No PR.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r27`. Start 2026-12-15T15:49:18Z, end 2026-12-15T19:52:37Z. Confirm product `8578378e` (planegcs determinism + origin pin + free-rect band fix). No PR. Input design (step 5) not started.
 
 Harness: zoom-to-target before geometry clicks; tutorial numbers typed. Snapshots after every walk row. Confirm_all stays full-chain at Xvfb 1280×800.
 
 | Bar | Count |
 |---|---|
-| Head sha | confirm product `03a23dc1`; A24 XY_ALIGN 3.0 + harness after this run |
-| Confirm sha | `03a23dc1` (`build/confirm-r24`) |
-| Walk 1 | **75** FAIL 2. N17 leftover Esc **PASS** (`Selection cleared`). Extra **N21b 7/9** (3-try flake; r22 7/9, r23 8/9, r24 7/9). A15 godot floor. wrench **28/28** blank **5/5** nut **7/7**. Expected 77 class (A15 only) — worse by N21b |
-| Walk 2 | **43** FAIL 1. A9 Fillet **4 edges 10.00** (r=100 leftover **CLOSED**). A25 floor. Expected 44 class |
-| Walk 3 | **45** FAIL 1. L7 cap-colour **PASS** `[158,168,184]`. A26 floor. Expected 46 class |
-| Walk 4 | **31** FAIL 1 (A21 floor). A10 **PASS cons=2**. **VERIFIED**. Expected 32 class |
-| Walk 5 | **35** FAIL 1 (A25 floor). A12 Vertical **PASS**. Expected 36 class |
-| Walk 6 | **45** FAIL 1 (A36 floor). A12 **80 PASS**. A13 revolve **PASS**. Expected 46 class |
-| Walk 7 | **41** FAIL 5. Isolated iso-walk7 was **45 FAIL1** A24 **PASS** vol **38967.9 8/8**. Full-chain A24 **PASS** n=2 but fillet **did not apply** (limit-26 warn, vol **41698** unchanged, Timeline no fillet — [7-A26-neck](failure-shots/7-A26-neck/) f001 R30 still armed, sharp C crotch). A26 neck **4/5** vol **41852**. L4 one-fillet. A34/N4 vol **37988.8** **7/8**. A37 floor. Worse than expected **46** / main 13a73865 |
+| Head sha | confirm product `8578378e`; later commits are docs/shots only |
+| Confirm sha | `8578378e` (`build/confirm-r27`) |
+| Walk 1 | **74** FAIL 3. N17 leftover Esc **PASS**. Extra **N21b 2/9** (worse than r24 7/9). **A13** Extrude Distance 14 previewed, commit=`Selection cleared` ([1-A13-commit-14](failure-shots/1-A13-commit-14/)). A15 godot floor. wrench **28/28** blank **5/5** nut **7/7**. Expected 77 class |
+| Walk 2 | **43** FAIL 1 (A25 godot floor). A9 Fillet **4 edges 10.00**. Expected 44 class |
+| Walk 3 | **44** FAIL 2. L7 cap-colour **FAIL** `[29,32,41]` ([3-L7-cap-colour](failure-shots/3-L7-cap-colour/)). A26 floor. Expected 46 class. Checkers still **29/29** |
+| Walk 4 | **31** FAIL 1 (A21 floor). A10 **PASS cons=2**. Expected 32 class. Final **5/5** |
+| Walk 5 | **26** FAIL 9 + runner-gap 1. A12 `chip:Vertical` missing ([5-A12-vertical-skip](failure-shots/5-A12-vertical-skip/)) cascade. Expected 36 class. Final **9/10** |
+| Walk 6 | **21** FAIL 12 + blocked-from-A4. A4 `sketch point is not on screen (no active sketch camera)` ([6-A4-command](failure-shots/6-A4-command/)). Expected 46 class. Final **2/7** |
+| Walk 7 | **25** FAIL 17. A4 three-click Ellipse produced a **line**, centre (99,99) ([7-A4-ellipse-entity](failure-shots/7-A4-ellipse-entity/) f001). C pad gone. Final missing / reopen **4/8** vol **6639**. Expected 46 class. Worse than r24 **41** and main |
 | Walk 8 | **47** FAIL 1 (A37 floor). pin **3/3** pipes **5/5** bolted **7/7** final **10/10**. Expected 48 class |
-| `check_rung05` | **10/10** |
-| `check_rung06` | revolve **3/3**, sweep **4/4**, final **7/7** |
-| `check_rung07` | boss **5/5** neck **4/5** final **7/8** vol **37988.8** bbox **281.450** |
+| `check_rung05` | **9/10** |
+| `check_rung06` | **2/7** |
+| `check_rung07` | reopen **4/8** vol **6639.9** bbox **30.1×29.8** (C not built) |
 | `check_rung08` | pin **3/3** pipes **5/5** bolted **7/7** final **10/10** |
 | Other checkers | wrench **28/28**, wrench-t14 **18/22 DIAG** (T=14), nut **7/7** |
-| Headless | **264/1** (`film_spanner` overflow n=5 **4000/589.7/585.4/427.1/275.2** — 3-strike, carry rung 9) |
-| Kernel | **508/0** (11551) + sxvoice **8/0** |
-| Lint | **268** (e2e clean) |
-| Critique | **8/10** |
+| Headless | **266/9** (`film_spanner` C-pad n=0; property panel; fillet dblclick; replan14 fill 0.533; replan19 glyphs; replan20 traces; origin_anchor; state_delta; visual_ux) |
+| Kernel | **514/0** (11612) + sxvoice **8/0** |
+| Lint | **270** (e2e clean) |
+| Critique | **6/10** |
 
 ## Recess / volume (one line)
 
-Walk 7 confirm-r24 C pad kept through A21 (C **1495.8** ring **275.2**). A24 R30 kernel/UI refused `limit 26` at the 6 mm crotch (`is_neck` XY_ALIGN 1.0 too tight on tessellated drift); harness false-PASSed on bbox_y + 2 ids with **no fillet feature**. Neck vol **41852** / final **37988.8** (2.0% below 38782). Isolated same product (pre-3.0): A24 dv **+972** vol **42669** then **8/8** **38967.9**. After r24, `XY_ALIGN_MM` 3.0 + require-fillet-feature; isolated verify A24 **fillet 4** vol **42674**, neck **5/5** **42836**.
+Walk 7 confirm-r27 never built the C: A4 Ellipse at origin created a line (origin-anchor / first-click). Reopen vol **6639.9** vs 38782. Walk 8 assembly **10/10**. Walk 3 final **29/29** despite L7 sample.
 
-## Critique — 8/10 (pass ≥ 9)
+## Critique — 6/10 (pass ≥ 9)
 
 Judged against [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` t0181–t0516.
 
-Named tools fire: 3-point Arc then typed R15 (walk 7 A9 labels include **15**), 17° held. Power Trim of the C mouth ([t0385.jpg](rung-07-frames/t0385.jpg)): confirm A10/A21 **PASS** `elliptical_arc` C **1495.8**. Walk 4 A10 both construction ([walk4 A10](failure-shots/4-A10-construction-source/) live **cons=2**). Walk 6 A13 revolve. Walk 1 N17 third Esc **Selection cleared**. Walk 2 A9 **Fillet 4 edges 10.00**. Walk 3 L7 cap `[158,168,184]` ([3-L7-cap-colour](failure-shots/3-L7-cap-colour/) closed this run).
+Walk 8 bolted stack **10/10**. Walk 2/4 at expected class (godot-floor only). Walk 1 N17 **Selection cleared**. Named 3-point tools still fire on walks 1–4.
 
 Findings that keep it off 9:
 
-1. **Walk 7 A24/A26** R30 did not land. [7-A26-neck](failure-shots/7-A26-neck/) **f001**: Timeline `sketch 1 / extrude 2 / extrude 3` (no fillet), Fillet chip **R 30 mm** still armed, one 6 mm edge selected, C crotch sharp. iso-walk7 same HEAD **f001-class** applied (`fillet 30=ok: 1805.0`, vol **41697→42669**). Source after this run: `XY_ALIGN_MM` 3.0 + harness requires a new fillet feature.
-2. **Walk 1 N21b** 7/9 wall samples ([1-N21b-8-of-9-free](failure-shots/1-N21b-8-of-9-free/) f012–f016 badges on the shaft). 3-try flake (7/9, 8/9, 7/9). Finding.
-3. In-suite `film_spanner` handle overflow n=5 **4000/589.7/585.4/427.1/275.2** (C split) — 3-strike, carry rung 9.
-4. **Hex wires** — [t0235.jpg](rung-07-frames/t0235.jpg). **Hidden Lines Removed** — [t0321.jpg](rung-07-frames/t0321.jpg).
+1. **Walk 7 A4** first ellipse is a line. [7-A4-ellipse-entity](failure-shots/7-A4-ellipse-entity/) **f001**: status `Ellipse — click the centre…` but entities=`['line']`, centre (99,99). Origin coincident on the first centre click stole the ellipse. Cascade: no C pad, A21 n=3 areas 3998/664/275, final vol **6639**. Carry **rung 9**.
+2. **Walk 5 A12** `chip:Vertical` not in LeftStack ([5-A12-vertical-skip](failure-shots/5-A12-vertical-skip/) f001). Pattern 8 never landed.
+3. **Walk 6 A4** no sketch camera ([6-A4-command](failure-shots/6-A4-command/) f001). Profile path blocked.
+4. **Walk 3 L7** cap `[29,32,41]` ([3-L7-cap-colour](failure-shots/3-L7-cap-colour/) f001) — sample under chrome again (r24 had `[158,168,184]`).
+5. **`film_spanner`** C pad n=0 after origin pin (3-strike). **Walk 1 N21b** 2/9 wall samples. Godot **266/9**.
 
-Closed vs confirm-r23: walk 3 L7 cap; `replan19_keys` echo 200 (in-suite green); original Godot 6 minus `film_spanner`; walk 7 A24 isolated 8/8 (full-chain still missed). Walks 2/3/4/5/6/8 at expected class. Walk 1 extra N21b; walk 7 worse. Headless **264/1** (r23 **264/2**). leftover-hex sketch 4; polyline C; skip elliptical trim; body-mirror for origin Front; major along 17°; racetrack inset; band loosening.
+Closed vs confirm-r25: Godot **266/51 → 266/9** (corner Assembly no longer eats the bottom band; Frame no longer parks Ø20 at y=-175). Walks 2/4/8 back at r24 class. Walks 5/6/7 worse than r24. Input design not started.

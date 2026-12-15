@@ -1,0 +1,14 @@
+camera.distance 31.414 -> 36.2638
+camera.pitch 0.6981 -> 1.5708
+camera.position[0] -23.9603 -> -9.3561
+camera.position[1] -23.2995 -> -3.4133
+camera.position[2] 20.1925 -> 36.2638
+camera.size 48.2096 -> 55.6523
+camera.target[0] -10.1575 -> -9.3561
+camera.target[1] -3.587 -> -3.4133
+camera.yaw -0.6109 -> 0.0
+finish.extrude_distance 1.0 -> 20.0
+input.last_accepted_code 55 -> -1
+input.memo_n 61 -> 0
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r27/walk7/final-reopen.3mf'
+undo.doc 16 -> 0

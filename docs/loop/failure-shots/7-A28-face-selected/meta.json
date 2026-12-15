@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "face selected=FAIL: {'face': '', 'status': '', 'record': {}}; is handle top=FAIL: {}; sketch on face=FAIL: Select a face or existing sketch (Esc to cancel); convert arcs=ok: Converted 25 pierce points | Converted 25 pierce points | Converted 25 pierce points | Converted 25 pierce points | Convert: silhouette | Convert: silhouette; four entities=ok: lines=13 arcs=1",
+  "resolution": "1280x800",
+  "row": "A28",
+  "seconds": 241.83,
+  "short": "face-selected",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

@@ -1,0 +1,34 @@
+camera.distance 34.4051 -> 248.4041
+camera.pitch 0.6981 -> 1.5708
+camera.position[0] 224.8829 -> 107.7735
+camera.position[1] -21.5895 -> 0.2091
+camera.position[2] 22.1152 -> 248.4041
+camera.size 52.8 -> 381.2143
+camera.target[0] 240.0 -> 107.7735
+camera.target[1] 0.0 -> 0.2091
+camera.yaw -0.6109 -> 3.1416
+dims list 0->7 [] -> [{"constraint": "8152a40a-aaea-4140-9049-41245fd77621", "driving": true, "expr"…
+finish.contours len 0->1
+finish.extrude_distance 10.0 -> 6.0
+input.last_accepted_code 55 -> 54
+input.memo_n 12 -> 18
+panels.free[0] 334.0 -> 137.0
+panels.free[1] 122.0 -> 43.0
+panels.free[2] 811.0 -> 1008.0
+panels.free[3] 640.0 -> 719.0
+panels.items list 6->4 [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", … -> [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", …
+scratch.sketch.active False -> True
+scratch.sketch.editing_fid '' -> 'bd075be2-a669-4496-be94-ceddfc4a0312'
+sketch_live.active False -> True
+sketch_live.constraint_count + 25
+sketch_live.constraints + [{"driving": true, "expr": "", "id": "81ccab2a-fe0e-40a1-87a9-fcde3642bdf4", "r…
+sketch_live.editing_fid + "bd075be2-a669-4496-be94-ceddfc4a0312"
+sketch_live.entities + [{"construction": true, "end": [80.0, 0.0], "id": "fdf6d112-ba0c-4c32-a793-74a4…
+sketch_live.entity_count + 28
+sketch_live.intersection_n + 0
+sketch_live.snap + []
+sketch_live.tool_points + []
+sketches list 1->1 [{"constraint_count": 25, "constraints": [{"driving": true, "expr": "", "id": "… -> [{"constraint_count": 25, "constraints": [{"driving": true, "expr": "", "id": "…
+status 'Isometric view' -> 'Timeline hidden'
+tool.active False -> True
+tool.editing_fid '' -> 'bd075be2-a669-4496-be94-ceddfc4a0312'

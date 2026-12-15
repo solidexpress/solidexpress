@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "inside=FAIL: missing inside; outside=FAIL: missing outside; recess both=FAIL: missing recessBoth; watertight=FAIL: missing watertight",
+  "resolution": "1280x800",
+  "row": "A35",
+  "seconds": 1.8,
+  "short": "inside",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

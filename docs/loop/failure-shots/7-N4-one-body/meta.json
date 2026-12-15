@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "reopened=ok: Opened /agent/repos/solidexpress/build/confirm-r27/walk7/final.sxp; one body=FAIL: [{'aim': [-9.356, -3.413, 5.0], 'hidden': False, 'id': 'cc36cb2b-a7f0-4486-988b-eb6f3c59cec0', 'max': [4.908, 11.29, 5.0], 'min': [-25.223, -18.464, -5.0], 'name': 'extrude 2', 'screen': [640.0, 400.0], 'volume': 6642.12270657032}, {'aim': [-10.158, -3.587, 0.0], 'hidden': False, 'id': '780b1354-99de-413c-87f3-b1ed79614354', 'max': [4.908, 11.29, 5.0], 'min': [-25.223, -18.464, -5.0], 'name': 'extrude 3', 'screen': [628.47, 402.5], 'volume': 6642.12270657032}]; no error=ok: Opened /agent/repos/solidexpress/build/confirm-r27/walk7/final.sxp; bbox=FAIL: FAIL  bbox        got 30.131\u00d729.754\u00d710.000 min (-25.223,-18.464,-5.000)  want 281.4\u00d754.6\u00d710.0 min (-24.95,-27.30,-5.00) \u00b1 0.2; volume=FAIL: FAIL  volume      got 6639.952  want 38782.000 \u00b1 0.5%",
+  "resolution": "1280x800",
+  "row": "N4",
+  "seconds": 6.26,
+  "short": "one-body",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

@@ -16,7 +16,7 @@ Volume inside 38782 ±0.5% (~38968 class).
 
 ## What happened
 
-volume=FAIL: FAIL  volume      got 37988.846  want 38782.000 ± 0.5%
+volume=FAIL: missing volume
 
 ## State-snapshot diff
 
@@ -32,4 +32,4 @@ C-pad nest sliver from A18-era trim. confirm-r21 vol 38967.9 (8/8).
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png, f004.png, f005.png
+- frames: f001.png, f002.png, f003.png

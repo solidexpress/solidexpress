@@ -1,0 +1,17 @@
+camera.distance 31.414 -> 84.4325
+camera.position[0] -23.9603 -> -47.2563
+camera.position[1] -23.2995 -> -56.5692
+camera.position[2] 20.1925 -> 54.2722
+camera.size 48.2096 -> 129.5747
+camera.target[0] -10.1575 -> -10.1579
+camera.target[1] -3.587 -> -3.5872
+input.last_accepted_code 55 -> 4194309
+input.memo_n 47 -> 53
+panels.free[0] 112.0 -> 334.0
+panels.free[1] 43.0 -> 122.0
+panels.free[2] 1033.0 -> 811.0
+panels.free[3] 719.0 -> 640.0
+panels.items list 5->6 [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", … -> [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", …
+selection.bodies len 0->1
+selection.body '' -> 'cc36cb2b-a7f0-4486-988b-eb6f3c59cec0'
+status 'Isometric view' -> 'No edges selected — cancelled'

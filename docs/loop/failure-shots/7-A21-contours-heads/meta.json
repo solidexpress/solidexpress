@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "contours heads=FAIL: C + ring | Contour 1 of 3 \u2014 203.9 \u00d7 20.0 mm at (124.9, 0.0) area=3998.2 ; Contour 2 of 3 \u2014 30.1 \u00d7 29.8 mm at (-10.2, -3.6) area=664.2 ; Contour 3 of 3 \u2014 33.0 \u00d7 33.0 mm at (240.0, 0.0) area=275.2; midplane=ok: ; 10=ok: 10; two pads=ok: [{'aim': [222.311, -4.221, 9.623], 'hidden': False, 'id': 'cc36cb2b-a7f0-4486-988b-eb6f3c59cec0', 'max': [256.5, 16.5, 5.0], 'min': [223.5, -16.5, -5.0], 'name': 'extrude 2', 'screen': [653.51, 499.28], 'volume': 2751.71583444346}, {'aim': [240.0, 0.0, 0.0], 'hidden': False, 'id': '780b1354-99de-413c-87f3-b1ed79614354', 'max': [256.5, 16.5, 5.0], 'min': [223.5, -16.5, -5.0], 'name': 'extrude 3', 'screen': [739.5, 489.5], 'volume': 2751.71583444346}]; z pm 5=FAIL: None",
+  "resolution": "1280x800",
+  "row": "A21",
+  "seconds": 110.81,
+  "short": "contours-heads",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

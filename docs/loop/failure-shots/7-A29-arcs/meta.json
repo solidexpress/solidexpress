@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "offset 5=ok: Sketch view fit; inward=ok: Reverse; arcs=FAIL: n=1 ['line', 'line', 'point', 'line', 'arc', 'circle', 'elliptical_arc', 'line', 'line', 'line', 'line', 'line', 'line', 'line', 'line', 'line', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point', 'point']; area 1895=ok: 1895; cut blind 1=ok: {'field': '2', 'op': 'Cut', 'end': 'midplane', 'reply': {'disposition': 'drop:not-owner:@MenuButton@95', 'focus': '/root/Main/UI/Interaction', 'id': 2362.0, 'ok': True, 'settled_frames': 12, 'status': 'Line at (-24.9, 5.4) breaks the chain \u2014 delete or trim it', 'trace_cursor': 1274}, 'status': 'Line at (-24.9, 5.4) breaks the chain \u2014 delete or trim it', 'sketch': True, 'bodies': [{'aim': [240.0, 0.0, 0.0], 'hidden': False, 'id': 'cc36cb2b-a7f0-4486-988b-eb6f3c59cec0', 'max': [256.5, 16.5, 5.0], 'min': [223.5, -16.5, -5.0], 'name': 'extrude 2', 'screen': [2850.93, 402.5], 'volume': 2751.71583444346}, {'aim': [240.0, 0.0, 0.0], 'hidden': False, 'id': '780b1354-99de-413c-87f3-b1ed79614354', 'max': [256.5, 16.5, 5.0], 'min': [223.5, -16.5, -5.0], 'name': 'extrude 3', 'screen': [2850.93, 402.5], 'volume': 2751.71583444346}], 'names': ['sketch 1', 'extrude 2', 'extrude 3']}; one face=FAIL: None",
+  "resolution": "1280x800",
+  "row": "A29",
+  "seconds": 311.34,
+  "short": "arcs",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}
