@@ -9835,9 +9835,17 @@ func _dimension_label_pos2(dim: Dictionary) -> Variant:
 	var type: String = dim.get("type", "")
 	if ids.is_empty() or sketch == null:
 		return null
-	if type == "radius" or (ids.size() == 1 and sketch.entity_info(str(ids[0])).get("type", "") in ["circle", "arc"]):
+	if type == "radius" or type == "diameter" or (ids.size() == 1 and sketch.entity_info(str(ids[0])).get("type", "") in ["circle", "arc", "ellipse", "elliptical_arc"]):
 		var info: Dictionary = sketch.entity_info(str(ids[0]))
-		if info.get("type", "") != "circle" and info.get("type", "") != "arc":
+		var ekind := str(info.get("type", ""))
+		if ekind == "ellipse" or ekind == "elliptical_arc":
+			var c_e: Vector2 = info.get("center", Vector2.ZERO)
+			var maj: Vector2 = info.get("major_start", c_e + Vector2(float(info.get("rx", 0.0)), 0.0))
+			var out_e: Vector2 = maj - c_e
+			if out_e.length_squared() < 1e-12:
+				out_e = Vector2(1, 0)
+			return maj + out_e.normalized() * DIM_LABEL_OFFSET
+		if ekind != "circle" and ekind != "arc":
 			return null
 		var c: Vector2 = info["center"]
 		var r: float = float(info.get("radius", 0.0))
@@ -9884,10 +9892,15 @@ func _dimension_label_pos2(dim: Dictionary) -> Variant:
 	var b: Vector2
 	if ids.size() == 1:
 		var li: Dictionary = sketch.entity_info(str(ids[0]))
-		if li.get("type", "") != "line":
+		var lkind := str(li.get("type", ""))
+		if lkind == "ellipse" or lkind == "elliptical_arc":
+			a = li.get("center", Vector2.ZERO)
+			b = li.get("major_start", a)
+		elif lkind != "line":
 			return null
-		a = li["start"]
-		b = li["end"]
+		else:
+			a = li["start"]
+			b = li["end"]
 	elif ids.size() >= 2:
 		var pair := _closest_endpoints(str(ids[0]), str(ids[1]))
 		if pair.size() != 2:

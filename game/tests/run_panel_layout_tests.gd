@@ -115,6 +115,10 @@ func _case(ctx: FilmContext, size: Vector2i, tag: String) -> void:
 		var canvas: Rect2 = cam.sketch_fit_canvas_rect(Vector2(size))
 		check(canvas.size.x >= 64.0 and canvas.size.y >= 64.0,
 				"%s Frame canvas matches free area (got %s)" % [tag, str(canvas)])
+	var hud: ViewHud = main.view_hud
+	if hud != null:
+		check(is_equal_approx(hud.anchor_left, 1.0) and is_equal_approx(hud.anchor_right, 1.0),
+				"%s ViewHud keeps BR anchors" % tag)
 
 
 func _assert_no_overlap(layout, tag: String) -> void:

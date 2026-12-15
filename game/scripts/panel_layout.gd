@@ -184,7 +184,9 @@ func _collect() -> Array:
 	if ix != null:
 		strip = ix.get("_selection_strip") as Control
 	_add_edge(out, "SelectionStrip", strip, "tl", 75)
-	_add_float(out, "ViewHud", m.get("view_hud"), "br", 85, false)
+	# ViewHud is docked BR edge chrome (main.gd PRESET_BOTTOM_RIGHT). Moving
+	# it with apply_rect dropped those anchors (visual_ux HUD 5 fails).
+	_add_edge(out, "ViewHud", m.get("view_hud"), "br", 85)
 	_add_float(out, "Assembly", m.get("assembly_panel"), "br", 55, true)
 	_add_float(out, "Timeline", m.get("timeline"), "tl", 50, true)
 	_add_float(out, "Variables", m.get("variables_panel"), "tr", 40, true)

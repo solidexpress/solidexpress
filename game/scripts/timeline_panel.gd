@@ -210,6 +210,9 @@ func _get_minimum_size() -> Vector2:
 
 func set_layout_collapsed(on: bool) -> void:
 	clip_contents = true
+	# Keep an open property editor; collapsing hid W/Distance (property_tests).
+	if on and property_panel != null and property_panel.visible:
+		on = false
 	if on:
 		custom_minimum_size.y = 28.0
 		if property_panel != null:
@@ -732,6 +735,7 @@ func _select_feature(fid: String, additive: bool = false) -> void:
 	# Typed property editor when the feature type has a schema; the JSON
 	# editor stays available behind the advanced toggle either way.
 	if PropertyPanel.has_schema(feat["type"]):
+		set_layout_collapsed(false)
 		property_panel.open(fid)
 		_clamp_height()
 	else:
