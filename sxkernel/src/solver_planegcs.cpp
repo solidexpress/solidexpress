@@ -2,6 +2,7 @@
 // geometry (raw double* into a scratch parameter buffer), solves, and writes
 // results back. PlaneGCS is LGPL and dynamically linked (see THIRD_PARTY.md).
 
+#include <stdexcept>
 #include <GCS.h>
 
 #include <algorithm>
@@ -55,12 +56,35 @@ static bool point_left_of_line(const GCS::Point& point, const GCS::Line& line) {
     return area >= 0.0;
 }
 
+// All numbers GCS keeps pointers to (sketch params, ellipse axis ends, spline
+// poles, dimension values) live in ONE block, handed out in creation order.
+// planegcs orders its maps/sets by pointer value (std::map<double*,...>), so
+// pointers from separate new double() calls made the solve order, the redundant
+// count and the last-digit results depend on malloc layout (ASLR, environment,
+// heap history). One block makes address order == creation order.
+struct StableDoubles {
+    std::vector<double> block;
+    size_t used = 0;
+    explicit StableDoubles(size_t capacity) : block(capacity) {}
+    double* make(double v) {
+        if (used >= block.size()) throw std::length_error("StableDoubles capacity");
+        block[used] = v;
+        return &block[used++];
+    }
+    void push_back(double v) { make(v); }
+    double& back() { return block[used - 1]; }
+};
+
+static size_t stable_capacity(const Sketch& sk) {
+    return sk.param_count() * 4 + sk.constraints().size() * 8 + sk.entities().size() * 32 + 4096;
+}
+
 // Per-solve translation state.
 struct Xlate {
     Sketch& sketch;
     GCS::System sys;
     // Scratch copy of parameters; GCS solves against these addresses.
-    std::vector<double*> owned;
+    StableDoubles arena;
     std::unordered_map<size_t, double*> by_index;  // sketch param index -> scratch
     std::unordered_map<EntityId, GCS::Point> points;
     std::unordered_map<EntityId, GCS::Line> lines;
@@ -82,10 +106,7 @@ struct Xlate {
     std::vector<double*> extra_unknowns;
     std::vector<EntityId> constraint_by_tag;  // tag-1 -> constraint id
 
-    explicit Xlate(Sketch& s) : sketch(s) {}
-    ~Xlate() {
-        for (double* p : owned) delete p;
-    }
+    explicit Xlate(Sketch& s) : sketch(s), arena(stable_capacity(s)) {}
 
     // Axis-end points so Horizontal / Distance on major/minor still
     // define an ellipse after it is trimmed to an elliptical arc.
@@ -101,10 +122,8 @@ struct Xlate {
         const double sa = (c < 1e-12) ? 0.0 : dy / c;
         auto mkpt = [&](double x, double y) {
             GCS::Point pt;
-            pt.x = new double(x);
-            pt.y = new double(y);
-            owned.push_back(pt.x);
-            owned.push_back(pt.y);
+            pt.x = arena.make(x);
+            pt.y = arena.make(y);
             extra_unknowns.push_back(pt.x);
             extra_unknowns.push_back(pt.y);
             return pt;
@@ -122,8 +141,7 @@ struct Xlate {
     double* param(size_t index) {
         auto it = by_index.find(index);
         if (it != by_index.end()) return it->second;
-        double* p = new double(sketch.param(index));
-        owned.push_back(p);
+        double* p = arena.make(sketch.param(index));
         by_index[index] = p;
         return p;
     }
@@ -182,15 +200,12 @@ struct Xlate {
                     bsp.weights.reserve(geom.poles.size());
                     for (const auto& uv : geom.poles) {
                         GCS::Point pt;
-                        double* x = new double(uv[0]);
-                        double* y = new double(uv[1]);
-                        owned.push_back(x);
-                        owned.push_back(y);
+                        double* x = arena.make(uv[0]);
+                        double* y = arena.make(uv[1]);
                         pt.x = x;
                         pt.y = y;
                         bsp.poles.push_back(pt);
-                        double* w = new double(1.0);
-                        owned.push_back(w);
+                        double* w = arena.make(1.0);
                         bsp.weights.push_back(w);
                     }
                     if (e.params.size() >= 5) {
@@ -204,8 +219,7 @@ struct Xlate {
                         bsp.end = bsp.poles.back();
                     }
                     for (size_t k = 0; k < geom.knots.size(); ++k) {
-                        double* kv = new double(geom.knots[k]);
-                        owned.push_back(kv);
+                        double* kv = arena.make(geom.knots[k]);
                         bsp.knots.push_back(kv);
                         bsp.mult.push_back(k < geom.multiplicities.size()
                                                ? geom.multiplicities[k]
@@ -302,7 +316,7 @@ struct Xlate {
         return {};
     }
 
-    bool add(const SketchConstraint& c, int tag, std::vector<double>& dim_values) {
+    bool add(const SketchConstraint& c, int tag, StableDoubles& dim_values) {
         bool ok1 = true, ok2 = true;
         const bool drv = c.driving;
         switch (c.type) {
@@ -691,8 +705,7 @@ SolveResult PlaneGCSBackendImpl::solve(Sketch& sketch) {
     Xlate x(sketch);
     x.build_geometry();
 
-    std::vector<double> dim_values;
-    dim_values.reserve(sketch.constraints().size() * 4);
+    StableDoubles& dim_values = x.arena;  // same block as the params: one address order
 
     int tag = 0;
     for (const auto& c : sketch.constraints()) {
@@ -705,7 +718,13 @@ SolveResult PlaneGCSBackendImpl::solve(Sketch& sketch) {
     }
 
     GCS::VEC_pD unknowns;
-    for (auto& [idx, p] : x.by_index) unknowns.push_back(p);
+    // Insertion order of unordered_map follows hash, not creation. Sort by
+    // sketch param index so declareUnknowns is independent of heap layout.
+    std::vector<size_t> idxs;
+    idxs.reserve(x.by_index.size());
+    for (const auto& kv : x.by_index) idxs.push_back(kv.first);
+    std::sort(idxs.begin(), idxs.end());
+    for (size_t idx : idxs) unknowns.push_back(x.by_index[idx]);
     for (double* p : x.extra_unknowns) unknowns.push_back(p);
 
     x.sys.declareUnknowns(unknowns);

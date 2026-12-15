@@ -107,9 +107,11 @@ jobs:
           export CMAKE_PREFIX_PATH="/opt/occt-${OCCT_VERSION}${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
           export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="/opt/occt-${OCCT_VERSION}"
+            -DCMAKE_PREFIX_PATH="/opt/occt-${OCCT_VERSION}" \
+            -DSX_BUILD_TESTS=ON
           cmake --build build -j "$(nproc)" --target sxkernel_tests
           ./build/sxkernel/sxkernel_tests
+          ctest --test-dir build -R '^test_solver_determinism$' --output-on-failure
 
       - name: Export Linux client
         run: |

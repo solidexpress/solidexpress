@@ -243,7 +243,7 @@ public:
         const std::string& str,
         std::vector<std::vector<Constraint*>> constraintgroups
     );
-    void LogSetOfConstraints(const std::string& str, std::set<Constraint*> constraintset);
+    void LogSetOfConstraints(const std::string& str, std::set<Constraint*, ConstraintLess> constraintset);
     void LogGroupOfParameters(const std::string& str, std::vector<std::vector<double*>> parametergroups);
 
     void LogMatrix(const std::string str, Eigen::MatrixXd matrix);
@@ -392,7 +392,7 @@ void SolverReportingManager::LogGroupOfConstraints(
 
 void SolverReportingManager::LogSetOfConstraints(
     const std::string& str,
-    std::set<Constraint*> constraintset
+    std::set<Constraint*, ConstraintLess> constraintset
 )
 {
     std::stringstream tempstream;
@@ -1802,7 +1802,7 @@ void System::initSolution(Algorithm alg)
     }
 
     // identification of equality constraints and parameter reduction
-    std::set<Constraint*> reducedConstrs;  // constraints that will be eliminated through reduction
+    std::set<Constraint*, ConstraintLess> reducedConstrs;  // constraints that will be eliminated through reduction
     reductionmaps.clear();                 // destroy any maps
     reductionmaps.resize(componentsSize);  // create empty maps to be filled in
     {
@@ -1928,7 +1928,7 @@ int System::solve(bool isFine, Algorithm alg, bool isRedundantsolving)
         }
     }
     if (res == Success) {
-        for (std::set<Constraint*>::const_iterator constr = redundant.begin();
+        for (std::set<Constraint*, ConstraintLess>::const_iterator constr = redundant.begin();
              constr != redundant.end();
              ++constr) {
             // DeepSOIC: there used to be a comparison of signed error value to
@@ -5496,7 +5496,7 @@ void System::identifyConflictingRedundantConstraints(
     // try to remove the conflicting constraints and solve the
     // system in order to check if the removed constraints were
     // just redundant but not really conflicting
-    std::set<Constraint*> skipped;
+    std::set<Constraint*, ConstraintLess> skipped;
     SET_I satisfiedGroups;
     while (1) {
         // conflictingMap contains all the eligible constraints of conflict groups not yet
@@ -5504,7 +5504,7 @@ void System::identifyConflictingRedundantConstraints(
         // such time it is empty and the infinite loop is exited. The guarantee that the loop will
         // be exited originates from the fact that in each iteration the algorithm will select one
         // constraint from the conflict groups, which will satisfy at least one group.
-        std::map<Constraint*, SET_I> conflictingMap;
+        std::map<Constraint*, SET_I, ConstraintLess> conflictingMap;
         for (std::size_t i = 0; i < conflictGroups.size(); i++) {
             if (satisfiedGroups.count(i) != 0) {
                 continue;

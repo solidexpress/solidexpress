@@ -49,7 +49,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja \
             -DCMAKE_PREFIX_PATH="/opt/occt-${OCCT_VERSION}" \
-            -DSX_BUILD_GDEXTENSION=OFF -DSX_BUILD_VOICE=OFF
+            -DSX_BUILD_TESTS=ON -DSX_BUILD_GDEXTENSION=OFF -DSX_BUILD_VOICE=OFF
 
       - name: Build kernel tests
         run: cmake --build build -j "$(nproc)" --target sxkernel_tests
@@ -58,6 +58,11 @@ jobs:
         run: |
           export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           ./build/sxkernel/sxkernel_tests
+
+      - name: Run solver determinism (Catch2)
+        run: |
+          export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          ctest --test-dir build -R '^test_solver_determinism$' --output-on-failure
 
   # PR/push compile check: macOS kernel against source-built OCCT 8.0.1.
   macos-kernel:
@@ -82,13 +87,18 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja \
             -DCMAKE_PREFIX_PATH="/opt/occt-${OCCT_VERSION}" \
-            -DSX_BUILD_GDEXTENSION=OFF -DSX_BUILD_VOICE=OFF
+            -DSX_BUILD_TESTS=ON -DSX_BUILD_GDEXTENSION=OFF -DSX_BUILD_VOICE=OFF
           cmake --build build -j "$(sysctl -n hw.ncpu)" --target sxkernel_tests
 
       - name: Run kernel tests
         run: |
           export DYLD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
           ./build/sxkernel/sxkernel_tests
+
+      - name: Run solver determinism (Catch2)
+        run: |
+          export DYLD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+          ctest --test-dir build -R '^test_solver_determinism$' --output-on-failure
 
   # Godot headless suites need a local Godot binary (tools/godot/godot).
   godot-smoke:

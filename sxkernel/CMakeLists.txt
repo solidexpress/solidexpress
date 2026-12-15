@@ -69,6 +69,8 @@ if(SX_BUILD_TESTS)
     endif()
     enable_testing()
     add_test(NAME sxkernel_tests COMMAND sxkernel_tests)
+    # Catch2 tag [determinism]: heap-shuffle bit-identical planegcs solves.
+    add_test(NAME test_solver_determinism COMMAND sxkernel_tests "[determinism]")
 endif()
 
 if(MSVC)

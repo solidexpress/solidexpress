@@ -109,8 +109,11 @@ enum InternalAlignmentType
     HyperbolaNegativeMinorY = 17
 };
 
+struct ConstraintLess;
+
 class SketcherExport Constraint
 {
+    friend struct ConstraintLess;
 
 public:
     enum class Alignment
@@ -124,6 +127,9 @@ public:
     VEC_pD pvec;
     double scale;
     int tag;
+    // Creation order. Containers keyed by Constraint* order by this, not by address
+    // (address order follows malloc layout and made solves differ run to run).
+    unsigned long long serial;
     // indicates that pvec has changed and saved pointers must be reconstructed (currently used only
     // in AngleViaPoint)
     bool driving;
@@ -216,6 +222,14 @@ public:
     // on ellipse's b (radmin), but b will be included within the constraint anyway.
     // Returns -1 if not found.
     int findParamInPvec(double* param);
+};
+
+struct ConstraintLess
+{
+    bool operator()(const Constraint* a, const Constraint* b) const
+    {
+        return a->serial < b->serial;
+    }
 };
 
 // Equal
