@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8t: confirm-r27 Godot **266/9**. Walk 1 in flight N21b **2/9** (r24 was 7/9). Failed suites: spanner, property, fillet, replan14, replan19_glyphs, replan20_traces, origin_anchor, state_delta, visual_ux. No PR.
 - WIP fix8t: confirm-r27 Godot 189/6 (+replan20_traces). wrench in flight. Kernel **514/0**. Walks after. No PR.
 - WIP fix8t: confirm-r27 Godot 128/5 (spanner, property, fillet, replan14 fill 0.533, replan19_glyphs). Kernel **514/0**. Walks after. No PR.
 - WIP fix8t: confirm-r27 Godot 35/1 (`film_spanner` only — known). Kernel **514/0**. Layout-class fails from r26 gone. Walks after. No PR.

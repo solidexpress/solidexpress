@@ -16,17 +16,19 @@
 
 ## What happened
 
-8 of 9 free=FAIL: 7/9 only 7 wall samples clear of badges | 0@(892,592):Selected 1 sketch entity | 1@(894,590):Selected 1 sketch entity | 2@(896,588):Selected 1 sketch entity | 3@(898,586):Selected 1 sketch entity | 4@(900,584):Selected 1 sketch entity | 5@(903,582):Selected 1 sketch entity | 6@(905,580):Selected 1 sketch entity
+8 of 9 free=FAIL: 2/9 only 2 wall samples clear of badges | 0@(885,407):Selected 1 sketch entity | 1@(887,404):Selected 1 sketch entity
 
 ## State-snapshot diff
 
 ```
 hover.snap len 0->2
-hover.uv[0] 300.0 -> 221.3233
-hover.uv[1] 80.0 -> 7.1811
+hover.uv[0] 300.0 -> 214.1972
+hover.uv[1] 80.0 -> 0.055
 scratch.sketch.selected 0 -> 1
 selection.sketch len 0->1
+sketch_live.entities list 10->10 [{"construction": false, "end": [221.3233, 7.1811], "id": "a399ef17-430c-44f3-9… -> [{"construction": false, "end": [221.3233, 7.1811], "id": "a399ef17-430c-44f3-9…
 sketch_live.snap len 0->2
+sketches list 2->2 [{"constraint_count": 12, "constraints": [{"driving": true, "expr": "", "id": "… -> [{"constraint_count": 12, "constraints": [{"driving": true, "expr": "", "id": "…
 status 'No sketch entities' -> 'Selected 1 sketch entity'
 ```
 
@@ -38,4 +40,4 @@ status 'No sketch entities' -> 'Selected 1 sketch entity'
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png, f007.png, f008.png, f009.png, f010.png, f011.png, f012.png, f013.png, f014.png, f015.png, f016.png, f017.png, f018.png, f019.png, f020.png
+- frames: f001.png, f002.png
