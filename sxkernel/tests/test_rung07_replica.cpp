@@ -35,6 +35,7 @@
 #include "sx/shape_utils.hpp"
 #include "sx/sketch.hpp"
 #include "sx/sketch_tools.hpp"
+#include "sx/solver.hpp"
 
 using namespace sx;
 
@@ -752,6 +753,39 @@ TEST_CASE("handle overflow trim does not split the C pad into 589/427",
     INFO(dump.str());
     CHECK(c_area == Approx(1495.80).margin(40.0));
     CHECK(split_lobes == 0);
+}
+
+TEST_CASE("origin-pinned C pad survives handle overflow trim after solve",
+          "[rung07][replica][trim][overflow][origin]") {
+    Sketch sk("PinnedOverflowC");
+    auto pin = sk.add_point(0.0, 0.0);
+    sk.set_construction(pin, true);
+    sk.add_constraint(ConstraintType::Fix, {{pin, PointRole::Self}});
+    auto ell = add_spanner_c_closed(sk);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{ell, PointRole::Center}, {pin, PointRole::Self}});
+    auto solver = make_planegcs_backend();
+    REQUIRE(solver->solve(sk).ok());
+    auto pick = world(-25.0, 0.0);
+    REQUIRE(sketch_tools::trim_entity(sk, ell.str(), pick[0], pick[1]));
+    sk.add_circle(240.0, 0.0, 16.5);
+    auto hi = sk.add_line(18.0, 10.0, 226.876, 10.0);
+    auto lo = sk.add_line(18.0, -10.0, 226.876, -10.0);
+    REQUIRE(sketch_tools::trim_entity(sk, hi.str(), 18.0, 10.0));
+    REQUIRE(sketch_tools::trim_entity(sk, lo.str(), 18.0, -10.0));
+    REQUIRE(solver->solve(sk).ok());
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    double c_area = 0.0;
+    std::ostringstream dump;
+    dump << err << " n=" << outlines.size();
+    for (const auto& o : outlines) {
+        const double a = std::abs(o.area);
+        dump << " a=" << a;
+        if (a > 1000.0 && a < 2000.0) c_area = a;
+    }
+    INFO(dump.str());
+    CHECK(c_area == Approx(1495.80).margin(40.0));
 }
 
 TEST_CASE("interior trim copies Vertical not Horizontal",

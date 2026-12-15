@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8t: film_spanner run1 FAIL handle overflow n=1 ring 275.2 (C gone) — origin pin held through Dim 20 (no centre-jump). Deterministic. Dumping overflow steps. No PR.
 - WIP fix8t: non-required `run_suites.sh` job in ci.yml / linux-test-build.yml / walks.yml. Repro write-up `docs/loop/repro/godot-film_spanner/`. No PR.
 - WIP fix8t: ellipse at origin coincidents to origin point; Fix on ellipse center snapshots+holds. sketch_front_c centre ≤0.5 mm after every dim. Catch2 + origin_anchor case. OCCT/Godot installing. No PR.
 - WIP fix8t: planegcs determinism (StableDoubles arena + Constraint serial order) + Catch2 `[determinism]` in ctest/CI. Building kernel tests. No PR.

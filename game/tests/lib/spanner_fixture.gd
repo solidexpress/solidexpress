@@ -155,6 +155,30 @@ static func dump_contours(sm: SketchMode) -> String:
 	return "n=%d %s" % [rows.size(), " | ".join(bits)]
 
 
+## Low-fps stand-in: print contours + C/handle endpoints after each sketch step.
+static func dump_sketch_brief(sm: SketchMode, tag: String) -> void:
+	var handles: PackedStringArray = PackedStringArray()
+	if sm != null and sm.sketch != null:
+		for id in sm.sketch.entity_ids():
+			if sm.sketch.is_construction(id):
+				continue
+			var info: Dictionary = sm.sketch.entity_info(id)
+			var kind := str(info.get("type", ""))
+			if kind == "line":
+				var a: Vector2 = info.get("start", Vector2.ZERO)
+				var b: Vector2 = info.get("end", Vector2.ZERO)
+				if absf(absf(a.y) - 10.0) <= 1.5 or absf(absf(b.y) - 10.0) <= 1.5:
+					handles.append("%s %s->%s" % [str(id), str(a), str(b)])
+			elif kind == "ellipse" or kind == "elliptical_arc":
+				print("TRACE %s %s %s c=%s sa=%s ea=%s" % [
+					tag, kind, str(id), str(info.get("center", Vector2.ZERO)),
+					str(info.get("start_angle", "")), str(info.get("end_angle", ""))])
+	print("TRACE %s %s ellipse=%d arc=%d centre=%s handles=[%s]" % [
+		tag, dump_contours(sm), count_type(sm, "ellipse"),
+		count_type(sm, "elliptical_arc"), str(_ellipse_centre_uv(sm)),
+		" | ".join(handles)])
+
+
 ## 12-point hole: union of two AF hexes, 24-gon star (named Polygon clicks
 ## leave overlapping wires that split into 12 leftover triangles).
 static func add_twelve_point(sm: SketchMode, ctr: Vector2, af: float) -> void:
@@ -718,6 +742,8 @@ static func sketch_front_c(ctx: FilmContext) -> void:
 		await FilmUI.wait_frames(ctx.tree, 8)
 	if not _c_mouth_trimmed(ctx.main.sketch_mode) and not c_is_open(ctx):
 		FilmUI._fail("C ellipse stayed closed after trim (%s)" % dump_contours(ctx.main.sketch_mode))
+		return
+	dump_sketch_brief(ctx.main.sketch_mode, "after C sketch")
 
 
 ## Walk A11–A18: Ø33, two AF-25 hexes, Power Trim 12-point, handle 10, Mirror.
@@ -785,15 +811,18 @@ static func sketch_ring_and_handle(ctx: FilmContext) -> void:
 	# Frames t0285/t0297: Trim overflow. West ends sit on the 17° ellipse at
 	# different X; Symmetric cannot constrain both, so trim+seat writes them.
 	await frame_uv(ctx, Vector2.ZERO, SPAN_HEAD, "Frame C overflow")
+	dump_sketch_brief(ctx.main.sketch_mode, "before overflow C")
 	for uv in [handle_overflow_xy(true), handle_overflow_xy(false)]:
 		if _failed():
 			return
 		await trim_at(ctx, uv, "Trim handle overflow C")
+		dump_sketch_brief(ctx.main.sketch_mode, "after overflow C %s" % str(uv))
 	await frame_uv(ctx, c, SPAN_RING, "Frame ring overflow")
 	for uv in [Vector2(232, 10), Vector2(232, -10)]:
 		if _failed():
 			return
 		await trim_at(ctx, uv, "Trim handle overflow ring")
+		dump_sketch_brief(ctx.main.sketch_mode, "after overflow ring %s" % str(uv))
 	await _ensure_ring_circle(ctx)
 	var seated: SketchMode = ctx.main.sketch_mode
 	if seated != null and seated.has_method("seat_handle_on_c_pad"):
@@ -801,6 +830,7 @@ static func sketch_ring_and_handle(ctx: FilmContext) -> void:
 	print("after handle trim ", dump_contours(ctx.main.sketch_mode),
 			" ellipse=", count_type(ctx.main.sketch_mode, "ellipse"),
 			" arc=", count_type(ctx.main.sketch_mode, "elliptical_arc"))
+	dump_sketch_brief(ctx.main.sketch_mode, "after seat_handle")
 	if contour_by_area(ctx.main.sketch_mode, mm("A_C"), 40.0) < 0:
 		FilmUI._fail("handle overflow split the C pad (%s)" % dump_contours(ctx.main.sketch_mode))
 
