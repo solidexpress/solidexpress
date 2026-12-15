@@ -126,7 +126,8 @@ func _case(ctx: FilmContext, tag: String, top_ortho: bool) -> void:
 	var sel: Dictionary = snap.get("selection", {})
 	var bodies: Array = sel.get("bodies", [])
 	check(bodies.size() == 1 and str(bodies[0]) == body_id,
-			"%s click selects selection.bodies=[id] (got %s)" % [tag, str(sel)])
+			"%s click selects selection.bodies=[id] (got %s aim %s screen %s)" % [
+				tag, str(sel), str(aim), str(screen)])
 	check(str(main.status_label.text).begins_with("Selected"),
 			"%s status starts Selected (got `%s`)" % [tag, main.status_label.text])
 	var miss := _empty_screen(main, view)
@@ -139,7 +140,8 @@ func _case(ctx: FilmContext, tag: String, top_ortho: bool) -> void:
 	sel = snap.get("selection", {})
 	bodies = sel.get("bodies", [])
 	check(bodies.is_empty() and str(sel.get("body", "")) == "",
-			"%s empty click clears selection.bodies (got %s)" % [tag, str(sel)])
+			"%s empty click clears selection.bodies (got %s miss %s)" % [
+				tag, str(sel), str(miss)])
 	check(not str(main.status_label.text).begins_with("Selected"),
 			"%s empty click does not leave Selected … (got `%s`)" % [
 				tag, main.status_label.text])
@@ -149,17 +151,20 @@ func _case(ctx: FilmContext, tag: String, top_ortho: bool) -> void:
 	check(view.selected_body == body_id, "%s reselects the body" % tag)
 	var view_btn := _menu_button(main, "View")
 	check(view_btn != null, "%s View menu exists" % tag)
+	var popup: PopupMenu = null
 	if view_btn != null:
 		await _x11_click(view_btn)
 		await process_frame
-		var popup: PopupMenu = view_btn.get_popup()
+		popup = view_btn.get_popup()
 		if popup != null and not popup.visible:
 			view_btn.show_popup()
 			await process_frame
 		check(popup != null and popup.visible, "%s View popup is open" % tag)
-		await _push_key(vp, KEY_ESCAPE)
-		await process_frame
-		await process_frame
+		if popup != null:
+			await _push_key(popup.get_viewport(), KEY_ESCAPE, 0)
+			await _push_key(vp, KEY_ESCAPE, 0)
+			await process_frame
+			await process_frame
 		check(popup == null or not popup.visible, "%s Esc 1 closed View" % tag)
 	check(view.selected_body == body_id and view.selected_bodies.has(body_id),
 			"%s Esc 1 keeps selection" % tag)
@@ -171,13 +176,15 @@ func _case(ctx: FilmContext, tag: String, top_ortho: bool) -> void:
 		await process_frame
 	var hud_popup: PopupPanel = main.view_hud.find_child("ViewsPopup", true, false) if main.view_hud != null else null
 	check(hud_popup != null and hud_popup.visible, "%s HudView is open" % tag)
-	await _push_key(vp, KEY_ESCAPE)
-	await process_frame
-	await process_frame
+	if hud_popup != null:
+		await _push_key(hud_popup.get_viewport(), KEY_ESCAPE, 0)
+		await _push_key(vp, KEY_ESCAPE, 0)
+		await process_frame
+		await process_frame
 	check(hud_popup == null or not hud_popup.visible, "%s Esc 2 closed HudView" % tag)
 	check(view.selected_body == body_id and view.selected_bodies.has(body_id),
 			"%s Esc 2 keeps selection" % tag)
-	await _push_key(vp, KEY_ESCAPE)
+	await _push_key(vp, KEY_ESCAPE, 0)
 	await process_frame
 	await process_frame
 	check(view.selected_body == "" and view.selected_bodies.is_empty(),
@@ -204,17 +211,17 @@ func _top_zoom(cam: OrbitCamera, ms: Node3D, pivot: Vector3, size_mm: float) -> 
 func _empty_screen(main, view: DocumentView) -> Vector2:
 	var vi: ViewportInteraction = main.interaction
 	var sz := Vector2(ROOT_SIZE)
-	var candidates: Array[Vector2] = []
-	for x in [220.0, sz.x * 0.5, sz.x - 220.0, 80.0, sz.x - 80.0]:
-		for y in [180.0, sz.y * 0.5, sz.y - 180.0, 90.0, sz.y - 90.0]:
-			candidates.append(Vector2(x, y))
-	for candidate in candidates:
-		if vi._over_chrome(candidate):
-			continue
-		var ray := vi._model_ray(candidate)
-		if not view.pick_info(ray[0], ray[1]).is_empty():
-			continue
-		return candidate
+	var xs: Array[float] = [96.0, 160.0, 240.0, 400.0, sz.x * 0.5, sz.x - 240.0, sz.x - 160.0, sz.x - 96.0]
+	var ys: Array[float] = [72.0, 120.0, 200.0, 360.0, sz.y * 0.5, sz.y - 200.0, sz.y - 120.0, sz.y - 72.0]
+	for x in xs:
+		for y in ys:
+			var candidate := Vector2(x, y)
+			if vi._over_chrome(candidate):
+				continue
+			var ray := vi._model_ray(candidate)
+			if not view.pick_info(ray[0], ray[1]).is_empty():
+				continue
+			return candidate
 	return Vector2.INF
 
 

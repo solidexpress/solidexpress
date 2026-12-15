@@ -16,8 +16,10 @@ static func point(doc, face_id: String) -> Vector3:
 
 ## Walk 1 N17: nearest-to-camera-position picked an edge-on side wall under
 ## Top ortho (`aim.z = 5`), so the click ray missed and deselected. Ortho
-## uses depth along the view dir; skip faces with |n·fwd| ≤ 0.2; verify the
-## click ray hits this body. `fwd` is Godot camera forward (−basis.z).
+## uses depth along the view dir; skip faces with |n·fwd| ≤ 0.2; prefer a
+## sample under the look target so a zoomed Top view still hits the top
+## face; verify the click ray hits this body on-canvas. `fwd` is Godot
+## camera forward (−basis.z).
 static func aim_on_camera(view, body_id: String, cam: Camera3D, ms: Node3D) -> Vector3:
 	if view == null or view.doc == null or body_id == "" or cam == null or ms == null:
 		return Vector3.ZERO
@@ -27,27 +29,40 @@ static func aim_on_camera(view, body_id: String, cam: Camera3D, ms: Node3D) -> V
 	fwd = fwd.normalized()
 	var cam_pos: Vector3 = cam.global_position
 	var ortho := cam.projection == Camera3D.PROJECTION_ORTHOGONAL
+	var pivot_model: Vector3 = ms.to_local(cam.pivot) if cam.get("pivot") != null else ms.to_local(cam_pos)
 	var ranked: Array = []
 	for fid in view.doc.get_face_ids(body_id):
-		var pick := point(view.doc, str(fid))
-		if pick == Vector3.ZERO:
-			continue
 		var n_model: Vector3 = Vector3.ZERO
 		if view.has_method("face_normal"):
 			n_model = view.face_normal(body_id, str(fid))
 		if n_model.length_squared() < 1e-12:
 			continue
+		n_model = n_model.normalized()
 		var n_world: Vector3 = (ms.global_transform.basis * n_model).normalized()
 		if absf(n_world.dot(fwd)) <= 0.2:
 			continue
-		var world_pick: Vector3 = ms.to_global(pick)
-		var score := 0.0
-		if ortho:
-			score = (world_pick - cam_pos).dot(fwd)
-		else:
-			score = world_pick.distance_squared_to(cam_pos)
-		ranked.append({"pick": pick, "score": score})
-	ranked.sort_custom(func(a, b): return float(a["score"]) < float(b["score"]))
+		var pick := point(view.doc, str(fid))
+		if pick == Vector3.ZERO:
+			continue
+		var samples: Array[Vector3] = [pick]
+		if view.doc.has_method("face_midpoint"):
+			var mid: Vector3 = view.doc.face_midpoint(str(fid))
+			if mid != Vector3.ZERO and mid.distance_squared_to(pick) > 1e-4:
+				samples.append(mid)
+		var on_plane: Vector3 = pivot_model - n_model * (pivot_model - pick).dot(n_model)
+		if on_plane.distance_squared_to(pick) > 1e-4:
+			samples.append(on_plane)
+		for sample in samples:
+			var world_pick: Vector3 = ms.to_global(sample)
+			var score := 0.0
+			if ortho:
+				score = (world_pick - cam_pos).dot(fwd)
+			else:
+				score = world_pick.distance_squared_to(cam_pos)
+			# More-facing faces first so a silhouette wall cannot beat the top.
+			var facing := -absf(n_world.dot(fwd))
+			ranked.append({"pick": sample, "score": score, "facing": facing})
+	ranked.sort_custom(_aim_better)
 	for rec in ranked:
 		var aim: Vector3 = rec["pick"]
 		if _screen_hits_body(view, cam, ms, aim, body_id):
@@ -55,8 +70,30 @@ static func aim_on_camera(view, body_id: String, cam: Camera3D, ms: Node3D) -> V
 	return Vector3.ZERO
 
 
+static func _aim_better(a, b) -> bool:
+	if absf(float(a["facing"]) - float(b["facing"])) > 1e-4:
+		return float(a["facing"]) < float(b["facing"])
+	return float(a["score"]) < float(b["score"])
+
+
+static func _screen_on_canvas(cam: Camera3D, screen: Vector2) -> bool:
+	var vp := cam.get_viewport()
+	if vp == null:
+		return true
+	var r: Rect2 = vp.get_visible_rect()
+	# Top chrome / left rail / status bar. A silhouette sample at y=798
+	# passed pick_info but the click landed on StatusBar (walk 1 N17).
+	var pad := Vector2(72, 56)
+	var inner := Rect2(r.position + pad, r.size - pad * 2.0)
+	if inner.size.x < 8.0 or inner.size.y < 8.0:
+		inner = r.grow(-8.0)
+	return inner.has_point(screen)
+
+
 static func _screen_hits_body(view, cam: Camera3D, ms: Node3D, aim: Vector3, body_id: String) -> bool:
 	var screen: Vector2 = cam.unproject_position(ms.to_global(aim))
+	if not _screen_on_canvas(cam, screen):
+		return false
 	var world_origin: Vector3 = cam.project_ray_origin(screen)
 	var world_dir: Vector3 = cam.project_ray_normal(screen)
 	var inv: Transform3D = ms.global_transform.affine_inverse()
