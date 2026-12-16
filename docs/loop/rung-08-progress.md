@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8w: confirm-r31 **DONE** walks **76/43/45/31/35/45/45/47**. Godot **268/1**. Kernel **514/0**. Lint **272**. Critique **9/10**. Product `98b050c8`. No PR.
 - WIP fix8w: confirm-r31 w7 **45/1** A13 **8→14** A34 vol **38967.9** N4 **PASS**. w8 in flight. Godot **268/1**. No PR.
 - WIP fix8w: confirm-r31 w6 **45/1**. w7 in flight A13 **8→14** A18 C xmin=22.94. Godot **268/1**. No PR.
 - WIP fix8w: confirm-r31 w1 **76/1** w2 **43/1** w3 **45/1** w4 **31/1** w5 **35/1** w6 **45/1**. w7 in flight A4 ellipse. Godot **268/1**. No PR.

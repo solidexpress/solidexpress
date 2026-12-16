@@ -1,3 +1,47 @@
+# Rung 8 result — confirm-r31 (fix8w)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r31`. Start 2026-12-16T15:18:37Z, end 2026-12-16T18:07:51Z. Confirm product `98b050c8` (camera tighten + input queue + label hover). No PR. Do not edit `docs/plan/STATUS.md`.
+
+Harness: zoom-to-target before geometry clicks; tutorial numbers typed. Snapshots after every walk row. Confirm_all full-chain at Xvfb 1280×800.
+
+| Bar | Count |
+|---|---|
+| Head sha | `98b050c8`; later commits are docs/shots only |
+| Confirm sha | `98b050c8` (`build/confirm-r31`) |
+| Walk 1 | **76** FAIL 1 (A15 godot floor). A11c **PASS**. A13 Extrude 14 **PASS**. N21b **9/9**. L8 Saved `…/walk1/blank.sxp`. wrench **28/28**. Expected 77 class |
+| Walk 2 | **43** FAIL 1 (A25 floor). **A3 PASS**. Expected 44 class |
+| Walk 3 | **45** FAIL 1 (A26 floor). L7 cap **PASS** `[158,168,184]`. Expected 46 class. Checkers **29/29** |
+| Walk 4 | **31** FAIL 1 (A21 floor). Expected 32 class. Final **5/5** |
+| Walk 5 | **35** FAIL 1 (A25 floor). A12 Vertical **PASS** A13 n=8. Expected 36 class. Final **10/10** |
+| Walk 6 | **45** FAIL 1 (A36 floor). A4 r=10 **PASS**. Expected 46 class. Final **7/7** |
+| Walk 7 | **45** FAIL 1 (A37 floor). A13 **8→14**. A28 face **PASS**. A34 vol **38967.9**. N4 **PASS**. Expected 46 class |
+| Walk 8 | **47** FAIL 1 (A37 floor). final **10/10**. Expected 48 class |
+| `check_rung05` | **10/10** |
+| `check_rung06` | **7/7** |
+| `check_rung07` | **8/8** vol **38967.9** bbox **281.45×54.59** recessBoth |
+| `check_rung08` | **10/10** |
+| Other checkers | wrench **28/28**, wrench-noext **28/28**, wrench-t14 **18/22 DIAG** (T=14), thick **7/7**, nut **7/7**, blank **5/5** |
+| Headless | **268/1** (`film_spanner` C-pad n=0). `replan14_camera` fill **0.750**. `rung08_input_queue` **13/0**. `rung08_label_hover` **11/0** |
+| Kernel | **514/0** + sxvoice **8/0** (confirm `kernel.rc=0`) |
+| Lint | **272** (e2e clean) |
+| Critique | **9/10** |
+
+## Recess / volume (one line)
+
+Walk 7 confirm-r31 built C + neck + handle recess. A13 second hex **8→14**, A28 selected the handle-top face, A34 vol **38967.923** want 38782 ±0.5%. Reopen **8/8**. Walk 8 assembly **10/10**. Walk 3 final **29/29**. Walk 1 wrench **28/28**.
+
+## Critique — 9/10 (pass ≥ 9)
+
+Judged against [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` t0181 (C + Ø33 hex) and t0516 (finished combo).
+
+Product rows on the full chain match expected class. Walk 7 [7-A37-godot-floor](failure-shots/7-A37-godot-floor/) **f001** / after.png: Iso combo fills the canvas (open C, ring, handle recess) the way t0516 sits in the SW view — not the r29 0.533 leftover. Walk 8 [8-A37-godot-floor](failure-shots/8-A37-godot-floor/) after.png: bolted stack (pipe + flange + hanging wrench) **10/10**. Walk 1 [1-A15-godot-floor](failure-shots/1-A15-godot-floor/) after.png: AF-20 nut Iso tight. Walk 3 L7 cap `[158,168,184]`. A13 **8→14**, A34 **38967.9** recessBoth. Named 3-point tools fire. Input queue (click cancels tween; fast/slow fps identity) and label hover (hit rect identical with/without hover) ran in-suite.
+
+The r29 8/10 camera miss is closed: F after Exit Sketch fill **0.750** (FIT_MIN_FILL). Walk Iso framing is tighter by design; product rows stayed green.
+
+Off 10: **`film_spanner`** still C pad n=0 (3-strike), which is the only Headless fail and the only reason each walk's last row is a suite-count floor ([1-A15-godot-floor](failure-shots/1-A15-godot-floor/) f001 — not a viewport miss).
+
+Walks **76/43/45/31/35/45/45/47** same class as r29; Godot **266/2 → 268/1** (two new suites green; `replan14_camera` green). Not MERGE (expected 77/44/46/32/36/46/46/48; floor still red). No PR.
+
 # Rung 8 result — confirm-r29 (fix8v)
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r29`. Start 2026-12-16T09:50:26Z, end 2026-12-16T12:24:52Z. Confirm product `cf409b4a` (absolute `--out` on `20483394`). No PR. Input design / label-click not started.

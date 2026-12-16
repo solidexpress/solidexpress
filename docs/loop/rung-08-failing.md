@@ -1,8 +1,20 @@
-# Rung 8 failing — confirm-r31 WIP (fix8w)
+# Rung 8 failing — confirm-r31 DONE (fix8w)
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r31`. Product `98b050c8` (camera tighten + input queue + label hover). No PR. Do not edit `docs/plan/STATUS.md`.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r31`. Start 2026-12-16T15:18:37Z, end 2026-12-16T18:07:51Z. Product `98b050c8` (camera tighten + input queue + label hover). No PR. Do not edit `docs/plan/STATUS.md`.
 
-## Counts so far
+Walks **76/43/45/31/35/45/45/47** vs expected **77/44/46/32/36/46/46/48**. Every walk is class−1 on the headless floor row (A15/A25/A26/A21/A25/A36/A37/A37). Product A-rows green on the full chain.
+
+## Closed this confirm
+
+- **`replan14_camera`**: `_tighten_fit_in_canvas` (FIT_MIN_FILL 0.75). Isolated **179/0**. Confirm: F after Exit Sketch fill=**0.750** (was 0.533). Walk Iso framing tighter; product rows stayed green ([7-A37-godot-floor](failure-shots/7-A37-godot-floor/) f001).
+- INPUT DESIGN: FIFO queue, click/drag cancels tween, start-vs-current drags, `wait_camera_settled`, fast/slow fps identity. `rung08_input_queue` **13/0**.
+- LABEL CLICK RULE: hover restyle without growing hit; pad shrinks in tight stacks. `rung08_label_hover` **11/0**.
+
+## Standing findings (3-strike / no further tries)
+
+1. **`film_spanner`** C pad n=0 after mouth trim. TRACE n=0 ellipse=0 arc=1. Confirm Godot **268/1**. No further attempts. Drives every walk's godot-floor miss.
+
+## Counts (final)
 
 - Headless **268/1** (`film_spanner` C pad n=0). `replan14_camera` fill **0.750**.
 - Kernel **514/0**. Lint **272**. Checkers rc=0.
@@ -13,17 +25,8 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r31`
 - Walk 5 **35/1** (A25 floor). Expected 36 class.
 - Walk 6 **45/1** (A36 floor). A4 r=10 **PASS**. Expected 46 class.
 - Walk 7 **45/1** (A37 floor). A13 **8→14**. A34 vol **38967.9**. N4 **PASS**. Expected 46 class.
-- Walk 8 in flight.
-
-## Closed before this confirm
-
-- **`replan14_camera`**: `_tighten_fit_in_canvas` (FIT_MIN_FILL 0.75). Isolated **179/0**. KEEP_GOING: F after Exit Sketch fill=**0.750** (was 0.533).
-- INPUT DESIGN: FIFO queue, click/drag cancels tween, start-vs-current drags, `wait_camera_settled`, fast/slow fps identity. `rung08_input_queue` **13/0**.
-- LABEL CLICK RULE: hover restyle without growing hit; pad shrinks in tight stacks. `rung08_label_hover` **11/0**.
-
-## Finding (fix8w) — film_spanner still C pad n=0
-
-KEEP_GOING re-check (no product change): `C pad missing after mouth trim (n=0)`. TRACE after C sketch / mouth repair: `n=0 ellipse=0 arc=1`. Same 3-strike as r29. No further tries.
+- Walk 8 **47/1** (A37 floor). final **10/10**. Expected 48 class.
+- Critique **9/10**. Not MERGE. No PR.
 
 # Rung 8 failing — confirm-r29 DONE (fix8v)
 
