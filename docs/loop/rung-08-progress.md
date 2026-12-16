@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8w: kernel **514/0**. Isolated replan14_camera **179/0**, camera **104/0**, input_queue **13/0**, label_hover **11/0**. Starting KEEP_GOING Godot full. No PR.
 - WIP fix8w: label hover restyles without growing the hit rect; pad shrinks in tight stacks. Camera + input queued. No PR.
 - WIP fix8w: input queue (click cancels tween; start-vs-current drags; wait_camera_settled; fps identity test). Label-hover next. No PR.
 - WIP fix8w: camera `_tighten_fit_in_canvas` (Iso/Exit-Sketch F fill → 0.75). Input queue + label-hover next. Godot/OCCT installing. No PR.
