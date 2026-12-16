@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: confirm-r28 **DONE**. Walks **69/10/45/31/35/45/37/47**. Godot **266/2**. Kernel **514/0**. Lint **270**. Critique **7/10**. Product `f536ac16`. Next: walk 2 A3 camera, walk 1 A11c fillet-limit, walk 7 A13/A28. No PR.
 - WIP fix8u: confirm-r28 w7 **37/8** A4 ellipse PASS C 1495.6 neck 5/5 vol 42831; A13 hex FAIL A28 face FAIL A29 camera A34 vol 42810. w8 in flight ~32/0. w1 **69/8** w2 **10** w3 **45/1** w4 **31/1** w5 **35/1** w6 **45/1**. Godot **266/2**. No PR.
 - WIP fix8u: confirm-r28 w5 **35/1** A12 Vertical **PASS** A13 n=8. w6 **45/1** A4 r=10. w7 in flight. w1 **69/8** N21b 9/9. w2 **10** A3 camera. w3 **45/1** L7. w4 **31/1**. Godot **266/2**. No PR.
 - WIP fix8u: confirm-r28 w1 **69/8** (N21b **9/9** L12 **PASS** A13 **PASS**; A11c fillet-limit cascade; A15 floor). w2 **10** blocked-from-A3 no-sketch-camera. w3 **45/1** **L7 [158,168,184]**. w4 **31/1** A21 floor. w5 in flight A12 Vertical **PASS**. Godot **266/2**. Kernel **514/0**. No PR.

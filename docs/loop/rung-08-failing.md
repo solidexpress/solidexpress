@@ -1,3 +1,20 @@
+# Rung 8 failing — confirm-r28 (fix8u)
+
+Test-and-fix on `cursor/rung-08-20261019` confirm product `f536ac16`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
+
+## Finding (fix8u confirm-r28) — walk 2 camera + walk 1 fillet-limit
+
+confirm-r28 Godot **266/2** (r27 266/9). Walks **69/10/45/31/35/45/37/47**. Walks 3/4/5/6/8 at expected class (godot-floor only). Walk 7 C built. Walk 2 collapsed. Walk 1 fillet cascade.
+
+- **Walk 2 A3** `no active sketch camera` ([2-A3-command](failure-shots/2-A3-command/) f001). Camera isometric (d 106→618) then sketch click. Cascade **10/44**. Same class as former walk 6 A4 (that row **PASS** this run).
+- **Walk 1 A11c** Fillet r=10 on 1.527 mm vertical ([1-A11c-applied](failure-shots/1-A11c-applied/)). wrench **19/28**.
+- **Walk 7 A13** second hex added=0 ([7-A13-second-hex](failure-shots/7-A13-second-hex/)). **A28** empty face ([7-A28-face-selected](failure-shots/7-A28-face-selected/)). vol **42810** vs 38782.
+- **`film_spanner`** still n=0 pad (3-strike below). `replan14_camera` fill 0.533. Input design not started.
+
+Closed this run: walk 7 A4 ellipse (0,0); walk 6 A4 r=10; walk 5 A12 Vertical + A13 n=8; walk 3 L7 `[158,168,184]`; walk 1 N21b **9/9** A13 **PASS** L12 **PASS**.
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` finished 2026-12-16T02:36:05Z at `build/confirm-r28`. Kernel **514/0**. Lint **270**. Headless **266/2**. wrench **19/28**. wrench-t14 **11/22** DIAG.
+
 # Rung 8 failing — confirm-r27 (fix8t)
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `8578378e`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
