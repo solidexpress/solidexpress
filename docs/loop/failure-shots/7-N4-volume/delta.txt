@@ -1,13 +1,16 @@
-finish.extrude_distance 1.0 -> 20.0
+camera.distance 293.4342 -> 196.64
+camera.pitch 0.6981 -> 1.5708
+camera.position[0] -13.1556 -> 120.1132
+camera.position[1] -184.132 -> 26.4052
+camera.position[2] 188.6159 -> 196.64
+camera.size 450.32 -> 301.7743
+camera.target[0] 115.775 -> 120.1132
+camera.target[1] 0.0 -> 26.4053
+camera.yaw -0.6109 -> 0.0
+finish.extrude_distance 6.0 -> 20.0
 input.last_accepted_code 55 -> -1
-input.memo_n 53 -> 0
-scratch.sketch.has_sketch True -> False
-scratch.sketch.intersection_n 37 -> 0
-scratch.sketch.last_dofs 4 -> -1
-scratch.sketch.last_solve_status 'success' -> ''
+input.memo_n 3 -> 0
 scratch.sketch.tool 1 -> 0
-scratch.sketch.undo_n 4 -> 0
-status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r24/walk7/final-reopen.3mf'
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r28/walk7/final-reopen.3mf'
 tool.id 1 -> 0
-undo.doc 26 -> 0
-undo.sketch 4 -> 0
+undo.doc 8 -> 0

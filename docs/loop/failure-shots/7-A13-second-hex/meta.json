@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "second hex=FAIL: 8 -> 8; af 25=FAIL: ['17.01\u00b0', '50', '69.849', '20.003', '90\u00b0', '15', '60\u00b0']; rotated 30=FAIL: added=0",
+  "resolution": "1280x800",
+  "row": "A13",
+  "seconds": 98.54,
+  "short": "second-hex",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

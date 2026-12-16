@@ -1,0 +1,15 @@
+camera.distance 267.1321 -> 57.8418
+camera.position[0] 107.7376 -> 227.389
+camera.position[1] 38.8711 -> 7.7671
+camera.position[2] 267.1321 -> 57.8418
+camera.size 409.9554 -> 88.7671
+camera.target[0] 107.7376 -> 227.389
+camera.target[1] 38.8711 -> 7.7671
+hover.uv[0] 294.2825 -> 227.5
+hover.uv[1] 34.3051 -> 0.0
+input.last_accepted_code 4194309 -> 4194325
+input.memo_n 61 -> 62
+scratch.interaction.lmb_depth 1 -> 0
+status 'Dimension rejected — constraints could not be satisfied' -> 'Conflicts with Horizontal, Fix, Coincident, Angle, Parallel, Distance, Point On Line, Symmetric (mirror), Radius, and Equal'
+tool.name 'across_flats' -> 'vertex'
+tool.variant 'across_flats' -> 'vertex'

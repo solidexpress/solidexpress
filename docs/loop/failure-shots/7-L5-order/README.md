@@ -16,7 +16,7 @@
 
 ## What happened
 
-order=FAIL: ['sketch', 'extrude', 'extrude']; names distinct=ok: ['sketch 1', 'extrude 2', 'extrude 3']; no material=ok: no material feature; no lettering=ok: no extruded lettering
+order=FAIL: ['sketch', 'extrude', 'extrude', 'fillet', 'fillet', 'fillet']; names distinct=ok: ['sketch 1', 'extrude 2', 'extrude 3', 'fillet 4', 'fillet 5']; no material=ok: no material feature; no lettering=ok: no extruded lettering
 
 ## State-snapshot diff
 
@@ -32,4 +32,4 @@ order=FAIL: ['sketch', 'extrude', 'extrude']; names distinct=ok: ['sketch 1', 'e
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png, f004.png, f005.png
+- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png, f007.png, f008.png
