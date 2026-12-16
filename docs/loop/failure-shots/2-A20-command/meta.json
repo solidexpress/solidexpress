@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "command=FAIL: popup item not found: Timeline",
+  "resolution": "1280x800",
+  "row": "A20",
+  "seconds": 2.36,
+  "short": "command",
+  "source": "live-rerun",
+  "verdict": "FAIL runner-gap",
+  "walk": 2
+}

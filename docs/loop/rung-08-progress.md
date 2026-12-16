@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: confirm-r28 w1 **69/8** (N21b **9/9** L12 **PASS** A13 **PASS**; A11c fillet-limit cascade; A15 floor). w2 **10** blocked-from-A3 no-sketch-camera. w3 **45/1** **L7 [158,168,184]**. w4 **31/1** A21 floor. w5 in flight A12 Vertical **PASS**. Godot **266/2**. Kernel **514/0**. No PR.
 - WIP fix8u: confirm-r28 Godot **266/2** (`film_spanner`, `replan14` fill 0.533). Walk 1 in flight ~67 PASS / 8 FAIL so far. **A13 PASS**. A11c fillet r=10 on 1.5 mm edge cascade (A12 28/28). A15 godot-floor. Kernel **514/0** lint **270**. No PR.
 - WIP fix8u: confirm-r28 Godot ~216/266. Fails so far: `film_spanner` (3-strike), `replan14` fill 0.533. Kernel **514/0** lint **270**. Walks after. Product `f536ac16`. No PR.
 - WIP fix8u: confirm-r28 in flight. Kernel **514/0** lint **270**. Godot ~21/266 on `film_spanner` (0 fails so far). Walks after. Product `f536ac16`. No PR.

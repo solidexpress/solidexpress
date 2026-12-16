@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "circle=ok: Circle \u2014 centre set, click the rim or type a radius; one circle=FAIL: circles=0",
+  "resolution": "1280x800",
+  "row": "A15",
+  "seconds": 2.44,
+  "short": "one-circle",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

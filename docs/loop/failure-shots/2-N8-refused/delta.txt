@@ -1,0 +1,7 @@
+input.last_accepted_code 70 -> 4194305
+input.memo_n 7 -> 8
+scratch.sketch.tool 3 -> 6
+scratch.sketch.tool_points 1 -> 0
+sketch_live.tool_points len 1->0
+status 'Circle — centre set, click the rim or type a radius' -> 'Tool dropped — Esc again exits the sketch'
+tool.id 3 -> 6

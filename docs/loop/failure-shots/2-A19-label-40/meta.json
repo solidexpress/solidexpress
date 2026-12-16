@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "label 40=FAIL: []; centre z 40=FAIL: world=None; dof 0=FAIL: dof='\u2014'",
+  "resolution": "1280x800",
+  "row": "A19",
+  "seconds": 3.01,
+  "short": "label-40",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

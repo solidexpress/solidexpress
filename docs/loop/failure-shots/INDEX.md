@@ -24,18 +24,33 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 1 | N21b | 8-of-9-free | live-rerun | FAIL | [1-N21b-8-of-9-free](1-N21b-8-of-9-free/) |
 | 1 | N21b | runner | live-rerun | FAIL runner-gap | [1-N21b-runner](1-N21b-runner/) |
 | 1 | N9 | pass-head-shaft-r10-fillet-y | live-rerun | FAIL | [1-N9-pass-head-shaft-r10-fillet-y](1-N9-pass-head-shaft-r10-fillet-y/) |
+| 2 | A10 | command | live-rerun | FAIL runner-gap | [2-A10-command](2-A10-command/) |
+| 2 | A11 | command | live-rerun | FAIL runner-gap | [2-A11-command](2-A11-command/) |
+| 2 | A12 | s0 | live-rerun | FAIL | [2-A12-s0](2-A12-s0/) |
 | 2 | A12 | shell | live-rerun | FAIL | [2-A12-shell](2-A12-shell/) |
+| 2 | A15 | one-circle | live-rerun | FAIL | [2-A15-one-circle](2-A15-one-circle/) |
 | 2 | A16 | left-edge | live-rerun | FAIL | [2-A16-left-edge](2-A16-left-edge/) |
 | 2 | A19 | dof-0 | live-rerun | FAIL | [2-A19-dof-0](2-A19-dof-0/) |
+| 2 | A19 | label-40 | live-rerun | FAIL | [2-A19-label-40](2-A19-label-40/) |
+| 2 | A20 | command | live-rerun | FAIL runner-gap | [2-A20-command](2-A20-command/) |
 | 2 | A21 | final | live-rerun | FAIL | [2-A21-final](2-A21-final/) |
+| 2 | A23 | edited | live-rerun | FAIL | [2-A23-edited](2-A23-edited/) |
 | 2 | A23 | order | live-rerun | FAIL | [2-A23-order](2-A23-order/) |
 | 2 | A24 | final-60 | live-rerun | FAIL | [2-A24-final-60](2-A24-final-60/) |
 | 2 | A25 | godot-floor | live-rerun | FAIL | [2-A25-godot-floor](2-A25-godot-floor/) |
+| 2 | A3 | command | live-rerun | FAIL runner-gap | [2-A3-command](2-A3-command/) |
+| 2 | A8 | pick-1 | live-rerun | FAIL | [2-A8-pick-1](2-A8-pick-1/) |
 | 2 | A9 | applied | live-rerun | FAIL | [2-A9-applied](2-A9-applied/) |
+| 2 | L4 | inside | live-rerun | FAIL | [2-L4-inside](2-L4-inside/) |
+| 2 | L5 | outline-inside | live-rerun | FAIL | [2-L5-outline-inside](2-L5-outline-inside/) |
 | 2 | L6 | visible | live-rerun | FAIL | [2-L6-visible](2-L6-visible/) |
 | 2 | L7 | rows | live-rerun | FAIL | [2-L7-rows](2-L7-rows/) |
 | 2 | N11 | final-60 | live-rerun | FAIL | [2-N11-final-60](2-N11-final-60/) |
 | 2 | N12 | order | live-rerun | FAIL | [2-N12-order](2-N12-order/) |
+| 2 | N4 | no-double-count | live-rerun | FAIL | [2-N4-no-double-count](2-N4-no-double-count/) |
+| 2 | N5 | refused | live-rerun | FAIL | [2-N5-refused](2-N5-refused/) |
+| 2 | N7 | command | live-rerun | FAIL runner-gap | [2-N7-command](2-N7-command/) |
+| 2 | N8 | refused | live-rerun | FAIL | [2-N8-refused](2-N8-refused/) |
 | 3 | A19 | applied | live-rerun | FAIL | [3-A19-applied](3-A19-applied/) |
 | 3 | A20 | two-edges | live-rerun | FAIL | [3-A20-two-edges](3-A20-two-edges/) |
 | 3 | A22 | order | live-rerun | FAIL | [3-A22-order](3-A22-order/) |
@@ -98,4 +113,4 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 
-89 captured miss(es).
+104 captured miss(es).

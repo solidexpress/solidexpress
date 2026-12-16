@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "framed=ok: Sketch view fit; outline inside=FAIL: [732.7, 452.5]; [1099.52, 452.5]; [732.7, -6.02]; [1099.52, -6.02]; camera kept=ok: yaw 1.5707963267949 -> 1.5707963267949",
+  "resolution": "1280x800",
+  "row": "L5",
+  "seconds": 2.62,
+  "short": "outline-inside",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "command=FAIL: sketch point is not on screen (no active sketch camera)",
+  "resolution": "1280x800",
+  "row": "A3",
+  "seconds": 12.97,
+  "short": "command",
+  "source": "live-rerun",
+  "verdict": "FAIL runner-gap",
+  "walk": 2
+}

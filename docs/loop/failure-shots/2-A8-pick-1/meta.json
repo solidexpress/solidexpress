@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "pick 1=FAIL: no edge at (100.0, 0.0); pick 2=FAIL: no edge at (0.0, 0.0); pick 3=FAIL: no edge at (100.0, None); pick 4=FAIL: no edge at (0.0, None); four edges one pick each=FAIL: 1:None:no edge at (100.0, 0.0); 2:None:no edge at (0.0, 0.0); 3:None:no edge at (100.0, None); 4:None:no edge at (0.0, None)",
+  "resolution": "1280x800",
+  "row": "A8",
+  "seconds": 2.92,
+  "short": "pick-1",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

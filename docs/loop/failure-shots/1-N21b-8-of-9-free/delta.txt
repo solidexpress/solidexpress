@@ -1,9 +1,5 @@
-hover.snap len 0->2
-hover.uv[0] 300.0 -> 214.1972
-hover.uv[1] 80.0 -> 0.055
+hover.uv[0] 300.0 -> 199.3289
+hover.uv[1] 80.0 -> 24.048
 scratch.sketch.selected 0 -> 1
 selection.sketch len 0->1
-sketch_live.entities list 10->10 [{"construction": false, "end": [221.3233, 7.1811], "id": "a399ef17-430c-44f3-9… -> [{"construction": false, "end": [221.3233, 7.1811], "id": "a399ef17-430c-44f3-9…
-sketch_live.snap len 0->2
-sketches list 2->2 [{"constraint_count": 12, "constraints": [{"driving": true, "expr": "", "id": "… -> [{"constraint_count": 12, "constraints": [{"driving": true, "expr": "", "id": "…
 status 'No sketch entities' -> 'Selected 1 sketch entity'

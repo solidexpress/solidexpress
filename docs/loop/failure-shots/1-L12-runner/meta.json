@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "circle has no measure=ok: []; hover delta=ok: 20.16 \u0394u 14.25 \u0394v 14.25; runner=FAIL: Traceback (most recent call last):\n  File \"/agent/repos/solidexpress/tools/walk/harness.py\", line 230, in run_row\n    self._row_fn(rid)(self)\n  File \"/agent/repos/solidexpress/tools/walk/rung1/rows_chunk3.py\", line 391, in row_L12\n    empty = self.empty_canvas_screen()\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/agent/repos/solidexpress/tools/walk/rung1/jaw_geometry.py\", line 63, in empty_canvas_screen\n    size = self.window_size()\n           ^^^^^^^^^^^^^^^^\nAttributeError: 'WalkApp' object has no attribute 'window_size'\n",
+  "resolution": "1280x800",
+  "row": "L12",
+  "seconds": 27.56,
+  "short": "runner",
+  "source": "live-rerun",
+  "verdict": "FAIL runner-gap",
+  "walk": 1
+}

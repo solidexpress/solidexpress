@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "inside=FAIL: rect=[] window=[1280, 800]; label=FAIL: None; not covered=FAIL: rect=[]; wheel=FAIL: distance 135.535438775485 -> None",
+  "resolution": "1280x800",
+  "row": "L4",
+  "seconds": 1.99,
+  "short": "inside",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

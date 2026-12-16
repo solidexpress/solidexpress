@@ -1,0 +1,5 @@
+hover.uv[0] 45.0 -> 30.0
+hover.uv[1] 40.0 -> 0.0
+scratch.sketch.tool 6 -> 9
+status 'Sketch view fit' -> 'Smart Dim — click geometry to dimension it'
+tool.id 6 -> 9
