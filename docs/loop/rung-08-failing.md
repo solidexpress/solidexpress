@@ -2,6 +2,13 @@
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r31`. Product `98b050c8` (camera tighten + input queue + label hover). No PR. Do not edit `docs/plan/STATUS.md`.
 
+## Counts so far
+
+- Headless **268/1** (`film_spanner` C pad n=0). `replan14_camera` fill **0.750**.
+- Kernel **514/0**. Lint **272**. Checkers rc=0.
+- Walk 1 **76/1** (A15 floor only). wrench **28/28**. L8 Saved `…/walk1/blank.sxp`.
+- Walk 2 in flight.
+
 ## Closed before this confirm
 
 - **`replan14_camera`**: `_tighten_fit_in_canvas` (FIT_MIN_FILL 0.75). Isolated **179/0**. KEEP_GOING: F after Exit Sketch fill=**0.750** (was 0.533).

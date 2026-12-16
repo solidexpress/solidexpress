@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8w: confirm-r31 Godot **268/1** (`film_spanner` only; replan14 fill **0.750**). w1 **76/1** A15 floor. w2 in flight. Kernel **514/0**. Lint **272**. No PR.
 - WIP fix8w: confirm-r31 Godot ~227/268 (`rung08_export`). Kernel **514/0**. Lint **272**. Walks after. No PR.
 - WIP fix8w: confirm-r31 Godot ~92/268 (`replan14_trim`). Kernel **514/0**. Lint **272**. Checkers rc=0. Walks after. No PR.
 - WIP fix8w: starting confirm-r31 (`SX_JOBS=1 SX_WALK_JOBS=1`, 1280×800, checkpoint OFF) at `build/confirm-r31`. Camera F-after-exit **0.750**. film_spanner still C pad n=0 (logged). Input + label-hover in. No PR.
