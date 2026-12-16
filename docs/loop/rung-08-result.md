@@ -1,6 +1,6 @@
 # Rung 8 result — confirm-r30 WIP (fix8u)
 
-One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r30`. Start 2026-12-16T06:19:39Z. Walk 5 in flight. Product `20483394`. confirm-r29 aborted rc=143 Godot **266/7**. No PR.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r30`. Start 2026-12-16T06:19:39Z. Walk 7 in flight. Product `20483394`. confirm-r29 aborted rc=143 Godot **266/7**. No PR.
 
 | Bar | Count so far |
 |---|---|
@@ -12,8 +12,10 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r30`
 | Walk 2 | **39** FAIL 5. **A3 PASS**. A25 floor. Expected 44 class |
 | Walk 3 | **41** FAIL 5. L7 cap **PASS**. Expected 46 class |
 | Walk 4 | **28** FAIL 4. Expected 32 class |
-| Walk 5 | ~30 FAIL 4 in flight. A12 Vertical **PASS** A13 n=8. Expected 36 class |
-| Walks 6–8 | not started |
+| Walk 5 | **31** FAIL 5. A12 Vertical **PASS** A13 n=8. Expected 36 class |
+| Walk 6 | **41** FAIL 5. A4 r=10. Expected 46 class |
+| Walk 7 | in flight ~14 PASS A12 hex |
+| Walk 8 | not started |
 
 # Rung 8 result — confirm-r28 (fix8u)
 

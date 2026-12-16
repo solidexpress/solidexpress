@@ -97,13 +97,17 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 5 | N3 | refused | live-rerun | FAIL | [5-N3-refused](5-N3-refused/) |
 | 5 | N6 | final | live-rerun | FAIL | [5-N6-final](5-N6-final/) |
 | 6 | A13 | open-loop | r20-film | FAIL | [6-A13-open-loop](6-A13-open-loop/) |
+| 6 | A15 | file-exists | live-rerun | FAIL | [6-A15-file-exists](6-A15-file-exists/) |
 | 6 | A23 | one-body | live-rerun | FAIL | [6-A23-one-body](6-A23-one-body/) |
+| 6 | A23 | saved | live-rerun | FAIL | [6-A23-saved](6-A23-saved/) |
 | 6 | A28 | sweep | live-rerun | FAIL | [6-A28-sweep](6-A28-sweep/) |
+| 6 | A29 | saved | live-rerun | FAIL | [6-A29-saved](6-A29-saved/) |
 | 6 | A30 | face-selected | live-rerun | FAIL | [6-A30-face-selected](6-A30-face-selected/) |
 | 6 | A31 | op-cut | live-rerun | FAIL | [6-A31-op-cut](6-A31-op-cut/) |
 | 6 | A32 | bbox | live-rerun | FAIL | [6-A32-bbox](6-A32-bbox/) |
 | 6 | A33 | volume | live-rerun | FAIL | [6-A33-volume](6-A33-volume/) |
 | 6 | A34 | inside | live-rerun | FAIL | [6-A34-inside](6-A34-inside/) |
+| 6 | A35 | saved | live-rerun | FAIL | [6-A35-saved](6-A35-saved/) |
 | 6 | A36 | godot-floor | live-rerun | FAIL | [6-A36-godot-floor](6-A36-godot-floor/) |
 | 6 | A4 | command | live-rerun | FAIL runner-gap | [6-A4-command](6-A4-command/) |
 | 6 | L4 | order | live-rerun | FAIL | [6-L4-order](6-L4-order/) |
@@ -136,4 +140,4 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 
-127 captured miss(es).
+131 captured miss(es).

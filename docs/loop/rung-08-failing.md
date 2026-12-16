@@ -16,6 +16,11 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r30`
 
 confirm-r29 aborted 2026-12-16T06:18:13Z rc=143 Godot **266/7** (RECT in place_point: jaw_label_hit, replan19_jaw, automation_bridge, replan14_savelabels, replan15_strings + film_spanner + replan14_camera).
 
+## Counts so far (2026-12-16T10:30Z)
+
+- w1 **69/6** (+gap 1). w2 **39/5** A3 **PASS**. w3 **41/5** L7 cap **PASS**. w4 **28/4**. w5 **31/5** A12 Vertical **PASS** A13 n=8. w6 **41/5** A4 r=10 A28 sweep **PASS**. w7 in flight ~14 PASS A12 inscribed hex 25.
+- Remaining fails: save-to-`game/*.sxp` + godot-floor A15/A25/A26/A21/A36. Headless **266/2**.
+
 ## Counts so far (2026-12-16T10:00Z)
 
 - Walk 1 **69/6** (+gap 1). Walk 2 **39/5** A3 **PASS**. Walk 3 **41/5** L7 cap **[158,168,184]**. Walk 4 **28/4**. Walk 5 in flight ~**30/4** A12 Vertical **PASS** A13 n=8.

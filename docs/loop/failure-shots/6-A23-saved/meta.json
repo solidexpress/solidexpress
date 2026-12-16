@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "exit=ok: Sketch saved; role rail=ok: ['profile', 'rail']; one body=ok: [{'aim': [89.016, 0.0, 44.508], 'hidden': False, 'id': 'c37ed3ca-9412-481b-9a21-c105af7ec9f9', 'max': [111.999, 220.0, 111.999], 'min': [-111.999, 0.0, -111.999], 'name': 'revolve 2', 'screen': [759.27, 340.36], 'volume': 1690740.61596819}]; saved=FAIL: build/confirm-r30/walk6/path.sxp",
+  "resolution": "1280x800",
+  "row": "A23",
+  "seconds": 5.74,
+  "short": "saved",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 6
+}
