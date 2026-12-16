@@ -1002,11 +1002,15 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	# Selecting every contour means "all regions". Seal rewrites the bosses,
 	# so those pre-seal indices are no longer the post-seal faces — pass an
 	# empty list and the kernel keeps every region.
+	# Face sketches used to skip this (host_face_id == ""), so a stale
+	# [0,1] pick after Trimmed open jaw skip-sealed and cut only the
+	# pivot — walk 1 A9c/A11c, AF 40.3 (Ø45 chord) instead of 20.
 	var wanted_all := false
-	if host_face_id == "" and sketch != null and sketch.has_method("contour_count"):
+	if sketch != null and sketch.has_method("contour_count"):
 		var before_seal := int(sketch.contour_count())
 		if before_seal > 0 and selected_contours.size() >= before_seal:
 			wanted_all = true
+	var seal_open_jaw := host_face_id != "" and _jaw_loop_present()
 	# Solve first so tangent / on-circle constraints pull endpoints onto the
 	# circles. Lock sized circles so that solve cannot translate a typed Ø20
 	# off the origin or change radii. DogLeg may still jump a horizontal
@@ -1034,16 +1038,16 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	# A first Extrude with one tangent builds contour chips for n=2; the
 	# second tangent splits a third island, so the stale [0,1] pick would
 	# skip seal and extrude the short chord (min X = −0.625 instead of −10).
-	if wanted_all or selected_contours.is_empty() or host_face_id == "":
+	if wanted_all or selected_contours.is_empty() or host_face_id == "" or seal_open_jaw:
 		_drop_circles_concentric_with_jaw_arcs()
 		_seal_tangent_bosses()
-		if host_face_id == "" and sketch != null and sketch.has_method("contour_count"):
+		if sketch != null and sketch.has_method("contour_count"):
 			if int(sketch.contour_count()) <= selected_contours.size():
 				wanted_all = true
 				selected_contours = []
 	_reweld_jaw_profile()
 	_weld_nearby_curve_joints()
-	if wanted_all:
+	if wanted_all or seal_open_jaw:
 		selected_contours = []
 	var open_prof := not profile_is_closed(sketch)
 	if thin_thickness <= 0.0 and open_prof and selected_contours.is_empty():
@@ -5046,6 +5050,11 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	_redraw_selected()
 	_trim_jaw_done_in_drag = true
 	_hide_infer_hint()
+	# Pre-trim region picks ([0,1] on the face) skip seal at Extrude and
+	# leave the Ø45 head uncut (AF 40.3). Empty = all closed regions.
+	var chrome := _sketch_chrome()
+	if chrome != null and chrome.has_method("_restore_contour_selection"):
+		chrome._restore_contour_selection([])
 	status.emit("Trimmed open jaw")
 	return true
 
@@ -5221,6 +5230,11 @@ func _weld_nearby_curve_joints(tol: float = 0.05) -> void:
 				changed = true
 		if changed:
 			sketch.set_entity_geometry(id, {"start": ns, "end": ne})
+
+
+func _jaw_loop_present() -> bool:
+	_discover_jaw_entities()
+	return _jaw_floor_id != "" and _jaw_arc_id != "" and _jaw_wall_ids.size() == 2
 
 
 func _reweld_jaw_profile() -> void:

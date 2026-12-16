@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: walk 1 A11c try2 — face-sketch Cut skip-sealed on stale [0,1] (AF 40.3 Ø45 chord). Trim clears contours; open-jaw Cut seals. replan6_cut **102/0**. iso A9–A11c **A11c PASS**. Walk 2 A3 full-chain **PASS**. Next: walk 7 A13. No PR.
 - WIP fix8u: walk 1 A11c try1 — necks filtered to y=±10 still R10 limit **1.527**. wrench-wip jaw AF **40.3** (want 20) MIRROR. Next: jaw/trim source. Walk 2 A3 iso **7/0**. No PR.
 - WIP fix8u: walk 2 A3 try1 — empty sketch click pans into Frame canvas (not FinishBar Revolve). automation_bridge **87/0**. iso2 N1–A4 **7/0** A3 labels 100+65. Next: walk 1 A11c. No PR.
 - WIP fix8u: confirm-r28 **DONE**. Walks **69/10/45/31/35/45/37/47**. Godot **266/2**. Kernel **514/0**. Lint **270**. Critique **7/10**. Product `f536ac16`. Next: walk 2 A3 camera, walk 1 A11c fillet-limit, walk 7 A13/A28. No PR.

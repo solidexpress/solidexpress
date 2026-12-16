@@ -2,6 +2,12 @@
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `f536ac16`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
+## Try 2 (fix8u) — walk 1 A11c / A9 face-sketch Cut skip-sealed
+
+A9c in r28 had `contours: [0,1]`. `finish_extrude` only sealed when `host_face_id == ""` or selection empty, so the face-sketch jaw Cut skipped `_seal_tangent_bosses` / drop leftover Ø45 and punched only the pivot. Checker AF **40.3** is the Ø45 chord at u=10; R10 then hit limit 1.527.
+
+Product: `Trimmed open jaw` restores empty contour picks; face sketches with a jaw loop (or a full-index pick) seal and cut all regions. replan6_cut restores stale `[0,1]` then still opens the jaw (**102/0**). Isolated A9→A11c: A9c `contours: []`, A9b cut, **A11c PASS** `Fillet 2 edges 10.00 applied`.
+
 ## Try 1 (fix8u) — walk 1 A11c R10 on y=±10 necks still limit 1.527
 
 `_vertical_necks` now requires `abs(|y|-10)<1.5` (ops_panel neck pair). Isolated A11b–A11c from r28 `wrench-wip.sxp` still **FAIL** the same string. wrench **19/28**: orientation MIRROR, jaw AF **40.3** (want 20), jaw floor 32.5, no R10. The 40 mm mouth leaves ~1.5 mm at the neck — A11c is a symptom of the jaw cut. Next try: A9 trim / mouth cut.
