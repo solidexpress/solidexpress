@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: walk 7 A28 **PASS** (Esc+Select after A24/A25 limit-warn Fillet). Walk 2 **43/1** A25 floor 266/2. A13 **8→14**. A34 in flight. No PR.
 - WIP fix8u: walk 7 A13 **PASS** 8→14 (60° callout no longer steals Polygon click 1). iso A1–A13 **15/15**. replan11_poly **10/0**. Walk 2 A3–L7 **PASS**. Next: A28 face / A34 vol. No PR.
 - WIP fix8u: walk 2 A3 full-chain **PASS** through L7 (A25 headless floor still in flight). Walk 1 A11c **PASS** isolated. Walk 7 A13 try1: vertex hex Equal+parallel; two-hex at ring **12/12** without C pad. Next: iso-walk7 A13 with C. No PR.
 - WIP fix8u: walk 1 A11c try2 — face-sketch Cut skip-sealed on stale [0,1] (AF 40.3 Ø45 chord). Trim clears contours; open-jaw Cut seals. replan6_cut **102/0**. iso A9–A11c **A11c PASS**. Walk 2 A3 full-chain **PASS**. Next: walk 7 A13. No PR.

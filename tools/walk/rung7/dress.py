@@ -180,7 +180,9 @@ class DressGestures:
             self.refresh("bodies", "features", "status")
             added = [n for n in self.feature_names() if n not in names_before]
             if self.bbox_y_ok() and len(ids) >= want_n and added:
+                self._drop_fillet_tool()
                 return status, ids
+        self._drop_fillet_tool()
         return status, ids
 
     def apply_fillet(self) -> str:
@@ -443,7 +445,15 @@ class DressGestures:
         self.refresh("sketch", "status")
         return " | ".join(self.result_texts(mark)) or self.S()
 
+    def _drop_fillet_tool(self) -> None:
+        # A24/A25 UI retry leaves Fillet armed on a limit-warn. A28 then
+        # face-clicks into "No edge near click" instead of Sketch on Face.
+        self.esc()
+        self.click("rail:Select")
+        self.d.wait_idle(frames=2)
+
     def face_sketch_handle_top(self) -> dict:
+        self._drop_fillet_tool()
         self.select_body()
         self.d.key("3")
         self.d.wait_idle(frames=4)

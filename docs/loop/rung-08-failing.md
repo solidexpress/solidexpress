@@ -2,6 +2,12 @@
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `f536ac16`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
+## Try 1 (fix8u) — walk 7 A28 Fillet leftover ate the handle-top face
+
+A13 hex is in. A24/A25 UI retry leaves Fillet armed on a limit-warn. A28 face-click then said `No edge near click` (10 edges). Product: Esc+Select after `fillet_z_edges`, and before `face_sketch_handle_top`. iso `--from A24` **A28 PASS** area 4188.
+
+Walk 2 full chain **43 PASS / 1 FAIL** (A25 godot floor **266/2**). A3 pan holds.
+
 ## Try 3 (fix8u) — walk 7 A13 Polygon click 1 through 60° label
 
 Skip-solve on vertex commit (try 2) still **8→8** 99.8s. Failshot hover 227.5,0 is dim_two; tool variant vertex; no new sides. A12 already has a **60°** callout on the ring hex; Polygon click 1 was not in `place_point`, so `dimension_hit` opened that editor and never set the centre.
