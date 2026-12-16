@@ -6392,11 +6392,19 @@ func click(pos2: Vector2) -> void:
 						if c.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL:
 							SketchOriginAnchor.apply(sketch, lids, "polygon.af", c)
 							PolygonPose.inscribed_circle(sketch, lids)
+					else:
+						# Walk 7 A13: a second hex at the ring (30° vertex)
+						# next to an AF hex. Equal+parallel keeps the loop
+						# without stealing the first hex's horizontals.
+						PolygonPose.regularize(sketch, lids)
 					run_solve()
 					_weld_loop(lids)
 					remember_numeric(drag)
 					if tool_variant == "across_flats":
 						_last_commit_text = "Polygon AF %.4f — flats horizontal" % drag
+						status.emit(_last_commit_text)
+					else:
+						_last_commit_text = "Polygon vertex n=%d r=%.4f" % [n, drag]
 						status.emit(_last_commit_text)
 				_tool_points.clear()
 				_redraw()

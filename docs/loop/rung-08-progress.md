@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: walk 2 A3 full-chain **PASS** through L7 (A25 headless floor still in flight). Walk 1 A11c **PASS** isolated. Walk 7 A13 try1: vertex hex Equal+parallel; two-hex at ring **12/12** without C pad. Next: iso-walk7 A13 with C. No PR.
 - WIP fix8u: walk 1 A11c try2 — face-sketch Cut skip-sealed on stale [0,1] (AF 40.3 Ø45 chord). Trim clears contours; open-jaw Cut seals. replan6_cut **102/0**. iso A9–A11c **A11c PASS**. Walk 2 A3 full-chain **PASS**. Next: walk 7 A13. No PR.
 - WIP fix8u: walk 1 A11c try1 — necks filtered to y=±10 still R10 limit **1.527**. wrench-wip jaw AF **40.3** (want 20) MIRROR. Next: jaw/trim source. Walk 2 A3 iso **7/0**. No PR.
 - WIP fix8u: walk 2 A3 try1 — empty sketch click pans into Frame canvas (not FinishBar Revolve). automation_bridge **87/0**. iso2 N1–A4 **7/0** A3 labels 100+65. Next: walk 1 A11c. No PR.

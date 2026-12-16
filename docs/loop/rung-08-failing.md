@@ -2,6 +2,12 @@
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `f536ac16`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
+## Try 1 (fix8u) — walk 7 A13 second hex added=0
+
+Vertex polygon now Equal+parallel (no horizontals). Isolated AF+vertex at x=240 adds **6+6** (`replan11_poly` 10/0). r28 fail needs the C-pad/origin-pin sketch (DogLeg at x=240). Next: iso-walk7 A11–A13 with C.
+
+Walk 2 A3 pan: full-chain **PASS** (N1–L7 product green; A25 is headless floor).
+
 ## Try 2 (fix8u) — walk 1 A11c / A9 face-sketch Cut skip-sealed
 
 A9c in r28 had `contours: [0,1]`. `finish_extrude` only sealed when `host_face_id == ""` or selection empty, so the face-sketch jaw Cut skipped `_seal_tangent_bosses` / drop leftover Ø45 and punched only the pivot. Checker AF **40.3** is the Ø45 chord at u=10; R10 then hit limit 1.527.
