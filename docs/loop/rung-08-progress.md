@@ -1,5 +1,7 @@
 # Rung 8 progress
 
+- WIP fix8u: confirm-r28 Godot **266/2** (`film_spanner`, `replan14` fill 0.533). Walk 1 in flight ~67 PASS / 8 FAIL so far. **A13 PASS**. A11c fillet r=10 on 1.5 mm edge cascade (A12 28/28). A15 godot-floor. Kernel **514/0** lint **270**. No PR.
+- WIP fix8u: confirm-r28 Godot ~216/266. Fails so far: `film_spanner` (3-strike), `replan14` fill 0.533. Kernel **514/0** lint **270**. Walks after. Product `f536ac16`. No PR.
 - WIP fix8u: confirm-r28 in flight. Kernel **514/0** lint **270**. Godot ~21/266 on `film_spanner` (0 fails so far). Walks after. Product `f536ac16`. No PR.
 - WIP fix8u: starting confirm-r28 (`SX_JOBS=1 SX_WALK_JOBS=1`, 1280×800). Product `f536ac16`. Isolated: tangent **17/0**, wrench **711/0**, hexkey **0**, panel **27/0**, glyphs **88/0**. Walks 5/6/7 A-rows + L7b + N21b 9/9 isolated. film_spanner later. No PR.
 - WIP fix8u: FilmUI click_sketch pans into Frame canvas (not full window). Tangent (0,40) sat at y=85 under FinishBar so the second line never landed. Labels stay in canvas (wrench 711/0). Next: re-run tangent then confirm_all. No PR.

@@ -1,0 +1,22 @@
+bodies list 1->1 [{"id": "67c2d7e7-1b31-47ac-98be-c08c63d7723e", "max": [222.5, 22.5, 10.0], "mi… -> [{"id": "67c2d7e7-1b31-47ac-98be-c08c63d7723e", "max": [222.5, 22.5, 10.0], "mi…
+camera.distance 242.3999 -> 31.2774
+camera.pitch 0.6981 -> 1.5708
+camera.position[0] -0.2569 -> 93.5
+camera.position[1] -152.1076 -> 0.0
+camera.position[2] 160.8117 -> 38.7774
+camera.size 372.0 -> 48.0
+camera.target[0] 106.25 -> 93.5
+camera.target[2] 5.0 -> 7.5
+camera.yaw -0.6109 -> 0.0
+features list 8->9 [{"failed": false, "id": "4f393d09-d373-4b6e-9149-a7009ee06ea7", "name": "sketc… -> [{"failed": false, "id": "4f393d09-d373-4b6e-9149-a7009ee06ea7", "name": "sketc…
+input.last_accepted_code 55 -> 4194305
+input.memo_n 22 -> 36
+panels.free[0] 372.0 -> 594.0
+panels.free[1] 48.0 -> 122.0
+panels.free[2] 773.0 -> 551.0
+panels.free[3] 714.0 -> 640.0
+panels.items list 5->6 [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", … -> [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", …
+selection.bodies len 0->1
+selection.body '' -> '67c2d7e7-1b31-47ac-98be-c08c63d7723e'
+status 'Isometric view' -> 'Edge pick cancelled'
+undo.doc 11 -> 12

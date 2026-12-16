@@ -8,13 +8,22 @@ Disable with `SX_FAILURE_SHOTS=0`.
 
 | Walk | Row | Short | Source | Verdict | Folder |
 |------|-----|-------|--------|---------|--------|
+| 1 | A11c | applied | live-rerun | FAIL | [1-A11c-applied](1-A11c-applied/) |
+| 1 | A11d | face-loop | live-rerun | FAIL | [1-A11d-face-loop](1-A11d-face-loop/) |
+| 1 | A11e | four-fillets | live-rerun | FAIL | [1-A11e-four-fillets](1-A11e-four-fillets/) |
+| 1 | A12 | 28-28 | live-rerun | FAIL | [1-A12-28-28](1-A12-28-28/) |
 | 1 | A13 | commit-14 | live-rerun | FAIL | [1-A13-commit-14](1-A13-commit-14/) |
+| 1 | A13c | thick-7-7 | live-rerun | FAIL | [1-A13c-thick-7-7](1-A13c-thick-7-7/) |
 | 1 | A15 | godot-floor | live-rerun | FAIL | [1-A15-godot-floor](1-A15-godot-floor/) |
 | 1 | A4 | lines-as-fat | r20-film | FAIL | [1-A4-lines-as-fat](1-A4-lines-as-fat/) |
 | 1 | A8r | viewhud-z | r20-film | FAIL | [1-A8r-viewhud-z](1-A8r-viewhud-z/) |
 | 1 | A9 | zebra-z | r20-film | FAIL | [1-A9-zebra-z](1-A9-zebra-z/) |
+| 1 | L12 | runner | live-rerun | FAIL runner-gap | [1-L12-runner](1-L12-runner/) |
+| 1 | N11 | 28-28 | live-rerun | FAIL | [1-N11-28-28](1-N11-28-28/) |
 | 1 | N17 | leftover-esc | live-rerun | FAIL | [1-N17-leftover-esc](1-N17-leftover-esc/) |
 | 1 | N21b | 8-of-9-free | live-rerun | FAIL | [1-N21b-8-of-9-free](1-N21b-8-of-9-free/) |
+| 1 | N21b | runner | live-rerun | FAIL runner-gap | [1-N21b-runner](1-N21b-runner/) |
+| 1 | N9 | pass-head-shaft-r10-fillet-y | live-rerun | FAIL | [1-N9-pass-head-shaft-r10-fillet-y](1-N9-pass-head-shaft-r10-fillet-y/) |
 | 2 | A12 | shell | live-rerun | FAIL | [2-A12-shell](2-A12-shell/) |
 | 2 | A16 | left-edge | live-rerun | FAIL | [2-A16-left-edge](2-A16-left-edge/) |
 | 2 | A19 | dof-0 | live-rerun | FAIL | [2-A19-dof-0](2-A19-dof-0/) |
@@ -89,4 +98,4 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 
-80 captured miss(es).
+89 captured miss(es).
