@@ -6247,9 +6247,17 @@ func click(pos2: Vector2) -> void:
 	# An in-progress Jaw (click 2 already down) must place click 3 too. The
 	# 8 px pad around a shaft "22.5" covers the half-width point, and opening
 	# that editor drops the gesture.
+	# Polygon / Circle / Ellipse / Rect / Slot click 1 is a draw point.
+	# A 60° callout on the ring centre stole walk 7 A13's vertex-hex
+	# centre click (8→8) the same way a radius label stole Line.
 	var place_point := tool == Tool.LINE or tool == Tool.CENTERLINE \
 			or tool == Tool.ARC \
 			or tool == Tool.MIRROR \
+			or tool == Tool.POLYGON \
+			or tool == Tool.CIRCLE \
+			or tool == Tool.ELLIPSE \
+			or tool == Tool.RECT \
+			or tool == Tool.SLOT \
 			or has_pending_draw_point()
 	var dhit_raw := -1
 	if not place_point:
@@ -6396,8 +6404,11 @@ func click(pos2: Vector2) -> void:
 						# Walk 7 A13: a second hex at the ring (30° vertex)
 						# next to an AF hex. Equal+parallel keeps the loop
 						# without stealing the first hex's horizontals.
+						# Skip run_solve: vertex+C DogLegs ~100s; AF already
+						# solved. Click 1 place_point is what unblocked 8→8.
 						PolygonPose.regularize(sketch, lids)
-					run_solve()
+					if tool_variant == "across_flats":
+						run_solve()
 					_weld_loop(lids)
 					remember_numeric(drag)
 					if tool_variant == "across_flats":

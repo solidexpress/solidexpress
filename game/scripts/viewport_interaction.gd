@@ -4097,16 +4097,22 @@ func _sketch_input(event: InputEvent) -> void:
 					_sketch_box_additive = bool(mods["additive"])
 					_note_click("sketch-box:SELECT", screen, bool(mods["shift"]), bool(mods["additive"]))
 				else:
-					# Line, Centerline, and Arc place through a label (click
-					# skips the hit). An in-progress draw (pending points) must
-					# too — three-point Arc's third click sits under the 17°
-					# callout. The 22 px halo stays for Select / Smart Dim.
+					# Draw tools place through a label (click skips the hit).
+					# Polygon click 1 sat under the ring 60° callout (walk 7
+					# A13 added=0). In-progress draws must too — three-point
+					# Arc's third click sits under the 17° callout. The 22 px
+					# halo stays for Select / Smart Dim.
 					var dim_i := -1
 					var places := sketch_mode.tool == SketchMode.Tool.LINE \
 							or sketch_mode.tool == SketchMode.Tool.CENTERLINE \
 							or sketch_mode.tool == SketchMode.Tool.ARC \
 							or sketch_mode.tool == SketchMode.Tool.MIRROR \
 							or sketch_mode.tool == SketchMode.Tool.TRIM \
+							or sketch_mode.tool == SketchMode.Tool.POLYGON \
+							or sketch_mode.tool == SketchMode.Tool.CIRCLE \
+							or sketch_mode.tool == SketchMode.Tool.ELLIPSE \
+							or sketch_mode.tool == SketchMode.Tool.RECT \
+							or sketch_mode.tool == SketchMode.Tool.SLOT \
 							or sketch_mode.has_pending_draw_point()
 					if sketch_mode.tool != SketchMode.Tool.SELECT and not places:
 						dim_i = sketch_mode.dimension_hit(p2, \

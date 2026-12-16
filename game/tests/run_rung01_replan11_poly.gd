@@ -126,6 +126,14 @@ func test_second_hex_at_ring() -> void:
 	sm.click(Vector2(240, 25.0 / sqrt(3.0)))
 	var after_af := sm.sketch.entity_ids()
 	var n_af := _polygon_lines(sm).size()
+	# Walk 7 A13: the ring 60° callout sits on the shared centre. Click 1
+	# must still place the vertex hex, not open that editor.
+	sm.dimensions.append({
+		"type": "angle",
+		"ids": [],
+		"value": deg_to_rad(60.0),
+		"label_pos": Vector2(240, 0),
+	})
 	sm.set_tool_variant("vertex")
 	var r_v := 25.0 / sqrt(3.0)
 	var ang := deg_to_rad(30.0)

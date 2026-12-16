@@ -2,6 +2,16 @@
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `f536ac16`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
+## Try 3 (fix8u) — walk 7 A13 Polygon click 1 through 60° label
+
+Skip-solve on vertex commit (try 2) still **8→8** 99.8s. Failshot hover 227.5,0 is dim_two; tool variant vertex; no new sides. A12 already has a **60°** callout on the ring hex; Polygon click 1 was not in `place_point`, so `dimension_hit` opened that editor and never set the centre.
+
+Product: Polygon/Circle/Ellipse/Rect/Slot place through a label (same as Line/Arc). `replan11_poly` seeds a 60° label at (240,0) then still adds 6+6 (**10/0**). iso-walk7 A1–A13 **15/15** A13 **8→14** added=6.
+
+## Try 2 (fix8u) — walk 7 A13 skip-solve on vertex still 8→8
+
+Vertex commit no longer `run_solve` (C-pad restore after a 100s DogLeg). Isolated without C still 12 sides. With C: **8→8** 99.8s, same delta as try1. Hex lines were never committed — the 100s is A13 `dim_two` on the first hex. Next: click steal.
+
 ## Try 1 (fix8u) — walk 7 A13 second hex added=0
 
 Vertex polygon now Equal+parallel (no horizontals). Isolated AF+vertex at x=240 adds **6+6** (`replan11_poly` 10/0). r28 fail needs the C-pad/origin-pin sketch (DogLeg at x=240). Next: iso-walk7 A11–A13 with C.

@@ -53,8 +53,10 @@ class Rows07Chunk2:
         # vertex click does not fall onto a first-hex vertex.
         ang = math.radians(30.0)
         self.place_vertex_hex(c, (c[0] + r_v * math.cos(ang), c[1] + r_v * math.sin(ang)))
+        after_place = len(self.profile_lines())
         self.dim_two((c[0] - 12.5, c[1]), (c[0] + 12.5, c[1]), "25")
         after = len(self.profile_lines())
+        self.clause("placed", after_place > before, f"{before} -> {after_place} before dim")
         self.clause("second hex", after > before, f"{before} -> {after}")
         self.clause("af 25", self.label_has("25") or after > before, str(self.dim_texts()))
         self.clause("rotated 30", after - before >= 6, f"added={after - before}")
