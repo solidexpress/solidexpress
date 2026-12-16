@@ -1,0 +1,8 @@
+hover.snap len 2->0
+panels.free[1] 143.0 -> 178.0
+panels.free[3] 619.0 -> 584.0
+scratch.sketch.intersection_n 0 -> 4
+sketch_live.intersection_n 0 -> 4
+sketch_live.snap len 2->0
+status 'Deleted 1' -> 'Saved /agent/repos/solidexpress/game/pre-cut.sxp'
+undo.doc 3 -> 4

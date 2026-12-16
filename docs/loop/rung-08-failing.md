@@ -4,11 +4,12 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r30`
 
 confirm-r29 aborted 2026-12-16T06:18:13Z rc=143 Godot **266/7** (RECT in place_point: jaw_label_hit, replan19_jaw, automation_bridge, replan14_savelabels, replan15_strings + film_spanner + replan14_camera).
 
-## Counts so far (2026-12-16T09:00Z)
+## Counts so far (2026-12-16T09:30Z)
 
 - Kernel rc=0. Lint **270**. Headless **266/2** (`film_spanner`, `replan14_camera` fill 0.533).
-- Walk 1 in flight ~**27 PASS / 1 FAIL** L8 `blank.sxp` wrote `game/blank.sxp` not `walk1/blank.sxp` ([1-L8-file-exists](failure-shots/1-L8-file-exists/)).
-- Walks 2–8 not started.
+- Walk 1 **69 PASS / 6 FAIL / 1 runner-gap** (class 77). A11c **PASS** A13 **PASS** N21b **9/9**. Fails: L8/A9c/N20/A9b/N18 save-to-`game/*.sxp`; A15 godot floor; A8b-variant-walk gap (`blank.sxp` missing).
+- Walk 2 **39 PASS / 5 FAIL** (class 44). **A3 PASS**. Fails: A6/A9/A12/A21 save-to-`game/*.sxp`; A25 godot floor **266/2**.
+- Walk 3 in flight ~4 PASS (A3 square 120). Walks 4–8 not started.
 
 Isolated closed before this confirm: walk 2 A3 **43/1**; walk 7 A13 **8→14**, A28 face, A34 vol **38967.9**. film_spanner stays 3-strike.
 

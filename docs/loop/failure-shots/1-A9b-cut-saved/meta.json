@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "cut=ok: Extrude Up To Surface 10.0000 mm; size=ok: [232.5, 45.0, 10.0]; cut saved=FAIL: Saved /agent/repos/solidexpress/game/cut.sxp",
+  "resolution": "1280x800",
+  "row": "A9b",
+  "seconds": 3.48,
+  "short": "cut-saved",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

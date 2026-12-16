@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "applied=ok: Fillet 4 edges 10.00 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed; one feature=ok: ['fillet 3']; four edges=ok: Fillet 4 edges 10.00 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed; disarmed=ok: Fillet 4 edges 10.00 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed; S0=ok: extrude 2 (295708.0) bbox 100.000\u00d760.000\u00d750.000 want 100\u00d760\u00d750; rounded=ok: 7/7 passed; saved=FAIL: Saved /agent/repos/solidexpress/game/rounded.sxp",
+  "resolution": "1280x800",
+  "row": "A9",
+  "seconds": 5.31,
+  "short": "saved",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

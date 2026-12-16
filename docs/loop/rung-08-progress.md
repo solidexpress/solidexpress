@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: confirm-r30 walk 1 **69/6** (+gap 1) A11c **PASS** N21b **9/9**; walk 2 **39/5** A3 **PASS** A25 floor; walk 3 in flight ~4. Godot **266/2**. Save-to-`game/*.sxp` cluster. No PR.
 - WIP fix8v: OCCT 8.0.1 installed; `make build` then iso walk 1 A9→A11c–A13c/N9/N11. No PR.
 - WIP fix8u: confirm-r30 in flight (r29 aborted **266/7** Jaw). Godot **266/2** (`film_spanner`, `replan14_camera`). Lint **270**. Walk 1 ~27 PASS / L8 blank.sxp path. Kernel rc=0. No PR.
 - WIP fix8v: takeover from tip `20483394` (fix8u silent on confirm-r29). Installing OCCT 8.0.1 + Godot 4.7; then iso walk 1 A9→A11c–A13c/N9/N11, iso walk 7 A13/A28/A34, walk 2 A3, then confirm-r29. No PR.

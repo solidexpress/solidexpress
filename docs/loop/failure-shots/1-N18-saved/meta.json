@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "2.5=ok: 2.5; slot cut=ok: Extrude Blind 2.5000 mm; saved=FAIL: Saved /agent/repos/solidexpress/game/wrench-wip.sxp; top after slot=ok: before={'target': [106.25, 0.0, 5.0], 'distance': 239.249926678004, 'yaw': 0.0, 'pitch': 1.5707963267949, 'p0': [408.5, 400.0], 'p1': [844.27, 400.0]} now target=[106.25, 0.0, 5.0] p0=[408.5, 400.0] p1=[844.27, 400.0]",
+  "resolution": "1280x800",
+  "row": "N18",
+  "seconds": 5.74,
+  "short": "saved",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

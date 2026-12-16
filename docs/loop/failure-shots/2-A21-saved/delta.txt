@@ -1,0 +1,19 @@
+bodies list 1->1 [{"id": "1454c607-e3eb-4aca-8627-762f63a98d7c", "max": [100.0, 60.0, 50.0], "mi… -> [{"id": "1454c607-e3eb-4aca-8627-762f63a98d7c", "max": [100.0, 60.0, 50.0], "mi…
+features list 5->6 [{"failed": false, "id": "a7236a7e-f49a-479e-a1d3-7e5835120b85", "name": "sketc… -> [{"failed": false, "id": "a7236a7e-f49a-479e-a1d3-7e5835120b85", "name": "sketc…
+input.last_accepted_code 55 -> 48
+input.memo_n 49 -> 53
+panels.free[0] 112.0 -> 594.0
+panels.free[1] 48.0 -> 122.0
+panels.free[2] 1033.0 -> 551.0
+panels.free[3] 714.0 -> 640.0
+panels.items list 4->6 [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", … -> [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", …
+scratch.sketch.has_sketch False -> True
+scratch.sketch.intersection_n 0 -> 4
+scratch.sketch.last_dofs -1 -> 0
+scratch.sketch.last_solve_status '' -> 'success'
+scratch.sketch.tool 0 -> 1
+selection.bodies len 0->1
+selection.body '' -> '1454c607-e3eb-4aca-8627-762f63a98d7c'
+status 'Isometric view' -> 'Saved /agent/repos/solidexpress/game/final.sxp'
+tool.id 0 -> 1
+undo.doc 14 -> 16
