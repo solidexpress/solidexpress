@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8v: starting confirm-r29 (`SX_CONFIRM_DIR` absolute, `SX_JOBS=1 SX_WALK_JOBS=1`). Iso L8 **14/14** Saved `.../build/confirm-rel/walk1/blank.sxp` (not game/). A11c/A3 isolated green. No PR.
 - WIP fix8v: Walk.out + confirm OUT resolve absolute (r30 save-to-`game/*.sxp`). Exact-delta `test_walk_out_resolves_relative_away_from_game`. Iso L8 relative `--out` in flight. No PR.
 - WIP fix8v: iso A9 **A11c PASS** 28/28 N9 R10. r30 chain A11c/A13/A3 **PASS**. Next: save-to-`game/*.sxp` cluster (w1 L8/A9c, w2 A6). Then confirm. No PR.
 - WIP fix8v: iso walk 1 `--from A9 --checkpoint`: A9 trim PASS contours `[]`, A9b cut, A11c **Fillet 2 edges 10.00**, A12/N11 **28/28**, N9 R10. A13 Timeline hidden in checkpoint. No PR.
