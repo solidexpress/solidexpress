@@ -11,7 +11,8 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r31`
 - Walk 3 **45/1** (A26 floor). L7 **PASS**. final **29/29**. Expected 46 class.
 - Walk 4 **31/1** (A21 floor). Expected 32 class.
 - Walk 5 **35/1** (A25 floor). Expected 36 class.
-- Walk 6 in flight.
+- Walk 6 **45/1** (A36 floor). A4 r=10 **PASS**. Expected 46 class.
+- Walk 7 in flight.
 
 ## Closed before this confirm
 
