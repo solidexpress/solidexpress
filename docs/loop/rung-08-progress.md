@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8w: confirm-r31 w7 **45/1** A13 **8→14** A34 vol **38967.9** N4 **PASS**. w8 in flight. Godot **268/1**. No PR.
 - WIP fix8w: confirm-r31 w6 **45/1**. w7 in flight A13 **8→14** A18 C xmin=22.94. Godot **268/1**. No PR.
 - WIP fix8w: confirm-r31 w1 **76/1** w2 **43/1** w3 **45/1** w4 **31/1** w5 **35/1** w6 **45/1**. w7 in flight A4 ellipse. Godot **268/1**. No PR.
 - WIP fix8w: confirm-r31 w1 **76/1** w2 **43/1** w3 **45/1** w4 **31/1** w5 **35/1**. w6 in flight A4 r=10. Godot **268/1**. No PR.
