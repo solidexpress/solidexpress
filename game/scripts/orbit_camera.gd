@@ -98,6 +98,10 @@ var _named_views: Dictionary = {}
 var _view_tween: Tween
 ## Pose a running view tween is heading for. Wheel / pinch snap here first.
 var _tween_end_pose: Dictionary = {}
+## Middle / Alt+LMB drag: start pose + screen so motion is start-vs-current,
+## not a sum of relative deltas (dropped frames at low fps).
+var _nav_drag_origin := Vector2.INF
+var _nav_drag_start: Dictionary = {}
 ## When true, orientation changes (orbit / view snaps / ortho toggle) are blocked;
 ## pan and zoom still work. Set by sketch enter/leave.
 var sketch_orientation_locked := false
@@ -338,8 +342,16 @@ func handle_input(event: InputEvent, allow_scroll_gestures := true) -> bool:
 			if mb.pressed and mb.double_click:
 				frame_selection_or_all(false)
 				return true
+			if mb.pressed:
+				_begin_nav_drag(mb.position)
+			else:
+				_end_nav_drag()
 			return true  # claim press/release so LMB paths ignore them
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.alt_pressed:
+			if mb.pressed:
+				_begin_nav_drag(mb.position)
+			else:
+				_end_nav_drag()
 			return true  # Alt+LMB orbit/pan — do not place/select
 		return false
 	elif event is InputEventMouseMotion:
@@ -351,10 +363,12 @@ func handle_input(event: InputEvent, allow_scroll_gestures := true) -> bool:
 		# Middle / 3-finger uses the nav preset. Alt stays orbit-first under SX
 		# so trackpads keep a reliable orbit chord when middle is rebound to pan.
 		var pan := _want_pan(mm.shift_pressed) if middle else _want_alt_pan(mm.shift_pressed)
-		if pan:
-			_pan_by(mm.relative.x, mm.relative.y)
-		else:
-			_orbit_by(mm.relative.x, mm.relative.y)
+		if _nav_drag_origin == Vector2.INF or _nav_drag_start.is_empty():
+			# Press was dropped (headless tests send motion only). Pose is still
+			# the pre-delta pose; origin = now − relative so this packet applies.
+			_nav_drag_origin = mm.position - mm.relative
+			_nav_drag_start = capture_pose()
+		drag_from_start(_nav_drag_start, _nav_drag_origin, mm.position, pan)
 		return true
 	elif event is InputEventKey:
 		return _handle_nav_key(event as InputEventKey)
@@ -829,6 +843,44 @@ func _finish_pose_tween() -> void:
 	apply_pose(end)
 
 
+## True while a named-view / standard-view tween is still interpolating.
+func is_pose_tweening() -> bool:
+	return _view_tween != null and _view_tween.is_valid() and _view_tween.is_running()
+
+
+## Kill a view tween and keep the pose that is on screen. A click or drag
+## during the animation picks against this frame, not the tween's target.
+func cancel_pose_tween() -> void:
+	if _view_tween != null and _view_tween.is_valid():
+		_view_tween.kill()
+	_view_tween = null
+	_tween_end_pose = {}
+
+
+func _begin_nav_drag(screen: Vector2) -> void:
+	cancel_pose_tween()
+	_nav_drag_origin = screen
+	_nav_drag_start = capture_pose()
+
+
+func _end_nav_drag() -> void:
+	_nav_drag_origin = Vector2.INF
+	_nav_drag_start = {}
+
+
+## Re-apply a drag from the press pose so dropped motion events cannot
+## shrink the orbit (start-vs-current, not summed relatives).
+func drag_from_start(start_pose: Dictionary, origin: Vector2, now: Vector2, pan: bool) -> void:
+	if start_pose.is_empty() or origin == Vector2.INF:
+		return
+	apply_pose(start_pose)
+	var d := now - origin
+	if pan:
+		_pan_by(d.x, d.y)
+	else:
+		_orbit_by(d.x, d.y)
+
+
 ## Frame selection when anything is selected; otherwise all bodies.
 ## Pass `force_all=true` for Shift+F / “fit whole model”.
 func frame_selection_or_all(force_all := false, center_on_bounds := false) -> void:
@@ -966,6 +1018,55 @@ func _frame_world_aabb(united: AABB, center_on_bounds := false) -> void:
 		var dc := canvas.get_center() - vp_size * 0.5
 		if dc.length_squared() >= 1e-8:
 			_pan_by_pixels(dc)
+		_tighten_fit_in_canvas(united, canvas)
+
+
+## The corner fit above is exact for Top/Front, but at an angle (Iso, or
+## the Iso pose Exit Sketch restores after a Top ortho session) it adds each
+## corner's depth offset even in ortho and centres a symmetric box, so a long
+## flat part filled only ~48% of the free rect (replan14_camera "F after Exit
+## Sketch" 0.533). Measure what is really on screen and, only when it is
+## looser than FIT_MIN_FILL on the tighter axis, zoom in and centre the
+## projected box in the canvas. Views already at or above it are untouched.
+const FIT_MIN_FILL := 0.75
+
+func _projected_aabb_rect(united: AABB) -> Rect2:
+	var min_s := Vector2(INF, INF)
+	var max_s := Vector2(-INF, -INF)
+	for i in 8:
+		var c := united.position + Vector3(
+			united.size.x if (i & 1) != 0 else 0.0,
+			united.size.y if (i & 2) != 0 else 0.0,
+			united.size.z if (i & 4) != 0 else 0.0)
+		if is_position_behind(c):
+			return Rect2()
+		var p := unproject_position(c)
+		min_s = min_s.min(p)
+		max_s = max_s.max(p)
+	return Rect2(min_s, max_s - min_s)
+
+
+func _tighten_fit_in_canvas(united: AABB, canvas: Rect2) -> void:
+	if not is_inside_tree():
+		return
+	for _iter in 4:
+		var r := _projected_aabb_rect(united)
+		if r.size.x <= 0.0 and r.size.y <= 0.0:
+			return
+		var fill := maxf(r.size.x / canvas.size.x, r.size.y / canvas.size.y)
+		if fill <= 1e-6 or fill >= FIT_MIN_FILL - 0.005:
+			if _iter > 0:
+				var dc2 := canvas.get_center() - r.get_center()
+				if dc2.length_squared() >= 0.25:
+					_pan_by_pixels(dc2)
+			return
+		distance = clampf(distance * fill / FIT_MIN_FILL, MIN_DISTANCE, MAX_DISTANCE)
+		_update_transform()
+		var r2 := _projected_aabb_rect(united)
+		if r2.size.x > 0.0 or r2.size.y > 0.0:
+			var dc3 := canvas.get_center() - r2.get_center()
+			if dc3.length_squared() >= 0.25:
+				_pan_by_pixels(dc3)
 
 
 ## Zoom so a viewport-centered part still clears the left rail. The pivot

@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8w: camera `_tighten_fit_in_canvas` (Iso/Exit-Sketch F fill → 0.75). Input queue + label-hover next. Godot/OCCT installing. No PR.
 - WIP fix8v: confirm-r29 **DONE** walks **76/43/45/31/35/45/45/47** (every miss is godot-floor). Godot **266/2**. Kernel **514/0**. Lint **270**. Critique **8/10**. Product `cf409b4a`. No PR.
 - WIP fix8v: confirm-r29 w1 **76/1** w2 **43/1** w3 **45/1** w4 **31/1** w5 **35/1** w6 **45/1** w7 **45/1** (A13 8→14 A28 A34 N4 **PASS**; A37 floor). w8 in flight. Godot **266/2**. No PR.
 - WIP fix8v: confirm-r29 w1 **76/1** w2 **43/1** w3 **45/1** w4 **31/1** w5 **35/1** w6 **45/1** (A4 r=10; A36 floor). w7 in flight. Godot **266/2**. No PR.

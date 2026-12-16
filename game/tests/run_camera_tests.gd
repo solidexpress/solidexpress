@@ -34,6 +34,10 @@ func _reset_cam(cam: OrbitCamera) -> void:
 	cam.distance = 400.0
 	cam.yaw = deg_to_rad(-35.0)
 	cam.pitch = deg_to_rad(40.0)
+	if cam.has_method("_end_nav_drag"):
+		cam._end_nav_drag()
+	if cam.has_method("cancel_pose_tween"):
+		cam.cancel_pose_tween()
 	cam._update_transform()
 
 
