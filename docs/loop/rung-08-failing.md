@@ -2,6 +2,12 @@
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `f536ac16`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
+## Closed isolated (fix8u) — walk 7 A13/A28/A34 + walk 2 A3
+
+- Walk 2 A3 pan: full chain **43/1** (A25 godot floor **266/2** only).
+- Walk 7 A13 **8→14**. A28 handle-top face **PASS**. A34 vol **38967.9** want 38782 ±0.5%. `--from A24` 17 product PASS, A37 blocked without `--a15`.
+- Walk 1 A11c isolated **PASS** (A9 seal). film_spanner stays 3-strike.
+
 ## Try 1 (fix8u) — walk 7 A28 Fillet leftover ate the handle-top face
 
 A13 hex is in. A24/A25 UI retry leaves Fillet armed on a limit-warn. A28 face-click then said `No edge near click` (10 edges). Product: Esc+Select after `fillet_z_edges`, and before `face_sketch_handle_top`. iso `--from A24` **A28 PASS** area 4188.
