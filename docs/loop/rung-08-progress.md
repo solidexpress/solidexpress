@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: walk 2 A3 try1 — empty sketch click pans into Frame canvas (not FinishBar Revolve). automation_bridge **87/0**. iso2 N1–A4 **7/0** A3 labels 100+65. Next: walk 1 A11c. No PR.
 - WIP fix8u: confirm-r28 **DONE**. Walks **69/10/45/31/35/45/37/47**. Godot **266/2**. Kernel **514/0**. Lint **270**. Critique **7/10**. Product `f536ac16`. Next: walk 2 A3 camera, walk 1 A11c fillet-limit, walk 7 A13/A28. No PR.
 - WIP fix8u: confirm-r28 w7 **37/8** A4 ellipse PASS C 1495.6 neck 5/5 vol 42831; A13 hex FAIL A28 face FAIL A29 camera A34 vol 42810. w8 in flight ~32/0. w1 **69/8** w2 **10** w3 **45/1** w4 **31/1** w5 **35/1** w6 **45/1**. Godot **266/2**. No PR.
 - WIP fix8u: confirm-r28 w5 **35/1** A12 Vertical **PASS** A13 n=8. w6 **45/1** A4 r=10. w7 in flight. w1 **69/8** N21b 9/9. w2 **10** A3 camera. w3 **45/1** L7. w4 **31/1**. Godot **266/2**. No PR.

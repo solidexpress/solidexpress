@@ -2,6 +2,12 @@
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `f536ac16`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
+## Try 1 (fix8u) — walk 2 A3 empty click hit Revolve
+
+`clear_sketch_selection` clicks UV `bbox.max_y + 25` (rect 100×65 → (−25, 90)). After the 100-dim zoom that point projected onto FinishBar Revolve ([2-A3-command](failure-shots/2-A3-command/) f020 cylinder). skip_empty skipped the 48 mm yank so the click still landed on chrome.
+
+Product: `_pan_sketch_uv_into_canvas` before every sketch click (FilmUI already did this). Isolated N1–A4 **7/0**. automation_bridge **87/0**. Unverified full-chain.
+
 ## Finding (fix8u confirm-r28) — walk 2 camera + walk 1 fillet-limit
 
 confirm-r28 Godot **266/2** (r27 266/9). Walks **69/10/45/31/35/45/37/47**. Walks 3/4/5/6/8 at expected class (godot-floor only). Walk 7 C built. Walk 2 collapsed. Walk 1 fillet cascade.

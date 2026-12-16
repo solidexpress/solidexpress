@@ -971,6 +971,14 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 			_release_focus_after_frame()
 			await get_tree().process_frame
 			await get_tree().process_frame
+		# skip_empty skips the 48 mm yank, but the UV can still sit on
+		# FinishBar (walk 2 A3: empty (-25,90) after a 100-dim zoom hit
+		# Revolve and killed the sketch camera).
+		if req.has("sketch") and _pan_sketch_uv_into_canvas(_vec2(req["sketch"])) \
+				and is_inside_tree():
+			_release_focus_after_frame()
+			await get_tree().process_frame
+			await get_tree().process_frame
 	# A named edge is the pick. The screen point of its midpoint is only
 	# where the pointer goes; ortho side views share that pixel.
 	if kind != "hover" and req.has("edge"):
@@ -1920,6 +1928,25 @@ func _sketch_pick_already_fat(uv: Vector2, min_px: float = 16.0) -> bool:
 	# Lines stay a pixel wide (walk 1 film 008-A4.png: shaft y=+10 under
 	# H/⊥ glyphs at blank-fit). Only a fat circle/arc may skip the yank.
 	return false
+
+
+## Pan so `uv` projects inside the Frame canvas. No zoom (empty-canvas
+## clicks must not yank like geometry picks). Returns true when the camera moved.
+func _pan_sketch_uv_into_canvas(uv: Vector2) -> bool:
+	var main := _main()
+	if main == null:
+		return false
+	var sm = main.get("sketch_mode")
+	var cam = main.get("camera")
+	if sm == null or cam == null or not bool(sm.get("active")):
+		return false
+	if not cam.has_method("keep_world_in_canvas") or not cam.has_method("sketch_fit_canvas_rect"):
+		return false
+	if _sketch_uvs_on_canvas([uv], 8.0):
+		return false
+	var world: Vector3 = sm.to_global(sm.to_model(uv)) if sm.has_method("to_global") else sm.to_model(uv)
+	cam.keep_world_in_canvas(world, cam.sketch_fit_canvas_rect(), 8.0)
+	return true
 
 
 ## True when every UV already sits in the chrome-free canvas (with margin).
