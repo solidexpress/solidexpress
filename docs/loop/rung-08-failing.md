@@ -1,3 +1,17 @@
+# Rung 8 failing — confirm-r31 WIP (fix8w)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r31`. Product `98b050c8` (camera tighten + input queue + label hover). No PR. Do not edit `docs/plan/STATUS.md`.
+
+## Closed before this confirm
+
+- **`replan14_camera`**: `_tighten_fit_in_canvas` (FIT_MIN_FILL 0.75). Isolated **179/0**. KEEP_GOING: F after Exit Sketch fill=**0.750** (was 0.533).
+- INPUT DESIGN: FIFO queue, click/drag cancels tween, start-vs-current drags, `wait_camera_settled`, fast/slow fps identity. `rung08_input_queue` **13/0**.
+- LABEL CLICK RULE: hover restyle without growing hit; pad shrinks in tight stacks. `rung08_label_hover` **11/0**.
+
+## Finding (fix8w) — film_spanner still C pad n=0
+
+KEEP_GOING re-check (no product change): `C pad missing after mouth trim (n=0)`. TRACE after C sketch / mouth repair: `n=0 ellipse=0 arc=1`. Same 3-strike as r29. No further tries.
+
 # Rung 8 failing — confirm-r29 DONE (fix8v)
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r29`. Start 2026-12-16T09:50:26Z, end 2026-12-16T12:24:52Z. Product `cf409b4a` (Walk.out absolute on `20483394`). No PR. Do not edit `docs/plan/STATUS.md`.

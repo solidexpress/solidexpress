@@ -1,5 +1,7 @@
 # Rung 8 progress
 
+- WIP fix8w: starting confirm-r31 (`SX_JOBS=1 SX_WALK_JOBS=1`, 1280×800, checkpoint OFF) at `build/confirm-r31`. Camera F-after-exit **0.750**. film_spanner still C pad n=0 (logged). Input + label-hover in. No PR.
+- WIP fix8w: KEEP_GOING Godot: replan14_camera **F after Exit Sketch fill=0.750**. film_spanner still `C pad missing after mouth trim (n=0)` TRACE n=0 ellipse=0 arc=1. Isolated camera/input/label green. Starting confirm-r31. No PR.
 - WIP fix8w: kernel **514/0**. Isolated replan14_camera **179/0**, camera **104/0**, input_queue **13/0**, label_hover **11/0**. Starting KEEP_GOING Godot full. No PR.
 - WIP fix8w: label hover restyles without growing the hit rect; pad shrinks in tight stacks. Camera + input queued. No PR.
 - WIP fix8w: input queue (click cancels tween; start-vs-current drags; wait_camera_settled; fps identity test). Label-hover next. No PR.
