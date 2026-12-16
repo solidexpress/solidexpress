@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8v: confirm-r29 w1 **76/1** w2 **43/1** w3 **45/1** (L7 cap **PASS**; A26 floor). w4 in flight. Godot **266/2**. Kernel **514/0**. No PR.
 - WIP fix8v: confirm-r29 w1 **76/1** (A11c/A13/L8 **PASS**; A15 floor) w2 **43/1** (A3 **PASS**; A25 floor) w3 in flight L7 **PASS**. Godot **266/2**. Kernel **514/0**. No PR.
 - WIP fix8v: confirm-r29 Godot **266/2** (`film_spanner`, `replan14_camera` fill 0.533). Kernel **514/0** lint **270**. Walk 1 in flight (absolute `--out`). No PR.
 - WIP fix8v: confirm-r29 Godot ~211/266, still 2 fail (`film_spanner`, `replan14_camera` fill 0.533). Kernel rc=0 lint **270**. Walks after. No PR.
