@@ -9,7 +9,9 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r31`
 - Walk 1 **76/1** (A15 floor only). wrench **28/28**. L8 Saved `…/walk1/blank.sxp`.
 - Walk 2 **43/1** (A25 floor). Expected 44 class.
 - Walk 3 **45/1** (A26 floor). L7 **PASS**. final **29/29**. Expected 46 class.
-- Walk 4 in flight.
+- Walk 4 **31/1** (A21 floor). Expected 32 class.
+- Walk 5 **35/1** (A25 floor). Expected 36 class.
+- Walk 6 in flight.
 
 ## Closed before this confirm
 

@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8w: confirm-r31 w1 **76/1** w2 **43/1** w3 **45/1** w4 **31/1** w5 **35/1**. w6 in flight A4 r=10. Godot **268/1**. No PR.
 - WIP fix8w: confirm-r31 w1 **76/1** w2 **43/1** w3 **45/1** (L7 **PASS** 29/29). w4 in flight. Godot **268/1**. No PR.
 - WIP fix8w: confirm-r31 Godot **268/1** (`film_spanner` only; replan14 fill **0.750**). w1 **76/1** A15 floor. w2 in flight. Kernel **514/0**. Lint **272**. No PR.
 - WIP fix8w: confirm-r31 Godot ~227/268 (`rung08_export`). Kernel **514/0**. Lint **272**. Walks after. No PR.
