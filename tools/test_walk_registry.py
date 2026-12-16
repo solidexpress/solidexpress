@@ -358,6 +358,15 @@ class WalkRegistryTests(unittest.TestCase):
         self.assertEqual(got.returncode, 0)
         self.assertEqual(got.stdout, "cached-tier\n")
 
+    def test_walk_out_resolves_relative_away_from_game(self) -> None:
+        from walk.harness import Walk
+
+        rel = Path("build/confirm-rel/walk1")
+        w = Walk(rel, 9, Path("godot"), ":1", False, False)
+        self.assertTrue(w.out.is_absolute())
+        self.assertEqual(w.out, rel.resolve())
+        self.assertNotIn("/game/", str(w.out).replace("\\", "/"))
+
     def test_resume_mid_chunk_replays_prefix_or_restores_snapshot(self) -> None:
         from walk.checkpoint import plan_resume
         from walk.rung import Rung

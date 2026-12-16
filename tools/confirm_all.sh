@@ -26,6 +26,7 @@ export LD_LIBRARY_PATH="${OCCT_PREFIX}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}
 
 OUT="${SX_CONFIRM_DIR:-${ROOT}/build/confirm}"
 mkdir -p "${OUT}"
+OUT="$(cd "${OUT}" && pwd)"
 export SX_CONFIRM_DIR="${OUT}"
 
 JOBS="${SX_JOBS:-$(nproc)}"

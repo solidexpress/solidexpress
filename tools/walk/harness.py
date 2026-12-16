@@ -24,7 +24,9 @@ class Walk:
     def __init__(self, out: Path, port: int, godot: Path, display: str, run_a15: bool, checkpoint: bool,
                  app: Path | None = None, resolution: str = "1280x800", rung=None,
                  subsections: bool = False, write_goldens: bool = False) -> None:
-        self.out = out
+        # FileDialog ACCESS_FILESYSTEM joins a relative --out onto the Godot
+        # project dir (game/), so L8/A9c wrote game/blank.sxp (confirm-r30).
+        self.out = Path(out).expanduser().resolve()
         self.port = port
         self.godot = godot
         self.app = app

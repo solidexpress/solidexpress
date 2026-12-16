@@ -2,6 +2,10 @@
 
 Test-and-fix on `cursor/rung-08-20261019` product `20483394`. Do not open a PR.
 
+## Try 1 (fix8v) — save-to-`game/*.sxp` (r30 L8/A9c cluster)
+
+r30 FileDialog joined relative `--out` (`build/confirm-r30/walk1`) onto the Godot project, so L8/A9c/N20/A9b/N18 and walk 2 A6/A9/A12/A21 wrote `game/*.sxp`. Product/harness: `Walk.out` and `confirm_all.sh` resolve `--out` / `SX_CONFIRM_DIR` to an absolute path. Exact-delta `test_walk_out_resolves_relative_away_from_game`. Isolated L8 next, then confirm-r29 with absolute `SX_CONFIRM_DIR`.
+
 ## Try 3 (fix8v) — walk 1 A11c from A9 checkpoint
 
 `--from A9 --checkpoint` (blank.sxp + `build_open_jaw`): A9 **Trimmed open jaw**, A9c `contours: []`, A9b cut, A11b 2×10 mm vertical, **A11c PASS** `Fillet 2 edges 10.00 applied`. A12 **28/28**. N11 **28/28**. **N9 PASS** head-shaft R10 +Y/−Y. A13/A13b/A13d/A13c FAIL: Timeline `visible=false` so Distance never took 14 (T stayed 10). Isolation artifact — r28 full-chain A13 **PASS**. A11c try 3/3 closed green. Confirm-r29 is the chain gate.
