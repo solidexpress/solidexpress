@@ -40,6 +40,15 @@ var _pressed := false
 ## release must not become a model click if the panel moves before mouse-up.
 var _suppress_dock_release := false
 var _last_drag_pos := Vector2.ZERO
+## Empty-drag / RMB orbit: pose at press so motion is start-vs-current.
+var _orbit_start_pose: Dictionary = {}
+var _rmb_start_pose: Dictionary = {}
+## One FIFO for viewport events. Nested push_input appends; it cannot jump
+## the event currently being handled (typing cannot overtake a prior key).
+var _input_q: Array = []
+var _input_draining := false
+## Camera pose that was on screen when the event being handled arrived.
+var _input_view_snap: Dictionary = {}
 ## Move drag: pre-drag selection center + body node transform for live preview.
 var _move_start_center := Vector3.ZERO
 var _move_start_node_xform := Transform3D.IDENTITY
@@ -3188,6 +3197,7 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 				_rmb_press_pos = mb.position
 				_rmb_orbiting = false
 				_last_drag_pos = mb.position
+				_rmb_start_pose = camera.capture_pose() if camera != null else {}
 			else:
 				if _rmb_pressed and not _rmb_orbiting:
 					_open_context_menu(_rmb_press_pos)
@@ -3218,12 +3228,14 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 				_last_drag_pos = _rmb_press_pos
 				status.emit("Orbit (right-drag) — release without drag for context menu")
 			if _rmb_orbiting and camera != null:
-				var rel := mm.position - _last_drag_pos
 				_last_drag_pos = mm.position
-				if Input.is_key_pressed(KEY_SHIFT):
-					camera._pan_by(rel.x, rel.y)
+				var pan := Input.is_key_pressed(KEY_SHIFT)
+				if camera.has_method("drag_from_start"):
+					camera.drag_from_start(_rmb_start_pose, _rmb_press_pos, mm.position, pan)
+				elif pan:
+					camera._pan_by(mm.relative.x, mm.relative.y)
 				else:
-					camera._orbit_by(rel.x, rel.y)
+					camera._orbit_by(mm.relative.x, mm.relative.y)
 			return true
 		if _pressed:
 			# Real body/instance drags set the left mask. Motion after a lost
@@ -4512,6 +4524,7 @@ func _on_press(pos: Vector2) -> void:
 	_pressed = true
 	_press_pos = pos
 	_last_drag_pos = pos
+	_orbit_start_pose = camera.capture_pose() if camera != null else {}
 	_press_travel = 0.0
 	_drag_mode = DragMode.NONE
 	_box_rect = Rect2()
@@ -4732,17 +4745,25 @@ func _on_drag(pos: Vector2) -> void:
 		_last_drag_pos = _press_pos
 	match _drag_mode:
 		DragMode.ORBIT_VIEW:
-			var rel := pos - _last_drag_pos
 			_last_drag_pos = pos
-			if camera != null and rel.length_squared() > 0.0:
-				if Input.is_key_pressed(KEY_SHIFT) or camera.sketch_orientation_locked:
-					camera._pan_by(rel.x, rel.y)
+			if camera != null:
+				var pan := Input.is_key_pressed(KEY_SHIFT) or camera.sketch_orientation_locked
+				if camera.has_method("drag_from_start"):
+					camera.drag_from_start(_orbit_start_pose, _press_pos, pos, pan)
+				else:
+					var rel := pos - _press_pos
+					if pan:
+						camera.apply_pose(_orbit_start_pose)
+						camera._pan_by(rel.x, rel.y)
+					else:
+						camera.apply_pose(_orbit_start_pose)
+						camera._orbit_by(rel.x, rel.y)
+				if pan:
 					if camera.sketch_orientation_locked:
 						status.emit("Pan (sketch view locked) — zoom with wheel")
 					else:
 						status.emit("Pan — release Shift to orbit")
 				else:
-					camera._orbit_by(rel.x, rel.y)
 					status.emit("Orbit (empty drag) — two-finger drag or Alt-drag also orbit")
 		DragMode.BOX_SELECT:
 			_box_rect = Rect2(_press_pos, pos - _press_pos).abs()
@@ -6334,7 +6355,47 @@ func _route_prefocus_numeric_key(ke: InputEventKey) -> bool:
 	return true
 
 
+func input_queue_busy() -> bool:
+	return _input_draining or not _input_q.is_empty()
+
+
+func _pointer_cancels_camera(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP \
+				or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			return false
+		return mb.pressed
+	if event is InputEventMouseMotion:
+		return (event as InputEventMouseMotion).button_mask != 0
+	if event is InputEventScreenDrag:
+		return true
+	return false
+
+
+func _enqueue_input(event: InputEvent) -> void:
+	var pose := {}
+	if camera != null and camera.has_method("capture_pose"):
+		pose = camera.capture_pose()
+	if _pointer_cancels_camera(event) and camera != null and camera.has_method("cancel_pose_tween"):
+		camera.cancel_pose_tween()
+	_input_q.append({"event": event, "pose": pose})
+	if _input_draining:
+		return
+	_input_draining = true
+	while not _input_q.is_empty():
+		var item: Dictionary = _input_q.pop_front()
+		_input_view_snap = item.get("pose", {})
+		_process_input(item["event"])
+	_input_draining = false
+	_input_view_snap = {}
+
+
 func _input(event: InputEvent) -> void:
+	_enqueue_input(event)
+
+
+func _process_input(event: InputEvent) -> void:
 	_trace_key_press(event)
 	_note_numeric_press_target(event)
 	if SxUi.swallow_rejected_echo(event):

@@ -356,6 +356,8 @@ class WalkChrome:
         cx = (min(xs) + max(xs)) * 0.5
         cy = (min(ys) + max(ys)) * 0.5
         self.d.frame_target(sketch=[cx, cy], span=float(span))
+        # wait_idle blocks until the view tween and input queue are idle so
+        # the next geometry click aims at the settled pose, not mid-animation.
         self.d.wait_idle(frames=1)
 
     def sketch_bbox(self) -> dict | None:

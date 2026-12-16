@@ -80,6 +80,26 @@ static func wait_frames(tree: SceneTree, n: int = 1) -> void:
 		await tree.process_frame
 
 
+## Block aiming until a view tween has finished so a click is not aimed at
+## an in-between pose. Does not snap the tween — the runner waits it out.
+static func wait_camera_settled(ctx: FilmContext, timeout_frames: int = 90) -> void:
+	if ctx == null or ctx.tree == null or ctx.main == null:
+		return
+	var cam = ctx.main.camera
+	if cam == null:
+		return
+	for _i in timeout_frames:
+		var tweening := false
+		if cam.has_method("is_pose_tweening"):
+			tweening = bool(cam.is_pose_tweening())
+		elif cam.get("_view_tween") != null:
+			var tw: Variant = cam.get("_view_tween")
+			tweening = tw is Tween and (tw as Tween).is_valid() and (tw as Tween).is_running()
+		if not tweening:
+			return
+		await ctx.tree.process_frame
+
+
 ## Pull the camera in until `world` is at least `min_px` from every edge.
 ## A face-centre click that is only a few millimetres from a long edge sits
 ## inside the 12 px first-pick band at the walk's framing, so the pick keeps

@@ -820,9 +820,17 @@ func _wait_idle(frames: int) -> int:
 
 
 func _ui_busy() -> bool:
-	var cam = _main().get("camera")
+	var main := _main()
+	if main == null:
+		return false
+	var ix = main.get("interaction")
+	if ix != null and ix.has_method("input_queue_busy") and bool(ix.input_queue_busy()):
+		return true
+	var cam = main.get("camera")
 	if cam == null:
 		return false
+	if cam.has_method("is_pose_tweening"):
+		return bool(cam.is_pose_tweening())
 	var tw: Variant = cam.get("_view_tween")
 	return tw is Tween and (tw as Tween).is_valid() and (tw as Tween).is_running()
 

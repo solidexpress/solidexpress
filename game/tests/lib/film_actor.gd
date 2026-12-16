@@ -55,6 +55,7 @@ func move_to(screen_pos: Vector2, cue: Dictionary = {}) -> bool:
 
 
 func aim(screen_pos: Vector2, cue: Dictionary = {}) -> bool:
+	await FilmUI.wait_camera_settled(ctx)
 	audit_camera("before aim")
 	if ctx == null or ctx.tree == null:
 		return false

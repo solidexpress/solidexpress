@@ -1,0 +1,3 @@
+script=tests/run_rung08_input_queue.gd
+tier=full
+timeout=120
