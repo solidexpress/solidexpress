@@ -32,7 +32,7 @@ camera.target[1] 0.0 -> -14.0
 camera.target[2] 0.0 -> 3.0
 camera.yaw -0.6109 -> 0.0
 input.last_accepted_code 55 -> 51
-input.memo_n 8 -> 9
+input.memo_n 15 -> 16
 scratch.sketch.tool 1 -> 6
 selection.edges len 2->11
 status 'Isometric view' -> 'Select — click geometry, or a dimension label to edit it'

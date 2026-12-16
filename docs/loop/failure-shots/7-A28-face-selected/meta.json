@@ -5,7 +5,7 @@
   "happened": "face selected=FAIL: {'face': '', 'status': '', 'record': {}}; is handle top=FAIL: {}; sketch on face=FAIL: No edge near click \u2014 click on an edge (a face click fillets the whole face only as the first pick); convert arcs=FAIL: Missed the solid \u2014 click a face or edge | Missed the solid \u2014 click a face or edge | Fillet: 10 edge(s) \u2014 0.0 mm line, 0.0 mm line, 20.4 mm line, 18.1 mm line, 34.0 mm arc, 34.0 mm arc, 171.0 mm line, 9.9 mm line, 18.4 mm line, 20.0 mm line \u2014 click more, Enter to apply, Esc cancel \u2014 removed 18.7 mm line | No edge near click \u2014 click on an edge (a face click fillets the whole face only as the first pick) | Missed the solid \u2014 click a face or edge | Missed the solid \u2014 click a face or edge; four entities=FAIL: lines=0 arcs=0",
   "resolution": "1280x800",
   "row": "A28",
-  "seconds": 42.31,
+  "seconds": 41.78,
   "short": "face-selected",
   "source": "live-rerun",
   "verdict": "FAIL",

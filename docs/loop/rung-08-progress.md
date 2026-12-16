@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: confirm-r30 in flight (r29 aborted **266/7** Jaw). Godot **266/2** (`film_spanner`, `replan14_camera`). Lint **270**. Walk 1 ~27 PASS / L8 blank.sxp path. Kernel rc=0. No PR.
 - WIP fix8v: takeover from tip `20483394` (fix8u silent on confirm-r29). Installing OCCT 8.0.1 + Godot 4.7; then iso walk 1 A9→A11c–A13c/N9/N11, iso walk 7 A13/A28/A34, walk 2 A3, then confirm-r29. No PR.
 - WIP fix8u: confirm-r29 aborted Godot **266/7** (RECT in place_point ate Jaw dim clicks: jaw_label_hit, replan19_jaw). Polygon-only place_point. Restarting confirm. No PR.
 - WIP fix8u: starting confirm-r29 (`SX_JOBS=1 SX_WALK_JOBS=1`). Isolated: w2 **43/1** A3–L7 green; w7 A13 **8→14** A28 face **PASS** A34 vol **38967.9** (±0.5%). film_spanner stays 3-strike. No PR.

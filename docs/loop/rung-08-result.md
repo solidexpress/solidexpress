@@ -1,3 +1,16 @@
+# Rung 8 result — confirm-r30 WIP (fix8u)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r30`. Start 2026-12-16T06:19:39Z. Still running (walk 1). Product `20483394`. confirm-r29 aborted rc=143 Godot **266/7**. No PR.
+
+| Bar | Count so far |
+|---|---|
+| Head sha | `20483394` |
+| Headless | **266/2** (`film_spanner`, `replan14_camera`) |
+| Lint | **270** |
+| Kernel | rc=0 |
+| Walk 1 | ~27 PASS / L8 blank.sxp path FAIL. In flight. |
+| Walks 2–8 | not started |
+
 # Rung 8 result — confirm-r28 (fix8u)
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r28`. Start 2026-12-15T23:51:43Z, end 2026-12-16T02:36:05Z. Confirm product `f536ac16` (FilmUI pans into Frame canvas; SectionCap reproject; N21b free-rect). No PR. Input design (step 5) not started.

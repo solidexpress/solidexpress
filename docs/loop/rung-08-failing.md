@@ -1,3 +1,17 @@
+# Rung 8 failing — confirm-r30 WIP (fix8u)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r30` started 2026-12-16T06:19:39Z. Product `20483394` (Polygon-only place_point). No PR.
+
+confirm-r29 aborted 2026-12-16T06:18:13Z rc=143 Godot **266/7** (RECT in place_point: jaw_label_hit, replan19_jaw, automation_bridge, replan14_savelabels, replan15_strings + film_spanner + replan14_camera).
+
+## Counts so far (2026-12-16T09:00Z)
+
+- Kernel rc=0. Lint **270**. Headless **266/2** (`film_spanner`, `replan14_camera` fill 0.533).
+- Walk 1 in flight ~**27 PASS / 1 FAIL** L8 `blank.sxp` wrote `game/blank.sxp` not `walk1/blank.sxp` ([1-L8-file-exists](failure-shots/1-L8-file-exists/)).
+- Walks 2–8 not started.
+
+Isolated closed before this confirm: walk 2 A3 **43/1**; walk 7 A13 **8→14**, A28 face, A34 vol **38967.9**. film_spanner stays 3-strike.
+
 # Rung 8 failing — confirm-r28 (fix8u)
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `f536ac16`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.

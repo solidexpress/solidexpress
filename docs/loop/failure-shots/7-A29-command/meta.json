@@ -5,7 +5,7 @@
   "happened": "command=FAIL: sketch point is not on screen (no active sketch camera)",
   "resolution": "1280x800",
   "row": "A29",
-  "seconds": 271.3,
+  "seconds": 266.78,
   "short": "command",
   "source": "live-rerun",
   "verdict": "FAIL runner-gap",

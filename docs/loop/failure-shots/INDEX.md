@@ -19,6 +19,7 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 1 | A8r | viewhud-z | r20-film | FAIL | [1-A8r-viewhud-z](1-A8r-viewhud-z/) |
 | 1 | A9 | zebra-z | r20-film | FAIL | [1-A9-zebra-z](1-A9-zebra-z/) |
 | 1 | L12 | runner | live-rerun | FAIL runner-gap | [1-L12-runner](1-L12-runner/) |
+| 1 | L8 | file-exists | live-rerun | FAIL | [1-L8-file-exists](1-L8-file-exists/) |
 | 1 | N11 | 28-28 | live-rerun | FAIL | [1-N11-28-28](1-N11-28-28/) |
 | 1 | N17 | leftover-esc | live-rerun | FAIL | [1-N17-leftover-esc](1-N17-leftover-esc/) |
 | 1 | N21b | 8-of-9-free | live-rerun | FAIL | [1-N21b-8-of-9-free](1-N21b-8-of-9-free/) |
@@ -116,4 +117,4 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 
-107 captured miss(es).
+108 captured miss(es).
