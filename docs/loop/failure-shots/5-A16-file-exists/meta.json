@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "saved=ok: Saved /agent/repos/solidexpress/game/cut.sxp; file exists=FAIL: build/confirm-r30/walk5/cut.sxp",
+  "resolution": "1280x800",
+  "row": "A16",
+  "seconds": 3.71,
+  "short": "file-exists",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 5
+}

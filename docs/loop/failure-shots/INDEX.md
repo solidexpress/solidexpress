@@ -60,9 +60,12 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 2 | N5 | refused | live-rerun | FAIL | [2-N5-refused](2-N5-refused/) |
 | 2 | N7 | command | live-rerun | FAIL runner-gap | [2-N7-command](2-N7-command/) |
 | 2 | N8 | refused | live-rerun | FAIL | [2-N8-refused](2-N8-refused/) |
+| 3 | A10 | file-exists | live-rerun | FAIL | [3-A10-file-exists](3-A10-file-exists/) |
 | 3 | A19 | applied | live-rerun | FAIL | [3-A19-applied](3-A19-applied/) |
+| 3 | A20 | saved | live-rerun | FAIL | [3-A20-saved](3-A20-saved/) |
 | 3 | A20 | two-edges | live-rerun | FAIL | [3-A20-two-edges](3-A20-two-edges/) |
 | 3 | A22 | order | live-rerun | FAIL | [3-A22-order](3-A22-order/) |
+| 3 | A25 | file-exists | live-rerun | FAIL | [3-A25-file-exists](3-A25-file-exists/) |
 | 3 | A26 | godot-floor | live-rerun | FAIL | [3-A26-godot-floor](3-A26-godot-floor/) |
 | 3 | A5 | file-exists | live-rerun | FAIL | [3-A5-file-exists](3-A5-file-exists/) |
 | 3 | L7 | cap-colour | live-rerun | FAIL | [3-L7-cap-colour](3-L7-cap-colour/) |
@@ -70,19 +73,26 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 4 | A10 | construction-source | live-rerun | FAIL | [4-A10-construction-source](4-A10-construction-source/) |
 | 4 | A11 | lines-remain | live-rerun | FAIL | [4-A11-lines-remain](4-A11-lines-remain/) |
 | 4 | A12 | trim-lines-remain | live-rerun | FAIL | [4-A12-trim-lines-remain](4-A12-trim-lines-remain/) |
+| 4 | A14 | saved | live-rerun | FAIL | [4-A14-saved](4-A14-saved/) |
 | 4 | A16 | bbox-cascade | live-rerun | FAIL | [4-A16-bbox-cascade](4-A16-bbox-cascade/) |
 | 4 | A17 | volume-cascade | live-rerun | FAIL | [4-A17-volume-cascade](4-A17-volume-cascade/) |
 | 4 | A18 | spine-cascade | live-rerun | FAIL | [4-A18-spine-cascade](4-A18-spine-cascade/) |
+| 4 | A20 | file-exists | live-rerun | FAIL | [4-A20-file-exists](4-A20-file-exists/) |
 | 4 | A21 | godot-floor | live-rerun | FAIL | [4-A21-godot-floor](4-A21-godot-floor/) |
+| 4 | A6 | saved | live-rerun | FAIL | [4-A6-saved](4-A6-saved/) |
 | 4 | L4 | construction-style | live-rerun | FAIL | [4-L4-construction-style](4-L4-construction-style/) |
 | 4 | N5 | reopen-cascade | live-rerun | FAIL | [4-N5-reopen-cascade](4-N5-reopen-cascade/) |
 | 5 | A12 | vertical-skip | live-rerun | FAIL runner-gap | [5-A12-vertical-skip](5-A12-vertical-skip/) |
 | 5 | A13 | eight-circles | live-rerun | FAIL | [5-A13-eight-circles](5-A13-eight-circles/) |
 | 5 | A15 | cut | live-rerun | FAIL | [5-A15-cut](5-A15-cut/) |
+| 5 | A16 | file-exists | live-rerun | FAIL | [5-A16-file-exists](5-A16-file-exists/) |
 | 5 | A18 | mirror | live-rerun | FAIL | [5-A18-mirror](5-A18-mirror/) |
 | 5 | A20 | reshell | live-rerun | FAIL | [5-A20-reshell](5-A20-reshell/) |
+| 5 | A21 | file-exists | live-rerun | FAIL | [5-A21-file-exists](5-A21-file-exists/) |
 | 5 | A23 | final | live-rerun | FAIL | [5-A23-final](5-A23-final/) |
+| 5 | A24 | file-exists | live-rerun | FAIL | [5-A24-file-exists](5-A24-file-exists/) |
 | 5 | A25 | godot-floor | live-rerun | FAIL | [5-A25-godot-floor](5-A25-godot-floor/) |
+| 5 | A7 | file-exists | live-rerun | FAIL | [5-A7-file-exists](5-A7-file-exists/) |
 | 5 | L3 | eight-visible | live-rerun | FAIL | [5-L3-eight-visible](5-L3-eight-visible/) |
 | 5 | N3 | refused | live-rerun | FAIL | [5-N3-refused](5-N3-refused/) |
 | 5 | N6 | final | live-rerun | FAIL | [5-N6-final](5-N6-final/) |
@@ -126,4 +136,4 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 
-117 captured miss(es).
+127 captured miss(es).

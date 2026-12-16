@@ -1,0 +1,13 @@
+bodies list 1->1 [{"id": "ea781646-24f3-4b64-a05f-3fa7d513e026", "max": [60.0, 60.0, 55.0], "min… -> [{"id": "ea781646-24f3-4b64-a05f-3fa7d513e026", "max": [60.0, 60.0, 55.0], "min…
+camera.distance 125.1096 -> 253.6645
+camera.pitch 0.6981 -> 1.5708
+camera.position[0] -54.9713 -> 0.0
+camera.position[1] -78.5072 -> 0.0
+camera.position[2] 107.9189 -> 281.1645
+camera.size 192.0 -> 389.2872
+camera.yaw -0.6109 -> 0.0
+features list 7->8 [{"failed": false, "id": "d970aec8-f5ce-4906-a493-6d86d91bf5a0", "name": "sketc… -> [{"failed": false, "id": "d970aec8-f5ce-4906-a493-6d86d91bf5a0", "name": "sketc…
+input.last_accepted_code 55 -> 4194309
+input.memo_n 33 -> 41
+status 'Isometric view' -> 'Saved /agent/repos/solidexpress/game/rounded.sxp'
+undo.doc 14 -> 15

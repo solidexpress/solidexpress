@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "saved=ok: Saved /agent/repos/solidexpress/game/final.sxp; file exists=FAIL: build/confirm-r30/walk4/final.sxp; title=ok: Saved /agent/repos/solidexpress/game/final.sxp",
+  "resolution": "1280x800",
+  "row": "A20",
+  "seconds": 3.2,
+  "short": "file-exists",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 4
+}

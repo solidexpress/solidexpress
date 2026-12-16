@@ -16,6 +16,12 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r30`
 
 confirm-r29 aborted 2026-12-16T06:18:13Z rc=143 Godot **266/7** (RECT in place_point: jaw_label_hit, replan19_jaw, automation_bridge, replan14_savelabels, replan15_strings + film_spanner + replan14_camera).
 
+## Counts so far (2026-12-16T10:00Z)
+
+- Walk 1 **69/6** (+gap 1). Walk 2 **39/5** A3 **PASS**. Walk 3 **41/5** L7 cap **[158,168,184]**. Walk 4 **28/4**. Walk 5 in flight ~**30/4** A12 Vertical **PASS** A13 n=8.
+- Product A-rows green; remaining fails are Save As to `game/*.sxp` (not `walkN/`) plus godot-floor A15/A25/A26/A21.
+- Walks 6–8 not started. Headless **266/2**. Lint **270**.
+
 ## Counts so far (2026-12-16T09:30Z)
 
 - Kernel rc=0. Lint **270**. Headless **266/2** (`film_spanner`, `replan14_camera` fill 0.533).
