@@ -207,6 +207,9 @@ var _contour_fill_alphas: Array = []
 var _contour_outline_count := 0
 var _dimension_labels: Node3D
 var _dimension_geom: MeshInstance3D
+## Dimension whose text is under the pointer (−1 = none). Hover restyles the
+## Label3D without changing font_size, so the hit rect stays put.
+var _hovered_dim_index := -1
 var _constraint_glyphs: Node3D
 ## Anchors of the drawn glyphs: Array of {cid: String, pos: Vector2}.
 var _glyph_anchors: Array = []
@@ -255,6 +258,10 @@ const DIM_LABEL_OFFSET := 4.0  # sketch-plane units perpendicular to a distance 
 const DIM_LABEL_FONT := 18  # Label3D font px (fixed_size: screen size follows the window, not the zoom)
 const DIM_LABEL_PIXEL := 0.004  # Label3D.pixel_size
 const DIM_LABEL_PAD_PX := 8.0  # extra screen px around the text that still count as a click
+const DIM_LABEL_PAD_MIN_PX := 1.0  # floor when neighbouring labels crowd the pad
+## Hover colour (Andy Dec 15). Outline may overflow the hit rect; font_size
+## stays DIM_LABEL_FONT so the click target does not grow.
+const COLOR_DIM_HOVER := Color(1.15, 0.95, 0.35)
 const DIM_LABEL_STACK_MM := 14.0  # labels anchored closer than this stack upward on screen
 const DIM_LABEL_STACK_PX := 28.0  # Label3D offset px between stacked labels (> the 18 px font)
 ## Jaw width / angle callouts stay beside the segment. More than a couple of
@@ -9406,6 +9413,7 @@ func hover(pos2: Vector2) -> void:
 		_sync_coincident_glyphs()
 		return
 	_hover = snap_point(pos2)
+	_set_hovered_dimension(pos2)
 	var tip := effective_hover()
 	if _infer_label != null:
 		var hint := _infer_hint_text(tip)
@@ -10003,6 +10011,102 @@ func _dimension_label_rect(dim: Dictionary, anchor: Vector2, k: float) -> Rect2:
 	return Rect2(centre - size * 0.5, size)
 
 
+## Hit rectangle of dimension `hit` (text box, no pad, independent of hover).
+func dimension_label_hit_rect(hit: int) -> Rect2:
+	if hit < 0 or hit >= dimensions.size():
+		return Rect2()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return Rect2()
+	var dim: Dictionary = dimensions[hit]
+	var lp: Variant = dim.get("label_pos", null)
+	if lp == null:
+		lp = _dimension_label_pos2(dim)
+	if lp == null:
+		return Rect2()
+	var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
+	return _dimension_label_rect(dim, sp, _label_px_scale(cam))
+
+
+func hovered_dimension_index() -> int:
+	return _hovered_dim_index
+
+
+func _set_hovered_dimension(pos2: Vector2) -> void:
+	var hit := dimension_hit(pos2, true)
+	if hit != _hovered_dim_index:
+		_hovered_dim_index = hit
+		_apply_dimension_hover_style()
+
+
+func _apply_dimension_hover_style() -> void:
+	if _dimension_labels == null:
+		return
+	if _hovered_dim_index >= dimensions.size():
+		_hovered_dim_index = -1
+	for child in _dimension_labels.get_children():
+		var lab := child as Label3D
+		if lab == null:
+			continue
+		var idx := int(lab.get_meta("dim_index", -1))
+		# Restyle only. Never change font_size — that would grow the hit target.
+		lab.font_size = DIM_LABEL_FONT
+		if idx == _hovered_dim_index and idx >= 0:
+			lab.modulate = COLOR_DIM_HOVER
+			lab.outline_size = 7
+		else:
+			lab.modulate = Color.WHITE
+			lab.outline_size = 4
+
+
+## Pad around the text shrinks when another label's box is nearby so the
+## extra click area does not swallow a neighbour in a tight stack.
+func _dimension_pad_px(hit: int) -> float:
+	var pad := DIM_LABEL_PAD_PX
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or hit < 0 or hit >= dimensions.size():
+		return pad
+	var mine := dimension_label_hit_rect(hit)
+	if mine.size.x <= 0.0:
+		return pad
+	var k := _label_px_scale(cam)
+	for j in range(dimensions.size()):
+		if j == hit:
+			continue
+		var other: Dictionary = dimensions[j]
+		if typeof(other) != TYPE_DICTIONARY:
+			continue
+		var lp: Variant = other.get("label_pos", null)
+		if lp == null:
+			continue
+		var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
+		var rect := _dimension_label_rect(other, sp, k)
+		var gap := _rect_gap(mine, rect)
+		if gap < pad * 2.0:
+			pad = minf(pad, maxf(gap * 0.5, DIM_LABEL_PAD_MIN_PX))
+	return pad
+
+
+static func _rect_gap(a: Rect2, b: Rect2) -> float:
+	var dx := 0.0
+	if a.end.x < b.position.x:
+		dx = b.position.x - a.end.x
+	elif b.end.x < a.position.x:
+		dx = a.position.x - b.end.x
+	var dy := 0.0
+	if a.end.y < b.position.y:
+		dy = b.position.y - a.end.y
+	elif b.end.y < a.position.y:
+		dy = a.position.y - b.end.y
+	if dx <= 0.0 and dy <= 0.0:
+		return 0.0
+	if dx <= 0.0:
+		return dy
+	if dy <= 0.0:
+		return dx
+	return Vector2(dx, dy).length()
+
+
 func _rebuild_dimension_labels() -> void:
 	_clear_dimension_labels()
 	if _dimension_labels == null or sketch == null:
@@ -10057,7 +10161,8 @@ func _rebuild_dimension_labels() -> void:
 	_rebuild_constraint_glyphs()
 	if not (preserve and all_stable):
 		_resolve_label_overlaps()
-	for dim in dimensions:
+	for di in range(dimensions.size()):
+		var dim: Dictionary = dimensions[di]
 		if typeof(dim) != TYPE_DICTIONARY:
 			continue
 		if dim.get("label_pos", null) == null:
@@ -10075,7 +10180,10 @@ func _rebuild_dimension_labels() -> void:
 		label.offset = _dimension_label_offset_px(dim)
 		label.text = str(dim.get("label_text", ""))
 		label.position = _to3(pos) + plane_normal() * 0.2
+		label.set_meta("dim_index", di)
+		# font_size stays DIM_LABEL_FONT even on hover — hit rect uses this size.
 		_dimension_labels.add_child(label)
+	_apply_dimension_hover_style()
 	_rebuild_dimension_geometry()
 
 
@@ -12423,7 +12531,7 @@ func _dimension_pad_contains(pos2: Vector2, hit: int) -> bool:
 	var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
 	var rect := _dimension_label_rect(dim, sp, _label_px_scale(cam))
 	var screen := cam.unproject_position(to_global(to_model(pos2)))
-	return SketchGeom.point_rect_distance(screen, rect) <= DIM_LABEL_PAD_PX
+	return SketchGeom.point_rect_distance(screen, rect) <= _dimension_pad_px(hit)
 
 
 func _dimension_text_contains(pos2: Vector2, hit: int) -> bool:
@@ -12471,7 +12579,8 @@ func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
 			var rect := _dimension_label_rect(dim, sp, k)
 			var gap := SketchGeom.point_rect_distance(screen, rect)
 			var centre_d := screen.distance_to(rect.get_center())
-			if gap <= DIM_LABEL_PAD_PX and (gap < rect_gap - 0.01
+			var pad := _dimension_pad_px(i)
+			if gap <= pad and (gap < rect_gap - 0.01
 					or (absf(gap - rect_gap) <= 0.01 and centre_d < rect_centre_d)):
 				rect_hit = i
 				rect_gap = gap
