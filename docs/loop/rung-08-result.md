@@ -1,3 +1,49 @@
+# Rung 8 result — confirm-r29 (fix8v)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r29`. Start 2026-12-16T09:50:26Z, end 2026-12-16T12:24:52Z. Confirm product `cf409b4a` (absolute `--out` on `20483394`). No PR. Input design / label-click not started.
+
+Harness: zoom-to-target before geometry clicks; tutorial numbers typed. Snapshots after every walk row. Confirm_all full-chain at Xvfb 1280×800.
+
+| Bar | Count |
+|---|---|
+| Head sha | `cf409b4a`; later commits are docs/shots only |
+| Confirm sha | `cf409b4a` (`build/confirm-r29`) |
+| Walk 1 | **76** FAIL 1 (A15 godot floor). A11c **PASS**. A13 Extrude 14 **PASS**. N21b **9/9**. L8 Saved `…/walk1/blank.sxp`. wrench **28/28**. Expected 77 class |
+| Walk 2 | **43** FAIL 1 (A25 floor). **A3 PASS**. Expected 44 class. Better than r28 **10** |
+| Walk 3 | **45** FAIL 1 (A26 floor). L7 cap **PASS** `[158,168,184]`. Expected 46 class. Checkers **29/29** |
+| Walk 4 | **31** FAIL 1 (A21 floor). Expected 32 class. Final **5/5** |
+| Walk 5 | **35** FAIL 1 (A25 floor). A12 Vertical **PASS** A13 n=8. Expected 36 class. Final **10/10** |
+| Walk 6 | **45** FAIL 1 (A36 floor). A4 r=10 **PASS**. Expected 46 class. Final **7/7** |
+| Walk 7 | **45** FAIL 1 (A37 floor). A13 **8→14**. A28 face **PASS**. A34 vol **38967.9**. N4 **PASS**. Expected 46 class. Better than r28 **37** |
+| Walk 8 | **47** FAIL 1 (A37 floor). final **10/10**. Expected 48 class |
+| `check_rung05` | **10/10** |
+| `check_rung06` | **7/7** |
+| `check_rung07` | **8/8** vol **38967.9** bbox **281.45×54.59** recessBoth |
+| `check_rung08` | **10/10** |
+| Other checkers | wrench **28/28**, wrench-noext **28/28**, wrench-t14 **18/22 DIAG** (T=14), thick **7/7**, nut **7/7**, blank **5/5** |
+| Headless | **266/2** (`film_spanner` C-pad n=0; `replan14_camera` fill 0.533) |
+| Kernel | **514/0** + sxvoice **8/0** (confirm `kernel.rc=0`) |
+| Lint | **270** (e2e clean) |
+| Critique | **8/10** |
+
+## Recess / volume (one line)
+
+Walk 7 confirm-r29 built C + neck + handle recess. A13 second hex **8→14**, A28 selected the handle-top face, A34 vol **38967.923** want 38782 ±0.5%. Reopen **8/8**. Walk 8 assembly **10/10**. Walk 3 final **29/29**. Walk 1 wrench **28/28**.
+
+## Critique — 8/10 (pass ≥ 9)
+
+Judged against [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` t0181–t0516.
+
+Product rows on the full chain match expected class. Walk 1 A11c fillet landed (stale [1-A11c-applied](failure-shots/1-A11c-applied/) f001 showed limit 1.527; this run applied R10). Walk 2 A3 typed 100+65 (stale [2-A3-command](failure-shots/2-A3-command/) f001). Walk 7 A13 placed the second hex (stale [7-A13-second-hex](failure-shots/7-A13-second-hex/) f001 was 8→8; this run 8→14). A34 volume 38967.9 with recessBoth. Walk 3 L7 cap `[158,168,184]`. Named 3-point tools fire on walks 1/3–7. Walk 8 bolted stack **10/10**.
+
+Findings that keep it off 9:
+
+1. **Godot-floor class** on every walk ([1-A15-godot-floor](failure-shots/1-A15-godot-floor/) f001; [7-A37-godot-floor](failure-shots/7-A37-godot-floor/) f001 — suite-count, not a viewport miss). Headless **266/2**.
+2. **`replan14_camera`** F after Exit Sketch fill=0.533 vs 0.60 (part-mode F all is 0.793 on the same free rect).
+3. **`film_spanner`** C pad n=0 (3-strike). No further attempts.
+
+Closed vs confirm-r28: walks **69/10/45/31/35/45/37/47 → 76/43/45/31/35/45/45/47**. No walk worse. Not MERGE (expected 77/44/46/32/36/46/46/48). Input design not started.
+
 # Rung 8 result — confirm-r30 WIP (fix8u)
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r30`. Start 2026-12-16T06:19:39Z. Walk 7 in flight. Product `20483394`. confirm-r29 aborted rc=143 Godot **266/7**. No PR.

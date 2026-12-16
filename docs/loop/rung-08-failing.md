@@ -1,10 +1,23 @@
-# Rung 8 failing — confirm-r29 (fix8v)
+# Rung 8 failing — confirm-r29 DONE (fix8v)
 
-Test-and-fix on `cursor/rung-08-20261019` product `20483394`. Do not open a PR.
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r29`. Start 2026-12-16T09:50:26Z, end 2026-12-16T12:24:52Z. Product `cf409b4a` (Walk.out absolute on `20483394`). No PR. Do not edit `docs/plan/STATUS.md`.
+
+Walks **76/43/45/31/35/45/45/47** vs expected **77/44/46/32/36/46/46/48**. Every walk is class−1 on the headless floor row (A15/A25/A26/A21/A25/A36/A37/A37). Product A-rows green on the full chain.
+
+## Closed on the full chain (r28 product rows)
+
+- Walk 1 A11c `Fillet 2 edges 10.00 applied`; A13 Extrude 14; A13c thick; N9 R10; N21b 9/9; L8 Saved `…/walk1/blank.sxp` (not `game/`). wrench **28/28**.
+- Walk 2 A3 labels 100+65 (stale [2-A3-command](failure-shots/2-A3-command/) f001).
+- Walk 7 A13 **8→14** added=6; A28 handle-top face; A34 vol **38967.9**; N4 reopen **8/8**.
+
+## Standing findings (3-strike / no further tries)
+
+1. **`film_spanner`** C pad n=0 after mouth trim. Known. No further attempts.
+2. **`replan14_camera`** F after Exit Sketch fill=0.533 vs FILL_FRAC 0.60 (part-mode F all is 0.793). Same leftover as r27–r28. Drives every walk's godot-floor miss. Logged; not MERGE.
 
 ## Try 1 (fix8v) — save-to-`game/*.sxp` (r30 L8/A9c cluster)
 
-r30 FileDialog joined relative `--out` (`build/confirm-r30/walk1`) onto the Godot project, so L8/A9c/N20/A9b/N18 and walk 2 A6/A9/A12/A21 wrote `game/*.sxp`. Product/harness: `Walk.out` and `confirm_all.sh` resolve `--out` / `SX_CONFIRM_DIR` to an absolute path. Exact-delta `test_walk_out_resolves_relative_away_from_game`. Isolated L8 next, then confirm-r29 with absolute `SX_CONFIRM_DIR`.
+r30 FileDialog joined relative `--out` (`build/confirm-r30/walk1`) onto the Godot project, so L8/A9c/N20/A9b/N18 and walk 2 A6/A9/A12/A21 wrote `game/*.sxp`. Product/harness: `Walk.out` and `confirm_all.sh` resolve `--out` / `SX_CONFIRM_DIR` to an absolute path. Exact-delta `test_walk_out_resolves_relative_away_from_game`. Isolated L8 **14/14** Saved `…/build/confirm-rel/walk1/blank.sxp`. Closed on confirm-r29 full chain.
 
 ## Try 3 (fix8v) — walk 1 A11c from A9 checkpoint
 
