@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8v: confirm-r29 Godot ~105/266, 2 fail so far (`film_spanner`, `replan14_camera` fill 0.533). Kernel rc=0 lint **270**. Walks after. No PR.
 - WIP fix8u: confirm-r30 w1 **69/6** w2 **39/5** w3 **41/5** L7 cap **PASS** w4 **28/4** w5 ~**30/4** A12 Vertical **PASS** A13 n=8. Godot **266/2**. Save-to-`game/*.sxp` cluster. No PR.
 - WIP fix8v: starting confirm-r29 (`SX_CONFIRM_DIR` absolute, `SX_JOBS=1 SX_WALK_JOBS=1`). Iso L8 **14/14** Saved `.../build/confirm-rel/walk1/blank.sxp` (not game/). A11c/A3 isolated green. No PR.
 - WIP fix8v: Walk.out + confirm OUT resolve absolute (r30 save-to-`game/*.sxp`). Exact-delta `test_walk_out_resolves_relative_away_from_game`. Iso L8 relative `--out` in flight. No PR.
