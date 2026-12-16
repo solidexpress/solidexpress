@@ -2,6 +2,10 @@
 
 Test-and-fix on `cursor/rung-08-20261019` confirm product `f536ac16`. Do not open a PR. Do not edit `docs/plan/STATUS.md`. Do not commit `.uid`.
 
+## Try 1 (fix8u) — walk 1 A11c R10 on y=±10 necks still limit 1.527
+
+`_vertical_necks` now requires `abs(|y|-10)<1.5` (ops_panel neck pair). Isolated A11b–A11c from r28 `wrench-wip.sxp` still **FAIL** the same string. wrench **19/28**: orientation MIRROR, jaw AF **40.3** (want 20), jaw floor 32.5, no R10. The 40 mm mouth leaves ~1.5 mm at the neck — A11c is a symptom of the jaw cut. Next try: A9 trim / mouth cut.
+
 ## Try 1 (fix8u) — walk 2 A3 empty click hit Revolve
 
 `clear_sketch_selection` clicks UV `bbox.max_y + 25` (rect 100×65 → (−25, 90)). After the 100-dim zoom that point projected onto FinishBar Revolve ([2-A3-command](failure-shots/2-A3-command/) f020 cylinder). skip_empty skipped the 48 mm yank so the click still landed on chrome.

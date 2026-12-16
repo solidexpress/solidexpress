@@ -17,11 +17,16 @@ class RowsChunk5:
         self.refresh("status")
 
     def _vertical_necks(self) -> list[dict]:
+        # Shaft-side pair at y=±10 (ops_panel._neck_is_unfilleted). The
+        # x-band alone also matches slivers whose R10 limit is ~1.5 mm
+        # (confirm-r28 A11c).
         found = []
         for e in self.edges():
             d = e.get("dir") or [0, 0, 0]
             mid = e.get("mid") or [0, 0, 0]
-            if abs(float(d[2])) > 0.8 and 170 < float(mid[0]) < 190 and 8 < float(e.get("length", 0)) < 14:
+            if abs(float(d[2])) > 0.8 and 170 < float(mid[0]) < 190 \
+                    and 8 < float(e.get("length", 0)) < 14 \
+                    and abs(abs(float(mid[1])) - 10.0) < 1.5:
                 found.append(e)
         return found
 

@@ -5,7 +5,7 @@
   "happened": "applied=FAIL: Fillet r=10.00 exceeds the 1.527 mm limit set by the 10.000 mm vertical edge \u2014 click it again to remove it, or reduce Radius",
   "resolution": "1280x800",
   "row": "A11c",
-  "seconds": 2.11,
+  "seconds": 1.99,
   "short": "applied",
   "source": "live-rerun",
   "verdict": "FAIL",

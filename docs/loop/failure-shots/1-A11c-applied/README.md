@@ -22,7 +22,7 @@ applied=FAIL: Fillet r=10.00 exceeds the 1.527 mm limit set by the 10.000 mm ver
 
 ```
 input.last_accepted_code 55 -> 4194309
-input.memo_n 6 -> 7
+input.memo_n 37 -> 38
 status 'Isometric view' -> 'Fillet r=10.00 exceeds the 1.527 mm limit set by the 10.000 mm vertical edge — click it again to remove it, or reduce Radius'
 ```
 
@@ -34,4 +34,4 @@ status 'Isometric view' -> 'Fillet r=10.00 exceeds the 1.527 mm limit set by the
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png, f004.png, f005.png
+- frames: f001.png, f002.png, f003.png, f004.png
