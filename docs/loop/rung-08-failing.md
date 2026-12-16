@@ -7,7 +7,9 @@ One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r31`
 - Headless **268/1** (`film_spanner` C pad n=0). `replan14_camera` fill **0.750**.
 - Kernel **514/0**. Lint **272**. Checkers rc=0.
 - Walk 1 **76/1** (A15 floor only). wrench **28/28**. L8 Saved `…/walk1/blank.sxp`.
-- Walk 2 in flight.
+- Walk 2 **43/1** (A25 floor). Expected 44 class.
+- Walk 3 **45/1** (A26 floor). L7 **PASS**. final **29/29**. Expected 46 class.
+- Walk 4 in flight.
 
 ## Closed before this confirm
 
