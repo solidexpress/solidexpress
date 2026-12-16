@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8v: confirm-r29 w1 **76/1** w2 **43/1** w3 **45/1** w4 **31/1** w5 **35/1** w6 **45/1** (A4 r=10; A36 floor). w7 in flight. Godot **266/2**. No PR.
 - WIP fix8v: confirm-r29 w1 **76/1** w2 **43/1** w3 **45/1** w4 **31/1** w5 **35/1** (A12 Vertical **PASS** A13 n=8; A25 floor). w6 in flight. Godot **266/2**. No PR.
 - WIP fix8v: confirm-r29 w1 **76/1** w2 **43/1** w3 **45/1** w4 **31/1** (A21 floor). w5 in flight. Godot **266/2**. Kernel **514/0**. No PR.
 - WIP fix8v: confirm-r29 w1 **76/1** w2 **43/1** w3 **45/1** (L7 cap **PASS**; A26 floor). w4 in flight. Godot **266/2**. Kernel **514/0**. No PR.
