@@ -1,5 +1,7 @@
 # Rung 8 progress
 
+- WIP fix8v: iso A9 **A11c PASS** 28/28 N9 R10. r30 chain A11c/A13/A3 **PASS**. Next: save-to-`game/*.sxp` cluster (w1 L8/A9c, w2 A6). Then confirm. No PR.
+- WIP fix8v: iso walk 1 `--from A9 --checkpoint`: A9 trim PASS contours `[]`, A9b cut, A11c **Fillet 2 edges 10.00**, A12/N11 **28/28**, N9 R10. A13 Timeline hidden in checkpoint. No PR.
 - WIP fix8u: confirm-r30 walk 1 **69/6** (+gap 1) A11c **PASS** N21b **9/9**; walk 2 **39/5** A3 **PASS** A25 floor; walk 3 in flight ~4. Godot **266/2**. Save-to-`game/*.sxp` cluster. No PR.
 - WIP fix8v: OCCT 8.0.1 installed; `make build` then iso walk 1 A9→A11c–A13c/N9/N11. No PR.
 - WIP fix8u: confirm-r30 in flight (r29 aborted **266/7** Jaw). Godot **266/2** (`film_spanner`, `replan14_camera`). Lint **270**. Walk 1 ~27 PASS / L8 blank.sxp path. Kernel rc=0. No PR.
