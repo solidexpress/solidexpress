@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8u: confirm-r29 aborted Godot **266/7** (RECT in place_point ate Jaw dim clicks: jaw_label_hit, replan19_jaw). Polygon-only place_point. Restarting confirm. No PR.
 - WIP fix8u: starting confirm-r29 (`SX_JOBS=1 SX_WALK_JOBS=1`). Isolated: w2 **43/1** A3–L7 green; w7 A13 **8→14** A28 face **PASS** A34 vol **38967.9** (±0.5%). film_spanner stays 3-strike. No PR.
 - WIP fix8u: walk 7 A28 **PASS** (Esc+Select after A24/A25 limit-warn Fillet). Walk 2 **43/1** A25 floor 266/2. A13 **8→14**. A34 in flight. No PR.
 - WIP fix8u: walk 7 A13 **PASS** 8→14 (60° callout no longer steals Polygon click 1). iso A1–A13 **15/15**. replan11_poly **10/0**. Walk 2 A3–L7 **PASS**. Next: A28 face / A34 vol. No PR.

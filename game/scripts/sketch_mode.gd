@@ -6247,17 +6247,14 @@ func click(pos2: Vector2) -> void:
 	# An in-progress Jaw (click 2 already down) must place click 3 too. The
 	# 8 px pad around a shaft "22.5" covers the half-width point, and opening
 	# that editor drops the gesture.
-	# Polygon / Circle / Ellipse / Rect / Slot click 1 is a draw point.
-	# A 60° callout on the ring centre stole walk 7 A13's vertex-hex
-	# centre click (8→8) the same way a radius label stole Line.
+	# Polygon click 1 is a draw point. A 60° callout on the ring centre
+	# stole walk 7 A13's vertex-hex centre (8→8) the same way a radius
+	# label stole Line. Do not add RECT: Jaw stays armed after commit
+	# so a click on `20` / `45°` must open the editor (jaw_label_hit).
 	var place_point := tool == Tool.LINE or tool == Tool.CENTERLINE \
 			or tool == Tool.ARC \
 			or tool == Tool.MIRROR \
 			or tool == Tool.POLYGON \
-			or tool == Tool.CIRCLE \
-			or tool == Tool.ELLIPSE \
-			or tool == Tool.RECT \
-			or tool == Tool.SLOT \
 			or has_pending_draw_point()
 	var dhit_raw := -1
 	if not place_point:
