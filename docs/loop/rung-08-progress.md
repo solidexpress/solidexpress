@@ -1,6 +1,7 @@
 # Rung 8 progress
 
-- WIP fix8x: confirm-r32 **DONE** walks **77/44/46/32/36/46/42/48**. Godot **268/0**. Kernel **515/0**. Lint **272**. Critique **9/10**. Product `460a723e`. Walk 7 A26/L4/A34/N4 (R30/R20). `film_spanner` **5/5**. No PR.
+- WIP fix8y: next is walk 7 A24/A25 R30/R20 (confirm-r32 A26 vol 41869 vs 42733; L4 one fillet). `film_spanner` diagnosis stays: **f022** DimSpin 17 mm on the 17° pair, **f023** `distance: success` yanked the CL off origin, **f055** Mirror `selected=[]`. Product `460a723e` closed that (5/5, TRACE 1495.7). No PR.
+- WIP fix8x: confirm-r32 **DONE** walks **77/44/46/32/36/46/42/48**. Godot **268/0**. Kernel **515/0**. Lint **272**. Critique **9/10**. Product `460a723e`. Walk 7 A26/L4/A34/N4 (R30/R20). `film_spanner` **5/5**. Film **f022/f023/f055**. No PR.
 - WIP fix8x: confirm-r32 w1 **77** w2 **44** w3 **46** w4 **32** w5 **36** w6 **46**. Godot **268/0**. Kernel **515/0**. w7 in flight. No PR.
 - WIP fix8x: confirm-r32 w1 **77** w2 **44** w3 **46** w4 **32** w5 **36**. Godot **268/0**. Kernel **515/0**. w6 in flight. No PR.
 - WIP fix8x: confirm-r32 w1 **77/77** w2 **44/44**. Godot **268/0**. Kernel **515/0**. w3 in flight. No PR.
