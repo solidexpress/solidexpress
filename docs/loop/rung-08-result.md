@@ -1,3 +1,45 @@
+# Rung 8 result — confirm-r32 (fix8x)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r32`. Start 2026-12-17T18:51:14Z, end 2026-12-17T22:03:03Z. Confirm product `460a723e` (`film_spanner` Dim 17/20). No PR. Do not edit `docs/plan/STATUS.md`.
+
+Harness: zoom-to-target before geometry clicks; tutorial numbers typed. Snapshots after every walk row. Confirm_all full-chain at Xvfb 1280×800.
+
+| Bar | Count |
+|---|---|
+| Head sha | `460a723e`; later commits are docs only |
+| Confirm sha | `460a723e` (`build/confirm-r32`) |
+| Walk 1 | **77** FAIL 0. wrench **28/28**. Expected 77 class |
+| Walk 2 | **44** FAIL 0. Expected 44 class |
+| Walk 3 | **46** FAIL 0. L7 cap **PASS**. Expected 46 class. Checkers **29/29** |
+| Walk 4 | **32** FAIL 0. Expected 32 class. Final **5/5** |
+| Walk 5 | **36** FAIL 0. Expected 36 class. Final **10/10** |
+| Walk 6 | **46** FAIL 0. Expected 46 class. Final **7/7** |
+| Walk 7 | **42** FAIL 4 (A26 neck vol 41869 vs 42733; L4 one fillet; A34 vol 38006 vs 38782; N4). A13 **8→14**. A21 C **1495.8**. Expected 46 class |
+| Walk 8 | **48** FAIL 0. final **10/10**. Expected 48 class |
+| `check_rung05` | **10/10** |
+| `check_rung06` | **7/7** |
+| `check_rung07` | **7/8** vol **38006** bbox **281.45×54.59** recessBoth (A26 4/5) |
+| `check_rung08` | **10/10** |
+| Other checkers | wrench **28/28**, wrench-noext **28/28**, wrench-t14 **18/22 DIAG** (T=14), thick **7/7**, nut **7/7**, blank **5/5** |
+| Headless | **268/0** (`film_spanner` 5/5 isolated; TRACE after mouth trim n=1 **1495.7**). `replan14_camera` **179/0**. `rung08_input_queue` **13/0**. `rung08_label_hover` **11/0** |
+| Kernel | **515/0** + sxvoice **8/0** (confirm `kernel.rc=0`) |
+| Lint | **272** (e2e clean) |
+| Critique | **9/10** |
+
+## Recess / volume (one line)
+
+Walk 7 confirm-r32 C pad **1495.8** (A21) and recessBoth still pass; A24/A25 R30/R20 hit limit-26 / 8.25 from a 6 mm vertical edge so neck vol **41869** (want 42733) and final **38006** (want 38782 ±0.5%). Isolated `film_spanner` **5/5** vol **38975.9**. Walk 8 assembly **10/10**. Walk 3 final **29/29**. Walk 1 wrench **28/28**.
+
+## Critique — 9/10 (pass ≥ 9)
+
+Judged against [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` t0181 (C + Ø33 hex) and t0516 (finished combo).
+
+`film_spanner` closed: film `build/films/film-spanner-c/` **clicks/22.png** (17° callout, typing DimSpin mm) → **clicks/23.png** (`distance: success`, 17° CL off origin) → **clicks/55.png** (Mirror `No sketch entities`). After the Dim 17/20 fix, TRACE after mouth trim **n=1 area=1495.7**. Walks 1–6 and 8 are full class including godot-floor (Godot **268/0**). Walk 8 [8-A37-godot-floor](failure-shots/8-A37-godot-floor/) after.png: bolted stack **10/10**. Walk 1 Iso AF-20. Walk 3 L7 cap. Walk 7 [7-A26-neck](failure-shots/7-A26-neck/) after.png: Iso combo (open C, ring, handle) matching t0516 silhouette; Timeline shows sketch+two extrudes — R30/R20 did not land.
+
+Off 10: walk 7 A24/A25 R30/R20 (limit 26 / 8.25 from the 6 mm vertical — same r24 mixed-neck leftover). Isolated film still **8/8**.
+
+Walks **77/44/46/32/36/46/42/48**. Godot **268/1 → 268/0**. Not MERGE (walk 7 expected 46). No PR.
+
 # Rung 8 result — confirm-r31 (fix8w)
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r31`. Start 2026-12-16T15:18:37Z, end 2026-12-16T18:07:51Z. Confirm product `98b050c8` (camera tighten + input queue + label hover). No PR. Do not edit `docs/plan/STATUS.md`.

@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8x: confirm-r32 **DONE** walks **77/44/46/32/36/46/42/48**. Godot **268/0**. Kernel **515/0**. Lint **272**. Critique **9/10**. Product `460a723e`. Walk 7 A26/L4/A34/N4 (R30/R20). `film_spanner` **5/5**. No PR.
 - WIP fix8x: confirm-r32 w1 **77** w2 **44** w3 **46** w4 **32** w5 **36** w6 **46**. Godot **268/0**. Kernel **515/0**. w7 in flight. No PR.
 - WIP fix8x: confirm-r32 w1 **77** w2 **44** w3 **46** w4 **32** w5 **36**. Godot **268/0**. Kernel **515/0**. w6 in flight. No PR.
 - WIP fix8x: confirm-r32 w1 **77/77** w2 **44/44**. Godot **268/0**. Kernel **515/0**. w3 in flight. No PR.

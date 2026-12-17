@@ -1,3 +1,25 @@
+# Rung 8 failing — confirm-r32 DONE (fix8x)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r32`. Start 2026-12-17T18:51:14Z, end 2026-12-17T22:03:03Z. Product `460a723e` (`film_spanner` Dim 17/20). No PR. Do not edit `docs/plan/STATUS.md`.
+
+Walks **77/44/46/32/36/46/42/48** vs expected **77/44/46/32/36/46/46/48**. Godot-floor rows green (Godot **268/0**). Walk 7 is class−4 on A26/L4/A34/N4 (R30/R20).
+
+## Closed this confirm
+
+- **`film_spanner`**: DimSpin on two non-parallel lines is degrees (`apply_chrome_dimension`); construction CL through origin is `point_on_line` (`pin_line_through_origin`); leftover JAW_OFF pair Smart Dim is line length. Film `build/films/film-spanner-c/` **clicks/22.png**, **clicks/23.png**, **clicks/55.png**. TRACE after mouth trim n=1 **1495.7**. Isolated **5/5**. Confirm Godot **268/0**. Exact-delta: `_typed_17_on_angle_pair_does_not_mint_mm_distance`, `_leftover_offset_pair_smartdim_is_line_length`, origin_anchor `construction CL through origin`, Catch2 `origin-pinned 17deg CL stays through origin under a 17mm start dim`. Solver determinism **40/40**.
+
+## Standing findings (try 1 / walk 7 neck)
+
+1. **Walk 7 A24/A25** R30/R20: status `Fillet r=30.00 exceeds the 26.000 mm limit set by the 6.000 mm vertical edge` (A25: 8.252 / 6 mm). A24/A25 clauses pass on `"Fillet" in status`. L4 types `['sketch','extrude','extrude','fillet']` (need ≥2 fillets). A26 vol **41869** want 42733; A34 **38006** want 38782. Same mixed-neck leftover as r24 (`XY_ALIGN_MM` 3.0 / drop over-limit). Isolated film_spanner vol **38975.9** **8/8**. [7-A26-neck](failure-shots/7-A26-neck/) after.png: Iso combo, Timeline sketch+two extrudes.
+
+## Counts (final)
+
+- Headless **268/0**. Kernel **515/0**. Lint **272**. Checkers rc=0.
+- Walk 1 **77/0**. Walk 2 **44/0**. Walk 3 **46/0**. Walk 4 **32/0**. Walk 5 **36/0**. Walk 6 **46/0**.
+- Walk 7 **42/4** (A26/L4/A34/N4). A21 C **1495.8**.
+- Walk 8 **48/0**. final **10/10**.
+- Critique **9/10**. Not MERGE. No PR.
+
 # Rung 8 failing — confirm-r32 WIP (fix8x)
 
 Starting one-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r32`. Product: DimSpin two non-parallel lines is degrees; construction CL `point_on_line` through origin; leftover offset pair Smart Dim is line length. Isolated `film_spanner` **5/5**. Kernel **515/0**. No PR. Do not edit `docs/plan/STATUS.md`.
