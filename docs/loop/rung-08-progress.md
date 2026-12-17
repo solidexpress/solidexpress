@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8x: confirm-r32 w1 **77** w2 **44** w3 **46** w4 **32** w5 **36**. Godot **268/0**. Kernel **515/0**. w6 in flight. No PR.
 - WIP fix8x: confirm-r32 w1 **77/77** w2 **44/44**. Godot **268/0**. Kernel **515/0**. w3 in flight. No PR.
 - WIP fix8x: confirm-r32 Godot **268/0**. Kernel **515/0**. Lint rc=0. Walk 1 in flight. `film_spanner` **5/5**. No PR.
 - WIP fix8x: `film_spanner` **5/5**. TRACE after mouth trim n=1 **1495.7**. Isolated camera/input/label/origin_anchor/state_delta green. Kernel **515/0**. Starting confirm-r32. No PR.
