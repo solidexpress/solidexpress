@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8x: confirm-r32 w1 **77** w2 **44** w3 **46** w4 **32** w5 **36** w6 **46**. Godot **268/0**. Kernel **515/0**. w7 in flight. No PR.
 - WIP fix8x: confirm-r32 w1 **77** w2 **44** w3 **46** w4 **32** w5 **36**. Godot **268/0**. Kernel **515/0**. w6 in flight. No PR.
 - WIP fix8x: confirm-r32 w1 **77/77** w2 **44/44**. Godot **268/0**. Kernel **515/0**. w3 in flight. No PR.
 - WIP fix8x: confirm-r32 Godot **268/0**. Kernel **515/0**. Lint rc=0. Walk 1 in flight. `film_spanner` **5/5**. No PR.
