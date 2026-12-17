@@ -1,3 +1,7 @@
+# Rung 8 failing — confirm-r32 WIP (fix8x)
+
+Starting one-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r32`. Product: DimSpin two non-parallel lines is degrees; construction CL `point_on_line` through origin; leftover offset pair Smart Dim is line length. Isolated `film_spanner` **5/5**. Kernel **515/0**. No PR. Do not edit `docs/plan/STATUS.md`.
+
 # Rung 8 failing — confirm-r31 DONE (fix8w)
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r31`. Start 2026-12-16T15:18:37Z, end 2026-12-16T18:07:51Z. Product `98b050c8` (camera tighten + input queue + label hover). No PR. Do not edit `docs/plan/STATUS.md`.

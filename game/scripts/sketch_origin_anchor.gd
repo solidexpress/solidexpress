@@ -72,6 +72,41 @@ static func pin_vertex_at_origin(sketch, line_id: String = "") -> void:
 	sketch.add_constraint("fix", [{"entity": best_id, "role": best_role}], 0.0)
 
 
+## Construction CL that passes through the origin (neither end on it):
+## point-on-line so a leftover start-to-start length cannot translate the
+## axis. film_spanner Dim 17 typed into the mm spin minted 17 mm between
+## the H and 17° CL starts (click 22→23); the 17° CL then missed origin
+## and Mirror's axis_17() pick left selected=[] (click 55).
+static func pin_line_through_origin(sketch, line_id: String) -> void:
+	if sketch == null or line_id == "":
+		return
+	if not sketch.is_construction(line_id):
+		return
+	var info: Dictionary = sketch.entity_info(line_id)
+	if str(info.get("type", "")) != "line":
+		return
+	var a: Vector2 = info["start"]
+	var b: Vector2 = info["end"]
+	var d: Vector2 = b - a
+	var len2 := d.length_squared()
+	if len2 < 1e-12:
+		return
+	var t := -a.dot(d) / len2
+	if t < -0.05 or t > 1.05:
+		return
+	var on: Vector2 = a + d * t
+	if on.length() > ORIGIN_PIN_TOL:
+		return
+	var origin := _ensure_origin_point(sketch)
+	if origin == "":
+		return
+	if _already_point_on_line(sketch, origin, line_id):
+		return
+	sketch.add_constraint("point_on_line", [
+		{"entity": origin, "role": "self"},
+		{"entity": line_id, "role": "self"}], 0.0)
+
+
 ## Construction diagonal through opposite corners. Its midpoint is the
 ## origin anchor, same idea as the jaw's centre pin, so the profile stays
 ## one loop.
@@ -208,6 +243,21 @@ static func _has_constraint(sketch, entity_id: String, type_name: String) -> boo
 				continue
 			if str(ref.get("entity", "")) == entity_id:
 				return true
+	return false
+
+
+static func _already_point_on_line(sketch, point_id: String, line_id: String) -> bool:
+	for cid in sketch.constraint_ids():
+		var info: Dictionary = sketch.constraint_info(cid)
+		if str(info.get("type", "")) != "point_on_line":
+			continue
+		var refs: Array = info.get("refs", [])
+		if refs.size() != 2:
+			continue
+		var a := str(refs[0].get("entity", ""))
+		var b := str(refs[1].get("entity", ""))
+		if (a == point_id and b == line_id) or (a == line_id and b == point_id):
+			return true
 	return false
 
 

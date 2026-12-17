@@ -1557,14 +1557,19 @@ func _apply_constraint(type: String, value: float) -> void:
 
 
 func _apply_dimension(value: float = NAN) -> void:
+	var v := value
+	if is_nan(v):
+		v = sketch_chrome.dim_value() if sketch_chrome else dim_value.value
+	# DimSpin is always millimetres. Two non-parallel lines already show a
+	# ° callout: the typed number is degrees. Committing 17 mm start-to-start
+	# yanked the 17° CL off the origin (film_spanner clicks 22→23).
+	if sketch_mode != null and sketch_mode.apply_chrome_dimension(v):
+		return
 	var kind := "distance"
 	if sketch_mode.selected.size() == 1:
 		var t: String = sketch_mode.sketch.entity_info(sketch_mode.selected[0]).get("type", "")
 		if t == "circle" or t == "arc":
 			kind = "radius"
-	var v := value
-	if is_nan(v):
-		v = sketch_chrome.dim_value() if sketch_chrome else dim_value.value
 	dim_value.value = v
 	_apply_constraint(kind, v)
 

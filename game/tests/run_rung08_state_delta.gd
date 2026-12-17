@@ -22,6 +22,8 @@ func _run() -> void:
 		return
 	check(ctx.main.has_method("state_snapshot"), "Main.state_snapshot exists")
 	_typed_angle_no_stray_90(ctx)
+	_typed_17_on_angle_pair_does_not_mint_mm_distance(ctx)
+	_leftover_offset_pair_smartdim_is_line_length(ctx)
 	_typed_radius_keeps_height_dim(ctx)
 	_leftover_pair_empty_click_no_angle(ctx)
 	_vertical_smartdim_no_90(ctx)
@@ -91,6 +93,120 @@ func _typed_angle_no_stray_90(ctx: FilmContext) -> void:
 	var added := _added_constraint_types(before, after)
 	check(not added.has("perpendicular") or _has_angle(after, 17.0),
 			"perpendicular leftover %s" % str(added))
+	sm.cancel()
+
+
+func _typed_17_on_angle_pair_does_not_mint_mm_distance(ctx: FilmContext) -> void:
+	print("- typed 17 on a 17° pair does not mint start-to-start 17 mm")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(true)
+	sm.infer_enabled = true
+	sm.set_tool(SketchMode.Tool.CENTERLINE)
+	sm.click(Vector2(-40.0, 0.0))
+	sm.click(Vector2(80.0, 0.0))
+	var x_id := str(sm.sketch.entity_ids()[0])
+	var ang := deg_to_rad(17.0)
+	sm.set_tool(SketchMode.Tool.CENTERLINE)
+	sm.click(Vector2(-50.0 * cos(ang), -50.0 * sin(ang)))
+	sm.click(Vector2(80.0 * cos(ang), 80.0 * sin(ang)))
+	var slant_id := _other_line(sm, x_id)
+	check(slant_id != "", "17° construction CL")
+	SketchOriginAnchor.pin_line_through_origin(sm.sketch, x_id)
+	SketchOriginAnchor.pin_line_through_origin(sm.sketch, slant_id)
+	var cid: String = sm.sketch.add_constraint("angle", [
+		{"entity": x_id, "role": "self"},
+		{"entity": slant_id, "role": "self"}], ang)
+	check(cid != "", "driving 17°")
+	sm.dimensions.append({
+		"type": "angle", "ids": [x_id, slant_id], "value": ang, "cid": cid,
+	})
+	sm.run_solve()
+	sm._set_selected([x_id, slant_id])
+	var before: Dictionary = ctx.main.state_snapshot()
+	check(_has_angle(before, 17.0), "17° before chrome dim")
+	check(not _has_distance(before, 17.0), "no 17 mm before chrome dim")
+	check(_line_through_origin(sm, slant_id, 0.5), "17° CL through origin before chrome dim")
+	ctx.main._apply_dimension(17.0)
+	var after: Dictionary = ctx.main.state_snapshot()
+	var added := _added_constraint_types(before, after)
+	check(_has_angle(after, 17.0), "17° still driving after chrome dim (types %s)" % str(_constraint_types(after)))
+	check(not _has_distance(after, 17.0), "chrome 17 did not mint start-to-start 17 mm (added %s)" % str(added))
+	check(not added.has("distance"), "no new distance leftover (added %s)" % str(added))
+	check(_line_through_origin(sm, slant_id, 0.5), "17° CL still through origin after chrome dim")
+	sm.cancel()
+
+
+func _line_through_origin(sm: SketchMode, lid: String, tol: float) -> bool:
+	if sm == null or sm.sketch == null or lid == "":
+		return false
+	var info: Dictionary = sm.sketch.entity_info(lid)
+	if str(info.get("type", "")) != "line":
+		return false
+	var a: Vector2 = info["start"]
+	var b: Vector2 = info["end"]
+	var d: Vector2 = b - a
+	var len2 := d.length_squared()
+	if len2 < 1e-12:
+		return false
+	var t := -a.dot(d) / len2
+	return (a + d * t).length() <= tol
+
+
+func _leftover_offset_pair_smartdim_is_line_length(ctx: FilmContext) -> void:
+	print("- leftover 12.5 offset pair + Smart Dim on one line is length, not 20 mm start-to-start")
+	var sm: SketchMode = ctx.main.sketch_mode
+	_fresh_sketch(ctx)
+	sm.set_snap(true)
+	sm.infer_enabled = true
+	sm.set_tool(SketchMode.Tool.CENTERLINE)
+	sm.click(Vector2(-40.0, 0.0))
+	sm.click(Vector2(80.0, 0.0))
+	var x_id := str(sm.sketch.entity_ids()[0])
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(-25.0, 12.5))
+	sm.click(Vector2(-5.0, 12.5))
+	sm.end_chain()
+	var jaw := _other_line(sm, x_id)
+	check(jaw != "", "offset jaw line")
+	var off: String = sm.sketch.add_constraint("distance", [
+		{"entity": x_id, "role": "start"},
+		{"entity": jaw, "role": "self"}], 12.5)
+	check(off != "", "driving 12.5 offset")
+	sm.dimensions.append({
+		"type": "distance", "ids": [x_id, jaw], "value": 12.5, "cid": off,
+	})
+	sm.run_solve()
+	sm._set_selected([x_id, jaw])
+	var before: Dictionary = ctx.main.state_snapshot()
+	sm.set_tool(SketchMode.Tool.SMART_DIM)
+	var jinfo: Dictionary = sm.sketch.entity_info(jaw)
+	var mid: Vector2 = (jinfo["start"] + jinfo["end"]) * 0.5
+	sm.click(mid)
+	ctx.main._apply_dimension(20.0)
+	var after: Dictionary = ctx.main.state_snapshot()
+	var added := _added_constraint_types(before, after)
+	check(_has_distance(after, 12.5), "12.5 offset still driving")
+	check(_has_distance(after, 20.0), "jaw length 20 driving (added %s)" % str(added))
+	var start_to_start := 0
+	for c in _cons(after):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		if str(c.get("type", "")) != "distance":
+			continue
+		if absf(float(c.get("value", 0.0)) - 20.0) > 0.05:
+			continue
+		var refs: Array = c.get("refs", [])
+		if refs.size() != 2:
+			continue
+		var ra := str(refs[0].get("role", ""))
+		var rb := str(refs[1].get("role", ""))
+		var ea := str(refs[0].get("entity", ""))
+		var eb := str(refs[1].get("entity", ""))
+		if ea != eb and ra != "self" and rb != "self":
+			start_to_start += 1
+	check(start_to_start == 0, "no 20 mm start-to-start leftover (n=%d added %s)" % [
+		start_to_start, str(added)])
 	sm.cancel()
 
 

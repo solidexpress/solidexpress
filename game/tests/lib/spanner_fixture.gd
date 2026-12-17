@@ -155,31 +155,64 @@ static func dump_contours(sm: SketchMode) -> String:
 	return "n=%d %s" % [rows.size(), " | ".join(bits)]
 
 
-## Low-fps stand-in: print contours + C/handle endpoints after each sketch step.
+## Low-fps stand-in: print contours + every entity/constraint after each step.
 static func dump_sketch_brief(sm: SketchMode, tag: String) -> void:
 	var handles: PackedStringArray = PackedStringArray()
+	var n_line := 0
+	var n_cons := 0
 	if sm != null and sm.sketch != null:
 		for id in sm.sketch.entity_ids():
-			if sm.sketch.is_construction(id):
-				continue
 			var info: Dictionary = sm.sketch.entity_info(id)
 			var kind := str(info.get("type", ""))
+			var cons := sm.sketch.is_construction(id)
+			if cons:
+				n_cons += 1
 			if kind == "line":
 				var a: Vector2 = info.get("start", Vector2.ZERO)
 				var b: Vector2 = info.get("end", Vector2.ZERO)
-				print("TRACE %s line %s %s->%s" % [tag, str(id), str(a), str(b)])
-				if absf(absf(a.y) - 10.0) <= 1.5 or absf(absf(b.y) - 10.0) <= 1.5:
-					handles.append("%s %s->%s" % [str(id), str(a), str(b)])
+				print("TRACE %s %sline %s %s->%s" % [
+					tag, "CL " if cons else "", str(id), str(a), str(b)])
+				if not cons:
+					n_line += 1
+					if absf(absf(a.y) - 10.0) <= 1.5 or absf(absf(b.y) - 10.0) <= 1.5:
+						handles.append("%s %s->%s" % [str(id), str(a), str(b)])
 			elif kind == "ellipse" or kind == "elliptical_arc":
-				print("TRACE %s %s %s c=%s rx=%s ry=%s ang=%s sa=%s ea=%s" % [
+				print("TRACE %s %s %s c=%s rx=%s ry=%s ang=%s sa=%s ea=%s cons=%s" % [
 					tag, kind, str(id), str(info.get("center", Vector2.ZERO)),
 					str(info.get("rx", "")), str(info.get("ry", "")),
 					str(info.get("angle", "")),
-					str(info.get("start_angle", "")), str(info.get("end_angle", ""))])
-	print("TRACE %s %s ellipse=%d arc=%d centre=%s handles=[%s]" % [
+					str(info.get("start_angle", "")), str(info.get("end_angle", "")),
+					str(cons)])
+			elif kind == "arc":
+				print("TRACE %s arc %s c=%s r=%s %s->%s cons=%s" % [
+					tag, str(id), str(info.get("center", Vector2.ZERO)),
+					str(info.get("radius", "")), str(info.get("start", Vector2.ZERO)),
+					str(info.get("end", Vector2.ZERO)), str(cons)])
+			elif kind == "point":
+				print("TRACE %s point %s %s cons=%s" % [
+					tag, str(id), str(info.get("position", Vector2.ZERO)), str(cons)])
+			elif kind == "circle":
+				print("TRACE %s circle %s c=%s r=%s cons=%s" % [
+					tag, str(id), str(info.get("center", Vector2.ZERO)),
+					str(info.get("radius", "")), str(cons)])
+			else:
+				print("TRACE %s %s %s cons=%s" % [tag, kind, str(id), str(cons)])
+		if sm.sketch.has_method("constraint_ids"):
+			for cid in sm.sketch.constraint_ids():
+				var cinfo: Dictionary = sm.sketch.constraint_info(cid)
+				var refs: PackedStringArray = PackedStringArray()
+				for ref in cinfo.get("refs", []):
+					if typeof(ref) != TYPE_DICTIONARY:
+						continue
+					refs.append("%s.%s" % [str(ref.get("entity", "")), str(ref.get("role", ""))])
+				print("TRACE %s cons %s %s v=%.4f refs=[%s]" % [
+					tag, str(cid), str(cinfo.get("type", "")),
+					float(cinfo.get("value", 0.0)), " ".join(refs)])
+		print("TRACE %s selected=[%s]" % [tag, " ".join(PackedStringArray(sm.selected))])
+	print("TRACE %s %s ellipse=%d arc=%d lines=%d constr=%d centre=%s handles=[%s]" % [
 		tag, dump_contours(sm), count_type(sm, "ellipse"),
-		count_type(sm, "elliptical_arc"), str(_ellipse_centre_uv(sm)),
-		" | ".join(handles)])
+		count_type(sm, "elliptical_arc"), n_line, n_cons,
+		str(_ellipse_centre_uv(sm)), " | ".join(handles)])
 
 
 ## 12-point hole: union of two AF hexes, 24-gon star (named Polygon clicks
@@ -493,6 +526,10 @@ static func mirror_entities(ctx: FilmContext, axis_uv: Vector2, geom_uv: Vector2
 	if _failed():
 		return
 	var sm: SketchMode = ctx.main.sketch_mode
+	dump_sketch_brief(sm, "Mirror pair selected")
+	if sm.selected.size() < 2:
+		FilmUI._fail("Mirror pair selected %d entities (need axis + jaw)" % sm.selected.size())
+		return
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.MIRROR)
 	if _failed():
 		return
@@ -610,6 +647,11 @@ static func dim_diameter(ctx: FilmContext, rim: Vector2, text: String) -> void:
 
 static func _type_last_label(ctx: FilmContext, text: String) -> void:
 	await FilmUI.wait_frames(ctx.tree, 3)
+	# Two-line angle: type into the ° callout, not the always-visible mm spin.
+	# film_spanner click 22 typed 17 into DimSpin; click 23 status
+	# "distance: success" minted 17 mm between the CL starts.
+	if await _type_angle_callout(ctx, text):
+		return
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	if chrome != null:
 		var edit: LineEdit = chrome.find_child("DimLineEdit", true, false) as LineEdit
@@ -645,9 +687,66 @@ static func _type_last_label(ctx: FilmContext, text: String) -> void:
 	await FilmUI.wait_frames(ctx.tree, 2)
 
 
+static func _type_angle_callout(ctx: FilmContext, text: String) -> bool:
+	var sm: SketchMode = ctx.main.sketch_mode
+	if sm == null or sm.selected.size() != 2 or not text.is_valid_float():
+		return false
+	var t0 := str(sm.sketch.entity_info(sm.selected[0]).get("type", ""))
+	var t1 := str(sm.sketch.entity_info(sm.selected[1]).get("type", ""))
+	if t0 != "line" or t1 != "line":
+		return false
+	if sm._lines_parallel(sm.selected[0], sm.selected[1]):
+		return false
+	var rects: Array = sm.dimension_label_screen_rects() if sm.has_method("dimension_label_screen_rects") else []
+	var hit: Dictionary = {}
+	for i in range(rects.size() - 1, -1, -1):
+		var row: Dictionary = rects[i]
+		if str(row.get("text", "")).ends_with("°"):
+			hit = row
+			break
+	if hit.is_empty() or not hit.has("rect"):
+		return false
+	var center: Vector2 = (hit["rect"] as Rect2).get_center()
+	if not FilmUI.is_on_screen(ctx, center):
+		return false
+	await FilmUI.viewport_click(ctx, center, FilmUICues.alert("Click", "Angle %s" % text))
+	await FilmUI.wait_frames(ctx.tree, 4)
+	var line := ctx.main.find_child("DimEditLine", true, false) as LineEdit
+	if line == null or not line.is_visible_in_tree():
+		return false
+	await FilmActor.of(ctx).edit_field(line, text, "Angle %s" % text)
+	await SxInput.push_key(ctx.main.get_viewport(), KEY_ENTER)
+	await FilmUI.wait_frames(ctx.tree, 2)
+	return true
+
+
 static func coincident_on_curve(ctx: FilmContext, point: Vector2, on_curve: Vector2) -> void:
 	await FilmSteps._snap_off_if_visible(ctx)
 	await constrain_chip(ctx, "Coincident", point, on_curve)
+
+
+static func _construction_axis_through_origin(sm: SketchMode, tol := 0.5) -> bool:
+	if sm == null or sm.sketch == null:
+		return false
+	for id in sm.sketch.entity_ids():
+		if not sm.sketch.is_construction(id):
+			continue
+		var info: Dictionary = sm.sketch.entity_info(id)
+		if str(info.get("type", "")) != "line":
+			continue
+		var a: Vector2 = info["start"]
+		var b: Vector2 = info["end"]
+		var d: Vector2 = b - a
+		var len2 := d.length_squared()
+		if len2 < 1e-12:
+			continue
+		if absf(d.y) <= 1e-3 * sqrt(len2):
+			continue
+		var t := -a.dot(d) / len2
+		var on: Vector2 = a + d * t
+		if on.length() <= tol:
+			return true
+	return false
 
 
 static func _ellipse_centre_uv(sm: SketchMode) -> Vector2:
@@ -690,11 +789,16 @@ static func sketch_front_c(ctx: FilmContext) -> void:
 	if c0.distance_to(Vector2.ZERO) > 0.5:
 		FilmUI._fail("ellipse centre not at origin after place (got %s)" % str(c0))
 		return
+	dump_sketch_brief(ctx.main.sketch_mode, "after ellipse")
 	await construction_line(ctx, world(-50.0, 0.0), world(80.0, 0.0), "17° CL")
 	if _failed():
 		return
 	await dim_two(ctx, Vector2(50, 0), world(50.0, 0.0), mm_text("ANGLE_DEG"))
 	if not _ellipse_centre_held(ctx, c0, "Dim %s" % mm_text("ANGLE_DEG")):
+		return
+	dump_sketch_brief(ctx.main.sketch_mode, "after Dim 17")
+	if not _construction_axis_through_origin(ctx.main.sketch_mode):
+		FilmUI._fail("17° CL not through origin after Dim %s" % mm_text("ANGLE_DEG"))
 		return
 	var o_hi := jaw_outer(true)
 	var i_hi := jaw_inner(true)
@@ -718,19 +822,29 @@ static func sketch_front_c(ctx: FilmContext) -> void:
 	await dim_two(ctx, axis_17(), jaw_mid, mm_text("JAW_OFF"))
 	if not _ellipse_centre_held(ctx, c0, "Dim %s" % mm_text("JAW_OFF")):
 		return
+	dump_sketch_brief(ctx.main.sketch_mode, "before Dim 20")
 	await dim_one(ctx, jaw_mid, mm_text("JAW_LEN"))
 	if not _ellipse_centre_held(ctx, c0, "Dim %s" % mm_text("JAW_LEN")):
 		return
+	dump_sketch_brief(ctx.main.sketch_mode, "after Dim 20")
 	await mirror_entities(ctx, axis_17(), jaw_mid, jaw_outer(false))
 	if _failed():
+		return
+	dump_sketch_brief(ctx.main.sketch_mode, "after Mirror jaw")
+	if count_type(ctx.main.sketch_mode, "line") < 2:
+		FilmUI._fail("Mirror jaw missing after confirm (lines=%d %s)" % [
+			count_type(ctx.main.sketch_mode, "line"),
+			dump_contours(ctx.main.sketch_mode)])
 		return
 	await FilmSteps.three_point_arc(ctx, jaw_inner(false), throat(), jaw_inner(true), 0.0,
 			mm_text("R15"))
 	if _failed():
 		return
+	dump_sketch_brief(ctx.main.sketch_mode, "after R15")
 	await _trim_c_opening(ctx)
 	if _failed():
 		return
+	dump_sketch_brief(ctx.main.sketch_mode, "after mouth trim")
 	await coincident_on_curve(ctx, jaw_outer(true), jaw_tip_uv(true))
 	await coincident_on_curve(ctx, jaw_outer(false), jaw_tip_uv(false))
 	if _failed():

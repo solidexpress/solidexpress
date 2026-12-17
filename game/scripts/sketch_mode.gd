@@ -3563,6 +3563,98 @@ func _relation_redundant_message() -> String:
 	return "Redundant: " + _join_relation_names(names)
 
 
+## DimSpin millimetres with two non-parallel lines: the number is degrees.
+## Returns true when the angle was applied (caller must not also mint a length).
+func apply_chrome_dimension(mm_or_deg: float) -> bool:
+	if not active or sketch == null:
+		return false
+	var rad := deg_to_rad(mm_or_deg)
+	if selected.size() == 2:
+		var t0 := str(sketch.entity_info(selected[0]).get("type", ""))
+		var t1 := str(sketch.entity_info(selected[1]).get("type", ""))
+		if t0 == "line" and t1 == "line" and not _lines_parallel(selected[0], selected[1]):
+			var cid := _angle_cid_between(selected[0], selected[1])
+			if cid != "":
+				return _set_angle_cid(cid, rad)
+			return constrain("angle", rad) != ""
+	# dim_two click-first may leave one line selected while the ° callout
+	# already exists (film_spanner click 22). Smart Dim of one line then
+	# DimSpin (JAW_LEN) updates that length instead of a leftover pair.
+	if not dimensions.is_empty():
+		var dim: Dictionary = dimensions[dimensions.size() - 1]
+		var cid := str(dim.get("cid", ""))
+		if cid != "":
+			var kind := str(dim.get("type", ""))
+			if kind == "angle":
+				return _set_angle_cid(cid, rad)
+			var ids: Array = dim.get("ids", [])
+			if kind == "distance" and ids.size() == 1:
+				return _set_distance_cid(cid, mm_or_deg)
+	return false
+
+
+func _set_angle_cid(cid: String, rad: float) -> bool:
+	return _set_dim_cid(cid, rad, "angle: success")
+
+
+func _set_distance_cid(cid: String, mm: float) -> bool:
+	return _set_dim_cid(cid, mm, "distance: success")
+
+
+func _set_dim_cid(cid: String, value: float, ok: String) -> bool:
+	if not sketch.set_constraint_value(cid, value):
+		return false
+	for i in range(dimensions.size()):
+		if str(dimensions[i].get("cid", "")) == cid:
+			dimensions[i]["value"] = value
+			break
+	run_solve()
+	_redraw()
+	status.emit(ok)
+	return true
+
+
+func _pair_has_driving_dim(ida: String, idb: String) -> bool:
+	if sketch == null or ida == "" or idb == "" or ida == idb:
+		return false
+	for cid in sketch.constraint_ids():
+		var info: Dictionary = sketch.constraint_info(str(cid))
+		var t := str(info.get("type", ""))
+		if t != "distance" and t != "angle":
+			continue
+		var hit_a := false
+		var hit_b := false
+		for ref in info.get("refs", []):
+			if typeof(ref) != TYPE_DICTIONARY:
+				continue
+			var eid := str(ref.get("entity", ""))
+			hit_a = hit_a or eid == ida
+			hit_b = hit_b or eid == idb
+		if hit_a and hit_b:
+			return true
+	return false
+
+
+func _angle_cid_between(ida: String, idb: String) -> String:
+	if sketch == null or ida == "" or idb == "" or ida == idb:
+		return ""
+	for cid in sketch.constraint_ids():
+		var info: Dictionary = sketch.constraint_info(str(cid))
+		if str(info.get("type", "")) != "angle":
+			continue
+		var hit_a := false
+		var hit_b := false
+		for ref in info.get("refs", []):
+			if typeof(ref) != TYPE_DICTIONARY:
+				continue
+			var eid := str(ref.get("entity", ""))
+			hit_a = hit_a or eid == ida
+			hit_b = hit_b or eid == idb
+		if hit_a and hit_b:
+			return str(cid)
+	return ""
+
+
 ## Applies a constraint to the current selection. Supported types:
 ## horizontal/vertical (each selected line), parallel/perpendicular/equal
 ## (two entities), coincident (nearest endpoints of two lines), distance
@@ -7080,11 +7172,17 @@ func _click_smart_dim(pos2: Vector2) -> void:
 			# Empty space used to mint an angle (walk 6 80 → 90° then deleted;
 			# walk 7 stray 90° next to 17°) when the intended pick missed.
 			if hit_sel == str(selected[0]) or hit_sel == str(selected[1]):
-				var a_ref := {"entity": selected[0], "role": "self"}
-				var b_ref := {"entity": selected[1], "role": "self"}
-				if _dispatch_smart_dim(SmartDimTable.Channel.SELECTION, a_ref, b_ref):
-					_smart_dim_first = null
-					return
+				# Pair already has its offset/angle: the click is the next
+				# dim (film_spanner JAW_LEN after JAW_OFF 12.5 minted
+				# start-to-start 20 mm and the C pad went 1594 not 1495).
+				if _pair_has_driving_dim(selected[0], selected[1]):
+					_set_selected([hit_sel])
+				else:
+					var a_ref := {"entity": selected[0], "role": "self"}
+					var b_ref := {"entity": selected[1], "role": "self"}
+					if _dispatch_smart_dim(SmartDimTable.Channel.SELECTION, a_ref, b_ref):
+						_smart_dim_first = null
+						return
 	var center_ref := _center_ref_near(pos2)
 	if not center_ref.is_empty():
 		if not _smart_dim_pending.is_empty():
@@ -7705,7 +7803,10 @@ func _entity_has_driving_angle(eid: String) -> bool:
 
 
 func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false) -> void:
-	if not infer_enabled or lid == "":
+	if lid == "":
+		return
+	if not infer_enabled:
+		SketchOriginAnchor.pin_line_through_origin(sketch, lid)
 		return
 	# Pin after H/V+solve. Fix-first froze a 0.3 mm off-axis origin line
 	# (run_infer_tests) so Horizontal could not flatten it.
@@ -7768,6 +7869,7 @@ func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false)
 			sketch.add_constraint("fix", [{"entity": lid, "role": "self"}], 0.0)
 	if origin_line:
 		SketchOriginAnchor.pin_vertex_at_origin(sketch, lid)
+	SketchOriginAnchor.pin_line_through_origin(sketch, lid)
 
 
 ## Endpoint lying on a circle, with the segment perpendicular to the radius,

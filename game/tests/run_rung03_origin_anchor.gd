@@ -27,6 +27,7 @@ func _run() -> void:
 	await _case("infer off circle", _infer_off_circle)
 	await _case("infer off rect", _infer_off_rect)
 	await _case("ellipse centre at origin", _ellipse_origin)
+	await _case("construction CL through origin", _construction_cl_origin)
 
 
 func _centre_rect_origin(ctx: FilmContext) -> void:
@@ -201,6 +202,62 @@ func _ellipse_origin(ctx: FilmContext) -> void:
 	var c2: Vector2 = after[0]["center"]
 	print("  ellipse centre after Dim 55 %s" % str(c2))
 	check(c2.distance_to(Vector2.ZERO) <= 0.5, "Dim 55 does not move the ellipse centre (got %s)" % str(c2))
+
+
+func _construction_cl_origin(ctx: FilmContext) -> void:
+	var sm: SketchMode = ctx.main.sketch_mode
+	sm.set_tool(SketchMode.Tool.CENTERLINE)
+	await _click_uv(ctx, ctx.main.get_viewport(), Vector2(-40, 0))
+	await _click_uv(ctx, ctx.main.get_viewport(), Vector2(80, 0))
+	await process_frame
+	var x_id := ""
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "line":
+			x_id = str(id)
+			break
+	check(x_id != "", "horizontal CL")
+	var ang := deg_to_rad(17.0)
+	sm.set_tool(SketchMode.Tool.CENTERLINE)
+	await _click_uv(ctx, ctx.main.get_viewport(), Vector2(-50.0 * cos(ang), -50.0 * sin(ang)))
+	await _click_uv(ctx, ctx.main.get_viewport(), Vector2(80.0 * cos(ang), 80.0 * sin(ang)))
+	await process_frame
+	var slant_id := ""
+	for id in sm.sketch.entity_ids():
+		if str(id) != x_id and str(sm.sketch.entity_info(id).get("type", "")) == "line":
+			slant_id = str(id)
+			break
+	check(slant_id != "", "17° CL")
+	SketchOriginAnchor.pin_line_through_origin(sm.sketch, x_id)
+	SketchOriginAnchor.pin_line_through_origin(sm.sketch, slant_id)
+	var cid: String = sm.sketch.add_constraint("angle", [
+		{"entity": x_id, "role": "self"},
+		{"entity": slant_id, "role": "self"}], ang)
+	check(cid != "", "driving 17°")
+	sm.run_solve()
+	sm._set_selected([x_id, slant_id])
+	ctx.main._apply_dimension(17.0)
+	await process_frame
+	check(_cl_through_origin(sm, slant_id), "17° CL stays through origin after typed 17")
+	var dist17 := 0
+	for dcid in sm.sketch.constraint_ids():
+		var info: Dictionary = sm.sketch.constraint_info(str(dcid))
+		if str(info.get("type", "")) == "distance" and absf(float(info.get("value", 0.0)) - 17.0) <= 0.05:
+			dist17 += 1
+	check(dist17 == 0, "typed 17 on the angle pair does not mint 17 mm (got %d)" % dist17)
+
+
+func _cl_through_origin(sm: SketchMode, lid: String) -> bool:
+	var info: Dictionary = sm.sketch.entity_info(lid)
+	if str(info.get("type", "")) != "line":
+		return false
+	var a: Vector2 = info["start"]
+	var b: Vector2 = info["end"]
+	var d: Vector2 = b - a
+	var len2 := d.length_squared()
+	if len2 < 1e-12:
+		return false
+	var t := -a.dot(d) / len2
+	return (a + d * t).length() <= 0.5
 
 
 func _ellipses(sm: SketchMode) -> Array:
