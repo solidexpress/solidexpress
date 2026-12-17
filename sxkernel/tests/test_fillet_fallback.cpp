@@ -186,8 +186,8 @@ TEST_CASE("R30 mixed neck plus a long plate edge still wedges the neck",
     // handle-top edge used to refuse the whole set (limit 26) before
     // the void-wedge ran. Drop the extras; R30 still lands.
     // confirm-r24: tessellated crotch XY drift >1 mm still hit !neck
-    // refuse; XY_ALIGN_MM is 3.0 so a 2.5 mm off-vertical 6 mm Z-edge
-    // still wedges.
+    // refuse; XY_ALIGN_MM is 5.0 so a 2.5 mm off-vertical 6 mm Z-edge
+    // still wedges. confirm-r32 rematch covers a 10 mm C-generator pick.
     Document doc;
     FeatureGraph& g = doc.graph();
 
@@ -486,6 +486,96 @@ TEST_CASE("rung07 replica neck volume after R30 and R20", "[exactness][fillet][r
     // crotch and must land both edges (analytic 170).
     CHECK(v30 - v_boss > 400.0);
     CHECK(v_neck - v30 > 100.0);
+}
+
+TEST_CASE("R30 rematches a nearby non-neck pick to the 6mm crotch",
+          "[exactness][fillet][rung07]") {
+    // Walk 7 A24 confirm-r32: `_z_edge_near` dir.z≥0.9 picked a 6 mm-ish
+    // fragment that missed is_neck (XY drift), so graph_add_fillet died
+    // as limit 26 and the UI retry echoed the same warning. Film
+    // z_edges_near requires XY≤0.6 and R30 landed. Kernel rematch from
+    // the pick XY must still wedge the handle-thick crotch, not refuse.
+    Document doc;
+    FeatureGraph& g = doc.graph();
+
+    Feature csk;
+    csk.type = FeatureType::Sketch;
+    csk.sketch = std::make_shared<Sketch>("C");
+    add_c_profile(*csk.sketch);
+    auto csk_id = g.add(std::move(csk));
+    Feature cext;
+    cext.type = FeatureType::Extrude;
+    cext.params = {{"sketch", csk_id.str()},
+                   {"distance", 10.0},
+                   {"op", "new"},
+                   {"end", "midplane"}};
+    auto cext_id = g.add(std::move(cext));
+
+    Feature hsk;
+    hsk.type = FeatureType::Sketch;
+    hsk.sketch = std::make_shared<Sketch>("Handle");
+    hsk.sketch->add_line(22.0, 10.0, 80.0, 10.0);
+    hsk.sketch->add_line(80.0, 10.0, 80.0, -10.0);
+    hsk.sketch->add_line(80.0, -10.0, 22.0, -10.0);
+    hsk.sketch->add_line(22.0, -10.0, 22.0, 10.0);
+    auto hsk_id = g.add(std::move(hsk));
+    Feature hext;
+    hext.type = FeatureType::Extrude;
+    hext.params = {{"sketch", hsk_id.str()},
+                   {"distance", 6.0},
+                   {"op", "fuse"},
+                   {"end", "midplane"},
+                   {"target", cext_id.str()}};
+    g.add(std::move(hext));
+
+    std::string err;
+    REQUIRE(g.regenerate(doc, &err));
+    INFO(err);
+    const Body* body = doc.body(g.feature(cext_id)->output_body);
+    REQUIRE(body != nullptr);
+    const double v0 = shape::volume(body->shape);
+
+    json wrong = json::array();
+    for (const auto& xy : {std::pair<double, double>{22.0, 10.0}, {22.0, -10.0}}) {
+        std::string best;
+        double best_d = 8.0;
+        for (const auto& eid : body->subshape_ids.at(EntityKind::Edge)) {
+            TopoDS_Shape s = doc.resolve(eid);
+            if (s.IsNull() || s.ShapeType() != TopAbs_EDGE) continue;
+            const TopoDS_Edge e = TopoDS::Edge(s);
+            const double len = edge_len(e);
+            const gp_Pnt m = edge_mid(e);
+            // Skip the real 6 mm handle necks; seed rematch from a nearby
+            // non-neck (2 mm C stub or a short T-junction remnant).
+            if (std::abs(len - 6.0) <= 0.6 &&
+                (std::abs(m.Y() - 10.0) <= 0.6 || std::abs(m.Y() + 10.0) <= 0.6) &&
+                m.X() > 15.0 && m.X() < 35.0)
+                continue;
+            const double d = std::hypot(m.X() - xy.first, m.Y() - xy.second);
+            if (d < best_d) {
+                best_d = d;
+                best = eid.str();
+            }
+        }
+        REQUIRE_FALSE(best.empty());
+        wrong.push_back(best);
+    }
+    REQUIRE(wrong.size() >= 2);
+
+    Feature fil;
+    fil.type = FeatureType::Fillet;
+    fil.name = "fillet R30 rematch";
+    fil.params = {{"target", cext_id.str()}, {"radius", 30.0}, {"edges", wrong}};
+    g.add(std::move(fil));
+    err.clear();
+    REQUIRE(g.regenerate(doc, &err));
+    INFO(err);
+    const Body* after = doc.body(g.feature(cext_id)->output_body);
+    REQUIRE(after != nullptr);
+    REQUIRE(shape::is_valid(after->shape));
+    const double dv = shape::volume(after->shape) - v0;
+    WARN("rematch R30 dv=" << dv << " picks=" << wrong.size());
+    CHECK(dv == Approx(858.0).margin(120.0));
 }
 
 TEST_CASE("fillet r=30 on a thick plate edge set is refused", "[fillet][rung03]") {

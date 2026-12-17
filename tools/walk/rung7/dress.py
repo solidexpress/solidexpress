@@ -38,14 +38,19 @@ class DressGestures:
         return {"status": self.S(), "radius": shown or self.field("finish:StripR")}
 
     def _z_edge_near(self, x: float, y: float, want_len: float, max_d: float = 4.0) -> dict | None:
+        # Same gate as film `z_edges_near`: chord ≈ HANDLE_T and XY endpoints
+        # within 0.6 mm. dir.z≥0.9 + length±1.2 used to pick a tilted 6 mm
+        # fragment; kernel is_neck then missed and R30 died as limit 26
+        # (confirm-r32 A24, [7-A26-neck]).
         best = None
         best_d = max_d
         for edge in self.edges():
-            direction = edge.get("dir") or [0, 0, 0]
-            if abs(float(direction[2])) < 0.9:
+            a = edge.get("a") or [0, 0, 0]
+            b = edge.get("b") or [0, 0, 0]
+            if abs(float(a[0]) - float(b[0])) > 0.6 or abs(float(a[1]) - float(b[1])) > 0.6:
                 continue
             length = float(edge.get("length") or 0.0)
-            if abs(length - want_len) > 1.2:
+            if abs(length - want_len) > 0.6:
                 continue
             centre = self._edge_centre(edge)
             dist = ((centre[0] - x) ** 2 + (centre[1] - y) ** 2) ** 0.5

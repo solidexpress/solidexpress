@@ -517,9 +517,15 @@ struct NeckFillet {
     // off-vertical after the 17° ellipse trim. 0.2/1.0 refused is_neck,
     // mixed with the other crotch, and R30 died as limit 26 without a wedge
     // (confirm-r24: volume unchanged 41698, Timeline no fillet, R30 still
-    // armed — [7-A26-neck] f001). 3 mm still "nearly vertical" on 6 mm Z.
-    static constexpr double XY_ALIGN_MM = 3.0;
+    // armed — [7-A26-neck] f001). confirm-r32: walk `_z_edge_near` dir.z≥0.9
+    // picked a 6 mm-ish fragment with XY drift >3 mm; film `z_edges_near`
+    // requires XY ≤0.6 and R30 landed. 5 mm still "nearly vertical" on 6 mm Z.
+    // Handle-thick only: 2 mm C-above-handle stubs and 10 mm head generators
+    // are not the 6 mm neck (confirm-r32 rematch seeds those stubs).
+    static constexpr double XY_ALIGN_MM = 5.0;
     static constexpr double MIN_Z_LEN = 0.2;
+    static constexpr double HANDLE_Z_LEN = 6.0;
+    static constexpr double HANDLE_Z_TOL = 1.5;
     static constexpr double RADIUS_VS_THICK = 2.0;
     static constexpr double AABB_XZ_SLACK = 1.0;
     static constexpr double MIN_VOLUME = 0.5;
@@ -571,8 +577,10 @@ struct NeckFillet {
             return false;
         z0 = std::min(a.Z(), b.Z());
         z1 = std::max(a.Z(), b.Z());
-        if (z1 - z0 < MIN_Z_LEN) return false;
-        return radius > RADIUS_VS_THICK * (z1 - z0) + 1e-6;
+        const double zlen = z1 - z0;
+        if (zlen < MIN_Z_LEN) return false;
+        if (std::abs(zlen - HANDLE_Z_LEN) > HANDLE_Z_TOL) return false;
+        return radius > RADIUS_VS_THICK * zlen + 1e-6;
     }
 
     static bool any(const std::vector<TopoDS_Edge>& edges, double radius) {
@@ -1044,6 +1052,32 @@ bool apply_fillet_chamfer(ApplyCtx& ctx) {
         }
         std::vector<TopoDS_Edge> necks = NeckFillet::neck_only(resolved, asked);
         bool neck = !necks.empty();
+        // Walk 7 A24 (confirm-r32): picked 6 mm fragments that missed
+        // XY_ALIGN, so neck_only was empty and R30 died as limit 26 before
+        // any wedge. The real 6 mm crotch is still on the body at that XY —
+        // rematch from the pick mids (same window as map_neck_xy after a
+        // sibling fuse) and fillet those.
+        if (!neck) {
+            necks = NeckFillet::map_neck_xy(tb->shape, NeckFillet::edge_mids(resolved),
+                                            asked);
+            neck = !necks.empty();
+            if (neck) {
+                ctx.graph.add_warning(ctx.feature.id,
+                                      ctx.feature.name + ": fillet rematched " +
+                                          std::to_string(necks.size()) +
+                                          " neck edges");
+                resolved = necks;
+                limit = std::numeric_limits<double>::infinity();
+                limit_edge.Nullify();
+                for (const auto& edge : resolved) {
+                    const double this_limit = 0.5 * min_departure_length(tb->shape, edge);
+                    if (this_limit < limit) {
+                        limit = this_limit;
+                        limit_edge = edge;
+                    }
+                }
+            }
+        }
         // Keep the 0.5×departure refuse for slots / boxes. Neck R30 on a 6 mm
         // Z-edge is allowed to try MakeFillet and the void-angle fuse — only
         // those neck edges, not a mixed plate-face pick that happens to

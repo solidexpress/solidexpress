@@ -105,7 +105,10 @@ class Rows07Chunk3:
     def row_A24(self) -> None:
         status, ids = self.fillet_z_edges(f"{self.mm('R30'):g}", self.neck_open_xys())
         bodies = list(self.refresh("bodies").get("bodies") or [])
-        self.clause("fillet 30", "Fillet" in status or "30" in status or bool(ids), f"{status} ids={ids}")
+        types = [str(f.get("type", "")) for f in (self.refresh("features").get("features") or [])]
+        # confirm-r32: `"Fillet" in status` matched the limit-26 warning with
+        # no feature added. Require a fillet in the graph.
+        self.clause("fillet 30", types.count("fillet") >= 1, f"{status} ids={ids} types={types}")
         self.clause("open neck", bool(ids) and self.bbox_y_ok(), f"n={len(ids)} y_ok={self.bbox_y_ok()}")
         self.clause("one body", len(bodies) == 1, str(bodies))
 
@@ -113,7 +116,8 @@ class Rows07Chunk3:
     def row_A25(self) -> None:
         status, ids = self.fillet_z_edges(f"{self.mm('R20'):g}", self.neck_box_xys())
         bodies = list(self.refresh("bodies").get("bodies") or [])
-        self.clause("fillet 20", "Fillet" in status or "20" in status or bool(ids), f"{status} ids={ids}")
+        types = [str(f.get("type", "")) for f in (self.refresh("features").get("features") or [])]
+        self.clause("fillet 20", types.count("fillet") >= 2, f"{status} ids={ids} types={types}")
         self.clause("box neck", bool(ids) and self.bbox_y_ok(), f"n={len(ids)} y_ok={self.bbox_y_ok()}")
         self.clause("one body", len(bodies) == 1, str(bodies))
 
