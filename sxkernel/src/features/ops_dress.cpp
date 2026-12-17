@@ -533,6 +533,11 @@ struct NeckFillet {
     static constexpr double VOID_ANGLE_MIN_RAD = 100.0 * M_PI / 180.0;
     static constexpr double UNIFY_LIN = 1e-6;
     static constexpr double UNIFY_ANG = 1e-4;
+    // Walk 7 A26: R30 on the 17° ellipse crotch leaves a 4 µm T-junction on
+    // z=±3 (3 faces, 3MF n=4 at (22.935,10.02)). The Z-edge is 3.6 µm off
+    // vertical after trim+fuse; a square-Z wedge misses that stub. Same
+    // fuzzy as sketch fuse. Do not weaken mesh_edges_closed.
+    static constexpr double FUSE_FUZZY_MM = 0.01;
 
     static TopoDS_Shape aabb_of(const TopoDS_Shape& body, bool slack_y) {
         Bnd_Box box;
@@ -677,6 +682,7 @@ struct NeckFillet {
         add = clip_add(shape, add);
         if (add.IsNull() || shape::volume(add) < MIN_VOLUME) return false;
         BRepAlgoAPI_Fuse fuse(shape, add);
+        fuse.SetFuzzyValue(FUSE_FUZZY_MM);
         fuse.Build();
         if (!fuse.IsDone()) return false;
         TopoDS_Shape fused = fuse.Shape();

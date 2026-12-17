@@ -180,6 +180,12 @@ TEST_CASE("fillet wedge recovers R30 on elliptical C neck", "[exactness][fillet]
     CHECK(std::abs(dv) > 1.0);
     // Two Z-edges, analytic V_30 = 858. Clip/wedge must not leave ~half.
     CHECK(dv == Approx(858.0).margin(120.0));
+    // Walk 7 A26: R30 on the 17° crotch left 2 T-junction 3MF edges (n=4,
+    // 4 µm at z=±3). Fuzzy fuse must keep the mesh closed.
+    sx::test::TmpFile mf("sx_c_neck_r30.3mf");
+    std::string export_err;
+    REQUIRE(interop::export_3mf(doc, mf.path, &export_err));
+    INFO(export_err);
 }
 
 TEST_CASE("R30 mixed neck plus a long plate edge still wedges the neck",
@@ -627,3 +633,4 @@ TEST_CASE("fillet r=30 on a thick plate edge set is refused", "[fillet][rung03]"
     INFO(err);
     CHECK(err.find("limit") != std::string::npos);
 }
+

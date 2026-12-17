@@ -1,5 +1,6 @@
 # Rung 8 progress
 
+- WIP fix8y: walk 7 A26. A24 R30 left 2 T-junction 3MF edges (n=4, 4 µm at z=±3, 3 BRep faces) from a 3.6 µm off-vertical crotch. Neck fuse fuzzy 0.01 (not AABB Common). A23+R30+R20 vol 42850.9 3MF closed. C-neck 3MF exact-delta. **f022/f023/f055**. No PR.
 - WIP fix8y: walk 7 A24/A25. Iso A21–L4: two fillets, R30 dv=971, R20 dv=170, L4 PASS. A26 3MF still open 2/6238 on the walk C (replica 3MF closed). confirm-r32 **f022/f023/f055**. No PR.
 - WIP fix8y: walk 7 A24/A25 R30/R20. confirm-r32 **f022/f023/f055** closed `film_spanner`. A24 picked 2 ids then `Fillet r=30.00 exceeds the 26.000 mm limit set by the 6.000 mm vertical edge` (no feature); A25 R20 +170 (V_20) one fillet; A26 vol 41869 want 42733. Walk `_z_edge_near` dir.z≥0.9 allowed a tilted 6 mm fragment; film `z_edges_near` XY≤0.6. Kernel rematch + XY_ALIGN 5.0 + picker match. No PR.
 - WIP fix8y: next is walk 7 A24/A25 R30/R20 (confirm-r32 A26 vol 41869 vs 42733; L4 one fillet). `film_spanner` diagnosis stays: **f022** DimSpin 17 mm on the 17° pair, **f023** `distance: success` yanked the CL off origin, **f055** Mirror `selected=[]`. Product `460a723e` closed that (5/5, TRACE 1495.7). No PR.
