@@ -17,9 +17,11 @@
 #include "sx/exactness.hpp"
 #include "sx/features.hpp"
 #include "sx/ids.hpp"
+#include "sx/interop.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sketch.hpp"
 #include "sx/sketch_tools.hpp"
+#include "test_temp.hpp"
 
 using namespace sx;
 using nlohmann::json;
@@ -486,6 +488,10 @@ TEST_CASE("rung07 replica neck volume after R30 and R20", "[exactness][fillet][r
     // crotch and must land both edges (analytic 170).
     CHECK(v30 - v_boss > 400.0);
     CHECK(v_neck - v30 > 100.0);
+    sx::test::TmpFile mf("sx_rung07_replica_neck.3mf");
+    std::string export_err;
+    REQUIRE(interop::export_3mf(doc, mf.path, &export_err));
+    INFO(export_err);
 }
 
 TEST_CASE("R30 rematches a nearby non-neck pick to the 6mm crotch",
@@ -576,6 +582,10 @@ TEST_CASE("R30 rematches a nearby non-neck pick to the 6mm crotch",
     const double dv = shape::volume(after->shape) - v0;
     WARN("rematch R30 dv=" << dv << " picks=" << wrong.size());
     CHECK(dv == Approx(858.0).margin(120.0));
+    sx::test::TmpFile mf("sx_r30_rematch_neck.3mf");
+    std::string export_err;
+    REQUIRE(interop::export_3mf(doc, mf.path, &export_err));
+    INFO(export_err);
 }
 
 TEST_CASE("fillet r=30 on a thick plate edge set is refused", "[fillet][rung03]") {

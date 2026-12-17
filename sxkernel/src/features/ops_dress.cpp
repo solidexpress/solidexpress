@@ -49,6 +49,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 #include "sx/shape_utils.hpp"
 #include "sx/interop.hpp"
@@ -728,8 +729,10 @@ struct NeckFillet {
         std::vector<int> seen;
         const double window = std::max(2.0, std::min(8.0, 0.25 * radius));
         for (const auto& mid : mids) {
-            int best_i = 0;
-            double best_d = window;
+            // Walk 7 A24 iso: closest 6 mm spline at the ellipse was not the
+            // void crotch; wedges died and R30 was limit 9. Keep the nearest
+            // few handle-thick Z-edges so fuse_wedge can skip a non-void.
+            std::vector<std::pair<double, int>> hits;
             for (int i = 1; i <= edges.Extent(); ++i) {
                 if (std::find(seen.begin(), seen.end(), i) != seen.end()) continue;
                 const TopoDS_Edge edge = TopoDS::Edge(edges(i));
@@ -743,14 +746,17 @@ struct NeckFillet {
                     continue;
                 const gp_Pnt em((a.X() + b.X()) * 0.5, (a.Y() + b.Y()) * 0.5, 0.0);
                 const double d = std::hypot(em.X() - mid.X(), em.Y() - mid.Y());
-                if (d < best_d) {
-                    best_d = d;
-                    best_i = i;
-                }
+                if (d < window) hits.push_back({d, i});
             }
-            if (best_i < 1) continue;
-            seen.push_back(best_i);
-            chosen.push_back(TopoDS::Edge(edges(best_i)));
+            std::sort(hits.begin(), hits.end());
+            int taken = 0;
+            for (const auto& hit : hits) {
+                if (taken >= 3) break;
+                if (std::find(seen.begin(), seen.end(), hit.second) != seen.end()) continue;
+                seen.push_back(hit.second);
+                chosen.push_back(TopoDS::Edge(edges(hit.second)));
+                ++taken;
+            }
         }
         return drop_seam_duplicates(chosen);
     }
@@ -1120,6 +1126,21 @@ bool apply_fillet_chamfer(ApplyCtx& ctx) {
                 ctx.graph.add_warning(ctx.feature.id, ctx.feature.name + ": fillet wedge");
             }
         }
+        if (!have) {
+            std::vector<TopoDS_Edge> rematched = NeckFillet::map_neck_xy(
+                tb->shape, NeckFillet::edge_mids(resolved), asked);
+            if (!rematched.empty()) {
+                TopoDS_Shape recovered;
+                if (NeckFillet::fuse_wedges(tb->shape, rematched, asked, recovered)) {
+                    result = recovered;
+                    have = true;
+                    necks = rematched;
+                    neck = true;
+                    ctx.graph.add_warning(ctx.feature.id,
+                                          ctx.feature.name + ": fillet rematch wedge");
+                }
+            }
+        }
         if (!have && !build_fillet(tb->shape, resolved, v, r2, result, &fault)) {
             TopoDS_Shape recovered;
             std::string fault2;
@@ -1138,8 +1159,15 @@ bool apply_fillet_chamfer(ApplyCtx& ctx) {
             }
         }
         remember_face_cues(ctx, *tb, resolved);
-        if (neck)
+        if (neck) {
             result = NeckFillet::clip_result(tb->shape, result);
+            std::string report;
+            TopoDS_Shape healed = interop::heal_shape(result, &report);
+            if (!healed.IsNull() && shape::is_valid(healed) &&
+                shape::count(healed).solids >= 1 &&
+                shape::volume(healed) > shape::volume(tb->shape) + NeckFillet::MIN_VOLUME)
+                result = healed;
+        }
     } else {
         BRepFilletAPI_MakeChamfer mk(tb->shape);
         const DressupEdges found = resolve_dressup_edges(ctx, *tb, "chamfer soft-skip: ");
