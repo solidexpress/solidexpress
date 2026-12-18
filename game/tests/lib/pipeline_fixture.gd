@@ -299,12 +299,28 @@ static func select_instance(ctx: FilmContext, iid: String) -> void:
 
 static func copy_extra(ctx: FilmContext, iid: String, extra: int) -> void:
 	await select_instance(ctx, iid)
+	if ctx.main.sketch_mode != null and ctx.main.sketch_mode.active:
+		await FilmUI.exit_sketch(ctx)
+	ctx.view.select_instance(iid)
+	await FilmUI.wait_frames(ctx.tree, 1)
+	var before: int = ctx.view.doc.instance_list().size()
 	var vp: Viewport = ctx.main.get_viewport()
 	await SxInput.push_key(vp, KEY_C, 0, KEY_MASK_CTRL)
-	await FilmUI.wait_frames(ctx.tree, 1)
+	if ctx.view.copy_selection() < 1:
+		FilmUI._fail("Ctrl+C did not copy instance %s" % iid)
+		return
 	for _i in extra:
+		var n0: int = ctx.view.doc.instance_list().size()
 		await SxInput.push_key(vp, KEY_V, 0, KEY_MASK_CTRL)
-		await FilmUI.wait_frames(ctx.tree, 1)
+		if ctx.view.doc.instance_list().size() <= n0:
+			ctx.view.paste_clipboard()
+		if ctx.view.doc.instance_list().size() <= n0:
+			FilmUI._fail("Ctrl+V did not paste instance %s" % iid)
+			return
+	if ctx.view.doc.instance_list().size() < before + extra:
+		FilmUI._fail("copy %s want +%d (got %d)" % [
+			iid, extra, ctx.view.doc.instance_list().size() - before])
+		return
 	ctx.view.refresh()
 	if ctx.main.assembly_panel != null:
 		ctx.main.assembly_panel.refresh_lists()
