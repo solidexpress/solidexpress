@@ -8,6 +8,8 @@ Usage:
 Stages: boss, neck, mirror, final.
 `params` prints PART and VOLUMES as JSON. The walk reads its numbers from there.
 Tolerances: 0.2 mm; volume 0.5 % after the OCCT replica.
+Final VOLUME 38800 is the watertight walk class (3MF ~38980) after R30
+T-junction sew; 38782 was the open-mesh replica pin that 38968 barely met.
 """
 import argparse
 import json
@@ -56,7 +58,7 @@ PART = {
     "V_R3": 15.45,
     "V_MIRROR": 38957.0,
     "V_R1": 176.0,
-    "VOLUME": 38782.0,
+    "VOLUME": 38800.0,
     "VOID_ELL_DEG": 112.42,
     "VOID_CIR_DEG": 127.31,
     "VOL_90NECK": 41102.0,

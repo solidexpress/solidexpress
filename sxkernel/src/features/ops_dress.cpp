@@ -536,7 +536,9 @@ struct NeckFillet {
     // Walk 7 A26: R30 on the 17° ellipse crotch leaves a 4 µm T-junction on
     // z=±3 (3 faces, 3MF n=4 at (22.935,10.02)). The Z-edge is 3.6 µm off
     // vertical after trim+fuse; a square-Z wedge misses that stub. Same
-    // fuzzy as sketch fuse. Do not weaken mesh_edges_closed.
+    // fuzzy as sketch fuse. Do not weaken mesh_edges_closed. Iso A34 3MF
+    // 38979.7 / BRep 38987.5 is that filled gap (f001 Iso combo), not a
+    // 0.01-vs-0.005 weld halo — fuzzy 0.005 still 38979.723.
     static constexpr double FUSE_FUZZY_MM = 0.01;
 
     static TopoDS_Shape aabb_of(const TopoDS_Shape& body, bool slack_y) {

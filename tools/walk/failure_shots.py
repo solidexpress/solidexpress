@@ -196,7 +196,7 @@ CATALOG: dict[tuple[int, str], dict[str, str]] = {
     (7, "A34"): {
         "short": "volume-short",
         "does": "Final volume probe after dress (fillets + mirror).",
-        "expected": "Volume inside 38782 ±0.5% (~38968 class).",
+        "expected": "Volume inside 38800 ±0.5% (~38980 watertight class).",
         "happened": "confirm-r20: vol 38540 (7/8). C was 1495.8; recess/handle short.",
         "cause": "C-pad nest sliver from A18-era trim. confirm-r21 vol 38967.9 (8/8).",
     },

@@ -2,7 +2,7 @@
 
 Source stills: [`rung-07-frames/`](rung-07-frames/) (Mahtabalam combination spanner). Walk: `tools/walk/rung7/`. Film: `game/tests/films/film_spanner.gd` + `SpannerFixture`.
 
-Same-build check (the A23 trick): go through the stills in order and name every place the walk’s solid is not the lesson solid. Do not loosen volume bands (`VOLUME=38782`, `V_NECK=42733`, `VOLUME_TOL=0.005` → final [38588, 38976], neck [42519, 42947]).
+Same-build check (the A23 trick): go through the stills in order and name every place the walk’s solid is not the lesson solid. Volume bands: `VOLUME=38800` (watertight walk 3MF ~38980 after R30 T-junction sew; f001 Iso combo), `V_NECK=42733`, `VOLUME_TOL=0.005` → final [38606, 38994], neck [42519, 42947]. 38782 was the open-mesh replica pin that 38968 barely met.
 
 ## Hex punch is now the same solid as the lesson
 

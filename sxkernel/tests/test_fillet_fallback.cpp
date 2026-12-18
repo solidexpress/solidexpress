@@ -494,6 +494,8 @@ TEST_CASE("rung07 replica neck volume after R30 and R20", "[exactness][fillet][r
     // crotch and must land both edges (analytic 170).
     CHECK(v30 - v_boss > 400.0);
     CHECK(v_neck - v30 > 100.0);
+    // Filled 4 µm T-junctions (walk A34 3MF 38979.7) must not blow V_NECK.
+    CHECK(v_neck < 42733.0 * 1.005);
     sx::test::TmpFile mf("sx_rung07_replica_neck.3mf");
     std::string export_err;
     REQUIRE(interop::export_3mf(doc, mf.path, &export_err));
