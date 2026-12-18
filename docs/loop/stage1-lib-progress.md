@@ -1,5 +1,9 @@
 # Stage 1 library progress
 
+Step 2 of 11: deterministic sketch solver + region order. Branch
+`cursor/stage1-step02-solver-determinism-20261218` from step 1 tip
+`65f0ee80` (product still `3778b1fd`). No PR. Andy merges.
+
 Step 1 of 11: metrics script + ratchets. No product code change. Branch
 `cursor/stage1-step01-metrics-20261218` from `origin/main` `3778b1fd`
 (post-rung-8 cleanup #288; rung 8 merge `2ce9118c`). Reference measurements
@@ -58,6 +62,72 @@ counts.
 | Lint | **273** (e2e clean) + `ratchets ok (10 checked)` |
 | Critique | **9/10** |
 
+### Step 2 baseline (gates 1–4)
+
+Start commit: `65f0ee80` (product `3778b1fd`, same tree as step 1). Re-measured
+on this VM. Gate 3 ran immediately. Gates 1, 2, 4 need OCCT 8.0.1 (compiling
+to `~/.local/opt/occt-8.0.1`; `/opt` is not writable). Walk counts below are
+step 1's confirm on this product SHA; this step re-runs `confirm_all.sh`
+after the solver/region edits.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT | step 1: **516/0** + sxvoice **8/0** |
+| 2 Godot full | pending OCCT | step 1: **269/0** |
+| 3 Lint + ratchet | lint_suites **273** ok (93 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | this VM |
+| 4 8-walk confirm | step 1 **77/44/46/32/36/46/46/48** FAIL 0 | product SHA unchanged; re-run after edits |
+| 5 Critique | **9/10** | same stills; no product change yet |
+| 6 Side-effect snapshots | match start | no move yet |
+
+Line counts on start commit: sketch_mode **13179** / viewport_interaction **8492**
+/ main **5384** (funcs 546/384/263). Same as step 1.
+
+## Step 2 — pointer-key audit (read-only)
+
+d2ff61d3 already: `StableDoubles` arena in `solver_planegcs.cpp`; Constraint
+`serial` + `ConstraintLess`; sorted `declareUnknowns` by sketch param index.
+Still pointer-ordered:
+
+### `thirdparty/planegcs`
+
+| Site | Kind | Notes |
+|---|---|---|
+| `Util.h:37-40` | `MAP_pD_pD` / `MAP_pD_D` / `MAP_pD_I` / `SET_pD` | `std::map/set<double*>` default address order |
+| `GCS.h:113` | `MAP_pD_I pIndex` | filled in `declareUnknowns`; iterate-by-address |
+| `GCS.h:124` | `std::map<double*, vector<Constraint*>> p2c` | **no ParamLess** |
+| `GCS.h:123,139` | `c2p`, `redundant` | already `ConstraintLess` (serial) |
+| `SubSystem.h:44` | `MAP_pD_pD pmap` | pointer keys |
+| `SubSystem.h:48` | `std::map<double*, vector<Constraint*>> p2c` | **no ParamLess** |
+| `SubSystem.h:47` | `c2p` | already `ConstraintLess` |
+| `GCS.cpp:4543-4547` | `std::sort` + `set_union` on `double*` | address order; `set_union` uses `operator<` |
+| `SubSystem.cpp:63-71` | `SET_pD` + `set_intersection` | address order; intersection uses `operator<` |
+| `GCS.cpp:5507` | `map<Constraint*, SET_I, ConstraintLess>` | already serial |
+| `GCS.cpp:1805,5499` | `set<Constraint*, ConstraintLess>` | already serial |
+
+No `std::sort`/`unique` of `Constraint*` by address remains. Constraint
+creation tag is `Constraints.cpp:50-61` `next_constraint_serial` (thread_local).
+
+### `sxkernel/src/solver_planegcs.cpp`
+
+Params go through `StableDoubles::make` (contiguous `vector<double>`). Address
+order == creation order **inside one block**, but `MAP_pD_*` still compares
+pointers, so a param outside the arena (or SubSystem `pvals` copies) reintroduces
+heap order. `by_index` is `unordered_map`; unknowns are sorted by sketch index
+before `declareUnknowns` (lines 743-750). Extra ellipse-axis unknowns append
+in `attach_ellipse_verts` creation order.
+
+### Fix plan (not applied yet)
+
+1. `ParamLess` on creation index; register at `StableDoubles::make`,
+   `declareUnknowns`, `addConstraint`, SubSystem `pvals`. Clear serials in
+   `System` ctor. Mark each planegcs line `// SX determinism:`.
+2. `std::sort` / `set_union` / `set_intersection` of `double*` use `ParamLess`.
+3. Strengthen `test_solver_determinism.cpp` (rung-7/8 fixtures, 5 heap
+   shuffles + fork, bit-identical params + DOF / conflicting / redundant).
+4. GOAL B: quantised `llround(area*1e6)` / `llround(com*1e6)` + stable
+   boundary id; `stable_sort`; sort after each collecting `TopExp_Explorer`
+   in `sketch.cpp`. Catch2 `[determinism][regions]`.
+
 ## Critique — 9/10 (pass ≥ 9)
 
 Same rubric as confirm-r33: [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` **t0181** / **t0516**. No product edit in this step, so the walk-7 C pad, neck fillets, recess, and walk-8 bolted stack are the same class as rung 8. Walks **77/44/46/32/36/46/46/48**. Godot **269/0**. Kernel **516/0**. Off 10 unchanged: A24 first pick can still hit a 6 mm vertical before rematch; A34 vs 38800 stays filled T-junctions in-band.
@@ -74,6 +144,9 @@ critique **9/10**.
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
 - step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
 - step 1, confirm-stage1-s1 **DONE** walks **77/44/46/32/36/46/46/48**. Godot **269/0**. Kernel **516/0**. Lint **273**. Ratchet ok. Critique **9/10**. `CONFIRM_RC:0`. No PR.
+- step 2, cut `cursor/stage1-step02-solver-determinism-20261218` from `65f0ee80`, lines 13179/8492/5384
+- step 2, gate 3 lint_suites **273** e2e clean ratchet ok; OCCT compiling; kernel/godot/walks pending
+- step 2, audit pointer-keyed maps listed under "Step 2 — pointer-key audit"
 
 ## Findings
 
