@@ -46,7 +46,7 @@ critique **9/10**.
 - step 1, self-test: copy JSON, `largest_gd_lines` −1, `--check` exits 1 `RATCHET FAIL largest_gd_lines: 13178 -> 13179` (not committed)
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
 - step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
-- step 1, Godot ~73/269 jobs=1 fail 0 (`replan12_labels`). Kernel **516/0**. `fa8ee3d3`
+- step 1, Godot ~134/269 jobs=1 fail 0 (`replan21_angle`). Kernel **516/0**. `a1a862fa`
 
 ## Findings
 
