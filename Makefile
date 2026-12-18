@@ -2,7 +2,7 @@ BUILD_DIR := build
 GODOT := tools/godot/godot
 JOBS := $(shell nproc)
 
-.PHONY: all occt configure build test test-kernel test-godot test-godot-known-red preflight test-tools lint-rung01-e2e clean import movies publish-demo-movies sync-website check-website-demos release-linux fetch-godot-templates
+.PHONY: all occt configure build test test-kernel test-godot test-godot-known-red preflight test-tools lint-rung01-e2e check-metrics clean import movies publish-demo-movies sync-website check-website-demos release-linux fetch-godot-templates
 
 VERSION := $(shell cat VERSION 2>/dev/null || echo 0.0.0-dev)
 
@@ -60,6 +60,9 @@ test-godot-known-red:
 
 lint-rung01-e2e:
 	python3 tools/lint_rung01_e2e.py
+
+check-metrics:
+	python3 tools/metrics.py --repo . --check tools/metrics-ratchet.json
 
 test-tools:
 	@if [ -f tools/test_check_rung01.py ]; then python3 tools/test_check_rung01.py; fi
