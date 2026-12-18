@@ -29,9 +29,9 @@ in this VM snapshot; compile in flight before `make test-kernel`.
 | Gate | Count | Notes |
 |---|---|---|
 | 1 Kernel | **516/0** + sxvoice **8/0** (`kernel.rc=0`) | confirm-stage1-s1 |
-| 2 Godot full | in flight (~22 logs; jobs=1) | expect **269** run (93 ci + 176 full; +1 vs rung 8 `268` because post-rung-8 `film_pipeline`); no new red |
+| 2 Godot full | **269/0** (`godot.rc=0`) | +1 vs rung 8 `268` (`film_pipeline` from #288). No new red. |
 | 3 Lint + ratchet | lint_suites **273** ok (93 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | `make check-metrics` |
-| 4 8-walk confirm | pending | `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh`; want 77/44/46/32/36/46/46/48 |
+| 4 8-walk confirm | walk 1 in flight (PASS through A11c) | want 77/44/46/32/36/46/46/48 |
 | 5 Critique | pending | pass ≥ 9; no product change so expect 9/10 |
 | 6 Side-effect snapshots | pending | no move; diffs must match start |
 
@@ -46,7 +46,7 @@ critique **9/10**.
 - step 1, self-test: copy JSON, `largest_gd_lines` −1, `--check` exits 1 `RATCHET FAIL largest_gd_lines: 13178 -> 13179` (not committed)
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
 - step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
-- step 1, Godot ~203/269 jobs=1 fail 0 (`rung04_sweep`). Kernel **516/0**. `45d469a4`
+- step 1, Godot **269/0**. Walk 1 in flight (A11c PASS). Kernel **516/0** lint **273**. `2f509a09`
 
 ## Findings
 
