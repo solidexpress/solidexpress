@@ -27,6 +27,27 @@ case "$os" in
 esac
 TEMPLATES="${GODOT_TEMPLATES_DIR:-$TEMPLATES_DEFAULT}"
 
+# Extract a zip archive. The v0.1.7 Windows release job failed because unzip was
+# not on the Git Bash PATH ("unzip: command not found"; cause unconfirmed), so
+# fall back to bsdtar (Windows' tar.exe / macOS tar, both read zip) and then
+# Python's zipfile. Prefers unzip when available so Linux/macOS are unchanged.
+extract_zip() {
+  local zip="$1" dest="${2:-.}"
+  mkdir -p "$dest"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -o -q "$zip" -d "$dest"
+  elif tar -tf "$zip" >/dev/null 2>&1; then
+    tar -xf "$zip" -C "$dest"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -m zipfile -e "$zip" "$dest"
+  elif command -v python >/dev/null 2>&1; then
+    python -m zipfile -e "$zip" "$dest"
+  else
+    echo "No zip extractor found (need unzip, bsdtar, or python) for $zip" >&2
+    return 1
+  fi
+}
+
 mkdir -p "$TOOLS" "$TEMPLATES"
 cd "$TOOLS"
 
@@ -37,7 +58,7 @@ case "$os" in
     if [[ ! -x "$editor_path" ]]; then
       echo "Fetching Godot editor ${GODOT_BUILD} (Linux)..."
       curl -fsSL -o godot.zip "${BASE}/${editor_zip}"
-      unzip -o godot.zip
+      extract_zip godot.zip
       mv "Godot_v${GODOT_BUILD}-stable_linux.x86_64" godot
       chmod +x godot
       rm -f godot.zip
@@ -48,7 +69,7 @@ case "$os" in
     if [[ ! -x "$editor_path" ]]; then
       echo "Fetching Godot editor ${GODOT_BUILD} (macOS)..."
       curl -fsSL -o godot.zip "${BASE}/Godot_v${GODOT_BUILD}-stable_macos.universal.zip"
-      unzip -o godot.zip
+      extract_zip godot.zip
       app="Godot.app"
       if [[ ! -d "$app" ]]; then
         app="$(find . -maxdepth 1 -name 'Godot*.app' -print -quit)"
@@ -68,7 +89,7 @@ case "$os" in
     if [[ ! -f "$editor_path" ]]; then
       echo "Fetching Godot editor ${GODOT_BUILD} (Windows)..."
       curl -fsSL -o godot.zip "${BASE}/Godot_v${GODOT_BUILD}-stable_win64.exe.zip"
-      unzip -o godot.zip
+      extract_zip godot.zip
       if [[ -f "Godot_v${GODOT_BUILD}-stable_win64.exe" ]]; then
         mv "Godot_v${GODOT_BUILD}-stable_win64.exe" godot.exe
       elif [[ -f Godot_win64.exe ]]; then
@@ -91,7 +112,7 @@ if [[ ! -f "$TEMPLATES/version.txt" && ! -f "$TEMPLATES/linux_release.x86_64" &&
   curl -fsSL -o templates.zip "${BASE}/Godot_v${GODOT_BUILD}-stable_export_templates.tpz"
   rm -rf /tmp/godot-templates-unpack
   mkdir -p /tmp/godot-templates-unpack
-  unzip -o templates.zip -d /tmp/godot-templates-unpack
+  extract_zip templates.zip /tmp/godot-templates-unpack
   cp -a /tmp/godot-templates-unpack/templates/* "$TEMPLATES/"
   rm -rf /tmp/godot-templates-unpack templates.zip
 fi
