@@ -634,5 +634,13 @@
       "group": "Projects, end to end",
       "order": 41
     }
+  },
+  {
+    "id": "pipeline",
+    "title": "Pipeline assembly: pipes, nuts, pins, wrench",
+    "script": "res://tests/films/film_pipeline.gd",
+    "enabled": true,
+    "quit_after": 36000,
+    "blurb": "New Assembly, insert nut/pipe/wrench, in-context pin revolve, copies 2/16/8/1, concentric and coincident mates."
   }
 ]
