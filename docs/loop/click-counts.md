@@ -20,15 +20,15 @@ Not a pass/fail ratchet.
 
 ## Live totals (input-trace)
 
-Filled from `build/confirm-pr08` (`SX_JOBS=1 SX_WALK_JOBS=1`). Walks 3–8 still running.
+Filled from `build/confirm-pr08` (`SX_JOBS=1 SX_WALK_JOBS=1`). Walks 6–8 still running.
 
 | Walk | Clicks | Keys | Actions | Source |
 |---|---|---|---|---|
 | 1 | 289 | 443 | 732 | confirm-pr08 77/77 |
 | 2 | 124 | 111 | 235 | confirm-pr08 44/44 |
-| 3 | — | — | — | confirm |
-| 4 | — | — | — | confirm |
-| 5 | — | — | — | confirm |
+| 3 | 108 | 139 | 247 | confirm-pr08 46/46 |
+| 4 | 77 | 35 | 112 | confirm-pr08 32/32 |
+| 5 | 125 | 142 | 267 | confirm-pr08 36/36 |
 | 6 | — | — | — | confirm |
 | 7 | — | — | — | confirm |
 | 8 | — | — | — | confirm |
