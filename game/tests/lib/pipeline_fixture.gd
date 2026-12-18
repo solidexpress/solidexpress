@@ -234,7 +234,7 @@ static func end_edit_component(ctx: FilmContext) -> void:
 static func classify(doc: SxDocument) -> Dictionary:
 	var kind_of_source := {}
 	for inst in doc.instance_list():
-		var path := str(inst.get("source_path", "")).to_lower()
+		var path := str(inst.get("source_path", "")).get_file().to_lower()
 		var name := str(inst.get("name", "")).to_lower()
 		var src := str(inst.get("source_body", ""))
 		var kind := ""
