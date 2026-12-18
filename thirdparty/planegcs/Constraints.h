@@ -127,8 +127,8 @@ public:
     VEC_pD pvec;
     double scale;
     int tag;
-    // Creation order. Containers keyed by Constraint* order by this, not by address
-    // (address order follows malloc layout and made solves differ run to run).
+    // SX determinism: creation order. Containers keyed by Constraint* order by
+    // this, not by address (address order follows malloc layout).
     unsigned long long serial;
     // indicates that pvec has changed and saved pointers must be reconstructed (currently used only
     // in AngleViaPoint)
@@ -226,6 +226,7 @@ public:
 
 struct ConstraintLess
 {
+    // SX determinism: order Constraint* containers by creation serial, not address.
     bool operator()(const Constraint* a, const Constraint* b) const
     {
         return a->serial < b->serial;

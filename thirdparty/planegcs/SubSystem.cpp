@@ -26,6 +26,7 @@
 # pragma warning(disable : 4251)
 #endif
 
+#include <algorithm>
 #include <iostream>
 #include <iterator>
 
@@ -68,7 +69,9 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
             VEC_pD constr_params = (*constr)->params();
             s2.insert(constr_params.begin(), constr_params.end());
         }
-        std::set_intersection(s1.begin(), s1.end(), s2.begin(), s2.end(), std::back_inserter(tmpplist));
+        // SX determinism: intersection uses ParamLess, matching SET_pD order.
+        std::set_intersection(s1.begin(), s1.end(), s2.begin(), s2.end(),
+                              std::back_inserter(tmpplist), ParamLess{});
     }
 
     plist.clear();
@@ -105,8 +108,9 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
     pvals.resize(psize);
     pmap.clear();
     for (int j = 0; j < psize; j++) {
-        pmap[plist[j]] = &pvals[j];
         pvals[j] = *plist[j];
+        registerParam(&pvals[j]);  // SX determinism: pvals copies are new addresses
+        pmap[plist[j]] = &pvals[j];
     }
     for (MAP_pD_I::const_iterator itr = rindex.begin(); itr != rindex.end(); ++itr) {
         pmap[itr->first] = &pvals[itr->second];

@@ -121,7 +121,7 @@ private:
     std::vector<Constraint*> clist;
     std::vector<Constraint*> drivenConstraints;
     std::map<Constraint*, VEC_pD, ConstraintLess> c2p;                // constraint to parameter adjacency list
-    std::map<double*, std::vector<Constraint*>> p2c;  // parameter to constraint adjacency list
+    std::map<double*, std::vector<Constraint*>, ParamLess> p2c;  // SX determinism: creation index, not address
 
     std::vector<SubSystem*> subSystems, subSystemsAux;
     void clearSubSystems();

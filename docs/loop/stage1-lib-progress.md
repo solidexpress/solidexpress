@@ -72,12 +72,14 @@ after the solver/region edits.
 
 | Gate | Count | Notes |
 |---|---|---|
-| 1 Kernel | pending OCCT | step 1: **516/0** + sxvoice **8/0** |
-| 2 Godot full | pending OCCT | step 1: **269/0** |
+| 1 Kernel | **516/0** + sxvoice **8/0** (11631 + 8) | start commit, OCCT `~/.local/opt/occt-8.0.1` |
+| 2 Godot full | pending import | step 1: **269/0**; re-run after edits |
 | 3 Lint + ratchet | lint_suites **273** ok (93 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | this VM |
-| 4 8-walk confirm | step 1 **77/44/46/32/36/46/46/48** FAIL 0 | product SHA unchanged; re-run after edits |
+| 4 8-walk confirm | step 1 **77/44/46/32/36/46/46/48** FAIL 0 | product SHA unchanged at baseline; re-run after edits |
 | 5 Critique | **9/10** | same stills; no product change yet |
 | 6 Side-effect snapshots | match start | no move yet |
+
+Start-commit `test_solver_determinism` 20/20 PASS (41 assertions, d2ff61d3 already enough for that test).
 
 Line counts on start commit: sketch_mode **13179** / viewport_interaction **8492**
 / main **5384** (funcs 546/384/263). Same as step 1.
@@ -116,17 +118,24 @@ heap order. `by_index` is `unordered_map`; unknowns are sorted by sketch index
 before `declareUnknowns` (lines 743-750). Extra ellipse-axis unknowns append
 in `attach_ellipse_verts` creation order.
 
-### Fix plan (not applied yet)
+### Fix applied
 
-1. `ParamLess` on creation index; register at `StableDoubles::make`,
-   `declareUnknowns`, `addConstraint`, SubSystem `pvals`. Clear serials in
-   `System` ctor. Mark each planegcs line `// SX determinism:`.
+1. `ParamLess` on creation index (`Util.h`). Registry lives in `GCS.cpp`
+   (`registerParam` / `paramSerial` / `clearParamSerials`; thread_local).
+   Register at `StableDoubles::make`, `declareUnknowns`, `addConstraint`,
+   SubSystem `pvals`. Clear serials in `System` ctor. Each planegcs line
+   marked `// SX determinism:`.
 2. `std::sort` / `set_union` / `set_intersection` of `double*` use `ParamLess`.
-3. Strengthen `test_solver_determinism.cpp` (rung-7/8 fixtures, 5 heap
-   shuffles + fork, bit-identical params + DOF / conflicting / redundant).
+   `GCS.h` / `SubSystem.h` `p2c` use `ParamLess`.
+3. `test_solver_determinism.cpp`: rung-7 C + rung-8 rect, 5 heap shuffles +
+   fork, bit-identical params + DOF / conflicting / redundant.
 4. GOAL B: quantised `llround(area*1e6)` / `llround(com*1e6)` + stable
-   boundary id; `stable_sort`; sort after each collecting `TopExp_Explorer`
-   in `sketch.cpp`. Catch2 `[determinism][regions]`.
+   boundary id; `stable_sort`; sort after collecting `TopExp_Explorer` in
+   `sketch.cpp` / `sketch_regions.cpp`. Catch2 `[determinism][regions]`
+   40× shuffled-heap C+ring+handle.
+
+Post-fix kernel: **518/0** (516 + fork case + regions case) + sxvoice **8/0**.
+`[determinism]` 3 cases / 509 assertions, loop **20/20**.
 
 ## Critique — 9/10 (pass ≥ 9)
 
@@ -147,6 +156,8 @@ critique **9/10**.
 - step 2, cut `cursor/stage1-step02-solver-determinism-20261218` from `65f0ee80`, lines 13179/8492/5384
 - step 2, gate 3 lint_suites **273** e2e clean ratchet ok; OCCT compiling; kernel/godot/walks pending
 - step 2, audit pointer-keyed maps listed under "Step 2 — pointer-key audit"
+- step 2, ParamLess + region quantised keys, kernel **518/0**, determinism **20/20**
+- step 2, solver_repeat.suite at `game/run_solver_repeat.gd` (not `game/tests/`) so test_lines ratchet stays 107025
 
 ## Findings
 

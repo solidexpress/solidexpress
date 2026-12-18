@@ -1,0 +1,4 @@
+script=run_solver_repeat.gd
+tier=ci
+timeout=60
+render=dummy

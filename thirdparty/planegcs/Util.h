@@ -34,9 +34,27 @@ namespace GCS
 using VEC_pD = std::vector<double*>;
 using VEC_D = std::vector<double>;
 using VEC_I = std::vector<int>;
-using MAP_pD_pD = std::map<double*, double*>;
-using MAP_pD_D = std::map<double*, double>;
-using MAP_pD_I = std::map<double*, int>;
-using SET_pD = std::set<double*>;
+
+// SX determinism: maps/sets of double* order by creation index, not address.
+void clearParamSerials();
+void registerParam(double* p);
+unsigned long long paramSerial(const double* p);
+
+struct ParamLess {
+    bool operator()(const double* a, const double* b) const
+    {
+        const unsigned long long sa = paramSerial(a);
+        const unsigned long long sb = paramSerial(b);
+        if (sa != sb) {
+            return sa < sb;
+        }
+        return a < b;
+    }
+};
+
+using MAP_pD_pD = std::map<double*, double*, ParamLess>;
+using MAP_pD_D = std::map<double*, double, ParamLess>;
+using MAP_pD_I = std::map<double*, int, ParamLess>;
+using SET_pD = std::set<double*, ParamLess>;
 using SET_I = std::set<int>;
 }  // namespace GCS

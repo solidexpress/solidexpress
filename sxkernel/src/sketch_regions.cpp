@@ -36,6 +36,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <string>
+#include <tuple>
 
 namespace sx {
 namespace {
@@ -53,6 +56,34 @@ gp_Pnt face_com(const TopoDS_Shape& face) {
     GProp_GProps props;
     BRepGProp::SurfaceProperties(face, props);
     return props.CentreOfMass();
+}
+
+long long q6(double v) { return std::llround(v * 1e6); }
+
+std::string edge_sort_key(const TopoDS_Edge& e) {
+    BRepAdaptor_Curve c(e);
+    gp_Pnt a = c.Value(c.FirstParameter());
+    gp_Pnt b = c.Value(c.LastParameter());
+    auto ta = std::make_tuple(q6(a.X()), q6(a.Y()), q6(a.Z()));
+    auto tb = std::make_tuple(q6(b.X()), q6(b.Y()), q6(b.Z()));
+    if (tb < ta) std::swap(a, b);
+    char buf[192];
+    std::snprintf(buf, sizeof buf, "%lld %lld %lld %lld %lld %lld", q6(a.X()), q6(a.Y()),
+                  q6(a.Z()), q6(b.X()), q6(b.Y()), q6(b.Z()));
+    return buf;
+}
+
+std::string face_boundary_id(const TopoDS_Shape& face) {
+    std::vector<std::string> keys;
+    for (TopExp_Explorer ex(face, TopAbs_EDGE); ex.More(); ex.Next())
+        keys.push_back(edge_sort_key(TopoDS::Edge(ex.Current())));
+    std::sort(keys.begin(), keys.end());
+    std::string id;
+    for (const auto& k : keys) {
+        if (!id.empty()) id += '|';
+        id += k;
+    }
+    return id;
 }
 
 std::array<double, 2> uv_of(const SketchPlane& pl, const gp_Pnt& p) {
@@ -135,12 +166,18 @@ std::vector<TopoDS_Edge> sketch_edges(const Sketch& sk) {
 }
 
 void sort_faces(std::vector<TopoDS_Shape>& faces) {
-    std::sort(faces.begin(), faces.end(), [](const TopoDS_Shape& a, const TopoDS_Shape& b) {
-        double aa = shape::area(a), ba = shape::area(b);
-        if (std::abs(aa - ba) > 1e-9) return aa > ba;
-        gp_Pnt ca = face_com(a), cb = face_com(b);
-        if (std::abs(ca.X() - cb.X()) > 1e-9) return ca.X() < cb.X();
-        return ca.Y() < cb.Y();
+    std::stable_sort(faces.begin(), faces.end(), [](const TopoDS_Shape& a, const TopoDS_Shape& b) {
+        const long long qa = q6(std::abs(shape::area(a)));
+        const long long qb = q6(std::abs(shape::area(b)));
+        if (qa != qb) return qa > qb;
+        const gp_Pnt ca = face_com(a), cb = face_com(b);
+        const long long ax = q6(ca.X()), bx = q6(cb.X());
+        if (ax != bx) return ax < bx;
+        const long long ay = q6(ca.Y()), by = q6(cb.Y());
+        if (ay != by) return ay < by;
+        const long long az = q6(ca.Z()), bz = q6(cb.Z());
+        if (az != bz) return az < bz;
+        return face_boundary_id(a) < face_boundary_id(b);
     });
 }
 
@@ -164,8 +201,12 @@ std::vector<TopoDS_Shape> split_host(const TopoDS_Shape& host, const std::vector
         return {};
     }
     std::vector<TopoDS_Shape> faces;
-    for (TopExp_Explorer ex(splitter.Shape(), TopAbs_FACE); ex.More(); ex.Next()) {
-        TopoDS_Face f = TopoDS::Face(ex.Current());
+    std::vector<TopoDS_Shape> raw;
+    for (TopExp_Explorer ex(splitter.Shape(), TopAbs_FACE); ex.More(); ex.Next())
+        raw.push_back(ex.Current());
+    sort_faces(raw);
+    for (const auto& sh : raw) {
+        TopoDS_Face f = TopoDS::Face(sh);
         if (shape::area(f) < 1e-8) continue;
         faces.push_back(f);
     }
