@@ -22,6 +22,8 @@ func run_film(ctx: FilmContext) -> void:
 	await ctx.beat("Insert Components: nut, pipe, wrench", 0.4)
 	var files: Dictionary = PipelineFixture.files
 	if files.is_empty():
+		files = PipelineFixture.write_fixtures()
+	if files.is_empty():
 		FilmUI._fail("pipeline fixtures missing (validation writes them first)")
 		return
 	await PipelineFixture.insert_sxp(ctx, str(files["nut"]), "nut")
