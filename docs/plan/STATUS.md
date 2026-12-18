@@ -186,6 +186,9 @@ Part B: film `ubc_wrench` + `run_film_ubc_wrench_tests.gd` (`tier=full`). Suites
 
 `ubc_wrench` is on Release `demo-movies` and in `published-demos.json` and `demo-catalog.json`.
 
+## 0.1.7 — rung 8 (pipeline assembly)
+- SolidExpress `VERSION` is 0.1.7. Rung 8 (pipeline assembly, UBC ELEC391 Exercise 4) is fully makeable (#286).
+
 ## 0.1.6 — rung 7 (combination spanner)
 - SolidExpress `VERSION` is 0.1.6. Rung 7 (combination spanner, video RZB8m9li098) is fully makeable (#280).
 
