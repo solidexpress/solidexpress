@@ -412,11 +412,13 @@ jobs:
   # scripts/sx-publish-demo-movies, which uploads the WebMs and commits posters
   # + JSON, so sync-website only copies committed website/ files.
   sync-website:
+    # Rebuilding an existing tag (workflow_dispatch with tag=...) must not
+    # overwrite the live site with that tag's older website/ files.
+    if: ${{ inputs.tag == '' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
           submodules: false
 
       - name: Prepare baked manifest in website/
