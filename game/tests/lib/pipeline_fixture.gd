@@ -761,9 +761,10 @@ static func mate_wrench(ctx: FilmContext, kinds: Dictionary) -> void:
 	if not _ok():
 		return
 	# Walk lock_wrench: park the handle at +X on the +Y nut so final bbox is 322.5×229.
+	# Do not solve after this — solve pulls the handle onto the tangent and
+	# the AABB collapses to the flange in X (try8: 225×324).
 	doc.set_instance_fixed(wrench, false)
 	doc.set_instance_transform(wrench, Vector3(200.0, 94.0, 250.0), Vector3(0, 1, 0), 180.0)
-	doc.solve_mates()
 	ctx.view.refresh()
 
 
