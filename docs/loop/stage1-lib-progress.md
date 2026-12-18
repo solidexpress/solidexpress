@@ -30,7 +30,7 @@ in this VM snapshot; compile in flight before `make test-kernel`.
 |---|---|---|
 | 1 Kernel | pending | `make test-kernel` after OCCT install |
 | 2 Godot full | pending | `KEEP_GOING=1 make test-godot`; no new red vs start |
-| 3 Lint + ratchet | lint pending; ratchet **ok** (10 checked) | `make check-metrics` |
+| 3 Lint + ratchet | lint_suites **273** ok (93 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | `make check-metrics` |
 | 4 8-walk confirm | pending | `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh`; want 77/44/46/32/36/46/46/48 |
 | 5 Critique | pending | pass ≥ 9; no product change so expect 9/10 |
 | 6 Side-effect snapshots | pending | no move; diffs must match start |
@@ -45,7 +45,8 @@ critique **9/10**.
 - step 1, metrics.py + ratchet JSON, `--check` prints `ratchets ok (10 checked)`
 - step 1, self-test: copy JSON, `largest_gd_lines` −1, `--check` exits 1 `RATCHET FAIL largest_gd_lines: 13178 -> 13179` (not committed)
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
-- step 1, OCCT compile in flight; gates 1–4 after install
+- step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
+- step 1, OCCT compile in flight (~2735/5666); gates 1, 2, 4 after install
 
 ## Findings
 
