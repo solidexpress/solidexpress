@@ -20,12 +20,12 @@ Not a pass/fail ratchet.
 
 ## Live totals (input-trace)
 
-Filled after the post-rung-8 `confirm_all`. Until then the cells are empty.
+Filled from `build/confirm-pr08` (`SX_JOBS=1 SX_WALK_JOBS=1`). Walks 3–8 still running.
 
 | Walk | Clicks | Keys | Actions | Source |
 |---|---|---|---|---|
-| 1 | — | — | — | confirm |
-| 2 | — | — | — | confirm |
+| 1 | 289 | 443 | 732 | confirm-pr08 77/77 |
+| 2 | 124 | 111 | 235 | confirm-pr08 44/44 |
 | 3 | — | — | — | confirm |
 | 4 | — | — | — | confirm |
 | 5 | — | — | — | confirm |
