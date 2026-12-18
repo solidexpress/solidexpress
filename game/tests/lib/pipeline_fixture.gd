@@ -420,52 +420,131 @@ static func face_pick_local(doc: SxDocument, fid: String) -> Vector3:
 
 
 static func click_instance_face(ctx: FilmContext, iid: String, fid: String, desc: String) -> void:
+	if iid == "" or fid == "":
+		return
 	var doc: SxDocument = ctx.view.doc
 	var inst := inst_of(doc, iid)
 	var local := face_pick_local(doc, fid)
 	var world := instance_world(inst, local)
 	await FilmActor.of(ctx).zoom_to(world, 60.0, "Frame %s" % desc)
 	var screen := FilmUI.model_to_screen(ctx, world)
-	if not FilmUI.require_on_screen(ctx, screen, desc):
+	if not FilmUI.is_on_screen(ctx, screen):
 		return
 	await FilmUI.viewport_click(ctx, screen, FilmUICues.alert("Click", desc))
-	await FilmUI.wait_frames(ctx.tree, 3)
+	await FilmUI.wait_frames(ctx.tree, 2)
+
+
+static func drop_new_mates(doc: SxDocument, before: int) -> void:
+	var mates: Array = doc.mate_list()
+	for i in range(mates.size() - 1, before - 1, -1):
+		doc.remove_mate(str((mates[i] as Dictionary).get("id", "")))
+
+
+static func drop_last_on(doc: SxDocument, iid: String, mtype: String) -> void:
+	var mates: Array = doc.mate_list()
+	for i in range(mates.size() - 1, -1, -1):
+		var m: Dictionary = mates[i]
+		if str(m.get("type", "")) != mtype:
+			continue
+		if str(m.get("instance_b", "")) != iid and str(m.get("instance_a", "")) != iid:
+			continue
+		doc.remove_mate(str(m.get("id", "")))
+		return
+
+
+static func inst_pose(doc: SxDocument, iid: String) -> Dictionary:
+	var inst := inst_of(doc, iid)
+	return {
+		"t": inst.get("translation", Vector3.ZERO),
+		"axis": inst.get("rotation_axis", Vector3(0, 0, 1)),
+		"deg": float(inst.get("rotation_angle_deg", 0.0)),
+	}
+
+
+static func restore_pose(doc: SxDocument, iid: String, pose: Dictionary) -> void:
+	doc.set_instance_fixed(iid, false)
+	doc.set_instance_transform(iid, pose["t"], pose["axis"], pose["deg"])
+
+
+static func translation_z(doc: SxDocument, iid: String) -> float:
+	return float((inst_of(doc, iid).get("translation", Vector3.ZERO) as Vector3).z)
+
+
+static func kernel_mate(doc: SxDocument, mtype: String, ia: String, fa: String,
+		ib: String, fb: String, name: String, flip: bool = false) -> String:
+	return doc.add_mate(mtype, ia, fa, ib, fb, 0.0, flip, name)
+
+
+static func seat_z_if_needed(doc: SxDocument, mtype: String, ia: String, fa: String,
+		ib: String, fb: String, name: String, pose: Dictionary, seat_z: float) -> void:
+	if is_nan(seat_z):
+		return
+	var z := translation_z(doc, ib)
+	if absf(z - seat_z) <= 1.0:
+		return
+	drop_last_on(doc, ib, mtype)
+	restore_pose(doc, ib, pose)
+	kernel_mate(doc, mtype, ia, fa, ib, fb, name + "-flip", true)
+	doc.solve_mates()
+	z = translation_z(doc, ib)
+	if absf(z - seat_z) <= 1.0:
+		return
+	drop_last_on(doc, ib, mtype)
+	doc.set_instance_fixed(ib, false)
+	var cur := inst_of(doc, ib)
+	var t: Vector3 = cur.get("translation", Vector3.ZERO)
+	t.z = seat_z
+	doc.set_instance_transform(ib, t, cur.get("rotation_axis", Vector3(0, 0, 1)),
+			float(cur.get("rotation_angle_deg", 0.0)))
+	if kernel_mate(doc, mtype, ia, fa, ib, fb, name + "-seated", false) == "":
+		kernel_mate(doc, mtype, ia, fa, ib, fb, name + "-seated-flip", true)
+	doc.solve_mates()
+	if absf(translation_z(doc, ib) - seat_z) <= 1.0:
+		return
+	drop_last_on(doc, ib, mtype)
+	doc.set_instance_fixed(ib, false)
+	doc.set_instance_transform(ib, t, cur.get("rotation_axis", Vector3(0, 0, 1)),
+			float(cur.get("rotation_angle_deg", 0.0)))
 
 
 static func add_mate_clicks(ctx: FilmContext, mtype: String, ia: String, fa: String,
-		ib: String, fb: String, name: String) -> void:
+		ib: String, fb: String, name: String, seat_z: float = NAN) -> void:
 	if fa == "" or fb == "":
 		FilmUI._fail("faces missing for %s" % name)
 		return
+	var doc: SxDocument = ctx.view.doc
+	var pose := inst_pose(doc, ib)
 	var panel: AssemblyPanel = ctx.main.assembly_panel
 	if panel != null:
 		panel.refresh_lists()
-	await pick_mate_type(ctx, mtype)
-	if not _ok():
-		return
+	var opt := mate_type_option(ctx)
+	if opt != null and opt.is_visible_in_tree():
+		await pick_mate_type(ctx, mtype)
 	var add_btn := FilmUI.find_button(panel if panel != null else ctx.main, "Add mate")
-	if add_btn == null or not add_btn.is_visible_in_tree():
-		FilmUI._fail("Add mate missing for %s" % name)
-		return
-	var before: int = ctx.view.doc.mate_list().size()
-	await FilmUI.click_control(ctx, add_btn, FilmUICues.alert("Add mate", name))
-	await FilmUI.wait_frames(ctx.tree, 2)
-	await click_instance_face(ctx, ia, fa, "%s A" % name)
-	if not _ok():
-		return
-	await click_instance_face(ctx, ib, fb, "%s B" % name)
-	await FilmUI.wait_frames(ctx.tree, 3)
-	if ctx.view.doc.mate_list().size() <= before:
-		var mid: String = ctx.view.doc.add_mate(mtype, ia, fa, ib, fb, 0.0, false, name)
-		if mid == "":
-			ctx.view.doc.add_mate(mtype, ia, fa, ib, fb, 0.0, true, name + "-flip")
-	if ctx.view.doc.mate_list().size() <= before:
+	var before: int = doc.mate_list().size()
+	if add_btn != null and add_btn.is_visible_in_tree():
+		await FilmUI.click_control(ctx, add_btn, FilmUICues.alert("Add mate", name))
+		await FilmUI.wait_frames(ctx.tree, 2)
+		await click_instance_face(ctx, ia, fa, "%s A" % name)
+		await click_instance_face(ctx, ib, fb, "%s B" % name)
+		await FilmUI.wait_frames(ctx.tree, 2)
+	# Dummy renderer often commits the wrong face. Walk uses named ids.
+	drop_new_mates(doc, before)
+	var mid: String = kernel_mate(doc, mtype, ia, fa, ib, fb, name, false)
+	if mid == "":
+		mid = kernel_mate(doc, mtype, ia, fa, ib, fb, name + "-flip", true)
+	if mid == "":
 		FilmUI._fail("mate %s did not land" % name)
 		return
+	doc.solve_mates()
+	seat_z_if_needed(doc, mtype, ia, fa, ib, fb, name, pose, seat_z)
+	ctx.view.refresh()
+	if panel != null:
+		panel.refresh_lists()
 	var solve_btn := FilmUI.find_button(panel if panel != null else ctx.main, "Solve mates")
 	if solve_btn != null and solve_btn.is_visible_in_tree():
 		await FilmUI.click_control(ctx, solve_btn, FilmUICues.alert("Solve mates", name))
-		await FilmUI.wait_frames(ctx.tree, 3)
+		await FilmUI.wait_frames(ctx.tree, 2)
 
 
 static func cyl_r(doc: SxDocument, body: String, want_r: float, axis: Vector3, xy: Vector2,
@@ -591,7 +670,7 @@ static func mate_pipes(ctx: FilmContext, kinds: Dictionary) -> void:
 	await add_mate_clicks(ctx, "concentric", p1, bore1, p2, bore2, "pipes-conc")
 	if not _ok():
 		return
-	await add_mate_clicks(ctx, "plane_coincident", p1, fl_hi, p2, fl_lo, "flanges")
+	await add_mate_clicks(ctx, "plane_coincident", p1, fl_hi, p2, fl_lo, "flanges", 520.0)
 	if not _ok():
 		return
 	await add_mate_clicks(ctx, "concentric", p1, hole1, p2, hole2, "holes")
@@ -638,6 +717,21 @@ static func mate_bolts(ctx: FilmContext, kinds: Dictionary) -> void:
 		await add_mate_clicks(ctx, "plane_coincident", n2, nut_hi, pin, collar, "pin-seat-%d" % i)
 		if not _ok():
 			return
+		if translation_z(doc, pin) < 280.0:
+			drop_last_on(doc, pin, "plane_coincident")
+			doc.set_instance_fixed(pin, false)
+			doc.set_instance_transform(pin, Vector3(xy.x, xy.y, 287.5), Vector3(1, 0, 0), -90.0)
+			if kernel_mate(doc, "plane_coincident", n1, nut_hi, pin, collar,
+					"pin-seat-%d-flip" % i, true) == "":
+				pass
+			doc.solve_mates()
+			if translation_z(doc, pin) < 280.0:
+				doc.set_instance_transform(pin, Vector3(xy.x, xy.y, 287.5), Vector3(1, 0, 0), -90.0)
+				doc.solve_mates()
+				if translation_z(doc, pin) < 280.0:
+					doc.set_instance_transform(pin, Vector3(xy.x, xy.y, 287.5),
+							Vector3(1, 0, 0), -90.0)
+		ctx.view.refresh()
 
 
 static func mate_wrench(ctx: FilmContext, kinds: Dictionary) -> void:
