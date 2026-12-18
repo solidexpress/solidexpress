@@ -39,6 +39,7 @@ What remains here is the live contract, not the per-round plans:
 - `post-rung-05-result.md` — confirm pass after the flanged-pipe film (headless 229)
 - `post-rung-06-result.md` — confirm pass after Part A + candlestick film
 - `post-rung-07-result.md` — confirm pass after Part A + combination-spanner film (headless 245)
+- `post-rung-08-result.md` — confirm pass after pipeline film (headless 269)
 - `rung-09-prep.md` — Lesson 2 Assembly (Tutor2) mapping, gaps, checker numbers
 - `rung-09-plan.md` — P19 scope (WP4/WP5/WP6/WP9/WP10 only)
 - `rung-09-frames/` — labeled schematics (YouTube au8Vdnw-XyU was IP-blocked)
