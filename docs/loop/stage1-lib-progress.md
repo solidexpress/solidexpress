@@ -161,6 +161,7 @@ critique **9/10**.
 - step 2, solver_repeat Godot 11/0 exact coords 5/5, sha d32bffc1; full Godot tier in flight
 - step 2, film_spanner in-tier PASS 12/0 (bbox 281.4×54.6×10, check_rung07 8/8); 137 suites done 0 fail, rest in flight
 - step 2, Godot full **270/0** (269 baseline + solver_repeat); lint 274; ratchet ok; film_spanner 5x in flight
+- step 2, film_spanner 1/5 PASS same bbox 281.4374×54.60635×10.0; hash fedd97bf; run 2 in flight
 
 ## Findings
 
