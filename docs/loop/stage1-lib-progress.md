@@ -46,7 +46,7 @@ critique **9/10**.
 - step 1, self-test: copy JSON, `largest_gd_lines` −1, `--check` exits 1 `RATCHET FAIL largest_gd_lines: 13178 -> 13179` (not committed)
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
 - step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
-- step 1, Godot **269/0**. Walk 1 in flight (A11c PASS). Kernel **516/0** lint **273**. `2f509a09`
+- step 1, walks **77**/44 in flight (w3). Godot **269/0**. Kernel **516/0**. `193bffbf`
 
 ## Findings
 
