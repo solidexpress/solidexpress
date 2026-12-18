@@ -723,31 +723,6 @@ class WalkUI08(WalkChrome):
         self.set_fixed(iid, False)
         return self.set_transform(iid, (200.0, 94.0, 250.0), (0.0, 1.0, 0.0), 180.0)
 
-    def mate_pipes(self) -> dict:
-        kinds = self.classify()
-        p1 = str(kinds["pipe"][0]["id"])
-        p2 = str(kinds["pipe"][1]["id"])
-        src1, src2 = self.source_of(kinds["pipe"][0]), self.source_of(kinds["pipe"][1])
-        self.float_all()
-        self.set_transform(p1, (0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.0)
-        self.set_fixed(p1, True)
-        bore1 = self.cyl_face(src1, 65.0, (0, 0, 1), (0.0, 0.0), 20.0)
-        bore2 = self.cyl_face(src2, 65.0, (0, 0, 1), (0.0, 0.0), 20.0)
-        fl_hi = self.plane_zn(src1, 260.0, 80.0, 1.0)
-        fl_lo = self.plane_zn(src2, -260.0, 80.0, -1.0)
-        hole1 = self.cyl_face(src1, 5.0, (0, 0, 1), (0.0, 94.0), 8.0)
-        hole2 = self.cyl_face(src2, 5.0, (0, 0, 1), (0.0, 94.0), 8.0)
-        conc = self.add_mate("concentric", p1, bore1, p2, bore2, "pipes-conc")
-        flanges = self.add_coincident_flip(p1, fl_hi, p2, fl_lo, "flanges", want_z=520.0)
-        holes = self.add_mate("concentric", p1, hole1, p2, hole2, "holes")
-        self.solve_mates()
-        z = self.translation_of(p2)[2]
-        return {
-            "p1": p1, "p2": p2, "bore1": bore1, "bore2": bore2,
-            "fl_hi": fl_hi, "fl_lo": fl_lo, "hole1": hole1, "hole2": hole2,
-            "conc": conc, "flanges": flanges, "holes": holes, "z": z,
-        }
-
     def bore_faces(self, index: int) -> dict:
         kinds = self.classify()
         pipe = kinds["pipe"][0]
@@ -848,9 +823,6 @@ class WalkUI08(WalkChrome):
         self.open_file(name)
         self.refresh("status", "kind", "instances", "bodies")
         return {"status": self.S(), "kind": str(self.st.get("kind", "")), "n": len(self.instances())}
-
-    def popup_has(self, needle: str) -> bool:
-        return needle.lower() in self.popup_text().lower()
 
     def menu_items(self, menu: str) -> str:
         self.click(f"menu:{menu}")

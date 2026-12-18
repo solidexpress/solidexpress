@@ -17,6 +17,12 @@ def count_trace(text: str) -> dict[str, int]:
     return {"clicks": clicks, "keys": keys, "actions": clicks + keys}
 
 
+def count_new(text: str, start: int) -> tuple[dict[str, int], int]:
+    """Counts in text[start:]. Returns (counts, new_offset=len(text))."""
+    off = max(0, min(int(start), len(text)))
+    return count_trace(text[off:]), len(text)
+
+
 def load_budget(path: Path | None = None) -> dict:
     p = path or BUDGET_PATH
     return json.loads(p.read_text(encoding="utf-8"))

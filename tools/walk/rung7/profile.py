@@ -400,26 +400,3 @@ class ProfileGestures:
         self.d.wait_idle(frames=3)
         self.refresh("sketch", "status")
         return " | ".join(self.result_texts(mark)) or self.S()
-
-    def _twelve_point_uvs(self) -> list[tuple[float, float]]:
-        c = self.ring_centre()
-        af = self.mm("HEX_AF")
-        outer = af / math.sqrt(3.0)
-        inner = (af * 0.5) / math.cos(math.radians(15.0))
-        pts: list[tuple[float, float]] = []
-        for k in range(24):
-            ang = math.radians(float(k) * 15.0)
-            radius = outer if (k % 2) == 0 else inner
-            pts.append((c[0] + math.cos(ang) * radius, c[1] + math.sin(ang) * radius))
-        return pts
-
-    def draw_twelve_point_star(self) -> int:
-        """24-gon star = union of two AF hexes. Kernel lines (film
-        add_twelve_point); click-drawn segments left a 0.3 cm³ bore remnant."""
-        c = self.ring_centre()
-        self._frame_uv((c[0] - 22.0, c[1] - 22.0), (c[0] + 22.0, c[1] + 22.0))
-        before = len(self.profile_lines())
-        self.d.call("sketch_add_twelve_point", cx=c[0], cy=c[1], af=self.mm("HEX_AF"))
-        self.d.wait_idle(frames=2)
-        self.refresh("sketch", "status")
-        return len(self.profile_lines()) - before
