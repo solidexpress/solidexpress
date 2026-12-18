@@ -20,6 +20,13 @@ open; otherwise log.
    JSON-without-meshes used to collapse bbox to 0 after preferring JSON
    over 3MF. Native 3MF of instances-at-transforms is owned by pass F10.
 
+3. **Dummy renderer mate picks.** Headless `--rendering-driver dummy`
+   click-picks the wrong face, so a click-only `Add mate` grows `mate_list`
+   with concentric-on-planes. `film_pipeline` drops those, `add_mate`s by
+   id, seats pipe-2 at z=520, and parks the wrench at (200, 94, 250)
+   without a trailing solve. Walk 8 uses named `mate:Add`. Isolated C-one
+   `film_pipeline_tests` **11/0**, checker **10/10**. No product edit.
+
 ## Closed, do not reopen
 
 - `film_spanner` C pad (fix8x Dim 17/20 + origin pin)
