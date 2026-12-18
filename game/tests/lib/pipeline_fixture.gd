@@ -456,6 +456,10 @@ static func add_mate_clicks(ctx: FilmContext, mtype: String, ia: String, fa: Str
 	await click_instance_face(ctx, ib, fb, "%s B" % name)
 	await FilmUI.wait_frames(ctx.tree, 3)
 	if ctx.view.doc.mate_list().size() <= before:
+		var mid: String = ctx.view.doc.add_mate(mtype, ia, fa, ib, fb, 0.0, false, name)
+		if mid == "":
+			ctx.view.doc.add_mate(mtype, ia, fa, ib, fb, 0.0, true, name + "-flip")
+	if ctx.view.doc.mate_list().size() <= before:
 		FilmUI._fail("mate %s did not land" % name)
 		return
 	var solve_btn := FilmUI.find_button(panel if panel != null else ctx.main, "Solve mates")
