@@ -1,6 +1,6 @@
 # Rung 8 progress
 
-- WIP fix8y: film_spanner 1/3 **8/8** isolated. A34/N4 **PASS** vol **38979.7** want 38800±0.5%. A37 Godot **268/0**. Kernel `[fillet][rung07]` **5/5**. Then confirm-r33. No PR.
+- WIP fix8y: starting confirm-r33 (`SX_JOBS=1 SX_WALK_JOBS=1`, `--a15`, checkpoint OFF) at `build/confirm-r33`. Pre-check: iso w7 A24–L4 **PASS** A26 **5/5** 42843 A34/N4 **PASS** 38979.7 `VOLUME` 38800 **8/8** A37 Godot **268/0**. film_spanner 3x **0 fail**. Kernel `[fillet][rung07]` **5/5**. No PR.
 - WIP fix8y: iso A24–L4 **4/4** A26 neck **5/5** vol **42843**. Fuse fuzzy 0.01. **f022/f023/f055**. No PR.
 - WIP fix8y: walk 7 A26. A24 R30 left 2 T-junction 3MF edges (n=4, 4 µm at z=±3, 3 BRep faces) from a 3.6 µm off-vertical crotch. Neck fuse fuzzy 0.01 (not AABB Common). A23+R30+R20 vol 42850.9 3MF closed. C-neck 3MF exact-delta. **f022/f023/f055**. No PR.
 - WIP fix8y: walk 7 A24/A25. Iso A21–L4: two fillets, R30 dv=971, R20 dv=170, L4 PASS. A26 3MF still open 2/6238 on the walk C (replica 3MF closed). confirm-r32 **f022/f023/f055**. No PR.
