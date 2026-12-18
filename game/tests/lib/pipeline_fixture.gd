@@ -220,7 +220,7 @@ static func end_edit_component(ctx: FilmContext) -> void:
 	if tog == null or not tog.is_visible_in_tree():
 		return
 	if tog.button_pressed:
-		await FilmUI.set_checkbox(ctx, tog, false, FilmUICues.alert("Edit Component", "Unselect to finalize"))
+		await FilmUI.click_control(ctx, tog, FilmUICues.alert("Edit Component", "Unselect to finalize"))
 	await FilmUI.wait_frames(ctx.tree, 3)
 
 
@@ -292,7 +292,7 @@ static func select_instance(ctx: FilmContext, iid: String) -> void:
 
 static func copy_extra(ctx: FilmContext, iid: String, extra: int) -> void:
 	await select_instance(ctx, iid)
-	var vp := ctx.main.get_viewport()
+	var vp: Viewport = ctx.main.get_viewport()
 	await SxInput.push_key(vp, KEY_C, 0, KEY_MASK_CTRL)
 	await FilmUI.wait_frames(ctx.tree, 1)
 	for _i in extra:
