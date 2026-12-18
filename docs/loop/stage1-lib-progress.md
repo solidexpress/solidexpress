@@ -28,8 +28,8 @@ in this VM snapshot; compile in flight before `make test-kernel`.
 
 | Gate | Count | Notes |
 |---|---|---|
-| 1 Kernel | pending | `make test-kernel` after OCCT install |
-| 2 Godot full | pending | `KEEP_GOING=1 make test-godot`; no new red vs start |
+| 1 Kernel | **516/0** + sxvoice **8/0** (`kernel.rc=0`) | confirm-stage1-s1 |
+| 2 Godot full | in flight (~22 logs; jobs=1) | expect **269** run (93 ci + 176 full; +1 vs rung 8 `268` because post-rung-8 `film_pipeline`); no new red |
 | 3 Lint + ratchet | lint_suites **273** ok (93 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | `make check-metrics` |
 | 4 8-walk confirm | pending | `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh`; want 77/44/46/32/36/46/46/48 |
 | 5 Critique | pending | pass ≥ 9; no product change so expect 9/10 |
@@ -46,7 +46,7 @@ critique **9/10**.
 - step 1, self-test: copy JSON, `largest_gd_lines` −1, `--check` exits 1 `RATCHET FAIL largest_gd_lines: 13178 -> 13179` (not committed)
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
 - step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
-- step 1, OCCT 8.0.1 installed `/opt/occt-8.0.1`. confirm-stage1-s1 started 2026-12-18T15:28:41Z (`SX_JOBS=1 SX_WALK_JOBS=1`) `2eb9160a`
+- step 1, confirm kernel **516/0** + sxvoice **8/0**, lint **273**, units 0. Godot in flight (~22). `229a6e3b`
 
 ## Findings
 
