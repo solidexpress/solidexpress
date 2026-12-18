@@ -163,6 +163,7 @@ critique **9/10**.
 - step 2, Godot full **270/0** (269 baseline + solver_repeat); lint 274; ratchet ok; film_spanner 5x in flight
 - step 2, film_spanner 1/5 PASS same bbox 281.4374×54.60635×10.0; hash fedd97bf; run 2 in flight
 - step 2, film_spanner 2/5 identical hash fedd97bf; run 3 in flight
+- step 2, film_spanner 3/5 identical hash fedd97bf; run 4 in flight
 
 ## Findings
 
