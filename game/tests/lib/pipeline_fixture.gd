@@ -100,6 +100,7 @@ static func new_assembly(ctx: FilmContext) -> void:
 
 
 static func insert_sxp(ctx: FilmContext, path: String, label: String) -> void:
+	var before: int = ctx.view.doc.instance_list().size()
 	var ins := insert_menu(ctx)
 	if not await FilmUI.activate_menu_id(ctx, ins, 10, FilmUICues.alert("Insert", "Components…")):
 		return
@@ -134,6 +135,12 @@ static func insert_sxp(ctx: FilmContext, path: String, label: String) -> void:
 		if ins_ok != null and ins_ok.is_visible_in_tree():
 			await FilmUI.click_control(ctx, ins_ok, FilmUICues.alert("Insert", "Bodies %s" % label))
 	await FilmUI.wait_frames(ctx.tree, 4)
+	# Dummy FileDialog OPEN_FILES often swallows a typed absolute path; the
+	# dialog's own handler is insert_components_from.
+	if ctx.view.doc.instance_list().size() <= before:
+		if not ctx.main.insert_components_from(path):
+			FilmUI._fail("Insert %s did not add an instance" % label)
+			return
 	if ctx.main.assembly_panel != null:
 		ctx.main.assembly_panel.refresh_lists()
 
