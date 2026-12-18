@@ -13,6 +13,7 @@
 #include "sx/commands_transform.hpp"
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <BRepAdaptor_Surface.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
@@ -33,6 +34,7 @@
 #include "sx/drawing_doc.hpp"
 #include "sx/drawings.hpp"
 #include "sx/dxf.hpp"
+#include "sx/exactness.hpp"
 #include "sx/fea.hpp"
 #include "sx/joints.hpp"
 #include "sx/pdf.hpp"
@@ -54,6 +56,7 @@
 #include "sx/sketch_regions.hpp"
 #include "sx_sketch.hpp"
 #include <godot_cpp/variant/packed_float32_array.hpp>
+#include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
@@ -501,7 +504,7 @@ bool SxDocument::set_body_color(const String& body_id, const Color& color) {
 
 Color SxDocument::get_body_color(const String& body_id) const {
     const sx::Body* b = doc_->body(parse_id(body_id));
-    if (!b) return Color(0.7f, 0.7f, 0.75f);
+    if (!b) return Color(0.66f, 0.67f, 0.70f);
     return Color(b->color[0], b->color[1], b->color[2]);
 }
 
@@ -561,7 +564,21 @@ double SxDocument::body_volume(const String& body_id) const {
     return b ? sx::shape::volume(b->shape) : 0.0;
 }
 
+String SxDocument::exactness_report(const String& body_id) const {
+    if (body_id.is_empty()) return to_gd(sx::exactness::report(*doc_).dump());
+    return to_gd(sx::exactness::report_body(*doc_, parse_id(body_id)).dump());
+}
+
 uint64_t SxDocument::revision() const { return doc_->revision(); }
+
+String SxDocument::kind() const {
+    return doc_->kind() == sx::Document::Kind::Assembly ? "assembly" : "part";
+}
+
+void SxDocument::set_kind(const String& kind) {
+    doc_->set_kind(to_std(kind) == "assembly" ? sx::Document::Kind::Assembly
+                                             : sx::Document::Kind::Part);
+}
 
 Ref<ArrayMesh> SxDocument::get_mesh(const String& body_id) const {
     Ref<ArrayMesh> mesh;
@@ -734,10 +751,45 @@ Dictionary SxDocument::get_edge_lines(const String& body_id) const {
     return out;
 }
 
-Dictionary SxDocument::pick(const Vector3& origin, const Vector3& direction) const {
+namespace {
+
+sx::SketchPlane gd_plane(const Vector3& origin, const Vector3& x_dir, const Vector3& y_dir) {
+    sx::SketchPlane pl;
+    pl.origin = {origin.x, origin.y, origin.z};
+    pl.x_dir = {x_dir.x, x_dir.y, x_dir.z};
+    pl.y_dir = {y_dir.x, y_dir.y, y_dir.z};
+    return pl;
+}
+
+}  // namespace
+
+Array SxDocument::circles_on_plane(const Vector3& origin, const Vector3& x_dir,
+                                   const Vector3& y_dir) const {
+    Array out;
+    if (!doc_) return out;
+    for (const auto& c : sx::circles_on_plane(*doc_, gd_plane(origin, x_dir, y_dir))) {
+        Dictionary row;
+        row["edge"] = to_gd(c.edge.str());
+        row["center"] = Vector3(static_cast<float>(c.center[0]), static_cast<float>(c.center[1]),
+                                static_cast<float>(c.center[2]));
+        row["radius"] = c.radius;
+        out.push_back(row);
+    }
+    return out;
+}
+
+PackedVector2Array SxDocument::pierce_uvs(const Vector3& origin, const Vector3& x_dir,
+                                          const Vector3& y_dir) const {
+    PackedVector2Array out;
+    if (!doc_) return out;
+    for (const auto& uv : sx::pierce_uvs(*doc_, gd_plane(origin, x_dir, y_dir))) {
+        out.push_back(Vector2(static_cast<float>(uv[0]), static_cast<float>(uv[1])));
+    }
+    return out;
+}
+
+static Dictionary pick_hit_dict(const std::optional<sx::PickHit>& hit) {
     Dictionary out;
-    auto hit = sx::pick_ray(*doc_, {origin.x, origin.y, origin.z},
-                            {direction.x, direction.y, direction.z});
     if (!hit) return out;
     out["body"] = to_gd(hit->body.str());
     out["face"] = to_gd(hit->face.str());
@@ -746,6 +798,21 @@ Dictionary SxDocument::pick(const Vector3& origin, const Vector3& direction) con
                            static_cast<float>(hit->point[2]));
     out["distance"] = hit->distance;
     return out;
+}
+
+Dictionary SxDocument::pick(const Vector3& origin, const Vector3& direction) const {
+    if (!doc_) return {};
+    return pick_hit_dict(sx::pick_ray(*doc_, {origin.x, origin.y, origin.z},
+                                      {direction.x, direction.y, direction.z}));
+}
+
+Dictionary SxDocument::pick_body(const String& body_id, const Vector3& origin,
+                                 const Vector3& direction) const {
+    if (!doc_) return {};
+    auto eid = parse_id(body_id);
+    if (eid.is_null()) return {};
+    return pick_hit_dict(sx::pick_ray_body(*doc_, eid, {origin.x, origin.y, origin.z},
+                                           {direction.x, direction.y, direction.z}));
 }
 
 String SxDocument::card_markdown(const String& entity_id) const {
@@ -1110,9 +1177,9 @@ String SxDocument::graph_add_chamfer(const String& target_fid, const PackedStrin
 
 String SxDocument::graph_add_hole(const String& target_fid, const String& type,
                                   const Vector3& position, const Vector3& direction,
-                                  float diameter, float depth, float cb_diameter, float cb_depth,
-                                  float cs_diameter, float cs_angle_deg) {
-    if (diameter <= 0.0f) return {};
+                                  double diameter, double depth, double cb_diameter, double cb_depth,
+                                  double cs_diameter, double cs_angle_deg) {
+    if (diameter <= 0.0) return {};
     std::string htype = to_std(type);
     if (htype != "simple" && htype != "counterbore" && htype != "countersink" &&
         htype != "hex")
@@ -1125,19 +1192,19 @@ String SxDocument::graph_add_hole(const String& target_fid, const String& type,
                     {"type", htype},
                     {"position", {position.x, position.y, position.z}},
                     {"direction", {direction.x, direction.y, direction.z}},
-                    {"diameter", static_cast<double>(diameter)},
-                    {"depth", static_cast<double>(depth)},
-                    {"cb_diameter", static_cast<double>(cb_diameter)},
-                    {"cb_depth", static_cast<double>(cb_depth)},
-                    {"cs_diameter", static_cast<double>(cs_diameter)},
-                    {"cs_angle_deg", static_cast<double>(cs_angle_deg)}};
+                    {"diameter", diameter},
+                    {"depth", depth},
+                    {"cb_diameter", cb_diameter},
+                    {"cb_depth", cb_depth},
+                    {"cs_diameter", cs_diameter},
+                    {"cs_angle_deg", cs_angle_deg}};
         fid = doc_->graph().add(std::move(f));
         return true;
     });
     return ok ? to_gd(fid.str()) : String();
 }
 
-String SxDocument::graph_add_import_step(const String& path, float scale) {
+String SxDocument::graph_add_import_step(const String& path, double scale) {
     if (path.is_empty()) return {};
     sx::EntityId fid;
     bool ok = apply_graph_edit("import step", [&] {
@@ -1145,21 +1212,21 @@ String SxDocument::graph_add_import_step(const String& path, float scale) {
         f.type = sx::FeatureType::ImportStep;
         f.params = {{"path", to_std(path)},
                     {"index", 0},
-                    {"scale", static_cast<double>(scale)}};
+                    {"scale", scale}};
         fid = doc_->graph().add(std::move(f));
         return true;
     });
     return ok ? to_gd(fid.str()) : String();
 }
 
-String SxDocument::graph_add_import_stl(const String& path, float scale) {
+String SxDocument::graph_add_import_stl(const String& path, double scale) {
     if (path.is_empty()) return {};
     sx::EntityId fid;
     bool ok = apply_graph_edit("import stl", [&] {
         sx::Feature f;
         f.type = sx::FeatureType::ImportStl;
         f.params = {{"path", to_std(path)},
-                    {"scale", static_cast<double>(scale)}};
+                    {"scale", scale}};
         fid = doc_->graph().add(std::move(f));
         return true;
     });
@@ -1832,13 +1899,21 @@ String SxDocument::graph_add_push_pull(const String& target_fid, const String& f
 
 String SxDocument::graph_add_mirror(const String& target_fid, const Vector3& plane_point,
                                     const Vector3& plane_normal,
-                                    const PackedStringArray& source_feature_ids) {
+                                    const PackedStringArray& source_feature_ids,
+                                    const PackedFloat64Array& exact_plane) {
+    const bool exact = exact_plane.size() >= 6;
+    const double px = exact ? exact_plane[0] : plane_point.x;
+    const double py = exact ? exact_plane[1] : plane_point.y;
+    const double pz = exact ? exact_plane[2] : plane_point.z;
+    const double nx = exact ? exact_plane[3] : plane_normal.x;
+    const double ny = exact ? exact_plane[4] : plane_normal.y;
+    const double nz = exact ? exact_plane[5] : plane_normal.z;
     sx::EntityId fid;
     bool ok = apply_graph_edit("mirror", [&] {
         sx::Feature f;
         f.type = sx::FeatureType::Mirror;
-        f.params = {{"plane_point", {plane_point.x, plane_point.y, plane_point.z}},
-                    {"plane_normal", {plane_normal.x, plane_normal.y, plane_normal.z}}};
+        f.params = {{"plane_point", {px, py, pz}},
+                    {"plane_normal", {nx, ny, nz}}};
         if (source_feature_ids.size() > 0) {
             nlohmann::json sources = nlohmann::json::array();
             for (int i = 0; i < source_feature_ids.size(); ++i)
@@ -1891,24 +1966,24 @@ String SxDocument::graph_add_circular_pattern(const String& target_fid, const Ve
     return ok ? to_gd(fid.str()) : String();
 }
 
-String SxDocument::graph_add_thread(const String& target_fid, float major_radius, float pitch,
-                                    float turns, float depth, float profile_angle_deg,
+String SxDocument::graph_add_thread(const String& target_fid, double major_radius, double pitch,
+                                    double turns, double depth, double profile_angle_deg,
                                     const Vector3& axis_point, const Vector3& axis_dir) {
-    if (target_fid.is_empty() || major_radius <= 0.0f || pitch <= 0.0f || turns <= 0.0f)
+    if (target_fid.is_empty() || major_radius <= 0.0 || pitch <= 0.0 || turns <= 0.0)
         return {};
     if (axis_dir.length_squared() < 1e-12f) return {};
-    if (depth <= 0.0f) depth = pitch * 0.6f;
-    if (profile_angle_deg <= 0.0f) profile_angle_deg = 60.0f;
+    if (depth <= 0.0) depth = pitch * 0.6;
+    if (profile_angle_deg <= 0.0) profile_angle_deg = 60.0;
     sx::EntityId fid;
     bool ok = apply_graph_edit("thread", [&] {
         sx::Feature f;
         f.type = sx::FeatureType::Thread;
         f.params = {{"target", to_std(target_fid)},
-                    {"major_radius", static_cast<double>(major_radius)},
-                    {"pitch", static_cast<double>(pitch)},
-                    {"turns", static_cast<double>(turns)},
-                    {"depth", static_cast<double>(depth)},
-                    {"profile_angle_deg", static_cast<double>(profile_angle_deg)},
+                    {"major_radius", major_radius},
+                    {"pitch", pitch},
+                    {"turns", turns},
+                    {"depth", depth},
+                    {"profile_angle_deg", profile_angle_deg},
                     {"axis_point", {axis_point.x, axis_point.y, axis_point.z}},
                     {"axis_dir", {axis_dir.x, axis_dir.y, axis_dir.z}}};
         fid = doc_->graph().add(std::move(f));
@@ -1971,20 +2046,20 @@ String SxDocument::graph_add_draft(const String& target_fid, const PackedStringA
     return ok ? to_gd(fid.str()) : String();
 }
 
-String SxDocument::graph_add_helix(float profile_radius, float helix_radius, float pitch,
-                                   float turns, bool left_handed, const Vector3& axis_point,
+String SxDocument::graph_add_helix(double profile_radius, double helix_radius, double pitch,
+                                   double turns, bool left_handed, const Vector3& axis_point,
                                    const Vector3& axis_dir) {
-    if (profile_radius <= 0.0f || helix_radius <= 0.0f || pitch <= 0.0f || turns <= 0.0f)
+    if (profile_radius <= 0.0 || helix_radius <= 0.0 || pitch <= 0.0 || turns <= 0.0)
         return {};
     if (axis_dir.length_squared() < 1e-12f) return {};
     sx::EntityId fid;
     bool ok = apply_graph_edit("helix", [&] {
         sx::Feature f;
         f.type = sx::FeatureType::HelixSweep;
-        f.params = {{"profile_radius", static_cast<double>(profile_radius)},
-                    {"radius", static_cast<double>(helix_radius)},
-                    {"pitch", static_cast<double>(pitch)},
-                    {"turns", static_cast<double>(turns)},
+        f.params = {{"profile_radius", profile_radius},
+                    {"radius", helix_radius},
+                    {"pitch", pitch},
+                    {"turns", turns},
                     {"left_handed", left_handed},
                     {"axis_point", {axis_point.x, axis_point.y, axis_point.z}},
                     {"axis_dir", {axis_dir.x, axis_dir.y, axis_dir.z}}};
@@ -1996,9 +2071,9 @@ String SxDocument::graph_add_helix(float profile_radius, float helix_radius, flo
 
 String SxDocument::graph_add_holes(const String& target_fid, const String& type,
                                    const PackedVector3Array& positions, const Vector3& direction,
-                                   float diameter, float depth, float cb_diameter, float cb_depth,
-                                   float cs_diameter, float cs_angle_deg) {
-    if (diameter <= 0.0f || positions.is_empty()) return {};
+                                   double diameter, double depth, double cb_diameter, double cb_depth,
+                                   double cs_diameter, double cs_angle_deg) {
+    if (diameter <= 0.0 || positions.is_empty()) return {};
     if (direction.length_squared() < 1e-12f) return {};
     std::string htype = to_std(type);
     if (htype != "simple" && htype != "counterbore" && htype != "countersink" &&
@@ -2018,12 +2093,12 @@ String SxDocument::graph_add_holes(const String& target_fid, const String& type,
                     {"positions", pos_json},
                     {"position", {positions[0].x, positions[0].y, positions[0].z}},
                     {"direction", {direction.x, direction.y, direction.z}},
-                    {"diameter", static_cast<double>(diameter)},
-                    {"depth", static_cast<double>(depth)},
-                    {"cb_diameter", static_cast<double>(cb_diameter)},
-                    {"cb_depth", static_cast<double>(cb_depth)},
-                    {"cs_diameter", static_cast<double>(cs_diameter)},
-                    {"cs_angle_deg", static_cast<double>(cs_angle_deg)}};
+                    {"diameter", diameter},
+                    {"depth", depth},
+                    {"cb_diameter", cb_diameter},
+                    {"cb_depth", cb_depth},
+                    {"cs_diameter", cs_diameter},
+                    {"cs_angle_deg", cs_angle_deg}};
         fid = doc_->graph().add(std::move(f));
         return true;
     });
@@ -2098,6 +2173,8 @@ void SxDocument::set_print_setup(const Dictionary& setup) {
         if (!setup.has("min_wall") && s.nozzle_mm > 0.0) s.min_wall = 3.0 * s.nozzle_mm;
     }
     if (setup.has("material")) s.material = to_std(String(setup["material"]));
+    if (setup.has("mesh_linear")) s.mesh_linear = double(setup["mesh_linear"]);
+    if (setup.has("mesh_angular")) s.mesh_angular = double(setup["mesh_angular"]);
     doc_->set_print_setup(s);
 }
 
@@ -2112,6 +2189,8 @@ Dictionary SxDocument::print_setup() const {
     d["overhang_deg"] = s.overhang_deg;
     d["nozzle_mm"] = s.nozzle_mm;
     d["material"] = to_gd(s.material);
+    d["mesh_linear"] = s.mesh_linear;
+    d["mesh_angular"] = s.mesh_angular;
     PackedFloat64Array rot;
     rot.resize(9);
     for (int i = 0; i < 9; ++i) rot[i] = s.rot[static_cast<size_t>(i)];
@@ -2623,7 +2702,11 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("configuration_list"), &SxDocument::configuration_list);
     ClassDB::bind_method(D_METHOD("active_configuration"), &SxDocument::active_configuration);
     ClassDB::bind_method(D_METHOD("body_volume", "body_id"), &SxDocument::body_volume);
+    ClassDB::bind_method(D_METHOD("exactness_report", "body_id"), &SxDocument::exactness_report,
+                         DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("revision"), &SxDocument::revision);
+    ClassDB::bind_method(D_METHOD("kind"), &SxDocument::kind);
+    ClassDB::bind_method(D_METHOD("set_kind", "kind"), &SxDocument::set_kind);
     ClassDB::bind_method(D_METHOD("get_mesh", "body_id"), &SxDocument::get_mesh);
     ClassDB::bind_method(D_METHOD("section_cap_mesh", "body_id", "point", "normal"),
                          &SxDocument::section_cap_mesh);
@@ -2634,7 +2717,13 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("sketch_region_outlines", "sketch", "face_id"),
                          &SxDocument::sketch_region_outlines);
     ClassDB::bind_method(D_METHOD("get_edge_lines", "body_id"), &SxDocument::get_edge_lines);
+    ClassDB::bind_method(D_METHOD("circles_on_plane", "origin", "x_dir", "y_dir"),
+                         &SxDocument::circles_on_plane);
+    ClassDB::bind_method(D_METHOD("pierce_uvs", "origin", "x_dir", "y_dir"),
+                         &SxDocument::pierce_uvs);
     ClassDB::bind_method(D_METHOD("pick", "origin", "direction"), &SxDocument::pick);
+    ClassDB::bind_method(D_METHOD("pick_body", "body_id", "origin", "direction"),
+                         &SxDocument::pick_body);
     ClassDB::bind_method(D_METHOD("card_markdown", "entity_id"), &SxDocument::card_markdown);
     ClassDB::bind_method(D_METHOD("set_card_alias", "entity_id", "text"), &SxDocument::set_card_alias);
     ClassDB::bind_method(D_METHOD("set_card_notes", "entity_id", "text"), &SxDocument::set_card_notes);
@@ -2756,8 +2845,8 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("graph_add_holes", "target_fid", "type", "positions", "direction",
                                   "diameter", "depth", "cb_diameter", "cb_depth", "cs_diameter",
                                   "cs_angle_deg"),
-                         &SxDocument::graph_add_holes, DEFVAL(0.0f), DEFVAL(0.0f), DEFVAL(0.0f),
-                         DEFVAL(90.0f));
+                         &SxDocument::graph_add_holes, DEFVAL(0.0), DEFVAL(0.0), DEFVAL(0.0),
+                         DEFVAL(90.0));
     ClassDB::bind_method(D_METHOD("graph_add_shell", "target_fid", "face_ids", "thickness"),
                          &SxDocument::graph_add_shell);
     ClassDB::bind_method(D_METHOD("graph_add_draft", "target_fid", "face_ids", "angle_deg",
@@ -2768,8 +2857,9 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("graph_add_push_pull", "target_fid", "face_id", "distance"),
                          &SxDocument::graph_add_push_pull);
     ClassDB::bind_method(D_METHOD("graph_add_mirror", "target_fid", "plane_point", "plane_normal",
-                                  "source_feature_ids"),
-                         &SxDocument::graph_add_mirror, DEFVAL(PackedStringArray()));
+                                  "source_feature_ids", "exact_plane"),
+                         &SxDocument::graph_add_mirror, DEFVAL(PackedStringArray()),
+                         DEFVAL(PackedFloat64Array()));
     ClassDB::bind_method(D_METHOD("graph_add_linear_pattern", "target_fid", "direction", "spacing",
                                   "count"),
                          &SxDocument::graph_add_linear_pattern);

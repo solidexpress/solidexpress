@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "face selected=FAIL: {'face': '', 'status': '', 'normal': None, 'plane': None, 'record': {}}; is top disc=FAIL: None; sketch on face=FAIL: {'normal': [0.0, 0.0, 1.0], 'origin': [0.0, 0.0, 0.0], 'x': [1.0, 0.0, 0.0], 'y': [0.0, 1.0, 0.0]}; diameter 30=ok: []; centre origin=ok: origin",
+  "resolution": "1280x800",
+  "row": "A30",
+  "seconds": 6.91,
+  "short": "face-selected",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 6
+}

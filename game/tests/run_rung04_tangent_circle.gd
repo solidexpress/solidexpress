@@ -111,7 +111,10 @@ func _lock_lines(sm: SketchMode) -> void:
 func _perimeter(ctx: FilmContext, a: Vector2, b: Vector2, side: Vector2) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
+	await ctx.tree.process_frame
+	await ctx.tree.process_frame
 	var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Perimeter")
+	check(chip != null, "Perimeter chip is visible")
 	if chip != null:
 		await FilmUI.click_control(ctx, chip, FilmUICues.alert("Perimeter", "Perimeter variant"))
 	await FilmUI.click_sketch(ctx, sm, a, "First line")

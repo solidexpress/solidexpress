@@ -10,27 +10,37 @@ static func offers(sketch, ids: Array, roles: Array) -> bool:
 		return false
 	if ids.size() == 1:
 		return str(sketch.entity_info(ids[0]).get("type", "")) == "line"
-	if ids.size() != 2:
-		return false
-	return _any_endpoint(roles) and roles.size() >= 2 \
-			and str(roles[0]) != "self" and str(roles[1]) != "self"
+	var pair := _endpoint_pair(ids, roles)
+	if pair.size() >= 2:
+		return true
+	return false
 
 
 static func apply(sketch, ids: Array, roles: Array) -> String:
 	if sketch == null or ids.is_empty():
 		return ""
 	if _any_endpoint(roles):
-		if ids.size() == 2 and roles.size() >= 2 \
-				and str(roles[0]) != "self" and str(roles[1]) != "self":
-			return str(sketch.add_constraint("horizontal", [
-				{"entity": ids[0], "role": roles[0]},
-				{"entity": ids[1], "role": roles[1]}], 0.0))
+		var pair := _endpoint_pair(ids, roles)
+		if pair.size() >= 2:
+			return str(sketch.add_constraint("horizontal", pair, 0.0))
 		return ""
 	var cid := ""
 	for id in ids:
 		if str(sketch.entity_info(id).get("type", "")) == "line":
 			cid = str(sketch.add_constraint("horizontal", [{"entity": id, "role": "self"}], 0.0))
 	return cid
+
+
+static func _endpoint_pair(ids: Array, roles: Array) -> Array:
+	var out: Array = []
+	var n := mini(ids.size(), roles.size())
+	for i in n:
+		var role := str(roles[i])
+		if role == "start" or role == "end":
+			out.append({"entity": ids[i], "role": role})
+			if out.size() == 2:
+				break
+	return out
 
 
 static func _any_endpoint(roles: Array) -> bool:

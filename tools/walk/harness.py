@@ -15,14 +15,18 @@ from pathlib import Path
 
 from sxdrive import SxDrive, SxError
 from walk.expect import State, gate as gate_reasons
+from walk import failure_shots
 
 class RowAbort(Exception):
     """A clause already failed; the rest of the row cannot run."""
 
 class Walk:
     def __init__(self, out: Path, port: int, godot: Path, display: str, run_a15: bool, checkpoint: bool,
-                 app: Path | None = None, resolution: str = "1280x800", rung=None) -> None:
-        self.out = out
+                 app: Path | None = None, resolution: str = "1280x800", rung=None,
+                 subsections: bool = False, write_goldens: bool = False) -> None:
+        # FileDialog ACCESS_FILESYSTEM joins a relative --out onto the Godot
+        # project dir (game/), so L8/A9c wrote game/blank.sxp (confirm-r30).
+        self.out = Path(out).expanduser().resolve()
         self.port = port
         self.godot = godot
         self.app = app
@@ -30,6 +34,8 @@ class Walk:
         self.display = display
         self.run_a15 = run_a15
         self.checkpoint = checkpoint
+        self.subsections = subsections
+        self.write_goldens = write_goldens
         self.repo = Path(__file__).resolve().parents[2]
         self.rung = rung
         self.d = SxDrive(port=port, timeout=180.0)
@@ -52,7 +58,16 @@ class Walk:
         env["SX_INPUT_TRACE"] = "1"
         env["SX_AUTOMATION_PORT"] = str(self.port)
         env["DISPLAY"] = self.display
-        prefix = os.environ.get("OCCT_PREFIX", str(Path.home() / "occt-8.0.1"))
+        prefix = os.environ.get("OCCT_PREFIX", "")
+        if not prefix:
+            for cand in (
+                Path("/opt/occt-8.0.1"),
+                Path.home() / ".local/opt/occt-8.0.1",
+                Path.home() / "occt-8.0.1",
+            ):
+                if (cand / "lib").is_dir():
+                    prefix = str(cand)
+                    break
         lib = str(Path(prefix) / "lib")
         if Path(lib).is_dir():
             env["LD_LIBRARY_PATH"] = lib + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
@@ -212,6 +227,7 @@ class Walk:
             print(f"{prefix}{rid:5} {rec['verdict']:16} {rec['seconds']:6.1f}s  {rec['evidence'][:220]}", flush=True)
             return rec["verdict"]
         bodies_before = [str(b.get("name", "")) for b in (self.refresh("bodies").get("bodies") or [])]
+        shot = failure_shots.begin(self, rid) if record else None
         try:
             self._row_fn(rid)(self)
         except RowAbort:
@@ -238,6 +254,7 @@ class Walk:
                     self.dismiss_modals()
             except SxError as exc:
                 self.clause("dialog closed", False, str(exc), kind="runner-gap")
+        self._check_panel_layout(rid)
         verdict = self.verdict_of(self.clauses)
         if verdict == "FAIL":
             verdict = "FAIL runner-gap" if self._all_runner_gaps() else "FAIL"
@@ -257,9 +274,62 @@ class Walk:
             self.rows.append(rec)
         prefix = "resume-replay " if not record else ""
         print(f"{prefix}{rid:5} {verdict:8} {rec['seconds']:6.1f}s  {evidence[:220]}", flush=True)
+        self._dump_state_snapshot(rid)
+        self._dump_row_film(rid)
+        if shot is not None:
+            failure_shots.finish(self, rid, rec, shot)
         if str(verdict).startswith("PASS") and not os.environ.get("SX_CONFIRM_DIR", "").strip():
             self._snapshot_row(rid)
         return verdict
+
+    def _dump_row_film(self, rid: str) -> None:
+        """PNG after every row when SX_WALK_FILM_DIR is set (Andy Dec 12 film rule)."""
+        film = os.environ.get("SX_WALK_FILM_DIR", "").strip()
+        if not film:
+            return
+        dest = Path(film)
+        dest.mkdir(parents=True, exist_ok=True)
+        n = len(self.rows)
+        path = dest / f"{n:03d}-{rid}.png"
+        try:
+            self.d.screenshot(str(path))
+        except SxError as exc:
+            print(f"film-shot: {rid} {exc}", flush=True)
+
+    def _check_panel_layout(self, rid: str) -> None:
+        """Fail the row when two floating panels overlap or a panel covers the last geom click."""
+        try:
+            st = self.d.state(filter="panels")
+        except SxError as exc:
+            print(f"panel-layout: {rid} {exc}", flush=True)
+            return
+        panels = (st or {}).get("panels") or {}
+        overlap = list(panels.get("overlap") or [])
+        if len(overlap) >= 2:
+            self.clause(
+                "panel overlap",
+                False,
+                f"{overlap[0]} overlaps {overlap[1]}",
+                kind="runner-gap",
+            )
+        covers = [str(n) for n in (panels.get("covers") or []) if str(n)]
+        if covers:
+            click = panels.get("last_click") or []
+            self.clause(
+                "panel covers target",
+                False,
+                f"{' and '.join(covers)} cover target {click}",
+                kind="runner-gap",
+            )
+
+    def _dump_state_snapshot(self, rid: str) -> None:
+        dest = self.out / "state" / f"{rid}.json"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            snap = self.d.state_snapshot()
+            dest.write_text(json.dumps(snap, indent=2, sort_keys=True) + "\n")
+        except SxError as exc:
+            print(f"state-snapshot: {rid} {exc}", flush=True)
 
     # --- bridge sugar -----------------------------------------------------
 

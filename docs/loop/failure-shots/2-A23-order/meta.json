@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "edited=ok: ['100', '65']; regen ok=ok: Sketch saved; no soft-skip=ok: none; order=FAIL: ['sketch 1', 'extrude 2', 'Shell 5.0000 mm', 'sketch 4', 'extrude 5']; bbox=ok: size=(100.0, 65.0, 50.0); S0=ok: extrude 2 (101464.6) bbox 100.000\u00d765.000\u00d750.000 want 100\u00d765\u00d750; final 65=FAIL: 11/16 passed",
+  "resolution": "1280x800",
+  "row": "A23",
+  "seconds": 11.3,
+  "short": "order",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

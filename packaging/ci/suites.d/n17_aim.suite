@@ -1,0 +1,3 @@
+script=tests/run_n17_aim.gd
+tier=ci
+timeout=120

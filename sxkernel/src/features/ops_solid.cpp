@@ -1,5 +1,6 @@
 #include "ops.hpp"
 
+#include <BOPAlgo_GlueEnum.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Defeaturing.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
@@ -11,12 +12,14 @@
 #include <BRepBuilderAPI_Transform.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepGProp.hxx>
+#include <LocOpe_DPrism.hxx>
 #include <BRepOffsetAPI_MakePipe.hxx>
 #include <BRepOffsetAPI_MakePipeShell.hxx>
 #include <BRepOffsetAPI_ThruSections.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
 #include <BRepPrimAPI_MakeRevol.hxx>
 #include <BRepTools.hxx>
+#include <BRep_Tool.hxx>
 #include <Bnd_Box.hxx>
 #include <GProp_GProps.hxx>
 #include <GeomAPI_PointsToBSpline.hxx>
@@ -28,6 +31,7 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Iterator.hxx>
+#include <TopoDS_Shell.hxx>
 #include <TopoDS_Wire.hxx>
 #include <BRepAdaptor_Surface.hxx>
 #include <GeomAbs_SurfaceType.hxx>
@@ -80,54 +84,161 @@ bool sketch_has_closed_region(const Sketch& sk) {
     return !sk.profile_face_selected({}, &ignored).IsNull();
 }
 
+// LocOpe_DPrism of one planar face. Height is the slant (axial / cos);
+// its sign follows the geometric plane normal (face Reverse is ignored).
+// Positive angle shrinks the far section when Height is positive; negative
+// Height flips the angle so inward still tapers. poke_back fuses a prism
+// cap opposite travel so a cut that shares the host face still bites.
+TopoDS_Shape draft_prism_face(TopoDS_Face pface, const gp_Vec& travel, double angle_rad,
+                              double poke_back) {
+    if (pface.IsNull()) return {};
+    const double len = travel.Magnitude();
+    if (len < 1e-12) return {};
+    BRepAdaptor_Surface surf(pface);
+    if (surf.GetType() != GeomAbs_Plane) return {};
+    // LocOpe_DPrism follows the geometric plane normal; Height sign chooses
+    // the side. Face Reverse() does not flip that.
+    gp_Dir plane_n = surf.Plane().Axis().Direction();
+    if (!surf.Plane().Direct()) plane_n.Reverse();
+    const double signed_axial = travel.Dot(gp_Vec(plane_n));
+    const double cang = std::cos(std::abs(angle_rad));
+    if (cang < 1e-6) return {};
+    const double height = signed_axial / cang;
+    if (std::abs(height) < 1e-12) return {};
+    // Negative Height mirrors the profile Y offset; flip the angle so
+    // inward still shrinks the far section.
+    if (height < 0.0) angle_rad = -angle_rad;
+    try {
+        // Height1/Height2 SIGSEGVs on circular spines (OCCT 8.0.1). Height
+        // plus a fused back-cap keeps the spine on the host face.
+        LocOpe_DPrism mk(pface, height, angle_rad);
+        if (!mk.IsDone()) return {};
+        TopoDS_Shape body = mk.Shape();
+        if (poke_back > 1e-12) {
+            gp_Vec back = travel.Normalized();
+            back.Reverse();
+            back *= poke_back;
+            TopoDS_Shape cap = BRepPrimAPI_MakePrism(pface, back).Shape();
+            if (!cap.IsNull() && shape::count(cap).solids >= 1) {
+                BRepAlgoAPI_Fuse fuse(body, cap);
+                if (fuse.IsDone() && shape::count(fuse.Shape()).solids >= 1)
+                    body = fuse.Shape();
+            }
+        }
+        return body;
+    } catch (const Standard_Failure&) {
+        return {};
+    } catch (...) {
+        return {};
+    }
+}
+
+TopoDS_Shape draft_prism_profile(const TopoDS_Shape& profile, const gp_Vec& travel,
+                                 double draft_deg, bool inward, double poke_back) {
+    const double ang = (inward ? 1.0 : -1.0) * std::abs(draft_deg) * M_PI / 180.0;
+    std::vector<TopoDS_Face> faces;
+    if (profile.ShapeType() == TopAbs_FACE)
+        faces.push_back(TopoDS::Face(profile));
+    else {
+        for (TopExp_Explorer fx(profile, TopAbs_FACE); fx.More(); fx.Next())
+            faces.push_back(TopoDS::Face(fx.Current()));
+    }
+    TopoDS_Shape result;
+    for (const auto& pf : faces) {
+        TopoDS_Shape piece = draft_prism_face(pf, travel, ang, poke_back);
+        if (piece.IsNull() || shape::count(piece).solids < 1) return {};
+        if (result.IsNull())
+            result = piece;
+        else {
+            BRepAlgoAPI_Fuse fuse(result, piece);
+            if (!fuse.IsDone()) return {};
+            result = fuse.Shape();
+        }
+    }
+    return result;
+}
+
 // Adjacent pads that only share a side face (spanner handle 6 mm onto
 // heads 10 mm) fail a default Fuse and leave an open shell. Same ladder
 // SweepFuse uses: fuzzy retries, then cut the overlap out of the tool
 // and fuse the remainder.
 struct ExtrudeFuse {
-    static constexpr double FUZZIES[] = {1.0e-7, 1.0e-4, 1.0e-3, 0.05, 0.1};
-    static constexpr double MIN_VOLUME = 1.0e-3;
-    static constexpr double KEEP_RATIO = 0.90;
+    static constexpr double FUZZIES[] = {0.0, 1.0e-7, 1.0e-4, 1.0e-3, 0.05, 0.1};
 
-    static bool usable(const TopoDS_Shape& s) {
+    static bool usable(const TopoDS_Shape& s) { return HonestBoolean::usable(s); }
+
+    // Cut closedness is the 3MF mesh, not BRepCheck. UnifySameDomain often
+    // closes the mesh on a solid that Analyzer still flags.
+    static bool volume_solid(const TopoDS_Shape& s) {
         return !s.IsNull() && shape::count(s).solids >= 1
-               && std::abs(shape::volume(s)) > MIN_VOLUME;
+               && std::abs(shape::volume(s)) > 1.0e-3;
     }
 
-    static bool keeps_target(const TopoDS_Shape& body, const TopoDS_Shape& merged) {
-        if (!usable(merged)) return false;
-        const double bv = std::abs(shape::volume(body));
-        if (bv <= 1.0) return true;
-        return std::abs(shape::volume(merged)) >= bv * KEEP_RATIO;
+    static bool shells_closed(const TopoDS_Shape& s) {
+        if (s.IsNull()) return false;
+        int n = 0;
+        for (TopExp_Explorer ex(s, TopAbs_SHELL); ex.More(); ex.Next()) {
+            ++n;
+            if (!BRep_Tool::IsClosed(TopoDS::Shell(ex.Current()))) return false;
+        }
+        return n >= 1;
+    }
+
+    static bool keeps_fuse(const TopoDS_Shape& body, const TopoDS_Shape& tool,
+                           const TopoDS_Shape& merged) {
+        return HonestBoolean::fuse_keeps(body, tool, merged);
     }
 
     static TopoDS_Shape keep_solid(const TopoDS_Shape& s) {
-        if (!usable(s)) return s;
+        if (s.IsNull()) return s;
         std::string report;
         TopoDS_Shape work = interop::heal_shape(s, &report);
-        if (!usable(work)) work = s;
+        if (work.IsNull() || shape::count(work).solids < 1) work = s;
         try {
             ShapeUpgrade_UnifySameDomain unify(work, true, true, true);
             unify.SetLinearTolerance(1.0e-3);
             unify.Build();
-            if (usable(unify.Shape())) work = unify.Shape();
+            if (HonestBoolean::usable(unify.Shape())) work = unify.Shape();
         } catch (...) {
         }
-        return usable(work) ? work : s;
+        return HonestBoolean::usable(work) ? work : s;
+    }
+
+    static TopoDS_Shape keep_cut(const TopoDS_Shape& s) {
+        if (!volume_solid(s)) return s;
+        std::string report;
+        TopoDS_Shape work = interop::heal_shape(s, &report);
+        if (!volume_solid(work)) work = s;
+        try {
+            ShapeUpgrade_UnifySameDomain unify(work, true, true, true);
+            unify.SetLinearTolerance(1.0e-3);
+            unify.Build();
+            const TopoDS_Shape u = unify.Shape();
+            if (volume_solid(u)) work = u;
+        } catch (...) {
+        }
+        return volume_solid(work) ? work : s;
     }
 
     static TopoDS_Shape run_fuse(const TopoDS_Shape& a, const TopoDS_Shape& b,
                                  double fuzzy) {
-        BRepAlgoAPI_Fuse opf;
-        TopTools_ListOfShape args;
-        TopTools_ListOfShape tools;
-        args.Append(a);
-        tools.Append(b);
-        opf.SetArguments(args);
-        opf.SetTools(tools);
-        if (fuzzy > 0.0) opf.SetFuzzyValue(fuzzy);
-        opf.Build();
-        if (opf.IsDone() && usable(opf.Shape())) return keep_solid(opf.Shape());
+        const BOPAlgo_GlueEnum glues[] = {BOPAlgo_GlueOff, BOPAlgo_GlueShift,
+                                          BOPAlgo_GlueFull};
+        for (auto glue : glues) {
+            BRepAlgoAPI_Fuse opf;
+            TopTools_ListOfShape args;
+            TopTools_ListOfShape tools;
+            args.Append(a);
+            tools.Append(b);
+            opf.SetArguments(args);
+            opf.SetTools(tools);
+            if (fuzzy > 0.0) opf.SetFuzzyValue(fuzzy);
+            if (glue != BOPAlgo_GlueOff) opf.SetGlue(glue);
+            opf.Build();
+            if (!opf.IsDone()) continue;
+            TopoDS_Shape s = keep_solid(opf.Shape());
+            if (HonestBoolean::usable(s) && shape::count(s).solids == 1) return s;
+        }
         return {};
     }
 
@@ -142,41 +253,80 @@ struct ExtrudeFuse {
         opc.SetTools(tools);
         if (fuzzy > 0.0) opc.SetFuzzyValue(fuzzy);
         opc.Build();
-        if (opc.IsDone() && usable(opc.Shape())) return keep_solid(opc.Shape());
+        if (opc.IsDone() && volume_solid(opc.Shape())) {
+            TopoDS_Shape s = keep_cut(opc.Shape());
+            if (volume_solid(s) && shells_closed(s)) return s;
+        }
         return {};
     }
 
-    static TopoDS_Shape consider(const TopoDS_Shape& body, const TopoDS_Shape& candidate,
-                                 TopoDS_Shape& fallback) {
-        if (!keeps_target(body, candidate)) return {};
-        if (shape::is_valid(candidate)) return candidate;
-        if (fallback.IsNull()) fallback = candidate;
-        return {};
+    // Sew / ShapeFix an operand before Cut. Keep the original when heal
+    // drops volume (C/ring) or fails to make a solid.
+    static TopoDS_Shape closed_operand(const TopoDS_Shape& s) {
+        if (!volume_solid(s)) return s;
+        const double v0 = std::abs(shape::volume(s));
+        std::string report;
+        TopoDS_Shape work = interop::heal_shape(s, &report);
+        if (!volume_solid(work)) return s;
+        if (std::abs(std::abs(shape::volume(work)) - v0) > 1.0) return s;
+        return work;
     }
 
-    static TopoDS_Shape merge(const TopoDS_Shape& body, const TopoDS_Shape& tool) {
+    static TopoDS_Shape consider(const TopoDS_Shape& body, const TopoDS_Shape& tool,
+                                 const TopoDS_Shape& candidate) {
+        if (!keeps_fuse(body, tool, candidate)) return {};
+        return candidate;
+    }
+
+    static TopoDS_Shape merge(const TopoDS_Shape& body, const TopoDS_Shape& tool,
+                              std::string* warning = nullptr) {
+        HonestBoolean hb = HonestBoolean::fuse(body, tool);
+        if (keeps_fuse(body, tool, hb.shape)) {
+            if (warning && !hb.warning.empty()) *warning = hb.warning;
+            return hb.shape;
+        }
         const TopoDS_Shape left = keep_solid(body);
         const TopoDS_Shape right = keep_solid(tool);
-        TopoDS_Shape fallback;
+        const double silent = HonestBoolean::silent_limit(body, tool);
         auto take = [&](const TopoDS_Shape& a, const TopoDS_Shape& b, double fuzzy) {
-            return consider(body, run_fuse(a, b, fuzzy), fallback);
+            return consider(body, b, run_fuse(a, b, fuzzy));
         };
         for (double fuzzy : FUZZIES) {
             TopoDS_Shape m = take(body, tool, fuzzy);
-            if (!m.IsNull()) return m;
+            if (!m.IsNull()) {
+                if (warning && fuzzy > silent) {
+                    std::ostringstream os;
+                    os << kBooleanFuzzWarning << fuzzy;
+                    *warning = os.str();
+                }
+                return m;
+            }
             m = take(left, right, fuzzy);
-            if (!m.IsNull()) return m;
+            if (!m.IsNull()) {
+                if (warning && fuzzy > silent) {
+                    std::ostringstream os;
+                    os << kBooleanFuzzWarning << fuzzy;
+                    *warning = os.str();
+                }
+                return m;
+            }
         }
         for (double fuzzy : FUZZIES) {
             TopoDS_Shape outside = run_cut(tool, body, fuzzy);
             if (!usable(outside)) outside = run_cut(right, left, fuzzy);
             if (!usable(outside)) continue;
-            TopoDS_Shape m = take(body, outside, fuzzy);
-            if (!m.IsNull()) return m;
-            m = take(left, outside, fuzzy);
-            if (!m.IsNull()) return m;
+            TopoDS_Shape m = consider(body, outside, run_fuse(body, outside, fuzzy));
+            if (!m.IsNull()) {
+                if (warning) *warning = "boolean fallback cut-then-fuse";
+                return m;
+            }
+            m = consider(left, outside, run_fuse(left, outside, fuzzy));
+            if (!m.IsNull()) {
+                if (warning) *warning = "boolean fallback cut-then-fuse";
+                return m;
+            }
         }
-        return fallback;
+        return {};
     }
 };
 
@@ -409,21 +559,6 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                         back_tr.SetTranslation(travel.Reversed() * to_face_back);
                         profile = BRepBuilderAPI_Transform(face, back_tr, true).Shape();
                     }
-                    // Face-sketch Blind Cut starts on the host face. A prism
-                    // that shares that face with the target often Cut-succeeds
-                    // with zero volume change. Begin a hair outside the plane
-                    // and keep the interior depth so the tool actually bites.
-                    if (op_early == "cut" && !symmetric && end == "blind"
-                        && std::abs(dist) > 1e-9) {
-                        const double overlap = 0.05;
-                        gp_Vec unit = dir;
-                        if (unit.Magnitude() > 1e-12) unit.Normalize();
-                        const double sign = dist < 0.0 ? -1.0 : 1.0;
-                        gp_Trsf start_out;
-                        start_out.SetTranslation(unit * (-sign * overlap));
-                        profile = BRepBuilderAPI_Transform(profile, start_out, true).Shape();
-                        dist += sign * overlap;
-                    }
                     if (symmetric) {
                         gp_Trsf t;
                         t.SetTranslation(dir * (-dist / 2.0));
@@ -434,42 +569,39 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                     if (std::abs(draft_deg) >= 75.0)
                         return fail("draft angle too large");
                     if (std::abs(draft_deg) > 1e-9) {
-                        TopoDS_Face pface;
-                        if (profile.ShapeType() == TopAbs_FACE)
-                            pface = TopoDS::Face(profile);
-                        else {
-                            TopExp_Explorer fx(profile, TopAbs_FACE);
-                            if (fx.More()) pface = TopoDS::Face(fx.Current());
-                        }
-                        if (pface.IsNull()) return fail("draft needs a planar profile");
-                        TopoDS_Wire w0 = BRepTools::OuterWire(pface);
-                        if (w0.IsNull()) return fail("draft profile has no outer wire");
-                        GProp_GProps props;
-                        BRepGProp::SurfaceProperties(pface, props);
-                        const gp_Pnt c = props.CentreOfMass();
-                        const double area = std::abs(props.Mass());
-                        const double r = std::sqrt(std::max(area, 0.0) / 3.14159265358979323846);
                         const gp_Vec travel = dir * dist;
-                        const double len = travel.Magnitude();
-                        const double tan_a = std::tan(std::abs(draft_deg) * 3.14159265358979323846 / 180.0);
-                        const double r2 = draft_inward ? (r - len * tan_a) : (r + len * tan_a);
-                        if (r2 <= 1e-3) return fail("draft angle too large");
-                        gp_Trsf move;
-                        move.SetTranslation(travel);
-                        TopoDS_Shape moved = BRepBuilderAPI_Transform(w0, move, true).Shape();
-                        gp_Trsf scal;
-                        scal.SetScale(c.Translated(travel), r2 / std::max(r, 1e-9));
-                        TopoDS_Shape scaled = BRepBuilderAPI_Transform(moved, scal, true).Shape();
-                        if (scaled.ShapeType() != TopAbs_WIRE)
-                            return fail("draft scale failed");
-                        BRepOffsetAPI_ThruSections loft(Standard_True);
-                        loft.AddWire(w0);
-                        loft.AddWire(TopoDS::Wire(scaled));
-                        loft.Build();
-                        if (!loft.IsDone()) return fail("draft frustum failed");
-                        result = loft.Shape();
+                        // Blind cuts that share the host face need a hair of
+                        // Height1 through the spine so Cut actually bites.
+                        const double poke =
+                            (op_early == "cut" && !symmetric && end == "blind") ? 1.0 : 0.0;
+                        result = draft_prism_profile(profile, travel, draft_deg, draft_inward,
+                                                     poke);
+                        if (result.IsNull() || shape::count(result).solids < 1)
+                            return fail("draft prism failed");
                     } else {
                         result = BRepPrimAPI_MakePrism(profile, dir * dist).Shape();
+                        // Same poke as the draft path: a prism that shares the
+                        // host face often Cut-succeeds with zero volume change
+                        // or an open shell. Extra tool behind the face keeps
+                        // the profile on the face (host-face diameter stays
+                        // exact) while the boolean actually bites.
+                        if (op_early == "cut" && !symmetric && end == "blind" &&
+                            !result.IsNull() && std::abs(dist) > 1e-9) {
+                            gp_Vec travel = dir * dist;
+                            if (travel.Magnitude() > 1e-12) {
+                                gp_Vec back = travel.Normalized();
+                                back.Reverse();
+                                back *= 1.0;
+                                TopoDS_Shape cap =
+                                    BRepPrimAPI_MakePrism(profile, back).Shape();
+                                if (!cap.IsNull() && shape::count(cap).solids >= 1) {
+                                    BRepAlgoAPI_Fuse fuse(result, cap);
+                                    if (fuse.IsDone() &&
+                                        shape::count(fuse.Shape()).solids >= 1)
+                                        result = fuse.Shape();
+                                }
+                            }
+                        }
                     }
                 } else {
                     if (face.IsNull())
@@ -571,31 +703,71 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                     const Body* tb = doc.body(target);
                     if (!tb) return fail("missing target body");
                     TopoDS_Shape merged;
+                    std::string bool_warn;
                     if (op == "cut") {
-                        const double v0 = std::abs(shape::volume(tb->shape));
-                        merged = ExtrudeFuse::run_cut(tb->shape, result, 1e-4);
+                        const TopoDS_Shape target_s = ExtrudeFuse::closed_operand(tb->shape);
+                        TopoDS_Shape tool_s = ExtrudeFuse::closed_operand(result);
+                        if (!ExtrudeFuse::volume_solid(tool_s) ||
+                            !ExtrudeFuse::shells_closed(tool_s)) {
+                            std::string report;
+                            TopoDS_Shape healed = interop::heal_shape(result, &report);
+                            if (ExtrudeFuse::volume_solid(healed) &&
+                                ExtrudeFuse::shells_closed(healed))
+                                tool_s = healed;
+                        }
+                        if (!ExtrudeFuse::volume_solid(tool_s) ||
+                            !ExtrudeFuse::shells_closed(tool_s))
+                            return fail("cut tool is not a closed solid");
+                        const double v0 = std::abs(shape::volume(target_s));
                         const auto cut_ok = [&](const TopoDS_Shape& s) {
-                            return ExtrudeFuse::usable(s)
+                            return ExtrudeFuse::volume_solid(s)
+                                   && ExtrudeFuse::shells_closed(s)
                                    && v0 - std::abs(shape::volume(s)) > 1e-3;
                         };
-                        if (!cut_ok(merged)) {
-                            for (double fuzzy : ExtrudeFuse::FUZZIES) {
-                                TopoDS_Shape m = ExtrudeFuse::run_cut(tb->shape, result, fuzzy);
-                                if (cut_ok(m)) {
-                                    merged = m;
-                                    break;
-                                }
+                        // 1e-4 first (rung-7 closed-3MF recipe). Fuzzy 0 often
+                        // "succeeds" as an open shell the UI then refuses.
+                        // That 1e-4 is the preferred cut, not a large-fuzz
+                        // fallback, so it sits in the silent band even on
+                        // small boxes (silent_limit ~5e-5 on a 40 mm plate).
+                        const double cut_fuzzies[] = {1.0e-4, 1.0e-7, 1.0e-3, 0.05, 0.1, 0.0};
+                        const double preferred = 1.0e-4;
+                        const double silent =
+                                std::max(HonestBoolean::silent_limit(target_s, tool_s),
+                                         preferred);
+                        for (double fuzzy : cut_fuzzies) {
+                            TopoDS_Shape m = ExtrudeFuse::run_cut(target_s, tool_s, fuzzy);
+                            if (!cut_ok(m)) continue;
+                            merged = m;
+                            if (fuzzy > silent) {
+                                std::ostringstream os;
+                                os << kBooleanFuzzWarning << fuzzy;
+                                bool_warn = os.str();
+                            }
+                            break;
+                        }
+                        if (merged.IsNull()) {
+                            HonestBoolean hb = HonestBoolean::cut(target_s, tool_s);
+                            TopoDS_Shape m = ExtrudeFuse::keep_cut(hb.shape);
+                            if (cut_ok(m)) {
+                                merged = m;
+                                bool_warn = hb.warning;
                             }
                         }
                     } else {
-                        merged = ExtrudeFuse::merge(tb->shape, result);
+                        merged = ExtrudeFuse::merge(tb->shape, result, &bool_warn);
                     }
+                    if (!bool_warn.empty()) ctx.graph.add_warning(f.id, bool_warn);
                     if (merged.IsNull()) return fail("boolean failed");
                     {
                         std::string report;
                         TopoDS_Shape healed = interop::heal_shape(merged, &report);
-                        if (!healed.IsNull() && shape::count(healed).solids >= 1)
-                            merged = healed;
+                        // Heal after a keeps-fuse union can drop the C/ring
+                        // (walk 7 A22 handle pad). Keep the pre-heal solid.
+                        if (!healed.IsNull() && shape::count(healed).solids >= 1) {
+                            if (op == "cut" ||
+                                ExtrudeFuse::keeps_fuse(tb->shape, result, healed))
+                                merged = healed;
+                        }
                     }
                     doc.replace_body_shape(target, merged);
                 }

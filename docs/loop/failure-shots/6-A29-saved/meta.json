@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "saved=FAIL: build/confirm-r30/walk6/sweep.sxp; file exists=FAIL: build/confirm-r30/walk6/sweep.sxp",
+  "resolution": "1280x800",
+  "row": "A29",
+  "seconds": 3.87,
+  "short": "saved",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 6
+}

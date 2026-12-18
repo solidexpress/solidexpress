@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "op cut=ok: op='Cut'; end through all=ok: Extrude Through All 50.0000 mm; applied=ok: Extrude Through All 50.0000 mm; feature=ok: ['extrude 5']; one body=ok: [{'aim': [50.0, 2.5, 50.0], 'hidden': False, 'id': '930adb73-cfba-4b69-b0b1-2927ee90d6f5', 'max': [100.0, 60.0, 50.0], 'min': [0.0, 0.0, 0.0], 'name': 'extrude 2', 'screen': [718.87, 376.64], 'volume': 96714.6018366025}]; S0=ok: extrude 2 (96714.6) bbox 100.000\u00d760.000\u00d750.000 want 100\u00d760\u00d750; final=FAIL: 11/16 passed; saved=ok: Saved /agent/repos/solidexpress/build/confirm-r22/walk2/final.sxp",
+  "resolution": "1280x800",
+  "row": "A21",
+  "seconds": 13.42,
+  "short": "final",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

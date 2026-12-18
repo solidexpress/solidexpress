@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "S0=ok: extrude 2 (43984.8) bbox 232.500\u00d745.000\u00d710.000 T=10.0; exported=ok: Exported 3MF \u2192 /agent/repos/solidexpress/build/confirm-r28/walk1/wrench.3mf; 28/28=FAIL: FAIL  1mm fillet top outer edge                got   want outside\nPASS  1mm fillet bottom outer edge             got   want outside\nPASS  outer wall solid mid-z                   got   want inside\nPASS  1mm fillet on jaw top edge               got   want outside\n\n19/28 passed; click budget=ok: walk log ubc_wrench: 217C 356K = 573 (budget 120) (film suite ratchets)",
+  "resolution": "1280x800",
+  "row": "A12",
+  "seconds": 4.6,
+  "short": "28-28",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

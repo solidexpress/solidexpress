@@ -11,9 +11,11 @@
 #include <BRepBuilderAPI_Transform.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepGProp.hxx>
+#include <BRepFill_TypeOfContact.hxx>
 #include <BRepOffsetAPI_MakePipe.hxx>
 #include <BRepOffsetAPI_MakePipeShell.hxx>
 #include <BRepOffsetAPI_ThruSections.hxx>
+#include <BRep_Tool.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
 #include <BRepPrimAPI_MakeRevol.hxx>
 #include <BRepTools.hxx>
@@ -33,6 +35,7 @@
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Iterator.hxx>
 #include <TopoDS_Wire.hxx>
+#include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <gp_Ax1.hxx>
@@ -58,6 +61,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <sstream>
 #include <vector>
 
 using nlohmann::json;
@@ -108,7 +112,13 @@ bool apply_path(ApplyCtx& ctx) {
                         if (thin.back().Distance(uniq.back()) > 1e-6) thin.push_back(uniq.back());
                         uniq = std::move(thin);
                     }
-                    path = densify_catmull(uniq);
+                    TopoDS_Wire exact = interpolate_wire(uniq);
+                    if (!exact.IsNull()) {
+                        path = sample_wire_polyline(exact, 8);
+                    } else {
+                        ctx.graph.add_warning(f.id, std::string(kApproxPathWarning));
+                        path = densify_catmull(uniq);
+                    }
                 } else {
                     // join_endpoints / composite: sketch order + endpoint join (not global NN).
                     path = sketch_polys[0];
@@ -124,21 +134,15 @@ bool apply_path(ApplyCtx& ctx) {
 }
 
 struct SweepFuse {
-    static constexpr double KEEP_RATIO = 0.90;
     static constexpr double XMAX_TIE_MM = 0.5;
     static constexpr double MIN_VOLUME = 1.0e-3;
-    static constexpr double FUZZIES[] = {1.0e-4, 1.0e-3, 0.05};
+    static constexpr double FUZZIES[] = {0.0, 1.0e-4, 1.0e-3, 0.05};
 
-    static bool usable(const TopoDS_Shape& s) {
-        return !s.IsNull() && shape::count(s).solids >= 1
-               && std::abs(shape::volume(s)) > MIN_VOLUME;
-    }
+    static bool usable(const TopoDS_Shape& s) { return HonestBoolean::usable(s); }
 
-    static bool keeps_target(const TopoDS_Shape& body, const TopoDS_Shape& merged) {
-        if (!usable(merged)) return false;
-        const double bv = std::abs(shape::volume(body));
-        if (bv <= 1.0) return true;
-        return std::abs(shape::volume(merged)) >= bv * KEEP_RATIO;
+    static bool keeps_target(const TopoDS_Shape& body, const TopoDS_Shape& tool,
+                             const TopoDS_Shape& merged) {
+        return HonestBoolean::fuse_keeps(body, tool, merged);
     }
 
     static double xmax(const TopoDS_Shape& s) {
@@ -170,7 +174,7 @@ struct SweepFuse {
     }
 
     static TopoDS_Shape keep_solid(const TopoDS_Shape& s) {
-        if (!usable(s)) return s;
+        if (s.IsNull()) return s;
         std::string report;
         TopoDS_Shape healed = interop::heal_shape(s, &report);
         return usable(healed) ? healed : s;
@@ -204,23 +208,50 @@ struct SweepFuse {
         return {};
     }
 
-    static TopoDS_Shape fuse_ribbon(const TopoDS_Shape& body, const TopoDS_Shape& ribbon) {
+    static TopoDS_Shape fuse_ribbon(const TopoDS_Shape& body, const TopoDS_Shape& ribbon,
+                                    std::string* warning = nullptr) {
+        HonestBoolean hb = HonestBoolean::fuse(body, ribbon);
+        if (keeps_target(body, ribbon, hb.shape)) {
+            if (warning && !hb.warning.empty()) *warning = hb.warning;
+            return hb.shape;
+        }
         const TopoDS_Shape left = keep_solid(body);
         const TopoDS_Shape right = keep_solid(ribbon);
+        const double silent = HonestBoolean::silent_limit(body, ribbon);
+        auto note = [&](double fuzzy) {
+            if (!warning) return;
+            if (fuzzy > silent) {
+                std::ostringstream os;
+                os << kBooleanFuzzWarning << fuzzy;
+                *warning = os.str();
+            }
+        };
         for (double fuzzy : FUZZIES) {
             TopoDS_Shape m = run_fuse(body, ribbon, fuzzy);
-            if (keeps_target(body, m)) return m;
+            if (keeps_target(body, ribbon, m)) {
+                note(fuzzy);
+                return m;
+            }
             m = run_fuse(left, right, fuzzy);
-            if (keeps_target(body, m)) return m;
+            if (keeps_target(left, right, m)) {
+                note(fuzzy);
+                return m;
+            }
         }
         for (double fuzzy : FUZZIES) {
             TopoDS_Shape outside = run_cut(ribbon, body, fuzzy);
             if (!usable(outside)) outside = run_cut(right, left, fuzzy);
             if (!usable(outside)) continue;
             TopoDS_Shape m = run_fuse(body, outside, fuzzy);
-            if (keeps_target(body, m)) return m;
+            if (keeps_target(body, outside, m)) {
+                if (warning) *warning = "boolean fallback cut-then-fuse";
+                return m;
+            }
             m = run_fuse(left, outside, fuzzy);
-            if (keeps_target(body, m)) return m;
+            if (keeps_target(left, outside, m)) {
+                if (warning) *warning = "boolean fallback cut-then-fuse";
+                return m;
+            }
         }
         return {};
     }
@@ -263,45 +294,90 @@ bool apply_sweep(ApplyCtx& ctx) {
                     if (pf && pf->type == FeatureType::Path) {
                         // Prefer live params on the path feature (regenerated earlier).
                         path = pf->params.value("path", json::array());
-                        // Circular spine is the whole rail of one line+arc sketch
-                        // (candlestick path). Multi-sketch Path features keep the
-                        // merged polyline — taking the first child would drop legs.
                         const json& rails = pf->params.value("sketches", json::array());
-                        if (rails.is_array() && rails.size() == 1) {
-                            const Feature* psk =
-                                feature(EntityId::from_string(rails[0].get<std::string>()));
-                            if (psk && psk->sketch)
-                                spine = sketch_spine_wire(*psk->sketch);
+                        const std::string mode = pf->params.value("mode", "join_endpoints");
+                        if (mode == "bridge_spline" && rails.is_array()) {
+                            std::vector<gp_Pnt> controls;
+                            for (const auto& js : rails) {
+                                const Feature* psk =
+                                    feature(EntityId::from_string(js.get<std::string>()));
+                                if (!psk || !psk->sketch) continue;
+                                json pl = sketch_ordered_polyline(*psk->sketch);
+                                if (pl.size() < 2) continue;
+                                controls.push_back(pnt_from(pl[0]));
+                                controls.push_back(pnt_from(pl[pl.size() - 1]));
+                            }
+                            std::vector<gp_Pnt> uniq;
+                            for (const auto& p : controls) {
+                                if (uniq.empty() || uniq.back().Distance(p) >= 1e-9)
+                                    uniq.push_back(p);
+                            }
+                            if (uniq.size() >= 2) spine = interpolate_wire(uniq);
+                        } else if (rails.is_array()) {
+                            std::vector<TopoDS_Wire> wires;
+                            for (const auto& js : rails) {
+                                const Feature* psk =
+                                    feature(EntityId::from_string(js.get<std::string>()));
+                                if (psk && psk->sketch) {
+                                    TopoDS_Wire w = sketch_exact_wire(*psk->sketch);
+                                    if (!w.IsNull()) wires.push_back(w);
+                                }
+                            }
+                            // A missing rail (open spline whose exact edge
+                            // failed) must not leave a one-leg spine; the
+                            // polyline path below still has every sketch.
+                            if (wires.size() == rails.size())
+                                spine = join_exact_wires(wires);
                         }
                     } else if (pf && pf->sketch) {
-                        spine = sketch_spine_wire(*pf->sketch);
+                        spine = sketch_exact_wire(*pf->sketch);
                     } else if (!pf) {
                         return fail("missing path feature");
                     }
                 }
                 if (!path.is_array() || path.size() < 2)
                     return fail("sweep needs a path with at least two points");
+                if (!spine.IsNull() && path.size() >= 2) {
+                    auto path_len = [](const json& pts) {
+                        double L = 0.0;
+                        for (size_t i = 1; i < pts.size(); ++i)
+                            L += pnt_from(pts[i - 1]).Distance(pnt_from(pts[i]));
+                        return L;
+                    };
+                    GProp_GProps lin;
+                    BRepGProp::LinearProperties(spine, lin);
+                    const double want = path_len(path);
+                    if (want > 1.0 && lin.Mass() + 1.0 < 0.75 * want) spine = {};
+                }
 
                 // Optional guide: first guide sketch becomes MakePipeShell auxiliary spine.
                 json guide_path;
                 const json* guide_ptr = nullptr;
+                TopoDS_Wire guide_wire;
                 if (params.contains("guides") && params["guides"].is_array() &&
                     !params["guides"].empty()) {
                     EntityId gid = EntityId::from_string(params["guides"][0].get<std::string>());
                     const Feature* gf = feature(gid);
                     if (!gf || !gf->sketch) return fail("missing guide sketch");
-                    guide_path = sketch_ordered_polyline(*gf->sketch);
-                    if (!guide_path.is_array() || guide_path.size() < 2)
-                        return fail("guide needs >=2 points");
-                    guide_ptr = &guide_path;
+                    guide_wire = sketch_exact_wire(*gf->sketch);
+                    if (guide_wire.IsNull()) {
+                        guide_path = sketch_ordered_polyline(*gf->sketch);
+                        if (!guide_path.is_array() || guide_path.size() < 2)
+                            return fail("guide needs >=2 points");
+                        guide_ptr = &guide_path;
+                    }
                 }
                 const double thin = num_param(params, "thin_thickness", 0.0, env);
                 const bool contact = params.value("contact", false);
+                const TopoDS_Wire* exact_guide =
+                    guide_wire.IsNull() ? nullptr : &guide_wire;
 
                 auto pipe = [&](bool frenet, bool corr) -> TopoDS_Shape {
-                    if (spine.IsNull() || guide_ptr != nullptr) return {};
+                    if (spine.IsNull()) return {};
+                    if (guide_ptr != nullptr && exact_guide == nullptr) return {};
                     try {
-                        return sweep_along_spine(face, spine, thin, contact, frenet, corr);
+                        return sweep_along_spine(face, spine, thin, contact, frenet, corr,
+                                                 exact_guide);
                     } catch (...) {
                         return {};
                     }
@@ -321,14 +397,17 @@ bool apply_sweep(ApplyCtx& ctx) {
                 add_ribbon(pipe(true, false));
                 add_ribbon(pipe(false, true));
                 add_ribbon(pipe(false, false));
-                add_ribbon(polyline());
                 if (ribbons.empty()) {
-                    try {
-                        add_ribbon(sweep_along_polyline(face, path, guide_ptr, thin, contact));
-                    } catch (const Standard_Failure& e) {
-                        return fail(std::string("sweep failed: ") + e.GetMessageString());
-                    } catch (const std::runtime_error& e) {
-                        return fail(e.what());
+                    ctx.graph.add_warning(f.id, std::string(kApproxPathWarning));
+                    add_ribbon(polyline());
+                    if (ribbons.empty()) {
+                        try {
+                            add_ribbon(sweep_along_polyline(face, path, guide_ptr, thin, contact));
+                        } catch (const Standard_Failure& e) {
+                            return fail(std::string("sweep failed: ") + e.GetMessageString());
+                        } catch (const std::runtime_error& e) {
+                            return fail(e.what());
+                        }
                     }
                 }
                 if (ribbons.empty()) return fail("sweep result is not a solid");
@@ -356,6 +435,8 @@ bool apply_sweep(ApplyCtx& ctx) {
                     if (!s.IsNull() && shape::volume(s) < 0.0) s.Reverse();
                     return SweepFuse::usable(s) ? s : orig;
                 };
+                result = close_solid(result);
+                if (!result.IsNull() && shape::volume(result) < 0.0) result.Reverse();
                 if (op == "new") {
                     put_body(doc, f.output_body, result, f.name);
                 } else {
@@ -367,11 +448,17 @@ bool apply_sweep(ApplyCtx& ctx) {
                         merged = BRepAlgoAPI_Cut(tb->shape, result).Shape();
                     } else {
                         std::vector<TopoDS_Shape> fused;
+                        std::string bool_warn;
                         for (const auto& ribbon : ribbons) {
-                            TopoDS_Shape m = SweepFuse::fuse_ribbon(tb->shape, ribbon);
-                            if (SweepFuse::keeps_target(tb->shape, m)) fused.push_back(m);
+                            std::string w;
+                            TopoDS_Shape m = SweepFuse::fuse_ribbon(tb->shape, ribbon, &w);
+                            if (SweepFuse::keeps_target(tb->shape, ribbon, m)) {
+                                fused.push_back(m);
+                                if (bool_warn.empty()) bool_warn = w;
+                            }
                         }
                         merged = SweepFuse::pick_xmax_then_volume(fused);
+                        if (!bool_warn.empty()) ctx.graph.add_warning(f.id, bool_warn);
                     }
                     if (!SweepFuse::usable(merged)) return fail("boolean failed");
                     TopoDS_Shape closed = close_solid(merged);
@@ -411,13 +498,45 @@ bool apply_loft(ApplyCtx& ctx) {
                     std::string perr;
                     auto chained = skf->sketch->chained_faces(&perr);
                     TopoDS_Shape face_shape;
-                    double best_a = -1.0;
+                    struct LoftCand {
+                        TopoDS_Shape s;
+                        double a = 0.0;
+                        Bnd_Box box;
+                    };
+                    std::vector<LoftCand> cands;
                     for (const auto& c : chained) {
                         if (c.IsNull() || c.ShapeType() != TopAbs_FACE) continue;
-                        const double a = std::abs(shape::area(c));
-                        if (a > best_a) {
-                            best_a = a;
-                            face_shape = c;
+                        LoftCand cand;
+                        cand.s = c;
+                        cand.a = std::abs(shape::area(c));
+                        BRepBndLib::Add(c, cand.box);
+                        cands.push_back(std::move(cand));
+                    }
+                    // Self-overlapping Catmull wrap (sweep_loft spline frustum)
+                    // yields a hull that contains the intended disk. Picking
+                    // the largest face ThruSectioned the hull (bbox ±20.7,
+                    // vol ~33195 vs ~5498). Drop a candidate that fully
+                    // contains another; then take the largest remainder.
+                    std::vector<char> drop(cands.size(), 0);
+                    for (size_t i = 0; i < cands.size(); ++i) {
+                        if (cands[i].box.IsVoid()) continue;
+                        double xmin, ymin, zmin, xmax, ymax, zmax;
+                        cands[i].box.Get(xmin, ymin, zmin, xmax, ymax, zmax);
+                        for (size_t j = 0; j < cands.size(); ++j) {
+                            if (i == j || cands[j].box.IsVoid()) continue;
+                            double u1, v1, w1, u2, v2, w2;
+                            cands[j].box.Get(u1, v1, w1, u2, v2, w2);
+                            if (xmin <= u1 && ymin <= v1 && zmin <= w1 && xmax >= u2 &&
+                                ymax >= v2 && zmax >= w2)
+                                drop[i] = 1;
+                        }
+                    }
+                    double best_a = -1.0;
+                    for (size_t i = 0; i < cands.size(); ++i) {
+                        if (drop[i]) continue;
+                        if (cands[i].a > best_a) {
+                            best_a = cands[i].a;
+                            face_shape = cands[i].s;
                         }
                     }
                     if (face_shape.IsNull())
@@ -428,14 +547,18 @@ bool apply_loft(ApplyCtx& ctx) {
                     if (face_shape.ShapeType() == TopAbs_FACE) {
                         wire = BRepTools::OuterWire(TopoDS::Face(face_shape));
                     } else {
-                        json pl = sketch_ordered_polyline(*skf->sketch);
-                        if (pl.is_array() && pl.size() >= 3) {
-                            if (pnt_from(pl.front()).Distance(pnt_from(pl.back())) > 1e-6)
-                                pl.push_back(pl.front());
-                            try {
-                                wire = make_polyline_wire(pl);
-                            } catch (...) {
-                                wire = {};
+                        wire = sketch_exact_wire(*skf->sketch, /*closed=*/true);
+                        if (wire.IsNull()) {
+                            json pl = sketch_ordered_polyline(*skf->sketch);
+                            if (pl.is_array() && pl.size() >= 3) {
+                                if (pnt_from(pl.front()).Distance(pnt_from(pl.back())) > 1e-6)
+                                    pl.push_back(pl.front());
+                                try {
+                                    wire = make_polyline_wire(pl);
+                                    ctx.graph.add_warning(f.id, std::string(kApproxPathWarning));
+                                } catch (...) {
+                                    wire = {};
+                                }
                             }
                         }
                     }
@@ -444,116 +567,132 @@ bool apply_loft(ApplyCtx& ctx) {
                     sections.push_back(wire);
                     ++i;
                 }
-                // Optional guide curves (OCCT ThruSections has no AddGuide): sample each
-                // guide and insert intermediate circular sections so the loft waist
-                // follows the guide — volume differs from an unguided loft.
+
+                auto wire_center = [](const TopoDS_Wire& w) -> gp_Pnt {
+                    BRepBuilderAPI_MakeFace mkf(w, /*OnlyPlane=*/true);
+                    if (mkf.IsDone()) {
+                        GProp_GProps props;
+                        BRepGProp::SurfaceProperties(mkf.Face(), props);
+                        return props.CentreOfMass();
+                    }
+                    TopoDS_Iterator it(w);
+                    if (it.More()) {
+                        TopoDS_Vertex v = TopExp::FirstVertex(TopoDS::Edge(it.Value()));
+                        return BRep_Tool::Pnt(v);
+                    }
+                    return gp_Pnt(0, 0, 0);
+                };
+                auto pipe_ok = [](const TopoDS_Shape& s) {
+                    return !s.IsNull() && shape::count(s).solids >= 1 &&
+                           std::abs(shape::volume(s)) > 1.0e-3;
+                };
+                auto guide_on_solid = [](const TopoDS_Wire& guide, const TopoDS_Shape& solid) {
+                    if (guide.IsNull() || solid.IsNull()) return false;
+                    for (TopExp_Explorer ex(guide, TopAbs_EDGE); ex.More(); ex.Next()) {
+                        BRepAdaptor_Curve c(TopoDS::Edge(ex.Current()));
+                        for (int s = 0; s <= 8; ++s) {
+                            const double t = static_cast<double>(s) / 8.0;
+                            const double u =
+                                c.FirstParameter() + t * (c.LastParameter() - c.FirstParameter());
+                            TopoDS_Vertex v = BRepBuilderAPI_MakeVertex(c.Value(u)).Vertex();
+                            BRepExtrema_DistShapeShape dist(v, solid);
+                            if (!dist.IsDone() || dist.NbSolution() < 1) return false;
+                            if (dist.Value() > 1e-4) return false;
+                        }
+                    }
+                    return true;
+                };
+                auto try_pipe = [&](const TopoDS_Wire& spine, const TopoDS_Wire& aux,
+                                    BRepFill_TypeOfContact contact, bool with_contact,
+                                    bool with_corr) -> TopoDS_Shape {
+                    if (spine.IsNull()) return {};
+                    try {
+                        BRepOffsetAPI_MakePipeShell shell(spine);
+                        if (!aux.IsNull())
+                            shell.SetMode(aux, /*CurvilinearEquivalence=*/false, contact);
+                        else
+                            shell.SetMode(false);
+                        shell.SetTransitionMode(BRepBuilderAPI_Transformed);
+                        for (const auto& sec : sections) shell.Add(sec, with_contact, with_corr);
+                        shell.Build();
+                        if (!shell.IsDone() || !shell.MakeSolid()) return {};
+                        TopoDS_Shape s = shell.Shape();
+                        return pipe_ok(s) ? s : TopoDS_Shape{};
+                    } catch (const Standard_Failure&) {
+                        return {};
+                    }
+                };
+
+                TopoDS_Shape result;
                 if (params.contains("guides") && params["guides"].is_array() &&
                     !params["guides"].empty() && sections.size() >= 2) {
-                    auto wire_center = [](const TopoDS_Wire& w) -> gp_Pnt {
-                        BRepBuilderAPI_MakeFace mkf(w, /*OnlyPlane=*/true);
-                        if (mkf.IsDone()) {
-                            GProp_GProps props;
-                            BRepGProp::SurfaceProperties(mkf.Face(), props);
-                            return props.CentreOfMass();
-                        }
-                        TopoDS_Iterator it(w);
-                        if (it.More()) {
-                            TopoDS_Vertex v = TopExp::FirstVertex(TopoDS::Edge(it.Value()));
-                            return BRep_Tool::Pnt(v);
-                        }
-                        return gp_Pnt(0, 0, 0);
-                    };
-                    auto sample_poly = [](const std::vector<gp_Pnt>& pts, double t) -> gp_Pnt {
-                        if (pts.empty()) return gp_Pnt();
-                        if (pts.size() == 1) return pts[0];
-                        double total = 0;
-                        for (size_t k = 1; k < pts.size(); ++k)
-                            total += pts[k - 1].Distance(pts[k]);
-                        if (total < 1e-12) return pts[0];
-                        double target = std::clamp(t, 0.0, 1.0) * total;
-                        double acc = 0;
-                        for (size_t k = 1; k < pts.size(); ++k) {
-                            double seg = pts[k - 1].Distance(pts[k]);
-                            if (acc + seg >= target - 1e-12) {
-                                double u = seg > 1e-12 ? (target - acc) / seg : 0;
-                                return pts[k - 1].Translated(gp_Vec(pts[k - 1], pts[k]) * u);
-                            }
-                            acc += seg;
-                        }
-                        return pts.back();
-                    };
-                    gp_Pnt c0 = wire_center(sections.front());
-                    gp_Pnt c1 = wire_center(sections.back());
-                    gp_Vec axis_vec(c0, c1);
-                    if (axis_vec.Magnitude() < 1e-9) return fail("loft sections coincide");
-                    gp_Dir axis_dir(axis_vec);
-                    auto wire_radius = [](const TopoDS_Wire& w, const gp_Pnt& c) -> double {
-                        double rmax = 0;
-                        for (TopExp_Explorer ex(w, TopAbs_VERTEX); ex.More(); ex.Next()) {
-                            gp_Pnt p = BRep_Tool::Pnt(TopoDS::Vertex(ex.Current()));
-                            rmax = std::max(rmax, c.Distance(p));
-                        }
-                        return std::max(rmax, 1e-3);
-                    };
-                    const double r0 = wire_radius(sections.front(), c0);
-                    const double r1 = wire_radius(sections.back(), c1);
-                    const double r_lo = std::min(r0, r1) * 0.35;
-                    const double r_hi = std::max(r0, r1) * 2.5;
-                    std::vector<TopoDS_Wire> mids;
+                    std::vector<TopoDS_Wire> guides;
                     for (const auto& jg : params["guides"]) {
                         EntityId gid = EntityId::from_string(jg.get<std::string>());
                         const Feature* gf = feature(gid);
                         if (!gf || !gf->sketch) return fail("missing guide sketch");
-                        json pl = sketch_ordered_polyline(*gf->sketch);
-                        if (!pl.is_array() || pl.size() < 2) return fail("guide needs >=2 points");
-                        std::vector<gp_Pnt> gpts;
-                        for (const auto& jp : pl) gpts.push_back(pnt_from(jp));
-                        for (double t : {0.35, 0.65}) {
-                            gp_Pnt gp = sample_poly(gpts, t);
-                            gp_Lin axis_line(c0, axis_dir);
-                            double along = gp_Vec(axis_line.Location(), gp).Dot(axis_dir);
-                            along = std::clamp(along, 0.0, axis_vec.Magnitude());
-                            gp_Pnt foot = axis_line.Location().Translated(gp_Vec(axis_dir) * along);
-                            double r_blend =
-                                r0 + (r1 - r0) * (along / std::max(axis_vec.Magnitude(), 1e-9));
-                            double r_off = foot.Distance(gp);
-                            double r = std::clamp(0.5 * (r_blend + r_off), r_lo, r_hi);
-                            if (r < 1e-6) r = 1e-3;
-                            gp_Vec lateral(foot, gp);
-                            lateral -= gp_Vec(axis_dir) * lateral.Dot(axis_dir);
-                            gp_Pnt center = foot;
-                            if (lateral.Magnitude() > 1e-9) {
-                                double nudge = std::min(lateral.Magnitude(), r * 0.35);
-                                center = foot.Translated(lateral.Normalized() * nudge);
+                        TopoDS_Wire gw = sketch_exact_wire(*gf->sketch);
+                        if (gw.IsNull()) {
+                            json pl = sketch_ordered_polyline(*gf->sketch);
+                            if (pl.is_array() && pl.size() >= 2) {
+                                try {
+                                    gw = make_polyline_wire(pl);
+                                } catch (...) {
+                                    gw = {};
+                                }
                             }
-                            gp_Circ circ(gp_Ax2(center, axis_dir), r);
-                            TopoDS_Wire mw =
-                                BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(circ).Edge()).Wire();
-                            mids.push_back(mw);
                         }
+                        if (gw.IsNull()) return fail("guide needs a usable wire");
+                        guides.push_back(gw);
                     }
-                    std::vector<TopoDS_Wire> ordered;
-                    ordered.push_back(sections.front());
-                    for (auto& m : mids) ordered.push_back(m);
-                    ordered.push_back(sections.back());
-                    for (size_t si = 1; si + 1 < sections.size(); ++si)
-                        ordered.insert(ordered.end() - 1, sections[si]);
-                    sections = std::move(ordered);
-                    ruled = false;  // smoothed loft through guide sections
+                    gp_Pnt c0 = wire_center(sections.front());
+                    gp_Pnt c1 = wire_center(sections.back());
+                    if (c0.Distance(c1) < 1e-9) return fail("loft sections coincide");
+                    TopoDS_Wire centre_spine =
+                        BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(c0, c1).Edge()).Wire();
+                    const BRepFill_TypeOfContact contacts[] = {BRepFill_ContactOnBorder,
+                                                               BRepFill_Contact};
+                    const bool flags[] = {false, true};
+                    bool followed = false;
+                    for (const auto& g : guides) {
+                        for (auto c : contacts) {
+                            for (bool wc : flags) {
+                                for (bool wr : flags) {
+                                    result = try_pipe(centre_spine, g, c, wc, wr);
+                                    if (pipe_ok(result) && guide_on_solid(g, result)) {
+                                        followed = true;
+                                        break;
+                                    }
+                                    result = try_pipe(g, centre_spine, c, wc, wr);
+                                    if (pipe_ok(result) && guide_on_solid(g, result)) {
+                                        followed = true;
+                                        break;
+                                    }
+                                }
+                                if (followed) break;
+                            }
+                            if (followed) break;
+                        }
+                        if (followed) break;
+                    }
+                    if (!followed)
+                        return fail("guided loft: OCCT could not follow the guide");
                 }
-                BRepOffsetAPI_ThruSections loft(/*isSolid=*/true, ruled);
-                for (const auto& w : sections) loft.AddWire(w);
-                TopoDS_Shape result;
-                try {
-                    loft.Build();
-                    if (!loft.IsDone()) return fail("ThruSections failed");
-                    result = loft.Shape();
-                } catch (const Standard_Failure& e) {
-                    return fail(std::string("ThruSections failed: ") + e.GetMessageString());
+                if (result.IsNull()) {
+                    BRepOffsetAPI_ThruSections loft(/*isSolid=*/true, ruled);
+                    for (const auto& w : sections) loft.AddWire(w);
+                    try {
+                        loft.Build();
+                        if (!loft.IsDone()) return fail("ThruSections failed");
+                        result = loft.Shape();
+                    } catch (const Standard_Failure& e) {
+                        return fail(std::string("ThruSections failed: ") + e.GetMessageString());
+                    }
                 }
                 if (result.IsNull() || !shape::is_valid(result))
                     return fail("loft result invalid");
                 if (shape::count(result).solids < 1) return fail("loft result is not a solid");
+                if (shape::volume(result) < 0.0) result.Reverse();
                 put_body(doc, f.output_body, result, f.name);
                 return true;
             

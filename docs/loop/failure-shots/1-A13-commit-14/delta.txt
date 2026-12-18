@@ -1,0 +1,12 @@
+bodies list 1->1 [{"id": "19de631c-8e40-43a2-891e-461044b721c9", "max": [222.5, 22.5, 10.0], "mi… -> [{"id": "19de631c-8e40-43a2-891e-461044b721c9", "max": [222.5, 22.5, 14.0], "mi…
+input.last_accepted_code 55 -> 4194309
+input.memo_n 3 -> 6
+panels.free[0] 334.0 -> 112.0
+panels.free[1] 122.0 -> 43.0
+panels.free[2] 811.0 -> 1033.0
+panels.free[3] 640.0 -> 719.0
+panels.items list 6->5 [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", … -> [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", …
+selection.bodies len 1->0
+selection.body '19de631c-8e40-43a2-891e-461044b721c9' -> ''
+status 'Isometric view' -> 'Selection cleared'
+undo.doc 13 -> 14

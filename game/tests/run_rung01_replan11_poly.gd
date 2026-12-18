@@ -12,6 +12,7 @@ func _init() -> void:
 	print("rung01 replan11 WP8 typed hex flats horizontal")
 	FilmUI.reset_fail_count()
 	await test_typed_and_dragged_hex()
+	await test_second_hex_at_ring()
 	finish()
 
 
@@ -100,6 +101,48 @@ func test_typed_and_dragged_hex() -> void:
 	check(unsnapped,
 			"vertex variant at 10° does not snap (some edge > 1° from 0° and 60°)")
 	sm.set_tool_variant("across_flats")
+	sm.snap_enabled = true
+	await _shutdown(main)
+
+
+func test_second_hex_at_ring() -> void:
+	# Walk 7 A13: AF hex then a 30° vertex hex at the Ø33 ring (x=240).
+	print("-- AF hex then 30° vertex hex at ring x=240")
+	var main = await _boot()
+	var sm: SketchMode = main.sketch_mode
+	var ctx := FilmContext.new()
+	ctx.main = main
+	ctx.view = main.view
+	ctx.tree = self
+	await FilmUI.ensure_test_viewport(ctx)
+	await FilmUI.enter_sketch(ctx)
+	sm.snap_enabled = false
+	sm.set_tool(SketchMode.Tool.CIRCLE)
+	sm.click(Vector2(240, 0))
+	sm.click(Vector2(256.5, 0))
+	sm.set_tool(SketchMode.Tool.POLYGON)
+	sm.set_tool_variant("across_flats")
+	sm.click(Vector2(240, 0))
+	sm.click(Vector2(240, 25.0 / sqrt(3.0)))
+	var after_af := sm.sketch.entity_ids()
+	var n_af := _polygon_lines(sm).size()
+	# Walk 7 A13: the ring 60° callout sits on the shared centre. Click 1
+	# must still place the vertex hex, not open that editor.
+	sm.dimensions.append({
+		"type": "angle",
+		"ids": [],
+		"value": deg_to_rad(60.0),
+		"label_pos": Vector2(240, 0),
+	})
+	sm.set_tool_variant("vertex")
+	var r_v := 25.0 / sqrt(3.0)
+	var ang := deg_to_rad(30.0)
+	sm.click(Vector2(240, 0))
+	sm.click(Vector2(240.0 + r_v * cos(ang), r_v * sin(ang)))
+	var n_all := _polygon_lines(sm).size()
+	var added := _polygon_lines(sm, after_af).size()
+	check(n_af >= 6, "AF hex at ring has 6 sides (got %d)" % n_af)
+	check(added >= 6, "second hex added 6 sides (got %d, total %d)" % [added, n_all])
 	sm.snap_enabled = true
 	await _shutdown(main)
 

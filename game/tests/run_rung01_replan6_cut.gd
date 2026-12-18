@@ -137,6 +137,14 @@ func test_offset_cutter_jaw_cut() -> void:
 	check(_labels_are_stacked(ctx, sm), "no two dimension label rectangles overlap on screen")
 	check(_hole_circle_present(sm), "Ø10 circle is still in the sketch")
 	chrome = ctx.main.sketch_chrome
+	check(chrome._selected_contours.is_empty(),
+			"jaw trim drops stale contour picks (got %s)" % str(chrome._selected_contours))
+	# Walk 1 A9c reported contours [0,1] after trim; that skip-sealed the
+	# face-sketch cut (AF 40.3). Restore the stale pick and still open.
+	if chrome.has_method("_restore_contour_selection"):
+		chrome._restore_contour_selection([0, 1])
+	check(chrome._selected_contours == [0, 1],
+			"stale [0,1] restored for the cut (got %s)" % str(chrome._selected_contours))
 	await _pick_option(ctx, _finish_op(chrome), 1, "Cut")
 	await _pick_option(ctx, _finish_end(chrome), 3, "Up To Surface")
 	var opp := chrome.opposite_face_button()

@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "S0=ok: extrude 2 (63181.0) bbox 232.500\u00d745.000\u00d714.000 T=14.0; thick 7/7=FAIL: PASS  bbox Z == new thickness              got 14.0  want 14.0\nPASS  pivot hole still through at new T    got flipX=False flipY=False  want open at 0.5, T/2, T-0.5\nFAIL  jaw still through at new T           got   want open at 0.5, T/2, T-0.5\nPASS  grip slot open from the top          got   want open at z=T-1.25, floor T-2.5, solid skin absent at z=T-0.5\nFAIL  1mm top fillet at new T              got   want outside\nFAIL  1mm jaw top fillet at new T          got   want outside\n\n4/7 passed; DIAG=FAIL: failed=['1mm fillet on jaw top edge', '1mm fillet top outer edge', 'bbox Z (thickness)', 'grip slot present at y=0,z=8.75', 'head-shaft R10 fillet +Y', 'head-shaft R10 fillet -Y', 'jaw floor at head centre (u=-1 solid)', 'jaw open through full depth', 'jaw opening AF at z=2', 'jaw opening AF at z=5', 'jaw opening AF at z=8']",
+  "resolution": "1280x800",
+  "row": "A13c",
+  "seconds": 6.17,
+  "short": "thick-7-7",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

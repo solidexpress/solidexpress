@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "floor pick=ok: Fillet: 4 edge(s) \u2014 150.0 mm line, 15.7 mm arc, 150.0 mm line, 15.7 mm arc \u2014 click more, Enter to apply, Esc cancel; R1 applied=ok: Fillet 4 edges 1.00 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed; refused=ok: Fillet r=1.50 exceeds the 1.250 mm limit set by the 150.000 mm line edge \u2014 click it again to remove it, or reduce Radius; four fillets=FAIL: timeline=['fillet 7', 'fillet 8', 'fillet 9'] applies=Fillet 3 edges 1.00 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed Fillet 11 edges 1.00 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed Fillet 4 edges 1.00 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed",
+  "resolution": "1280x800",
+  "row": "A11e",
+  "seconds": 14.85,
+  "short": "four-fillets",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

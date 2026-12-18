@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "overwritten=FAIL: 0 -> 0 Saved /agent/repos/solidexpress/game/pre-cut.sxp; finish stays=ok: {'contours': [0, 1], 'fields': [{'id': 'finish:Distance', 'rect': [482.0, 42.0, 182.0, 31.0], 'text': '20.0 mm'}, {'id': 'finish:Radius', 'rect': [137.0, 42.0, 182.0, 31.0], 'text': 'mm'}, {'id': 'finish:Op', 'rect': [517.0, 77.0, 68.0, 31.0], 'text': 'Cut'}, {'id': 'finish:End', 'rect': [137.0, 77.0, 140.0, 31.0], 'text': 'Up To Surface'}]}; sketch undo=ok: Undo: Delete",
+  "resolution": "1280x800",
+  "row": "N20",
+  "seconds": 4.71,
+  "short": "overwritten",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

@@ -72,8 +72,7 @@ class Rows06Chunk2:
         outer = self._pt(arc150["end"]) if arc150 else [183.6, 75]
         # Tangent Arc takes the short lower bulge; the candlestick hook is the
         # long arc through the R20 rightmost (t0820 / locked path).
-        made = self.three_point_arc(outer, (187.11, 86.33), (150.63, 75.0))
-        self.dim_radius((167, 86), 20, "20")
+        made = self.three_point_arc(outer, (187.11, 86.33), (150.63, 75.0), radius="20")
         hook = self.nearest_arc((167, 86), 20)
         r = float(hook.get("radius", 0)) if hook else 0.0
         mid_y = 0.0

@@ -1,0 +1,1 @@
+status 'Isometric view' -> 'Saved /agent/repos/solidexpress/game/cut.sxp'

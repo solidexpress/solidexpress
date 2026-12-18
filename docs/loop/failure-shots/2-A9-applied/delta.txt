@@ -1,0 +1,3 @@
+input.last_accepted_code 55 -> 4194309
+input.memo_n 26 -> 27
+status 'Isometric view' -> 'Saved /agent/repos/solidexpress/build/confirm-r28/walk2/rounded.sxp'

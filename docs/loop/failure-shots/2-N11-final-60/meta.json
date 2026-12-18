@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "undo to 60=ok: size=(100.0, 60.0, 50.0); final 60=FAIL: 11/16 passed; redo to 65=ok: size=(100.0, 65.0, 50.0); one body=ok: [{'aim': [50.0, 2.5, 50.0], 'hidden': False, 'id': '930adb73-cfba-4b69-b0b1-2927ee90d6f5', 'max': [100.0, 65.0, 50.0], 'min': [0.0, 0.0, 0.0], 'name': 'extrude 2', 'screen': [726.04, 383.23], 'volume': 101464.601836603}]",
+  "resolution": "1280x800",
+  "row": "N11",
+  "seconds": 6.83,
+  "short": "final-60",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

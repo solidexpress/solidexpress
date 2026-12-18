@@ -1,0 +1,14 @@
+bodies list 1->1 [{"id": "1454c607-e3eb-4aca-8627-762f63a98d7c", "max": [100.0, 60.0, 50.0], "mi… -> [{"id": "1454c607-e3eb-4aca-8627-762f63a98d7c", "max": [100.0, 60.0, 50.0], "mi…
+features list 2->3 [{"failed": false, "id": "a7236a7e-f49a-479e-a1d3-7e5835120b85", "name": "sketc… -> [{"failed": false, "id": "a7236a7e-f49a-479e-a1d3-7e5835120b85", "name": "sketc…
+input.last_accepted_code 55 -> 4194309
+input.memo_n 3 -> 4
+panels.free[0] 594.0 -> 372.0
+panels.free[1] 122.0 -> 48.0
+panels.free[2] 551.0 -> 773.0
+panels.free[3] 640.0 -> 714.0
+panels.items list 6->5 [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", … -> [{"name": "TopChrome", "rect": [4.0, 4.0, 363.0, 31.0]}, {"name": "StatusBar", …
+scratch.interaction.pending 10 -> 0
+selection.body '1454c607-e3eb-4aca-8627-762f63a98d7c' -> ''
+selection.edges len 4->0
+status 'Isometric view' -> 'Saved /agent/repos/solidexpress/game/rounded.sxp'
+undo.doc 2 -> 3

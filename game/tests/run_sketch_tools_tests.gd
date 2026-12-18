@@ -20,6 +20,7 @@ func _init() -> void:
 	test_offset_selected_circle(main)
 	test_construction_binding()
 	test_toggle_construction_selected(main)
+	test_pick_prefers_profile_on_construction(main)
 	test_toggle_section(main)
 	test_snap_endpoint(main)
 	test_snap_midpoint(main)
@@ -41,6 +42,12 @@ func _init() -> void:
 	test_trim_prunes_dimension_label(main)
 	test_typed_length_line(main)
 	test_typed_radius_circle(main)
+	test_typed_radius_three_point_arc(main)
+	test_three_point_typed_radius_dim(main)
+	test_three_point_typed_radius_stable_thrice(main)
+	test_finish_bar_delete_keeps_sketch(main)
+	test_origin_line_survives_solve(main)
+	test_typed_angle_beats_inferred_perpendicular(main)
 	test_dim_blank_ignores_mouse_while_editing(main)
 	test_smart_dim_table_matches_legacy()
 
@@ -250,6 +257,20 @@ func test_toggle_construction_selected(main) -> void:
 	sm.toggle_construction_selected()
 	check(not sm.sketch.is_construction(a), "a cleared after second toggle")
 	check(not sm.sketch.is_construction(b), "b cleared after second toggle")
+	sm.cancel()
+
+
+func test_pick_prefers_profile_on_construction(main) -> void:
+	print("- pick prefers a profile line coincident with a construction CL")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.SELECT)
+	var cl: String = sm.sketch.add_line(0, 0, 40, 0)
+	sm.sketch.set_construction(cl, true)
+	var prof: String = sm.sketch.add_line(0, 0, 40, 0)
+	var hit := sm._nearest_entity_at(Vector2(20, 0))
+	check(hit == prof, "profile wins on coincident construction (got %s)" % hit)
 	sm.cancel()
 
 
@@ -733,6 +754,237 @@ func test_typed_radius_circle(main) -> void:
 	var info: Dictionary = sm.sketch.entity_info(ids[0])
 	check(info.get("type", "") == "circle", "entity is circle")
 	check(absf(info["radius"] - 7.0) < 1e-4, "circle radius is typed 7")
+	sm.cancel()
+
+
+func test_typed_radius_three_point_arc(main) -> void:
+	print("- typed radius locks three-point arc")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.ARC)
+	sm.set_tool_variant("three_point")
+	sm.click(Vector2(0.0, 10.0))
+	sm.click(Vector2(8.0, 0.0))
+	sm.hover(Vector2(0.0, -10.0))
+	check(sm.has_single_dof_preview(), "3-point bulge step is single-DOF")
+	check(sm.commit_at_length(15.0), "commit typed 3-point radius")
+	var arcs: Array[String] = []
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "arc":
+			arcs.append(str(id))
+	check(arcs.size() == 1, "3-point created one arc")
+	var info: Dictionary = sm.sketch.entity_info(arcs[0])
+	check(info.get("type", "") == "arc", "entity is arc")
+	check(absf(float(info["radius"]) - 15.0) < 1e-3, "typed 3-point radius 15 (got %.4f)" % float(info["radius"]))
+	sm.cancel()
+
+
+func test_three_point_typed_radius_dim(main) -> void:
+	print("- 3-point radius dim drives R after a jittered bulge click")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(-10.0, 12.5))
+	sm.click(Vector2(10.0, 12.5))
+	sm.click(Vector2(-10.0, -12.5))
+	sm.click(Vector2(10.0, -12.5))
+	# Rigid inners (walk 7 jaws are already defined). Typing R15 rebuilds
+	# the bulge and keeps the clicked ends.
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "line":
+			sm.sketch.add_constraint("fix", [{"entity": id, "role": "self"}], 0.0)
+	sm.set_tool(SketchMode.Tool.ARC)
+	sm.set_tool_variant("three_point")
+	sm.click(Vector2(10.0, 12.5))
+	sm.click(Vector2(22.0, 1.0))
+	sm.click(Vector2(10.0, -12.5))
+	var aid := ""
+	for id in sm.sketch.entity_ids():
+		if str(sm.sketch.entity_info(id).get("type", "")) == "arc":
+			aid = str(id)
+	check(aid != "", "3-point arc exists")
+	var di := -1
+	for i in sm.dimensions.size():
+		if str(sm.dimensions[i].get("type", "")) == "radius":
+			di = i
+	check(di >= 0, "3-point commit created a radius dim")
+	var result := sm.set_dimension_value(di, 15.0)
+	check(result != "failed", "typed radius 15 solved (got %s)" % result)
+	var info: Dictionary = sm.sketch.entity_info(aid)
+	check(absf(float(info["radius"]) - 15.0) <= 0.05, "driven radius 15 (got %.4f)" % float(info["radius"]))
+	var a: Vector2 = info["start"]
+	var b: Vector2 = info["end"]
+	var on_hi := absf(a.y - 12.5) <= 0.2 or absf(b.y - 12.5) <= 0.2
+	var on_lo := absf(a.y + 12.5) <= 0.2 or absf(b.y + 12.5) <= 0.2
+	check(on_hi and on_lo, "ends stayed on the jaw inners (start=%s end=%s)" % [str(a), str(b)])
+	var ninety := false
+	for dim in sm.dimensions:
+		var t := str(dim.get("text", ""))
+		if "90" in t and "°" in t:
+			ninety = true
+	var labels: Array = []
+	for dim2 in sm.dimensions:
+		labels.append(dim2.get("text"))
+	check(not ninety, "typed R15 did not infer 90° (labels %s)" % str(labels))
+	sm.cancel()
+
+
+func test_three_point_typed_radius_stable_thrice(main) -> void:
+	print("- typed 3-point R15 is 15.0 in 3 of 3 commits")
+	for n in 3:
+		var sm: SketchMode = main.sketch_mode
+		main.view.clear_selection()
+		if sm.active:
+			sm.cancel()
+		main._start_sketch()
+		sm.set_tool(SketchMode.Tool.LINE)
+		sm.click(Vector2(-10.0, 12.5))
+		sm.click(Vector2(10.0, 12.5))
+		sm.click(Vector2(-10.0, -12.5))
+		sm.click(Vector2(10.0, -12.5))
+		for id in sm.sketch.entity_ids():
+			if str(sm.sketch.entity_info(id).get("type", "")) == "line":
+				sm.sketch.add_constraint("fix", [{"entity": id, "role": "self"}], 0.0)
+		sm.set_tool(SketchMode.Tool.ARC)
+		sm.set_tool_variant("three_point")
+		sm.click(Vector2(10.0, 12.5))
+		sm.click(Vector2(22.0, 1.0))
+		sm.click(Vector2(10.0, -12.5))
+		var aid := ""
+		for id in sm.sketch.entity_ids():
+			if str(sm.sketch.entity_info(id).get("type", "")) == "arc":
+				aid = str(id)
+		check(aid != "", "run %d: 3-point arc exists" % (n + 1))
+		var di := -1
+		for i in sm.dimensions.size():
+			if str(sm.dimensions[i].get("type", "")) == "radius":
+				di = i
+		check(di >= 0, "run %d: radius dim" % (n + 1))
+		var result := sm.set_dimension_value(di, 15.0)
+		check(result != "failed", "run %d: typed 15 (got %s)" % [n + 1, result])
+		var info: Dictionary = sm.sketch.entity_info(aid)
+		check(absf(float(info["radius"]) - 15.0) <= 0.05,
+				"run %d: r=15.0 (got %.4f)" % [n + 1, float(info["radius"])])
+		sm.cancel()
+
+
+func test_finish_bar_delete_keeps_sketch(main) -> void:
+	print("- FinishBar Delete / Esc do not wipe or exit the sketch")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0.0, 0.0))
+	sm.click(Vector2(20.0, 0.0))
+	var n0: int = sm.sketch.entity_ids().size()
+	check(n0 >= 1, "line exists before FinishBar Delete")
+	var thin: Control = main.find_child("ThinFeature", true, false)
+	check(thin != null, "ThinFeature exists")
+	thin.grab_focus()
+	var ix = main.interaction
+	var ke := InputEventKey.new()
+	ke.keycode = KEY_DELETE
+	ke.pressed = true
+	ix._sketch_input(ke)
+	check(sm.active, "sketch still active after FinishBar Delete")
+	check(sm.sketch.entity_ids().size() >= n0, "FinishBar Delete did not wipe entities")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	ix._sketch_input(esc)
+	check(sm.active, "FinishBar Esc released focus, did not exit sketch")
+	sm.cancel()
+
+
+func test_origin_line_survives_solve(main) -> void:
+	print("- origin line stays at (0,0) after solve (DogLeg cannot slide the axis)")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0.0, 0.0))
+	sm.click(Vector2(0.0, 50.0))
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0.0, 0.0))
+	sm.click(Vector2(40.0, 0.0))
+	var has_fix := false
+	for cid in sm.sketch.constraint_ids():
+		if str(sm.sketch.constraint_info(cid).get("type", "")) == "fix":
+			has_fix = true
+	check(has_fix, "origin Fix exists after the first origin line")
+	sm.run_solve()
+	var y0 := 99.0
+	for id in sm.sketch.entity_ids():
+		var info: Dictionary = sm.sketch.entity_info(id)
+		if str(info.get("type", "")) != "line":
+			continue
+		y0 = minf(y0, absf((info["start"] as Vector2).y))
+		y0 = minf(y0, absf((info["end"] as Vector2).y))
+	check(y0 <= 0.5, "a line endpoint stays on y=0 after solve (got %.3f)" % y0)
+	sm.cancel()
+
+
+func test_typed_angle_beats_inferred_perpendicular(main) -> void:
+	print("- typed 17° is not overwritten by inferred perpendicular / H/V")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	if sm.active:
+		sm.cancel()
+	main._start_sketch()
+	sm.set_snap(true)
+	sm.infer_enabled = true
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(-40.0, 0.0))
+	sm.click(Vector2(80.0, 0.0))
+	sm.end_chain()
+	var x_id := str(sm.sketch.entity_ids()[0])
+	sm.set_tool(SketchMode.Tool.LINE)
+	var ang := deg_to_rad(17.0)
+	sm.click(Vector2(-50.0 * cos(ang), -50.0 * sin(ang)))
+	sm.click(Vector2(80.0 * cos(ang), 80.0 * sin(ang)))
+	sm.end_chain()
+	var slant_id := ""
+	for id in sm.sketch.entity_ids():
+		if str(id) == x_id:
+			continue
+		if str(sm.sketch.entity_info(id).get("type", "")) == "line":
+			slant_id = str(id)
+	check(slant_id != "", "17° construction line exists")
+	sm.sketch.set_construction(slant_id, true)
+	var cid: String = sm.sketch.add_constraint("angle", [
+		{"entity": x_id, "role": "self"},
+		{"entity": slant_id, "role": "self"}], ang)
+	check(cid != "", "driving 17° angle")
+	sm.dimensions.append({
+		"type": "angle", "ids": [x_id, slant_id], "value": ang, "cid": cid,
+	})
+	sm.run_solve()
+	# New origin line, nearly horizontal — infer H must not yank the 17°.
+	sm.set_tool(SketchMode.Tool.LINE)
+	sm.click(Vector2(0.0, 0.0))
+	sm.click(Vector2(40.0, 0.3))
+	sm.end_chain()
+	sm.promote_propose("perpendicular")
+	sm.run_solve()
+	var got := float(sm.sketch.constraint_info(cid).get("value", -1.0))
+	check(absf(got - ang) <= deg_to_rad(1.0) or absf(got - 17.0) <= 1.0,
+		"typed 17° survived infer (got %s)" % str(got))
+	var sinfo: Dictionary = sm.sketch.entity_info(slant_id)
+	var d: Vector2 = (sinfo["end"] as Vector2) - (sinfo["start"] as Vector2)
+	var deg := absf(rad_to_deg(atan2(d.y, d.x)))
+	if deg > 90.0:
+		deg = 180.0 - deg
+	check(absf(deg - 17.0) <= 2.0, "slant stays ~17° (got %.2f)" % deg)
 	sm.cancel()
 
 

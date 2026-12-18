@@ -2,10 +2,12 @@
 // geometry (raw double* into a scratch parameter buffer), solves, and writes
 // results back. PlaneGCS is LGPL and dynamically linked (see THIRD_PARTY.md).
 
+#include <stdexcept>
 #include <GCS.h>
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <unordered_map>
 
 #include "sx/log.hpp"
@@ -54,12 +56,35 @@ static bool point_left_of_line(const GCS::Point& point, const GCS::Line& line) {
     return area >= 0.0;
 }
 
+// All numbers GCS keeps pointers to (sketch params, ellipse axis ends, spline
+// poles, dimension values) live in ONE block, handed out in creation order.
+// planegcs orders its maps/sets by pointer value (std::map<double*,...>), so
+// pointers from separate new double() calls made the solve order, the redundant
+// count and the last-digit results depend on malloc layout (ASLR, environment,
+// heap history). One block makes address order == creation order.
+struct StableDoubles {
+    std::vector<double> block;
+    size_t used = 0;
+    explicit StableDoubles(size_t capacity) : block(capacity) {}
+    double* make(double v) {
+        if (used >= block.size()) throw std::length_error("StableDoubles capacity");
+        block[used] = v;
+        return &block[used++];
+    }
+    void push_back(double v) { make(v); }
+    double& back() { return block[used - 1]; }
+};
+
+static size_t stable_capacity(const Sketch& sk) {
+    return sk.param_count() * 4 + sk.constraints().size() * 8 + sk.entities().size() * 32 + 4096;
+}
+
 // Per-solve translation state.
 struct Xlate {
     Sketch& sketch;
     GCS::System sys;
     // Scratch copy of parameters; GCS solves against these addresses.
-    std::vector<double*> owned;
+    StableDoubles arena;
     std::unordered_map<size_t, double*> by_index;  // sketch param index -> scratch
     std::unordered_map<EntityId, GCS::Point> points;
     std::unordered_map<EntityId, GCS::Line> lines;
@@ -81,16 +106,42 @@ struct Xlate {
     std::vector<double*> extra_unknowns;
     std::vector<EntityId> constraint_by_tag;  // tag-1 -> constraint id
 
-    explicit Xlate(Sketch& s) : sketch(s) {}
-    ~Xlate() {
-        for (double* p : owned) delete p;
+    explicit Xlate(Sketch& s) : sketch(s), arena(stable_capacity(s)) {}
+
+    // Axis-end points so Horizontal / Distance on major/minor still
+    // define an ellipse after it is trimmed to an elliptical arc.
+    void attach_ellipse_verts(const EntityId& id, GCS::Ellipse& el) {
+        const double cx = *el.center.x;
+        const double cy = *el.center.y;
+        const double dx = *el.focus1.x - cx;
+        const double dy = *el.focus1.y - cy;
+        const double c = std::hypot(dx, dy);
+        const double b = std::abs(*el.radmin);
+        const double a = std::sqrt(c * c + b * b);
+        const double ca = (c < 1e-12) ? 1.0 : dx / c;
+        const double sa = (c < 1e-12) ? 0.0 : dy / c;
+        auto mkpt = [&](double x, double y) {
+            GCS::Point pt;
+            pt.x = arena.make(x);
+            pt.y = arena.make(y);
+            extra_unknowns.push_back(pt.x);
+            extra_unknowns.push_back(pt.y);
+            return pt;
+        };
+        EllipseVerts v;
+        v.major_p = mkpt(cx + a * ca, cy + a * sa);
+        v.major_m = mkpt(cx - a * ca, cy - a * sa);
+        v.minor_p = mkpt(cx - b * sa, cy + b * ca);
+        v.minor_m = mkpt(cx + b * sa, cy - b * ca);
+        sys.addConstraintInternalAlignmentEllipseMajorDiameter(el, v.major_p, v.major_m);
+        sys.addConstraintInternalAlignmentEllipseMinorDiameter(el, v.minor_p, v.minor_m);
+        ellipse_verts[id] = v;
     }
 
     double* param(size_t index) {
         auto it = by_index.find(index);
         if (it != by_index.end()) return it->second;
-        double* p = new double(sketch.param(index));
-        owned.push_back(p);
+        double* p = arena.make(sketch.param(index));
         by_index[index] = p;
         return p;
     }
@@ -138,38 +189,41 @@ struct Xlate {
                     break;
                 }
                 case SketchEntityType::Spline: {
-                    // Fit points as GCS BSpline poles (degree ≤ 3); start/end
-                    // addressable for Coincident / Distance / Fix.
-                    if (e.params.size() < 3) break;
-                    int n = static_cast<int>(*param(e.params[0]));
-                    if (n < 2) break;
+                    // Same Interpolate curve the kernel uses: poles/knots from
+                    // Sketch::spline_geom. Fit-point start/end stay addressable.
+                    auto geom = sketch.spline_geom(e.id);
+                    if (!geom.ok || geom.poles.size() < 2) break;
                     GCS::BSpline bsp;
-                    bsp.degree = std::min(3, n - 1);
+                    bsp.degree = geom.degree;
                     bsp.periodic = false;
-                    bsp.poles.reserve(static_cast<size_t>(n));
-                    bsp.weights.reserve(static_cast<size_t>(n));
-                    for (int i = 0; i < n; ++i) {
+                    bsp.poles.reserve(geom.poles.size());
+                    bsp.weights.reserve(geom.poles.size());
+                    for (const auto& uv : geom.poles) {
                         GCS::Point pt;
-                        pt.x = param(e.params[static_cast<size_t>(1 + 2 * i)]);
-                        pt.y = param(e.params[static_cast<size_t>(2 + 2 * i)]);
+                        double* x = arena.make(uv[0]);
+                        double* y = arena.make(uv[1]);
+                        pt.x = x;
+                        pt.y = y;
                         bsp.poles.push_back(pt);
-                        double* w = new double(1.0);
-                        owned.push_back(w);
+                        double* w = arena.make(1.0);
                         bsp.weights.push_back(w);
                     }
-                    bsp.start = bsp.poles.front();
-                    bsp.end = bsp.poles.back();
-                    // Open clamped uniform knots: flattened length = n + degree + 1.
-                    int n_distinct = n - bsp.degree + 1;
-                    if (n_distinct < 2) n_distinct = 2;
-                    for (int k = 0; k < n_distinct; ++k) {
-                        double* kv = new double(static_cast<double>(k) /
-                                                std::max(1, n_distinct - 1));
-                        owned.push_back(kv);
+                    if (e.params.size() >= 5) {
+                        bsp.start.x = param(e.params[1]);
+                        bsp.start.y = param(e.params[2]);
+                        const int nfit = static_cast<int>(*param(e.params[0]));
+                        bsp.end.x = param(e.params[static_cast<size_t>(1 + 2 * (nfit - 1))]);
+                        bsp.end.y = param(e.params[static_cast<size_t>(2 + 2 * (nfit - 1))]);
+                    } else {
+                        bsp.start = bsp.poles.front();
+                        bsp.end = bsp.poles.back();
+                    }
+                    for (size_t k = 0; k < geom.knots.size(); ++k) {
+                        double* kv = arena.make(geom.knots[k]);
                         bsp.knots.push_back(kv);
-                        int m = 1;
-                        if (k == 0 || k == n_distinct - 1) m = bsp.degree + 1;
-                        bsp.mult.push_back(m);
+                        bsp.mult.push_back(k < geom.multiplicities.size()
+                                               ? geom.multiplicities[k]
+                                               : 1);
                     }
                     bsp.setupFlattenedKnots();
                     splines[e.id] = bsp;
@@ -185,35 +239,7 @@ struct Xlate {
                     el.focus1.y = param(e.params[3]);
                     el.radmin = param(e.params[4]);
                     ellipses[e.id] = el;
-                    const double cx = *el.center.x;
-                    const double cy = *el.center.y;
-                    const double dx = *el.focus1.x - cx;
-                    const double dy = *el.focus1.y - cy;
-                    const double c = std::hypot(dx, dy);
-                    const double b = std::abs(*el.radmin);
-                    const double a = std::sqrt(c * c + b * b);
-                    const double ca = (c < 1e-12) ? 1.0 : dx / c;
-                    const double sa = (c < 1e-12) ? 0.0 : dy / c;
-                    auto mkpt = [&](double x, double y) {
-                        GCS::Point pt;
-                        pt.x = new double(x);
-                        pt.y = new double(y);
-                        owned.push_back(pt.x);
-                        owned.push_back(pt.y);
-                        extra_unknowns.push_back(pt.x);
-                        extra_unknowns.push_back(pt.y);
-                        return pt;
-                    };
-                    EllipseVerts v;
-                    v.major_p = mkpt(cx + a * ca, cy + a * sa);
-                    v.major_m = mkpt(cx - a * ca, cy - a * sa);
-                    v.minor_p = mkpt(cx - b * sa, cy + b * ca);
-                    v.minor_m = mkpt(cx + b * sa, cy - b * ca);
-                    sys.addConstraintInternalAlignmentEllipseMajorDiameter(
-                        ellipses[e.id], v.major_p, v.major_m);
-                    sys.addConstraintInternalAlignmentEllipseMinorDiameter(
-                        ellipses[e.id], v.minor_p, v.minor_m);
-                    ellipse_verts[e.id] = v;
+                    attach_ellipse_verts(e.id, ellipses[e.id]);
                     break;
                 }
                 case SketchEntityType::EllipticalArc: {
@@ -231,7 +257,8 @@ struct Xlate {
                     a.end.x = param(e.params[9]);
                     a.end.y = param(e.params[10]);
                     ellipse_arcs[e.id] = a;
-                    ellipses[e.id] = a;
+                    ellipses[e.id] = ellipse_arcs[e.id];
+                    attach_ellipse_verts(e.id, ellipse_arcs[e.id]);
                     sys.addConstraintArcOfEllipseRules(ellipse_arcs[e.id]);
                     break;
                 }
@@ -289,7 +316,7 @@ struct Xlate {
         return {};
     }
 
-    bool add(const SketchConstraint& c, int tag, std::vector<double>& dim_values) {
+    bool add(const SketchConstraint& c, int tag, StableDoubles& dim_values) {
         bool ok1 = true, ok2 = true;
         const bool drv = c.driving;
         switch (c.type) {
@@ -299,6 +326,16 @@ struct Xlate {
                     if (curve.role != PointRole::Self) return false;
                     GCS::Point p = point_of(pt, ok1);
                     if (!ok1) return false;
+                    // Live elliptical arc first: ArcOfEllipse is an Ellipse, so
+                    // PointOnEllipse uses the foci residual on the remaining
+                    // curve. Looking up the sliced ellipses[] copy is the same
+                    // math; this keeps the constraint on the arc object the
+                    // ArcOfEllipseRules already share pointers with.
+                    auto eait = ellipse_arcs.find(curve.entity);
+                    if (eait != ellipse_arcs.end()) {
+                        sys.addConstraintPointOnEllipse(p, eait->second, tag, drv);
+                        return true;
+                    }
                     auto eit = ellipses.find(curve.entity);
                     if (eit != ellipses.end()) {
                         sys.addConstraintPointOnEllipse(p, eit->second, tag, drv);
@@ -416,6 +453,19 @@ struct Xlate {
                     sys.addConstraintTangent(oriented, a0->second, /*ccw=*/true, tag, drv);
                     return true;
                 }
+                // Spline end to a line: Load() on the interpolant (see
+                // Sketch::sync_spline_line_tangents). Clamped end knots are
+                // multiplicity degree+1, so PlaneGCS SlopeAtBSplineKnot asserts.
+                const SketchEntity* ea = sketch.entity(c.refs.at(0).entity);
+                const SketchEntity* eb = sketch.entity(c.refs.at(1).entity);
+                if (ea && eb) {
+                    const bool spline_line =
+                        (ea->type == SketchEntityType::Spline && eb->type == SketchEntityType::Line) ||
+                        (ea->type == SketchEntityType::Line && eb->type == SketchEntityType::Spline) ||
+                        (ea->type == SketchEntityType::Spline && eb->type == SketchEntityType::Arc) ||
+                        (ea->type == SketchEntityType::Arc && eb->type == SketchEntityType::Spline);
+                    if (spline_line) return true;
+                }
                 return false;
             }
             case ConstraintType::Equal: {
@@ -442,6 +492,27 @@ struct Xlate {
                 return false;
             }
             case ConstraintType::Distance: {
+                // Circle/arc radial offset: copy.r − source.r = value, only
+                // when both refs are Self (center-to-center Distance stays
+                // point-to-point). PlaneGCS Difference is param2 − param1.
+                if (c.refs.size() >= 2 && c.refs[0].role == PointRole::Self
+                    && c.refs[1].role == PointRole::Self) {
+                    auto cr0 = circles.find(c.refs[0].entity);
+                    auto cr1 = circles.find(c.refs[1].entity);
+                    auto ar0 = arcs.find(c.refs[0].entity);
+                    auto ar1 = arcs.find(c.refs[1].entity);
+                    double* r0 = nullptr;
+                    double* r1 = nullptr;
+                    if (cr0 != circles.end()) r0 = cr0->second.rad;
+                    else if (ar0 != arcs.end()) r0 = ar0->second.rad;
+                    if (cr1 != circles.end()) r1 = cr1->second.rad;
+                    else if (ar1 != arcs.end()) r1 = ar1->second.rad;
+                    if (r0 && r1) {
+                        dim_values.push_back(c.value);
+                        sys.addConstraintDifference(r1, r0, &dim_values.back(), tag, drv);
+                        return true;
+                    }
+                }
                 // Point-to-line when exactly one ref is a line used as itself
                 // (centre → hex flat). Two points stay point-to-point.
                 if (c.refs.size() >= 2) {
@@ -557,6 +628,15 @@ struct Xlate {
                     sys.addConstraintCoordinateY(lit->second.p2, &dim_values.back(), tag, drv);
                     return true;
                 }
+                if (lit != lines.end() && c.locked.size() >= 2) {
+                    GCS::Point pt = (c.refs[0].role == PointRole::End) ? lit->second.p2
+                                                                       : lit->second.p1;
+                    dim_values.push_back(c.locked[0]);
+                    sys.addConstraintCoordinateX(pt, &dim_values.back(), tag, drv);
+                    dim_values.push_back(c.locked[1]);
+                    sys.addConstraintCoordinateY(pt, &dim_values.back(), tag, drv);
+                    return true;
+                }
                 auto cit = circles.find(c.refs[0].entity);
                 if (cit != circles.end() && c.locked.size() >= 2) {
                     dim_values.push_back(c.locked[0]);
@@ -567,6 +647,40 @@ struct Xlate {
                     if (c.locked.size() >= 3) {
                         dim_values.push_back(c.locked[2]);
                         sys.addConstraintCircleRadius(cit->second, &dim_values.back(), tag, drv);
+                    }
+                    return true;
+                }
+                auto eit_ell = ellipses.find(c.refs[0].entity);
+                if (eit_ell != ellipses.end() && c.locked.size() >= 2) {
+                    dim_values.push_back(c.locked[0]);
+                    sys.addConstraintCoordinateX(eit_ell->second.center, &dim_values.back(), tag,
+                                                drv);
+                    dim_values.push_back(c.locked[1]);
+                    sys.addConstraintCoordinateY(eit_ell->second.center, &dim_values.back(), tag,
+                                                drv);
+                    if (c.locked.size() >= 4) {
+                        dim_values.push_back(c.locked[2]);
+                        sys.addConstraintCoordinateX(eit_ell->second.focus1, &dim_values.back(), tag,
+                                                    drv);
+                        dim_values.push_back(c.locked[3]);
+                        sys.addConstraintCoordinateY(eit_ell->second.focus1, &dim_values.back(), tag,
+                                                    drv);
+                    }
+                    if (c.locked.size() >= 5) {
+                        dim_values.push_back(c.locked[4]);
+                        sys.addConstraintEqual(eit_ell->second.radmin, &dim_values.back(), tag, drv);
+                    }
+                    return true;
+                }
+                auto sit = splines.find(c.refs[0].entity);
+                if (sit != splines.end() && c.locked.size() >= 2 * sit->second.poles.size()) {
+                    for (size_t i = 0; i < sit->second.poles.size(); ++i) {
+                        dim_values.push_back(c.locked[2 * i]);
+                        sys.addConstraintCoordinateX(sit->second.poles[i], &dim_values.back(), tag,
+                                                    drv);
+                        dim_values.push_back(c.locked[2 * i + 1]);
+                        sys.addConstraintCoordinateY(sit->second.poles[i], &dim_values.back(), tag,
+                                                    drv);
                     }
                     return true;
                 }
@@ -609,11 +723,11 @@ struct Xlate {
 SolveResult PlaneGCSBackendImpl::solve(Sketch& sketch) {
     SolveResult result;
     sketch.reconcile_arc_angles();
+    sketch.sync_spline_line_tangents();
     Xlate x(sketch);
     x.build_geometry();
 
-    std::vector<double> dim_values;
-    dim_values.reserve(sketch.constraints().size() * 4);
+    StableDoubles& dim_values = x.arena;  // same block as the params: one address order
 
     int tag = 0;
     for (const auto& c : sketch.constraints()) {
@@ -626,15 +740,33 @@ SolveResult PlaneGCSBackendImpl::solve(Sketch& sketch) {
     }
 
     GCS::VEC_pD unknowns;
-    for (auto& [idx, p] : x.by_index) unknowns.push_back(p);
+    // Insertion order of unordered_map follows hash, not creation. Sort by
+    // sketch param index so declareUnknowns is independent of heap layout.
+    std::vector<size_t> idxs;
+    idxs.reserve(x.by_index.size());
+    for (const auto& kv : x.by_index) idxs.push_back(kv.first);
+    std::sort(idxs.begin(), idxs.end());
+    for (size_t idx : idxs) unknowns.push_back(x.by_index[idx]);
     for (double* p : x.extra_unknowns) unknowns.push_back(p);
 
     x.sys.declareUnknowns(unknowns);
     x.sys.initSolution();
     int status = x.sys.solve(true, GCS::DogLeg);
-    if (status == GCS::Success || status == GCS::Converged) {
+    double residual = 0.0;
+    for (int t = 1; t <= tag; ++t) {
+        double err = x.sys.calculateConstraintErrorByTag(t);
+        if (std::isfinite(err)) residual = std::max(residual, std::abs(err));
+    }
+    result.residual = residual;
+    // Converged means the error was minimized, not zeroed. A leftover
+    // residual above 1e-6 is a failed sketch, not a solution. Do not apply
+    // it (and do not add a BFGS fallback that returns Converged).
+    const bool accept = status == GCS::Success
+        || (status == GCS::Converged && residual <= 1e-6);
+    if (accept) {
         x.sys.applySolution();
         for (auto& [idx, p] : x.by_index) sketch.param_mut(idx) = *p;
+        sketch.sync_spline_line_tangents();
         result.status = (status == GCS::Success) ? SolveStatus::Success : SolveStatus::Converged;
     } else {
         result.status = SolveStatus::Failed;

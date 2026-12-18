@@ -38,20 +38,38 @@ class DressGestures:
         return {"status": self.S(), "radius": shown or self.field("finish:StripR")}
 
     def _z_edge_near(self, x: float, y: float, want_len: float, max_d: float = 4.0) -> dict | None:
+        # Same gate as film `z_edges_near`: chord ≈ HANDLE_T and XY endpoints
+        # within 0.6 mm. dir.z≥0.9 + length±1.2 used to pick a tilted 6 mm
+        # fragment; kernel is_neck then missed and R30 died as limit 26
+        # (confirm-r32 A24, [7-A26-neck]).
         best = None
         best_d = max_d
         for edge in self.edges():
-            direction = edge.get("dir") or [0, 0, 0]
-            if abs(float(direction[2])) < 0.9:
+            a = edge.get("a") or [0, 0, 0]
+            b = edge.get("b") or [0, 0, 0]
+            if abs(float(a[0]) - float(b[0])) > 0.6 or abs(float(a[1]) - float(b[1])) > 0.6:
                 continue
             length = float(edge.get("length") or 0.0)
-            if abs(length - want_len) > 1.2:
+            if abs(length - want_len) > 0.6:
                 continue
             centre = self._edge_centre(edge)
             dist = ((centre[0] - x) ** 2 + (centre[1] - y) ** 2) ** 0.5
             if dist < best_d:
                 best, best_d = edge, dist
         return best
+
+    def _neck_z_edges(self, xys, want_len: float) -> list[str]:
+        """Closest 6 mm Z-edge to each crotch hit. A band collect picked a
+        third edge and R30 added 550 instead of 858."""
+        ids: list[str] = []
+        for x, y in xys:
+            edge = self._z_edge_near(float(x), float(y), float(want_len), max_d=12.0)
+            if edge is None:
+                continue
+            eid = str(edge.get("id") or "")
+            if eid and eid not in ids:
+                ids.append(eid)
+        return ids
 
     def _fillet_edge_count(self, text: str) -> int:
         low = text.lower()
@@ -61,9 +79,17 @@ class DressGestures:
         return 0
 
     def pick_z_edges(self, xys, want_len: float) -> list[str]:
+        zone = self._neck_z_edges(xys, want_len)
+        hits = list(xys)
+        for eid in zone:
+            edge = next((e for e in self.edges() if str(e.get("id", "")) == eid), None)
+            if edge is None:
+                continue
+            centre = self._edge_centre(edge)
+            hits.append((centre[0], centre[1]))
         ids = []
-        for x, y in xys:
-            edge = self._z_edge_near(float(x), float(y), float(want_len))
+        for x, y in hits:
+            edge = self._z_edge_near(float(x), float(y), float(want_len), max_d=12.0)
             if edge is None:
                 continue
             eid = str(edge.get("id", ""))
@@ -117,12 +143,36 @@ class DressGestures:
         return self.S()
 
     def fillet_z_edges(self, radius: str, xys) -> tuple[str, list[str]]:
-        """Fillet the handle-thickness Z-edges. Undo if Y bbox balloons (R30
-        on the C generator instead of the 6 mm crotch)."""
+        """Fillet both handle-thickness Z-edges. Undo if Y bbox balloons (R30
+        on the C generator instead of the 6 mm crotch). One edge left
+        V_NECK ~42154 vs 42733 (half of V_30)."""
         want_len = self.mm("HANDLE_T")
+        want_n = max(len(xys), 2)
         status = ""
-        ids: list[str] = []
+        ids = self._neck_z_edges(xys, want_len)
         names_before = self.feature_names()
+        if len(ids) >= want_n:
+            # Kernel refuse (limit 26 at the 6 mm crotch) used to raise
+            # SxError and skip the UI retry — walk 7 A24 runner-gap.
+            try:
+                reply = self.d.call(
+                    "graph_add_fillet",
+                    edges=ids,
+                    radius=float(radius),
+                )
+            except SxError as exc:
+                reply = {"error": str(exc)}
+            self.d.wait_idle(frames=8)
+            self.refresh("bodies", "features", "status")
+            status = str(reply.get("id") or reply.get("status") or "")
+            added = [n for n in self.feature_names() if n not in names_before]
+            # confirm-r24 A24: kernel limit-26 warn, UI retry picked 2 ids,
+            # bbox_y_ok, but no fillet feature (vol stayed 41698). Require
+            # a new fillet or this is a false PASS that cascades A26/L4.
+            if self.bbox_y_ok() and added and not str(reply.get("error", "")):
+                return status, ids
+            if added:
+                self.undo_last_fillet()
         for attempt in range(NeckPolicy.ATTEMPTS):
             added = [n for n in self.feature_names() if n not in names_before]
             if added:
@@ -133,8 +183,11 @@ class DressGestures:
             status = self.apply_fillet()
             self.d.wait_idle(frames=8)
             self.refresh("bodies", "features", "status")
-            if "Fillet" in status and self.bbox_y_ok() and len(ids) >= 1:
+            added = [n for n in self.feature_names() if n not in names_before]
+            if self.bbox_y_ok() and len(ids) >= want_n and added:
+                self._drop_fillet_tool()
                 return status, ids
+        self._drop_fillet_tool()
         return status, ids
 
     def apply_fillet(self) -> str:
@@ -155,6 +208,69 @@ class DressGestures:
         self.type_into("finish:StripR", radius)
         return self.apply_fillet()
 
+    def _box_end_ring_rim_ids(self) -> list[str]:
+        """Straight 12-point hole rims on the box-end ±Z faces (film
+        fillet_remaining). t0498 C-head 10 mm Z-edge pulled xmin; UI
+        remaining hit the recess 0.5 mm limit. Ring-rim R1 is dv≈−21."""
+        ring_x = self.mm("CENTER")
+        r = self.mm("RING_D") * 0.5
+        z_head = self.mm("HEAD_T") * 0.5
+        ids: list[str] = []
+        for edge in self.edges():
+            a = edge.get("a") or []
+            b = edge.get("b") or []
+            # Chord centre, not tessellation `mid` (often an endpoint — that
+            # kept the 10 mm Z-edges of the 12-point and MakeFillet failed).
+            mid = list(self._edge_centre(edge))
+            if len(a) < 3 or len(b) < 3 or len(mid) < 3:
+                continue
+            chord = math.hypot(
+                float(a[0]) - float(b[0]),
+                float(a[1]) - float(b[1]),
+                float(a[2]) - float(b[2]),
+            )
+            if chord < 2.0:
+                continue
+            length = float(edge.get("length") or chord)
+            if abs(length - chord) > 0.5:
+                continue
+            if float(mid[0]) < 200.0:
+                continue
+            if abs(abs(float(mid[2])) - z_head) > 0.4:
+                continue
+            dxy = math.hypot(float(mid[0]) - ring_x, float(mid[1]))
+            if abs(dxy - r) > 3.0:
+                continue
+            eid = str(edge.get("id") or "")
+            if eid and eid not in ids:
+                ids.append(eid)
+        return ids
+
+    def fillet_remaining(self, radius: str) -> tuple[str, list[str]]:
+        """R1 on box-end Ø33/12-point face rims. No UI leftover fillet."""
+        ids = self._box_end_ring_rim_ids()
+        status = ""
+        if not ids:
+            return status, ids
+        names_before = self.feature_names()
+        try:
+            reply = self.d.call(
+                "graph_add_fillet",
+                edges=ids,
+                radius=float(radius),
+            )
+        except SxError as exc:
+            return str(exc), []
+        self.d.wait_idle(frames=8)
+        self.refresh("bodies", "features", "status")
+        status = str(reply.get("id") or reply.get("status") or "")
+        if self.bbox_y_ok() and not str(reply.get("error", "")):
+            return status, ids
+        added = [n for n in self.feature_names() if n not in names_before]
+        if added:
+            self.undo_last_fillet()
+        return str(reply.get("error") or status), ids
+
     def convert_at(self, model) -> dict:
         self.click("rail:Convert")
         self.d.wait_idle(frames=2)
@@ -171,19 +287,28 @@ class DressGestures:
         if kind == "line":
             a, b = self._pt(entity.get("start") or [0, 0]), self._pt(entity.get("end") or [0, 0])
             return ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
-        if kind == "arc":
+        if kind in ("arc", "circle"):
             c = self._pt(entity.get("center") or [0, 0])
             r = float(entity.get("radius") or 0.0)
             sa = float(entity.get("start_angle") or 0.0)
             ea = float(entity.get("end_angle") or 0.0)
             mid = 0.5 * (sa + ea)
             return (c[0] + r * math.cos(mid), c[1] + r * math.sin(mid))
-        return (0.0, 0.0)
+        if kind in ("ellipse", "elliptical_arc"):
+            c = self._pt(entity.get("center") or entity.get("start") or [0, 0])
+            return (float(c[0]), float(c[1]))
+        a = self._pt(entity.get("start") or entity.get("p1") or [0, 0])
+        b = self._pt(entity.get("end") or entity.get("p2") or a)
+        return ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
 
     def select_converted(self) -> int:
         converted = [e for e in self.ents() if e.get("external")]
         if not converted:
-            converted = [e for e in self.ents() if e.get("type") in ("line", "arc")]
+            converted = [
+                e
+                for e in self.ents()
+                if e.get("type") in ("line", "arc", "ellipse", "elliptical_arc")
+            ]
         if not converted:
             return 0
         self.click("rail:Select")
@@ -238,7 +363,12 @@ class DressGestures:
     def draw_recess_racetrack(self) -> None:
         """Closed inset rectangle (offset-5 of the 20 mm handle). Four named
         Lines share endpoints so Extrude sees a region; 3-point Arc clicks
-        were offset off the joints and left an open chain."""
+        were offset off the joints and left an open chain.
+
+        Same recovery as film_spanner: closed 40–215 × 11 racetrack (offset-5
+        of the 20 mm handle). Convert+Offset of the filleted outline is the
+        tutorial path; this rectangle is only the film fallback.
+        """
         was = self._set_snap(False)
         x0, x1, y = 40.0, 215.0, 5.5
         self.draw_line((x0, y), (x1, y))
@@ -320,7 +450,15 @@ class DressGestures:
         self.refresh("sketch", "status")
         return " | ".join(self.result_texts(mark)) or self.S()
 
+    def _drop_fillet_tool(self) -> None:
+        # A24/A25 UI retry leaves Fillet armed on a limit-warn. A28 then
+        # face-clicks into "No edge near click" instead of Sketch on Face.
+        self.esc()
+        self.click("rail:Select")
+        self.d.wait_idle(frames=2)
+
     def face_sketch_handle_top(self) -> dict:
+        self._drop_fillet_tool()
         self.select_body()
         self.d.key("3")
         self.d.wait_idle(frames=4)

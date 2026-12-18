@@ -1,0 +1,1 @@
+status 'Isometric view' -> 'Exported 3MF → /tmp/sx-a16-iso/final.3mf'

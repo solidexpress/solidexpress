@@ -47,11 +47,18 @@ namespace GCS
 // Constraints
 ///////////////////////////////////////
 
+static unsigned long long next_constraint_serial()
+{
+    static thread_local unsigned long long counter = 0;
+    return ++counter;
+}
+
 Constraint::Constraint()
     : origpvec(0)
     , pvec(0)
     , scale(1.)
     , tag(0)
+    , serial(next_constraint_serial())
     , driving(true)
     , internalAlignment(Alignment::NoInternalAlignment)
 {}

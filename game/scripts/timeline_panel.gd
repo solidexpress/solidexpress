@@ -202,7 +202,23 @@ func _get_minimum_size() -> Vector2:
 	var h := custom_minimum_size.y
 	if h <= 0.0:
 		h = 160.0
-	return Vector2(PANEL_WIDTH, h)
+	var w := custom_minimum_size.x
+	if w <= 0.0:
+		w = PANEL_WIDTH
+	return Vector2(minf(PANEL_WIDTH, w), h)
+
+
+func set_layout_collapsed(on: bool) -> void:
+	clip_contents = true
+	# Keep an open property editor; collapsing hid W/Distance (property_tests).
+	if on and property_panel != null and property_panel.visible:
+		on = false
+	if on:
+		custom_minimum_size.y = 28.0
+		if property_panel != null:
+			property_panel.visible = false
+	elif custom_minimum_size.y < 120.0:
+		custom_minimum_size.y = 120.0
 
 func _clamp_height() -> void:
 	await get_tree().process_frame
@@ -244,6 +260,11 @@ func _clamp_height() -> void:
 			var pinned: float = host.pinned_timeline_top()
 			if pinned >= 0.0:
 				top = pinned
+	if host != null and host.get("panel_layout") != null:
+		custom_minimum_size.y = h
+		size.y = h
+		host.panel_layout.reflow(host)
+		return
 	custom_minimum_size = Vector2(PANEL_WIDTH, h)
 	size = Vector2(PANEL_WIDTH, h)
 	position = Vector2(left, top)
@@ -714,6 +735,7 @@ func _select_feature(fid: String, additive: bool = false) -> void:
 	# Typed property editor when the feature type has a schema; the JSON
 	# editor stays available behind the advanced toggle either way.
 	if PropertyPanel.has_schema(feat["type"]):
+		set_layout_collapsed(false)
 		property_panel.open(fid)
 		_clamp_height()
 	else:

@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "S0=ok: extrude 2 (43984.8) bbox 232.500\u00d745.000\u00d710.000 T=10.0; extension added=ok: Exported 3MF \u2192 /agent/repos/solidexpress/build/confirm-r28/walk1/wrench-noext.3mf; 28/28=FAIL: PASS  outer wall solid mid-z                   got   want inside\nPASS  1mm fillet on jaw top edge               got   want outside\n\n19/28 passed",
+  "resolution": "1280x800",
+  "row": "N11",
+  "seconds": 4.71,
+  "short": "28-28",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

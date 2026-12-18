@@ -41,6 +41,10 @@ var _action_dock_to_rail := false
 var _finish_bar: VBoxContainer
 var _finish_dim_row: HBoxContainer
 var _finish_end_row: HBoxContainer
+## Revolve + Done sit on their own row. Walk 6 A12 film
+## `build/films/walk6-1280-a12/x11/t0375.png`–`t0470.png`: they overlapped
+## each other on FinishEndRow at 1280; `t0474.png` is the Revolve body.
+var _finish_commit_row: HBoxContainer
 ## Sketch feature id the Op/End/distance belong to. Empty = a new sketch.
 var _finish_owner := ""
 ## Process-frame when the bar was last hidden. Save As hide+show is same-frame.
@@ -147,8 +151,11 @@ func _ready() -> void:
 	_finish_dim_row.name = "FinishDimRow"
 	_finish_end_row = _make_hbox()
 	_finish_end_row.name = "FinishEndRow"
+	_finish_commit_row = _make_hbox()
+	_finish_commit_row.name = "FinishCommitRow"
 	_finish_bar.add_child(_finish_dim_row)
 	_finish_bar.add_child(_finish_end_row)
+	_finish_bar.add_child(_finish_commit_row)
 	_contour_bar = _make_bar()
 	_contour_bar.name = "ContourBar"
 	_build_finish_bar()
@@ -189,7 +196,8 @@ func _build_finish_bar() -> void:
 	_dim_spin.name = "DimSpin"
 	_dim_spin.min_value = 0.01
 	_dim_spin.max_value = 10000
-	_dim_spin.step = 0.01
+	_dim_spin.step = 0.0
+	_dim_spin.custom_arrow_step = 0.01
 	_dim_spin.value = 10
 	_dim_spin.suffix = "mm"
 	# Select comes from arm_replace_on_focus. The built-in mouse-up select
@@ -255,7 +263,8 @@ func _build_finish_bar() -> void:
 	_extrude_spin.name = "DistanceSpin"
 	_extrude_spin.min_value = -1000
 	_extrude_spin.max_value = 1000
-	_extrude_spin.step = 0.5
+	_extrude_spin.step = 0.0
+	_extrude_spin.custom_arrow_step = 0.5
 	_extrude_spin.value = 20
 	_extrude_spin.suffix = "mm"
 	# A click that focuses D selects the digits, same as the dim blank, so
@@ -274,6 +283,7 @@ func _build_finish_bar() -> void:
 	dist_edit.text_submitted.connect(_on_distance_text_submitted)
 	dist_edit.focus_entered.connect(_on_distance_focus_entered)
 	dist_edit.focus_exited.connect(_on_distance_focus_exited)
+	_extrude_spin.value_changed.connect(_on_distance_value_changed)
 	_finish_dim_row.add_child(_extrude_spin)
 	_extrude_readout = Label.new()
 	_extrude_readout.name = "ExtrudeReadout"
@@ -345,7 +355,8 @@ func _build_finish_bar() -> void:
 	_thin_spin.name = "ThinSpin"
 	_thin_spin.min_value = 0
 	_thin_spin.max_value = 1000
-	_thin_spin.step = 0.5
+	_thin_spin.step = 0.0
+	_thin_spin.custom_arrow_step = 0.5
 	_thin_spin.value = 0
 	_thin_spin.suffix = "mm"
 	_thin_spin.tooltip_text = "Thin wall (0 = solid closed profile)"
@@ -378,7 +389,8 @@ func _build_finish_bar() -> void:
 	_draft_spin.name = "DraftAngleSpin"
 	_draft_spin.min_value = 0
 	_draft_spin.max_value = 89
-	_draft_spin.step = 0.5
+	_draft_spin.step = 0.0
+	_draft_spin.custom_arrow_step = 0.5
 	_draft_spin.value = 15
 	_draft_spin.suffix = "°"
 	_draft_spin.tooltip_text = "Draft angle (degrees, inward)"
@@ -398,14 +410,14 @@ func _build_finish_bar() -> void:
 	rv.text = "Revolve"
 	rv.custom_minimum_size = Vector2(72, _chip_h())
 	rv.pressed.connect(func() -> void: action_chosen.emit("revolve"))
-	_finish_end_row.add_child(rv)
+	_finish_commit_row.add_child(rv)
 	var done := Button.new()
 	done.name = "DoneButton"
 	done.text = "Done"
 	done.custom_minimum_size = Vector2(56, _chip_h())
 	done.tooltip_text = "End line / spline chain (Esc · right-click · double-click)"
 	done.pressed.connect(func() -> void: action_chosen.emit("done"))
-	_finish_end_row.add_child(done)
+	_finish_commit_row.add_child(done)
 	_wire_finish_popup_traces()
 
 
@@ -426,7 +438,7 @@ func _wire_finish_popup_traces() -> void:
 
 
 func dim_value() -> float:
-	return _dim_spin.value if _dim_spin else 10.0
+	return SxUi.spin_number(_dim_spin) if _dim_spin else 10.0
 
 
 ## Parse the Distance LineEdit first. On success store it on the spin and
@@ -738,7 +750,7 @@ func draft_deg() -> float:
 		return 0.0
 	if _draft_spin == null:
 		return 0.0
-	return float(_draft_spin.value)
+	return SxUi.spin_number(_draft_spin)
 
 
 func set_draft_deg(v: float) -> void:
@@ -811,7 +823,7 @@ func _emit_finish_requested() -> void:
 	var dist := float(parsed)
 	var thin := 0.0
 	if _thin_feature != null and _thin_feature.button_pressed and _thin_spin != null:
-		thin = _thin_spin.value
+		thin = SxUi.spin_number(_thin_spin)
 	var contours := _selected_contours.duplicate()
 	# Empty means "all regions" when the chip row is hidden (one contour, or
 	# a test that did not go through the bar). With chips on screen, every
@@ -916,6 +928,10 @@ func _reassert_distance_line(gen: int, text: String, caret: int, had_sel: bool,
 	_apply_distance_line(edit, text, caret, had_sel, sel_from, sel_to)
 	if keep_replace and edit != null:
 		edit.select_all()
+	# Restoring junk ("20.07.5") makes SpinBox to_float a prefix 20.07.
+	# Keep the last committed number while the line stays unparseable.
+	if _distance_line_invalid:
+		_extrude_spin.set_value_no_signal(_distance_origin)
 	_distance_syncing = false
 
 
@@ -1032,6 +1048,15 @@ func _refresh_extrude_readout(v: float) -> void:
 	_extrude_readout.text = "Extrude %s mm" % _plain_num(v)
 
 
+func _on_distance_value_changed(_v: float) -> void:
+	# step=0 SpinBox to_float-s a prefix ("20.07.5" → 20.07). The published
+	# value stays the last committed number while the line is unparseable.
+	if _distance_syncing or not _distance_line_invalid:
+		return
+	_extrude_spin.set_value_no_signal(_distance_origin)
+	_refresh_extrude_readout(_distance_origin)
+
+
 func _on_distance_text_changed(new_text: String) -> void:
 	if _distance_syncing:
 		return
@@ -1058,14 +1083,19 @@ func _on_distance_text_changed(new_text: String) -> void:
 	var from_user := _distance_user_key
 	_distance_user_key = false
 	if parsed == null:
-		# Leave .value at the last good parse. "7." is a prefix of 7.5; do not
-		# snap the spin back to the focus-in 20 while the user is still typing.
+		# "7." is a valid float prefix of 7.5. "20.07.5" is not: step 0 used
+		# to leave .value at the prefix 20.07. Pin after SpinBox's deferred
+		# apply, or the prefix 20.07 wins the same frame.
 		_distance_line_invalid = true
 		_distance_invalid_raw = new_text
+		if _extrude_spin != null:
+			_extrude_spin.set_value_no_signal(_distance_origin)
+		_restore_rejected_distance(_distance_origin, new_text)
 		return
 	if _distance_line_invalid and not from_user:
-		# SpinBox apply turned "20.07.5" into a truncated 20. Keep the reject
-		# so Extrude cannot succeed at the snapped step value.
+		# SpinBox apply turned "20.07.5" into a truncated prefix. Keep the
+		# reject so Extrude cannot succeed at that number.
+		_restore_rejected_distance(_distance_origin, _distance_invalid_raw)
 		return
 	_distance_line_invalid = false
 	_distance_invalid_raw = ""
@@ -1186,7 +1216,7 @@ func _on_dim_text_submitted(raw: String) -> void:
 	# value_changed is skipped while syncing, and the slot radius is the blank
 	# before the first centre (no single-DOF preview yet).
 	_apply_slot_radius(float(parsed))
-	dim_submitted.emit(_dim_spin.value)
+	dim_submitted.emit(float(parsed))
 	release_dim_focus()
 	_hand_keys_to_viewport()
 
@@ -1207,30 +1237,7 @@ func _parse_dim_text(raw: String) -> Variant:
 
 
 func _parse_spin_text(spin: SpinBox, raw: String) -> Variant:
-	var text := raw.strip_edges()
-	if text.is_empty() or spin == null:
-		return null
-	var prefix := str(spin.prefix)
-	var suffix := str(spin.suffix)
-	if prefix != "":
-		var spaced := prefix + " "
-		if text.begins_with(spaced):
-			text = text.substr(spaced.length())
-		elif text.begins_with(prefix):
-			text = text.substr(prefix.length())
-	if suffix != "":
-		var spaced := " " + suffix
-		if text.ends_with(spaced):
-			text = text.substr(0, text.length() - spaced.length())
-		elif text.ends_with(suffix):
-			text = text.substr(0, text.length() - suffix.length())
-	text = text.strip_edges().replace(",", ".")
-	if not text.is_valid_float():
-		return null
-	var v := float(text)
-	if is_nan(v) or is_inf(v):
-		return null
-	return v
+	return SxUi.parsed_spin_value(spin, raw)
 
 
 ## Across-flats reads the typed length as AF. Circle keeps a radius number; the
@@ -1581,6 +1588,8 @@ func apply_distance_typed_char(ch: String) -> void:
 	else:
 		_distance_line_invalid = true
 		_distance_invalid_raw = next
+		_extrude_spin.set_value_no_signal(_distance_origin)
+		_refresh_extrude_readout(_distance_origin)
 
 
 func _on_distance_edit_gui_input(event: InputEvent) -> void:
@@ -1994,6 +2003,10 @@ func pick_region(index: int) -> void:
 ## Refresh Selected Contours chips from the live sketch (SW multi-region pick).
 ## A host-face sketch uses region click instead of the checkbox row.
 func refresh_contours(sketch: SxSketch) -> void:
+	# Rebuild chips without dumping a heads/handle pick. A full re-select
+	# of leftover hex triangles made Midplane 10 extrude the handle strip
+	# (walk A23 226.876×37.295) instead of C + ring.
+	var keep: Array = _selected_contours.duplicate()
 	_clear_bar(_contour_bar)
 	_selected_contours.clear()
 	if sketch_mode != null and sketch_mode.host_face_id != "":
@@ -2019,11 +2032,26 @@ func refresh_contours(sketch: SxSketch) -> void:
 	lbl.text = "Contours"
 	lbl.add_theme_font_size_override("font_size", UiScale.body())
 	_contour_bar.add_child(lbl)
+	var reuse := false
+	var prev_max := -1
+	if not keep.is_empty():
+		reuse = true
+		for idx in keep:
+			var k := int(idx)
+			if k < 0 or k >= n:
+				reuse = false
+				break
+			prev_max = maxi(prev_max, k)
 	for i in n:
-		_selected_contours.append(i)
+		# Preserve a heads/handle pick on the regions that already existed.
+		# A newly split island (second tangent on the wrench blank) stays on.
+		var existed := reuse and i <= prev_max
+		var on := true if not existed else keep.has(i)
+		if on:
+			_selected_contours.append(i)
 		var b := CheckButton.new()
 		b.text = str(i + 1)
-		b.button_pressed = true
+		b.button_pressed = on
 		b.custom_minimum_size = Vector2(40, _chip_h())
 		b.tooltip_text = "Selected Contours — include region %d" % (i + 1)
 		var idx := i
@@ -2074,6 +2102,30 @@ func done_button() -> Button:
 	return find_child("DoneButton", true, false) as Button
 
 
+## Lowest viewport Y of the live top sketch chrome (FinishBar + contour +
+## variant rows). Camera sketch-fit and dock insets use this so a 3-row
+## FinishBar at 1280×800 does not cover pick targets (walk 7 film 012-A10).
+func top_chrome_bottom() -> float:
+	var bottom := 40.0
+	for bar in [_finish_bar, _contour_bar, _variant_bar]:
+		if bar == null or not (bar as Control).visible:
+			continue
+		var c := bar as Control
+		c.reset_size()
+		var r: Rect2 = c.get_global_rect()
+		var h := maxf(r.size.y, c.get_combined_minimum_size().y)
+		if h > 1.0:
+			bottom = maxf(bottom, r.position.y + h)
+	return bottom
+
+
+func _publish_top_inset() -> void:
+	if _finish_bar != null and _finish_bar.visible:
+		ChromeDock.top_inset = maxf(48.0, top_chrome_bottom())
+	else:
+		ChromeDock.top_inset = 48.0
+
+
 func show_for_session(on: bool, fid: String = "") -> void:
 	_finish_bar.visible = on
 	if not on and offset_tool != null:
@@ -2118,6 +2170,7 @@ func show_for_session(on: bool, fid: String = "") -> void:
 		if sketch_mode != null:
 			sketch_mode.set_contour_highlight([], -1)
 		_dim_editing = false
+	_publish_top_inset()
 
 
 func show_variants(kind: String, variants: Array, screen_pos: Vector2) -> void:
@@ -2269,6 +2322,7 @@ func _process(_delta: float) -> void:
 		_sync_dim_affordance()
 		_place_finish_session()
 		_stack_sketch_rows()
+	_publish_top_inset()
 
 
 func _sketch_tools_rail() -> Control:

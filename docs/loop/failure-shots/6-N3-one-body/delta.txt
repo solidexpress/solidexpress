@@ -1,0 +1,3 @@
+input.last_accepted_code -1 -> 4194305
+input.memo_n 0 -> 5
+status 'Opened /agent/repos/solidexpress/build/confirm-r27/walk6/path.sxp' -> 'Swept Boss cancelled'

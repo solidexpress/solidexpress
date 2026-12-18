@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "reopened=ok: Opened /agent/repos/solidexpress/build/confirm-r27/walk5/final.sxp; one body=ok: [{'aim': [-82.391, -32.957, 260.0], 'hidden': False, 'id': 'a142d3a6-a1ec-40d0-90a5-95891e1c69c5', 'max': [112.5, 112.5, 260.0], 'min': [-112.5, -112.5, -260.0], 'name': 'extrude 2', 'screen': [557.41, 430.92], 'volume': 2716899.01865305}]; no error=ok: Opened /agent/repos/solidexpress/build/confirm-r27/walk5/final.sxp z=(-260.0, 260.0); final=FAIL: 9/10 passed",
+  "resolution": "1280x800",
+  "row": "N6",
+  "seconds": 6.99,
+  "short": "final",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 5
+}

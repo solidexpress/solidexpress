@@ -1,0 +1,13 @@
+{
+  "cause": "Cascade of A10 construction-source.",
+  "does": "Both hex legs stay construction after A10.",
+  "expected": "cons>=2 construction legs.",
+  "happened": "construction style=FAIL: n=1; labels visible=ok: construction legs; no overlap=ok: labels",
+  "resolution": "1280x800",
+  "row": "L4",
+  "seconds": 1.26,
+  "short": "construction-style",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 4
+}

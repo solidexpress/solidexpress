@@ -123,6 +123,14 @@ class Rows03Chunk5:
 
     @row("L7", chunk=5, on="rung03", expect={"blocker": "A23", "part": True})
     def row_L7(self) -> None:
+        # Iso left used to put WALL_POINT under Timeline. F on a leftover
+        # body selection then zoomed out to size 529 (f010 postage-stamp,
+        # 1 mm shell ~1 px, sample [29,32,41]). Pan the wall into the free
+        # canvas at the current iso zoom so the cap stays several pixels.
+        self.view_key("7")
+        self.d.frame_target(model=list(WALL_POINT), pan_only=True)
+        self.d.wait_idle(frames=4)
+        self.d.wait_idle(frames=8)
         cap = self.pixel_is(WALL_POINT, CAP_COLOUR, tol=6)
         self.clause("cap colour", cap["ok"], f"got={cap['got']} want={cap['want']}")
         removed = self.pixel_at(REMOVED_POINT)

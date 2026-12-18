@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "applied=FAIL: Fillet r=100.00 \u2014 9 edge(s) selected. Edit Radius, Enter to apply | Fillet r=100.00 exceeds the 12.500 mm limit set by the 219.911 mm arc edge \u2014 click it again to remove it, or reduce Radius; one feature=FAIL: []; nine edges=FAIL: Fillet r=100.00 \u2014 9 edge(s) selected. Edit Radius, Enter to apply | Fillet r=100.00 exceeds the 12.500 mm limit set by the 219.911 mm arc edge \u2014 click it again to remove it, or reduce Radius; disarmed=FAIL: Fillet r=100.00 \u2014 9 edge(s) selected. Edit Radius, Enter to apply | Fillet r=100.00 exceeds the 12.500 mm limit set by the 219.911 mm arc edge \u2014 click it again to remove it, or reduce Radius; S0=ok: extrude 2 (372702.5) bbox 120.000\u00d7120.000\u00d755.000 want 120\u00d7120\u00d755; r5=FAIL: 4/14 passed",
+  "resolution": "1280x800",
+  "row": "A19",
+  "seconds": 5.93,
+  "short": "applied",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 3
+}

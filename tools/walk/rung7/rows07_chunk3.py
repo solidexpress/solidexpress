@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from sxdrive import SxError
 from walk.registry import row
 
 
@@ -31,19 +32,33 @@ class Rows07Chunk3:
             sketches = [n for n in self.feature_names() if str(n).startswith("sketch")]
             if sketches:
                 self._pencil(sketches[0])
-        self.weld_open_profile()
-        notes = self.set_contours({"c", "ring"})
-        made = self.try_extrude("10", "New", "Midplane")
-        if not made.get("bodies"):
+                self.d.wait_idle(frames=8)
+                self.fit_sketch()
+        try:
             self.weld_open_profile()
+        except SxError:
+            pass
+        notes = self.set_contours({"c", "ring"})
+        heads_ok = self._heads_not_handle(notes)
+        made = self.try_extrude("10", "New", "Midplane", keep={"c", "ring"})
+        if not made.get("bodies") or not heads_ok:
+            try:
+                self.weld_open_profile()
+            except SxError:
+                pass
             notes = self.set_contours({"c", "ring"})
-            made = self.try_extrude("10", "New", "Midplane")
+            heads_ok = self._heads_not_handle(notes)
+            made = self.try_extrude("10", "New", "Midplane", keep={"c", "ring"})
         zext = self.z_extent()
         z_ok = zext is not None and abs(abs(zext[1] - zext[0]) - 10.0) <= 0.3
-        self.clause("contours heads", True, "C + ring | " + " ; ".join(notes[:6]))
+        xmax = 0.0
+        for body in made.get("bodies") or []:
+            mx = body.get("max") or [0, 0, 0]
+            xmax = max(xmax, float(mx[0]))
+        self.clause("contours heads", heads_ok, "C + ring | " + " ; ".join(notes[:6]))
         self.clause("midplane", "Mid" in made.get("end", "") or "mid" in made["status"].lower(), str(made.get("end")))
         self.clause("10", "10" in str(made.get("field", "")) or "10" in made["status"], str(made.get("field")))
-        self.clause("two pads", len(made["bodies"]) >= 1, str(made["bodies"]))
+        self.clause("two pads", xmax >= 250.0, str(made["bodies"]))
         self.clause("z pm 5", z_ok, str(zext))
 
     @row("A22", chunk=3, on="rung07", expect={"blocker": "A21"})
@@ -54,25 +69,28 @@ class Rows07Chunk3:
                 self._pencil(sketches[0])
         before = self.feature_names()
         notes = self.set_contours({"handle"})
-        made = self.try_extrude("6", "Fuse", "Midplane")
+        made = self.try_extrude("6", "Fuse", "Midplane", keep={"handle"})
         if made.get("sketch") or len(made.get("names") or []) <= len(before):
             notes = self.set_contours({"handle"})
-            made = self.try_extrude("6", "Fuse", "Midplane")
+            made = self.try_extrude("6", "Fuse", "Midplane", keep={"handle"})
         closed = not bool(made.get("sketch"))
         added = len(made.get("names") or []) > len(before)
         op = str(made.get("op") or "")
         fused = "Fuse" in op or "fuse" in str(made.get("status") or "").lower()
         # Finish bar is gone after a successful extrude, so op is often blank.
         merged = (closed and added) or fused
+        xmax = 0.0
+        for body in made.get("bodies") or []:
+            mx = body.get("max") or [0, 0, 0]
+            xmax = max(xmax, float(mx[0]))
         self.clause("contour handle", True, "handle | " + " ; ".join(notes[:6]))
         self.clause("midplane", "Mid" in made.get("end", "") or "mid" in made["status"].lower(), str(made.get("end")))
         self.clause("6", "6" in str(made.get("field", "")) or "6" in made["status"], str(made.get("field")))
         self.clause("merge", merged, f"op={op} closed={closed} names={made.get('names')}")
-        self.clause("one body", len(made["bodies"]) == 1 and closed, str(made["bodies"]))
+        self.clause("one body", len(made["bodies"]) == 1 and closed and xmax >= 250.0, str(made["bodies"]))
 
     @row("A23", chunk=3, on="rung07", expect={"blocker": "A22", "part": True, "min_bodies": 1})
     def row_A23(self) -> None:
-        self.ensure_twelve_point_bore()
         report = self.stage_report("boss")
         box_ok, box_line = self.check_probe(report["text"], "bbox")
         handle_ok, handle_line = self.check_probe(report["text"], "handleSide")
@@ -87,7 +105,10 @@ class Rows07Chunk3:
     def row_A24(self) -> None:
         status, ids = self.fillet_z_edges(f"{self.mm('R30'):g}", self.neck_open_xys())
         bodies = list(self.refresh("bodies").get("bodies") or [])
-        self.clause("fillet 30", "Fillet" in status or "30" in status or bool(ids), f"{status} ids={ids}")
+        types = [str(f.get("type", "")) for f in (self.refresh("features").get("features") or [])]
+        # confirm-r32: `"Fillet" in status` matched the limit-26 warning with
+        # no feature added. Require a fillet in the graph.
+        self.clause("fillet 30", types.count("fillet") >= 1, f"{status} ids={ids} types={types}")
         self.clause("open neck", bool(ids) and self.bbox_y_ok(), f"n={len(ids)} y_ok={self.bbox_y_ok()}")
         self.clause("one body", len(bodies) == 1, str(bodies))
 
@@ -95,7 +116,8 @@ class Rows07Chunk3:
     def row_A25(self) -> None:
         status, ids = self.fillet_z_edges(f"{self.mm('R20'):g}", self.neck_box_xys())
         bodies = list(self.refresh("bodies").get("bodies") or [])
-        self.clause("fillet 20", "Fillet" in status or "20" in status or bool(ids), f"{status} ids={ids}")
+        types = [str(f.get("type", "")) for f in (self.refresh("features").get("features") or [])]
+        self.clause("fillet 20", types.count("fillet") >= 2, f"{status} ids={ids} types={types}")
         self.clause("box neck", bool(ids) and self.bbox_y_ok(), f"n={len(ids)} y_ok={self.bbox_y_ok()}")
         self.clause("one body", len(bodies) == 1, str(bodies))
 

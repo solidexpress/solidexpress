@@ -17,6 +17,7 @@
 #include <BRepBuilderAPI_MakeVertex.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <Bnd_Box.hxx>
+#include <BRepBuilderAPI_FindPlane.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakePolygon.hxx>
@@ -502,41 +503,52 @@ json simplify_path_for_sweep(const json& path) {
     return p;
 }
 
+TopoDS_Wire profile_outer_wire(const TopoDS_Shape& face);
+TopoDS_Shape pipe_largest_transition(const TopoDS_Wire& spine, const TopoDS_Wire& profile_wire,
+                                     double thin_thickness, bool contact, bool correction,
+                                     const TopoDS_Wire* guide, const bool* frenet);
+
+bool polyline_turns_are_smooth(const std::vector<gp_Pnt>& pts) {
+    if (pts.size() < 3) return false;
+    const double sharp = 25.0 * M_PI / 180.0;
+    for (size_t i = 1; i + 1 < pts.size(); ++i) {
+        gp_Vec a(pts[i - 1], pts[i]);
+        gp_Vec b(pts[i], pts[i + 1]);
+        if (a.SquareMagnitude() < 1e-24 || b.SquareMagnitude() < 1e-24) continue;
+        if (a.Angle(b) > sharp) return false;
+    }
+    return true;
+}
+
 TopoDS_Shape sweep_along_polyline(const TopoDS_Shape& face, const json& path,
                                   const json* guide_path,
                                   double thin_thickness, bool contact) {
     json simplified = simplify_path_for_sweep(path);
-    TopoDS_Wire spine = make_polyline_wire(simplified);
-    TopoDS_Wire profile_wire = BRepTools::OuterWire(TopoDS::Face(face));
+    std::vector<gp_Pnt> pts;
+    pts.reserve(simplified.size());
+    for (const auto& j : simplified) pts.push_back(pnt_from(j));
+    // A densified Catmull/fit-spline is one curve. Mitring its chords on a
+    // 3D polyline SIGSEGVs; Transformed on those chords only paints a ribbon.
+    // Sharp corners stay a polyline (miter skipped by spine_allows_miter).
+    TopoDS_Wire spine;
+    if (polyline_turns_are_smooth(pts)) spine = interpolate_wire(pts);
+    if (spine.IsNull()) spine = make_polyline_wire(simplified);
+    TopoDS_Wire profile_wire = profile_outer_wire(face);
     if (profile_wire.IsNull()) throw std::runtime_error("profile has no outer wire");
 
-    // Prefer MakePipeShell for all cases: MakePipe often yields an empty/invalid
-    // solid when the profile plane contains the spine tangent (common for ground
-    // sketches swept along an in-plane rail).
-    BRepOffsetAPI_MakePipeShell shell(spine);
+    // Discrete trihedron: MakePipe often yields an empty/invalid solid when the
+    // profile plane contains the spine tangent (ground sketch along an in-plane
+    // rail). Transition pick is shared with sweep_along_spine so a densified
+    // 3D corner does not RightCorner-SIGSEGV.
+    TopoDS_Wire aux;
+    const TopoDS_Wire* guide = nullptr;
     if (guide_path && guide_path->is_array() && guide_path->size() >= 2) {
         json gsimp = simplify_path_for_sweep(*guide_path);
-        TopoDS_Wire aux = make_polyline_wire(gsimp);
-        // Auxiliary spine steers profile orientation / scale along the path.
-        shell.SetMode(aux, /*CurvilinearEquivalence=*/false);
-    } else {
-        shell.SetMode();  // CorrectedFrenet — polyline fallback must fuse
+        aux = make_polyline_wire(gsimp);
+        guide = &aux;
     }
-    shell.SetTransitionMode(BRepBuilderAPI_RightCorner);
-    shell.Add(profile_wire, contact, /*withCorrection=*/true);
-    shell.Build();
-    if (!shell.IsDone()) throw std::runtime_error("MakePipeShell failed");
-    if (!shell.MakeSolid()) throw std::runtime_error("MakePipeShell could not make solid");
-    TopoDS_Shape result = shell.Shape();
-    if (thin_thickness > 0.0) {
-        // Closed hollow: offset the swept solid inward (no open faces removed).
-        BRepOffsetAPI_MakeThickSolid mk;
-        sx::occt::ShapeList closing;
-        mk.MakeThickSolidByJoin(result, closing, -thin_thickness, 1e-3);
-        if (!mk.IsDone()) throw std::runtime_error("thin wall shell failed");
-        result = mk.Shape();
-    }
-    return result;
+    return pipe_largest_transition(spine, profile_wire, thin_thickness, contact,
+                                   /*correction=*/true, guide, /*frenet=*/nullptr);
 }
 
 // Pipe a circular profile along a helix spine (spring / thread groundwork).
@@ -574,6 +586,8 @@ TopoDS_Shape helix_sweep_solid(const gp_Ax2& axis, double helix_r, double pitch,
 
 // Triangular thread cutter: isosceles profile in the radial–axial plane
 // (apex inward), swept along a helix at major_radius + 0.1·depth clearance.
+// One turn at a time — a single multi-turn PipeShell self-intersects and
+// BRepGProp/boolean then ignore the extra length.
 TopoDS_Shape thread_cutter_solid(const gp_Ax2& axis, double major_radius, double pitch,
                                  double turns, double depth, double profile_angle_deg) {
     if (major_radius <= 0.0) throw std::runtime_error("major_radius must be positive");
@@ -590,17 +604,17 @@ TopoDS_Shape thread_cutter_solid(const gp_Ax2& axis, double major_radius, double
     const double half_apex = profile_angle_deg * M_PI / 360.0;  // α/2 in radians
     const double half_base = height * std::tan(half_apex);
 
-    const gp_Pnt origin = axis.Location();
     const gp_Vec radial(axis.XDirection());
     const gp_Vec axial(axis.Direction());
 
-    const gp_Pnt apex = origin.Translated(radial * (major_radius - depth));
-    const gp_Pnt base_center = origin.Translated(radial * helix_r);
-    const gp_Pnt base1 = base_center.Translated(axial * half_base);
-    const gp_Pnt base2 = base_center.Translated(axial * (-half_base));
-
-    BRepBuilderAPI_MakeWire profile_mk;
-    {
+    auto segment = [&](double z0, double nturns) -> TopoDS_Shape {
+        const gp_Pnt o = axis.Location().Translated(axial * z0);
+        gp_Ax2 ax(o, axis.Direction(), axis.XDirection());
+        const gp_Pnt apex = o.Translated(radial * (major_radius - depth));
+        const gp_Pnt base_center = o.Translated(radial * helix_r);
+        const gp_Pnt base1 = base_center.Translated(axial * half_base);
+        const gp_Pnt base2 = base_center.Translated(axial * (-half_base));
+        BRepBuilderAPI_MakeWire profile_mk;
         BRepBuilderAPI_MakeEdge e1(apex, base1);
         BRepBuilderAPI_MakeEdge e2(base1, base2);
         BRepBuilderAPI_MakeEdge e3(base2, apex);
@@ -609,26 +623,34 @@ TopoDS_Shape thread_cutter_solid(const gp_Ax2& axis, double major_radius, double
         profile_mk.Add(e1.Edge());
         profile_mk.Add(e2.Edge());
         profile_mk.Add(e3.Edge());
-    }
-    if (!profile_mk.IsDone()) throw std::runtime_error("thread profile wire failed");
-    TopoDS_Wire profile = profile_mk.Wire();
+        if (!profile_mk.IsDone()) throw std::runtime_error("thread profile wire failed");
+        TopoDS_Wire spine = curves::helix(ax, helix_r, pitch, nturns, /*left_handed=*/false);
+        BRepOffsetAPI_MakePipeShell shell(spine);
+        shell.SetMode(ax.Direction());  // axial plane: ISO 60° basic profile
+        shell.Add(profile_mk.Wire(), /*withContact=*/false, /*withCorrection=*/true);
+        shell.Build();
+        if (!shell.IsDone()) throw std::runtime_error("thread MakePipeShell failed");
+        if (!shell.MakeSolid()) throw std::runtime_error("thread MakePipeShell could not make solid");
+        return shell.Shape();
+    };
 
-    TopoDS_Wire spine = curves::helix(axis, helix_r, pitch, turns, /*left_handed=*/false);
-
-    BRepOffsetAPI_MakePipeShell shell(spine);
-    shell.SetMode();  // Frenet
-    shell.Add(profile, /*withContact=*/false,
-              /*withCorrection=*/true);
-    shell.Build();
-    if (!shell.IsDone()) throw std::runtime_error("thread MakePipeShell failed");
-    if (!shell.MakeSolid()) throw std::runtime_error("thread MakePipeShell could not make solid");
-    return shell.Shape();
-}
-
-gp_Pnt sketch_uv_to_3d(const SketchPlane& pl, double u, double v) {
-    return gp_Pnt(pl.origin[0] + pl.x_dir[0] * u + pl.y_dir[0] * v,
-                  pl.origin[1] + pl.x_dir[1] * u + pl.y_dir[1] * v,
-                  pl.origin[2] + pl.x_dir[2] * u + pl.y_dir[2] * v);
+    const int nfull = static_cast<int>(std::floor(turns + 1e-12));
+    const double frac = turns - static_cast<double>(nfull);
+    TopoDS_Shape acc;
+    auto join = [&](const TopoDS_Shape& s) {
+        if (s.IsNull()) return;
+        if (acc.IsNull()) {
+            acc = s;
+            return;
+        }
+        BRepAlgoAPI_Fuse fuse(acc, s);
+        if (!fuse.IsDone()) throw std::runtime_error("thread segment fuse failed");
+        acc = fuse.Shape();
+    };
+    for (int i = 0; i < nfull; ++i) join(segment(pitch * static_cast<double>(i), 1.0));
+    if (frac > 1e-9) join(segment(pitch * static_cast<double>(nfull), frac));
+    if (acc.IsNull()) throw std::runtime_error("thread cutter empty");
+    return acc;
 }
 
 json pnt_to_json(const gp_Pnt& p) { return json::array({p.X(), p.Y(), p.Z()}); }
@@ -789,174 +811,13 @@ json sketch_ordered_polyline(const Sketch& sk) {
             }
             if (piece.size() >= 2) segs.push_back(std::move(piece));
         } else if (e.type == SketchEntityType::Spline) {
-            auto fits = sk.spline_fit_points(e.id);
-            if (fits.size() < 2) continue;
-            sx::occt::Array1OfPnt poles(1, static_cast<int>(fits.size()));
-            for (int i = 0; i < static_cast<int>(fits.size()); ++i)
-                poles.SetValue(i + 1, sketch_uv_to_3d(pl, fits[static_cast<size_t>(i)][0],
-                                                      fits[static_cast<size_t>(i)][1]));
-            GeomAPI_PointsToBSpline mk(poles);
-            if (!mk.IsDone()) {
-                for (size_t i = 0; i < fits.size(); ++i)
-                    add(sketch_uv_to_3d(pl, fits[i][0], fits[i][1]));
-                if (piece.size() >= 2) segs.push_back(std::move(piece));
-                continue;
-            }
-            Handle(Geom_BSplineCurve) curve = mk.Curve();
-            const int samples = std::max(8, static_cast<int>(fits.size()) * 8);
-            double u0 = curve->FirstParameter();
-            double u1 = curve->LastParameter();
-            for (int s = 0; s <= samples; ++s) {
-                double u = u0 + (u1 - u0) * (static_cast<double>(s) / samples);
-                add(curve->Value(u));
-            }
+            auto samples = sk.spline_samples(e.id, std::max(8, static_cast<int>(sk.spline_fit_points(e.id).size()) * 8));
+            if (samples.size() < 2) continue;
+            for (const auto& uv : samples) add(sketch_uv_to_3d(pl, uv[0], uv[1]));
             if (piece.size() >= 2) segs.push_back(std::move(piece));
         }
     }
     return chain_polylines(std::move(segs));
-}
-
-namespace {
-
-struct SpineSeg {
-    gp_Pnt a, b;
-    gp_Pnt mid;
-    bool circular = false;
-    TopoDS_Edge edge;
-    bool used = false;
-};
-
-TopoDS_Edge make_spine_edge(const SpineSeg& s, const gp_Pnt& from, const gp_Pnt& to) {
-    if (s.circular) {
-        GC_MakeArcOfCircle mk(from, s.mid, to);
-        if (!mk.IsDone()) return {};
-        return BRepBuilderAPI_MakeEdge(mk.Value()).Edge();
-    }
-    if (from.Distance(to) < 1e-12) return {};
-    return BRepBuilderAPI_MakeEdge(from, to).Edge();
-}
-
-bool spine_g1(const TopoDS_Wire& wire) {
-    std::vector<TopoDS_Edge> edges;
-    for (TopExp_Explorer ex(wire, TopAbs_EDGE); ex.More(); ex.Next())
-        edges.push_back(TopoDS::Edge(ex.Current()));
-    if (edges.size() < 2) return true;
-    const double ang_tol = 5.0 * M_PI / 180.0;
-    for (size_t i = 1; i < edges.size(); ++i) {
-        BRepAdaptor_Curve c0(edges[i - 1]);
-        BRepAdaptor_Curve c1(edges[i]);
-        gp_Pnt p0, p1;
-        gp_Vec t0, t1;
-        c0.D1(c0.LastParameter(), p0, t0);
-        c1.D1(c1.FirstParameter(), p1, t1);
-        if (t0.Magnitude() < 1e-12 || t1.Magnitude() < 1e-12) return false;
-        const double a = t0.Angle(t1);
-        const double ar = t0.Angle(t1.Reversed());
-        if (std::min(a, ar) > ang_tol) return false;
-    }
-    return true;
-}
-
-}  // namespace
-
-// Line edges plus Geom_TrimmedCurve arcs, chained by endpoints. Construction
-// and closed profiles (circle/ellipse) stay out — those are sections, not rails.
-TopoDS_Wire sketch_spine_wire(const Sketch& sk) {
-    const double eps = 1e-9;
-    // Walk clicks land ~0.02 mm off (R150 centre 60.02, 160.02). 1e-3 left
-    // the arcs off the chain, MakePipeShell never ran, xmax stuck at 187.7.
-    const double join = 0.5;
-    const auto& pl = sk.plane();
-    std::vector<SpineSeg> segs;
-    auto add_line = [&](gp_Pnt a, gp_Pnt b) {
-        if (a.Distance(b) < eps) return;
-        SpineSeg s;
-        s.a = a;
-        s.b = b;
-        s.mid = gp_Pnt(0.5 * (a.X() + b.X()), 0.5 * (a.Y() + b.Y()), 0.5 * (a.Z() + b.Z()));
-        s.edge = BRepBuilderAPI_MakeEdge(a, b).Edge();
-        segs.push_back(std::move(s));
-    };
-    for (const auto& e : sk.entities()) {
-        if (e.construction || e.external) continue;
-        if (e.type == SketchEntityType::Point) continue;
-        if (e.type == SketchEntityType::Line && e.params.size() >= 4) {
-            add_line(sketch_uv_to_3d(pl, sk.param(e.params[0]), sk.param(e.params[1])),
-                     sketch_uv_to_3d(pl, sk.param(e.params[2]), sk.param(e.params[3])));
-        } else if (e.type == SketchEntityType::Arc && e.params.size() >= 9) {
-            gp_Pnt a = sketch_uv_to_3d(pl, sk.param(e.params[5]), sk.param(e.params[6]));
-            gp_Pnt b = sketch_uv_to_3d(pl, sk.param(e.params[7]), sk.param(e.params[8]));
-            double sa = sk.param(e.params[3]), ea = sk.param(e.params[4]);
-            if (ea < sa) ea += 2.0 * M_PI;
-            const double mid_a = 0.5 * (sa + ea);
-            gp_Pnt m = sketch_uv_to_3d(pl,
-                                       sk.param(e.params[0]) + sk.param(e.params[2]) * std::cos(mid_a),
-                                       sk.param(e.params[1]) + sk.param(e.params[2]) * std::sin(mid_a));
-            GC_MakeArcOfCircle mk(a, m, b);
-            if (!mk.IsDone()) continue;
-            SpineSeg s;
-            s.a = a;
-            s.b = b;
-            s.mid = m;
-            s.circular = true;
-            s.edge = BRepBuilderAPI_MakeEdge(mk.Value()).Edge();
-            segs.push_back(std::move(s));
-        }
-        // Spline / circle / ellipse stay out; sampled polyline is the fallback.
-    }
-    if (segs.empty()) return {};
-    std::vector<SpineSeg*> chain;
-    SpineSeg* seed = &segs[0];
-    seed->used = true;
-    chain.push_back(seed);
-    gp_Pnt head = seed->a;
-    gp_Pnt tail = seed->b;
-    auto grow = [&]() -> bool {
-        double best = join;
-        SpineSeg* pick = nullptr;
-        int how = -1;
-        for (auto& s : segs) {
-            if (s.used) continue;
-            const double d[4] = {tail.Distance(s.a), tail.Distance(s.b), head.Distance(s.a),
-                                 head.Distance(s.b)};
-            for (int h = 0; h < 4; ++h) {
-                if (d[h] < best) {
-                    best = d[h];
-                    pick = &s;
-                    how = h;
-                }
-            }
-        }
-        if (pick == nullptr) return false;
-        pick->used = true;
-        if (how == 0) {
-            pick->edge = make_spine_edge(*pick, tail, pick->b);
-            tail = pick->b;
-            chain.push_back(pick);
-        } else if (how == 1) {
-            pick->edge = make_spine_edge(*pick, tail, pick->a);
-            tail = pick->a;
-            chain.push_back(pick);
-        } else if (how == 2) {
-            pick->edge = make_spine_edge(*pick, pick->b, head);
-            head = pick->b;
-            chain.insert(chain.begin(), pick);
-        } else {
-            pick->edge = make_spine_edge(*pick, pick->a, head);
-            head = pick->a;
-            chain.insert(chain.begin(), pick);
-        }
-        return true;
-    };
-    while (grow()) {
-    }
-    BRepBuilderAPI_MakeWire mk;
-    for (auto* s : chain) {
-        if (s->edge.IsNull()) return {};
-        mk.Add(s->edge);
-    }
-    if (!mk.IsDone()) return {};
-    return mk.Wire();
 }
 
 bool spine_has_circle_radius(const TopoDS_Wire& wire, double radius, double tol) {
@@ -973,24 +834,35 @@ bool pipe_solid_ok(const TopoDS_Shape& s) {
     return !s.IsNull() && shape::count(s).solids >= 1 && std::abs(shape::volume(s)) > 1.0e-3;
 }
 
-TopoDS_Shape sweep_along_spine(const TopoDS_Shape& face, const TopoDS_Wire& spine,
-                               double thin_thickness, bool contact, bool frenet,
-                               bool correction) {
-    if (spine.IsNull()) throw std::runtime_error("empty spine wire");
-    TopoDS_Wire profile_wire;
-    if (face.ShapeType() == TopAbs_FACE) {
-        profile_wire = BRepTools::OuterWire(TopoDS::Face(face));
-    } else {
-        for (TopExp_Explorer ex(face, TopAbs_FACE); ex.More(); ex.Next()) {
-            profile_wire = BRepTools::OuterWire(TopoDS::Face(ex.Current()));
-            if (!profile_wire.IsNull()) break;
-        }
+// RightCorner/RoundCorner mitre a handful of analytic pieces (circle+line
+// cylinder, spline into a 90° leg). On a non-planar line-chain — densified
+// fit-spline plus a 3D corner — OCCT 8.0.1 PipeShell SIGSEGVs inside the
+// mitre. Transformed still walks every edge.
+bool spine_allows_miter(const TopoDS_Wire& spine) {
+    int n = 0;
+    for (TopExp_Explorer ex(spine, TopAbs_EDGE); ex.More(); ex.Next()) {
+        ++n;
+        BRepAdaptor_Curve c(TopoDS::Edge(ex.Current()));
+        if (c.GetType() != GeomAbs_Line) return true;
     }
-    if (profile_wire.IsNull()) throw std::runtime_error("profile has no outer wire");
+    if (n <= 2) return true;
+    BRepBuilderAPI_FindPlane finder(spine, 1.0e-6);
+    return finder.Found();
+}
+
+// frenet == nullptr → Discrete trihedron (polyline fallback). Guide wins.
+TopoDS_Shape pipe_largest_transition(const TopoDS_Wire& spine, const TopoDS_Wire& profile_wire,
+                                     double thin_thickness, bool contact, bool correction,
+                                     const TopoDS_Wire* guide, const bool* frenet) {
     auto try_mode = [&](BRepBuilderAPI_TransitionMode mode) -> TopoDS_Shape {
         try {
             BRepOffsetAPI_MakePipeShell shell(spine);
-            shell.SetMode(frenet);  // true = Frenet follow-path
+            if (guide && !guide->IsNull())
+                shell.SetMode(*guide, /*CurvilinearEquivalence=*/false);
+            else if (frenet == nullptr)
+                shell.SetMode();
+            else
+                shell.SetMode(*frenet);
             shell.SetTransitionMode(mode);
             shell.Add(profile_wire, contact, correction);
             shell.Build();
@@ -1010,11 +882,45 @@ TopoDS_Shape sweep_along_spine(const TopoDS_Shape& face, const TopoDS_Wire& spin
     };
     // Follow-path must rotate the ellipse at the hook. Transformed on a
     // coplanar circle+line (featsweep path) yields a 0-volume solid; RightCorner
-    // fills that cylinder. Walk spines still prefer Transformed for xmax.
-    TopoDS_Shape result = try_mode(BRepBuilderAPI_Transformed);
-    if (result.IsNull()) result = try_mode(BRepBuilderAPI_RightCorner);
+    // fills that cylinder. A spline rail into a 90° leg can "succeed" as
+    // Transformed while only sweeping the last edge — pick the largest solid.
+    TopoDS_Shape result;
+    double best_vol = -1.0;
+    auto consider = [&](BRepBuilderAPI_TransitionMode mode) {
+        TopoDS_Shape s = try_mode(mode);
+        if (!pipe_solid_ok(s)) return;
+        const double v = std::abs(shape::volume(s));
+        if (v > best_vol) {
+            best_vol = v;
+            result = std::move(s);
+        }
+    };
+    consider(BRepBuilderAPI_Transformed);
+    if (spine_allows_miter(spine)) {
+        consider(BRepBuilderAPI_RightCorner);
+        consider(BRepBuilderAPI_RoundCorner);
+    }
     if (result.IsNull()) throw std::runtime_error("MakePipeShell failed");
     return result;
+}
+
+TopoDS_Wire profile_outer_wire(const TopoDS_Shape& face) {
+    if (face.ShapeType() == TopAbs_FACE) return BRepTools::OuterWire(TopoDS::Face(face));
+    for (TopExp_Explorer ex(face, TopAbs_FACE); ex.More(); ex.Next()) {
+        TopoDS_Wire w = BRepTools::OuterWire(TopoDS::Face(ex.Current()));
+        if (!w.IsNull()) return w;
+    }
+    return {};
+}
+
+TopoDS_Shape sweep_along_spine(const TopoDS_Shape& face, const TopoDS_Wire& spine,
+                               double thin_thickness, bool contact, bool frenet,
+                               bool correction, const TopoDS_Wire* guide) {
+    if (spine.IsNull()) throw std::runtime_error("empty spine wire");
+    TopoDS_Wire profile_wire = profile_outer_wire(face);
+    if (profile_wire.IsNull()) throw std::runtime_error("profile has no outer wire");
+    return pipe_largest_transition(spine, profile_wire, thin_thickness, contact, correction,
+                                   guide, &frenet);
 }
 
 // Append polyline b onto a, connecting at the nearest pair of endpoints.

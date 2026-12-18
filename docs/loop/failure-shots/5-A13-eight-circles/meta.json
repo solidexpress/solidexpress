@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "variant circular=ok: Pattern \u2014 select geometry, then a linear or circular variant; count 8=ok: count='8'; eight circles=FAIL: n=0; pitch 94=FAIL: n=0",
+  "resolution": "1280x800",
+  "row": "A13",
+  "seconds": 6.28,
+  "short": "eight-circles",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 5
+}

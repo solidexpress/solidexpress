@@ -62,7 +62,9 @@ func _build_cut(ctx: FilmContext) -> bool:
 	sm = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await _click_uv(ctx, ctx.main.get_viewport(), Vector2(0, 0))
-	await _click_uv(ctx, ctx.main.get_viewport(), Vector2(30, 0))
+	await _type_text(ctx.main.get_viewport(), "30")
+	await _push_key(ctx.main.get_viewport(), KEY_ENTER, 0)
+	await process_frame
 	if not await _extrude_cut(ctx):
 		return false
 	var vol := Tutor1Fixture.volume(ctx)

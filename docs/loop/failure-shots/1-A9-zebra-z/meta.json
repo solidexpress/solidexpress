@@ -1,0 +1,12 @@
+{
+  "cause": "Same ViewHud inset as A8r. Closed on confirm-r21 (Trimmed open jaw).",
+  "does": "Pivot \u00d810 + head \u00d845, line, Power Trim the jaw, cut-up-to.",
+  "expected": "Trimmed open jaw; no yellow infer hint; Cut / Up To armed.",
+  "happened": "confirm-r20: ViewHud Zebra sat on the trim stroke. Film 029-A9.png.",
+  "resolution": "1280x800",
+  "row": "A9",
+  "short": "zebra-z",
+  "source": "r20-film",
+  "verdict": "FAIL",
+  "walk": 1
+}

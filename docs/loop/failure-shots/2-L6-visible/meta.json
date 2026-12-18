@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "visible=FAIL: ['\u00d810', '40']; not occluded=ok: [False, False]; no overlap=FAIL: [[649.3, 388.5, 35.0, 18.0], [812.0, 562.1, 21.0, 18.0]]; outside outline=ok: outline=[512.83, 399.49, 246.14999999999998, 307.68999999999994]",
+  "resolution": "1280x800",
+  "row": "L6",
+  "seconds": 2.38,
+  "short": "visible",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

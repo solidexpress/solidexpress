@@ -49,6 +49,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 #include "sx/shape_utils.hpp"
 #include "sx/interop.hpp"
@@ -499,17 +500,46 @@ TopoDS_Shape wedge_prism(const gp_Pnt& p, const gp_Pnt& t1, const gp_Pnt& mid, c
     return BRepPrimAPI_MakePrism(profile, gp_Vec(0, 0, z1 - z0)).Shape();
 }
 
+// UnifySameDomain / Common can hand back a self-intersecting shell. Keep the
+// last valid body so a neck R20 is not reported as a bare "result invalid".
+TopoDS_Shape keep_valid(const TopoDS_Shape& candidate, const TopoDS_Shape& fallback) {
+    if (candidate.IsNull()) return fallback;
+    if (shape::is_valid(candidate)) return candidate;
+    std::string report;
+    TopoDS_Shape healed = interop::heal_shape(candidate, &report);
+    if (!healed.IsNull() && shape::is_valid(healed)) return healed;
+    return fallback;
+}
+
 // Neck R30/R20 on a 6 mm handle: MakeFillet first (Convert needs circular
 // arcs), then void-wedge fuse, always clipped to the start AABB.
 struct NeckFillet {
-    static constexpr double XY_ALIGN_MM = 0.2;
+    // Walk 7 A24: tessellated 6 mm crotch at (22.944, 10) can be 0.3–2.5 mm
+    // off-vertical after the 17° ellipse trim. 0.2/1.0 refused is_neck,
+    // mixed with the other crotch, and R30 died as limit 26 without a wedge
+    // (confirm-r24: volume unchanged 41698, Timeline no fillet, R30 still
+    // armed — [7-A26-neck] f001). confirm-r32: walk `_z_edge_near` dir.z≥0.9
+    // picked a 6 mm-ish fragment with XY drift >3 mm; film `z_edges_near`
+    // requires XY ≤0.6 and R30 landed. 5 mm still "nearly vertical" on 6 mm Z.
+    // Handle-thick only: 2 mm C-above-handle stubs and 10 mm head generators
+    // are not the 6 mm neck (confirm-r32 rematch seeds those stubs).
+    static constexpr double XY_ALIGN_MM = 5.0;
     static constexpr double MIN_Z_LEN = 0.2;
+    static constexpr double HANDLE_Z_LEN = 6.0;
+    static constexpr double HANDLE_Z_TOL = 1.5;
     static constexpr double RADIUS_VS_THICK = 2.0;
     static constexpr double AABB_XZ_SLACK = 1.0;
     static constexpr double MIN_VOLUME = 0.5;
     static constexpr double VOID_ANGLE_MIN_RAD = 100.0 * M_PI / 180.0;
     static constexpr double UNIFY_LIN = 1e-6;
     static constexpr double UNIFY_ANG = 1e-4;
+    // Walk 7 A26: R30 on the 17° ellipse crotch leaves a 4 µm T-junction on
+    // z=±3 (3 faces, 3MF n=4 at (22.935,10.02)). The Z-edge is 3.6 µm off
+    // vertical after trim+fuse; a square-Z wedge misses that stub. Same
+    // fuzzy as sketch fuse. Do not weaken mesh_edges_closed. Iso A34 3MF
+    // 38979.7 / BRep 38987.5 is that filled gap (f001 Iso combo), not a
+    // 0.01-vs-0.005 weld halo — fuzzy 0.005 still 38979.723.
+    static constexpr double FUSE_FUZZY_MM = 0.01;
 
     static TopoDS_Shape aabb_of(const TopoDS_Shape& body, bool slack_y) {
         Bnd_Box box;
@@ -555,8 +585,10 @@ struct NeckFillet {
             return false;
         z0 = std::min(a.Z(), b.Z());
         z1 = std::max(a.Z(), b.Z());
-        if (z1 - z0 < MIN_Z_LEN) return false;
-        return radius > RADIUS_VS_THICK * (z1 - z0) + 1e-6;
+        const double zlen = z1 - z0;
+        if (zlen < MIN_Z_LEN) return false;
+        if (std::abs(zlen - HANDLE_Z_LEN) > HANDLE_Z_TOL) return false;
+        return radius > RADIUS_VS_THICK * zlen + 1e-6;
     }
 
     static bool any(const std::vector<TopoDS_Edge>& edges, double radius) {
@@ -564,6 +596,39 @@ struct NeckFillet {
         double z0 = 0, z1 = 0;
         for (const auto& edge : edges) {
             if (is_neck(edge, radius, a, b, z0, z1)) return true;
+        }
+        return false;
+    }
+
+    // Planar-vertical walls are one wedge path. Neck edges (R30 on 6 mm)
+    // may have an elliptical extrusion as the other wall and still fuse.
+    static bool walls_planar_vertical(const TopoDS_Shape& shape, const TopoDS_Edge& edge) {
+        BRepAdaptor_Curve curve(edge);
+        gp_Pnt a = curve.Value(curve.FirstParameter());
+        gp_Pnt b = curve.Value(curve.LastParameter());
+        gp_Vec along(a, b);
+        if (along.SquareMagnitude() < 1e-12) return false;
+        along.Normalize();
+        sx::occt::ShapeIndexedDataMapOfList ancestors;
+        TopExp::MapShapesAndAncestors(shape, TopAbs_EDGE, TopAbs_FACE, ancestors);
+        const int idx = ancestors.FindIndex(edge);
+        if (idx < 1) return false;
+        int planar = 0;
+        for (const TopoDS_Shape& fs : ancestors.FindFromIndex(idx)) {
+            if (fs.ShapeType() != TopAbs_FACE) continue;
+            BRepAdaptor_Surface surf(TopoDS::Face(fs));
+            if (surf.GetType() != GeomAbs_Plane) return false;
+            gp_Dir n = surf.Plane().Axis().Direction();
+            if (std::abs(n.Dot(gp_Dir(along))) > 0.05) return false;
+            ++planar;
+        }
+        return planar >= 2;
+    }
+
+    static bool any_planar_vertical(const TopoDS_Shape& shape,
+                                    const std::vector<TopoDS_Edge>& edges) {
+        for (const auto& e : edges) {
+            if (walls_planar_vertical(shape, e)) return true;
         }
         return false;
     }
@@ -619,6 +684,7 @@ struct NeckFillet {
         add = clip_add(shape, add);
         if (add.IsNull() || shape::volume(add) < MIN_VOLUME) return false;
         BRepAlgoAPI_Fuse fuse(shape, add);
+        fuse.SetFuzzyValue(FUSE_FUZZY_MM);
         fuse.Build();
         if (!fuse.IsDone()) return false;
         TopoDS_Shape fused = fuse.Shape();
@@ -640,22 +706,104 @@ struct NeckFillet {
             unif.SetLinearTolerance(UNIFY_LIN);
             unif.SetAngularTolerance(UNIFY_ANG);
             unif.Build();
-            if (!unif.Shape().IsNull()) fused = unif.Shape();
+            if (!unif.Shape().IsNull()) fused = keep_valid(unif.Shape(), fused);
         } catch (...) {
         }
+        if (!shape::is_valid(fused)) return false;
         out = fused;
         return true;
+    }
+
+    static std::vector<gp_Pnt> edge_mids(const std::vector<TopoDS_Edge>& edges) {
+        std::vector<gp_Pnt> mids;
+        mids.reserve(edges.size());
+        for (const auto& edge : edges) {
+            BRepAdaptor_Curve curve(edge);
+            gp_Pnt mid;
+            curve.D0(0.5 * (curve.FirstParameter() + curve.LastParameter()), mid);
+            mids.push_back(mid);
+        }
+        return mids;
+    }
+
+    // Rematch one neck Z-edge after a sibling wedge replaced its TopoDS_Edge.
+    // Only 6 mm (handle-thick) vertical edges at the original crotch XY:
+    // a 12 mm search was matching plate corners on unrelated fillets.
+    static std::vector<TopoDS_Edge> map_neck_xy(const TopoDS_Shape& shape,
+                                                const std::vector<gp_Pnt>& mids, double radius) {
+        sx::occt::ShapeIndexedMap edges;
+        TopExp::MapShapes(shape, TopAbs_EDGE, edges);
+        std::vector<TopoDS_Edge> chosen;
+        std::vector<int> seen;
+        const double window = std::max(2.0, std::min(8.0, 0.25 * radius));
+        for (const auto& mid : mids) {
+            // Walk 7 A24 iso: closest 6 mm spline at the ellipse was not the
+            // void crotch; wedges died and R30 was limit 9. Keep the nearest
+            // few handle-thick Z-edges so fuse_wedge can skip a non-void.
+            std::vector<std::pair<double, int>> hits;
+            for (int i = 1; i <= edges.Extent(); ++i) {
+                if (std::find(seen.begin(), seen.end(), i) != seen.end()) continue;
+                const TopoDS_Edge edge = TopoDS::Edge(edges(i));
+                gp_Pnt a, b;
+                double z0 = 0, z1 = 0;
+                if (!is_neck(edge, radius, a, b, z0, z1)) continue;
+                GProp_GProps props;
+                BRepGProp::LinearProperties(edge, props);
+                if (std::abs(props.Mass() - std::abs(a.Z() - b.Z())) > 0.6 &&
+                    std::abs(props.Mass() - 6.0) > 1.0)
+                    continue;
+                const gp_Pnt em((a.X() + b.X()) * 0.5, (a.Y() + b.Y()) * 0.5, 0.0);
+                const double d = std::hypot(em.X() - mid.X(), em.Y() - mid.Y());
+                if (d < window) hits.push_back({d, i});
+            }
+            std::sort(hits.begin(), hits.end());
+            int taken = 0;
+            for (const auto& hit : hits) {
+                if (taken >= 3) break;
+                if (std::find(seen.begin(), seen.end(), hit.second) != seen.end()) continue;
+                seen.push_back(hit.second);
+                chosen.push_back(TopoDS::Edge(edges(hit.second)));
+                ++taken;
+            }
+        }
+        return drop_seam_duplicates(chosen);
+    }
+
+    static std::vector<TopoDS_Edge> neck_only(const std::vector<TopoDS_Edge>& edges,
+                                              double radius) {
+        std::vector<TopoDS_Edge> out;
+        gp_Pnt a, b;
+        double z0 = 0, z1 = 0;
+        for (const auto& edge : edges) {
+            if (is_neck(edge, radius, a, b, z0, z1)) out.push_back(edge);
+        }
+        return drop_seam_duplicates(out);
     }
 
     static bool fuse_wedges(const TopoDS_Shape& shape, const std::vector<TopoDS_Edge>& edges,
                             double radius, TopoDS_Shape& out) {
         TopoDS_Shape acc = shape;
         bool any = false;
-        for (const auto& edge : drop_seam_duplicates(edges)) {
-            TopoDS_Shape next;
-            if (!fuse_wedge(acc, edge, radius, next)) continue;
-            acc = next;
-            any = true;
+        // Rematch after each fuse: the first R30 wedge replaces the other
+        // crotch's TopoDS_Edge, so a raw second pass skipped it (film V_30
+        // ~429 instead of 858). Match by XY of the original midpoints — a
+        // 0.05 mm IsSame map missed the second 17° crotch.
+        const std::vector<TopoDS_Edge> original = neck_only(edges, radius);
+        if (original.empty()) return false;
+        const std::vector<gp_Pnt> mids = edge_mids(original);
+        for (size_t n = 0; n < original.size() + 1; ++n) {
+            std::vector<TopoDS_Edge> mapped = map_neck_xy(acc, mids, radius);
+            if (mapped.empty()) mapped = map_edges_onto(acc, original);
+            bool step = false;
+            for (const auto& edge : mapped) {
+                TopoDS_Shape next;
+                if (!fuse_wedge(acc, edge, radius, next)) continue;
+                acc = next;
+                any = true;
+                step = true;
+                break;
+            }
+            if (!step) break;
         }
         if (!any) return false;
         out = acc;
@@ -677,10 +825,10 @@ struct NeckFillet {
             unif.SetLinearTolerance(UNIFY_LIN);
             unif.SetAngularTolerance(UNIFY_ANG);
             unif.Build();
-            if (!unif.Shape().IsNull()) clipped = unif.Shape();
+            if (!unif.Shape().IsNull()) clipped = keep_valid(unif.Shape(), clipped);
         } catch (...) {
         }
-        return clipped;
+        return keep_valid(clipped, result);
     }
 };
 
@@ -882,30 +1030,135 @@ bool apply_fillet_chamfer(ApplyCtx& ctx) {
             if (!limit_edge.IsNull()) extra = "; " + edge_phrase(limit_edge);
             return "fillet failed (limit " + format_fixed(limit, 3) + extra + ")";
         };
+        // Fillet remaining: drop crumb edges whose departure is already eaten
+        // (recess 172 mm line limit 0.5). A too-large radius on a sharp pick
+        // (rung-3 r=30 on nine plate edges) must still refuse the whole set.
+        constexpr double CRUMB_LIMIT_MM = 1.0;
+        {
+            std::vector<TopoDS_Edge> fitting;
+            int skipped = 0;
+            for (const auto& edge : resolved) {
+                gp_Pnt a, b;
+                double z0 = 0, z1 = 0;
+                const bool this_neck = NeckFillet::is_neck(edge, asked, a, b, z0, z1);
+                const double this_limit = 0.5 * min_departure_length(tb->shape, edge);
+                if (!this_neck && this_limit + 1e-4 < asked && this_limit < CRUMB_LIMIT_MM) {
+                    ++skipped;
+                    continue;
+                }
+                fitting.push_back(edge);
+            }
+            if (skipped > 0 && !fitting.empty()) {
+                ctx.graph.add_warning(ctx.feature.id,
+                                      ctx.feature.name + ": fillet skipped " +
+                                          std::to_string(skipped) + " edges over limit");
+                resolved = fitting;
+                limit = std::numeric_limits<double>::infinity();
+                limit_edge.Nullify();
+                for (const auto& edge : resolved) {
+                    const double this_limit = 0.5 * min_departure_length(tb->shape, edge);
+                    if (this_limit < limit) {
+                        limit = this_limit;
+                        limit_edge = edge;
+                    }
+                }
+            }
+        }
+        std::vector<TopoDS_Edge> necks = NeckFillet::neck_only(resolved, asked);
+        bool neck = !necks.empty();
+        // Walk 7 A24 (confirm-r32): picked 6 mm fragments that missed
+        // XY_ALIGN, so neck_only was empty and R30 died as limit 26 before
+        // any wedge. The real 6 mm crotch is still on the body at that XY —
+        // rematch from the pick mids (same window as map_neck_xy after a
+        // sibling fuse) and fillet those.
+        if (!neck) {
+            necks = NeckFillet::map_neck_xy(tb->shape, NeckFillet::edge_mids(resolved),
+                                            asked);
+            neck = !necks.empty();
+            if (neck) {
+                ctx.graph.add_warning(ctx.feature.id,
+                                      ctx.feature.name + ": fillet rematched " +
+                                          std::to_string(necks.size()) +
+                                          " neck edges");
+                resolved = necks;
+                limit = std::numeric_limits<double>::infinity();
+                limit_edge.Nullify();
+                for (const auto& edge : resolved) {
+                    const double this_limit = 0.5 * min_departure_length(tb->shape, edge);
+                    if (this_limit < limit) {
+                        limit = this_limit;
+                        limit_edge = edge;
+                    }
+                }
+            }
+        }
         // Keep the 0.5×departure refuse for slots / boxes. Neck R30 on a 6 mm
-        // Z-edge is allowed to try MakeFillet and the void-angle fuse.
-        if (limit < 1e290 && asked > limit + 1e-4 &&
-            !NeckFillet::any(resolved, asked))
+        // Z-edge is allowed to try MakeFillet and the void-angle fuse — only
+        // those neck edges, not a mixed plate-face pick that happens to
+        // include one vertical corner. Walk 7 A24 collected a second 6 mm
+        // Z-edge that missed XY_ALIGN and refused the whole set (limit 26
+        // at the real crotch) before any wedge ran. Drop the extras.
+        if (limit < 1e290 && asked > limit + 1e-4 && !neck)
             return ctx.fail(limit_msg());
+        if (limit < 1e290 && asked > limit + 1e-4 && neck &&
+            necks.size() < resolved.size()) {
+            ctx.graph.add_warning(ctx.feature.id,
+                                  ctx.feature.name + ": fillet using " +
+                                      std::to_string(necks.size()) +
+                                      " neck edges (dropped " +
+                                      std::to_string(resolved.size() - necks.size()) +
+                                      " over-limit)");
+            resolved = necks;
+            limit = std::numeric_limits<double>::infinity();
+            limit_edge.Nullify();
+            for (const auto& edge : resolved) {
+                const double this_limit = 0.5 * min_departure_length(tb->shape, edge);
+                if (this_limit < limit) {
+                    limit = this_limit;
+                    limit_edge = edge;
+                }
+            }
+            necks = NeckFillet::neck_only(resolved, asked);
+            neck = !necks.empty();
+        }
         std::string fault;
-        const bool neck = NeckFillet::any(resolved, asked);
-        // MakeFillet leaves circular arcs on the handle-top face, which A28
-        // Convert needs (two lines + R30 + R20). The void-angle fuse is the
-        // fallback when OCCT refuses R30 on 6 mm. Either path is clipped to
-        // the start AABB so a T-point spike cannot grow Y past the ellipse.
-        if (!build_fillet(tb->shape, resolved, v, r2, result, &fault)) {
+        // R30 on 6 mm: MakeFillet can "succeed" with a ~390 mm³ nick and skip
+        // the 112° void wedges (film V_30 390 vs 858). Wedges first; they also
+        // leave circular arcs on the handle top for A28 Convert.
+        bool have = false;
+        if (neck) {
+            TopoDS_Shape recovered;
+            if (NeckFillet::fuse_wedges(tb->shape, necks, asked, recovered)) {
+                result = recovered;
+                have = true;
+                ctx.graph.add_warning(ctx.feature.id, ctx.feature.name + ": fillet wedge");
+            }
+        }
+        if (!have) {
+            std::vector<TopoDS_Edge> rematched = NeckFillet::map_neck_xy(
+                tb->shape, NeckFillet::edge_mids(resolved), asked);
+            if (!rematched.empty()) {
+                TopoDS_Shape recovered;
+                if (NeckFillet::fuse_wedges(tb->shape, rematched, asked, recovered)) {
+                    result = recovered;
+                    have = true;
+                    necks = rematched;
+                    neck = true;
+                    ctx.graph.add_warning(ctx.feature.id,
+                                          ctx.feature.name + ": fillet rematch wedge");
+                }
+            }
+        }
+        if (!have && !build_fillet(tb->shape, resolved, v, r2, result, &fault)) {
             TopoDS_Shape recovered;
             std::string fault2;
-            if (neck && NeckFillet::fuse_wedges(tb->shape, resolved, asked, recovered))
-                result = recovered;
-            else if (fillet_unified(tb->shape, resolved, v, r2, recovered, &fault2))
-                result = recovered;
-            else if (NeckFillet::fuse_wedges(tb->shape, resolved, asked, recovered))
+            if (fillet_unified(tb->shape, resolved, v, r2, recovered, &fault2))
                 result = recovered;
             else {
-                // Concave neck fillets (R30 on a 6 mm handle) can exceed the
-                // 0.5×departure pre-check and still build. Name the limit only
-                // when OCCT also refuses.
+                if (!neck)
+                    ctx.graph.add_warning(ctx.feature.id,
+                                          ctx.feature.name +
+                                              ": fillet wedge refused: walls not planar and vertical");
                 if (limit < 1e290 && asked > limit + 1e-4)
                     return ctx.fail(limit_msg());
                 if (fault.empty()) fault = fault2;
@@ -914,8 +1167,15 @@ bool apply_fillet_chamfer(ApplyCtx& ctx) {
             }
         }
         remember_face_cues(ctx, *tb, resolved);
-        if (neck)
+        if (neck) {
             result = NeckFillet::clip_result(tb->shape, result);
+            std::string report;
+            TopoDS_Shape healed = interop::heal_shape(result, &report);
+            if (!healed.IsNull() && shape::is_valid(healed) &&
+                shape::count(healed).solids >= 1 &&
+                shape::volume(healed) > shape::volume(tb->shape) + NeckFillet::MIN_VOLUME)
+                result = healed;
+        }
     } else {
         BRepFilletAPI_MakeChamfer mk(tb->shape);
         const DressupEdges found = resolve_dressup_edges(ctx, *tb, "chamfer soft-skip: ");
@@ -933,7 +1193,14 @@ bool apply_fillet_chamfer(ApplyCtx& ctx) {
         result = mk.Shape();
         remember_face_cues(ctx, *tb, found.edges);
     }
-    if (!shape::is_valid(result)) return ctx.fail("result invalid");
+    if (!shape::is_valid(result)) {
+        std::string report;
+        TopoDS_Shape healed = interop::heal_shape(result, &report);
+        if (!healed.IsNull() && shape::is_valid(healed))
+            result = healed;
+        else
+            return ctx.fail("result invalid");
+    }
     ctx.doc.replace_body_shape(target, result);
     return true;
 }

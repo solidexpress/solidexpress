@@ -1,0 +1,185 @@
+# Full walk suite (confirm_all at 1280×800 under Xvfb). Independent of
+# ci.yml kernel / godot-smoke — not a required check; do not add `needs:`.
+name: walks
+
+on:
+  push:
+    branches:
+      - main
+      - "cursor/rung-*"
+    paths-ignore:
+      # Progress notes must not cancel or re-queue a multi-hour walk run.
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+concurrency:
+  group: walks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  OCCT_VERSION: "8.0.1"
+
+jobs:
+  # Non-required: full headless Godot suites (film_spanner is tier=full).
+  # Independent of confirm-all; do not add needs.
+  godot-suites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    continue-on-error: true
+    env:
+      LD_LIBRARY_PATH: /opt/occt-8.0.1/lib
+      OCCT_PREFIX: /opt/occt-8.0.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build/runtime dependencies
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ unzip curl ca-certificates \
+            python3-pip xvfb \
+            libeigen3-dev libboost-dev libboost-graph-dev libtbb-dev \
+            libfreetype-dev libfontconfig-dev rapidjson-dev \
+            libx11-dev libxi-dev libxext-dev libxmu-dev libgl1-mesa-dev \
+            mesa-vulkan-drivers
+
+      - name: Install checker Python dependencies
+        timeout-minutes: 5
+        run: |
+          python3 -m pip install --break-system-packages -r tools/requirements.txt
+
+      - name: Setup OCCT
+        uses: ./.github/actions/setup-occt
+        with:
+          version: ${{ env.OCCT_VERSION }}
+          cache-key: occt-${{ env.OCCT_VERSION }}-linux-x64-shared-tbb-freetype-rapidjson-v1
+
+      - name: Cache Godot 4.7-stable binary
+        uses: actions/cache@v4
+        with:
+          path: tools/godot/godot
+          key: godot-${{ runner.os }}-4.7-stable-linux-x86_64
+          restore-keys: |
+            godot-${{ runner.os }}-4.7-stable-
+            godot-
+
+      - name: Fetch pinned Godot editor (4.7-stable)
+        timeout-minutes: 10
+        run: |
+          chmod +x packaging/ci/fetch_godot.sh
+          GODOT_VERSION=4.7-stable packaging/ci/fetch_godot.sh
+          tools/godot/godot --version
+
+      - name: Configure + build
+        timeout-minutes: 30
+        run: |
+          export CMAKE_PREFIX_PATH="/opt/occt-${OCCT_VERSION}${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+          export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          make build
+
+      - name: Run packaging/ci/run_suites.sh (full tier, non-required)
+        timeout-minutes: 150
+        run: |
+          export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          chmod +x packaging/ci/run_suites.sh
+          packaging/ci/run_suites.sh --tier full --keep-going
+
+  confirm-all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      LD_LIBRARY_PATH: /opt/occt-8.0.1/lib
+      OCCT_PREFIX: /opt/occt-8.0.1
+      SX_CONFIRM_DIR: ${{ github.workspace }}/build/confirm
+      SX_WALK_JOBS: "1"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build/runtime dependencies
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ unzip curl ca-certificates \
+            python3-pip ffmpeg xvfb \
+            libeigen3-dev libboost-dev libboost-graph-dev libtbb-dev \
+            libfreetype-dev libfontconfig-dev rapidjson-dev \
+            libx11-dev libxi-dev libxext-dev libxmu-dev libgl1-mesa-dev \
+            mesa-vulkan-drivers
+
+      - name: Install checker Python dependencies
+        timeout-minutes: 5
+        run: |
+          python3 -m pip install --break-system-packages -r tools/requirements.txt
+          python3 -c 'import numpy; print("numpy", numpy.__version__)'
+
+      - name: Setup OCCT
+        uses: ./.github/actions/setup-occt
+        with:
+          version: ${{ env.OCCT_VERSION }}
+          cache-key: occt-${{ env.OCCT_VERSION }}-linux-x64-shared-tbb-freetype-rapidjson-v1
+
+      - name: Cache Godot 4.7-stable binary
+        uses: actions/cache@v4
+        with:
+          path: tools/godot/godot
+          key: godot-${{ runner.os }}-4.7-stable-linux-x86_64
+          restore-keys: |
+            godot-${{ runner.os }}-4.7-stable-
+            godot-
+
+      - name: Fetch pinned Godot editor (4.7-stable)
+        timeout-minutes: 10
+        run: |
+          chmod +x packaging/ci/fetch_godot.sh
+          GODOT_VERSION=4.7-stable packaging/ci/fetch_godot.sh
+          tools/godot/godot --version
+
+      - name: Fresh failure-shot folder (this run only)
+        run: |
+          rm -rf docs/loop/failure-shots
+          mkdir -p docs/loop/failure-shots "${SX_CONFIRM_DIR}"
+
+      - name: confirm_all at 1280x800 (Xvfb)
+        timeout-minutes: 270
+        run: |
+          set -euo pipefail
+          export CMAKE_PREFIX_PATH="/opt/occt-${OCCT_VERSION}${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+          export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          chmod +x tools/confirm_all.sh
+          set +e
+          timeout --signal=TERM --kill-after=2m 4h tools/confirm_all.sh
+          rc=$?
+          set -e
+          mkdir -p "${SX_CONFIRM_DIR}"
+          echo "${rc}" | tee "${SX_CONFIRM_DIR}/confirm_all.rc"
+          exit "${rc}"
+
+      - name: Job summary (expected vs happened + images)
+        if: always()
+        timeout-minutes: 10
+        run: python3 tools/walk/ci_failure_summary.py
+
+      - name: Upload failure-shots artifact
+        if: always()
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-shots
+          path: docs/loop/failure-shots/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Fail the job when walks or confirm_all missed
+        if: always()
+        run: python3 tools/walk/ci_failure_summary.py --check-only

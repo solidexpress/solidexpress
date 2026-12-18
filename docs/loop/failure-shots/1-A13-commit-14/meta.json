@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "extrude row=ok: [{'kind': 'title', 'rect': [340.0, 128.0, 240.0, 23.0], 'text': 'Timeline', 'visible': True}, {'kind': 'panel', 'rect': [334.0, 122.0, 252.0, 200.0], 'visible': True}, {'id': 'timeline:row:sketch 1', 'name': 'sketch 1', 'pencil': [528.0, 155.0, 44.0, 44.0], 'rect': [366.0, 155.0, 160.0, 44.0], 'visible': True}, {'id': 'timeline:row:extrude 2', 'name': 'extrude 2', 'pencil': [482.0, 203.0, 44.0, 44.0], 'rect': [366.0, 203.0, 114.0, 44.0], 'visible': True}, {'id': 'timeline:row:sketch 3', 'name': 'sketch 3', 'pencil': [528.0, 251.0, 44.0, 44.0], 'rect': [366.0, 251.0, 160.0, 44.0], 'visible': True}, {'id': 'timeline:row:extrude 4', 'name': 'extrude 4', 'pencil': [482.0, 299.0, 44.0, 44.0], 'rect': [366.0, 299.0, 114.0, 44.0], 'visible': True}, {'id': 'timeline:row:sketch 5', 'name': 'sketch 5', 'pencil': [528.0, 347.0, 44.0, 44.0], 'rect': [366.0, 347.0, 160.0, 44.0], 'visible': True}, {'id': 'timeline:row:extrude 6', 'name': 'extrude 6', 'pencil': [482.0, 395.0, 44.0, 44.0], 'rect': [366.0, 395.0, 114.0, 44.0], 'visible': True}, {'id': 'timeline:row:fillet 7', 'name': 'fillet 7', 'pencil': [482.0, 443.0, 44.0, 44.0], 'rect': [366.0, 443.0, 114.0, 44.0], 'visible': True}, {'id': 'timeline:row:fillet 8', 'name': 'fillet 8', 'pencil': [482.0, 491.0, 44.0, 44.0], 'rect': [366.0, 491.0, 114.0, 44.0], 'visible': True}, {'id': 'timeline:row:fillet 9', 'name': 'fillet 9', 'pencil': [482.0, 539.0, 44.0, 44.0], 'rect': [366.0, 539.0, 114.0, 44.0], 'visible': True}, {'id': 'timeline:row:fillet 10', 'name': 'fillet 10', 'pencil': [482.0, 587.0, 44.0, 44.0], 'rect': [366.0, 587.0, 114.0, 44.0], 'visible': True}, {'id': '', 'name': '\u2550\u2550\u2550 rollback \u2550\u2550\u2550', 'pencil': [], 'rect': [340.0, 635.0, 370.0, 25.0], 'visible': True}]; focused=ok: /root/Main/UI/Timeline/TimelineOuter/@PanelContainer@855/@VBoxContainer@856/@VBoxContainer@858/@HBoxContainer@6968/Param_distance/@SpinBoxLineEdit@6970; prefix silent=ok: after 1 status=Extrude \u2014 Distance and End field=1->14; commit 14=FAIL: preview='Preview: distance = 14.0' commit='Selection cleared'; no error soft-skip=ok: count=0",
+  "resolution": "1280x800",
+  "row": "A13",
+  "seconds": 10.05,
+  "short": "commit-14",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

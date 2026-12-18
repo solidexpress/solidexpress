@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include <TopoDS_Edge.hxx>
 #include <TopoDS_Shape.hxx>
 
 #include "sx/entity.hpp"
@@ -168,6 +169,36 @@ public:
 
     // Fit points of a spline entity (empty if not a spline).
     std::vector<std::array<double, 2>> spline_fit_points(const EntityId& id) const;
+    // One interpolating BSpline through the fit points (GeomAPI_Interpolate).
+    // Profile, solver, overlay and picking all use this curve.
+    TopoDS_Edge spline_edge(const EntityId& id) const;
+    std::vector<std::array<double, 2>> spline_samples(const EntityId& id, int n = 64) const;
+    struct SplineGeom {
+        std::vector<std::array<double, 2>> poles;
+        std::vector<double> knots;
+        std::vector<int> multiplicities;
+        int degree = 3;
+        bool ok = false;
+    };
+    SplineGeom spline_geom(const EntityId& id) const;
+    // UV interpolant for live preview (same GeomAPI_Interpolate, XY plane).
+    static std::vector<std::array<double, 2>> interpolate_samples(
+        const std::vector<std::array<double, 2>>& fit_points, int n = 64);
+    bool set_spline_fit_point(const EntityId& id, int index, double x, double y);
+    bool set_spline_pole(const EntityId& id, int index, double x, double y);
+    // End tangent in sketch UV. `enabled` false drops the Load() pin (C2 end).
+    bool set_spline_end_tangent(const EntityId& id, bool at_start, double tx, double ty,
+                                bool enabled);
+    std::optional<std::array<double, 2>> spline_end_tangent(const EntityId& id,
+                                                            bool at_start) const;
+    std::array<double, 2> spline_end_derivative(const EntityId& id, bool at_start) const;
+    struct CombTooth {
+        std::array<double, 2> at{0, 0};
+        std::array<double, 2> tip{0, 0};
+    };
+    std::vector<CombTooth> spline_comb(const EntityId& id, int n = 32, double scale = 8.0) const;
+    // Driving Tangent(spline, line): Load() end tangent from the line direction.
+    void sync_spline_line_tangents();
     // cx, cy, rx, ry, angle. Empty if `id` is not an ellipse or elliptical arc.
     std::optional<std::array<double, 5>> ellipse_axes(const EntityId& id) const;
 
@@ -244,12 +275,30 @@ public:
     EntityId project_arc_edge(const std::array<double, 3>& center, double radius,
                               const std::array<double, 3>& a, const std::array<double, 3>& b,
                               double span, const std::string& edge_id);
+    // In-plane BSpline/Bezier Convert: interpolating fit points in sketch UV.
+    EntityId project_spline_edge(const std::vector<std::array<double, 2>>& fit_points,
+                                 const std::string& edge_id);
+    EntityId project_ellipse_edge(double cx, double cy, double rx, double ry, double angle,
+                                  const std::string& edge_id);
+    EntityId project_elliptical_arc_edge(double cx, double cy, double rx, double ry, double angle,
+                                         double start_angle, double end_angle,
+                                         const std::string& edge_id);
 
     // Update external entity geometry from new 3D edge data (associative regen).
     bool update_projected_line(const EntityId& id, const std::array<double, 3>& a,
                                const std::array<double, 3>& b);
     bool update_projected_circle(const EntityId& id, const std::array<double, 3>& center,
                                  double radius);
+    bool update_projected_arc(const EntityId& id, const std::array<double, 3>& center, double radius,
+                              const std::array<double, 3>& a, const std::array<double, 3>& b,
+                              double span);
+    bool update_projected_ellipse(const EntityId& id, double cx, double cy, double rx, double ry,
+                                  double angle);
+    bool update_projected_elliptical_arc(const EntityId& id, double cx, double cy, double rx,
+                                         double ry, double angle, double start_angle,
+                                         double end_angle);
+    bool update_projected_spline(const EntityId& id,
+                                 const std::vector<std::array<double, 2>>& fit_points);
     // Mark projected_from empty entities still external as dangling (construction).
     int mark_dangling_external(const std::vector<std::string>& live_edge_ids);
 

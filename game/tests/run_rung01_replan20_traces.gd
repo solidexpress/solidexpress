@@ -227,11 +227,16 @@ func _case_n16(ctx: FilmContext) -> void:
 	var face := _body_center(ctx, body)
 	var ground := _empty_ground(ctx, face)
 	ctx.view.select_entity("", "")
-	ctx.main._clock_override_msec = CLOCK + 4000
+	# press_times clicks at t=600.4 emit Selection cleared (empty deselect)
+	# with a 3 s hold. CLOCK+4 s is still inside that hold so FACE hover
+	# is kept but not written (r27 traces). Jump past the hold first.
+	ctx.main._clock_override_msec = 650000
 	ctx.main._hint_tick()
+	face = _body_center(ctx, body)
 	_motion(ctx, face)
 	await process_frame
 	await process_frame
+	ctx.main._hint_tick()
 	check(str(ctx.main.status_label.text) == FACE,
 			"pointer is on a face before key 0 (got '%s')" % ctx.main.status_label.text)
 	_clear_hover(ctx)

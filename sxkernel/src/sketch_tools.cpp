@@ -1,9 +1,11 @@
 #include "sx/sketch_tools.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace sx::sketch_tools {
@@ -12,6 +14,12 @@ namespace {
 constexpr double k_eps = 1e-6;
 constexpr double k_pi = 3.14159265358979323846;
 constexpr double k_two_pi = 2.0 * k_pi;
+// Perpendicular distance to the line. Overflow past an end is allowed so a
+// drifted strip can still be Power Trimmed at the original (18, ±10) click;
+// not if that end already sits on a curve (that would collapse it to the
+// next hit, the Ø33).
+constexpr double k_trim_on_line_mm = 3.0;
+constexpr double k_trim_overflow_mm = 25.0;
 
 struct Vec2 {
     double x = 0, y = 0;
@@ -264,12 +272,133 @@ void merge_construction_hits(std::vector<double>& solid, std::vector<double>& co
     unique_sorted(solid);
 }
 
+struct LineHit {
+    double t = 0;
+    EntityId cutter;
+    bool curve = false;
+};
+
+bool is_trim_curve(SketchEntityType t) {
+    return t == SketchEntityType::Circle || t == SketchEntityType::Arc
+        || t == SketchEntityType::Ellipse || t == SketchEntityType::EllipticalArc;
+}
+
+bool point_on_trim_curve(const Sketch& s, Vec2 p, double tol = 0.5) {
+    for (const SketchEntity& e : s.entities()) {
+        if (e.construction || !is_trim_curve(e.type)) continue;
+        if (e.type == SketchEntityType::Circle || e.type == SketchEntityType::Arc) {
+            Vec2 c = {s.param(e.params[0]), s.param(e.params[1])};
+            double r = s.param(e.params[2]);
+            if (std::abs(hypot2(sub(p, c)) - r) <= tol) return true;
+        } else {
+            auto ax = axes_of(s, e);
+            if (ax && hypot2(sub(p, ellipse_xy(*ax, ellipse_param(*ax, p)))) <= tol)
+                return true;
+        }
+    }
+    return false;
+}
+
+bool click_hits_trim_line(const Sketch& s, Vec2 a0, Vec2 a1, double px, double py) {
+    Vec2 d = sub(a1, a0);
+    double len2 = dot(d, d);
+    if (len2 < 1e-30) return false;
+    double t_raw = dot(sub({px, py}, a0), d) / len2;
+    Vec2 on_inf = add(a0, mul(d, t_raw));
+    if (hypot2(sub({px, py}, on_inf)) > k_trim_on_line_mm) return false;
+    double t_pick = std::clamp(t_raw, 0.0, 1.0);
+    Vec2 on_seg = add(a0, mul(d, t_pick));
+    double along = hypot2(sub({px, py}, on_seg));
+    if (along <= k_trim_on_line_mm) return true;
+    if (along > k_trim_overflow_mm) return false;
+    Vec2 endp = t_raw < 0.5 ? a0 : a1;
+    return !point_on_trim_curve(s, endp);
+}
+
+void unique_sorted_hits(std::vector<LineHit>& v) {
+    std::sort(v.begin(), v.end(),
+              [](const LineHit& a, const LineHit& b) { return a.t < b.t; });
+    std::vector<LineHit> out;
+    out.reserve(v.size());
+    for (const auto& h : v) {
+        if (out.empty() || std::abs(h.t - out.back().t) > k_eps) {
+            out.push_back(h);
+        } else if (h.curve && !out.back().curve) {
+            out.back() = h;
+        }
+    }
+    v = std::move(out);
+}
+
+void merge_hit_lists(std::vector<LineHit>& solid, std::vector<LineHit>& construction) {
+    unique_sorted_hits(solid);
+    if (solid.size() >= 2) return;
+    unique_sorted_hits(construction);
+    solid.insert(solid.end(), construction.begin(), construction.end());
+    unique_sorted_hits(solid);
+}
+
+void append_line_hits(std::vector<LineHit>& dest, const std::vector<double>& ts,
+                      EntityId cutter, bool curve) {
+    for (double t : ts) dest.push_back(LineHit{t, cutter, curve});
+}
+
+bool constraint_refs_endpoint(const SketchConstraint& c, EntityId line, PointRole role) {
+    for (const auto& r : c.refs) {
+        if (r.entity == line && r.role == role) return true;
+    }
+    return false;
+}
+
+bool line_has_constraint(const Sketch& s, EntityId id, ConstraintType type) {
+    for (const auto& c : s.constraints()) {
+        if (c.type != type) continue;
+        for (const auto& r : c.refs) {
+            if (r.entity == id && r.role == PointRole::Self) return true;
+        }
+    }
+    return false;
+}
+
+// SolidWorks / FreeCAD trim: the moved vertex drops relations that bound the
+// old location, then sits on the cutter. A mirrored copy keeps Horizontal /
+// Vertical so dropping one Symmetric does not free its y (or x).
+void rebind_trimmed_end(Sketch& s, EntityId line, PointRole role, const LineHit& hit) {
+    if (!hit.curve) return;
+    std::vector<EntityId> drop;
+    std::vector<EntityId> siblings;
+    const bool line_h = line_has_constraint(s, line, ConstraintType::Horizontal);
+    const bool line_v = line_has_constraint(s, line, ConstraintType::Vertical);
+    for (const auto& c : s.constraints()) {
+        if (!constraint_refs_endpoint(c, line, role)) continue;
+        if (c.type != ConstraintType::Symmetric && c.type != ConstraintType::Coincident
+            && c.type != ConstraintType::PointOnLine)
+            continue;
+        drop.push_back(c.id);
+        if (c.type != ConstraintType::Symmetric) continue;
+        for (const auto& r : c.refs) {
+            if (r.entity != line && (r.role == PointRole::Start || r.role == PointRole::End))
+                siblings.push_back(r.entity);
+        }
+    }
+    for (const auto& cid : drop) s.remove_constraint(cid);
+    s.add_constraint(ConstraintType::Coincident,
+                     {{line, role}, {hit.cutter, PointRole::Self}});
+    for (const auto& sib : siblings) {
+        if (!s.entity(sib)) continue;
+        if (line_h && !line_has_constraint(s, sib, ConstraintType::Horizontal))
+            s.add_constraint(ConstraintType::Horizontal, {{sib, PointRole::Self}});
+        if (line_v && !line_has_constraint(s, sib, ConstraintType::Vertical))
+            s.add_constraint(ConstraintType::Vertical, {{sib, PointRole::Self}});
+    }
+}
+
 bool collect_line_intersections(const Sketch& s, const SketchEntity& line,
-                                EntityId self_id, std::vector<double>& ts) {
+                                EntityId self_id, std::vector<LineHit>& ts) {
     Vec2 a0 = line_end(s, line, PointRole::Start);
     Vec2 a1 = line_end(s, line, PointRole::End);
-    std::vector<double> solid;
-    std::vector<double> construction;
+    std::vector<LineHit> solid;
+    std::vector<LineHit> construction;
     for (const SketchEntity& other : s.entities()) {
         if (other.id == self_id) continue;
         std::vector<double> hits;
@@ -332,11 +461,13 @@ bool collect_line_intersections(const Sketch& s, const SketchEntity& line,
                 push_if_on_line({s.param(other.params[7]), s.param(other.params[8])});
                 push_if_on_line({s.param(other.params[9]), s.param(other.params[10])});
             }
+        } else {
+            continue;
         }
         auto& dest = other.construction ? construction : solid;
-        dest.insert(dest.end(), hits.begin(), hits.end());
+        append_line_hits(dest, hits, other.id, is_trim_curve(other.type));
     }
-    merge_construction_hits(solid, construction);
+    merge_hit_lists(solid, construction);
     ts = std::move(solid);
     return !ts.empty();
 }
@@ -399,19 +530,20 @@ bool trim_line(Sketch& s, EntityId id, double px, double py) {
     double len2 = dot(d, d);
     if (len2 < 1e-30) return false;
 
-    std::vector<double> ts;
-    if (!collect_line_intersections(s, *e, id, ts)) return false;
+    std::vector<LineHit> hits;
+    if (!collect_line_intersections(s, *e, id, hits)) return false;
 
-    double t_pick = dot(sub({px, py}, a0), d) / len2;
-    t_pick = std::clamp(t_pick, 0.0, 1.0);
+    double t_raw = dot(sub({px, py}, a0), d) / len2;
+    if (!click_hits_trim_line(s, a0, a1, px, py)) return false;
+    double t_pick = std::clamp(t_raw, 0.0, 1.0);
 
     // Sub-segments: [0, t0], [t0, t1], ..., [tn-1, 1]. Find one containing pick.
     double lo = 0.0;
-    double hi = ts[0];
-    size_t seg = 0;  // 0 = first end, ts.size() = last end, else interior
-    for (size_t i = 0; i <= ts.size(); ++i) {
-        lo = (i == 0) ? 0.0 : ts[i - 1];
-        hi = (i == ts.size()) ? 1.0 : ts[i];
+    double hi = hits[0].t;
+    size_t seg = 0;  // 0 = first end, hits.size() = last end, else interior
+    for (size_t i = 0; i <= hits.size(); ++i) {
+        lo = (i == 0) ? 0.0 : hits[i - 1].t;
+        hi = (i == hits.size()) ? 1.0 : hits[i].t;
         if (t_pick >= lo - k_eps && t_pick <= hi + k_eps) {
             seg = i;
             break;
@@ -421,22 +553,75 @@ bool trim_line(Sketch& s, EntityId id, double px, double py) {
     auto at_t = [&](double t) { return add(a0, mul(d, t)); };
 
     if (seg == 0) {
-        // Trim start end-segment: move start to first intersection.
-        set_line_end(s, *e, PointRole::Start, at_t(ts[0]));
+        set_line_end(s, *e, PointRole::Start, at_t(hits[0].t));
+        rebind_trimmed_end(s, id, PointRole::Start, hits[0]);
         return true;
     }
-    if (seg == ts.size()) {
-        // Trim end end-segment: move end to last intersection.
-        set_line_end(s, *e, PointRole::End, at_t(ts.back()));
+    if (seg == hits.size()) {
+        set_line_end(s, *e, PointRole::End, at_t(hits.back().t));
+        rebind_trimmed_end(s, id, PointRole::End, hits.back());
         return true;
     }
 
     // Interior: replace with two lines [0, lo] and [hi, 1].
     Vec2 p_lo = at_t(lo);
     Vec2 p_hi = at_t(hi);
+    const LineHit lo_hit = hits[seg - 1];
+    const LineHit hi_hit = hits[seg];
+    const bool was_h = line_has_constraint(s, id, ConstraintType::Horizontal);
+    const bool was_v = line_has_constraint(s, id, ConstraintType::Vertical);
+    const bool was_construction = e->construction;
+    struct EndBind {
+        ConstraintType type = ConstraintType::Coincident;
+        std::vector<PointRef> others;
+        double value = 0.0;
+        bool driving = true;
+    };
+    std::vector<EndBind> start_binds;
+    std::vector<EndBind> end_binds;
+    for (const auto& c : s.constraints()) {
+        if (c.type != ConstraintType::Coincident &&
+            c.type != ConstraintType::PointOnLine)
+            continue;
+        const bool on_start = constraint_refs_endpoint(c, id, PointRole::Start);
+        const bool on_end = constraint_refs_endpoint(c, id, PointRole::End);
+        if (!on_start && !on_end) continue;
+        EndBind b{c.type, {}, c.value, c.driving};
+        for (const auto& r : c.refs) {
+            if (r.entity != id) b.others.push_back(r);
+        }
+        if (on_start) start_binds.push_back(b);
+        if (on_end) end_binds.push_back(b);
+    }
     s.remove_entity(id);
-    s.add_line(a0.x, a0.y, p_lo.x, p_lo.y);
-    s.add_line(p_hi.x, p_hi.y, a1.x, a1.y);
+    EntityId left = s.add_line(a0.x, a0.y, p_lo.x, p_lo.y);
+    EntityId right = s.add_line(p_hi.x, p_hi.y, a1.x, a1.y);
+    if (was_construction) {
+        s.set_construction(left, true);
+        s.set_construction(right, true);
+    }
+    // Vertical on both remnants: walk 6 A7 stem must stay Vertical so the
+    // 80 height dim cannot rotate R60. Do not copy Horizontal — film handle
+    // overflow stubs through the C pad became extra closed chords (n=6).
+    if (was_v) {
+        s.add_constraint(ConstraintType::Vertical, {{left, PointRole::Self}});
+        s.add_constraint(ConstraintType::Vertical, {{right, PointRole::Self}});
+    }
+    auto rebind_end = [&](EntityId line, PointRole role, const std::vector<EndBind>& binds) {
+        for (const auto& b : binds) {
+            std::vector<PointRef> refs = {{line, role}};
+            refs.insert(refs.end(), b.others.begin(), b.others.end());
+            s.add_constraint(b.type, std::move(refs), b.value, b.driving);
+        }
+    };
+    rebind_end(left, PointRole::Start, start_binds);
+    rebind_end(right, PointRole::End, end_binds);
+    if (lo_hit.curve)
+        s.add_constraint(ConstraintType::Coincident,
+                         {{left, PointRole::End}, {lo_hit.cutter, PointRole::Self}});
+    if (hi_hit.curve)
+        s.add_constraint(ConstraintType::Coincident,
+                         {{right, PointRole::Start}, {hi_hit.cutter, PointRole::Self}});
     return true;
 }
 
@@ -481,14 +666,26 @@ bool trim_circle(Sketch& s, EntityId id, double px, double py) {
     return true;
 }
 
+bool line_through_ellipse_centre(Vec2 a0, Vec2 a1, const EllipseAxes& ax) {
+    Vec2 d = sub(a1, a0);
+    double len2 = dot(d, d);
+    if (len2 < 1e-20) return false;
+    Vec2 c = {ax.cx, ax.cy};
+    Vec2 f = sub(c, a0);
+    double t = dot(f, d) / len2;
+    Vec2 on = add(a0, mul(d, t));
+    return hypot2(sub(c, on)) < 1.0;
+}
+
 bool collect_ellipse_intersections(const Sketch& s, const SketchEntity& ell,
                                    EntityId self_id, std::vector<double>& angs) {
     auto ax = axes_of(s, ell);
     if (!ax) return false;
     std::vector<double> solid;
     std::vector<double> construction;
-    auto push_hit = [&](Vec2 p, bool constr) {
-        if (!point_on_ellipse(*ax, p)) return;
+    auto push_hit = [&](Vec2 p, bool constr, double tol = 0.05) {
+        Vec2 q = ellipse_xy(*ax, ellipse_param(*ax, p));
+        if (hypot2(sub(p, q)) > tol) return;
         (constr ? construction : solid).push_back(normalize_angle(ellipse_param(*ax, p)));
     };
     for (const SketchEntity& other : s.entities()) {
@@ -497,12 +694,17 @@ bool collect_ellipse_intersections(const Sketch& s, const SketchEntity& ell,
         if (other.type == SketchEntityType::Line) {
             Vec2 a0 = line_end(s, other, PointRole::Start);
             Vec2 a1 = line_end(s, other, PointRole::End);
+            // Axis CLs through the ellipse centre (H and 17°) split the
+            // ellipse into semicircles. Mouth trim then kept a ~185° leftover
+            // and n=0 pad (film_spanner after origin pin; TRACE sa=4.40 ea=7.63).
+            if (constr && line_through_ellipse_centre(a0, a1, *ax)) continue;
             Vec2 d = sub(a1, a0);
             for (double t : line_ellipse_intersect_t(a0, a1, *ax, true)) {
                 push_hit(add(a0, mul(d, t)), constr);
             }
-            push_hit(a0, constr);
-            push_hit(a1, constr);
+            // Solved jaw tips sit 0.05–3 mm off the curve; still mouth cutters.
+            push_hit(a0, constr, k_trim_on_line_mm);
+            push_hit(a1, constr, k_trim_on_line_mm);
         } else if (other.type == SketchEntityType::Circle) {
             Vec2 c = {s.param(other.params[0]), s.param(other.params[1])};
             double r = s.param(other.params[2]);
@@ -533,11 +735,49 @@ bool collect_ellipse_intersections(const Sketch& s, const SketchEntity& ell,
     return angs.size() >= 2;
 }
 
+// Point-on-curve (Self), centre, and minor-axis roles still mean the same
+// thing on the remaining elliptical arc. Major Start/End on a full ellipse
+// are axis vertices; on an arc they are the trim ends — leave those on the
+// old id so remove_entity drops them instead of pinning the mouth.
+bool curve_role_survives_ellipse_trim(PointRole role) {
+    return role == PointRole::Self || role == PointRole::Center
+        || role == PointRole::MinorStart || role == PointRole::MinorEnd;
+}
+
+void remap_surviving_curve_refs(Sketch& s, EntityId from, EntityId to) {
+    std::vector<EntityId> ids;
+    for (const auto& c : s.constraints()) {
+        for (const auto& r : c.refs) {
+            if (r.entity == from && curve_role_survives_ellipse_trim(r.role)) {
+                ids.push_back(c.id);
+                break;
+            }
+        }
+    }
+    for (const auto& cid : ids) {
+        SketchConstraint* c = s.constraint_mut(cid);
+        if (!c) continue;
+        for (auto& r : c->refs) {
+            if (r.entity == from && curve_role_survives_ellipse_trim(r.role))
+                r.entity = to;
+        }
+    }
+}
+
 bool trim_ellipse(Sketch& s, EntityId id, double px, double py) {
     const SketchEntity* e = s.entity(id);
     if (!e || e->type != SketchEntityType::Ellipse) return false;
     auto ax = axes_of(s, *e);
     if (!ax) return false;
+    // Interior of the pad is not a curve pick. ellipse_param(0,0) or
+    // (18, ±10) mapped to the long remaining sector and left a ~21 mm²
+    // west crumb (walk 7 A18 confirm-r19; film walk7-full-a18/012-A10).
+    Vec2 pick{px, py};
+    Vec2 on = ellipse_xy(*ax, ellipse_param(*ax, pick));
+    if (hypot2(sub(pick, on)) > k_trim_on_line_mm) return false;
+    const bool construction = e->construction;
+    const bool external = e->external;
+    const std::string projected_from = e->projected_from;
 
     std::vector<double> angs;
     if (!collect_ellipse_intersections(s, *e, id, angs)) return false;
@@ -564,8 +804,13 @@ bool trim_ellipse(Sketch& s, EntityId id, double px, double py) {
     double rem_end = angs[i_start];
     if (rem_end <= rem_start + k_eps) rem_end += k_two_pi;
 
+    EntityId nid = s.add_elliptical_arc(ax->cx, ax->cy, ax->rx, ax->ry, ax->ang,
+                                        rem_start, rem_end);
+    if (nid.is_null()) return false;
+    remap_surviving_curve_refs(s, id, nid);
+    s.set_construction(nid, construction);
+    s.set_external(nid, external, projected_from);
     s.remove_entity(id);
-    s.add_elliptical_arc(ax->cx, ax->cy, ax->rx, ax->ry, ax->ang, rem_start, rem_end);
     return true;
 }
 
@@ -674,7 +919,7 @@ namespace {
 using Offsetter = bool (*)(Sketch&, const SketchEntity&, EntityId, double,
                            std::vector<std::string>&);
 
-bool offset_line(Sketch& s, const SketchEntity& e, EntityId /*id*/, double distance,
+bool offset_line(Sketch& s, const SketchEntity& e, EntityId id, double distance,
                  std::vector<std::string>& out) {
     double x1 = s.param(e.params[0]);
     double y1 = s.param(e.params[1]);
@@ -687,6 +932,14 @@ bool offset_line(Sketch& s, const SketchEntity& e, EntityId /*id*/, double dista
     Vec2 n = {-dir.y / len, dir.x / len};
     Vec2 o = mul(n, distance);
     EntityId nid = s.add_line(x1 + o.x, y1 + o.y, x2 + o.x, y2 + o.y);
+    s.add_constraint(ConstraintType::Parallel,
+                     {{nid, PointRole::Self}, {id, PointRole::Self}});
+    // Both ends, otherwise Parallel + one P2LDistance lets the copy slide
+    // along the source and open the offset chain at the corners.
+    s.add_constraint(ConstraintType::Distance,
+                     {{nid, PointRole::Start}, {id, PointRole::Self}}, std::abs(distance), true);
+    s.add_constraint(ConstraintType::Distance,
+                     {{nid, PointRole::End}, {id, PointRole::Self}}, std::abs(distance), true);
     out.push_back(nid.str());
     return true;
 }
@@ -701,9 +954,10 @@ bool offset_circle(Sketch& s, const SketchEntity& e, EntityId id, double distanc
     EntityId nid = s.add_circle(cx, cy, nr);
     s.add_constraint(ConstraintType::Concentric,
                      {{nid, PointRole::Center}, {id, PointRole::Center}});
-    // The driving size of a full-circle offset is the diameter the callout
-    // shows. The radius stays the circle parameter.
-    s.add_constraint(ConstraintType::Diameter, {{nid, PointRole::Self}}, nr * 2.0, true);
+    // Radial Δ relation: copy.r − source.r = distance (associative).
+    s.add_constraint(ConstraintType::Distance,
+                     {{nid, PointRole::Self}, {id, PointRole::Self}}, distance, true);
+    s.add_constraint(ConstraintType::Diameter, {{nid, PointRole::Self}}, nr * 2.0, false);
     out.push_back(nid.str());
     return true;
 }
@@ -721,7 +975,43 @@ bool offset_arc(Sketch& s, const SketchEntity& e, EntityId id, double distance,
     EntityId nid = s.add_arc(cx, cy, nr, sa, ea);
     s.add_constraint(ConstraintType::Concentric,
                      {{nid, PointRole::Center}, {id, PointRole::Center}});
-    s.add_constraint(ConstraintType::Radius, {{nid, PointRole::Self}}, nr, true);
+    s.add_constraint(ConstraintType::Distance,
+                     {{nid, PointRole::Self}, {id, PointRole::Self}}, distance, true);
+    s.add_constraint(ConstraintType::Radius, {{nid, PointRole::Self}}, nr, false);
+    out.push_back(nid.str());
+    return true;
+}
+
+// Parallel curve of an elliptical arc is not an ellipse. Sample the offset
+// along the left normal of the CCW tangent (same sign as offset_line) and
+// keep it as a spline so Offset of a Convert'd C-head still closes.
+bool offset_elliptical_arc(Sketch& s, const SketchEntity& e, EntityId /*id*/,
+                           double distance, std::vector<std::string>& out) {
+    auto ax = axes_of(s, e);
+    if (!ax || e.params.size() < 7) return false;
+    double sa = s.param(e.params[5]);
+    double ea = s.param(e.params[6]);
+    double span = ea - sa;
+    while (span < 0.0) span += k_two_pi;
+    if (span < k_eps) span = k_two_pi;
+    const double min_r = std::min(ax->rx, ax->ry);
+    if (distance < 0.0 && min_r + distance <= k_eps) return false;
+    const int n = std::max(12, static_cast<int>(std::ceil(span / (k_two_pi / 32.0))));
+    std::vector<std::array<double, 2>> fits;
+    fits.reserve(static_cast<size_t>(n + 1));
+    for (int i = 0; i <= n; ++i) {
+        const double t = sa + span * static_cast<double>(i) / static_cast<double>(n);
+        Vec2 p = ellipse_xy(*ax, t);
+        Vec2 tan = ellipse_tangent(*ax, t);
+        const double len = hypot2(tan);
+        if (len < 1e-15) continue;
+        Vec2 nrm = {-tan.y / len, tan.x / len};
+        Vec2 q = add(p, mul(nrm, distance));
+        fits.push_back({q.x, q.y});
+    }
+    if (fits.size() < 2) return false;
+    EntityId nid = s.add_spline(fits);
+    if (nid.is_null()) return false;
     out.push_back(nid.str());
     return true;
 }
@@ -730,7 +1020,56 @@ const std::unordered_map<SketchEntityType, Offsetter> kOffsetters = {
     {SketchEntityType::Line, offset_line},
     {SketchEntityType::Circle, offset_circle},
     {SketchEntityType::Arc, offset_arc},
+    {SketchEntityType::EllipticalArc, offset_elliptical_arc},
 };
+
+bool near_uv(Vec2 a, Vec2 b) { return hypot2(sub(a, b)) <= 0.05; }
+
+struct ChainEnd {
+    EntityId id;
+    PointRole role;
+    Vec2 p;
+};
+
+std::vector<ChainEnd> chain_ends(const Sketch& s, EntityId id) {
+    const SketchEntity* e = s.entity(id);
+    if (!e) return {};
+    if (e->type != SketchEntityType::Line && e->type != SketchEntityType::Arc
+        && e->type != SketchEntityType::EllipticalArc && e->type != SketchEntityType::Spline)
+        return {};
+    auto a = s.point_pos({id, PointRole::Start});
+    auto b = s.point_pos({id, PointRole::End});
+    if (!a || !b) return {};
+    return {{id, PointRole::Start, {(*a)[0], (*a)[1]}},
+            {id, PointRole::End, {(*b)[0], (*b)[1]}}};
+}
+
+// Copies of a connected source chain inherit Coincident at the corners so
+// PlaneGCS cannot slide the parallels apart after Offset.
+void weld_offset_copies(Sketch& s, const std::vector<std::pair<EntityId, EntityId>>& pairs) {
+    for (size_t i = 0; i < pairs.size(); ++i) {
+        auto src_i = chain_ends(s, pairs[i].first);
+        auto copy_i = chain_ends(s, pairs[i].second);
+        if (src_i.size() != 2 || copy_i.size() != 2) continue;
+        for (size_t j = i + 1; j < pairs.size(); ++j) {
+            auto src_j = chain_ends(s, pairs[j].first);
+            auto copy_j = chain_ends(s, pairs[j].second);
+            if (src_j.size() != 2 || copy_j.size() != 2) continue;
+            for (int a = 0; a < 2; ++a) {
+                for (int b = 0; b < 2; ++b) {
+                    if (!near_uv(src_i[static_cast<size_t>(a)].p,
+                                 src_j[static_cast<size_t>(b)].p))
+                        continue;
+                    s.add_constraint(ConstraintType::Coincident,
+                                     {{copy_i[static_cast<size_t>(a)].id,
+                                       copy_i[static_cast<size_t>(a)].role},
+                                      {copy_j[static_cast<size_t>(b)].id,
+                                       copy_j[static_cast<size_t>(b)].role}});
+                }
+            }
+        }
+    }
+}
 
 }  // namespace
 
@@ -740,6 +1079,7 @@ std::vector<std::string> offset_entities(Sketch& s,
     std::vector<std::string> out;
     if (std::abs(distance) <= k_eps) return out;
     out.reserve(entity_ids.size());
+    std::vector<std::pair<EntityId, EntityId>> copies;
 
     for (const std::string& sid : entity_ids) {
         EntityId id = EntityId::from_string(sid);
@@ -747,8 +1087,12 @@ std::vector<std::string> offset_entities(Sketch& s,
         if (!e) continue;
         const auto it = kOffsetters.find(e->type);
         if (it == kOffsetters.end()) continue;
+        const size_t before = out.size();
         it->second(s, *e, id, distance, out);
+        if (out.size() > before)
+            copies.push_back({id, EntityId::from_string(out.back())});
     }
+    weld_offset_copies(s, copies);
     return out;
 }
 
@@ -895,23 +1239,56 @@ std::vector<std::string> pattern_entities(Sketch& s,
             p2 = s.param(e->params[2]);
             p3 = s.param(e->params[3]);
             p4 = s.param(e->params[4]);
+        } else if (typ == SketchEntityType::Ellipse) {
+            auto ax = s.ellipse_axes(id);
+            if (!ax) continue;
+            p0 = (*ax)[0];
+            p1 = (*ax)[1];
+            p2 = (*ax)[2];
+            p3 = (*ax)[3];
+            p4 = (*ax)[4];
+        } else if (typ == SketchEntityType::Spline) {
+            // Copies below from fit points.
         } else {
-            continue;  // points unsupported
+            continue;
         }
 
+        EntityId prev = id;
         for (int i = 1; i < count; ++i) {
             double ox = dx * i;
             double oy = dy * i;
             EntityId nid;
             if (typ == SketchEntityType::Line) {
                 nid = s.add_line(p0 + ox, p1 + oy, p2 + ox, p3 + oy);
+                s.add_constraint(ConstraintType::Parallel,
+                                 {{nid, PointRole::Self}, {id, PointRole::Self}});
+                s.add_constraint(ConstraintType::Distance,
+                                 {{nid, PointRole::Start}, {prev, PointRole::Start}},
+                                 std::hypot(dx, dy), true);
             } else if (typ == SketchEntityType::Circle) {
                 nid = s.add_circle(p0 + ox, p1 + oy, p2);
+                s.add_constraint(ConstraintType::Equal,
+                                 {{nid, PointRole::Self}, {id, PointRole::Self}});
+                s.add_constraint(ConstraintType::Distance,
+                                 {{nid, PointRole::Center}, {prev, PointRole::Center}},
+                                 std::hypot(dx, dy), true);
+            } else if (typ == SketchEntityType::Ellipse) {
+                nid = s.add_ellipse(p0 + ox, p1 + oy, p2, p3, p4);
+            } else if (typ == SketchEntityType::Spline) {
+                auto fits = s.spline_fit_points(id);
+                for (auto& fp : fits) {
+                    fp[0] += ox;
+                    fp[1] += oy;
+                }
+                nid = s.add_spline(fits);
             } else {
                 nid = s.add_arc(p0 + ox, p1 + oy, p2, p3, p4);
+                s.add_constraint(ConstraintType::Equal,
+                                 {{nid, PointRole::Self}, {id, PointRole::Self}});
             }
             if (constr) s.set_construction(nid, true);
             out.push_back(nid.str());
+            prev = nid;
         }
     }
     return out;
@@ -948,6 +1325,9 @@ bool copy_circle(Sketch& s, const CircleSeed& seed, Vec2 origin, double ca,
                      {{ray, PointRole::End}, {copy, PointRole::Center}});
     s.add_constraint(ConstraintType::Equal,
                      {{ray, PointRole::Self}, {seed_ray, PointRole::Self}});
+    const double ang = std::atan2(sa, ca);
+    s.add_constraint(ConstraintType::Angle,
+                     {{seed_ray, PointRole::Self}, {ray, PointRole::Self}}, ang, true);
     out.push_back(copy.str());
     return true;
 }
@@ -1004,6 +1384,169 @@ std::vector<std::string> circular_pattern_entities(
             it->second(s, seed, origin, std::cos(ang), std::sin(ang), layout,
                        this_ray, out);
         }
+    }
+    return out;
+}
+
+namespace {
+
+Vec2 reflect_pt(Vec2 p, Vec2 a0, Vec2 ad, Vec2 an) {
+    Vec2 d = sub(p, a0);
+    Vec2 along = mul(ad, dot(d, ad));
+    Vec2 across = mul(an, dot(d, an));
+    return add(a0, sub(along, across));
+}
+
+}  // namespace
+
+std::vector<std::string> mirror_entities(Sketch& s,
+                                         const std::vector<std::string>& entity_ids,
+                                         const std::string& axis_id) {
+    std::vector<std::string> out;
+    EntityId axis = EntityId::from_string(axis_id);
+    const SketchEntity* ax = s.entity(axis);
+    if (!ax || ax->type != SketchEntityType::Line) return out;
+    auto a0p = s.point_pos({axis, PointRole::Start});
+    auto a1p = s.point_pos({axis, PointRole::End});
+    if (!a0p || !a1p) return out;
+    Vec2 a0{(*a0p)[0], (*a0p)[1]};
+    Vec2 a1{(*a1p)[0], (*a1p)[1]};
+    Vec2 ad = unit(sub(a1, a0));
+    if (hypot2(ad) < 1e-15) return out;
+    Vec2 an{-ad.y, ad.x};
+    auto refl = [&](double x, double y) { return reflect_pt({x, y}, a0, ad, an); };
+    auto dist_to_axis = [&](double x, double y) {
+        return std::abs(dot(sub({x, y}, a0), an));
+    };
+    // A circle/ellipse whose centre already sits on the axis mirrors onto
+    // itself (or, for a rotated ellipse, onto a second overlapping copy).
+    // Walk 7 A17 selected the C with the handle; the extra −17° arc was
+    // the 1390 mm² island and stole handle xmin to 23.929.
+
+    for (const std::string& sid : entity_ids) {
+        if (sid == axis_id) continue;
+        EntityId id = EntityId::from_string(sid);
+        const SketchEntity* e = s.entity(id);
+        if (!e) continue;
+        if (e->type == SketchEntityType::Circle && e->params.size() >= 2
+            && dist_to_axis(s.param(e->params[0]), s.param(e->params[1])) < 0.05)
+            continue;
+        if ((e->type == SketchEntityType::Ellipse
+             || e->type == SketchEntityType::EllipticalArc)) {
+            auto axv = s.ellipse_axes(id);
+            if (axv && dist_to_axis((*axv)[0], (*axv)[1]) < 0.05) continue;
+        }
+        EntityId copy;
+        switch (e->type) {
+            case SketchEntityType::Line: {
+                Vec2 st = refl(s.param(e->params[0]), s.param(e->params[1]));
+                Vec2 en = refl(s.param(e->params[2]), s.param(e->params[3]));
+                copy = s.add_line(st.x, st.y, en.x, en.y);
+                s.add_constraint(ConstraintType::Symmetric,
+                                 {{id, PointRole::Start}, {copy, PointRole::Start},
+                                  {axis, PointRole::Self}});
+                s.add_constraint(ConstraintType::Symmetric,
+                                 {{id, PointRole::End}, {copy, PointRole::End},
+                                  {axis, PointRole::Self}});
+                // Copy orientation so a later trim can drop one Symmetric
+                // without freeing the copy's y (or x). Redundant until then.
+                if (line_has_constraint(s, id, ConstraintType::Horizontal))
+                    s.add_constraint(ConstraintType::Horizontal, {{copy, PointRole::Self}});
+                if (line_has_constraint(s, id, ConstraintType::Vertical))
+                    s.add_constraint(ConstraintType::Vertical, {{copy, PointRole::Self}});
+                break;
+            }
+            case SketchEntityType::Circle: {
+                Vec2 c = refl(s.param(e->params[0]), s.param(e->params[1]));
+                copy = s.add_circle(c.x, c.y, s.param(e->params[2]));
+                s.add_constraint(ConstraintType::Symmetric,
+                                 {{id, PointRole::Center}, {copy, PointRole::Center},
+                                  {axis, PointRole::Self}});
+                s.add_constraint(ConstraintType::Equal,
+                                 {{copy, PointRole::Self}, {id, PointRole::Self}});
+                break;
+            }
+            case SketchEntityType::Point: {
+                Vec2 p = refl(s.param(e->params[0]), s.param(e->params[1]));
+                copy = s.add_point(p.x, p.y);
+                s.add_constraint(ConstraintType::Symmetric,
+                                 {{id, PointRole::Self}, {copy, PointRole::Self},
+                                  {axis, PointRole::Self}});
+                break;
+            }
+            case SketchEntityType::Arc: {
+                Vec2 c = refl(s.param(e->params[0]), s.param(e->params[1]));
+                const double r = s.param(e->params[2]);
+                Vec2 st = refl(s.param(e->params[5]), s.param(e->params[6]));
+                Vec2 en = refl(s.param(e->params[7]), s.param(e->params[8]));
+                // Mirror reverses orientation: CCW from reflected end to start.
+                const double sa = std::atan2(en.y - c.y, en.x - c.x);
+                const double ea = std::atan2(st.y - c.y, st.x - c.x);
+                copy = s.add_arc(c.x, c.y, r, sa, ea);
+                s.add_constraint(ConstraintType::Symmetric,
+                                 {{id, PointRole::Center}, {copy, PointRole::Center},
+                                  {axis, PointRole::Self}});
+                s.add_constraint(ConstraintType::Symmetric,
+                                 {{id, PointRole::Start}, {copy, PointRole::End},
+                                  {axis, PointRole::Self}});
+                s.add_constraint(ConstraintType::Symmetric,
+                                 {{id, PointRole::End}, {copy, PointRole::Start},
+                                  {axis, PointRole::Self}});
+                break;
+            }
+            case SketchEntityType::Ellipse: {
+                auto axv = s.ellipse_axes(id);
+                if (!axv) continue;
+                Vec2 c = refl((*axv)[0], (*axv)[1]);
+                Vec2 maj{(*axv)[0] + (*axv)[2] * std::cos((*axv)[4]),
+                         (*axv)[1] + (*axv)[2] * std::sin((*axv)[4])};
+                Vec2 majr = refl(maj.x, maj.y);
+                const double ang = std::atan2(majr.y - c.y, majr.x - c.x);
+                copy = s.add_ellipse(c.x, c.y, (*axv)[2], (*axv)[3], ang);
+                s.add_constraint(ConstraintType::Symmetric,
+                                 {{id, PointRole::Center}, {copy, PointRole::Center},
+                                  {axis, PointRole::Self}});
+                break;
+            }
+            case SketchEntityType::EllipticalArc: {
+                auto axv = s.ellipse_axes(id);
+                if (!axv || e->params.size() < 11) continue;
+                Vec2 c = refl((*axv)[0], (*axv)[1]);
+                Vec2 st = refl(s.param(e->params[7]), s.param(e->params[8]));
+                Vec2 en = refl(s.param(e->params[9]), s.param(e->params[10]));
+                Vec2 maj{(*axv)[0] + (*axv)[2] * std::cos((*axv)[4]),
+                         (*axv)[1] + (*axv)[2] * std::sin((*axv)[4])};
+                Vec2 majr = refl(maj.x, maj.y);
+                const double ang = std::atan2(majr.y - c.y, majr.x - c.x);
+                const double sa = std::atan2(en.y - c.y, en.x - c.x) - ang;
+                const double ea = std::atan2(st.y - c.y, st.x - c.x) - ang;
+                copy = s.add_elliptical_arc(c.x, c.y, (*axv)[2], (*axv)[3], ang, sa, ea);
+                break;
+            }
+            case SketchEntityType::Spline: {
+                auto fits = s.spline_fit_points(id);
+                for (auto& fp : fits) {
+                    Vec2 r = refl(fp[0], fp[1]);
+                    fp[0] = r.x;
+                    fp[1] = r.y;
+                }
+                std::reverse(fits.begin(), fits.end());
+                copy = s.add_spline(fits);
+                if (fits.size() >= 2) {
+                    s.add_constraint(ConstraintType::Symmetric,
+                                     {{id, PointRole::Start}, {copy, PointRole::End},
+                                      {axis, PointRole::Self}});
+                    s.add_constraint(ConstraintType::Symmetric,
+                                     {{id, PointRole::End}, {copy, PointRole::Start},
+                                      {axis, PointRole::Self}});
+                }
+                break;
+            }
+            default:
+                continue;
+        }
+        if (e->construction) s.set_construction(copy, true);
+        out.push_back(copy.str());
     }
     return out;
 }

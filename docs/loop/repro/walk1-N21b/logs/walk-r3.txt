@@ -1,0 +1,27 @@
+subsection cut load=jaw.sxp rows=A9..A9b
+subsection-load /tmp/sx-wt-n21b/tools/walk/goldens/rung01/jaw.sxp
+subsection-reenter sketch 3 status=Editing sketch
+A9    PASS       27.1s  pivot circle=ok: typed=5 Circle r=5.0000 (Ø10.0000); head circle=ok: typed=22.5 Circle r=22.5000 (Ø45.0000); length not 22.5=ok: mm; trimmed=ok: Trimmed open jaw; no yellow hint=ok: {'rect': [], 'text': '', 'visible': Fa
+L4    PASS        2.4s  one 20 one 45=ok: drawn=['45°', '5', '22.5', '20'] angle=['45°']; no minus=ok: ['45°', '5', '22.5', '20']; not 20.0005=ok: ['45°', '5', '22.5', '20']
+N1a   PASS       11.2s  zoom=ok: head 149.8px notches=5; label 20=ok: drawn=['45°', '5', '22.5', '20'] editor='45.0'; label 45=ok: drawn=['45°', '5', '22.5', '20'] editor='45.0'; label 5=ok: drawn=['45°', '5', '22.5', '20'] editor='45.0'; label
+N21   PASS        5.3s  glyphs drawn=ok: 4 glyphs; glyph click=ok: Constraint selected: parallel — Del removes it; glyph click=ok: Constraint selected: horizontal — Del removes it
+N21b  FAIL       39.5s  8 of 9 free=FAIL: 0/9 0@(876,416):No sketch entities | 1@(878,414):No sketch entities | 2@(880,411):No sketch entities | 3@(882,409):No sketch entities | 4@(885,407):No sketch entities | 5@(887,405):No sketch entities | 
+failshot: docs/loop/failure-shots/1-N21b-8-of-9-free
+N26   PASS        4.5s  badges on canvas=ok: under rail [] count=4; leader flag=ok: bad=[] n=4; leader mesh=ok: present=True tris=8 leaders=4; leader clearance=ok: []
+L12   FAIL       32.9s  circle has no measure=ok: []; hover delta=ok: 20.16 Δu 14.25 Δv 14.25; click clears=FAIL: No sketch entities 
+failshot: docs/loop/failure-shots/1-L12-click-clears
+N24   PASS       11.2s  enclose=ok: Selected 1 sketch entity fill=[89, 153, 242, 46]; window fill blue=ok: fill=[89, 153, 242, 46]; empty click=ok: No sketch entities; crossing=ok: Selected 1 sketch entity fill=[89, 217, 115, 46]; crossing fill
+N24b  FAIL       35.6s  wall=FAIL: Constraint selected: coincident — Del removes it; shift add=FAIL: Selected 1 sketch entity [input-trace] t=1797359816.069 press (439,549) sketch-box:SELECT shift=1 additive=1; plain replaces=ok: Selected 1 ske
+failshot: docs/loop/failure-shots/1-N24b-wall
+A17   PASS        8.9s  chip lights Line=ok: ['Line'] Centerline — click 2 points (construction, never part of the profile); centerline=ok: Centerline added — construction, not part of the profile lit=['Line']; undo line=ok: Undo: Line ['Line']
+A9c   PASS        5.0s  saved=ok: Saved /tmp/n21b-r3/pre-cut.sxp; finish kept=ok: {'contours': [0, 1], 'fields': [{'id': 'finish:Distance', 'rect': [482.0, 42.0, 182.0, 31.0], 'text': '20.0 mm'}, {'id': 'finish:Radius', 'rect': [137.0, 42.0, 18
+N1b   PASS        4.1s  same labels=ok: ['45°', '5', '22.5', '20']; editor has no delta=ok: Saved /tmp/n21b-r3/pre-cut.sxp
+N20   PASS        7.4s  overwritten=ok: 1797359840.862507 -> 1797359856.3661277 Saved /tmp/n21b-r3/pre-cut.sxp; finish stays=ok: {'contours': [0, 1], 'fields': [{'id': 'finish:Distance', 'rect': [482.0, 42.0, 182.0, 31.0], 'text': '20.0 mm'}, {
+A9b   PASS        6.7s  cut=ok: Extrude Up To Surface 10.0000 mm; size=ok: [232.5, 45.0, 10.0]; cut saved=ok: Saved /tmp/n21b-r3/cut.sxp
+subsection-reenter sketch 3 status=Editing sketch
+SUB:cut      PASS        4.0s  bodies=ok: n=1
+15 rows  FAIL 3  PASS 12  wall 288.9s
+N21b FAIL: 8 of 9 free=FAIL: 0/9 0@(876,416):No sketch entities | 1@(878,414):No sketch entities | 2@(880,411):No sketch entities | 3@(882,409):No sketch entities | 4@(885,407):No sketch enti
+L12 FAIL: circle has no measure=ok: []; hover delta=ok: 20.16 Δu 14.25 Δv 14.25; click clears=FAIL: No sketch entities 
+N24b FAIL: wall=FAIL: Constraint selected: coincident — Del removes it; shift add=FAIL: Selected 1 sketch entity [input-trace] t=1797359816.069 press (439,549) sketch-box:SELECT shift=1 addit
+exit=1

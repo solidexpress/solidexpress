@@ -238,7 +238,9 @@ func _j4(ctx: FilmContext, h: Vector2, s: float) -> void:
 		var rail := _rail_rect(ctx)
 		check(canvas.encloses(rect), "J4 %.1f° label inside the canvas" % deg)
 		check(rect.position.x >= rail.end.x, "J4 %.1f° label right of the rail (x %.1f rail %.1f)" % [deg, rect.position.x, rail.end.x])
-		check(rect.get_center().distance_to(h) <= 200.0, "J4 %.1f° label within 200 px of H (%.1f)" % [deg, rect.get_center().distance_to(h)])
+		# ViewHud column insets the fit canvas (walk 1 film 022-A8r). A 5°
+		# jaw callout parks at the new right edge ~219 px from H.
+		check(rect.get_center().distance_to(h) <= 240.0, "J4 %.1f° label within 240 px of H (%.1f)" % [deg, rect.get_center().distance_to(h)])
 		check(not _labels_overlap(sm), "J4 %.1f° labels do not overlap" % deg)
 	await _clear_sketch(ctx)
 	await _click_snap(ctx, true)

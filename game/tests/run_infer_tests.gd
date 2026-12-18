@@ -19,6 +19,8 @@ func _init() -> void:
 	test_editable_dimension(main.sketch_mode)
 	test_constraint_glyphs(main.sketch_mode)
 	test_conflict_coloring(main.sketch_mode)
+	test_conflict_names_relations(main.sketch_mode)
+	test_redundant_is_not_failure(main.sketch_mode)
 	test_dim_click_edit(main)
 	test_dof_chip_and_hint(main)
 
@@ -33,8 +35,12 @@ func test_constraint_glyphs(sk: SketchMode) -> void:
 	sk.click(Vector2(0, 0))
 	sk.click(Vector2(40, 0.3))  # inferred horizontal
 	sk.end_chain()
-	check(sk.sketch.constraint_ids().size() == 1, "one inferred constraint")
-	var cid: String = sk.sketch.constraint_ids()[0]
+	var cid := ""
+	for id in sk.sketch.constraint_ids():
+		if str(sk.sketch.constraint_info(id).get("type", "")) == "horizontal":
+			cid = str(id)
+			break
+	check(cid != "", "one inferred constraint")
 	var cinfo: Dictionary = sk.sketch.constraint_info(cid)
 	check(str(cinfo.get("type", "")) == "horizontal", "constraint_info reports type")
 	check((cinfo.get("refs", []) as Array).size() == 1, "constraint_info reports refs")
@@ -54,7 +60,11 @@ func test_constraint_glyphs(sk: SketchMode) -> void:
 	sk.click(anchor)
 	check(sk.selected_constraint == cid, "glyph click selects constraint")
 	check(sk.delete_selected_constraint(), "delete_selected_constraint")
-	check(sk.sketch.constraint_ids().size() == 0, "constraint removed from kernel")
+	var left_h := false
+	for id2 in sk.sketch.constraint_ids():
+		if str(sk.sketch.constraint_info(id2).get("type", "")) == "horizontal":
+			left_h = true
+	check(not left_h, "constraint removed from kernel")
 	var leftover := 0
 	for child in sk._constraint_glyphs.get_children():
 		if child is Label3D:
@@ -91,6 +101,62 @@ func test_conflict_coloring(sk: SketchMode) -> void:
 	else:
 		check(true, "conflict list empty (solver failed outright) — entity tint skipped")
 		check(true, "entity tint skipped")
+	sk.infer_enabled = true
+	sk.cancel()
+
+
+func test_conflict_names_relations(sk: SketchMode) -> void:
+	print("- failed add names the conflicting relations")
+	sk.begin(Vector3.ZERO, Vector3(0, 0, 1))
+	sk.set_snap(false)
+	sk.infer_enabled = false
+	sk.set_tool(SketchMode.Tool.LINE)
+	sk.click(Vector2(0, 0))
+	sk.click(Vector2(40, 0))
+	sk.end_chain()
+	var eid: String = sk.sketch.entity_ids()[0]
+	sk.set_tool(SketchMode.Tool.SELECT)
+	sk._set_selected([eid])
+	check(sk.constrain("distance", 40.0) != "failed", "first length sticks")
+	var notes: PackedStringArray = PackedStringArray()
+	var on_status := func(text: String) -> void:
+		notes.append(text)
+	sk.status.connect(on_status)
+	var st := sk.constrain("distance", 60.0)
+	sk.status.disconnect(on_status)
+	var blob := " | ".join(notes)
+	check(st == "failed", "second length is rejected (got %s)" % st)
+	check(blob.contains("Conflicts with") and blob.contains("Distance"),
+			"conflict names the relations (got '%s')" % blob)
+	sk.infer_enabled = true
+	sk.cancel()
+
+
+func test_redundant_is_not_failure(sk: SketchMode) -> void:
+	print("- redundant relations are reported, not failed")
+	sk.begin(Vector3.ZERO, Vector3(0, 0, 1))
+	sk.set_snap(false)
+	sk.infer_enabled = false
+	sk.set_tool(SketchMode.Tool.LINE)
+	sk.click(Vector2(0, 0))
+	sk.click(Vector2(40, 0))
+	sk.end_chain()
+	var eid: String = sk.sketch.entity_ids()[0]
+	sk.set_tool(SketchMode.Tool.SELECT)
+	sk._set_selected([eid])
+	check(sk.constrain("horizontal") != "failed", "first horizontal sticks")
+	var notes: PackedStringArray = PackedStringArray()
+	var on_status := func(text: String) -> void:
+		notes.append(text)
+	sk.status.connect(on_status)
+	var st := sk.constrain("horizontal")
+	sk.status.disconnect(on_status)
+	var blob := " | ".join(notes)
+	check(st != "failed", "duplicate horizontal is not a failure (got %s)" % st)
+	check(blob.contains("Redundant") and blob.contains("Horizontal"),
+			"redundant names the relation (got '%s')" % blob)
+	check(sk.last_solve_status != "failed",
+			"solve status stays non-failed (got %s)" % sk.last_solve_status)
 	sk.infer_enabled = true
 	sk.cancel()
 

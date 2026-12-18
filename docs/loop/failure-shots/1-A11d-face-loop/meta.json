@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "released=ok: Top view; face loop=FAIL: Fillet: 3 edge(s) \u2014 10.0 mm vertical, 10.0 mm vertical, 20.2 mm line \u2014 click more, Enter to apply, Esc cancel; top fillet=FAIL: Fillet 3 edges 1.00 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed; bottom fillet=ok: Fillet 11 edges 1.00 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed",
+  "resolution": "1280x800",
+  "row": "A11d",
+  "seconds": 8.61,
+  "short": "face-loop",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

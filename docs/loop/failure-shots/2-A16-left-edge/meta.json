@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "left edge=FAIL: Convert: edge is not on this face; bottom edge=ok: Convert: external line; two externals=FAIL: externals=1; construction=ok: [{'construction': True, 'end': [60.0, 0.0], 'external': True, 'id': '3ccf116a-a735-4409-ac5b-65193636ee8c', 'params': [0.0, 0.0, 60.0, 0.0], 'projected_from': 'b3fba569-6454-4796-a0ec-0cb5def24924', 'start': [0.0, 0.0], 'type': 'line'}]",
+  "resolution": "1280x800",
+  "row": "A16",
+  "seconds": 4.83,
+  "short": "left-edge",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

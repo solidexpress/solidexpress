@@ -25,6 +25,7 @@ var hole_preview: HolePreviewOverlay
 var measure_overlay: MeasureOverlay
 var transform_hud: TransformHud
 var ops_panel: OpsPanel
+var assembly_panel: AssemblyPanel
 
 enum DragMode { NONE, MOVE_BODY, ROTATE_BODY, PUSH_PULL, BOX_SELECT, ORBIT_VIEW, RESIZE_BODY, MOVE_INSTANCE }
 var _drag_mode := DragMode.NONE
@@ -39,6 +40,15 @@ var _pressed := false
 ## release must not become a model click if the panel moves before mouse-up.
 var _suppress_dock_release := false
 var _last_drag_pos := Vector2.ZERO
+## Empty-drag / RMB orbit: pose at press so motion is start-vs-current.
+var _orbit_start_pose: Dictionary = {}
+var _rmb_start_pose: Dictionary = {}
+## One FIFO for viewport events. Nested push_input appends; it cannot jump
+## the event currently being handled (typing cannot overtake a prior key).
+var _input_q: Array = []
+var _input_draining := false
+## Camera pose that was on screen when the event being handled arrived.
+var _input_view_snap: Dictionary = {}
 ## Move drag: pre-drag selection center + body node transform for live preview.
 var _move_start_center := Vector3.ZERO
 var _move_start_node_xform := Transform3D.IDENTITY
@@ -349,6 +359,49 @@ func _ready() -> void:
 
 func is_placing() -> bool:
 	return _place_kind != ""
+
+
+## File → New / Open / suite boot. Place, drags, hole markers, and the
+## Modify pending pick belong to the current document, not this overlay.
+func reset_document_session() -> void:
+	_disarm_place(false)
+	if has_method("_disarm_finish_click_shield"):
+		_disarm_finish_click_shield()
+	if triball != null:
+		triball.cancel()
+	_drag_mode = DragMode.NONE
+	_pressed = false
+	_press_travel = 0.0
+	_pending_body_move = false
+	_pending_instance_move = false
+	_sketch_box_pending = false
+	_sketch_box_active = false
+	_box_drag = false
+	_additive_click = false
+	if measure_overlay != null and measure_overlay.has_method("clear_pair"):
+		measure_overlay.clear_pair()
+	if has_method("clear_hole_markers"):
+		clear_hole_markers()
+	if ops_panel != null and ops_panel.has_method("reset_document_session"):
+		ops_panel.reset_document_session()
+	if _shell_chrome != null:
+		_shell_chrome.cancel()
+
+
+func session_scratch() -> Dictionary:
+	var pending := 0
+	if ops_panel != null and ops_panel.has_method("pending_kind"):
+		pending = int(ops_panel.pending_kind())
+	return {
+		"placing": is_placing(),
+		"place_kind": _place_kind,
+		"drag_mode": int(_drag_mode),
+		"pending": pending,
+		"pressed": _pressed,
+		"preview_typed": _preview_length_typed,
+		"sketch_dragging": _sketch_dragging,
+		"lmb_depth": _sketch_lmb_depth,
+	}
 
 
 func _wire_numeric_focus_release() -> void:
@@ -700,6 +753,18 @@ func _build_selection_strip() -> void:
 			return
 		if not strip_le.has_focus() or not strip_le.is_editing():
 			SxUi.claim_keyboard_focus(strip_le)
+		# Walk failure-shots send isometric "7" while StripR still holds "10"
+		# from the previous row (N5 type_into, no Tab). "10"+"7" clamps to
+		# 100 and A9 applies r=100. A complete committed number plus a digit
+		# that would exceed max is a view key, not a radius edit (1+"7"=17
+		# still types).
+		if _strip_digit_is_view_overflow(strip_le, ch):
+			return_viewport_keys()
+			strip_le.accept_event()
+			if camera != null:
+				camera.handle_input(event, true)
+			_emit_view_key_status(event)
+			return
 		SxUi.write_typed_text(strip_le, SxUi.compose_typed_char(strip_le, ch))
 		strip_le.accept_event())
 	_strip_radius_box.add_child(_strip_radius)
@@ -1807,6 +1872,7 @@ func _mount_measure_overlay() -> void:
 
 
 func _on_sketch_measure_tool_changed(tool: int) -> void:
+	_sync_view_cube_place_through()
 	if measure_overlay == null:
 		return
 	var open := tool == SketchMode.Tool.SELECT
@@ -1816,12 +1882,14 @@ func _on_sketch_measure_tool_changed(tool: int) -> void:
 
 
 func _on_sketch_measure_cancelled() -> void:
+	_sync_view_cube_place_through()
 	if measure_overlay != null:
 		measure_overlay.clear_all()
 		measure_overlay.set_sketch_tool_gate(true)
 
 
 func _on_sketch_measure_finished(_id: String) -> void:
+	_sync_view_cube_place_through()
 	if measure_overlay != null:
 		measure_overlay.clear_all()
 		measure_overlay.set_sketch_tool_gate(true)
@@ -2229,11 +2297,12 @@ func _is_orbit_event(event: InputEvent) -> bool:
 ## Returns true when at least one of those did something. Sketch Esc does not
 ## call this.
 func cancel_stack() -> bool:
-	# Menu-closing Esc is consumed by the menu (same frame, or while it is
-	# still visible). Do not clear the selection for that key.
+	# Menu-closing Esc is the same frame as popup_hide. A later Esc (walk 1
+	# N17, ~1 s after HudView hide) must still clear the selection. Do not
+	# treat a leftover watched Window as "this key closed a menu".
 	var main_esc := _find_main()
-	if main_esc != null and main_esc.has_method("_esc_closed_menu") \
-			and bool(main_esc._esc_closed_menu()):
+	if main_esc != null and main_esc.has_method("_esc_just_closed_menu") \
+			and bool(main_esc._esc_just_closed_menu()):
 		return true
 	var acted := false
 	var vp := get_viewport()
@@ -2250,6 +2319,13 @@ func cancel_stack() -> bool:
 		clear_hole_markers()
 		if vp != null and _should_release_cancel_focus(vp.gui_get_focus_owner()):
 			vp.gui_get_focus_owner().release_focus()
+		return true
+	if main_pp != null:
+		var sb = main_pp.get("sweep_boss")
+		if sb != null and sb.has_method("cancel") and bool(sb.cancel()):
+			return true
+	if _place_kind != "":
+		_disarm_place(true)
 		return true
 	if _cancel_modifying_drag():
 		return true
@@ -2863,8 +2939,47 @@ func _gui_input(event: InputEvent) -> void:
 				return
 		_sketch_input(event)
 		return
+	# StatusBar is IGNORE so sketch places through it (K2). `_input` drops
+	# that press without marking handled, then this fallback would fillet
+	# the solid behind the bar (replan15 C2). Treat off-model chrome as
+	# a miss here too — but an in-progress empty-orbit / box-select must
+	# keep moving when the cursor crosses the bar (visibility crossing).
+	if event is InputEventMouse and not _pressed:
+		var part_at := _pointer_viewport_pos(event as InputEventMouse)
+		if _over_chrome(part_at) or not _viewport_owns_pointer(part_at):
+			return
 	if _handle_model_pointer(event):
 		accept_event()
+
+
+## True when the sketch FinishBar (Thin feature, End condition, …) owns focus.
+## SketchContextChrome also parents Offset / chips — matching that ancestor
+## swallowed Esc so Offset stayed armed (rung03) and Delete so InferHint
+## stayed up (replan20 glyphs).
+func _sketch_finish_bar_focused() -> bool:
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	var focus: Control = vp.gui_get_focus_owner()
+	var p: Node = focus
+	while p != null:
+		if str(p.name) == "FinishBar":
+			return true
+		p = p.get_parent()
+	return false
+
+
+## ThinFeature / End-condition chips: Delete must not wipe the sketch.
+## A leftover Dim/Distance LineEdit in that bar still lets Delete remove a
+## selected entity. Offset is not under FinishBar.
+func _finish_bar_swallows_edit_keys() -> bool:
+	if not _sketch_finish_bar_focused():
+		return false
+	var vp := get_viewport()
+	var focus: Control = vp.gui_get_focus_owner() if vp != null else null
+	if focus is LineEdit or focus is TextEdit or focus is SpinBox:
+		return false
+	return true
 
 
 ## True when a LineEdit / TextEdit / SpinBox editor has focus — sketch hotkeys
@@ -3021,12 +3136,14 @@ func _viewport_owns_pointer(event_pos: Vector2 = Vector2.INF) -> bool:
 	# Control, which marks the event handled so GUI hover never updates onto
 	# the rail. Slot (and every other rail button) then looks painted but the
 	# press is a canvas click — hide_variants, LINE rubber-band, no set_tool.
+	# StatusBar is IGNORE so draw tools place through it (K2 Circle), but it
+	# is still chrome for part picks — an armed fillet must not take edges
+	# through the bar (replan15 C2). `_over_chrome` already names StatusBar
+	# in part mode. Do not also use `_pointer_off_model` here: that extra
+	# TopChrome/FileMenu rect made empty-canvas `_input` at the top-left
+	# miss (place_tests orbit, select empty-click) even when hover was the
+	# canvas. Live FileMenu/dock clicks still drop via sibling hover below.
 	if event_pos != Vector2.INF and _over_chrome(event_pos):
-		return false
-	# Timeline and the Modify column sit above the plate. A stale hover (the
-	# Interaction itself) used to treat a press on a row or the Radius field
-	# as a canvas click, so the second press of a double-click selected a face.
-	if event_pos != Vector2.INF and _point_on_dock_panel(event_pos):
 		return false
 	var vp := get_viewport()
 	if vp == null:
@@ -3080,6 +3197,7 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 				_rmb_press_pos = mb.position
 				_rmb_orbiting = false
 				_last_drag_pos = mb.position
+				_rmb_start_pose = camera.capture_pose() if camera != null else {}
 			else:
 				if _rmb_pressed and not _rmb_orbiting:
 					_open_context_menu(_rmb_press_pos)
@@ -3110,12 +3228,14 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 				_last_drag_pos = _rmb_press_pos
 				status.emit("Orbit (right-drag) — release without drag for context menu")
 			if _rmb_orbiting and camera != null:
-				var rel := mm.position - _last_drag_pos
 				_last_drag_pos = mm.position
-				if Input.is_key_pressed(KEY_SHIFT):
-					camera._pan_by(rel.x, rel.y)
+				var pan := Input.is_key_pressed(KEY_SHIFT)
+				if camera.has_method("drag_from_start"):
+					camera.drag_from_start(_rmb_start_pose, _rmb_press_pos, mm.position, pan)
+				elif pan:
+					camera._pan_by(mm.relative.x, mm.relative.y)
 				else:
-					camera._orbit_by(rel.x, rel.y)
+					camera._orbit_by(mm.relative.x, mm.relative.y)
 			return true
 		if _pressed:
 			# Real body/instance drags set the left mask. Motion after a lost
@@ -3159,6 +3279,9 @@ func _pointer_off_model(pos: Vector2) -> bool:
 		var panel := host.find_child(panel_name, true, false) as Control
 		if panel == null or not panel.visible or not panel.is_visible_in_tree():
 			continue
+		# Status is display-only; draw tools place through it (K2 Circle).
+		if panel_name == "StatusBar" and _sketch_places_point():
+			continue
 		if panel.get_global_rect().has_point(pos):
 			return true
 	return false
@@ -3183,6 +3306,7 @@ func _control_block_name(node: Node) -> String:
 ## First chrome control whose rect contains `pos`, or "" if the canvas owns it.
 ## `_over_chrome` is this test, so the two cannot disagree.
 func _over_chrome_who(global_mouse: Vector2) -> String:
+	_sync_view_cube_place_through()
 	if _dim_edit_owns_keys():
 		if _dim_edit_line != null:
 			var lr: Rect2 = _dim_edit_line.get_global_rect()
@@ -3230,6 +3354,32 @@ func _over_chrome_who(global_mouse: Vector2) -> String:
 		var hud_who := _tree_blocking_name(view_hud, global_mouse, max_area)
 		if hud_who != "":
 			return hud_who
+	# StatusBar is IGNORE so draw tools place through it. In part mode it
+	# is still chrome — an armed fillet must not take edges through the bar.
+	if not _sketch_places_point():
+		var bar_who := _status_bar_who(global_mouse)
+		if bar_who != "":
+			return bar_who
+	return ""
+
+
+## StatusBar rect, or the bottom 30 px when the bar has not laid out yet.
+func _status_bar_who(global_mouse: Vector2) -> String:
+	var host := get_parent()
+	if host == null:
+		return ""
+	var bar := host.find_child("StatusBar", true, false) as Control
+	if bar == null or not bar.visible or not bar.is_visible_in_tree():
+		return ""
+	var r: Rect2 = bar.get_global_rect()
+	if r.get_area() < 4.0:
+		var vp := get_viewport()
+		if vp == null:
+			return ""
+		var vs := vp.get_visible_rect()
+		r = Rect2(Vector2(vs.position.x, vs.position.y + vs.size.y - 30.0), Vector2(vs.size.x, 30.0))
+	if r.has_point(global_mouse):
+		return "StatusBar"
 	return ""
 
 
@@ -3239,6 +3389,8 @@ func _over_chrome_who(global_mouse: Vector2) -> String:
 ## Treating that rect as a hit dropped the first sketch-centre press (sx-038).
 func _pointer_hits_control(ctrl: Control, pos: Vector2) -> bool:
 	if ctrl == null or not is_instance_valid(ctrl):
+		return false
+	if _hud_places_through(ctrl):
 		return false
 	# IGNORE shells (variant row, action stack) must not own a canvas press.
 	# Their buttons still hit via the global rect below and via chrome walk.
@@ -3281,6 +3433,11 @@ func _control_blocks_at(ctrl: Control, pos: Vector2, max_area: float) -> bool:
 	# the canvas. Buttons and STOP rows still do.
 	if ctrl.mouse_filter == Control.MOUSE_FILTER_IGNORE and not (ctrl is BaseButton):
 		return false
+	# Line places through the ViewCube / Shade / Frame the same way it
+	# places through a dimension label. WP-V3's 84 px cube and the HUD
+	# buttons sit on the C / jaw at the default face-sketch frame.
+	if _hud_places_through(ctrl):
+		return false
 	# Global rect only. The canvas-transform rect used for a hovered chip
 	# (`_pointer_hits_control`) is a different space; applying it to every
 	# control marks canvas points as chrome.
@@ -3289,6 +3446,53 @@ func _control_blocks_at(ctrl: Control, pos: Vector2, max_area: float) -> bool:
 	if area < 4.0 or area > max_area:
 		return false
 	return r.has_point(pos)
+
+
+## Draw tools place a sketch point; overlays on the model must not drop them.
+func _sketch_places_point() -> bool:
+	return sketch_mode != null and sketch_mode.places_on_model()
+
+
+## Cube stays IGNORE. Shade/Frame IGNORE only while a draw tool is placing.
+func _sync_view_cube_place_through() -> void:
+	var hud := _named_chrome_control("ViewHud") as ViewHud
+	if hud == null:
+		return
+	hud.set_place_through(_sketch_places_point())
+
+
+## Cube + Shade/Section/Zebra/Frame must not eat Line/Trim/Jaw on the model.
+func _hud_places_through(ctrl: Control) -> bool:
+	if ctrl == null or not _sketch_places_point():
+		return false
+	if ctrl is ViewWidget:
+		return true
+	var hud := _named_chrome_control("ViewHud") as ViewHud
+	if hud == null:
+		return false
+	return ctrl == hud._display_btn or ctrl == hud._section_btn \
+			or ctrl == hud._zebra_btn or ctrl == hud._explode_btn \
+			or ctrl == hud._fit_btn
+
+
+## Camera snap when the pointer is on the cube. An open sketch locks
+## orientation, so the click belongs to the model (Line/Trim on the jaw).
+func _try_view_cube_click(pos: Vector2) -> bool:
+	if sketch_mode != null and sketch_mode.active:
+		return false
+	var hud := _named_chrome_control("ViewHud") as ViewHud
+	if hud == null or hud.view_cube == null or not hud.view_cube.visible:
+		return false
+	var cube: ViewWidget = hud.view_cube
+	if not cube.get_global_rect().has_point(pos):
+		return false
+	var xf := cube.get_global_transform_with_canvas()
+	var local: Vector2 = xf.affine_inverse() * pos
+	var zone := cube.zone_at(local)
+	if zone == "":
+		return false
+	cube.click_zone(zone)
+	return true
 
 func _tree_blocking_name(node: Node, pos: Vector2, max_area: float) -> String:
 	if node == null or not is_instance_valid(node):
@@ -3757,6 +3961,12 @@ func refresh_sketch_intersections() -> void:
 	var n := sketch_mode.plane_normal()
 	var px := sketch_mode.plane_x
 	var py := sketch_mode.plane_y
+	if view.doc.has_method("pierce_uvs"):
+		var uv: PackedVector2Array = view.doc.pierce_uvs(origin, px, py)
+		for i in range(uv.size()):
+			pts.append(uv[i])
+		sketch_mode.intersection_points = pts
+		return
 	const TOL := 0.15
 	for body_id in view.doc.body_ids():
 		var edges: Dictionary = view.doc.get_edge_lines(body_id)
@@ -3899,16 +4109,20 @@ func _sketch_input(event: InputEvent) -> void:
 					_sketch_box_additive = bool(mods["additive"])
 					_note_click("sketch-box:SELECT", screen, bool(mods["shift"]), bool(mods["additive"]))
 				else:
-					# Line, Centerline, and Arc place through a label (click
-					# skips the hit). An in-progress draw (pending points) must
-					# too — three-point Arc's third click sits under the 17°
-					# callout. The 22 px halo stays for Select / Smart Dim.
+					# Line, Centerline, Arc, and Polygon place through a
+					# label. Polygon click 1 sat under the ring 60° callout
+					# (walk 7 A13 added=0). In-progress draws must too —
+					# three-point Arc's third click sits under the 17°. The
+					# 22 px halo stays for Select / Smart Dim. RECT/Jaw is
+					# not in this list: after commit a click on `20`/`45°`
+					# opens the editor.
 					var dim_i := -1
 					var places := sketch_mode.tool == SketchMode.Tool.LINE \
 							or sketch_mode.tool == SketchMode.Tool.CENTERLINE \
 							or sketch_mode.tool == SketchMode.Tool.ARC \
 							or sketch_mode.tool == SketchMode.Tool.MIRROR \
 							or sketch_mode.tool == SketchMode.Tool.TRIM \
+							or sketch_mode.tool == SketchMode.Tool.POLYGON \
 							or sketch_mode.has_pending_draw_point()
 					if sketch_mode.tool != SketchMode.Tool.SELECT and not places:
 						dim_i = sketch_mode.dimension_hit(p2, \
@@ -4105,6 +4319,23 @@ func _sketch_input(event: InputEvent) -> void:
 		if _is_length_type_key(ke) and _try_route_length_key(event):
 			accept_event()
 			return
+		# FinishBar / ThinFeature taking focus must not Delete the sketch or
+		# Esc-exit it. Zoom-to-target can park a dim label under that chrome;
+		# a walk then hits FinishBar and Delete used to wipe the profile.
+		# When sketch entities are selected, Delete is the user's pick (walk 1
+		# A4 shaft lines) — only swallow the empty-selection wipe.
+		if _finish_bar_swallows_edit_keys():
+			if ke.keycode == KEY_ESCAPE:
+				var owner := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+				if owner != null:
+					owner.release_focus()
+				accept_event()
+				return
+			if ke.keycode == KEY_DELETE or ke.keycode == KEY_BACKSPACE:
+				if sketch_mode.selected.is_empty() and sketch_mode.selected_constraint == "":
+					accept_event()
+					return
+				return_viewport_keys()
 		match ke.keycode:
 			KEY_S: sketch_mode.set_tool(SketchMode.Tool.SELECT)
 			KEY_L: sketch_mode.set_tool(SketchMode.Tool.LINE)
@@ -4293,6 +4524,7 @@ func _on_press(pos: Vector2) -> void:
 	_pressed = true
 	_press_pos = pos
 	_last_drag_pos = pos
+	_orbit_start_pose = camera.capture_pose() if camera != null else {}
 	_press_travel = 0.0
 	_drag_mode = DragMode.NONE
 	_box_rect = Rect2()
@@ -4342,6 +4574,11 @@ func _on_press(pos: Vector2) -> void:
 		var iid: String = ihit["id"]
 		if view.selected_instance != iid:
 			view.select_instance(iid)
+		# Mate-armed: the click is a face pick, not a drag (fixed or floating).
+		if assembly_panel != null and assembly_panel.mate_armed():
+			assembly_panel.offer_instance_face(iid, str(ihit.get("face", "")))
+			_press_empty = false
+			return
 		# Fixed restraint (SolidWorks Fix): select but do not arm a drag.
 		var inst_fixed := false
 		for inst in view.doc.instance_list():
@@ -4508,17 +4745,25 @@ func _on_drag(pos: Vector2) -> void:
 		_last_drag_pos = _press_pos
 	match _drag_mode:
 		DragMode.ORBIT_VIEW:
-			var rel := pos - _last_drag_pos
 			_last_drag_pos = pos
-			if camera != null and rel.length_squared() > 0.0:
-				if Input.is_key_pressed(KEY_SHIFT) or camera.sketch_orientation_locked:
-					camera._pan_by(rel.x, rel.y)
+			if camera != null:
+				var pan := Input.is_key_pressed(KEY_SHIFT) or camera.sketch_orientation_locked
+				if camera.has_method("drag_from_start"):
+					camera.drag_from_start(_orbit_start_pose, _press_pos, pos, pan)
+				else:
+					var rel := pos - _press_pos
+					if pan:
+						camera.apply_pose(_orbit_start_pose)
+						camera._pan_by(rel.x, rel.y)
+					else:
+						camera.apply_pose(_orbit_start_pose)
+						camera._orbit_by(rel.x, rel.y)
+				if pan:
 					if camera.sketch_orientation_locked:
 						status.emit("Pan (sketch view locked) — zoom with wheel")
 					else:
 						status.emit("Pan — release Shift to orbit")
 				else:
-					camera._orbit_by(rel.x, rel.y)
 					status.emit("Orbit (empty drag) — two-finger drag or Alt-drag also orbit")
 		DragMode.BOX_SELECT:
 			_box_rect = Rect2(_press_pos, pos - _press_pos).abs()
@@ -4792,7 +5037,11 @@ func _on_release(pos: Vector2) -> void:
 			# click (trackpad jitter); a real tumble keeps selection like peers.
 			if _press_travel < ORBIT_CLICK_SLOP and not keep_additive:
 				view.clear_selection()
-				status.emit("")
+				# Deselect keeps a live PropertyPanel preview (no OK). Do not
+				# shout Selection cleared over that keep (walk 1 A13: click-away
+				# after typing 14).
+				if not _commit_property_panel_on_deselect():
+					status.emit("Selection cleared")
 			_press_travel = 0.0
 			return
 		DragMode.BOX_SELECT:
@@ -4803,7 +5052,7 @@ func _on_release(pos: Vector2) -> void:
 			elif view.selection_size() == 1:
 				status.emit("Selected body " + view.selected_body.left(8))
 			else:
-				status.emit("")
+				status.emit("Selection cleared")
 			_clear_box_band()
 			_box_drag = false
 			_additive_click = false
@@ -4980,8 +5229,8 @@ func _on_release(pos: Vector2) -> void:
 	if _press_empty and not armed_pick:
 		if not _additive_click:
 			view.clear_selection()
-			_commit_property_panel_on_deselect()
-			status.emit("")
+			if not _commit_property_panel_on_deselect():
+				status.emit("Selection cleared")
 			_box_drag = false
 			_additive_click = false
 			_press_empty = false
@@ -5028,8 +5277,8 @@ func _on_release(pos: Vector2) -> void:
 			status.emit("Selected %s %s" % [level, picked_id.left(8)])
 	elif not _additive_click:
 		# Deselect keeps PropertyPanel live-preview edits (no OK button).
-		_commit_property_panel_on_deselect()
-		status.emit("")
+		if not _commit_property_panel_on_deselect():
+			status.emit("Selection cleared")
 	_box_drag = false
 	_additive_click = false
 	_press_empty = false
@@ -5062,14 +5311,16 @@ func _click_hits_pad() -> bool:
 	return true
 
 
-func _commit_property_panel_on_deselect() -> void:
+## True when a live PropertyPanel preview was kept (panel was open).
+func _commit_property_panel_on_deselect() -> bool:
 	var main_n: Node = _find_main()
 	if main_n == null or main_n.timeline == null:
-		return
+		return false
 	var pp = main_n.timeline.property_panel
 	if pp == null or not pp.visible:
-		return
+		return false
 	pp.dismiss_keep_preview()
+	return true
 
 
 func _sync_dof_after_part_history() -> void:
@@ -5181,7 +5432,7 @@ func _gui_key(event: InputEventKey) -> bool:
 				if n > 0:
 					status.emit("Copied %d" % n if n > 1 else "Copied")
 				else:
-					status.emit("Nothing to copy")
+					status.emit("Copy needs a selection")
 				return true
 		KEY_X:
 			if event.ctrl_pressed:
@@ -6104,7 +6355,47 @@ func _route_prefocus_numeric_key(ke: InputEventKey) -> bool:
 	return true
 
 
+func input_queue_busy() -> bool:
+	return _input_draining or not _input_q.is_empty()
+
+
+func _pointer_cancels_camera(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP \
+				or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			return false
+		return mb.pressed
+	if event is InputEventMouseMotion:
+		return (event as InputEventMouseMotion).button_mask != 0
+	if event is InputEventScreenDrag:
+		return true
+	return false
+
+
+func _enqueue_input(event: InputEvent) -> void:
+	var pose := {}
+	if camera != null and camera.has_method("capture_pose"):
+		pose = camera.capture_pose()
+	if _pointer_cancels_camera(event) and camera != null and camera.has_method("cancel_pose_tween"):
+		camera.cancel_pose_tween()
+	_input_q.append({"event": event, "pose": pose})
+	if _input_draining:
+		return
+	_input_draining = true
+	while not _input_q.is_empty():
+		var item: Dictionary = _input_q.pop_front()
+		_input_view_snap = item.get("pose", {})
+		_process_input(item["event"])
+	_input_draining = false
+	_input_view_snap = {}
+
+
 func _input(event: InputEvent) -> void:
+	_enqueue_input(event)
+
+
+func _process_input(event: InputEvent) -> void:
 	_trace_key_press(event)
 	_note_numeric_press_target(event)
 	if SxUi.swallow_rejected_echo(event):
@@ -6294,6 +6585,10 @@ func _input(event: InputEvent) -> void:
 					_activate_sketch_rail_button(rail_btn)
 					_note_press_drop(str(rail_btn.name), mouse_pos)
 					return
+				var cube_at := rail_at
+				if _try_view_cube_click(cube_at):
+					get_viewport().set_input_as_handled()
+					return
 			var who := _over_chrome_who(mouse_pos)
 			if who == "" and left_press:
 				who = _press_blocker_name(mouse_pos)
@@ -6345,6 +6640,9 @@ func _input(event: InputEvent) -> void:
 			_suppress_dock_release = false
 			return
 	if _is_left_press(event) and not _pressed:
+		if _try_view_cube_click(event_pos):
+			get_viewport().set_input_as_handled()
+			return
 		var who2 := _over_chrome_who(event_pos)
 		if who2 == "":
 			who2 = _press_blocker_name(event_pos)
@@ -6989,7 +7287,7 @@ func _on_context_id(id: int) -> void:
 			_refresh_selection_strip()
 		21:
 			var nc := view.copy_selection()
-			status.emit("Copied %d" % nc if nc > 1 else ("Copied" if nc == 1 else "Nothing to copy"))
+			status.emit("Copied %d" % nc if nc > 1 else ("Copied" if nc == 1 else "Copy needs a selection"))
 		22:
 			var made: Array = view.paste_clipboard()
 			status.emit("Pasted %d" % made.size() if made.size() > 1 else ("Pasted" if not made.is_empty() else "Clipboard empty"))
@@ -7043,6 +7341,13 @@ func return_viewport_keys() -> void:
 	# The click that focused the field must not keep catching later digits
 	# once the viewport owns the keys (Tab / Enter, then key 3 → Top view).
 	_press_numeric_target = null
+	var main_n := _find_main()
+	if main_n != null:
+		var dlg = main_n.get("file_dialog")
+		if dlg is FileDialog and (dlg as FileDialog).visible:
+			# Save As / Export own the name LineEdit. Zoom-to-target must not
+			# steal that selection (walk 1 L8 typed untitled.sxpblank.sxp).
+			return
 	var vp := get_viewport()
 	if vp != null:
 		var owner := vp.gui_get_focus_owner()
@@ -7187,6 +7492,29 @@ func _parse_strip_radius_text(text: String) -> float:
 	return float(t)
 
 
+## True when appending `ch` would clamp past max while the line already
+## equals the committed dressup radius (view-key leftover, not typing 17).
+func _strip_digit_is_view_overflow(le: LineEdit, ch: String) -> bool:
+	if le == null or ch.is_empty() or _strip_radius == null:
+		return false
+	# Only camera digits (1–4, 6–8). 0/5/9 still type so echo "200" can
+	# reach the line (replan19_keys); 7 from failure-shot iso does not.
+	if not "1234678".contains(ch):
+		return false
+	# A replace-on-focus / selection is a new number (7 → 7), not 107.
+	if SxUi.replace_armed(le) or le.has_selection():
+		return false
+	var next_val := _parse_strip_radius_text(str(le.text) + ch)
+	if is_nan(next_val) or next_val <= _strip_radius.max_value + 1e-6:
+		return false
+	var current := _parsed_strip_radius()
+	if is_nan(current):
+		return false
+	if ops_panel == null or not ops_panel.has_method("dressup_radius"):
+		return false
+	return is_equal_approx(current, ops_panel.dressup_radius())
+
+
 func _strip_line_focused() -> bool:
 	if _strip_radius == null:
 		return false
@@ -7223,9 +7551,10 @@ func _commit_strip_radius() -> void:
 			or ops_panel._pending == OpsPanel.Pending.CHAMFER_EDGES
 	if not armed:
 		return
-	# Only push strip → panel when the user typed here. A stale LineEdit
-	# (default 0.5, or a latched partial 0 from panel typing) must not win.
-	if _panel_changed_while_strip_focused or not _strip_user_typed():
+	# Unfocused leftover LineEdit (box dim 100, or view-key 107 clamped)
+	# must not overwrite the panel value the walker already typed (N5=10).
+	if not _strip_line_focused() or _panel_changed_while_strip_focused \
+			or not _strip_user_typed():
 		if ops_panel.has_method("dressup_radius"):
 			_write_strip_radius(ops_panel.dressup_radius())
 		return

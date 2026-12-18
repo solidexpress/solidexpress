@@ -19,6 +19,7 @@ func _init() -> void:
 	await _case_real_input()
 	await _case_face_identity()
 	await _case_annular_faces()
+	await _case_empty_click_misses_revolve()
 	finish()
 
 
@@ -279,6 +280,45 @@ func _case_annular_faces() -> void:
 	await _shutdown(main)
 
 
+## Walk 2 A3: after a 100-dim zoom, clear_sketch_selection clicks empty
+## (-25, 90). That UV sat on FinishBar Revolve and exited the sketch.
+func _case_empty_click_misses_revolve() -> void:
+	print("- empty sketch click above a zoomed pad misses Revolve")
+	var main: Node = await _boot()
+	if main == null:
+		return
+	check(await _connect(), "empty-click client connected")
+	if not await _sketch_ground():
+		await _shutdown(main)
+		return
+	var rect := await _rpc({"cmd": "click", "target": "rail:Rect"})
+	check(bool(rect.get("ok", false)), "Rect tool (%s)" % str(rect.get("error", "")))
+	await _rpc({"cmd": "click", "sketch": [0, 0]})
+	await _rpc({"cmd": "click", "sketch": [100, 65]})
+	var before := await _state(["sketch", "bodies", "status"])
+	check(bool((before.get("sketch", {}) as Dictionary).get("active", false)),
+			"rect sketch is active (%s)" % before.get("status", ""))
+	var n_before := (before.get("bodies", []) as Array).size()
+	await _rpc({"cmd": "frame_target", "sketch": [50, 65], "span": 16.0})
+	await _rpc({"cmd": "click", "target": "rail:Select"})
+	var empty := await _rpc({"cmd": "click", "sketch": [-25, 90], "frames": 6})
+	var at: Array = empty.get("at", [])
+	var after := await _state(["sketch", "bodies", "status"])
+	var active := bool((after.get("sketch", {}) as Dictionary).get("active", false))
+	var n_after := (after.get("bodies", []) as Array).size()
+	var status := str(after.get("status", ""))
+	print("  empty at=%s active=%s bodies %d->%d status=%s" % [str(at), active, n_before, n_after, status])
+	check(active, "empty click keeps the sketch (status %s)" % status)
+	check(n_after == n_before, "empty click does not Revolve (bodies %d → %d)" % [n_before, n_after])
+	check(not status.to_lower().contains("revolve"), "status is not Revolve (%s)" % status)
+	if at.size() >= 2 and main.get("camera") != null and main.camera.has_method("sketch_fit_canvas_rect"):
+		var canvas: Rect2 = main.camera.sketch_fit_canvas_rect()
+		var hit := Vector2(float(at[0]), float(at[1]))
+		check(canvas.grow(-4.0).has_point(hit) or canvas.has_point(hit),
+				"empty click landed in Frame canvas %s at %s" % [canvas, hit])
+	await _shutdown(main)
+
+
 func _build_cut_part() -> bool:
 	if not await _sketch_ground():
 		return false
@@ -316,7 +356,8 @@ func _build_cut_part() -> bool:
 	check(_near(cut_plane, 55.0, 0.5), "cut sketch on z=55 (got %s)" % str(cut_plane))
 	await _rpc({"cmd": "click", "target": "rail:Circle"})
 	await _rpc({"cmd": "click", "sketch": [0, 0]})
-	await _rpc({"cmd": "click", "sketch": [30, 0]})
+	await _rpc({"cmd": "type", "text": "30"})
+	await _rpc({"cmd": "key", "combo": "enter", "frames": 4})
 	if not await _extrude_finish("10", "Cut", "Through All"):
 		return false
 	var cut := await _body_volume()

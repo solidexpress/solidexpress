@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "panel=ok: strip:shell; thickness 1=ok: shown='1'; status=ok: Shell 1.0000 mm applied; order=FAIL: ['sketch 1', 'extrude 2', 'sketch 3', 'extrude 4', 'sketch 5', 'extrude 6', 'fillet 7', 'Shell 1.0000 mm']; bbox=ok: size=(120.0, 120.0, 55.0); S0=ok: extrude 2 (40704.2) bbox 120.000\u00d7120.000\u00d755.000 want 120\u00d7120\u00d755; final=FAIL: 15/29 passed",
+  "resolution": "1280x800",
+  "row": "A22",
+  "seconds": 10.33,
+  "short": "order",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 3
+}

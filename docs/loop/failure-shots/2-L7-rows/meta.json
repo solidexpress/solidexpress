@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "rows=FAIL: ['sketch 1', 'extrude 2', 'Shell 5.0000 mm', 'sketch 4', 'extrude 5']; names distinct=FAIL: ['sketch 1', 'extrude 2', 'Shell 5.0000 mm', 'sketch 4', 'extrude 5']; not truncated=ok: ['sketch 1', 'extrude 2', 'Shell 5.0000 mm', 'sketch 4', 'extrude 5']",
+  "resolution": "1280x800",
+  "row": "L7",
+  "seconds": 4.0,
+  "short": "rows",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

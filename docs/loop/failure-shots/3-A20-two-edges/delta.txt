@@ -1,0 +1,9 @@
+bodies list 1->1 [{"id": "0c2edfb5-cb30-4f4f-989e-f420f753dd8f", "max": [60.0, 60.0, 55.0], "min… -> [{"id": "0c2edfb5-cb30-4f4f-989e-f420f753dd8f", "max": [60.0, 60.0, 55.0], "min…
+features list 6->7 [{"failed": false, "id": "f1ccb1e5-11f3-465d-8c8a-033398fa08d9", "name": "sketc… -> [{"failed": false, "id": "f1ccb1e5-11f3-465d-8c8a-033398fa08d9", "name": "sketc…
+input.last_accepted_code 55 -> 4194309
+input.memo_n 53 -> 61
+scratch.interaction.pending 10 -> 0
+selection.body '0c2edfb5-cb30-4f4f-989e-f420f753dd8f' -> ''
+selection.edges len 9->0
+status 'Isometric view' -> 'Saved /agent/repos/solidexpress/build/confirm-r22/walk3/rounded.sxp'
+undo.doc 13 -> 14

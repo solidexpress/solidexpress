@@ -27,7 +27,7 @@ func _init() -> void:
 
 
 func _test_c1_camera() -> void:
-	print("- C1 leftover 7: Extrude returns the pre-sketch camera")
+	print("- C1 leftover 7: Extrude from Top ortho is isometric")
 	var ctx := await _boot()
 	var main = ctx.main
 	var cam: OrbitCamera = main.camera
@@ -92,8 +92,10 @@ func _test_c1_camera() -> void:
 	check(saw_extrude, "C1 status is Extrude Blind 2.5000 mm (got `%s`)" % extrude_status)
 	check(not sm.active, "C1 sketch session ended")
 	var after := _pose_of(cam)
-	check(_pose_near(before, after),
-			"C1 camera matches pre-sketch within 1e-3 (before %s after %s)" % [
+	# Restoring Top left walk 1 N17 edge-on (docs/loop/repro/walk1-N17-esc.md).
+	check(absf(wrapf(cam.yaw - deg_to_rad(-35.0), -PI, PI)) < 0.05
+			and absf(cam.pitch - deg_to_rad(40.0)) < 0.05,
+			"C1 leaving Top-ortho sketch is isometric (before %s after %s)" % [
 				_pose_text(before), _pose_text(after)])
 	await _shutdown(ctx)
 

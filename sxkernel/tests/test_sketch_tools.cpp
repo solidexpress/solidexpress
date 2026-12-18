@@ -5,8 +5,10 @@
 #include <utility>
 #include <vector>
 
+#include "sx/shape_utils.hpp"
 #include "sx/sketch.hpp"
 #include "sx/sketch_tools.hpp"
+#include "sx/solver.hpp"
 
 using namespace sx;
 using namespace sx::sketch_tools;
@@ -119,9 +121,11 @@ TEST_CASE("offset_entities offsets circles with Concentric and Diameter",
                 has_concentric = true;
             }
         }
-        if (con.type == ConstraintType::Diameter && !con.refs.empty() &&
-            con.refs[0].entity == nid && con.driving) {
-            has_diameter = std::abs(con.value - 60.0) < 1e-9;
+        if (con.type == ConstraintType::Distance && con.refs.size() >= 2 &&
+            ((con.refs[0].entity == nid && con.refs[1].entity == c) ||
+             (con.refs[1].entity == nid && con.refs[0].entity == c)) &&
+            con.driving) {
+            has_diameter = std::abs(con.value + 5.0) < 1e-9 || std::abs(con.value - 5.0) < 1e-9;
         }
     }
     REQUIRE(has_concentric);
@@ -167,9 +171,11 @@ TEST_CASE("offset_entities offsets arcs with Concentric and Radius",
                 has_concentric = true;
             }
         }
-        if (con.type == ConstraintType::Radius && !con.refs.empty() &&
-            con.refs[0].entity == nid && con.driving) {
-            has_radius = std::abs(con.value - 35.0) < 1e-9;
+        if (con.type == ConstraintType::Distance && con.refs.size() >= 2 &&
+            ((con.refs[0].entity == nid && con.refs[1].entity == a) ||
+             (con.refs[1].entity == nid && con.refs[0].entity == a)) &&
+            con.driving) {
+            has_radius = std::abs(con.value - 5.0) < 1e-9;
         }
     }
     REQUIRE(has_concentric);
@@ -254,6 +260,10 @@ TEST_CASE("trim_entity splits line at a 3-point arc diameter",
           "[sketchtools][trim]") {
     Sketch sk("TrimArcDiam");
     auto h = sk.add_line(30, 210, 30, 60);
+    sk.add_constraint(ConstraintType::Vertical, {{h, PointRole::Self}});
+    auto r10 = sk.add_arc(20, 210, 10, 0.0, 1.57079632679);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{h, PointRole::Start}, {r10, PointRole::Start}});
     // Eastern semicircle: CCW from (30,130) to (30,170) through (50,150).
     const double pi = std::acos(-1.0);
     sk.add_arc(30, 150, 20, -pi / 2.0, pi / 2.0);
@@ -264,6 +274,8 @@ TEST_CASE("trim_entity splits line at a 3-point arc diameter",
     REQUIRE(sk.entity(h) == nullptr);
 
     std::vector<std::pair<double, double>> segs;
+    int vertical_remnants = 0;
+    int r10_kept = 0;
     for (const auto& e : sk.entities()) {
         if (e.type != SketchEntityType::Line) continue;
         double x0 = sk.param(e.params[0]);
@@ -272,6 +284,23 @@ TEST_CASE("trim_entity splits line at a 3-point arc diameter",
         double y1 = sk.param(e.params[3]);
         if (std::abs(x0 - 30.0) > 1e-6 || std::abs(x1 - 30.0) > 1e-6) continue;
         segs.push_back(std::minmax(y0, y1));
+        bool is_v = false;
+        for (const auto& c : sk.constraints()) {
+            if (c.type != ConstraintType::Vertical) continue;
+            for (const auto& r : c.refs)
+                if (r.entity == e.id && r.role == PointRole::Self) is_v = true;
+        }
+        if (is_v) ++vertical_remnants;
+        for (const auto& c : sk.constraints()) {
+            if (c.type != ConstraintType::Coincident) continue;
+            bool on_line = false;
+            bool on_r10 = false;
+            for (const auto& r : c.refs) {
+                if (r.entity == e.id) on_line = true;
+                if (r.entity == r10) on_r10 = true;
+            }
+            if (on_line && on_r10) ++r10_kept;
+        }
     }
     REQUIRE(segs.size() == 2);
     std::sort(segs.begin(), segs.end());
@@ -279,6 +308,8 @@ TEST_CASE("trim_entity splits line at a 3-point arc diameter",
     REQUIRE(segs[0].second == Approx(130.0).margin(1e-6));
     REQUIRE(segs[1].first == Approx(170.0).margin(1e-6));
     REQUIRE(segs[1].second == Approx(210.0).margin(1e-6));
+    REQUIRE(vertical_remnants == 2);
+    REQUIRE(r10_kept == 1);
 }
 
 TEST_CASE("trim_entity returns false with no intersections",
@@ -650,4 +681,381 @@ TEST_CASE("trim_entity on an uncut ellipse returns false",
     REQUIRE(sk.entities().size() == n_before);
     REQUIRE(sk.entity(ell) != nullptr);
     REQUIRE(sk.entity(ell)->type == SketchEntityType::Ellipse);
+}
+
+TEST_CASE("trim_entity does not collapse a handle that already meets the ellipse",
+          "[sketchtools][trim][rung07]") {
+    Sketch sk("HandleNoCollapse");
+    const double deg = 17.0 * 3.14159265358979323846 / 180.0;
+    sk.add_ellipse(0.0, 0.0, 27.5, 25.0, deg + 3.14159265358979323846 * 0.5);
+    sk.add_circle(240.0, 0.0, 16.5);
+    auto ln = sk.add_line(22.944, 10.0, 226.876, 10.0);
+    REQUIRE_FALSE(trim_entity(sk, ln.str(), 18.0, 10.0));
+    REQUIRE(sk.entity(ln) != nullptr);
+    CHECK(sk.param(sk.entity(ln)->params[0]) == Approx(22.944).margin(1e-6));
+    CHECK(sk.param(sk.entity(ln)->params[2]) == Approx(226.876).margin(1e-6));
+}
+
+TEST_CASE("trim_entity still cuts a strip whose overflow end drifted",
+          "[sketchtools][trim][rung07][overflow]") {
+    Sketch sk("HandleDriftTrim");
+    const double deg = 17.0 * 3.14159265358979323846 / 180.0;
+    sk.add_ellipse(0.0, 0.0, 27.5, 25.0, deg + 3.14159265358979323846 * 0.5);
+    sk.add_circle(240.0, 0.0, 16.5);
+    auto ln = sk.add_line(20.0, 10.0, 226.876, 10.0);
+    REQUIRE(trim_entity(sk, ln.str(), 18.0, 10.0));
+    REQUIRE(sk.entity(ln) != nullptr);
+    auto x0 = sk.param(sk.entity(ln)->params[0]);
+    auto x1 = sk.param(sk.entity(ln)->params[2]);
+    double left = std::min(x0, x1);
+    CHECK(left == Approx(22.944).margin(0.4));
+}
+
+TEST_CASE("point-on-ellipse Self survives trim to a live elliptical arc",
+          "[sketchtools][trim][rung07][solver]") {
+    Sketch sk("JawOnArc");
+    auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, kSpannerDeg + kPi * 0.5);
+    const double xj = spanner_x_jaw();
+    auto o_hi = spanner_world(xj, 12.5);
+    auto o_lo = spanner_world(xj, -12.5);
+    auto i_hi = spanner_world(xj + 20.0, 12.5);
+    auto i_lo = spanner_world(xj + 20.0, -12.5);
+    auto jaw = sk.add_line(o_hi[0], o_hi[1], i_hi[0], i_hi[1]);
+    sk.add_line(o_lo[0], o_lo[1], i_lo[0], i_lo[1]);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{jaw, PointRole::Start}, {ell, PointRole::Self}});
+    auto pick = spanner_world(-25.0, 0.0);
+    REQUIRE(trim_entity(sk, ell.str(), pick[0], pick[1]));
+    REQUIRE(sk.entity(ell) == nullptr);
+    const SketchEntity* arc = first_of(sk, SketchEntityType::EllipticalArc);
+    REQUIRE(arc != nullptr);
+    bool on_arc = false;
+    for (const auto& c : sk.constraints()) {
+        if (c.type != ConstraintType::Coincident || c.refs.size() < 2) continue;
+        bool jaw_end = (c.refs[0].entity == jaw && c.refs[0].role == PointRole::Start)
+            || (c.refs[1].entity == jaw && c.refs[1].role == PointRole::Start);
+        bool arc_self = (c.refs[0].entity == arc->id && c.refs[0].role == PointRole::Self)
+            || (c.refs[1].entity == arc->id && c.refs[1].role == PointRole::Self);
+        if (jaw_end && arc_self) on_arc = true;
+    }
+    CHECK(on_arc);
+    auto solver = make_planegcs_backend();
+    auto result = solver->solve(sk);
+    REQUIRE(result.ok());
+    auto start = *sk.point_pos({jaw, PointRole::Start});
+    CHECK(start[0] == Approx(o_hi[0]).margin(0.2));
+    CHECK(start[1] == Approx(o_hi[1]).margin(0.2));
+}
+
+TEST_CASE("handle coincident on live elliptical_arc survives trim and re-solve",
+          "[sketchtools][trim][rung07][solver]") {
+    Sketch sk("A18WestArc");
+    auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, kSpannerDeg + kPi * 0.5);
+    auto pin = sk.add_point(0.0, 0.0);
+    sk.add_constraint(ConstraintType::Fix, {{pin, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{ell, PointRole::Center}, {pin, PointRole::Self}});
+    // Axis vertices are not arc start/end. Pin the curve with points-on-Self
+    // so trim remaps them onto the remaining elliptical arc.
+    auto maj_xy = *sk.point_pos({ell, PointRole::Start});
+    auto min_xy = *sk.point_pos({ell, PointRole::MinorStart});
+    auto pmaj = sk.add_point(maj_xy[0], maj_xy[1]);
+    auto pmin = sk.add_point(min_xy[0], min_xy[1]);
+    sk.add_constraint(ConstraintType::Fix, {{pmaj, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Fix, {{pmin, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{pmaj, PointRole::Self}, {ell, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{pmin, PointRole::Self}, {ell, PointRole::Self}});
+    const double xj = spanner_x_jaw();
+    auto o_hi = spanner_world(xj, 12.5);
+    auto o_lo = spanner_world(xj, -12.5);
+    auto i_hi = spanner_world(xj + 20.0, 12.5);
+    auto i_lo = spanner_world(xj + 20.0, -12.5);
+    auto jaw_hi = sk.add_line(o_hi[0], o_hi[1], i_hi[0], i_hi[1]);
+    auto jaw_lo = sk.add_line(o_lo[0], o_lo[1], i_lo[0], i_lo[1]);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{jaw_hi, PointRole::Start}, {ell, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{jaw_lo, PointRole::Start}, {ell, PointRole::Self}});
+    auto pick = spanner_world(-25.0, 0.0);
+    REQUIRE(trim_entity(sk, ell.str(), pick[0], pick[1]));
+    const SketchEntity* arc = first_of(sk, SketchEntityType::EllipticalArc);
+    REQUIRE(arc != nullptr);
+    EntityId arc_id = arc->id;
+
+    auto cl = sk.add_line(-40.0, 0.0, 80.0, 0.0);
+    sk.set_construction(cl, true);
+    sk.add_constraint(ConstraintType::Fix, {{cl, PointRole::Self}});
+    auto hi = sk.add_line(18.0, 10.0, 226.876, 10.0);
+    sk.add_constraint(ConstraintType::Horizontal, {{hi, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Distance,
+                      {{hi, PointRole::Start}, {cl, PointRole::Self}}, 10.0);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{hi, PointRole::Start}, {arc_id, PointRole::Self}});
+    REQUIRE(trim_entity(sk, hi.str(), 18.0, 10.0));
+
+    auto solver = make_planegcs_backend();
+    auto first = solver->solve(sk);
+    INFO("first status=" << static_cast<int>(first.status) << " residual=" << first.residual
+                         << " dofs=" << first.dofs);
+    REQUIRE(first.ok());
+    auto left = [&]() {
+        const SketchEntity* e = sk.entity(hi);
+        REQUIRE(e != nullptr);
+        double x0 = sk.param(e->params[0]), y0 = sk.param(e->params[1]);
+        double x1 = sk.param(e->params[2]), y1 = sk.param(e->params[3]);
+        return x0 <= x1 ? std::array<double, 2>{x0, y0} : std::array<double, 2>{x1, y1};
+    };
+    auto up = left();
+    CHECK(up[1] == Approx(10.0).margin(0.05));
+    CHECK(up[0] == Approx(22.944).margin(0.15));
+
+    auto second = solver->solve(sk);
+    REQUIRE(second.ok());
+    up = left();
+    CHECK(up[1] == Approx(10.0).margin(0.05));
+    CHECK(up[0] == Approx(22.944).margin(0.15));
+
+    bool still_on_arc = false;
+    for (const auto& c : sk.constraints()) {
+        if (c.type != ConstraintType::Coincident || c.refs.size() < 2) continue;
+        bool on_arc = c.refs[0].entity == arc_id || c.refs[1].entity == arc_id;
+        bool on_hi = c.refs[0].entity == hi || c.refs[1].entity == hi;
+        if (on_arc && on_hi) still_on_arc = true;
+    }
+    CHECK(still_on_arc);
+}
+
+TEST_CASE("offset_entities samples an elliptical_arc to a parallel spline",
+          "[sketchtools][offset][rung07]") {
+    Sketch sk("OffEllArc");
+    auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, kSpannerDeg + kPi * 0.5);
+    const double xj = spanner_x_jaw();
+    auto o_hi = spanner_world(xj, 12.5);
+    auto o_lo = spanner_world(xj, -12.5);
+    sk.add_line(o_hi[0], o_hi[1], o_hi[0] + 1.0, o_hi[1]);
+    sk.add_line(o_lo[0], o_lo[1], o_lo[0] + 1.0, o_lo[1]);
+    auto pick = spanner_world(-25.0, 0.0);
+    REQUIRE(trim_entity(sk, ell.str(), pick[0], pick[1]));
+    const SketchEntity* arc = first_of(sk, SketchEntityType::EllipticalArc);
+    REQUIRE(arc != nullptr);
+    auto ids = offset_entities(sk, {arc->id.str()}, -5.0);
+    REQUIRE(ids.size() == 1);
+    EntityId nid = EntityId::from_string(ids[0]);
+    const SketchEntity* ne = sk.entity(nid);
+    REQUIRE(ne != nullptr);
+    REQUIRE(ne->type == SketchEntityType::Spline);
+    auto fits = sk.spline_fit_points(nid);
+    REQUIRE(fits.size() >= 8);
+    auto ax = sk.ellipse_axes(arc->id);
+    REQUIRE(ax.has_value());
+    auto dist_to_ellipse = [&](const std::array<double, 2>& p) {
+        const double cx = (*ax)[0], cy = (*ax)[1], rx = (*ax)[2], ry = (*ax)[3], ang = (*ax)[4];
+        const double ca = std::cos(ang), sa = std::sin(ang);
+        const double dx = p[0] - cx, dy = p[1] - cy;
+        const double xl = dx * ca + dy * sa;
+        const double yl = -dx * sa + dy * ca;
+        const double t = std::atan2(yl / ry, xl / rx);
+        const double u = rx * std::cos(t), v = ry * std::sin(t);
+        const double qx = cx + u * ca - v * sa;
+        const double qy = cy + u * sa + v * ca;
+        return std::hypot(p[0] - qx, p[1] - qy);
+    };
+    CHECK(dist_to_ellipse(fits[fits.size() / 2]) == Approx(5.0).margin(0.35));
+    CHECK(dist_to_ellipse(fits.front()) == Approx(5.0).margin(0.35));
+    CHECK(dist_to_ellipse(fits.back()) == Approx(5.0).margin(0.35));
+}
+
+TEST_CASE("offset Convert-style C-head chain stays closed",
+          "[sketchtools][offset][rung07]") {
+    Sketch sk("OffCHead");
+    // Remaining +X arc through (27.5, 0); lines meet the arc at y=±10.
+    const double x_hit = 27.5 * std::sqrt(1.0 - (10.0 / 25.0) * (10.0 / 25.0));
+    auto arc = sk.add_elliptical_arc(0.0, 0.0, 27.5, 25.0, 0.0, -1.0, 1.0);
+    auto top = sk.add_line(x_hit, 10.0, 40.0, 10.0);
+    auto bot = sk.add_line(40.0, -10.0, x_hit, -10.0);
+    auto ids = offset_entities(sk, {top.str(), arc.str(), bot.str()}, -5.0);
+    REQUIRE(ids.size() == 3);
+    int n_spline = 0;
+    for (const auto& sid : ids) {
+        const SketchEntity* e = sk.entity(EntityId::from_string(sid));
+        REQUIRE(e != nullptr);
+        if (e->type == SketchEntityType::Spline) ++n_spline;
+    }
+    REQUIRE(n_spline == 1);
+    auto solver = make_planegcs_backend();
+    REQUIRE(solver->solve(sk).ok());
+}
+
+TEST_CASE("trim mirrored strip to a 17-degree ellipse pins both hits",
+          "[sketchtools][trim][rung07]") {
+    Sketch sk("MirrorTrimEllipse");
+    auto ell = sk.add_ellipse(0.0, 0.0, 27.5, 25.0, kSpannerDeg + kPi * 0.5);
+    auto cl = sk.add_line(-40.0, 0.0, 80.0, 0.0);
+    sk.set_construction(cl, true);
+    auto pin = sk.add_point(0.0, 0.0);
+    sk.add_constraint(ConstraintType::Fix, {{pin, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{ell, PointRole::Center}, {pin, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Fix, {{cl, PointRole::Self}});
+    auto hi = sk.add_line(18.0, 10.0, 100.0, 10.0);
+    sk.add_constraint(ConstraintType::Horizontal, {{hi, PointRole::Self}});
+    sk.add_constraint(ConstraintType::Distance,
+                      {{hi, PointRole::Start}, {cl, PointRole::Self}}, 10.0);
+    auto copies = mirror_entities(sk, {hi.str()}, cl.str());
+    REQUIRE(copies.size() == 1);
+    EntityId lo = EntityId::from_string(copies[0]);
+    REQUIRE(trim_entity(sk, hi.str(), 18.0, 10.0));
+    REQUIRE(trim_entity(sk, lo.str(), 18.0, -10.0));
+    auto solver = make_planegcs_backend();
+    auto result = solver->solve(sk);
+    REQUIRE(result.ok());
+    REQUIRE(result.conflicting.empty());
+    REQUIRE(result.dofs >= 0);
+    const SketchEntity* eh = sk.entity(hi);
+    const SketchEntity* el = sk.entity(lo);
+    REQUIRE(eh != nullptr);
+    REQUIRE(el != nullptr);
+    auto left_of = [&](const SketchEntity* e) {
+        double x0 = sk.param(e->params[0]), y0 = sk.param(e->params[1]);
+        double x1 = sk.param(e->params[2]), y1 = sk.param(e->params[3]);
+        return x0 <= x1 ? std::array<double, 2>{x0, y0} : std::array<double, 2>{x1, y1};
+    };
+    auto up = left_of(eh);
+    auto dn = left_of(el);
+    CHECK(up[1] == Approx(10.0).margin(0.05));
+    CHECK(dn[1] == Approx(-10.0).margin(0.05));
+    CHECK(up[0] == Approx(22.944).margin(0.4));
+    CHECK(dn[0] == Approx(23.929).margin(0.4));
+    bool hi_on_ell = false;
+    bool lo_on_ell = false;
+    bool start_symmetric = false;
+    for (const auto& c : sk.constraints()) {
+        if (c.type == ConstraintType::Symmetric && c.refs.size() >= 2) {
+            bool hi_start = false, lo_start = false;
+            for (const auto& r : c.refs) {
+                if (r.entity == hi && r.role == PointRole::Start) hi_start = true;
+                if (r.entity == lo && r.role == PointRole::Start) lo_start = true;
+            }
+            if (hi_start && lo_start) start_symmetric = true;
+        }
+        if (c.type != ConstraintType::Coincident || c.refs.size() < 2) continue;
+        bool on_ell = (c.refs[0].entity == ell || c.refs[1].entity == ell);
+        if (!on_ell) continue;
+        if (c.refs[0].entity == hi || c.refs[1].entity == hi) hi_on_ell = true;
+        if (c.refs[0].entity == lo || c.refs[1].entity == lo) lo_on_ell = true;
+    }
+    CHECK(hi_on_ell);
+    CHECK(lo_on_ell);
+    CHECK_FALSE(start_symmetric);
+}
+
+TEST_CASE("offset racetrack stays closed after solve", "[sketchtools][offset][l8]") {
+    Sketch sk("Racetrack");
+    const double pi = 3.14159265358979323846;
+    auto top = sk.add_line(0, 30, 180, 30);
+    auto bot = sk.add_line(180, -30, 0, -30);
+    auto left = sk.add_arc(0, 0, 30, pi * 0.5, pi * 1.5);
+    auto right = sk.add_arc(180, 0, 30, -pi * 0.5, pi * 0.5);
+    auto ids = offset_entities(sk, {top.str(), bot.str(), left.str(), right.str()}, 5.0);
+    REQUIRE(ids.size() == 4);
+    auto solver = make_planegcs_backend();
+    REQUIRE(solver->solve(sk).ok());
+    std::string err;
+    TopoDS_Shape face = sk.profile_face(&err);
+    INFO(err);
+    REQUIRE_FALSE(face.IsNull());
+    REQUIRE(std::abs(sx::shape::area(face)) > 100.0);
+}
+
+TEST_CASE("wrench blank UI-offset seeds still pin both contacts",
+          "[sketchtools][blank][ui]") {
+    Sketch sk("WrenchBlankUI");
+    auto c1 = sk.add_circle(0.0, 0.0, 10.0);
+    auto c2 = sk.add_circle(200.0, 0.0, 22.5);
+    const double dist = 200.0;
+    const double along = (22.5 - 10.0) / dist;
+    const double perp = std::sqrt(std::max(0.0, 1.0 - along * along));
+    sk.add_constraint(ConstraintType::Fix, {{c1, PointRole::Center}});
+    sk.add_constraint(ConstraintType::Fix, {{c2, PointRole::Center}});
+    sk.add_constraint(ConstraintType::Radius, {{c1, PointRole::Self}}, 10.0);
+    sk.add_constraint(ConstraintType::Radius, {{c2, PointRole::Self}}, 22.5);
+    auto add_tan = [&](double sign) {
+        double nx = along;
+        double ny = perp * sign;
+        double ax = 0.0 - nx * 10.0, ay = 0.0 - ny * 10.0;
+        double bx = 200.0 - nx * 22.5, by = 0.0 - ny * 22.5;
+        // UI clicks 0.3 mm outside the rim, then infers tangent + distance.
+        auto ln = sk.add_line(ax - nx * 0.3, ay - ny * 0.3, bx - nx * 0.3, by - ny * 0.3);
+        sk.add_constraint(ConstraintType::Tangent, {{ln, PointRole::Self}, {c1, PointRole::Self}});
+        sk.add_constraint(ConstraintType::Tangent, {{ln, PointRole::Self}, {c2, PointRole::Self}});
+        sk.add_constraint(ConstraintType::Distance, {{ln, PointRole::Start}, {c1, PointRole::Center}}, 10.0);
+        sk.add_constraint(ConstraintType::Distance, {{ln, PointRole::End}, {c2, PointRole::Center}}, 22.5);
+        return ln;
+    };
+    add_tan(1.0);
+    add_tan(-1.0);
+    auto solver = make_planegcs_backend();
+    auto result = solver->solve(sk);
+    INFO("status=" << static_cast<int>(result.status) << " residual=" << result.residual
+                   << " dofs=" << result.dofs << " conflicting=" << result.conflicting.size());
+    CHECK(result.ok());
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    INFO(err << " n=" << outlines.size());
+    REQUIRE_FALSE(outlines.empty());
+    double min_x = 1e9;
+    double max_x = -1e9;
+    for (const auto& o : outlines) {
+        min_x = std::min(min_x, o.min[0]);
+        max_x = std::max(max_x, o.min[0] + o.size[0]);
+    }
+    INFO("bbox x " << min_x << " .. " << max_x);
+    CHECK(min_x == Approx(-10.0).margin(0.2));
+    CHECK(max_x == Approx(222.5).margin(0.2));
+}
+
+TEST_CASE("wrench blank two circles and external tangents keep min x -10",
+          "[sketchtools][blank]") {
+    Sketch sk("WrenchBlank");
+    auto c1 = sk.add_circle(0.0, 0.0, 10.0);
+    auto c2 = sk.add_circle(200.0, 0.0, 22.5);
+    const double dist = 200.0;
+    const double along = (22.5 - 10.0) / dist;
+    const double perp = std::sqrt(std::max(0.0, 1.0 - along * along));
+    sk.add_constraint(ConstraintType::Fix, {{c1, PointRole::Center}});
+    sk.add_constraint(ConstraintType::Fix, {{c2, PointRole::Center}});
+    auto add_tan = [&](double sign) {
+        double nx = along;
+        double ny = perp * sign;
+        double ax = 0.0 - nx * 10.0, ay = 0.0 - ny * 10.0;
+        double bx = 200.0 - nx * 22.5, by = 0.0 - ny * 22.5;
+        auto ln = sk.add_line(ax, ay, bx, by);
+        sk.add_constraint(ConstraintType::Tangent, {{ln, PointRole::Self}, {c1, PointRole::Self}});
+        sk.add_constraint(ConstraintType::Tangent, {{ln, PointRole::Self}, {c2, PointRole::Self}});
+        sk.add_constraint(ConstraintType::Distance, {{ln, PointRole::Start}, {c1, PointRole::Center}}, 10.0);
+        sk.add_constraint(ConstraintType::Distance, {{ln, PointRole::End}, {c2, PointRole::Center}}, 22.5);
+        return ln;
+    };
+    add_tan(1.0);
+    add_tan(-1.0);
+    auto solver = make_planegcs_backend();
+    auto result = solver->solve(sk);
+    INFO("status=" << static_cast<int>(result.status) << " residual=" << result.residual
+                   << " dofs=" << result.dofs);
+    REQUIRE(result.ok());
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    INFO(err << " n=" << outlines.size());
+    REQUIRE_FALSE(outlines.empty());
+    CHECK(result.residual <= 1e-6);
+    double min_x = 1e9;
+    double max_x = -1e9;
+    for (const auto& o : outlines) {
+        min_x = std::min(min_x, o.min[0]);
+        max_x = std::max(max_x, o.min[0] + o.size[0]);
+    }
+    CHECK(min_x == Approx(-10.0).margin(0.2));
+    CHECK(max_x == Approx(222.5).margin(0.2));
 }

@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "order=FAIL: ['sketch', 'extrude', 'extrude', 'fillet', 'fillet', 'fillet']; names distinct=ok: ['sketch 1', 'extrude 2', 'extrude 3', 'fillet 4', 'fillet 5']; no material=ok: no material feature; no lettering=ok: no extruded lettering",
+  "resolution": "1280x800",
+  "row": "L5",
+  "seconds": 4.68,
+  "short": "order",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

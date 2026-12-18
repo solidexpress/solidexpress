@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "refused=FAIL: Fillet r=30.00 \u2014 edit Radius, click edges, Enter | No edges selected \u2014 cancelled; timeline unchanged=ok: ['sketch 1', 'revolve 2'] -> ['sketch 1', 'revolve 2']; picks kept=FAIL: ; radius 10=FAIL: ",
+  "resolution": "1280x800",
+  "row": "N5",
+  "seconds": 6.01,
+  "short": "refused",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

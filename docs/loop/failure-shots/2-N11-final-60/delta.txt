@@ -1,0 +1,3 @@
+input.last_accepted_code 55 -> 90
+input.memo_n 6 -> 11
+status 'Isometric view' -> 'Redo'

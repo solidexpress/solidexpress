@@ -116,8 +116,7 @@ class Rows06Chunk1:
 
     @row("A6", chunk=1, on="rung06", expect={"blocker": "A5", "sketch": True})
     def row_A6(self) -> None:
-        made = self.three_point_arc((30, 170), (50, 150), (30, 130))
-        self.dim_radius((30, 150), 20, "20")
+        made = self.three_point_arc((30, 170), (50, 150), (30, 130), radius="20")
         arc = self.nearest_arc((30, 150), 20)
         r = float(arc.get("radius", 0)) if arc else 0.0
         types = self.constraint_types()
@@ -279,7 +278,8 @@ class Rows06Chunk1:
             if upper:
                 self.dimension_line(upper, "40")
         self.delete_equal()
-        self.refresh("dof", "dims", "status")
+        self.refresh("dof", "dims", "status", "sketch")
+        axis = self.axis_line() or self.nearest_line((0, 0), (0, 220))
         r12 = self.label_has("12.5") or self.label_has("12.50") or any(
             "12.49" in str(t).replace(" ", "") or "12.5" in str(t).replace(" ", "")
             for t in self.dim_texts()
@@ -293,7 +293,11 @@ class Rows06Chunk1:
             tok in collapsed or (tok == "40" and "39.99" in collapsed)
             for tok in ("20", "220", "10", "40", "90")
         )
-        self.clause("finished dims", finished or self.dof_zero() or self.label_has("80"), texts)
+        self.clause(
+            "finished dims",
+            finished or self.dof_zero() or self.label_has("80"),
+            texts + " axis=" + str(axis),
+        )
 
     @row("L2", chunk=1, on="rung06", expect={"blocker": "A12", "sketch": True})
     def row_L2(self) -> None:

@@ -2,6 +2,7 @@
 # live preview via graph_set_params, OK/Cancel semantics.
 # Run: tools/godot/godot --headless --path game --script tests/run_property_tests.gd
 extends "res://tests/lib/sx_suite.gd"
+const FilmUI = preload("res://tests/lib/film_ui.gd")
 
 
 func _init() -> void:
@@ -11,6 +12,11 @@ func _init() -> void:
 	root.add_child(main)
 	await process_frame
 	await process_frame
+	var ctx := FilmContext.new()
+	ctx.main = main
+	ctx.view = main.view
+	ctx.tree = self
+	await FilmUI.ensure_test_viewport(ctx, Vector2i(1280, 800))
 	main.show_timeline = true
 	main._update_panel_visibility()
 	await process_frame

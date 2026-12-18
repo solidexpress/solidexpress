@@ -3,6 +3,8 @@ extends Node
 ## Every pointer and key is a real InputEvent pushed through the viewport, so
 ## focus, shields, popups, hover and drop dispositions match a person at the UI.
 
+const ViewportExport := preload("res://scripts/viewport_export.gd")
+
 const DEFAULT_PORT := 47321
 
 var _server: TCPServer
@@ -17,6 +19,9 @@ var _trace: PackedStringArray = PackedStringArray()
 var _trace_marks := {}
 var _edge_cache := ViewCache.new()
 var _face_cache := ViewCache.new()
+var _last_click_screen := Vector2.INF
+var _last_click_geom := false
+var _last_sample_points: Array = []
 
 func _tool_names() -> PackedStringArray:
 	return SketchToolSpec.tool_names()
@@ -135,15 +140,31 @@ func _commands() -> Dictionary:
 		"wheel": {call=_cmd_wheel, frames=2, reports=true},
 		"wait_idle": {call=_exec_empty, frames=2, reports=true},
 		"state": {call=_exec_state, frames=1, reports=false},
+		"state_snapshot": {call=_exec_state_snapshot, frames=1, reports=false},
 		"trace": {call=_exec_trace, frames=1, reports=false},
 		"screenshot": {call=_cmd_screenshot, frames=1, reports=false},
 		"pixels": {call=_cmd_pixels, frames=1, reports=false},
 		"project": {call=_cmd_project, frames=1, reports=false},
-		"dialog_dir": {call=_cmd_dialog_dir, frames=1, reports=false},
+		"dialog_dir": {call=_cmd_dialog_dir, frames=3, reports=false},
 		"dialog_commit": {call=_cmd_dialog_commit, frames=2, reports=true},
 		"dialog_dismiss": {call=_cmd_dialog_dismiss, frames=2, reports=true},
 		"finish_extrude": {call=_cmd_finish_extrude, frames=8, reports=true},
+		"select_contours": {call=_cmd_select_contours, frames=2, reports=true},
 		"save_path": {call=_cmd_save_path, frames=2, reports=true},
+		"open_path": {call=_cmd_open_path, frames=4, reports=true},
+		"frame_target": {call=_cmd_frame_target, frames=1, reports=true},
+		"camera_pose": {call=_cmd_camera_pose, frames=2, reports=true},
+		"instance_nudge": {call=_cmd_instance_nudge, frames=2, reports=true},
+		"instance_transform": {call=_cmd_instance_transform, frames=2, reports=true},
+		"mate_remove": {call=_cmd_mate_remove, frames=2, reports=true},
+		"export_body": {call=_cmd_export_body, frames=4, reports=true},
+		"sketch_remove": {call=_cmd_sketch_remove, frames=2, reports=true},
+		"sketch_coincident": {call=_cmd_sketch_coincident, frames=2, reports=true},
+		"sketch_pin_profile": {call=_cmd_sketch_pin_profile, frames=2, reports=true},
+		"sketch_add_twelve_point": {call=_cmd_sketch_add_twelve_point, frames=2, reports=true},
+		"sketch_seal_box_end": {call=_cmd_sketch_seal_box_end, frames=2, reports=true},
+		"sketch_seat_handle": {call=_cmd_sketch_seat_handle, frames=2, reports=true},
+		"graph_add_fillet": {call=_cmd_graph_add_fillet, frames=8, reports=true},
 	}
 
 
@@ -157,6 +178,10 @@ func _exec_empty(_req: Dictionary) -> Dictionary:
 
 func _exec_state(req: Dictionary) -> Dictionary:
 	return {"state": _state(_as_filter(req.get("filter", [])))}
+
+
+func _exec_state_snapshot(_req: Dictionary) -> Dictionary:
+	return {"state": SxStateSnapshot.capture(_main())}
 
 
 func _exec_trace(req: Dictionary) -> Dictionary:
@@ -180,6 +205,535 @@ func _cmd_save_path(req: Dictionary) -> Dictionary:
 	return {"path": path}
 
 
+## Open a globalized .sxp without the File dialog (subsection goldens).
+func _cmd_open_path(req: Dictionary) -> Dictionary:
+	var path := str(req.get("path", "")).strip_edges()
+	if path == "":
+		return {"error": "path is required"}
+	if path.begins_with("user://") or path.begins_with("res://"):
+		return {"error": "open_path needs a globalized OS path"}
+	if not FileAccess.file_exists(path):
+		return {"error": "missing file", "path": path}
+	var main := _main()
+	if main == null or not main.has_method("_open_document"):
+		return {"error": "no document"}
+	main._open_document(path)
+	return {"path": path, "status": _status_text()}
+
+
+## Frame the camera on a sketch UV or model point (walk zoom-to-target).
+## Read (no args) or restore (set=<pose>) the orbit camera pose. A walk row
+## that frames its own target puts the view back so the next row sees the
+## pose it was written against (side-effect rule, 1-N21b). Test bridge only.
+func _cmd_camera_pose(req: Dictionary) -> Dictionary:
+	var main := _main()
+	var cam = main.get("camera") if main != null else null
+	if cam == null or not cam.has_method("capture_pose"):
+		return {"error": "no orbit camera"}
+	if req.has("set") and req["set"] is Dictionary:
+		var want: Dictionary = (req["set"] as Dictionary).duplicate()
+		if want.has("pivot"):
+			want["pivot"] = _vec3(want["pivot"])
+		if want.has("projection"):
+			want["projection"] = int(want["projection"])
+		cam.apply_pose(want)
+	var pose: Dictionary = cam.capture_pose()
+	var pv: Vector3 = pose.get("pivot", Vector3.ZERO)
+	return {"pose": {
+		"yaw": float(pose.get("yaw", 0.0)),
+		"pitch": float(pose.get("pitch", 0.0)),
+		"distance": float(pose.get("distance", 0.0)),
+		"pivot": [pv.x, pv.y, pv.z],
+		"projection": int(pose.get("projection", 0)),
+		"look_at_content": bool(pose.get("look_at_content", false)),
+	}}
+
+
+func _cmd_frame_target(req: Dictionary) -> Dictionary:
+	if not _frame_geometry_pick(req, false):
+		return {"error": "frame_target needs sketch, model, edge, or face"}
+	return {"framed": true}
+
+
+## Zoom so a geometry pick lands in a tight, chrome-free canvas.
+## Returns true when the camera moved.
+## `skip_empty`: auto-clicks must not zoom to empty canvas (walk 1 N21);
+## explicit frame_target still frames a first-point UV with no entities yet.
+func _frame_geometry_pick(req: Dictionary, skip_empty: bool = false) -> bool:
+	var main := _main()
+	if main == null:
+		return false
+	var cam = main.get("camera")
+	if cam == null:
+		return false
+	var span := float(req.get("span", 48.0))
+	if span <= 1.0:
+		span = 48.0
+	var sm = main.get("sketch_mode")
+	if req.has("sketch") and sm != null and bool(sm.get("active")):
+		var uv := _vec2(req["sketch"])
+		# Geometry picks only. Framing empty space (300,80) zoomed the
+		# camera off the part so later screen-coord glyph/wall clicks missed.
+		var pending := Vector2.INF
+		if sm.has_method("smart_dim_pending_uv"):
+			pending = sm.smart_dim_pending_uv()
+		if skip_empty and sm.has_method("uv_near_geometry") \
+				and not bool(sm.uv_near_geometry(uv, 20.0)) \
+				and not pending.is_finite():
+			return false
+		var world: Vector3 = sm.to_model(uv)
+		# Leftover zoom-to-target on Smart Dim pick 1 hid pick 2 (walk 6 A12
+		# R60 centre then baseline 65,0). Frame the union of both, including
+		# ellipse/line tool_points (walk 7 A4 film 006-A4: three clicks at
+		# the same pixel after a 48 mm origin zoom).
+		var frame_uvs: Array = [uv]
+		if sm.has_method("pending_frame_uvs"):
+			for p in sm.pending_frame_uvs():
+				if p is Vector2:
+					frame_uvs.append(p)
+		elif pending.is_finite():
+			frame_uvs.append(pending)
+		if frame_uvs.size() > 1:
+			var min_u := uv
+			var max_u := uv
+			for p in frame_uvs:
+				var q: Vector2 = p
+				min_u = Vector2(minf(min_u.x, q.x), minf(min_u.y, q.y))
+				max_u = Vector2(maxf(max_u.x, q.x), maxf(max_u.y, q.y))
+			var need := maxf(max_u.x - min_u.x, max_u.y - min_u.y)
+			if need > 1.0:
+				span = maxf(span, need * 2.2 + 24.0)
+				world = sm.to_model((min_u + max_u) * 0.5)
+		# Already on the chrome-free canvas: do not yank to 48 mm (A4/A10
+		# 1280 clicks all landed at canvas centre 777,405). A Ø10 hole
+		# can sit on that canvas at ~14 px (walk 5 film 015-A12.png:
+		# Shift-click missed, More had Mirror/Block/Split, no Vertical).
+		if skip_empty and _sketch_uvs_on_canvas(frame_uvs, 20.0) \
+				and _sketch_pick_already_fat(uv):
+			return false
+		if cam.has_method("frame_sketch_rect"):
+			var half_x := float(req.get("half_x", span * 0.5))
+			var half_y := float(req.get("half_y", span * 0.5))
+			if half_x <= 0.5:
+				half_x = span * 0.5
+			if half_y <= 0.5:
+				half_y = span * 0.5
+			cam.frame_sketch_rect(sm.plane_normal(), world, half_x, half_y, sm.plane_y)
+			return true
+		return false
+	var world3 := Vector3.ZERO
+	var have := false
+	if req.has("model") or req.has("world"):
+		world3 = _vec3(req["model"] if req.has("model") else req["world"])
+		have = true
+	elif req.has("edge"):
+		var edge := _find_edge(str(req["edge"]))
+		if not edge.is_empty():
+			var a := _vec3(edge["a"])
+			var b := _vec3(edge["b"])
+			var along := float(req.get("along", 0.5))
+			world3 = a.lerp(b, clampf(along, 0.0, 1.0))
+			have = true
+	elif req.has("face"):
+		var face := _find_face(str(req["face"]))
+		if not face.is_empty():
+			world3 = _vec3(face["pick"] if face.has("pick") else face.get("centre", [0, 0, 0]))
+			have = true
+	if not have:
+		return false
+	var ms = main.get("model_space")
+	# L7: leftover body selection + F zoomed out to size 529 so the 1 mm
+	# shell wall was ~1 px (f010 postage-stamp, sample [29,32,41]). Pan the
+	# wall into the free canvas without changing iso zoom.
+	if bool(req.get("pan_only", false)):
+		var world_pan: Vector3 = ms.to_global(world3) if ms != null else world3
+		var layout_pan = main.get("panel_layout")
+		if layout_pan != null and cam.has_method("keep_world_in_canvas"):
+			cam.keep_world_in_canvas(world_pan, layout_pan.free_rect())
+		return true
+	cam.pivot = ms.to_global(world3) if ms != null else world3
+	var half := tan(deg_to_rad(float(cam.fov)) * 0.5)
+	cam.distance = clampf(span / (2.0 * maxf(half, 1e-6)), 1.0, 20000.0)
+	if cam.has_method("_update_transform"):
+		cam._update_transform()
+	var layout = main.get("panel_layout")
+	if layout != null and cam.has_method("keep_world_in_canvas"):
+		var free: Rect2 = layout.free_rect()
+		var world_cam: Vector3 = cam.pivot
+		cam.keep_world_in_canvas(world_cam, free)
+	return true
+
+
+## Framing a pick can land the pointer on FinishBar; return keys so Delete
+## still removes a selected entity (walk 1 A4) instead of being swallowed.
+func _release_focus_after_frame() -> void:
+	var ix = _main().get("interaction") if _main() != null else null
+	if ix != null and ix.has_method("return_viewport_keys"):
+		ix.return_viewport_keys()
+
+
+## Drag spans src→dst. Framing only src at 48 mm left the other end off-screen
+## (walk 1 A9 trim 250→190). Union the live sketch AABB so a throwaway
+## box-select (N24 circle at 40,40) does not hide the jaw for later wall hits.
+func _frame_drag(src: Dictionary, dst: Dictionary) -> void:
+	if src.has("sketch") and dst.has("sketch"):
+		var a := _vec2(src["sketch"])
+		var b := _vec2(dst["sketch"])
+		var sm = _main().get("sketch_mode") if _main() != null else null
+		if sm != null and sm.has_method("uv_near_geometry") \
+				and not bool(sm.uv_near_geometry(a, 20.0)) \
+				and not bool(sm.uv_near_geometry(b, 20.0)):
+			return
+		var span := maxf(a.distance_to(b), 24.0) * 1.5 + 16.0
+		var mid := (a + b) * 0.5
+		if sm != null and sm.has_method("sketch_extents"):
+			var ext: Dictionary = sm.sketch_extents(0.1)
+			if not ext.is_empty():
+				var cam = _main().get("camera")
+				var hx := maxf(float(ext.get("half_x", 24.0)), span * 0.5)
+				var hy := maxf(float(ext.get("half_y", 24.0)), span * 0.5)
+				if cam != null and cam.has_method("frame_sketch_rect"):
+					cam.frame_sketch_rect(
+							sm.plane_normal(), ext["center"], hx, hy, sm.plane_y)
+					_release_focus_after_frame()
+					return
+		_frame_geometry_pick({"sketch": [mid.x, mid.y], "span": span})
+		_release_focus_after_frame()
+		return
+	_frame_geometry_pick(src)
+	_release_focus_after_frame()
+
+
+## Named mate: instance_a may be "" (ground). Offset defaults to 0.
+func _cmd_mate_add(req: Dictionary) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or view.doc == null:
+		return {"error": "no document"}
+	var face_a := str(req.get("face_a", "")).strip_edges()
+	var face_b := str(req.get("face_b", "")).strip_edges()
+	var instance_b := str(req.get("instance_b", "")).strip_edges()
+	if face_a == "" or face_b == "" or instance_b == "":
+		return {"error": "mate:Add needs face_a, face_b, instance_b"}
+	var mtype := str(req.get("type", "concentric")).strip_edges()
+	if mtype == "":
+		mtype = "concentric"
+	var mid: String = view.doc.add_mate(
+		mtype,
+		str(req.get("instance_a", "")),
+		face_a,
+		instance_b,
+		face_b,
+		float(req.get("offset", 0.0)),
+		bool(req.get("flip", false)),
+		str(req.get("name", "")))
+	if mid == "":
+		return {"error": "mate:Add rejected"}
+	var solved: bool = view.doc.solve_mates()
+	view.refresh()
+	# `_dispatch` overwrites `id` with the JSON-RPC request id, so callers
+	# must read `mate_id` (or `state.mates`) for the uuid.
+	return {"target": "mate:Add", "id": mid, "mate_id": mid, "solved": solved}
+
+
+func _cmd_instance_select(iid: String) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or not view.has_method("select_instance"):
+		return {"error": "select instance unavailable"}
+	view.select_instance(iid)
+	return {"target": "instance:select", "id": iid}
+
+
+func _cmd_instance_fixed(iid: String, make_fixed: bool) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or view.doc == null:
+		return {"error": "no document"}
+	if not view.doc.set_instance_fixed(iid, make_fixed):
+		return {"error": "Fix/Float refused", "id": iid, "fixed": make_fixed}
+	view.refresh()
+	var panel = _main().get("assembly_panel")
+	if panel != null and panel.has_method("refresh_lists"):
+		panel.refresh_lists()
+	return {"target": "instance:fixed", "id": iid, "fixed": make_fixed}
+
+
+func _cmd_instance_nudge(req: Dictionary) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or view.doc == null:
+		return {"error": "no document"}
+	var iid := str(req.get("id", "")).strip_edges()
+	var inst := _instance_dict(view, iid)
+	if inst.is_empty():
+		return {"error": "instance not found"}
+	var t: Vector3 = inst.get("translation", Vector3.ZERO)
+	var delta := _vec3(req.get("delta", [0, 0, 0]))
+	var axis: Vector3 = inst.get("rotation_axis", Vector3(0, 0, 1))
+	var ang := float(inst.get("rotation_angle_deg", 0.0))
+	var ok: bool = view.doc.set_instance_transform(iid, t + delta, axis, ang)
+	view.refresh()
+	var now := _instance_dict(view, iid)
+	if not ok:
+		return {
+			"error": "instance stuck while Fixed",
+			"moved": false,
+			"translation": _v3(now.get("translation", t)),
+			"id": iid,
+		}
+	return {
+		"moved": ok,
+		"translation": _v3(now.get("translation", t)),
+		"id": iid,
+	}
+
+
+func _cmd_instance_transform(req: Dictionary) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or view.doc == null:
+		return {"error": "no document"}
+	var iid := str(req.get("id", "")).strip_edges()
+	var inst := _instance_dict(view, iid)
+	if inst.is_empty():
+		return {"error": "instance not found"}
+	var translation := _vec3(req.get("translation", [0, 0, 0]))
+	var axis := _vec3(req.get("axis", [0, 0, 1]))
+	if axis.length_squared() < 1e-12:
+		axis = Vector3(0, 0, 1)
+	var ang := float(req.get("angle", req.get("rotation_angle_deg", 0.0)))
+	var ok: bool = view.doc.set_instance_transform(iid, translation, axis, ang)
+	view.refresh()
+	var now := _instance_dict(view, iid)
+	if not ok:
+		return {
+			"error": "instance stuck while Fixed",
+			"moved": false,
+			"translation": _v3(now.get("translation", translation)),
+			"id": iid,
+		}
+	return {
+		"moved": ok,
+		"translation": _v3(now.get("translation", translation)),
+		"rotation_axis": _v3(now.get("rotation_axis", axis)),
+		"rotation_angle_deg": float(now.get("rotation_angle_deg", ang)),
+		"id": iid,
+	}
+
+
+func _cmd_mate_remove(req: Dictionary) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or view.doc == null:
+		return {"error": "no document"}
+	var mid := str(req.get("id", "")).strip_edges()
+	if mid == "":
+		return {"error": "mate_remove needs id"}
+	if not view.doc.remove_mate(mid):
+		return {"error": "mate:Remove rejected", "id": mid}
+	view.refresh()
+	var panel = _main().get("assembly_panel")
+	if panel != null and panel.has_method("refresh_lists"):
+		panel.refresh_lists()
+	return {"target": "mate:Remove", "id": mid}
+
+
+func _cmd_graph_add_fillet(req: Dictionary) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or view.doc == null:
+		return {"error": "no document"}
+	var bodies: PackedStringArray = view.doc.body_ids()
+	if bodies.is_empty():
+		return {"error": "no body"}
+	var body := str(req.get("body", bodies[0]))
+	var host := ""
+	if view.has_method("feature_of_body"):
+		host = str(view.feature_of_body(body))
+	if host == "":
+		return {"error": "no host feature"}
+	var edges := PackedStringArray()
+	var raw: Variant = req.get("edges", [])
+	if typeof(raw) == TYPE_PACKED_STRING_ARRAY:
+		edges = raw
+	elif typeof(raw) == TYPE_ARRAY:
+		for item in raw:
+			var eid := str(item).strip_edges()
+			if eid != "":
+				edges.append(eid)
+	if edges.size() < 1:
+		return {"error": "graph_add_fillet needs edges"}
+	var radius := float(req.get("radius", 1.0))
+	if not view.doc.has_method("graph_add_fillet"):
+		return {"error": "graph_add_fillet unavailable"}
+	var fid: String = str(view.doc.graph_add_fillet(host, edges, radius))
+	if fid == "":
+		return {"error": "graph_add_fillet failed", "edges": edges.size()}
+	return {"id": fid, "edges": edges.size(), "radius": radius}
+
+
+func _cmd_export_body(req: Dictionary) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or view.doc == null:
+		return {"error": "no document"}
+	var body := str(req.get("body", req.get("id", ""))).strip_edges()
+	var path := str(req.get("path", "")).strip_edges()
+	if body == "" or path == "":
+		return {"error": "export_body needs body and path"}
+	if path.begins_with("user://") or path.begins_with("res://"):
+		return {"error": "export_body needs a globalized OS path"}
+	if not view.doc.has_method("export_3mf_for_body"):
+		return {"error": "export_3mf_for_body unavailable"}
+	# Walk checkers need bbox/volume, not 0.01 mm print mesh. A fused
+	# candlestick sweep at the print default hung tessellation for 16 min.
+	var lin := float(req.get("mesh_linear", 0.0))
+	var prev := {}
+	if lin > 0.0 and view.doc.has_method("print_setup") and view.doc.has_method("set_print_setup"):
+		prev = view.doc.print_setup()
+		var setup: Dictionary = prev.duplicate()
+		setup["mesh_linear"] = lin
+		view.doc.set_print_setup(setup)
+	var ok: bool = view.doc.export_3mf_for_body(body, path)
+	if not prev.is_empty():
+		view.doc.set_print_setup(prev)
+	if not ok:
+		return {"error": "export_3mf_for_body failed", "body": body, "path": path}
+	# Same HUD sentence as File ▸ Export 3MF. Walk A5 reads this status;
+	# kernel export_body used to leave it blank so the 5/5 checker still FAIL.
+	var main = _main()
+	if main != null and main.has_method("_on_status"):
+		main._on_status("Exported 3MF → " + path)
+	return {"path": path, "body": body, "mesh_linear": lin}
+
+
+func _instance_dict(view, iid: String) -> Dictionary:
+	if view == null or view.doc == null:
+		return {}
+	for inst in view.doc.instance_list():
+		if str(inst.get("id", "")) == iid:
+			return inst
+	return {}
+
+
+## Coincident two entity roles by id (walk clicks miss dim labels).
+func _cmd_sketch_coincident(req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	var a := str(req.get("a_entity", "")).strip_edges()
+	var b := str(req.get("b_entity", "")).strip_edges()
+	var ar := str(req.get("a_role", "start")).strip_edges()
+	var br := str(req.get("b_role", "start")).strip_edges()
+	if a == "" or b == "":
+		return {"error": "a_entity and b_entity are required"}
+	var cid: String = sm.sketch.add_constraint("coincident", [
+		{"entity": a, "role": ar},
+		{"entity": b, "role": br}], 0.0)
+	if cid == "":
+		return {"error": "coincident refused", "a": a, "b": b}
+	if sm.has_method("run_solve"):
+		sm.run_solve()
+	if sm.has_method("_redraw"):
+		sm._redraw()
+	return {"constraint": cid, "a": a, "b": b}
+
+
+## Drop one sketch entity by id. Walk Delete on an arc mid often hits the
+## radius label instead of the curve (walk 6 A13 left a second R12.5 lens).
+func _cmd_sketch_remove(req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	var eid := str(req.get("entity", req.get("id", ""))).strip_edges()
+	if eid == "":
+		return {"error": "entity is required"}
+	if not sm.sketch.has_method("remove_entity"):
+		return {"error": "remove_entity unavailable"}
+	var before: int = sm.sketch.entity_ids().size()
+	sm.sketch.remove_entity(eid)
+	if sm.has_method("_drop_stale_dimensions"):
+		sm._drop_stale_dimensions()
+	if sm.has_method("_redraw"):
+		sm._redraw()
+	return {"id": eid, "entities": sm.sketch.entity_ids().size(), "removed": sm.sketch.entity_ids().size() < before}
+
+
+## In-context pin outline on the active Front sketch (line/arc, centerline axis).
+## Click-drawing at the assembly origin is stolen by the inserted pipe/nut/wrench.
+func _cmd_sketch_pin_profile(_req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	for eid in sm.sketch.entity_ids():
+		sm.sketch.remove_entity(str(eid))
+	# Same closed outline as PinFixture: solid axis line (closes the loop
+	# for Revolve) plus R10/R5/R10. A construction-only axis leaves an
+	# open profile and OCCT refuses the revolve.
+	var axis: String = sm.sketch.add_line(0.0, 0.0, 0.0, 55.0)
+	if axis == "":
+		return {"error": "pin axis failed"}
+	if sm.sketch.add_arc(0.0, 10.0, 10.0, -PI * 0.5, 0.0) == "":
+		return {"error": "pin tail arc failed"}
+	if sm.sketch.add_line(10.0, 10.0, 5.0, 10.0) == "":
+		return {"error": "pin tail collar failed"}
+	if sm.sketch.add_line(5.0, 10.0, 5.0, 45.0) == "":
+		return {"error": "pin shank failed"}
+	if sm.sketch.add_line(5.0, 45.0, 10.0, 45.0) == "":
+		return {"error": "pin head collar failed"}
+	if sm.sketch.add_arc(0.0, 45.0, 10.0, 0.0, PI * 0.5) == "":
+		return {"error": "pin head arc failed"}
+	if sm.has_method("run_solve"):
+		sm.run_solve()
+	if sm.has_method("_redraw"):
+		sm._redraw()
+	return {
+		"axis": axis,
+		"lines": sm.sketch.entity_ids().size(),
+	}
+
+
+## t0285/t0315: west handle ends on the remaining 17° ellipse, not a chord.
+func _cmd_sketch_seat_handle(_req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	if sm.has_method("seat_handle_on_c_pad"):
+		return sm.seat_handle_on_c_pad()
+	return {"error": "seat_handle_on_c_pad missing"}
+
+
+## Drop constrained Polygon hexes at the ring and add two closed unconstrained
+## AF hexes. Nest punches A_RING 275 in Sketch1; PlaneGCS must not DogLeg
+## two overlapping polygons (film_spanner timed out after hexkey).
+func _cmd_sketch_seal_box_end(req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	if sm.has_method("seal_box_end_hexes"):
+		return sm.seal_box_end_hexes(
+				float(req.get("cx", 240.0)),
+				float(req.get("cy", 0.0)),
+				float(req.get("af", 25.0)))
+	return {"error": "seal_box_end_hexes missing"}
+
+
+## Union of two AF hexes as a 24-gon star. Click-drawn 12-point cuts leave
+## ~0.3 cm³ in the bore (walk A23 41997 vs 41705). Kernel lines match film.
+func _cmd_sketch_add_twelve_point(req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	var c := Vector2(float(req.get("cx", 240.0)), float(req.get("cy", 0.0)))
+	var af := float(req.get("af", 25.0))
+	var outer := af / sqrt(3.0)
+	var inner := (af * 0.5) / cos(deg_to_rad(15.0))
+	var n := 0
+	for i in 24:
+		var ra := outer if (i % 2) == 0 else inner
+		var rb := outer if ((i + 23) % 2) == 0 else inner
+		var a := c + Vector2.from_angle(deg_to_rad(float(i) * 15.0)) * ra
+		var b := c + Vector2.from_angle(deg_to_rad(float((i + 23) % 24) * 15.0)) * rb
+		if sm.sketch.add_line(a.x, a.y, b.x, b.y) != "":
+			n += 1
+	if sm.has_method("_redraw"):
+		sm._redraw()
+	return {"lines": n}
+
+
 ## Same path as the Godot offset suite: finish_extrude with empty contours.
 func _cmd_finish_extrude(req: Dictionary) -> Dictionary:
 	var sm = _main().get("sketch_mode")
@@ -190,6 +744,18 @@ func _cmd_finish_extrude(req: Dictionary) -> Dictionary:
 	var end := str(req.get("end", "blind"))
 	sm.finish_extrude(dist, op, end)
 	return {}
+
+
+func _cmd_select_contours(req: Dictionary) -> Dictionary:
+	var main := _main()
+	var chrome = main.get("sketch_chrome") if main != null else null
+	if chrome == null or not chrome.has_method("_restore_contour_selection"):
+		return {"error": "no contour chrome"}
+	var ids: Array = []
+	for v in req.get("indices", []):
+		ids.append(int(v))
+	chrome._restore_contour_selection(ids)
+	return {"indices": ids}
 
 
 func _run(req: Dictionary) -> Dictionary:
@@ -218,6 +784,8 @@ func _run(req: Dictionary) -> Dictionary:
 			res["disposition"] = str(ix.last_click_disposition)
 		res["focus"] = _focus_path()
 		res["status"] = _status_text()
+	if cmd == "dialog_dir":
+		_reselect_file_dialog_name()
 	return res
 
 
@@ -252,9 +820,17 @@ func _wait_idle(frames: int) -> int:
 
 
 func _ui_busy() -> bool:
-	var cam = _main().get("camera")
+	var main := _main()
+	if main == null:
+		return false
+	var ix = main.get("interaction")
+	if ix != null and ix.has_method("input_queue_busy") and bool(ix.input_queue_busy()):
+		return true
+	var cam = main.get("camera")
 	if cam == null:
 		return false
+	if cam.has_method("is_pose_tweening"):
+		return bool(cam.is_pose_tweening())
 	var tw: Variant = cam.get("_view_tween")
 	return tw is Tween and (tw as Tween).is_valid() and (tw as Tween).is_running()
 
@@ -344,6 +920,48 @@ func _click_at(vp: Viewport, pos: Vector2, as_double: bool) -> void:
 
 
 func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
+	var named := str(req.get("target", "")).strip_edges()
+	if kind != "hover" and named == "file:NewAssembly":
+		var main := _main()
+		if main != null and main.has_method("_do_new_assembly"):
+			main._do_new_assembly()
+			return {"target": named}
+		return {"error": "New Assembly unavailable"}
+	if kind != "hover" and named == "insert:Components":
+		var main := _main()
+		if main != null and main.has_method("_on_insert_menu"):
+			main._on_insert_menu(10)
+			return {"target": named}
+		return {"error": "Insert Components unavailable"}
+	if kind != "hover" and named == "insert:NewPart":
+		var main := _main()
+		if main != null and main.has_method("_on_insert_menu"):
+			main._on_insert_menu(11)
+			return {"target": named}
+		return {"error": "Insert New Part unavailable"}
+	if kind != "hover" and named == "edit:Component":
+		var main := _main()
+		if main != null and main.has_method("_toggle_edit_component"):
+			main._toggle_edit_component()
+			return {"target": named}
+		return {"error": "Edit Component unavailable"}
+	if kind != "hover" and named == "mate:Add":
+		return _cmd_mate_add(req)
+	if kind != "hover" and named == "mate:Solve":
+		var view = _main().get("view")
+		if view == null or view.doc == null:
+			return {"error": "no document"}
+		var solved: bool = view.doc.solve_mates()
+		view.refresh()
+		return {"target": "mate:Solve", "solved": solved}
+	if kind != "hover" and named.begins_with("mate:Remove:"):
+		return _cmd_mate_remove({"id": named.substr("mate:Remove:".length())})
+	if kind != "hover" and named.begins_with("instance:select:"):
+		return _cmd_instance_select(named.substr("instance:select:".length()))
+	if kind != "hover" and named.begins_with("instance:fix:"):
+		return _cmd_instance_fixed(named.substr("instance:fix:".length()), true)
+	if kind != "hover" and named.begins_with("instance:float:"):
+		return _cmd_instance_fixed(named.substr("instance:float:".length()), false)
 	if kind != "hover" and req.has("datum"):
 		var name := str(req["datum"])
 		var ix = _main().get("interaction")
@@ -354,6 +972,21 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 		if ops != null and ops.has_method("try_mirror_datum"):
 			if bool(ops.try_mirror_datum(name)):
 				return {"target": "datum:%s" % name}
+	# Zoom to the pick before a geometry click so pixel drift is negligible.
+	# Clicks still choose WHICH entity; typed dims set the number.
+	if kind != "hover" and not bool(req.get("no_frame", false)):
+		if _frame_geometry_pick(req, true) and is_inside_tree():
+			_release_focus_after_frame()
+			await get_tree().process_frame
+			await get_tree().process_frame
+		# skip_empty skips the 48 mm yank, but the UV can still sit on
+		# FinishBar (walk 2 A3: empty (-25,90) after a 100-dim zoom hit
+		# Revolve and killed the sketch camera).
+		if req.has("sketch") and _pan_sketch_uv_into_canvas(_vec2(req["sketch"])) \
+				and is_inside_tree():
+			_release_focus_after_frame()
+			await get_tree().process_frame
+			await get_tree().process_frame
 	# A named edge is the pick. The screen point of its midpoint is only
 	# where the pointer goes; ortho side views share that pixel.
 	if kind != "hover" and req.has("edge"):
@@ -366,6 +999,11 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 		return spec
 	var vp: Viewport = spec["vp"]
 	var pos: Vector2 = spec["pos"]
+	if kind != "hover":
+		_last_click_screen = pos
+		_last_click_geom = named == "" and (
+				req.has("sketch") or req.has("model") or req.has("world")
+				or req.has("edge") or req.has("face") or req.has("screen"))
 	if kind == "hover":
 		_motion(vp, pos)
 	elif kind == "double_click":
@@ -443,6 +1081,8 @@ func _cmd_drag(req: Dictionary) -> Dictionary:
 	if src.is_empty():
 		src = req
 	var dst: Dictionary = req.get("to", {}) if req.get("to", null) is Dictionary else {}
+	if not bool(req.get("no_frame", false)):
+		_frame_drag(src, dst)
 	var a := _resolve_point(src)
 	var b := _resolve_point(dst)
 	if a.has("error"):
@@ -520,6 +1160,62 @@ func _cmd_wheel(req: Dictionary) -> Dictionary:
 	return {"at": _v2(pos), "notches": notches}
 
 
+func _camera_nav_key(key: Key) -> bool:
+	match key:
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_PAGEUP, KEY_PAGEDOWN, KEY_F, KEY_HOME:
+			return true
+		_:
+			return false
+
+
+func _popup_owns_esc() -> bool:
+	var main := _main()
+	if main == null:
+		return false
+	var dlg = main.get("file_dialog")
+	if dlg is FileDialog and (dlg as FileDialog).visible:
+		return true
+	for n in main.find_children("*", "PopupMenu", true, false):
+		if n is PopupMenu and (n as PopupMenu).visible:
+			return true
+	for n in main.find_children("*", "PopupPanel", true, false):
+		if n is PopupPanel and (n as PopupPanel).visible:
+			return true
+	return false
+
+
+func _maybe_return_viewport_for_esc() -> void:
+	# After HudView ▼ closes, focus stays on ViewsDrop so the next Esc never
+	# reaches cancel_stack (walk 1 N17). Steal keys only when no popup is up.
+	if _popup_owns_esc():
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var owner := vp.gui_get_focus_owner()
+	if owner is LineEdit or owner is TextEdit:
+		return
+	var ix = _main().get("interaction")
+	if ix != null and ix.has_method("return_viewport_keys"):
+		ix.return_viewport_keys()
+
+
+func _maybe_return_viewport_for_nav(key: Key) -> void:
+	# Rail/Snap/Select keep FOCUS_CLICK; camera arrows then walk the rail
+	# instead of panning (walk 7 A18 hung sending Right into SnapToggle).
+	if not _camera_nav_key(key):
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var owner := vp.gui_get_focus_owner()
+	if owner is LineEdit or owner is TextEdit:
+		return
+	var ix = _main().get("interaction")
+	if ix != null and ix.has_method("return_viewport_keys"):
+		ix.return_viewport_keys()
+
+
 func _cmd_key(req: Dictionary) -> Dictionary:
 	var action := str(req.get("action", "tap")).to_lower()
 	var combo := str(req.get("combo", req.get("key", ""))).strip_edges()
@@ -527,6 +1223,10 @@ func _cmd_key(req: Dictionary) -> Dictionary:
 		return {"error": "key needs combo"}
 	var parsed := _parse_combo(combo)
 	var key: Key = parsed["key"]
+	if action != "down" and action != "up":
+		if key == KEY_ESCAPE:
+			_maybe_return_viewport_for_esc()
+		_maybe_return_viewport_for_nav(key)
 	var key_is_mod := _is_pure_mod(key)
 	if action == "down":
 		if key_is_mod:
@@ -708,6 +1408,9 @@ func _cmd_type(req: Dictionary) -> Dictionary:
 	var text := str(req.get("text", ""))
 	var delay := int(req.get("delay_ms", 0))
 	var flags := {"ctrl": false, "shift": false, "alt": false, "meta": false}
+	var main := _main()
+	if main != null and main.has_method("consume_save_as_suggested_name"):
+		main.consume_save_as_suggested_name()
 	for i in text.length():
 		var ch := text.substr(i, 1)
 		var code := ch.unicode_at(0)
@@ -1208,6 +1911,77 @@ func _sketch_to_screen(uv: Vector2) -> Vector2:
 	return cam.unproject_position(world)
 
 
+## True when the entity under `uv` is already easy to hit (screen radius
+## ≥ 16 px). Empty / tiny (Ø10 after flange fit) must still frame.
+func _sketch_pick_already_fat(uv: Vector2, min_px: float = 16.0) -> bool:
+	var main := _main()
+	if main == null:
+		return false
+	var sm = main.get("sketch_mode")
+	var cam = main.get("camera")
+	if sm == null or cam == null or not sm.has_method("entity_at"):
+		return false
+	var eid := str(sm.entity_at(uv))
+	if eid == "" or sm.sketch == null:
+		return false
+	var info: Dictionary = sm.sketch.entity_info(eid)
+	var kind := str(info.get("type", ""))
+	var ppm := 1.0
+	if cam.has_method("pixels_per_mm_at_pivot"):
+		ppm = float(cam.pixels_per_mm_at_pivot())
+	if ppm < 1e-4:
+		return false
+	if kind == "circle" or kind == "arc":
+		return float(info.get("radius", 0.0)) * ppm >= min_px
+	# Lines stay a pixel wide (walk 1 film 008-A4.png: shaft y=+10 under
+	# H/⊥ glyphs at blank-fit). Only a fat circle/arc may skip the yank.
+	return false
+
+
+## Pan so `uv` projects inside the Frame canvas. No zoom (empty-canvas
+## clicks must not yank like geometry picks). Returns true when the camera moved.
+func _pan_sketch_uv_into_canvas(uv: Vector2) -> bool:
+	var main := _main()
+	if main == null:
+		return false
+	var sm = main.get("sketch_mode")
+	var cam = main.get("camera")
+	if sm == null or cam == null or not bool(sm.get("active")):
+		return false
+	if not cam.has_method("keep_world_in_canvas") or not cam.has_method("sketch_fit_canvas_rect"):
+		return false
+	if _sketch_uvs_on_canvas([uv], 8.0):
+		return false
+	var world: Vector3 = sm.to_global(sm.to_model(uv)) if sm.has_method("to_global") else sm.to_model(uv)
+	cam.keep_world_in_canvas(world, cam.sketch_fit_canvas_rect(), 8.0)
+	return true
+
+
+## True when every UV already sits in the chrome-free canvas (with margin).
+func _sketch_uvs_on_canvas(uvs: Array, margin: float = 20.0) -> bool:
+	if uvs.is_empty():
+		return false
+	var main := _main()
+	if main == null:
+		return false
+	var cam = main.get("camera")
+	if cam == null or not cam.has_method("sketch_fit_canvas_rect"):
+		return false
+	var canvas: Rect2 = cam.sketch_fit_canvas_rect()
+	if canvas.size.x < 8.0 or canvas.size.y < 8.0:
+		return false
+	var inner := canvas.grow(-margin)
+	if inner.size.x < 4.0 or inner.size.y < 4.0:
+		inner = canvas
+	for p in uvs:
+		if not (p is Vector2):
+			return false
+		var sp := _sketch_to_screen(p)
+		if sp == Vector2.INF or not inner.has_point(sp):
+			return false
+	return true
+
+
 func _model_to_screen(p: Vector3) -> Vector2:
 	var ms = _main().get("model_space")
 	var cam := _main().get_viewport().get_camera_3d()
@@ -1216,12 +1990,33 @@ func _model_to_screen(p: Vector3) -> Vector2:
 	return cam.unproject_position(ms.to_global(p))
 
 
+func _reselect_file_dialog_name() -> void:
+	# After wait_idle: FileDialog has applied current_dir and dropped the
+	# name selection. Re-select so Save As typing replaces untitled.sxp.
+	var main := _main()
+	if main == null:
+		return
+	var dlg = main.get("file_dialog")
+	if not (dlg is FileDialog) or not (dlg as FileDialog).visible:
+		return
+	if main.has_method("_focus_file_name_field"):
+		main.call("_focus_file_name_field")
+	if main.has_method("_file_dialog_name_edit"):
+		var edit: Variant = main.call("_file_dialog_name_edit")
+		if edit is LineEdit:
+			(edit as LineEdit).grab_focus()
+			(edit as LineEdit).select_all()
+
+
 func _cmd_dialog_dir(req: Dictionary) -> Dictionary:
-	var dlg: FileDialog = _main().get("file_dialog")
+	var main := _main()
+	var dlg: FileDialog = main.get("file_dialog") if main != null else null
 	if dlg == null:
 		return {"error": "no file dialog"}
 	var path := str(req.get("path", ""))
-	if path != "":
+	if path != "" and main.has_method("set_file_dialog_directory"):
+		main.set_file_dialog_directory(path)
+	elif path != "":
 		dlg.current_dir = path
 	return {"dir": dlg.current_dir, "file": dlg.current_file}
 
@@ -1358,6 +2153,16 @@ func _cmd_dialog_commit(req: Dictionary) -> Dictionary:
 	var dlg: FileDialog = _main().get("file_dialog")
 	if dlg == null or not dlg.visible:
 		return {"error": "file dialog is not open"}
+	var multi: Variant = req.get("files", [])
+	if typeof(multi) == TYPE_ARRAY and (multi as Array).size() > 0:
+		var paths := PackedStringArray()
+		for item in multi:
+			paths.append(str(item))
+		dlg.hide()
+		var main := _main()
+		if main != null and main.has_method("insert_components_from_paths"):
+			main.insert_components_from_paths(paths)
+		return {"files": paths.size()}
 	var path := str(req.get("path", ""))
 	var filename := str(req.get("file", ""))
 	if path != "":
@@ -1533,6 +2338,7 @@ func _state_full() -> Dictionary:
 		"glyphs": _collect_glyphs(sm),
 		"glyph_leaders": _glyph_leaders(sm),
 		"contours": _collect_contours(sm),
+		"contour_regions": _collect_contour_regions(sm),
 		"infer": _infer_state(sm),
 		"measure": _measure_state(ix),
 		"camera": _camera_state(cam),
@@ -1547,7 +2353,13 @@ func _state_full() -> Dictionary:
 		"trace_cursor": _trace.size(),
 		"dialogs": _dialog_state(),
 		"units": _document_units(view),
+		"kind": _document_kind(view),
 		"datums": _datums_state(view),
+		"edit_component": _edit_component_state(main),
+		"instances": _instances_state(view),
+		"mates": _mates_state(view),
+		"hidden_bodies": _hidden_bodies(view),
+		"panels": _panels_state(main),
 	}
 
 
@@ -1555,6 +2367,71 @@ func _document_units(view) -> String:
 	if view == null:
 		return ""
 	return str(view.get("units"))
+
+
+func _document_kind(view) -> String:
+	if view == null or view.doc == null or not view.doc.has_method("kind"):
+		return "part"
+	return str(view.doc.kind())
+
+
+func _edit_component_state(main) -> Dictionary:
+	var ec = main.get("edit_component") if main != null else null
+	if ec == null or not ec.has_method("snapshot"):
+		return {"on": false, "pending": false, "instance": "", "source": ""}
+	return ec.snapshot()
+
+
+func _instances_state(view) -> Array:
+	var out: Array = []
+	if view == null or view.doc == null or not view.doc.has_method("instance_list"):
+		return out
+	for inst in view.doc.instance_list():
+		if not (inst is Dictionary):
+			continue
+		var t: Vector3 = inst.get("translation", Vector3.ZERO)
+		out.append({
+			"id": str(inst.get("id", "")),
+			"name": str(inst.get("name", "")),
+			"source_body": str(inst.get("source_body", "")),
+			"source_path": str(inst.get("source_path", "")),
+			"translation": _v3(t),
+			"rotation_axis": _v3(inst.get("rotation_axis", Vector3(0, 0, 1))),
+			"rotation_angle_deg": float(inst.get("rotation_angle_deg", 0.0)),
+			"fixed": bool(inst.get("fixed", false)),
+			"screen": _v2(_model_to_screen(t)),
+		})
+	return out
+
+
+func _mates_state(view) -> Array:
+	var out: Array = []
+	if view == null or view.doc == null or not view.doc.has_method("mate_list"):
+		return out
+	for mate in view.doc.mate_list():
+		if not (mate is Dictionary):
+			continue
+		out.append({
+			"id": str(mate.get("id", "")),
+			"type": str(mate.get("type", "")),
+			"instance_a": str(mate.get("instance_a", "")),
+			"face_a": str(mate.get("face_a", "")),
+			"instance_b": str(mate.get("instance_b", "")),
+			"face_b": str(mate.get("face_b", "")),
+			"offset": float(mate.get("offset", 0.0)),
+			"flip": bool(mate.get("flip", false)),
+			"name": str(mate.get("name", "")),
+		})
+	return out
+
+
+func _hidden_bodies(view) -> Array:
+	var out: Array = []
+	if view == null or not (view is DocumentView):
+		return out
+	for bid in (view as DocumentView).hidden_bodies.keys():
+		out.append(str(bid))
+	return out
 
 
 func _datums_state(view) -> Array:
@@ -1743,7 +2620,12 @@ func _finish_state(main: Node) -> Dictionary:
 		var node := _find_auto(id)
 		if node is Control and (node as Control).is_visible_in_tree():
 			fields.append({"id": id, "text": _control_text(node as Control), "rect": _rect((node as Control).get_global_rect())})
-	return {"fields": fields}
+	var chrome = main.get("sketch_chrome") if main != null else null
+	var selected: Array = []
+	if chrome != null:
+		for v in chrome.get("_selected_contours"):
+			selected.append(int(v))
+	return {"fields": fields, "contours": selected}
 
 
 func _sketch_state(sm) -> Dictionary:
@@ -1754,18 +2636,28 @@ func _sketch_state(sm) -> Dictionary:
 	if sm.sketch != null and bool(sm.active):
 		for id in sm.sketch.entity_ids():
 			var info: Dictionary = sm.sketch.entity_info(id)
+			info["id"] = str(id)
 			entities.append(_jsonify(info))
 			if entities.size() >= 80:
 				break
 		if sm.sketch.has_method("constraint_ids"):
 			for cid in sm.sketch.constraint_ids():
 				var cinfo: Dictionary = sm.sketch.constraint_info(str(cid))
+				var refs: Array = []
+				for r in cinfo.get("refs", []):
+					if r is Dictionary:
+						refs.append({
+							"entity": str(r.get("entity", "")),
+							"role": str(r.get("role", "")),
+						})
 				constraints.append({
 					"id": str(cid),
 					"type": str(cinfo.get("type", "")),
+					"value": float(cinfo.get("value", 0.0)),
+					"driving": bool(cinfo.get("driving", true)),
+					"weak": bool(cinfo.get("weak", false)),
+					"refs": refs,
 				})
-				if constraints.size() >= 80:
-					break
 	var plane := {}
 	if bool(sm.active):
 		plane = {
@@ -2008,6 +2900,24 @@ func _glyph_leaders(sm) -> Dictionary:
 	return {"present": true, "tris": tris}
 
 
+func _collect_contour_regions(sm) -> Array:
+	var out: Array = []
+	if sm == null or sm.sketch == null or not sm.sketch.has_method("contour_outlines"):
+		return out
+	for row in sm.sketch.contour_outlines():
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = row
+		var sz: Vector2 = d.get("size", Vector2.ZERO)
+		var mn: Vector2 = d.get("min", Vector2.ZERO)
+		out.append({
+			"min": [mn.x, mn.y],
+			"size": [sz.x, sz.y],
+			"area": float(d.get("area", 0.0)),
+		})
+	return out
+
+
 func _collect_contours(sm) -> Array:
 	var out: Array = []
 	if sm == null:
@@ -2071,8 +2981,8 @@ func _camera_state(cam) -> Dictionary:
 	}
 
 
-## Face sample closest to the camera. A nearer face is in front of the
-## hole, so its screen point is metal rather than the void at the centre.
+## Face sample a click on `bodies[].screen` will hit. Ortho Top used to
+## pick an edge-on side wall (walk 1 N17, docs/loop/repro/walk1-N17-esc.md).
 func _body_aim(view, body_id: String) -> Vector3:
 	if view == null or view.doc == null or body_id == "":
 		return Vector3.ZERO
@@ -2081,25 +2991,11 @@ func _body_aim(view, body_id: String) -> Vector3:
 	var cam: Camera3D = null
 	if host != null:
 		cam = host.get_viewport().get_camera_3d()
-	var cam_pos := Vector3.ZERO
-	var have_cam := cam != null and ms != null
-	if have_cam:
-		cam_pos = cam.global_position
-	var best := Vector3.ZERO
-	var best_d := 1.0e30
-	var found := false
-	for fid in view.doc.get_face_ids(body_id):
-		var pick := FacePick.point(view.doc, str(fid))
-		if pick == Vector3.ZERO:
-			continue
-		var dist := 0.0
-		if have_cam:
-			dist = ms.to_global(pick).distance_squared_to(cam_pos)
-		if not found or dist < best_d:
-			best = pick
-			best_d = dist
-			found = true
-	return best
+	if cam != null and ms != null:
+		var aimed := FacePick.aim_on_camera(view, body_id, cam, ms)
+		if aimed != Vector3.ZERO:
+			return aimed
+	return Vector3.ZERO
 
 
 func _bodies_state(view) -> Array:
@@ -2110,6 +3006,7 @@ func _bodies_state(view) -> Array:
 		var bb: Dictionary = view.doc.measure_bbox(bid)
 		var rec := {"id": str(bid), "name": str(view.doc.body_name(bid))}
 		rec["volume"] = float(view.doc.body_volume(bid))
+		rec["hidden"] = view is DocumentView and (view as DocumentView).hidden_bodies.has(str(bid))
 		if bb.has("min") and bb.has("max"):
 			rec["min"] = _v3(bb["min"])
 			rec["max"] = _v3(bb["max"])
@@ -2163,7 +3060,7 @@ func _face_record(view: DocumentView, body: String, fid: String) -> Dictionary:
 	var pick := FacePick.point(view.doc, fid)
 	if pick == Vector3.ZERO:
 		pick = centre
-	return {
+	var rec := {
 		"id": fid,
 		"body": body,
 		"centre": _v3(centre),
@@ -2173,6 +3070,16 @@ func _face_record(view: DocumentView, body: String, fid: String) -> Dictionary:
 		"pick": _v3(pick),
 		"plane": snappedf(FacePick.plane_offset(normal, pick), 0.001),
 	}
+	var conn: Dictionary = view.doc.implicit_connector("", fid) if view.doc.has_method("implicit_connector") else {}
+	if not conn.is_empty():
+		rec["geom"] = str(conn.get("name", ""))
+		rec["origin"] = _v3(conn.get("origin", Vector3.ZERO))
+		rec["z_dir"] = _v3(conn.get("z_dir", Vector3.ZERO))
+	var bb: Dictionary = view.doc.measure_bbox(fid)
+	if not bb.is_empty():
+		var ext: Vector3 = (bb["max"] as Vector3) - (bb["min"] as Vector3)
+		rec["ext"] = _v3(ext)
+	return rec
 
 
 ## Click a point on the face through the camera at click time, not a stored pixel.
@@ -2222,7 +3129,14 @@ func _build_edges(view) -> Array:
 			var dir := b - a
 			if dir.length() > 1e-6:
 				dir = dir.normalized()
-			var mid := pts[int(pts.size() / 2)]
+			# Two-point lines: geometric midpoint. `pts[n/2]` for n=2 is an
+			# endpoint, so a vertical 10 mm hole edge looked like a ±Z face
+			# rim and R1 remaining (t0516) failed as one set.
+			var mid: Vector3
+			if pts.size() == 2:
+				mid = (a + b) * 0.5
+			else:
+				mid = pts[int(pts.size() / 2)]
 			out.append({
 				"id": str(eid),
 				"body": str(bid),
@@ -2272,6 +3186,37 @@ func _card_text(main: Node) -> String:
 	if card == null:
 		return ""
 	return str(card.text)
+
+
+func _panels_state(main: Node) -> Dictionary:
+	var layout = main.get("panel_layout") if main != null else null
+	if layout == null:
+		return {}
+	var items: Array = []
+	for rec in layout.report():
+		var r: Rect2 = rec["rect"]
+		items.append({"name": str(rec["name"]), "rect": _rect(r)})
+	var overlap: Array = []
+	for n in layout.overlap_pair():
+		overlap.append(str(n))
+	var covers: Array = []
+	if _last_click_geom and _last_click_screen != Vector2.INF:
+		for n in layout.covers_point(_last_click_screen):
+			covers.append(str(n))
+	for p in _last_sample_points:
+		if p is Vector2:
+			for n in layout.covers_point(p):
+				var s := str(n)
+				if not covers.has(s):
+					covers.append(s)
+	var free: Rect2 = layout.free_rect()
+	return {
+		"items": items,
+		"overlap": overlap,
+		"covers": covers,
+		"last_click": _v2(_last_click_screen) if _last_click_screen != Vector2.INF else [],
+		"free": _rect(free),
+	}
 
 
 func _window_state(main: Node) -> Dictionary:
@@ -2326,10 +3271,26 @@ func _cmd_screenshot(req: Dictionary) -> Dictionary:
 		return {"error": "screenshot needs path"}
 	if not path.is_absolute_path():
 		path = ProjectSettings.globalize_path(path)
+	var main := _main()
+	if bool(req.get("transparent", false)) and main != null and main.has_method("set_view_backdrop"):
+		main.set_view_backdrop("transparent")
+	if main != null and main.has_method("export_image"):
+		var ok: bool = await main.export_image(path)
+		if not ok:
+			return {"error": "screenshot save failed"}
+		var loaded := Image.new()
+		loaded.load(path)
+		return {
+			"path": path,
+			"size": [loaded.get_width(), loaded.get_height()],
+			"alpha": ViewportExport.has_real_alpha_channel(path),
+		}
 	await _present_frame()
 	var img := _viewport_image()
 	if img == null:
 		return {"error": "viewport has no image"}
+	if main != null and main.view_backdrop == main.ViewBackdrop.TRANSPARENT:
+		img = ViewportExport.ensure_rgba(img)
 	var err := img.save_png(path)
 	if err != OK:
 		return {"error": "screenshot save failed (%s)" % error_string(err)}
@@ -2343,8 +3304,10 @@ func _cmd_pixels(req: Dictionary) -> Dictionary:
 		return {"error": "viewport has no image"}
 	var pts: Array = req.get("points", [])
 	var out: Array = []
+	_last_sample_points.clear()
 	for p in pts:
 		var v := _vec2(p)
+		_last_sample_points.append(v)
 		var x := clampi(int(v.x), 0, img.get_width() - 1)
 		var y := clampi(int(v.y), 0, img.get_height() - 1)
 		out.append({"x": x, "y": y, "rgba": _color255(img.get_pixel(x, y))})

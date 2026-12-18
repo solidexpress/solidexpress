@@ -14,32 +14,59 @@ static func offers(sketch, ids: Array, roles: Array) -> bool:
 	if ids.size() == 1:
 		var role := str(roles[0]) if roles.size() >= 1 else "self"
 		return role != "self"
-	if ids.size() != 2:
-		return false
-	if _any_endpoint(roles):
-		return roles.size() >= 2 and str(roles[0]) != "self" and str(roles[1]) != "self"
-	return _both(sketch, ids, CENTRE_KINDS)
+	var pair := _endpoint_pair(ids, roles)
+	if pair.size() >= 2:
+		return true
+	# Walk 5 A12 film 015-A12.png: Ø130 + Ø10 + a leftover still need V.
+	return _circle_pair(sketch, ids).size() >= 2
 
 
 static func apply(sketch, ids: Array, roles: Array) -> String:
 	if sketch == null or ids.is_empty():
 		return ""
 	if _any_endpoint(roles):
-		if ids.size() == 2 and roles.size() >= 2 \
-				and str(roles[0]) != "self" and str(roles[1]) != "self":
-			return PolygonPose.vertical_pair(sketch,
-				{"entity": ids[0], "role": roles[0]},
-				{"entity": ids[1], "role": roles[1]})
+		var pair := _endpoint_pair(ids, roles)
+		if pair.size() >= 2:
+			return PolygonPose.vertical_pair(sketch, pair[0], pair[1])
+		# One hex vertex: do not fall through to "this line is vertical",
+		# which rotates the loop (rung04_vertical one-endpoint refuse).
 		return ""
-	if ids.size() == 2 and _both(sketch, ids, CENTRE_KINDS):
+	var circ := _circle_pair(sketch, ids)
+	if circ.size() >= 2:
 		return str(sketch.add_constraint("vertical", [
-			{"entity": ids[0], "role": "center"},
-			{"entity": ids[1], "role": "center"}], 0.0))
+			{"entity": circ[0], "role": "center"},
+			{"entity": circ[1], "role": "center"}], 0.0))
 	var cid := ""
 	for id in ids:
 		if str(sketch.entity_info(id).get("type", "")) == "line":
 			cid = str(sketch.add_constraint("vertical", [{"entity": id, "role": "self"}], 0.0))
 	return cid
+
+
+## First two circle/arc ids. Extra lines/dims (walk 5 A12) are ignored.
+static func _circle_pair(sketch, ids: Array) -> Array:
+	var out: Array = []
+	for id in ids:
+		if str(sketch.entity_info(id).get("type", "")) in CENTRE_KINDS:
+			out.append(id)
+			if out.size() == 2:
+				break
+	return out
+
+
+## Walk 4 A5 after-fix film `build/films/walk4-vertical-after/008-A5.png`:
+## two hex vertices sit on the inscribed circle, so Select also keeps the
+## circle. Vertical still uses the two endpoint roles.
+static func _endpoint_pair(ids: Array, roles: Array) -> Array:
+	var out: Array = []
+	var n := mini(ids.size(), roles.size())
+	for i in n:
+		var role := str(roles[i])
+		if role == "start" or role == "end":
+			out.append({"entity": ids[i], "role": role})
+			if out.size() == 2:
+				break
+	return out
 
 
 static func _any_endpoint(roles: Array) -> bool:
@@ -48,10 +75,3 @@ static func _any_endpoint(roles: Array) -> bool:
 		if r == "start" or r == "end":
 			return true
 	return false
-
-
-static func _both(sketch, ids: Array, kinds: Array) -> bool:
-	for id in ids:
-		if str(sketch.entity_info(id).get("type", "")) not in kinds:
-			return false
-	return true

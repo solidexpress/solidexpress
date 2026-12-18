@@ -12,6 +12,7 @@
 #include "sx/features.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sketch_json.hpp"
+#include "sx/solver.hpp"
 #include "sx/sxp.hpp"
 
 using namespace sx;
@@ -474,6 +475,48 @@ TEST_CASE("feature graph: selected contours fuse disjoint regions", "[features][
     REQUIRE(vol1 == Approx(10.0 * 10.0 * 5.0).epsilon(1e-6));
 }
 
+TEST_CASE("profile_face_selected skips stale contour indices", "[sketch][contours]") {
+    Sketch sk("TwoPads");
+    sk.add_line(0, 0, 10, 0);
+    sk.add_line(10, 0, 10, 10);
+    sk.add_line(10, 10, 0, 10);
+    sk.add_line(0, 10, 0, 0);
+    sk.add_line(20, 0, 30, 0);
+    sk.add_line(30, 0, 30, 10);
+    sk.add_line(30, 10, 20, 10);
+    sk.add_line(20, 10, 20, 0);
+    std::string err;
+    auto all = sk.profile_face_selected({}, &err);
+    REQUIRE_FALSE(all.IsNull());
+    const double area_all = shape::area(all);
+    err.clear();
+    auto stale = sk.profile_face_selected({99}, &err);
+    REQUIRE_FALSE(stale.IsNull());
+    CHECK(err.empty());
+    CHECK(shape::area(stale) == Approx(area_all).epsilon(1e-6));
+    err.clear();
+    auto mixed = sk.profile_face_selected({0, 99}, &err);
+    REQUIRE_FALSE(mixed.IsNull());
+    CHECK(err.empty());
+    CHECK(shape::area(mixed) > 0.0);
+    CHECK(shape::area(mixed) <= area_all + 1e-6);
+}
+
+TEST_CASE("fix start of a line still allows horizontal", "[sketch][origin]") {
+    Sketch sk("OriginEdge");
+    auto id = sk.add_line(0.0, 0.0, 52.0, 3.0);
+    sk.add_constraint(ConstraintType::Fix, {{id, PointRole::Start}});
+    sk.add_constraint(ConstraintType::Horizontal, {{id, PointRole::Self}});
+    auto solver = make_planegcs_backend();
+    auto result = solver->solve(sk);
+    REQUIRE(result.ok());
+    const SketchEntity* e = sk.entity(id);
+    REQUIRE(e != nullptr);
+    CHECK(sk.param(e->params[0]) == Approx(0.0).margin(1e-6));
+    CHECK(sk.param(e->params[1]) == Approx(0.0).margin(1e-6));
+    CHECK(sk.param(e->params[3]) == Approx(sk.param(e->params[1])).margin(1e-6));
+}
+
 TEST_CASE("contour_faces splits a circle by a shared chord", "[sketch][contours]") {
     // Video 2 topology: a closed circle plus a line that shares the arc.
     // Two D-regions, not the full disk and not an open-loop failure.
@@ -486,6 +529,17 @@ TEST_CASE("contour_faces splits a circle by a shared chord", "[sketch][contours]
     const double half = 0.5 * 3.141592653589793 * 100.0;
     CHECK(shape::area(contours[0]) == Approx(half).epsilon(1e-3));
     CHECK(shape::area(contours[1]) == Approx(half).epsilon(1e-3));
+}
+
+TEST_CASE("contour_faces keeps a small closed disk under 50 mm2", "[sketch][contours]") {
+    // Sweep/loft R=2 spline profile is ~12.6 mm². The 50 mm² sliver floor
+    // must not drop it when it is the only / largest face.
+    Sketch sk("SmallDisk");
+    sk.add_circle(0, 0, 2.0);
+    std::string err;
+    auto contours = sk.contour_faces(&err);
+    REQUIRE(contours.size() == 1);
+    CHECK(shape::area(contours[0]) == Approx(3.141592653589793 * 4.0).epsilon(1e-3));
 }
 
 TEST_CASE("contour_faces pliers head: circle plus exterior nose", "[sketch][contours]") {
@@ -683,6 +737,108 @@ TEST_CASE("contour_faces keeps nested wire as a hole", "[sketch][contours]") {
 
 namespace {
 
+void add_af_hex(Sketch& sk, double cx, double cy, double af, double rot) {
+    const double R = af / std::sqrt(3.0);
+    const double pi = std::acos(-1.0);
+    std::array<std::array<double, 2>, 6> p{};
+    for (int i = 0; i < 6; ++i) {
+        const double a = rot + static_cast<double>(i) * pi / 3.0;
+        p[static_cast<size_t>(i)] = {cx + R * std::cos(a), cy + R * std::sin(a)};
+    }
+    for (int i = 0; i < 6; ++i) {
+        const auto& a = p[static_cast<size_t>(i)];
+        const auto& b = p[static_cast<size_t>((i + 1) % 6)];
+        sk.add_line(a[0], a[1], b[0], b[1]);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("contour_faces overlapping hexes inside a circle are one 12-point hole",
+          "[sketch][contours][rung07]") {
+    // Walk A12–A14: Across-flats hex + 30° hex inside Ø33. Overlapping hole
+    // wires must punch the 12-point, not leave a full disc plus leftover pads.
+    Sketch sk("BoxEnd");
+    sk.add_circle(240.0, 0.0, 16.5);
+    const double pi = std::acos(-1.0);
+    add_af_hex(sk, 240.0, 0.0, 25.0, 0.0);
+    add_af_hex(sk, 240.0, 0.0, 25.0, pi / 6.0);
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    INFO(err << " n=" << outlines.size() << " area="
+             << (outlines.empty() ? 0.0 : std::abs(outlines[0].area))
+             << " holes=" << (outlines.empty() ? 0 : outlines[0].holes.size()));
+    REQUIRE(outlines.size() == 1);
+    CHECK(std::abs(outlines[0].area) == Approx(275.172).margin(8.0));
+    CHECK(outlines[0].holes.size() >= 1);
+}
+
+TEST_CASE("contour_faces Power Trim leftover hex stubs still punch a 12-point",
+          "[sketch][contours][rung07]") {
+    // Walk A14 click-trim opened the 30° hex into 12 outer stubs and left
+    // the across-flats hex almost whole. Nest then saw only Ø33 (area ~823).
+    // Recovered concentric hexes must still punch A_RING 275.
+    Sketch sk("WalkLeftoverStubs");
+    sk.add_circle(240.0, 0.0, 16.5);
+    const double lines[][4] = {
+        {252.500, 7.217, 240.000, 14.434},
+        {240.000, 14.434, 227.500, 7.217},
+        {227.500, 7.217, 227.500, 6.250},
+        {227.500, -7.217, 240.000, -14.434},
+        {240.000, -14.434, 252.500, -7.217},
+        {252.500, -7.217, 252.500, 7.217},
+        {254.434, 0.000, 252.500, 3.349},
+        {249.151, 9.151, 247.217, 12.500},
+        {247.217, 12.500, 243.349, 12.500},
+        {236.651, 12.500, 232.783, 12.500},
+        {232.783, 12.500, 230.849, 9.151},
+        {227.500, 3.349, 225.566, 0.000},
+        {225.566, 0.000, 227.500, -3.349},
+        {230.849, -9.151, 232.783, -12.500},
+        {232.783, -12.500, 236.651, -12.500},
+        {243.349, -12.500, 247.217, -12.500},
+        {247.217, -12.500, 249.151, -9.151},
+        {252.500, -3.349, 254.434, 0.000},
+    };
+    for (const auto& ln : lines)
+        sk.add_line(ln[0], ln[1], ln[2], ln[3]);
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    INFO(err << " n=" << outlines.size() << " area="
+             << (outlines.empty() ? 0.0 : std::abs(outlines[0].area)));
+    REQUIRE(outlines.size() == 1);
+    CHECK(std::abs(outlines[0].area) == Approx(275.172).margin(8.0));
+    CHECK(outlines[0].holes.size() >= 1);
+}
+
+TEST_CASE("contour_faces leftover hex triangles inside Ø33 are not extra pads",
+          "[sketch][contours][rung07]") {
+    // Walk A14 Power Trim leaves small closed triangles on the ring. Those
+    // must join the disc, not show up as extra Selected Contours.
+    Sketch sk("LeftoverHex");
+    sk.add_circle(240.0, 0.0, 16.5);
+    const double pi = std::acos(-1.0);
+    add_af_hex(sk, 240.0, 0.0, 25.0, 0.0);
+    add_af_hex(sk, 240.0, 0.0, 25.0, pi / 6.0);
+    const double r = 16.5;
+    for (int k = 0; k < 4; ++k) {
+        const double a0 = k * pi / 2.0;
+        const double a1 = a0 + 0.18;
+        const double ix = 240.0 + (r - 2.0) * std::cos((a0 + a1) * 0.5);
+        const double iy = (r - 2.0) * std::sin((a0 + a1) * 0.5);
+        sk.add_line(240.0 + r * std::cos(a0), r * std::sin(a0), ix, iy);
+        sk.add_line(ix, iy, 240.0 + r * std::cos(a1), r * std::sin(a1));
+        sk.add_line(240.0 + r * std::cos(a1), r * std::sin(a1),
+                    240.0 + r * std::cos(a0), r * std::sin(a0));
+    }
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    INFO(err << " n=" << outlines.size());
+    REQUIRE(outlines.size() == 1);
+}
+
+namespace {
+
 bool near_pt(const std::array<double, 2>& p, double x, double y, double tol = 1e-6) {
     return std::hypot(p[0] - x, p[1] - y) <= tol;
 }
@@ -701,6 +857,26 @@ void add_rect(Sketch& sk, double x0, double y0, double x1, double y1) {
 }
 
 }  // namespace
+
+TEST_CASE("contour_outlines: small disjoint circle is not a hex sliver",
+          "[sketch][contours]") {
+    Sketch sk("ThinRectR3");
+    add_rect(sk, 0, 0, 40, 2);
+    sk.add_circle(20, 16, 3);
+    std::string err;
+    auto outlines = sk.contour_outlines(0.05, &err);
+    INFO(err << " n=" << outlines.size());
+    REQUIRE(outlines.size() == 2);
+    CHECK(outlines[0].area == Approx(80.0).epsilon(1e-4));
+    CHECK(outlines[1].area == Approx(3.141592653589793 * 9.0).epsilon(1e-3));
+
+    Sketch tiny("TinyAndNeighbor");
+    tiny.add_circle(0, 0, 1);
+    tiny.add_circle(40, 0, 12);
+    auto tiny_out = tiny.contour_outlines(0.05, &err);
+    INFO(err << " tiny n=" << tiny_out.size());
+    REQUIRE(tiny_out.size() == 2);
+}
 
 TEST_CASE("contour_outlines: disjoint rect and circle", "[sketch][contours]") {
     Sketch sk("RectCircle");

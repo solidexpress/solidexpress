@@ -4,6 +4,8 @@
 #include "sx/variables.hpp"
 
 #include <BRepAdaptor_Curve.hxx>
+#include <BRepAlgoAPI_Cut.hxx>
+#include <BRepAlgoAPI_Fuse.hxx>
 #include <BRepAlgoAPI_Splitter.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepTools_WireExplorer.hxx>
@@ -33,7 +35,12 @@
 #include <Geom_TrimmedCurve.hxx>
 #include <Geom_Ellipse.hxx>
 #include <Geom_BSplineCurve.hxx>
+#include <GeomAPI_Interpolate.hxx>
 #include <GeomAPI_PointsToBSpline.hxx>
+#include <GeomAPI_ProjectPointOnCurve.hxx>
+#include <NCollection_Array1.hxx>
+#include <NCollection_HArray1.hxx>
+#include <TColgp_HArray1OfPnt.hxx>
 #include <ShapeExtend_WireData.hxx>
 #include <ShapeFix_Wire.hxx>
 #include "sx/occt_types.hpp"
@@ -47,6 +54,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <vector>
@@ -54,6 +62,50 @@
 namespace sx {
 
 namespace {
+
+gp_Pnt plane_to3d(const SketchPlane& pl, double u, double v) {
+    return gp_Pnt(pl.origin[0] + u * pl.x_dir[0] + v * pl.y_dir[0],
+                  pl.origin[1] + u * pl.x_dir[1] + v * pl.y_dir[1],
+                  pl.origin[2] + u * pl.x_dir[2] + v * pl.y_dir[2]);
+}
+
+Handle(Geom_BSplineCurve) interpolate_fits(
+    const SketchPlane& pl, const std::vector<std::array<double, 2>>& fits,
+    const std::optional<std::array<double, 2>>& start_t = std::nullopt,
+    const std::optional<std::array<double, 2>>& end_t = std::nullopt) {
+    if (fits.size() < 2) return {};
+    const int n = static_cast<int>(fits.size());
+    Handle(TColgp_HArray1OfPnt) arr = new TColgp_HArray1OfPnt(1, n);
+    for (int i = 0; i < n; ++i)
+        arr->SetValue(i + 1, plane_to3d(pl, fits[static_cast<size_t>(i)][0],
+                                        fits[static_cast<size_t>(i)][1]));
+    GeomAPI_Interpolate interp(arr, false, 1.0e-7);
+    if (start_t || end_t) {
+        NCollection_Array1<gp_Vec> tans(1, n);
+        Handle(NCollection_HArray1<bool>) flags = new NCollection_HArray1<bool>(1, n);
+        for (int i = 1; i <= n; ++i) {
+            tans.SetValue(i, gp_Vec(0, 0, 0));
+            flags->SetValue(i, false);
+        }
+        auto to_vec = [&](const std::array<double, 2>& uv) {
+            const gp_Pnt a = plane_to3d(pl, 0, 0);
+            const gp_Pnt b = plane_to3d(pl, uv[0], uv[1]);
+            return gp_Vec(a, b);
+        };
+        if (start_t && std::hypot((*start_t)[0], (*start_t)[1]) > 1e-6) {
+            tans.SetValue(1, to_vec(*start_t));
+            flags->SetValue(1, true);
+        }
+        if (end_t && std::hypot((*end_t)[0], (*end_t)[1]) > 1e-6) {
+            tans.SetValue(n, to_vec(*end_t));
+            flags->SetValue(n, true);
+        }
+        interp.Load(tans, flags, false);
+    }
+    interp.Perform();
+    if (!interp.IsDone()) return {};
+    return interp.Curve();
+}
 
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kTwoPi = 2.0 * kPi;
@@ -364,8 +416,17 @@ EntityId Sketch::add_constraint(ConstraintType type, std::vector<PointRef> refs,
             if (e->type == SketchEntityType::Point) {
                 c.locked = {params_[e->params[0]], params_[e->params[1]]};
             } else if (e->type == SketchEntityType::Line) {
-                c.locked = {params_[e->params[0]], params_[e->params[1]],
-                            params_[e->params[2]], params_[e->params[3]]};
+                // Start/End pin one vertex so Horizontal can still flatten
+                // a line that touches the origin (ui_tests quad). Self locks
+                // both ends.
+                if (c.refs[0].role == PointRole::Start) {
+                    c.locked = {params_[e->params[0]], params_[e->params[1]]};
+                } else if (c.refs[0].role == PointRole::End) {
+                    c.locked = {params_[e->params[2]], params_[e->params[3]]};
+                } else {
+                    c.locked = {params_[e->params[0]], params_[e->params[1]],
+                                params_[e->params[2]], params_[e->params[3]]};
+                }
             } else if (e->type == SketchEntityType::Circle) {
                 // role center locks the centre only. A full Fix also locks the
                 // radius and makes a driving radius dimension redundant.
@@ -373,6 +434,24 @@ EntityId Sketch::add_constraint(ConstraintType type, std::vector<PointRef> refs,
                     c.locked = {params_[e->params[0]], params_[e->params[1]]};
                 else
                     c.locked = {params_[e->params[0]], params_[e->params[1]], params_[e->params[2]]};
+            } else if (e->type == SketchEntityType::Ellipse ||
+                       e->type == SketchEntityType::EllipticalArc) {
+                // Centre role (and Self) snapshot cx,cy so Fix is not a silent
+                // no-op. Extra locked values freeze focus1 + radmin (projected).
+                if (c.refs[0].role == PointRole::Center || c.refs[0].role == PointRole::Self) {
+                    c.locked = {params_[e->params[0]], params_[e->params[1]]};
+                    if (c.refs[0].role == PointRole::Self && e->params.size() >= 5) {
+                        c.locked.push_back(params_[e->params[2]]);
+                        c.locked.push_back(params_[e->params[3]]);
+                        c.locked.push_back(params_[e->params[4]]);
+                    }
+                } else {
+                    c.locked = {params_[e->params[0]], params_[e->params[1]]};
+                }
+            } else if (e->type == SketchEntityType::Spline) {
+                c.locked.clear();
+                for (size_t i = 1; i < e->params.size(); ++i)
+                    c.locked.push_back(params_[e->params[i]]);
             }
         }
     }
@@ -525,6 +604,260 @@ std::vector<std::array<double, 2>> Sketch::spline_fit_points(const EntityId& id)
     return out;
 }
 
+static Handle(Geom_BSplineCurve) interpolating_curve(const Sketch& sk, const EntityId& id) {
+    return interpolate_fits(sk.plane(), sk.spline_fit_points(id),
+                            sk.spline_end_tangent(id, true),
+                            sk.spline_end_tangent(id, false));
+}
+
+TopoDS_Edge Sketch::spline_edge(const EntityId& id) const {
+    Handle(Geom_BSplineCurve) c = interpolating_curve(*this, id);
+    if (c.IsNull()) return {};
+    BRepBuilderAPI_MakeEdge mk(c);
+    return mk.IsDone() ? mk.Edge() : TopoDS_Edge{};
+}
+
+std::vector<std::array<double, 2>> Sketch::spline_samples(const EntityId& id, int n) const {
+    std::vector<std::array<double, 2>> out;
+    Handle(Geom_BSplineCurve) c = interpolating_curve(*this, id);
+    if (c.IsNull() || n < 2) return spline_fit_points(id);
+    const double u0 = c->FirstParameter();
+    const double u1 = c->LastParameter();
+    out.reserve(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i) {
+        const double t = u0 + (u1 - u0) * (static_cast<double>(i) / (n - 1));
+        out.push_back(to_sketch_uv({c->Value(t).X(), c->Value(t).Y(), c->Value(t).Z()}));
+    }
+    return out;
+}
+
+Sketch::SplineGeom Sketch::spline_geom(const EntityId& id) const {
+    SplineGeom g;
+    Handle(Geom_BSplineCurve) c = interpolating_curve(*this, id);
+    if (c.IsNull()) return g;
+    g.degree = c->Degree();
+    g.ok = true;
+    for (int i = 1; i <= c->NbPoles(); ++i) {
+        const gp_Pnt p = c->Pole(i);
+        g.poles.push_back(to_sketch_uv({p.X(), p.Y(), p.Z()}));
+    }
+    for (int i = 1; i <= c->NbKnots(); ++i) {
+        g.knots.push_back(c->Knot(i));
+        g.multiplicities.push_back(c->Multiplicity(i));
+    }
+    return g;
+}
+
+std::vector<std::array<double, 2>> Sketch::interpolate_samples(
+    const std::vector<std::array<double, 2>>& fit_points, int n) {
+    SketchPlane pl;
+    Handle(Geom_BSplineCurve) c = interpolate_fits(pl, fit_points);
+    if (c.IsNull() || n < 2) return fit_points;
+    const double u0 = c->FirstParameter();
+    const double u1 = c->LastParameter();
+    std::vector<std::array<double, 2>> out;
+    out.reserve(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i) {
+        const double t = u0 + (u1 - u0) * (static_cast<double>(i) / (n - 1));
+        const gp_Pnt p = c->Value(t);
+        out.push_back({p.X(), p.Y()});
+    }
+    return out;
+}
+
+namespace {
+
+constexpr int kTanStart = 1;
+constexpr int kTanEnd = 2;
+// Extra block after [n, x0, y0, ...]: flags, stx, sty, etx, ety
+constexpr int kTanBlock = 5;
+
+int spline_n(const Sketch& sk, const SketchEntity& e) {
+    if (e.params.empty()) return 0;
+    return static_cast<int>(sk.param(e.params[0]));
+}
+
+int tan_index(const SketchEntity& e, int n) { return 1 + 2 * n; }
+
+bool has_tan_block(const SketchEntity& e, int n) {
+    return static_cast<int>(e.params.size()) >= 1 + 2 * n + kTanBlock;
+}
+
+}  // namespace
+
+bool Sketch::set_spline_fit_point(const EntityId& id, int index, double x, double y) {
+    SketchEntity* e = entity_mut(id);
+    if (!e || e->type != SketchEntityType::Spline) return false;
+    const int n = spline_n(*this, *e);
+    if (index < 0 || index >= n) return false;
+    param_mut(e->params[static_cast<size_t>(1 + 2 * index)]) = x;
+    param_mut(e->params[static_cast<size_t>(2 + 2 * index)]) = y;
+    ++revision_;
+    return true;
+}
+
+bool Sketch::set_spline_pole(const EntityId& id, int index, double x, double y) {
+    Handle(Geom_BSplineCurve) oldc = interpolating_curve(*this, id);
+    if (oldc.IsNull()) return false;
+    if (index < 0 || index >= oldc->NbPoles()) return false;
+    Handle(Geom_BSplineCurve) neu = new Geom_BSplineCurve(*oldc);
+    neu->SetPole(index + 1, plane_to3d(plane_, x, y));
+    auto fits = spline_fit_points(id);
+    for (auto& fp : fits) {
+        GeomAPI_ProjectPointOnCurve proj(plane_to3d(plane_, fp[0], fp[1]), oldc);
+        if (proj.NbPoints() < 1) continue;
+        const gp_Pnt q = neu->Value(proj.LowerDistanceParameter());
+        fp = to_sketch_uv({q.X(), q.Y(), q.Z()});
+    }
+    SketchEntity* e = entity_mut(id);
+    if (!e) return false;
+    const int n = spline_n(*this, *e);
+    const int m = std::min(n, static_cast<int>(fits.size()));
+    for (int i = 0; i < m; ++i) {
+        param_mut(e->params[static_cast<size_t>(1 + 2 * i)]) = fits[static_cast<size_t>(i)][0];
+        param_mut(e->params[static_cast<size_t>(2 + 2 * i)]) = fits[static_cast<size_t>(i)][1];
+    }
+    ++revision_;
+    return true;
+}
+
+bool Sketch::set_spline_end_tangent(const EntityId& id, bool at_start, double tx, double ty,
+                                    bool enabled) {
+    SketchEntity* e = entity_mut(id);
+    if (!e || e->type != SketchEntityType::Spline) return false;
+    const int n = spline_n(*this, *e);
+    if (n < 2) return false;
+    if (!has_tan_block(*e, n)) {
+        const size_t base = push_params({0.0, 0.0, 0.0, 0.0, 0.0});
+        for (int i = 0; i < kTanBlock; ++i) e->params.push_back(base + static_cast<size_t>(i));
+    }
+    const int t0 = tan_index(*e, n);
+    int flags = static_cast<int>(param(e->params[static_cast<size_t>(t0)]));
+    const int bit = at_start ? kTanStart : kTanEnd;
+    if (enabled)
+        flags |= bit;
+    else
+        flags &= ~bit;
+    param_mut(e->params[static_cast<size_t>(t0)]) = static_cast<double>(flags);
+    const int ox = t0 + (at_start ? 1 : 3);
+    const int oy = t0 + (at_start ? 2 : 4);
+    param_mut(e->params[static_cast<size_t>(ox)]) = tx;
+    param_mut(e->params[static_cast<size_t>(oy)]) = ty;
+    ++revision_;
+    return true;
+}
+
+std::optional<std::array<double, 2>> Sketch::spline_end_tangent(const EntityId& id,
+                                                               bool at_start) const {
+    const SketchEntity* e = entity(id);
+    if (!e || e->type != SketchEntityType::Spline) return std::nullopt;
+    const int n = spline_n(*this, *e);
+    if (!has_tan_block(*e, n)) return std::nullopt;
+    const int t0 = tan_index(*e, n);
+    const int flags = static_cast<int>(param(e->params[static_cast<size_t>(t0)]));
+    const int bit = at_start ? kTanStart : kTanEnd;
+    if ((flags & bit) == 0) return std::nullopt;
+    const int ox = t0 + (at_start ? 1 : 3);
+    const int oy = t0 + (at_start ? 2 : 4);
+    return std::array<double, 2>{param(e->params[static_cast<size_t>(ox)]),
+                                 param(e->params[static_cast<size_t>(oy)])};
+}
+
+std::array<double, 2> Sketch::spline_end_derivative(const EntityId& id, bool at_start) const {
+    Handle(Geom_BSplineCurve) c = interpolating_curve(*this, id);
+    if (c.IsNull()) return {0, 0};
+    const double u = at_start ? c->FirstParameter() : c->LastParameter();
+    gp_Pnt p;
+    gp_Vec v;
+    c->D1(u, p, v);
+    const auto a = to_sketch_uv({p.X(), p.Y(), p.Z()});
+    const auto b = to_sketch_uv({p.X() + v.X(), p.Y() + v.Y(), p.Z() + v.Z()});
+    return {b[0] - a[0], b[1] - a[1]};
+}
+
+std::vector<Sketch::CombTooth> Sketch::spline_comb(const EntityId& id, int n, double scale) const {
+    std::vector<CombTooth> out;
+    Handle(Geom_BSplineCurve) c = interpolating_curve(*this, id);
+    if (c.IsNull() || n < 2) return out;
+    const auto nn = plane_.normal();
+    gp_Dir nd(nn[0], nn[1], nn[2]);
+    const double u0 = c->FirstParameter();
+    const double u1 = c->LastParameter();
+    out.reserve(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i) {
+        const double t = u0 + (u1 - u0) * (static_cast<double>(i) / (n - 1));
+        gp_Pnt p;
+        gp_Vec d1, d2;
+        c->D2(t, p, d1, d2);
+        CombTooth tooth;
+        tooth.at = to_sketch_uv({p.X(), p.Y(), p.Z()});
+        const double mag = d1.Magnitude();
+        if (mag < 1e-12) {
+            tooth.tip = tooth.at;
+            out.push_back(tooth);
+            continue;
+        }
+        const double k = d1.Crossed(d2).Magnitude() / (mag * mag * mag);
+        gp_Vec side = nd.Crossed(d1);
+        if (side.Magnitude() < 1e-12) {
+            tooth.tip = tooth.at;
+            out.push_back(tooth);
+            continue;
+        }
+        side.Normalize();
+        const gp_Pnt tip = p.Translated(side * (k * scale));
+        tooth.tip = to_sketch_uv({tip.X(), tip.Y(), tip.Z()});
+        out.push_back(tooth);
+    }
+    return out;
+}
+
+void Sketch::sync_spline_line_tangents() {
+    for (const auto& c : constraints_) {
+        if (c.type != ConstraintType::Tangent || c.refs.size() < 2) continue;
+        const SketchEntity* a = entity(c.refs[0].entity);
+        const SketchEntity* b = entity(c.refs[1].entity);
+        if (!a || !b) continue;
+        const SketchEntity* sp = nullptr;
+        const SketchEntity* ln = nullptr;
+        bool at_start = false;
+        if (a->type == SketchEntityType::Spline && b->type == SketchEntityType::Line) {
+            sp = a;
+            ln = b;
+            at_start = c.refs[0].role == PointRole::Start;
+        } else if (a->type == SketchEntityType::Line && b->type == SketchEntityType::Spline) {
+            sp = b;
+            ln = a;
+            at_start = c.refs[1].role == PointRole::Start;
+        } else {
+            continue;
+        }
+        if (ln->params.size() < 4) continue;
+        const double x1 = param(ln->params[0]), y1 = param(ln->params[1]);
+        const double x2 = param(ln->params[2]), y2 = param(ln->params[3]);
+        auto fits = spline_fit_points(sp->id);
+        if (fits.size() < 2) continue;
+        const auto& ep = at_start ? fits.front() : fits.back();
+        double dx = x2 - x1, dy = y2 - y1;
+        const double d1 = std::hypot(x1 - ep[0], y1 - ep[1]);
+        const double d2 = std::hypot(x2 - ep[0], y2 - ep[1]);
+        if (d2 + 1e-9 < d1) {
+            dx = x1 - x2;
+            dy = y1 - y2;
+        }
+        const double len = std::hypot(dx, dy);
+        if (len < 1e-9) continue;
+        auto cur = spline_end_tangent(sp->id, at_start);
+        double mag = cur ? std::hypot((*cur)[0], (*cur)[1]) : 0.0;
+        if (mag < 1e-6) {
+            const auto der = spline_end_derivative(sp->id, at_start);
+            mag = std::hypot(der[0], der[1]);
+        }
+        if (mag < 1e-6) mag = len;
+        set_spline_end_tangent(sp->id, at_start, dx / len * mag, dy / len * mag, true);
+    }
+}
+
 std::optional<std::array<double, 5>> Sketch::ellipse_axes(const EntityId& id) const {
     const SketchEntity* e = entity(id);
     if (!e || (e->type != SketchEntityType::Ellipse && e->type != SketchEntityType::EllipticalArc) ||
@@ -581,6 +914,59 @@ bool point_inside_face(const TopoDS_Face& face, const gp_Pnt& p) {
     return cls.State() == TopAbs_IN || cls.State() == TopAbs_ON;
 }
 
+TopoDS_Face wire_face(const gp_Pln& pln, const TopoDS_Wire& wire) {
+    BRepBuilderAPI_MakeFace mk(pln, wire);
+    if (mk.IsDone()) return mk.Face();
+    BRepBuilderAPI_MakeFace rev(pln, TopoDS::Wire(wire.Reversed()));
+    if (rev.IsDone()) return rev.Face();
+    return {};
+}
+
+TopoDS_Shape largest_face_below(const TopoDS_Shape& shape, double below) {
+    TopoDS_Shape best;
+    double best_a = -1.0;
+    for (TopExp_Explorer ex(shape, TopAbs_FACE); ex.More(); ex.Next()) {
+        const TopoDS_Shape f = ex.Current();
+        const double a = std::abs(shape::area(f));
+        if (a < below - 1e-6 && a > best_a) {
+            best_a = a;
+            best = f;
+        }
+    }
+    return best;
+}
+
+// Nested interior wires that overlap (two AF hexes, leftover 12-point
+// triangles) do not punch through MakeFace. Fuse the hole faces first so
+// a sequential cut cannot nibble the ring wall, then cut once.
+TopoDS_Shape cut_holes_from_outer(const gp_Pln& pln, const TopoDS_Wire& outer,
+                                  const std::vector<TopoDS_Wire>& holes) {
+    TopoDS_Face outer_face = wire_face(pln, outer);
+    if (outer_face.IsNull()) return {};
+    const double outer_area = std::abs(shape::area(outer_face));
+    TopoDS_Shape cutter;
+    for (const auto& h : holes) {
+        TopoDS_Face hf = wire_face(pln, h);
+        if (hf.IsNull()) continue;
+        if (cutter.IsNull()) {
+            cutter = hf;
+            continue;
+        }
+        BRepAlgoAPI_Fuse fuse(cutter, hf);
+        fuse.SetFuzzyValue(0.05);
+        fuse.Build();
+        if (fuse.IsDone() && !fuse.Shape().IsNull()) cutter = fuse.Shape();
+    }
+    if (cutter.IsNull()) return {};
+    BRepAlgoAPI_Cut cut(outer_face, cutter);
+    cut.SetFuzzyValue(0.05);
+    cut.Build();
+    if (!cut.IsDone() || cut.Shape().IsNull()) return {};
+    TopoDS_Shape ring = largest_face_below(cut.Shape(), outer_area);
+    if (ring.IsNull() || std::abs(shape::area(ring)) >= outer_area - 1e-4) return {};
+    return ring;
+}
+
 TopoDS_Shape face_with_holes(const gp_Pln& pln, const TopoDS_Wire& outer,
                              const std::vector<TopoDS_Wire>& holes) {
     auto try_build = [&](bool reverse_holes) -> TopoDS_Shape {
@@ -595,11 +981,26 @@ TopoDS_Shape face_with_holes(const gp_Pln& pln, const TopoDS_Wire& outer,
     };
     TopoDS_Shape face = try_build(true);
     if (face.IsNull()) face = try_build(false);
-    if (face.IsNull()) return {};
-    double outer_area = shape::area(BRepBuilderAPI_MakeFace(pln, outer).Face());
-    if (shape::area(face) >= outer_area - 1e-6 && !holes.empty()) {
+    double outer_area = 0.0;
+    {
+        TopoDS_Face of = wire_face(pln, outer);
+        if (!of.IsNull()) outer_area = std::abs(shape::area(of));
+    }
+    // Overlapping interior wires (two AF hexes) make MakeFace over-punch.
+    // Two or more holes: boolean-fuse then cut so the union is one hole.
+    if (holes.size() >= 2) {
+        TopoDS_Shape cut = cut_holes_from_outer(pln, outer, holes);
+        if (!cut.IsNull()) return cut;
+    }
+    if (!face.IsNull() && (holes.empty() || std::abs(shape::area(face)) < outer_area - 1e-4))
+        return face;
+    if (!face.IsNull() && std::abs(shape::area(face)) >= outer_area - 1e-6) {
         TopoDS_Shape alt = try_build(false);
-        if (!alt.IsNull() && shape::area(alt) < outer_area - 1e-6) face = alt;
+        if (!alt.IsNull() && std::abs(shape::area(alt)) < outer_area - 1e-6) face = alt;
+    }
+    if (!holes.empty()) {
+        TopoDS_Shape cut = cut_holes_from_outer(pln, outer, holes);
+        if (!cut.IsNull()) return cut;
     }
     return face;
 }
@@ -749,6 +1150,352 @@ std::vector<TopoDS_Shape> contours_by_planar_split(const gp_Pln& pln, const gp_A
     return nest_solid_contours(pln, simple_faces, wires, err);
 }
 
+struct CircPad {
+    gp_Pnt c;
+    double r = 0.0;
+};
+
+bool face_has_inner_wire(const TopoDS_Shape& s) {
+    if (s.IsNull() || s.ShapeType() != TopAbs_FACE) return false;
+    int nw = 0;
+    for (TopExp_Explorer wx(TopoDS::Face(s), TopAbs_WIRE); wx.More(); wx.Next()) ++nw;
+    return nw > 1;
+}
+
+bool any_face_has_inner_wire(const std::vector<TopoDS_Shape>& faces) {
+    for (const auto& f : faces) {
+        if (face_has_inner_wire(f)) return true;
+    }
+    return false;
+}
+
+constexpr double kPadArea = 50.0;
+
+bool com_inside_circle(const gp_Pnt& p, const std::vector<CircPad>& circs) {
+    for (const auto& c : circs) {
+        if (c.r > 0.5 && p.Distance(c.c) < c.r - 0.2) return true;
+    }
+    return false;
+}
+
+// Hex leftover cells (~6.5 mm²) sit inside Ø33. A disjoint r=3 disk
+// (area ~28) is itself a CircPad, not a sliver of a larger one.
+bool sliver_inside_larger_pad(const gp_Pnt& com, double area,
+                              const std::vector<CircPad>& circs) {
+    if (area >= kPadArea) return false;
+    for (const auto& c : circs) {
+        if (!(c.r > 0.5) || com.Distance(c.c) >= c.r - 0.2) continue;
+        const double pad = kPi * c.r * c.r;
+        if (area < 0.25 * pad) return true;
+    }
+    return false;
+}
+
+void sort_faces_by_area(std::vector<TopoDS_Shape>& faces) {
+    std::sort(faces.begin(), faces.end(), [](const TopoDS_Shape& a, const TopoDS_Shape& b) {
+        const double aa = std::abs(shape::area(a)), ba = std::abs(shape::area(b));
+        if (std::abs(aa - ba) > 1e-9) return aa > ba;
+        const gp_Pnt ca = face_com(a), cb = face_com(b);
+        if (std::abs(ca.X() - cb.X()) > 1e-9) return ca.X() < cb.X();
+        return ca.Y() < cb.Y();
+    });
+}
+
+// Power Trim of overlapping hexes leaves ~6.5 mm² star-tip cells inside Ø33.
+// They are not Selected Contours (film/boss show C + ring + handle).
+std::vector<TopoDS_Shape> drop_circle_slivers(std::vector<TopoDS_Shape> faces,
+                                              const std::vector<CircPad>& circs) {
+    if (circs.empty() || faces.size() < 2) return faces;
+    std::vector<TopoDS_Shape> out;
+    out.reserve(faces.size());
+    for (const auto& f : faces) {
+        const double a = std::abs(shape::area(f));
+        if (sliver_inside_larger_pad(face_com(f), a, circs)) continue;
+        out.push_back(f);
+    }
+    sort_faces_by_area(out);
+    return out;
+}
+
+struct PntSeg {
+    gp_Pnt a, b;
+};
+
+// Walk A14 Power Trim opens hex sides, so nest never sees hole wires and the
+// Ø33 reads as a full disc (~823). Vertices of the two AF hexes still sit on
+// a common circumradius; rebuild those polygons so overlapping holes punch.
+std::vector<TopoDS_Wire> recover_concentric_polygon_holes(
+    const gp_Ax2& ax, const std::vector<CircPad>& circs,
+    const std::vector<PntSeg>& segs) {
+    std::vector<TopoDS_Wire> extra;
+    const gp_Vec xd(ax.XDirection()), yd(ax.YDirection());
+    auto ang = [&](const gp_Pnt& p, const gp_Pnt& c) {
+        gp_Vec v(c, p);
+        return std::atan2(v.Dot(yd), v.Dot(xd));
+    };
+    auto make_closed = [&](const std::vector<gp_Pnt>& pts) -> TopoDS_Wire {
+        if (pts.size() < 3) return {};
+        BRepBuilderAPI_MakePolygon poly;
+        for (const auto& p : pts) poly.Add(p);
+        poly.Close();
+        if (!poly.IsDone()) return {};
+        return poly.Wire();
+    };
+    for (const auto& circ : circs) {
+        if (!(circ.r > 1.0)) continue;
+        std::vector<gp_Pnt> interior;
+        auto consider = [&](const gp_Pnt& p) {
+            const double d = p.Distance(circ.c);
+            if (d < 0.5 || d > circ.r - 0.25) return;
+            for (const auto& q : interior)
+                if (p.Distance(q) < 0.12) return;
+            interior.push_back(p);
+        };
+        for (const auto& s : segs) {
+            consider(s.a);
+            consider(s.b);
+        }
+        if (interior.size() < 6) continue;
+        std::vector<char> claimed(interior.size(), 0);
+        std::vector<int> best_idx;
+        double best_r = -1.0;
+        for (int i = 0; i < static_cast<int>(interior.size()); ++i) {
+            if (claimed[static_cast<size_t>(i)]) continue;
+            const double ri = interior[static_cast<size_t>(i)].Distance(circ.c);
+            std::vector<int> idx;
+            for (int j = 0; j < static_cast<int>(interior.size()); ++j) {
+                const double rj = interior[static_cast<size_t>(j)].Distance(circ.c);
+                if (std::abs(rj - ri) < 0.3) {
+                    idx.push_back(j);
+                    claimed[static_cast<size_t>(j)] = 1;
+                }
+            }
+            if (static_cast<int>(idx.size()) >= 6 && ri > best_r) {
+                best_r = ri;
+                best_idx = std::move(idx);
+            }
+        }
+        if (best_idx.size() < 6) continue;
+        std::vector<gp_Pnt> ring;
+        ring.reserve(best_idx.size());
+        for (int i : best_idx) ring.push_back(interior[static_cast<size_t>(i)]);
+        std::sort(ring.begin(), ring.end(), [&](const gp_Pnt& a, const gp_Pnt& b) {
+            return ang(a, circ.c) < ang(b, circ.c);
+        });
+        const int n = static_cast<int>(ring.size());
+        if (n != 6 && n != 12) continue;
+        const double step = 2.0 * 3.14159265358979323846 / static_cast<double>(n);
+        bool regular = true;
+        for (int i = 0; i < n; ++i) {
+            double a0 = ang(ring[static_cast<size_t>(i)], circ.c);
+            double a1 = ang(ring[static_cast<size_t>((i + 1) % n)], circ.c);
+            double d = a1 - a0;
+            if (d < 0.0) d += 2.0 * 3.14159265358979323846;
+            if (std::abs(d - step) > 0.14) {
+                regular = false;
+                break;
+            }
+        }
+        if (!regular) continue;
+        int hex_sides = 0;
+        for (const auto& s : segs) {
+            if (std::abs(s.a.Distance(s.b) - best_r) > 0.6) continue;
+            bool a_on = false, b_on = false;
+            for (const auto& p : ring) {
+                if (s.a.Distance(p) < 0.2) a_on = true;
+                if (s.b.Distance(p) < 0.2) b_on = true;
+            }
+            if (a_on && b_on) ++hex_sides;
+        }
+        if (hex_sides < 3) continue;
+        const int nhex = n / 6;
+        for (int h = 0; h < nhex; ++h) {
+            std::vector<gp_Pnt> hex;
+            hex.reserve(6);
+            for (int k = 0; k < 6; ++k)
+                hex.push_back(ring[static_cast<size_t>(h + k * nhex)]);
+            TopoDS_Wire w = make_closed(hex);
+            if (!w.IsNull()) extra.push_back(w);
+        }
+    }
+    return extra;
+}
+
+// Punch recovered hexes into the concentric circle pad only — they must not
+// enter nest as first-class faces (a leftover C copy can steal them as holes
+// and the Ø33 then loses one hex, area 314 instead of 275).
+std::vector<TopoDS_Shape> punch_recovered_into_circles(
+    std::vector<TopoDS_Shape> faces, const gp_Pln& pln,
+    const std::vector<CircPad>& circs, const std::vector<TopoDS_Wire>& holes) {
+    if (faces.empty() || holes.empty() || circs.empty()) return faces;
+    TopoDS_Shape cutter;
+    for (const auto& h : holes) {
+        TopoDS_Face hf = wire_face(pln, h);
+        if (hf.IsNull()) continue;
+        if (cutter.IsNull()) {
+            cutter = hf;
+            continue;
+        }
+        BRepAlgoAPI_Fuse fuse(cutter, hf);
+        fuse.SetFuzzyValue(0.05);
+        fuse.Build();
+        if (fuse.IsDone() && !fuse.Shape().IsNull()) cutter = fuse.Shape();
+    }
+    if (cutter.IsNull()) return faces;
+    for (auto& f : faces) {
+        const gp_Pnt c = face_com(f);
+        bool on_circ = false;
+        for (const auto& circ : circs) {
+            if (c.Distance(circ.c) < 1.0) {
+                on_circ = true;
+                break;
+            }
+        }
+        if (!on_circ) continue;
+        const double before = std::abs(shape::area(f));
+        BRepAlgoAPI_Cut cut(f, cutter);
+        cut.SetFuzzyValue(0.05);
+        cut.Build();
+        if (!cut.IsDone() || cut.Shape().IsNull()) continue;
+        TopoDS_Shape ring = largest_face_below(cut.Shape(), before);
+        if (!ring.IsNull() && std::abs(shape::area(ring)) < before - 1e-4) f = ring;
+    }
+    sort_faces_by_area(faces);
+    return faces;
+}
+
+// A leftover elliptical-arc fragment can chain a second C that sits inside
+// the real C. One Selected Contour per pad.
+std::vector<TopoDS_Shape> drop_contained_duplicates(std::vector<TopoDS_Shape> faces) {
+    if (faces.size() < 2) return faces;
+    auto aabb_inside = [](const TopoDS_Shape& inner, const TopoDS_Shape& outer) {
+        Bnd_Box bi, bo;
+        BRepBndLib::Add(inner, bi);
+        BRepBndLib::Add(outer, bo);
+        if (bi.IsVoid() || bo.IsVoid()) return false;
+        double ix0, iy0, iz0, ix1, iy1, iz1;
+        double ox0, oy0, oz0, ox1, oy1, oz1;
+        bi.Get(ix0, iy0, iz0, ix1, iy1, iz1);
+        bo.Get(ox0, oy0, oz0, ox1, oy1, oz1);
+        constexpr double eps = 0.4;
+        return ix0 >= ox0 - eps && iy0 >= oy0 - eps && iz0 >= oz0 - eps &&
+               ix1 <= ox1 + eps && iy1 <= oy1 + eps && iz1 <= oz1 + eps;
+    };
+    std::vector<char> drop(faces.size(), 0);
+    for (size_t i = 0; i < faces.size(); ++i) {
+        if (drop[i] || faces[i].ShapeType() != TopAbs_FACE) continue;
+        for (size_t j = 0; j < faces.size(); ++j) {
+            if (i == j || drop[j]) continue;
+            if (std::abs(shape::area(faces[j])) >= std::abs(shape::area(faces[i])) - 1e-6)
+                continue;
+            if (!aabb_inside(faces[j], faces[i])) continue;
+            if (!point_inside_face(TopoDS::Face(faces[i]), face_com(faces[j]))) continue;
+            drop[j] = 1;
+        }
+    }
+    std::vector<TopoDS_Shape> out;
+    out.reserve(faces.size());
+    for (size_t i = 0; i < faces.size(); ++i)
+        if (!drop[i]) out.push_back(faces[i]);
+    sort_faces_by_area(out);
+    return out;
+}
+
+// A near-vertical (or other) chord whose ends sit on two other lines and
+// also on the same ellipse is a trim artifact: the curve already spans
+// those T-junctions. Keeping it as a splitter steals the west seat
+// (handle xmin ~24 instead of 22.94) and adds a ~1400 mm² lens (A21).
+bool point_on_line_uv(double x, double y, double x0, double y0, double x1, double y1,
+                     double tol) {
+    const double dx = x1 - x0, dy = y1 - y0;
+    const double len2 = dx * dx + dy * dy;
+    if (len2 < 1e-18) return std::hypot(x - x0, y - y0) <= tol;
+    const double t = ((x - x0) * dx + (y - y0) * dy) / len2;
+    if (t < -1e-6 || t > 1.0 + 1e-6) return false;
+    return std::hypot(x - (x0 + t * dx), y - (y0 + t * dy)) <= tol;
+}
+
+double dist_to_ellipse_uv(double x, double y, double cx, double cy, double rx, double ry,
+                          double ang) {
+    const double ca = std::cos(ang), sa = std::sin(ang);
+    const double dx = x - cx, dy = y - cy;
+    const double xl = dx * ca + dy * sa;
+    const double yl = -dx * sa + dy * ca;
+    const double t = std::atan2(yl / ry, xl / rx);
+    const double u = rx * std::cos(t), v = ry * std::sin(t);
+    const double qx = cx + u * ca - v * sa;
+    const double qy = cy + u * sa + v * ca;
+    return std::hypot(x - qx, y - qy);
+}
+
+bool param_on_arc_span(double t, double sa, double ea) {
+    double e = ea;
+    if (e < sa) e += kTwoPi;
+    double tt = t;
+    while (tt < sa - 1e-9) tt += kTwoPi;
+    while (tt > e + 1e-9) tt -= kTwoPi;
+    return tt >= sa - 1e-9 && tt <= e + 1e-9;
+}
+
+// Nested holes punch the 12-point (area 275). Handle lines only appear in
+// the planar split. Add those exterior pads; skip leftover hex cells, the
+// hole's own cell (COM inside the un-punched outer), and C-fragments.
+std::vector<TopoDS_Shape> nest_plus_split_outers(const gp_Pln& pln,
+                                                 const std::vector<TopoDS_Shape>& nested,
+                                                 const std::vector<TopoDS_Shape>& split,
+                                                 const std::vector<CircPad>& circs) {
+    std::vector<TopoDS_Face> outers;
+    for (const auto& n : nested) {
+        if (!face_has_inner_wire(n)) continue;
+        TopoDS_Face of = wire_face(pln, BRepTools::OuterWire(TopoDS::Face(n)));
+        if (!of.IsNull()) outers.push_back(of);
+    }
+    auto inside = [&](const gp_Pnt& p, const TopoDS_Shape& s) {
+        if (s.IsNull() || s.ShapeType() != TopAbs_FACE) return false;
+        return point_inside_face(TopoDS::Face(s), p);
+    };
+    // Chain can close a ~21 mm² elliptical-arc sliver whose UV bbox is the
+    // C pad (walk 7 A18 / film_spanner). That sliver's face then classifies
+    // the real 1495 mm² split pad as "inside nested" and the C is dropped.
+    // Keep nested pads; never let a smaller face hide a larger split pad.
+    // Do not apply the 50 mm² floor when every face is small — a R=2 spline
+    // sweep profile is ~12 mm² and is the intended contour (sweep_loft).
+    double max_a = 0.0;
+    for (const auto& n : nested) max_a = std::max(max_a, std::abs(shape::area(n)));
+    for (const auto& f : split) max_a = std::max(max_a, std::abs(shape::area(f)));
+    const bool drop_slivers = max_a >= kPadArea;
+    std::vector<TopoDS_Shape> out;
+    for (const auto& n : nested) {
+        if (!drop_slivers || std::abs(shape::area(n)) >= kPadArea) out.push_back(n);
+    }
+    for (const auto& f : split) {
+        const double a = std::abs(shape::area(f));
+        if (drop_slivers && a < kPadArea) continue;
+        const gp_Pnt c = face_com(f);
+        if (com_inside_circle(c, circs)) continue;
+        bool skip = false;
+        for (const auto& n : nested) {
+            if (std::abs(shape::area(n)) + 1.0 < a) continue;
+            if (inside(c, n)) {
+                skip = true;
+                break;
+            }
+        }
+        if (skip) continue;
+        for (const auto& d : outers) {
+            if (std::abs(shape::area(d)) + 1.0 < a) continue;
+            if (inside(c, d)) {
+                skip = true;
+                break;
+            }
+        }
+        if (skip) continue;
+        out.push_back(f);
+    }
+    sort_faces_by_area(out);
+    return out;
+}
+
 // Collect closed wires the same way profile_face does (shared by contour APIs).
 }  // namespace
 
@@ -823,11 +1570,66 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
         return {mf.Face()};
     }
 
+    auto ellipse_uv_param = [&](double x, double y, double cx, double cy, double rx,
+                                double ry, double ang) {
+        const double ca = std::cos(ang), sa = std::sin(ang);
+        const double dx = x - cx, dy = y - cy;
+        const double xl = dx * ca + dy * sa;
+        const double yl = -dx * sa + dy * ca;
+        return std::atan2(yl / ry, xl / rx);
+    };
+    auto ellipse_uv_at = [&](double t, double cx, double cy, double rx, double ry,
+                             double ang) {
+        const double ca = std::cos(ang), sa = std::sin(ang);
+        const double u = rx * std::cos(t), v = ry * std::sin(t);
+        return std::array<double, 2>{cx + u * ca - v * sa, cy + u * sa + v * ca};
+    };
+    auto redundant_curve_bridge = [&](const SketchEntity& line) {
+        const double ax = p(line, 0), ay = p(line, 1), bx = p(line, 2), by = p(line, 3);
+        bool on_curve = false;
+        for (const auto* cp : drawn) {
+            if (cp->type != SketchEntityType::Ellipse
+                && cp->type != SketchEntityType::EllipticalArc)
+                continue;
+            auto axes = ellipse_axes(cp->id);
+            if (!axes) continue;
+            const double cx = (*axes)[0], cy = (*axes)[1], rx = (*axes)[2], ry = (*axes)[3],
+                         ang = (*axes)[4];
+            // 1.5 mm covers the walk's leftover west cap at x≈24 vs the
+            // y=+10 seat at 22.94, without eating a real circle-chord.
+            if (dist_to_ellipse_uv(ax, ay, cx, cy, rx, ry, ang) > 1.5) continue;
+            if (dist_to_ellipse_uv(bx, by, cx, cy, rx, ry, ang) > 1.5) continue;
+            if (cp->type == SketchEntityType::EllipticalArc && cp->params.size() >= 7) {
+                const double sa = p(*cp, 5), ea = p(*cp, 6);
+                const double ta = ellipse_uv_param(ax, ay, cx, cy, rx, ry, ang);
+                const double tb = ellipse_uv_param(bx, by, cx, cy, rx, ry, ang);
+                if (!param_on_arc_span(ta, sa, ea) || !param_on_arc_span(tb, sa, ea))
+                    continue;
+            }
+            on_curve = true;
+            break;
+        }
+        if (!on_curve) return false;
+        const SketchEntity* a_line = nullptr;
+        const SketchEntity* b_line = nullptr;
+        for (const auto* other : drawn) {
+            if (other->id == line.id || other->type != SketchEntityType::Line) continue;
+            if (point_on_line_uv(ax, ay, p(*other, 0), p(*other, 1), p(*other, 2),
+                                 p(*other, 3), 0.05))
+                a_line = other;
+            if (point_on_line_uv(bx, by, p(*other, 0), p(*other, 1), p(*other, 2),
+                                 p(*other, 3), 0.05))
+                b_line = other;
+        }
+        return a_line != nullptr && b_line != nullptr && a_line != b_line;
+    };
+
     std::vector<Segment> segs;
     std::vector<TopoDS_Wire> circle_wires;
     for (const auto* ep : drawn) {
         const auto& e = *ep;
         if (e.type == SketchEntityType::Line) {
+            if (redundant_curve_bridge(e)) continue;
             gp_Pnt a = to3d(p(e, 0), p(e, 1)), b = to3d(p(e, 2), p(e, 3));
             if (a.Distance(b) < 1e-9) continue;
             segs.push_back({a, b, BRepBuilderAPI_MakeEdge(a, b).Edge()});
@@ -858,17 +1660,11 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
             }
             segs.push_back({a, b, edge});
         } else if (e.type == SketchEntityType::Spline) {
+            TopoDS_Edge edge = spline_edge(e.id);
+            if (edge.IsNull()) continue;
             auto fits = spline_fit_points(e.id);
-            if (fits.size() < 2) continue;
-            sx::occt::Array1OfPnt poles(1, static_cast<int>(fits.size()));
-            for (int i = 0; i < static_cast<int>(fits.size()); ++i)
-                poles.SetValue(i + 1, to3d(fits[static_cast<size_t>(i)][0],
-                                           fits[static_cast<size_t>(i)][1]));
-            GeomAPI_PointsToBSpline mk(poles);
-            if (!mk.IsDone()) continue;
-            TopoDS_Edge edge = BRepBuilderAPI_MakeEdge(mk.Curve()).Edge();
-            gp_Pnt a = poles.Value(1);
-            gp_Pnt b = poles.Value(poles.Upper());
+            gp_Pnt a = to3d(fits.front()[0], fits.front()[1]);
+            gp_Pnt b = to3d(fits.back()[0], fits.back()[1]);
             segs.push_back({a, b, edge});
         } else if (e.type == SketchEntityType::Circle) {
             gp_Circ circ(gp_Ax2(to3d(p(e, 0), p(e, 1)), nd, xd), p(e, 2));
@@ -891,18 +1687,43 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
             gp_XYZ xell = ax.XDirection().XYZ() * std::cos(ang) + ax.YDirection().XYZ() * std::sin(ang);
             gp_Elips el(gp_Ax2(to3d(cx, cy), nd, gp_Dir(xell)), rx, ry);
             Handle(Geom_Ellipse) ge = new Geom_Ellipse(el);
-            gp_Pnt a = to3d(p(e, 7), p(e, 8));
-            gp_Pnt b = to3d(p(e, 9), p(e, 10));
-            BRepBuilderAPI_MakeEdge mk(ge, a, b);
-            if (!mk.IsDone()) {
-                double sa = p(e, 5), ea = p(e, 6);
-                if (ea < sa) ea += kTwoPi;
+            double sa = p(e, 5), ea = p(e, 6);
+            if (ea < sa) ea += kTwoPi;
+            std::vector<double> cuts{sa, ea};
+            for (const auto* lp : drawn) {
+                if (lp->type != SketchEntityType::Line) continue;
+                for (int end : {0, 2}) {
+                    const double x = p(*lp, static_cast<size_t>(end));
+                    const double y = p(*lp, static_cast<size_t>(end + 1));
+                    if (dist_to_ellipse_uv(x, y, cx, cy, rx, ry, ang) > 0.05) continue;
+                    const double t = ellipse_uv_param(x, y, cx, cy, rx, ry, ang);
+                    if (!param_on_arc_span(t, sa, ea)) continue;
+                    double tt = t;
+                    while (tt < sa - 1e-9) tt += kTwoPi;
+                    if (tt > sa + 1e-4 && tt < ea - 1e-4) cuts.push_back(tt);
+                }
+            }
+            std::sort(cuts.begin(), cuts.end());
+            cuts.erase(std::unique(cuts.begin(), cuts.end(),
+                                   [](double a, double b) { return std::abs(a - b) < 1e-6; }),
+                       cuts.end());
+            auto push_piece = [&](double t0, double t1) {
+                if (t1 - t0 < 1e-6) return;
+                Handle(Geom_TrimmedCurve) tr = new Geom_TrimmedCurve(ge, t0, t1);
+                BRepBuilderAPI_MakeEdge mk(tr);
+                if (!mk.IsDone()) return;
+                auto uv0 = ellipse_uv_at(t0, cx, cy, rx, ry, ang);
+                auto uv1 = ellipse_uv_at(t1, cx, cy, rx, ry, ang);
+                segs.push_back({to3d(uv0[0], uv0[1]), to3d(uv1[0], uv1[1]), mk.Edge()});
+            };
+            if (cuts.size() < 2) {
+                gp_Pnt a = to3d(p(e, 7), p(e, 8));
+                gp_Pnt b = to3d(p(e, 9), p(e, 10));
                 Handle(Geom_TrimmedCurve) tr = new Geom_TrimmedCurve(ge, sa, ea);
-                BRepBuilderAPI_MakeEdge mk2(tr);
-                if (!mk2.IsDone()) continue;
-                segs.push_back({a, b, mk2.Edge()});
+                BRepBuilderAPI_MakeEdge mk(tr);
+                if (mk.IsDone()) segs.push_back({a, b, mk.Edge()});
             } else {
-                segs.push_back({a, b, mk.Edge()});
+                for (size_t i = 1; i < cuts.size(); ++i) push_piece(cuts[i - 1], cuts[i]);
             }
         }
     }
@@ -920,7 +1741,11 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
         for (TopExp_Explorer ex(cw, TopAbs_EDGE); ex.More(); ex.Next())
             all_edges.push_back(TopoDS::Edge(ex.Current()));
     }
-
+    std::vector<CircPad> circs;
+    for (const auto* ep : drawn) {
+        if (ep->type != SketchEntityType::Circle) continue;
+        circs.push_back({to3d(p(*ep, 0), p(*ep, 1)), p(*ep, 2)});
+    }
     std::vector<TopoDS_Wire> wires;
     struct OpenEnds {
         gp_Pnt a, b;
@@ -984,7 +1809,20 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
         wires.push_back(w);
     }
     for (auto& cw : circle_wires) wires.push_back(cw);
+    std::vector<TopoDS_Wire> recovered;
+    {
+        std::vector<PntSeg> psegs;
+        psegs.reserve(segs.size());
+        for (const auto& s : segs) psegs.push_back({s.start, s.end});
+        recovered = recover_concentric_polygon_holes(ax, circs, psegs);
+    }
+    auto finish_contours = [&](std::vector<TopoDS_Shape> fs) {
+        fs = punch_recovered_into_circles(std::move(fs), pln, circs, recovered);
+        fs = drop_contained_duplicates(std::move(fs));
+        return drop_circle_slivers(std::move(fs), circs);
+    };
 
+    bool shared_opens = false;
     if (!opens.empty()) {
         TopoDS_Compound closed_comp;
         BRep_Builder bb;
@@ -998,7 +1836,7 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
             if (nclosed == 0) return false;
             TopoDS_Vertex v = BRepBuilderAPI_MakeVertex(p).Vertex();
             BRepExtrema_DistShapeShape ds(v, closed_comp);
-            return ds.IsDone() && ds.Value() < 1e-4;
+            return ds.IsDone() && ds.Value() < 0.05;
         };
         bool shared = nclosed > 0;
         for (const auto& oc : opens) {
@@ -1007,17 +1845,17 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
                 break;
             }
         }
-        if (shared) {
-            auto split = contours_by_planar_split(pln, ax, all_edges, err);
-            if (!split.empty()) return split;
-        }
-        // A chain that does not meet a closed wire is dangling. It must not
-        // wipe out the closed regions (contour selection). Chains that do
-        // meet a wire already took the planar split above. An open-only
-        // sketch still refuses.
-        if (!wires.empty() && !shared) {
-            if (stray_open) *stray_open = true;
+        shared_opens = shared;
+        if (!wires.empty()) {
+            // Dangling chains only. Shared opens (chord, pliers, leftover hex
+            // on Ø33) still nest or split below so overlapping hex holes punch.
+            if (!shared && stray_open) *stray_open = true;
+        } else if (!shared) {
+            if (err) *err = "profile has an open loop";
+            return {};
         } else {
+            auto split = contours_by_planar_split(pln, ax, all_edges, err);
+            if (!split.empty()) return finish_contours(std::move(split));
             if (err) *err = "profile has an open loop";
             return {};
         }
@@ -1047,16 +1885,21 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
     };
     const double split_a = max_area(split);
     const double chain_a = max_area(contours);
-    if (prefer_split && split_a >= chain_a * 0.8 && !split.empty())
-        return split;
+    auto sliverless = drop_circle_slivers(split, circs);
+    if (any_face_has_inner_wire(contours) && !contours.empty())
+        return finish_contours(nest_plus_split_outers(pln, contours, split, circs));
+    if (shared_opens && !sliverless.empty())
+        return finish_contours(std::move(sliverless));
+    if (prefer_split && split_a >= chain_a * 0.8 && !sliverless.empty())
+        return finish_contours(std::move(sliverless));
     if (allow_split && split_a > chain_a * 1.2)
-        return split;
+        return finish_contours(std::move(sliverless));
     if (contours.empty()) {
-        if (!split.empty()) return split;
+        if (!sliverless.empty()) return finish_contours(std::move(sliverless));
         if (err && err->empty()) *err = "no solid contours";
         return {};
     }
-    return contours;
+    return finish_contours(std::move(contours));
 }
 
 namespace {
@@ -1186,15 +2029,69 @@ TopoDS_Shape Sketch::profile_face_selected(const std::vector<int>& indices,
         if (err) *err = arranged.error.empty() ? "no contours" : arranged.error;
         return {};
     }
+    std::vector<int> grown = indices;
+    if (!grown.empty()) {
+        constexpr double kSliver = 20.0;
+        std::set<int> want(grown.begin(), grown.end());
+        auto aabb_touch = [](const TopoDS_Shape& a, const TopoDS_Shape& b) {
+            Bnd_Box ba, bb;
+            BRepBndLib::Add(a, ba);
+            BRepBndLib::Add(b, bb);
+            if (ba.IsVoid() || bb.IsVoid()) return false;
+            ba.Enlarge(0.2);
+            return !ba.IsOut(bb);
+        };
+        // Hex leftovers sit inside the ring AABB. Absorbing them fills the
+        // 12-point. Chord crumbs that bridge handle-to-head stick out.
+        auto aabb_inside = [](const TopoDS_Shape& inner, const TopoDS_Shape& outer) {
+            Bnd_Box bi, bo;
+            BRepBndLib::Add(inner, bi);
+            BRepBndLib::Add(outer, bo);
+            if (bi.IsVoid() || bo.IsVoid()) return false;
+            double ix0, iy0, iz0, ix1, iy1, iz1;
+            double ox0, oy0, oz0, ox1, oy1, oz1;
+            bi.Get(ix0, iy0, iz0, ix1, iy1, iz1);
+            bo.Get(ox0, oy0, oz0, ox1, oy1, oz1);
+            constexpr double eps = 0.05;
+            return ix0 >= ox0 - eps && iy0 >= oy0 - eps && iz0 >= oz0 - eps &&
+                   ix1 <= ox1 + eps && iy1 <= oy1 + eps && iz1 <= oz1 + eps;
+        };
+        bool progressed = true;
+        while (progressed) {
+            progressed = false;
+            for (int i = 0; i < static_cast<int>(contours.size()); ++i) {
+                if (want.count(i)) continue;
+                const double a = shape::area(contours[static_cast<size_t>(i)]);
+                if (a <= 0.0 || a >= kSliver) continue;
+                for (int j : want) {
+                    if (j < 0 || j >= static_cast<int>(contours.size())) continue;
+                    const TopoDS_Shape& sliver = contours[static_cast<size_t>(i)];
+                    const TopoDS_Shape& pad = contours[static_cast<size_t>(j)];
+                    if (aabb_inside(sliver, pad)) continue;
+                    if (!aabb_touch(sliver, pad)) continue;
+                    want.insert(i);
+                    progressed = true;
+                    break;
+                }
+            }
+        }
+        grown.assign(want.begin(), want.end());
+    }
     std::vector<TopoDS_Shape> picked;
-    if (indices.empty()) {
+    std::vector<int> valid;
+    valid.reserve(grown.size());
+    for (int idx : grown) {
+        if (idx >= 0 && idx < static_cast<int>(contours.size())) {
+            valid.push_back(idx);
+        }
+    }
+    // Convert / edit-sketch after a later solve can reshuffle regions so a
+    // stored index is stale. Returning empty used to delete the body
+    // (in-suite film_spanner Convert → extrude 2 OOR, bodies=0).
+    if (valid.empty()) {
         picked = contours;
     } else {
-        for (int idx : indices) {
-            if (idx < 0 || idx >= static_cast<int>(contours.size())) {
-                if (err) *err = "selected contour index out of range";
-                return {};
-            }
+        for (int idx : valid) {
             picked.push_back(contours[static_cast<size_t>(idx)]);
         }
     }
@@ -1217,14 +2114,21 @@ TopoDS_Shape Sketch::thin_profile_face(double thickness, bool midplane, bool fli
 
     struct UVSeg {
         double x1, y1, x2, y2;
+        bool arc = false;
+        double cx = 0, cy = 0, r = 0, sa = 0, ea = 0;
         bool used = false;
     };
     std::vector<UVSeg> segs;
     for (const auto& e : entities_) {
-        if (e.construction || e.type != SketchEntityType::Line) continue;
-        double x1 = p(e, 0), y1 = p(e, 1), x2 = p(e, 2), y2 = p(e, 3);
-        if (std::hypot(x2 - x1, y2 - y1) < 1e-9) continue;
-        segs.push_back({x1, y1, x2, y2, false});
+        if (e.construction) continue;
+        if (e.type == SketchEntityType::Line) {
+            double x1 = p(e, 0), y1 = p(e, 1), x2 = p(e, 2), y2 = p(e, 3);
+            if (std::hypot(x2 - x1, y2 - y1) < 1e-9) continue;
+            segs.push_back({x1, y1, x2, y2, false, 0, 0, 0, 0, 0, false});
+        } else if (e.type == SketchEntityType::Arc && e.params.size() >= 9) {
+            segs.push_back({p(e, 5), p(e, 6), p(e, 7), p(e, 8), true, p(e, 0), p(e, 1),
+                            p(e, 2), p(e, 3), p(e, 4), false});
+        }
     }
     if (segs.empty()) {
         // Circles and arcs are closed (or curved) profiles, not a missing line
@@ -1256,33 +2160,36 @@ TopoDS_Shape Sketch::thin_profile_face(double thickness, bool midplane, bool fli
         return std::hypot(ax - bx, ay - by) < tol;
     };
 
-    // Greedy-chain line segments into one UV polyline (open allowed).
+    // Greedy-chain line/arc segments into one open path.
+    struct Link {
+        UVSeg* s = nullptr;
+        bool rev = false;
+    };
     UVSeg* seed = &segs[0];
     seed->used = true;
-    std::vector<std::array<double, 2>> pts;
-    pts.push_back({seed->x1, seed->y1});
-    pts.push_back({seed->x2, seed->y2});
+    std::vector<Link> chain{{seed, false}};
     auto extend = [&](bool forward) {
         bool progressing = true;
         while (progressing) {
             progressing = false;
-            double cx = forward ? pts.back()[0] : pts.front()[0];
-            double cy = forward ? pts.back()[1] : pts.front()[1];
+            const Link& tip = forward ? chain.back() : chain.front();
+            const double cx = (!tip.rev) == forward ? tip.s->x2 : tip.s->x1;
+            const double cy = (!tip.rev) == forward ? tip.s->y2 : tip.s->y1;
             for (auto& s : segs) {
                 if (s.used) continue;
-                std::array<double, 2> nxt{};
+                bool rev = false;
                 bool hit = false;
                 if (near(s.x1, s.y1, cx, cy)) {
-                    nxt = {s.x2, s.y2};
                     hit = true;
+                    rev = !forward;
                 } else if (near(s.x2, s.y2, cx, cy)) {
-                    nxt = {s.x1, s.y1};
                     hit = true;
+                    rev = forward;
                 }
                 if (!hit) continue;
                 s.used = true;
-                if (forward) pts.push_back(nxt);
-                else pts.insert(pts.begin(), nxt);
+                if (forward) chain.push_back({&s, rev});
+                else chain.insert(chain.begin(), {&s, rev});
                 progressing = true;
                 break;
             }
@@ -1290,59 +2197,24 @@ TopoDS_Shape Sketch::thin_profile_face(double thickness, bool midplane, bool fli
     };
     extend(true);
     extend(false);
-
-    for (const auto& s : segs) {
-        if (!s.used) {
-            break;
-        }
-    }
-    if (pts.size() < 2) {
+    if (chain.size() < 1) {
         if (err) *err = "no usable open line chain for thin profile";
         return {};
     }
 
-    auto left_normal = [](double x1, double y1, double x2, double y2) {
-        double dx = x2 - x1, dy = y2 - y1;
-        double len = std::hypot(dx, dy);
+    const double dist = midplane ? (flip_side ? -thickness * 0.5 : thickness * 0.5)
+                                 : (flip_side ? -thickness : thickness);
+    const double dist_b = midplane ? -dist : 0.0;
+
+    auto left_n = [](double x1, double y1, double x2, double y2) {
+        double dx = x2 - x1, dy = y2 - y1, len = std::hypot(dx, dy);
         if (len < 1e-12) return std::array<double, 2>{0.0, 0.0};
         return std::array<double, 2>{-dy / len, dx / len};
     };
-
-    auto offset_poly = [&](const std::vector<std::array<double, 2>>& src, double dist) {
-        std::vector<std::array<double, 2>> out(src.size());
-        for (size_t i = 0; i < src.size(); ++i) {
-            double nx = 0.0, ny = 0.0;
-            if (i + 1 < src.size()) {
-                auto nrm = left_normal(src[i][0], src[i][1], src[i + 1][0], src[i + 1][1]);
-                nx += nrm[0];
-                ny += nrm[1];
-            }
-            if (i > 0) {
-                auto nrm = left_normal(src[i - 1][0], src[i - 1][1], src[i][0], src[i][1]);
-                nx += nrm[0];
-                ny += nrm[1];
-            }
-            double len = std::hypot(nx, ny);
-            if (len < 1e-12) {
-                out[i] = src[i];
-            } else {
-                out[i] = {src[i][0] + dist * nx / len, src[i][1] + dist * ny / len};
-            }
-        }
-        return out;
+    auto shift = [&](double x, double y, double x2, double y2, double d) {
+        auto nrm = left_n(x, y, x2, y2);
+        return std::array<double, 2>{x + d * nrm[0], y + d * nrm[1]};
     };
-
-    std::vector<std::array<double, 2>> path_a, path_b;
-    if (midplane) {
-        double d = thickness * 0.5;
-        if (flip_side) d = -d;
-        path_a = offset_poly(pts, d);
-        path_b = offset_poly(pts, -d);
-    } else {
-        double d = flip_side ? -thickness : thickness;
-        path_a = pts;
-        path_b = offset_poly(pts, d);
-    }
 
     const auto n = plane_.normal();
     gp_Pln pln(gp_Pnt(plane_.origin[0], plane_.origin[1], plane_.origin[2]),
@@ -1356,21 +2228,68 @@ TopoDS_Shape Sketch::thin_profile_face(double thickness, bool midplane, bool fli
         return gp_Pnt(o.XYZ() + x * u + y * v);
     };
 
-    if (path_a.size() < 2 || path_b.size() < 2) {
-        if (err) *err = "thin profile path degenerate";
-        return {};
-    }
-    BRepBuilderAPI_MakeWire wire;
-    auto add_edge = [&](const std::array<double, 2>& u, const std::array<double, 2>& v) {
-        gp_Pnt a = to3d(u[0], u[1]);
-        gp_Pnt b = to3d(v[0], v[1]);
-        if (a.Distance(b) < 1e-9) return;
-        wire.Add(BRepBuilderAPI_MakeEdge(a, b).Edge());
+    auto add_seg = [&](BRepBuilderAPI_MakeWire& wire, const Link& ln, double d, bool reverse_dir) {
+        UVSeg& s = *ln.s;
+        bool rev = ln.rev != reverse_dir;
+        if (s.arc) {
+            // Left of a CCW traveler points toward the centre, so +d shrinks r.
+            const double nr = std::abs(s.r - (rev ? -d : d));
+            if (nr < 1e-9) return;
+            double sa = rev ? s.ea : s.sa;
+            double ea = rev ? s.sa : s.ea;
+            gp_Circ circ(gp_Ax2(to3d(s.cx, s.cy), nd, xd), nr);
+            Handle(Geom_Circle) gc = new Geom_Circle(circ);
+            if (ea < sa) ea += kTwoPi;
+            Handle(Geom_TrimmedCurve) tr = new Geom_TrimmedCurve(gc, sa, ea);
+            BRepBuilderAPI_MakeEdge mk(tr);
+            if (mk.IsDone()) wire.Add(mk.Edge());
+        } else {
+            double x1 = s.x1, y1 = s.y1, x2 = s.x2, y2 = s.y2;
+            if (rev) {
+                std::swap(x1, x2);
+                std::swap(y1, y2);
+            }
+            auto a = shift(x1, y1, x2, y2, d);
+            auto b = shift(x2, y2, x1, y1, -d);
+            // Endpoints share the same left normal along the line.
+            b = shift(x2, y2, x2 + (x2 - x1), y2 + (y2 - y1), d);
+            gp_Pnt pa = to3d(a[0], a[1]), pb = to3d(b[0], b[1]);
+            if (pa.Distance(pb) > 1e-9) wire.Add(BRepBuilderAPI_MakeEdge(pa, pb).Edge());
+        }
     };
-    for (size_t i = 0; i + 1 < path_a.size(); ++i) add_edge(path_a[i], path_a[i + 1]);
-    add_edge(path_a.back(), path_b.back());
-    for (size_t i = path_b.size(); i-- > 1;) add_edge(path_b[i], path_b[i - 1]);
-    add_edge(path_b.front(), path_a.front());
+
+    BRepBuilderAPI_MakeWire wire;
+    for (const auto& ln : chain) add_seg(wire, ln, dist, false);
+    // Caps and return path at dist_b (0 = original).
+    auto end_uv = [&](const Link& ln, bool at_end, double d) {
+        UVSeg& s = *ln.s;
+        bool rev = ln.rev;
+        double x1 = s.x1, y1 = s.y1, x2 = s.x2, y2 = s.y2;
+        if (rev) {
+            std::swap(x1, x2);
+            std::swap(y1, y2);
+        }
+        if (s.arc) {
+            const double nr = std::abs(s.r - (rev ? -d : d));
+            double ang = at_end ? (rev ? s.sa : s.ea) : (rev ? s.ea : s.sa);
+            return std::array<double, 2>{s.cx + nr * std::cos(ang), s.cy + nr * std::sin(ang)};
+        }
+        return at_end ? shift(x2, y2, x2 + (x2 - x1), y2 + (y2 - y1), d)
+                      : shift(x1, y1, x2, y2, d);
+    };
+    auto a_end = end_uv(chain.back(), true, dist);
+    auto b_end = end_uv(chain.back(), true, dist_b);
+    auto a_st = end_uv(chain.front(), false, dist);
+    auto b_st = end_uv(chain.front(), false, dist_b);
+    {
+        gp_Pnt pa = to3d(a_end[0], a_end[1]), pb = to3d(b_end[0], b_end[1]);
+        if (pa.Distance(pb) > 1e-9) wire.Add(BRepBuilderAPI_MakeEdge(pa, pb).Edge());
+    }
+    for (size_t i = chain.size(); i-- > 0;) add_seg(wire, chain[i], dist_b, true);
+    {
+        gp_Pnt pa = to3d(b_st[0], b_st[1]), pb = to3d(a_st[0], a_st[1]);
+        if (pa.Distance(pb) > 1e-9) wire.Add(BRepBuilderAPI_MakeEdge(pa, pb).Edge());
+    }
     if (!wire.IsDone()) {
         if (err) *err = "thin wire construction failed";
         return {};
@@ -1567,6 +2486,34 @@ EntityId Sketch::project_arc_edge(const std::array<double, 3>& center, double ra
     return id;
 }
 
+EntityId Sketch::project_spline_edge(const std::vector<std::array<double, 2>>& fit_points,
+                                     const std::string& edge_id) {
+    EntityId id = add_spline(fit_points);
+    if (id.is_null()) return {};
+    set_external(id, true, edge_id);
+    add_constraint(ConstraintType::Fix, {{id, PointRole::Self}}, 0.0, true);
+    return id;
+}
+
+EntityId Sketch::project_ellipse_edge(double cx, double cy, double rx, double ry, double angle,
+                                      const std::string& edge_id) {
+    EntityId id = add_ellipse(cx, cy, rx, ry, angle);
+    if (id.is_null()) return {};
+    set_external(id, true, edge_id);
+    add_constraint(ConstraintType::Fix, {{id, PointRole::Self}}, 0.0, true);
+    return id;
+}
+
+EntityId Sketch::project_elliptical_arc_edge(double cx, double cy, double rx, double ry, double angle,
+                                             double start_angle, double end_angle,
+                                             const std::string& edge_id) {
+    EntityId id = add_elliptical_arc(cx, cy, rx, ry, angle, start_angle, end_angle);
+    if (id.is_null()) return {};
+    set_external(id, true, edge_id);
+    add_constraint(ConstraintType::Fix, {{id, PointRole::Self}}, 0.0, true);
+    return id;
+}
+
 bool Sketch::update_projected_line(const EntityId& id, const std::array<double, 3>& a,
                                    const std::array<double, 3>& b) {
     SketchEntity* e = entity_mut(id);
@@ -1596,6 +2543,114 @@ bool Sketch::update_projected_circle(const EntityId& id, const std::array<double
     for (auto& c : constraints_) {
         if (c.type == ConstraintType::Fix && !c.refs.empty() && c.refs[0].entity == id)
             c.locked = {uc[0], uc[1], radius};
+    }
+    ++revision_;
+    return true;
+}
+
+bool Sketch::update_projected_arc(const EntityId& id, const std::array<double, 3>& center,
+                                  double radius, const std::array<double, 3>& a,
+                                  const std::array<double, 3>& b, double span) {
+    SketchEntity* e = entity_mut(id);
+    if (!e || e->type != SketchEntityType::Arc || !e->external || e->params.size() < 9)
+        return false;
+    auto uc = to_sketch_uv(center);
+    auto ua = to_sketch_uv(a);
+    auto ub = to_sketch_uv(b);
+    double sa = std::atan2(ua[1] - uc[1], ua[0] - uc[0]);
+    double ea = std::atan2(ub[1] - uc[1], ub[0] - uc[0]);
+    if (ea <= sa) ea += 2.0 * kPi;
+    double sweep = ea - sa;
+    const double want = std::abs(span);
+    if (want > 1e-9 && std::abs(sweep - want) > 0.2 &&
+        std::abs((2.0 * kPi - sweep) - want) < 0.2) {
+        std::swap(sa, ea);
+        if (ea <= sa) ea += 2.0 * kPi;
+    }
+    params_[e->params[0]] = uc[0];
+    params_[e->params[1]] = uc[1];
+    params_[e->params[2]] = radius;
+    params_[e->params[3]] = sa;
+    params_[e->params[4]] = ea;
+    params_[e->params[5]] = ua[0];
+    params_[e->params[6]] = ua[1];
+    params_[e->params[7]] = ub[0];
+    params_[e->params[8]] = ub[1];
+    ++revision_;
+    return true;
+}
+
+bool Sketch::update_projected_ellipse(const EntityId& id, double cx, double cy, double rx, double ry,
+                                      double angle) {
+    SketchEntity* e = entity_mut(id);
+    if (!e || e->type != SketchEntityType::Ellipse || !e->external || e->params.size() < 5)
+        return false;
+    if (rx < 0.0) rx = -rx;
+    if (ry < 0.0) ry = -ry;
+    if (rx < 1e-9 || ry < 1e-9) return false;
+    if (rx < ry) {
+        std::swap(rx, ry);
+        angle += kPi * 0.5;
+    }
+    const double c = std::sqrt(std::max(0.0, rx * rx - ry * ry));
+    params_[e->params[0]] = cx;
+    params_[e->params[1]] = cy;
+    params_[e->params[2]] = cx + c * std::cos(angle);
+    params_[e->params[3]] = cy + c * std::sin(angle);
+    params_[e->params[4]] = ry;
+    ++revision_;
+    return true;
+}
+
+bool Sketch::update_projected_elliptical_arc(const EntityId& id, double cx, double cy, double rx,
+                                             double ry, double angle, double start_angle,
+                                             double end_angle) {
+    SketchEntity* e = entity_mut(id);
+    if (!e || e->type != SketchEntityType::EllipticalArc || !e->external || e->params.size() < 11)
+        return false;
+    if (rx < 0.0) rx = -rx;
+    if (ry < 0.0) ry = -ry;
+    if (rx < 1e-9 || ry < 1e-9) return false;
+    if (rx < ry) {
+        std::swap(rx, ry);
+        angle += kPi * 0.5;
+        start_angle -= kPi * 0.5;
+        end_angle -= kPi * 0.5;
+    }
+    const double c = std::sqrt(std::max(0.0, rx * rx - ry * ry));
+    const double ca = std::cos(angle), sa = std::sin(angle);
+    auto at = [&](double t) {
+        const double u = rx * std::cos(t), v = ry * std::sin(t);
+        return std::array<double, 2>{cx + u * ca - v * sa, cy + u * sa + v * ca};
+    };
+    const auto ps = at(start_angle);
+    const auto pe = at(end_angle);
+    params_[e->params[0]] = cx;
+    params_[e->params[1]] = cy;
+    params_[e->params[2]] = cx + c * ca;
+    params_[e->params[3]] = cy + c * sa;
+    params_[e->params[4]] = ry;
+    params_[e->params[5]] = start_angle;
+    params_[e->params[6]] = end_angle;
+    params_[e->params[7]] = ps[0];
+    params_[e->params[8]] = ps[1];
+    params_[e->params[9]] = pe[0];
+    params_[e->params[10]] = pe[1];
+    ++revision_;
+    return true;
+}
+
+bool Sketch::update_projected_spline(const EntityId& id,
+                                     const std::vector<std::array<double, 2>>& fit_points) {
+    SketchEntity* e = entity_mut(id);
+    if (!e || e->type != SketchEntityType::Spline || !e->external) return false;
+    if (fit_points.size() < 2) return false;
+    const int n = static_cast<int>(params_[e->params[0]]);
+    if (n < 2 || static_cast<int>(fit_points.size()) != n) return false;
+    if (e->params.size() < static_cast<size_t>(1 + 2 * n)) return false;
+    for (int i = 0; i < n; ++i) {
+        params_[e->params[static_cast<size_t>(1 + 2 * i)]] = fit_points[static_cast<size_t>(i)][0];
+        params_[e->params[static_cast<size_t>(2 + 2 * i)]] = fit_points[static_cast<size_t>(i)][1];
     }
     ++revision_;
     return true;

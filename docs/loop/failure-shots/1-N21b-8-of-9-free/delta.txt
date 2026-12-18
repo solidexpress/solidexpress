@@ -1,0 +1,5 @@
+hover.uv[0] 300.0 -> 199.3289
+hover.uv[1] 80.0 -> 24.048
+scratch.sketch.selected 0 -> 1
+selection.sketch len 0->1
+status 'No sketch entities' -> 'Selected 1 sketch entity'

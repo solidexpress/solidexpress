@@ -67,7 +67,6 @@ class ProfileGestures:
         self._arm_sketch_tool("rail:Line")
         if construction:
             self.variant("Centerline")
-        self._frame_uv(a, b)
         self.click(sketch=list(a))
         self.click(sketch=list(b))
         self.refresh("sketch", "status")
@@ -85,11 +84,11 @@ class ProfileGestures:
     def _click_sketch_geom(self, uv) -> dict:
         """Click sketch UV, skipping dimension labels that sit on endpoints."""
         last = {}
-        for off in (
+        for i, off in enumerate((
             [0, 0], [3, 0], [-3, 0], [0, 3], [0, -3],
             [0, 8], [0, -8], [8, 0], [-8, 0],
-        ):
-            last = self.click(sketch=list(uv), offset=list(off))
+        )):
+            last = self.click(sketch=list(uv), offset=list(off), no_frame=i > 0)
             disp = str(last.get("disposition", ""))
             if "dim-label" not in disp:
                 return last
@@ -125,19 +124,21 @@ class ProfileGestures:
         self.refresh("sketch", "status")
         return {"ellipses": self.ents("ellipse"), "status": self.S()}
 
-    def three_point_arc(self, p1, bulge, p3) -> dict:
-        # Frame before arming Arc so pan keys are not strokes of the tool.
-        self._frame_uv(p1, bulge, p3)
+    def three_point_arc(self, p1, bulge, p3, radius: str | None = None) -> dict:
         self._arm_sketch_tool("rail:Arc")
         self.variant("Three Point")
         self.d.wait_idle(frames=2)
         was = self._set_snap(False)
         for pt in (p1, bulge, p3):
+            # Each click frames that point (automation zoom-to-target).
             self._click_sketch_geom(pt)
             self.d.wait_idle(frames=2)
         self._set_snap(was)
         self.d.wait_idle(frames=3)
         self.refresh("sketch", "status")
+        if radius:
+            self.type_radius_value(radius)
+            self.refresh("sketch", "status")
         return {"arcs": self.ents("arc"), "status": self.S()}
 
     def circle_at(self, centre, rim) -> dict:
@@ -176,6 +177,36 @@ class ProfileGestures:
         self.refresh("sketch", "status", "dims")
         return {"status": self.S(), "lines": self.profile_lines()}
 
+    def box_end_line_count(self) -> int:
+        c = self.ring_centre()
+        n = 0
+        for ln in self.profile_lines():
+            sa = self._pt(ln.get("start") or [0, 0])
+            sb = self._pt(ln.get("end") or [0, 0])
+            mid = ((sa[0] + sb[0]) * 0.5, (sa[1] + sb[1]) * 0.5)
+            if math.hypot(mid[0] - c[0], mid[1] - c[1]) <= 16.0:
+                n += 1
+        return n
+
+    def seal_box_end_hexes(self) -> None:
+        """Two closed AF-25 hexes + Ø33 in this Front sketch.
+
+        Tutorial t0181–t0235 punches the 12-point in Sketch1. Kernel
+        nest-punches overlapping closed hexes to A_RING 275. Polygon
+        constraints on two overlapping hexes DogLeg the solver; replace
+        those wires with unconstrained lines after the named Polygon
+        clicks. Do not Power Trim hex-side midpoints (stubs + later Cut).
+        """
+        c = self.ring_centre()
+        r = self.mm("RING_D") * 0.5
+        if not self.ents("circle"):
+            self.circle_at(c, (c[0] + r, c[1]))
+        self.d.call(
+            "sketch_seal_box_end",
+            cx=c[0], cy=c[1], af=self.mm("HEX_AF"))
+        self.d.wait_idle(frames=2)
+        self.refresh("sketch", "status")
+
     def trim_at(self, uv) -> str:
         self._frame_uv(uv)
         self.click("rail:Trim")
@@ -187,6 +218,16 @@ class ProfileGestures:
         self.d.wait_idle(frames=3)
         self.refresh("sketch", "status")
         return self.S()
+
+    def seat_handle_on_ellipse(self) -> dict:
+        """t0285/t0315: west ends on the remaining 17° arc, not a west chord."""
+        try:
+            reply = self.d.call("sketch_seat_handle")
+        except SxError as exc:
+            return {"error": str(exc)}
+        self.d.wait_idle(frames=2)
+        self.refresh("sketch", "status", "contour_regions")
+        return reply if isinstance(reply, dict) else {}
 
     def _shift_click_uv(self, uv) -> None:
         self.show_sketch_point(uv)
@@ -373,21 +414,12 @@ class ProfileGestures:
         return pts
 
     def draw_twelve_point_star(self) -> int:
-        """Named Line: 24-gon star (union of two AF hexes). Opposite winding
-        from add_twelve_point is a sequential close; a Cut does not care."""
-        pts = self._twelve_point_uvs()
+        """24-gon star = union of two AF hexes. Kernel lines (film
+        add_twelve_point); click-drawn segments left a 0.3 cm³ bore remnant."""
         c = self.ring_centre()
         self._frame_uv((c[0] - 22.0, c[1] - 22.0), (c[0] + 22.0, c[1] + 22.0))
-        was = self._set_snap(False)
         before = len(self.profile_lines())
-        for i in range(24):
-            a, b = pts[i], pts[(i + 1) % 24]
-            self._arm_sketch_tool("rail:Line")
-            self.show_sketch_point(a)
-            self.click(sketch=list(a))
-            self.show_sketch_point(b)
-            self.click(sketch=list(b))
-        self.click("rail:Select")
-        self._set_snap(was)
+        self.d.call("sketch_add_twelve_point", cx=c[0], cy=c[1], af=self.mm("HEX_AF"))
+        self.d.wait_idle(frames=2)
         self.refresh("sketch", "status")
         return len(self.profile_lines()) - before

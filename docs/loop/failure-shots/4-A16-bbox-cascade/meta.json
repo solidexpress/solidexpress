@@ -1,0 +1,13 @@
+{
+  "cause": "Cascade of A10 construction-source.",
+  "does": "Export the swept hex-key and check bbox.",
+  "expected": "bbox 7.650\u00d798.417\u00d741.417 class.",
+  "happened": "exported=ok: final.3mf; bbox=FAIL: PASS  bbox        got 7.650\u00d798.417\u00d741.417 min (-3.825000,-4.416730,0.000000)  want 7.650\u00d798.417\u00d741.417 min (-3.825000,-4.416730,0.000000) \u00b1 0.2",
+  "resolution": "1280x800",
+  "row": "A16",
+  "seconds": 4.14,
+  "short": "bbox-cascade",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 4
+}

@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "eight visible=FAIL: n=0; top hole=FAIL: []; layout construction=FAIL: layout=0 fat=0",
+  "resolution": "1280x800",
+  "row": "L3",
+  "seconds": 1.3,
+  "short": "eight-visible",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 5
+}

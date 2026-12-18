@@ -120,7 +120,7 @@ private:
 
     std::vector<Constraint*> clist;
     std::vector<Constraint*> drivenConstraints;
-    std::map<Constraint*, VEC_pD> c2p;                // constraint to parameter adjacency list
+    std::map<Constraint*, VEC_pD, ConstraintLess> c2p;                // constraint to parameter adjacency list
     std::map<double*, std::vector<Constraint*>> p2c;  // parameter to constraint adjacency list
 
     std::vector<SubSystem*> subSystems, subSystemsAux;
@@ -136,7 +136,7 @@ private:
     std::vector<MAP_pD_pD> reductionmaps;  // for simplification of equality constraints
 
     int dofs;
-    std::set<Constraint*> redundant;
+    std::set<Constraint*, ConstraintLess> redundant;
     VEC_I conflictingTags, redundantTags, partiallyRedundantTags;
 
     bool hasUnknowns;   // if plist is filled with the unknown parameters

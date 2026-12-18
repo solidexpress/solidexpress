@@ -1,12 +1,15 @@
 #include "sx_sketch.hpp"
 
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 
+#include "sx/exactness.hpp"
 #include "sx/sketch_json.hpp"
 #include "sx/sketch_regions.hpp"
 #include "sx/sketch_tools.hpp"
@@ -86,6 +89,11 @@ String SxSketch::add_arc(double cx, double cy, double r, double a0, double a1) {
 }
 String SxSketch::add_ellipse(double cx, double cy, double rx, double ry, double angle) {
     auto id = sketch_->add_ellipse(cx, cy, rx, ry, angle);
+    return id.is_null() ? String() : to_gd(id.str());
+}
+String SxSketch::add_elliptical_arc(double cx, double cy, double rx, double ry, double angle,
+                                    double start_angle, double end_angle) {
+    auto id = sketch_->add_elliptical_arc(cx, cy, rx, ry, angle, start_angle, end_angle);
     return id.is_null() ? String() : to_gd(id.str());
 }
 
@@ -176,11 +184,25 @@ PackedStringArray SxSketch::circular_pattern_entities(const PackedStringArray& i
     return out;
 }
 
+PackedStringArray SxSketch::mirror_entities(const PackedStringArray& ids, const String& axis_id) {
+    std::vector<std::string> entity_ids;
+    entity_ids.reserve(ids.size());
+    for (int i = 0; i < ids.size(); ++i) entity_ids.push_back(to_std(ids[i]));
+    auto result = sx::sketch_tools::mirror_entities(*sketch_, entity_ids, to_std(axis_id));
+    PackedStringArray packed;
+    for (const auto& rid : result) packed.push_back(to_gd(rid));
+    return packed;
+}
+
 Dictionary SxSketch::entity_info(const String& id) const {
     Dictionary out;
     const sx::SketchEntity* e = sketch_->entity(parse_id(id));
     if (!e) return out;
     auto p = [&](size_t i) { return sketch_->param(e->params[i]); };
+    PackedFloat64Array params;
+    params.resize(static_cast<int>(e->params.size()));
+    for (int i = 0; i < params.size(); ++i) params[i] = p(static_cast<size_t>(i));
+    out["params"] = params;
     out["construction"] = e->construction;
     out["external"] = e->external;
     out["projected_from"] = to_gd(e->projected_from);
@@ -214,6 +236,27 @@ Dictionary SxSketch::entity_info(const String& id) const {
             for (const auto& fp : sketch_->spline_fit_points(e->id))
                 pts.push_back(Vector2(fp[0], fp[1]));
             out["fit_points"] = pts;
+            out["point_count"] = static_cast<int>(pts.size());
+            if (!pts.is_empty()) {
+                out["start"] = pts[0];
+                out["end"] = pts[pts.size() - 1];
+            }
+            Array poly;
+            for (const auto& uv : sketch_->spline_samples(e->id, 64))
+                poly.push_back(Vector2(uv[0], uv[1]));
+            out["polyline"] = poly;
+            Array poles;
+            auto geom = sketch_->spline_geom(e->id);
+            for (const auto& uv : geom.poles) poles.push_back(Vector2(uv[0], uv[1]));
+            out["poles"] = poles;
+            auto st = sketch_->spline_end_tangent(e->id, true);
+            auto et = sketch_->spline_end_tangent(e->id, false);
+            const auto ds = sketch_->spline_end_derivative(e->id, true);
+            const auto de = sketch_->spline_end_derivative(e->id, false);
+            out["tangent_start_on"] = st.has_value();
+            out["tangent_end_on"] = et.has_value();
+            out["start_tangent"] = Vector2(st ? (*st)[0] : ds[0], st ? (*st)[1] : ds[1]);
+            out["end_tangent"] = Vector2(et ? (*et)[0] : de[0], et ? (*et)[1] : de[1]);
             break;
         }
         case sx::SketchEntityType::Ellipse:
@@ -248,10 +291,71 @@ Dictionary SxSketch::entity_info(const String& id) const {
     return out;
 }
 
+PackedVector2Array SxSketch::spline_samples(const String& id, int n) const {
+    PackedVector2Array out;
+    if (!sketch_) return out;
+    for (const auto& uv : sketch_->spline_samples(parse_id(id), n))
+        out.push_back(Vector2(uv[0], uv[1]));
+    return out;
+}
+
+PackedVector2Array SxSketch::interpolate_spline(const PackedVector2Array& fit_points, int n) const {
+    std::vector<std::array<double, 2>> fits;
+    fits.reserve(static_cast<size_t>(fit_points.size()));
+    for (int i = 0; i < fit_points.size(); ++i)
+        fits.push_back({fit_points[i].x, fit_points[i].y});
+    PackedVector2Array out;
+    for (const auto& uv : sx::Sketch::interpolate_samples(fits, n))
+        out.push_back(Vector2(uv[0], uv[1]));
+    return out;
+}
+
+bool SxSketch::set_spline_fit_point(const String& id, int index, double x, double y) {
+    return sketch_ && sketch_->set_spline_fit_point(parse_id(id), index, x, y);
+}
+
+bool SxSketch::set_spline_pole(const String& id, int index, double x, double y) {
+    return sketch_ && sketch_->set_spline_pole(parse_id(id), index, x, y);
+}
+
+bool SxSketch::set_spline_end_tangent(const String& id, bool at_start, double tx, double ty,
+                                      bool enabled) {
+    return sketch_ && sketch_->set_spline_end_tangent(parse_id(id), at_start, tx, ty, enabled);
+}
+
+Vector2 SxSketch::spline_end_derivative(const String& id, bool at_start) const {
+    if (!sketch_) return {};
+    const auto d = sketch_->spline_end_derivative(parse_id(id), at_start);
+    return Vector2(d[0], d[1]);
+}
+
+Array SxSketch::spline_comb(const String& id, int n, double scale) const {
+    Array out;
+    if (!sketch_) return out;
+    for (const auto& t : sketch_->spline_comb(parse_id(id), n, scale)) {
+        Dictionary d;
+        d["at"] = Vector2(t.at[0], t.at[1]);
+        d["tip"] = Vector2(t.tip[0], t.tip[1]);
+        out.push_back(d);
+    }
+    return out;
+}
+
 bool SxSketch::set_entity_geometry(const String& id, const Dictionary& geo) {
     const sx::SketchEntity* e = sketch_->entity(parse_id(id));
     if (!e) return false;
     auto set = [&](size_t i, double v) { sketch_->param_mut(e->params[i]) = v; };
+    const bool typed = geo.has("start") || geo.has("end") || geo.has("center")
+            || geo.has("position") || geo.has("radius") || geo.has("fit_index")
+            || geo.has("pole_index") || geo.has("fit_points") || geo.has("start_tangent")
+            || geo.has("end_tangent");
+    if (!typed && geo.has("params")
+        && geo["params"].get_type() == Variant::PACKED_FLOAT64_ARRAY) {
+        PackedFloat64Array a = geo["params"];
+        const int n = static_cast<int>(std::min(static_cast<size_t>(a.size()), e->params.size()));
+        for (int i = 0; i < n; ++i) set(static_cast<size_t>(i), a[i]);
+        return true;
+    }
     auto set_vec = [&](const char* key, size_t ix, size_t iy) {
         if (!geo.has(key)) return;
         Vector2 v = geo[key];
@@ -301,6 +405,24 @@ bool SxSketch::set_entity_geometry(const String& id, const Dictionary& geo) {
                     set(static_cast<size_t>(1 + 2 * i), v.x);
                     set(static_cast<size_t>(2 + 2 * i), v.y);
                 }
+            }
+            if (geo.has("fit_index") && geo.has("fit_pos")) {
+                Vector2 v = geo["fit_pos"];
+                sketch_->set_spline_fit_point(e->id, static_cast<int>(geo["fit_index"]), v.x, v.y);
+            }
+            if (geo.has("pole_index") && geo.has("pole_pos")) {
+                Vector2 v = geo["pole_pos"];
+                sketch_->set_spline_pole(e->id, static_cast<int>(geo["pole_index"]), v.x, v.y);
+            }
+            if (geo.has("start_tangent")) {
+                Vector2 v = geo["start_tangent"];
+                const bool on = geo.get("tangent_start_on", true);
+                sketch_->set_spline_end_tangent(e->id, true, v.x, v.y, on);
+            }
+            if (geo.has("end_tangent")) {
+                Vector2 v = geo["end_tangent"];
+                const bool on = geo.get("tangent_end_on", true);
+                sketch_->set_spline_end_tangent(e->id, false, v.x, v.y, on);
             }
             break;
     }
@@ -407,6 +529,7 @@ Dictionary SxSketch::solve() {
         case sx::SolveStatus::Failed: out["status"] = "failed"; break;
     }
     out["dofs"] = res.dofs;
+    out["residual"] = res.residual;
     PackedStringArray conflicting, redundant;
     for (const auto& id : res.conflicting) conflicting.push_back(to_gd(id.str()));
     for (const auto& id : res.redundant) redundant.push_back(to_gd(id.str()));
@@ -479,6 +602,11 @@ int SxSketch::region_at(double u, double v) const {
     return arranged.containing_uv(*sketch_, u, v);
 }
 
+String SxSketch::exactness_report() const {
+    if (!sketch_) return {};
+    return to_gd(sx::exactness::report_sketch(*sketch_).dump());
+}
+
 String SxSketch::snapshot() const {
     if (!sketch_) return {};
     return to_gd(sx::sketch_to_json(*sketch_).dump());
@@ -540,6 +668,9 @@ void SxSketch::_bind_methods() {
     ClassDB::bind_method(D_METHOD("add_spline", "fit_points"), &SxSketch::add_spline);
     ClassDB::bind_method(D_METHOD("add_ellipse", "cx", "cy", "rx", "ry", "angle"),
                          &SxSketch::add_ellipse, DEFVAL(0.0));
+    ClassDB::bind_method(D_METHOD("add_elliptical_arc", "cx", "cy", "rx", "ry", "angle",
+                                 "start_angle", "end_angle"),
+                         &SxSketch::add_elliptical_arc);
     ClassDB::bind_method(D_METHOD("remove_entity", "id"), &SxSketch::remove_entity);
     ClassDB::bind_method(D_METHOD("set_construction", "id", "construction"),
                          &SxSketch::set_construction);
@@ -559,7 +690,24 @@ void SxSketch::_bind_methods() {
     ClassDB::bind_method(D_METHOD("circular_pattern_entities", "ids", "cx", "cy",
                                  "count", "total_angle"),
                          &SxSketch::circular_pattern_entities);
+    ClassDB::bind_method(D_METHOD("mirror_entities", "ids", "axis_id"),
+                         &SxSketch::mirror_entities);
     ClassDB::bind_method(D_METHOD("entity_info", "id"), &SxSketch::entity_info);
+    ClassDB::bind_method(D_METHOD("spline_samples", "id", "n"), &SxSketch::spline_samples,
+                         DEFVAL(64));
+    ClassDB::bind_method(D_METHOD("interpolate_spline", "fit_points", "n"),
+                         &SxSketch::interpolate_spline, DEFVAL(64));
+    ClassDB::bind_method(D_METHOD("set_spline_fit_point", "id", "index", "x", "y"),
+                         &SxSketch::set_spline_fit_point);
+    ClassDB::bind_method(D_METHOD("set_spline_pole", "id", "index", "x", "y"),
+                         &SxSketch::set_spline_pole);
+    ClassDB::bind_method(D_METHOD("set_spline_end_tangent", "id", "at_start", "tx", "ty",
+                                 "enabled"),
+                         &SxSketch::set_spline_end_tangent);
+    ClassDB::bind_method(D_METHOD("spline_end_derivative", "id", "at_start"),
+                         &SxSketch::spline_end_derivative);
+    ClassDB::bind_method(D_METHOD("spline_comb", "id", "n", "scale"), &SxSketch::spline_comb,
+                         DEFVAL(32), DEFVAL(8.0));
     ClassDB::bind_method(D_METHOD("set_entity_geometry", "id", "geo"),
                          &SxSketch::set_entity_geometry);
     ClassDB::bind_method(D_METHOD("add_constraint", "type", "refs", "value", "driving"),
@@ -583,6 +731,7 @@ void SxSketch::_bind_methods() {
     ClassDB::bind_method(D_METHOD("contour_count"), &SxSketch::contour_count);
     ClassDB::bind_method(D_METHOD("contour_outlines"), &SxSketch::contour_outlines);
     ClassDB::bind_method(D_METHOD("region_at", "u", "v"), &SxSketch::region_at);
+    ClassDB::bind_method(D_METHOD("exactness_report"), &SxSketch::exactness_report);
     ClassDB::bind_method(D_METHOD("snapshot"), &SxSketch::snapshot);
     ClassDB::bind_method(D_METHOD("restore", "json"), &SxSketch::restore);
     ClassDB::bind_method(D_METHOD("project_line_edge", "a", "b", "edge_id"),

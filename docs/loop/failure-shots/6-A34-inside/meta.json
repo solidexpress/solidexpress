@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "inside=FAIL: FAIL  inside      got (0.000,100.000,0.000) out (40.000,10.000,0.000) out (18.000,215.000,0.000) out  want stem, base, top cylinder; outside=FAIL: FAIL  outside     got (113.000,10.000,0.000) in (0.000,221.000,0.000) out (0.000,205.000,0.000) out (193.000,86.000,0.000) in  want past rim, above, frustum, past scroll; draft hole=FAIL: FAIL  draftHole   got (13.000,195.000,0.000) out  want inside (drafted wall, empty if straight); watertight=ok: PASS  watertight  got open 0 nonmanifold 0 components 1  want closed, one component",
+  "resolution": "1280x800",
+  "row": "A34",
+  "seconds": 1.18,
+  "short": "inside",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 6
+}

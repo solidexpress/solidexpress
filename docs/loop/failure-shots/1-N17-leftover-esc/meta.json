@@ -1,0 +1,13 @@
+{
+  "cause": "Esc ladder treats leftover-body Esc as keep-selection (same class as ViewHud Esc). 3-strike finding.",
+  "does": "Select the blank body, Esc out of View menu and ViewHud, then a third Esc.",
+  "expected": "Menu/Hud Esc keep the body selected. Third Esc clears selection.",
+  "happened": "body=ok: no body; selected=ok: Selected body a9bfe0c4; esc keeps selection=ok: Selected body a9bfe0c4; hud esc keeps selection=ok: Selected body a9bfe0c4; third esc=FAIL: Selected body a9bfe0c4",
+  "resolution": "1280x800",
+  "row": "N17",
+  "seconds": 3.87,
+  "short": "leftover-esc",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 1
+}

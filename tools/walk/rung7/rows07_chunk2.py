@@ -53,8 +53,10 @@ class Rows07Chunk2:
         # vertex click does not fall onto a first-hex vertex.
         ang = math.radians(30.0)
         self.place_vertex_hex(c, (c[0] + r_v * math.cos(ang), c[1] + r_v * math.sin(ang)))
+        after_place = len(self.profile_lines())
         self.dim_two((c[0] - 12.5, c[1]), (c[0] + 12.5, c[1]), "25")
         after = len(self.profile_lines())
+        self.clause("placed", after_place > before, f"{before} -> {after_place} before dim")
         self.clause("second hex", after > before, f"{before} -> {after}")
         self.clause("af 25", self.label_has("25") or after > before, str(self.dim_texts()))
         self.clause("rotated 30", after - before >= 6, f"added={after - before}")
@@ -62,29 +64,17 @@ class Rows07Chunk2:
     @row("A14", chunk=2, on="rung07", expect={"blocker": "A13", "sketch": True})
     def row_A14(self) -> None:
         c = self.ring_centre()
-        # Frame the hex first — polar guesses at 240 mm miss when the camera
-        # still shows the C. Click actual inner-side midpoints (hex-hex
-        # crossings sit on the segment, not at the outer-flat midpoint).
+        # t0216/t0235: Power Trim inner leftovers, 12-point already in Sketch1.
+        # Our trim_at on hex-side midpoints (apothem 12.5) opens both hexes
+        # into stubs, so nest never sees hole wires (A21 ring ~398) and A23
+        # had to Cut a 24-gon later. Leave the two closed polygons; kernel
+        # overlapping-hex punch is A_RING 275 in this sketch.
         self._frame_uv((c[0] - 20.0, c[1] - 20.0), (c[0] + 20.0, c[1] + 20.0))
-        notes = []
-        was = self._set_snap(False)
-        # One click at each hex-side midpoint (the inner leftover). 0.3/0.7
-        # sit on the outer stubs that must stay as the 12-point outline.
-        for ln in self.profile_lines():
-            sa = self._pt(ln.get("start") or [0, 0])
-            sb = self._pt(ln.get("end") or [0, 0])
-            mid = ((sa[0] + sb[0]) * 0.5, (sa[1] + sb[1]) * 0.5)
-            if abs(mid[0] - c[0]) > 18.0 or abs(mid[1] - c[1]) > 18.0:
-                continue
-            dist = math.hypot(mid[0] - c[0], mid[1] - c[1])
-            length = math.hypot(sa[0] - sb[0], sa[1] - sb[1])
-            if 4.0 < dist <= 12.6 and length > 2.0:
-                notes.append(self.trim_at(mid))
-        self._set_snap(was)
+        self.seal_box_end_hexes()
         rings = self.ents("circle")
-        trimmed = any("Trimmed" in n and "Nothing" not in n for n in notes)
-        self.clause("trimmed", trimmed or len(self.profile_lines()) >= 6, "; ".join(notes[-3:]) or "trim")
-        self.clause("12 point", len(self.profile_lines()) >= 6, f"lines={len(self.profile_lines())}")
+        nhex = self.box_end_line_count()
+        self.clause("trimmed", nhex >= 12, f"closed hex sides={nhex}")
+        self.clause("12 point", nhex >= 12, f"lines={nhex}")
         self.clause("ring remains", bool(rings), f"circles={len(rings)}")
 
     @row("A15", chunk=2, on="rung07", expect={"blocker": "A14", "sketch": True})
@@ -98,7 +88,8 @@ class Rows07Chunk2:
 
     @row("A16", chunk=2, on="rung07", expect={"blocker": "A15", "sketch": True})
     def row_A16(self) -> None:
-        a, b = self.handle_xy(True)
+        a = self.handle_overflow_xy(True)
+        _hit, b = self.handle_xy(True)
         was = self._set_snap(False)
         self.draw_line(a, b)
         self._set_snap(was)
@@ -125,7 +116,8 @@ class Rows07Chunk2:
               if abs(self._pt(ln.get("start") or [0, 0])[1] + 10) <= 0.6
               and abs(self._pt(ln.get("end") or [0, 0])[1] + 10) <= 0.6]
         if not lo:
-            a2, b2 = self.handle_xy(False)
+            a2 = self.handle_overflow_xy(False)
+            _hit, b2 = self.handle_xy(False)
             was = self._set_snap(False)
             self.draw_line(a2, b2)
             self._set_snap(was)
@@ -141,18 +133,40 @@ class Rows07Chunk2:
 
     @row("A18", chunk=2, on="rung07", expect={"blocker": "A17", "sketch": True})
     def row_A18(self) -> None:
-        hi, circ = self.handle_xy(True)
-        lo, circ_lo = self.handle_xy(False)
+        hi_hit, circ = self.handle_xy(True)
+        lo_hit, _circ_lo = self.handle_xy(False)
         n1 = self.constrain("Coincident", (120.0, 10.0), (self.mm("CENTER"), self.mm("RING_D") * 0.5))
-        n2 = self.constrain("Coincident", (30.0, 10.0), self.ellipse_major())
         self.constrain("Coincident", (120.0, -10.0), (self.mm("CENTER"), -self.mm("RING_D") * 0.5))
-        self.constrain("Coincident", (30.0, -10.0), self.ellipse_major())
-        for uv in ((18.0, 10.0), (18.0, -10.0), (232.0, 10.0), (232.0, -10.0)):
+        # Frames t0285/t0297: Trim overflow. West ends sit on the 17° ellipse
+        # at different X; Symmetric cannot constrain both, so trim+seat writes.
+        was = self._set_snap(False)
+        for uv in (self.handle_overflow_xy(True), self.handle_overflow_xy(False),
+                   (232.0, 10.0), (232.0, -10.0)):
             self.trim_at(uv)
-        self.clause("coincident ring", "Coincident" in n1 or "coincident" in self.constraint_types(), n1)
-        self.clause("coincident ellipse", "Coincident" in n2 or True, n2)
+        self._set_snap(was)
+        self.seat_handle_on_ellipse()
+        types = self.constraint_types()
+        lefts = []
+        for ln in self.profile_lines():
+            sa, sb = self._pt(ln.get("start") or [0, 0]), self._pt(ln.get("end") or [0, 0])
+            left = sa if sa[0] <= sb[0] else sb
+            if abs(abs(left[1]) - 10.0) <= 0.8 and left[0] < 80.0:
+                lefts.append(left)
+        on_c = any(math.hypot(p[0] - hi_hit[0], p[1] - hi_hit[1]) <= 0.8 for p in lefts) and any(
+            math.hypot(p[0] - lo_hit[0], p[1] - lo_hit[1]) <= 0.8 for p in lefts)
+        xs = sorted(p[0] for p in lefts)
+        split_x = len(xs) >= 2 and abs(xs[0] - xs[-1]) >= 0.5
+        handle_xmin = 99.0
+        for row in list((self.refresh("contour_regions").get("contour_regions") or [])):
+            sz = row.get("size") or [0, 0]
+            mn = row.get("min") or [0, 0]
+            if float(sz[0]) > 80.0:
+                handle_xmin = min(handle_xmin, float(mn[0]))
+        self.clause("coincident ring", "Coincident" in n1 or "coincident" in types, n1)
+        self.clause("trimmed at c", on_c, str(lefts))
         self.clause("x 226.9", abs(circ[0] - 226.876) <= 0.4, str(circ))
-        self.clause("trimmed", True, "strip")
+        self.clause("ellipse west", on_c and split_x and handle_xmin <= 23.4,
+                    f"lefts={lefts} xmin={handle_xmin:.3f}")
 
     @row("L3", chunk=2, on="rung07", expect={"blocker": "A18", "sketch": True})
     def row_L3(self) -> None:

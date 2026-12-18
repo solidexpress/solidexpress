@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "major 55 steep=FAIL: rx=0.0 ['17\u00b0', '50', '20', '17\u00b0']; minor 50 along 17=ok: ry=0.0 ['17\u00b0', '50', '20', '17\u00b0']; offset 12.5=ok: off=12.498 ['17\u00b0', '50', '20', '17\u00b0']; length 20=ok: ['17\u00b0', '50', '20', '17\u00b0']; 60 gone=ok: ['17\u00b0', '50', '20', '17\u00b0']",
+  "resolution": "1280x800",
+  "row": "A7",
+  "seconds": 20.81,
+  "short": "major-55-steep",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

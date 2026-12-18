@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "refused=ok: Select a profile sketch and a path sketch; one body=FAIL: []; timeline unchanged=ok: ['sketch 1', 'sketch 2']",
+  "resolution": "1280x800",
+  "row": "N3",
+  "seconds": 5.58,
+  "short": "one-body",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 6
+}

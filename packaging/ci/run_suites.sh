@@ -31,6 +31,7 @@ GODOT_BIN="${GODOT_BIN:-tools/godot/godot}"
 if [[ "${GODOT_BIN}" != /* ]]; then
   GODOT_BIN="${ROOT_DIR}/${GODOT_BIN}"
 fi
+GAME_DIR="${ROOT_DIR}/game"
 
 TIER_ARG="full"
 LIST=0
@@ -274,13 +275,60 @@ failed_names=()
 # Headless object-model / bridge suites never open a window. The dummy
 # renderer skips Vulkan. render=viewport (parked for pixel suites) drops
 # --rendering-driver dummy and keeps --headless.
+#
+# Each suite gets its own copy of game/ (including .godot) plus HOME,
+# XDG_* and TMPDIR. Sharing game/.godot leaked film_spanner C-pad state
+# after film_hexkey even with a unique HOME; Mesa/Godot caches in the
+# real ~/.cache were the leftover shared path.
 godot_argv_for_render() {
   local mode="$1"
+  local proj="$2"
   if [[ "${mode}" == viewport ]]; then
-    printf '%s\n' --headless --path "${ROOT_DIR}/game"
+    printf '%s\n' --headless --path "${proj}"
   else
-    printf '%s\n' --headless --rendering-driver dummy --path "${ROOT_DIR}/game"
+    printf '%s\n' --headless --rendering-driver dummy --path "${proj}"
   fi
+}
+
+clone_game_project() {
+  local dest="$1"
+  mkdir -p "$(dirname "${dest}")"
+  # reflink/overlayfs can share .godot pages with the source. hexkey then
+  # film_spanner leaked C-pad pick state through that cache (n=2 in-suite).
+  if cp -a --reflink=never "${GAME_DIR}" "${dest}" 2>/dev/null; then
+    return 0
+  fi
+  cp -a "${GAME_DIR}" "${dest}"
+}
+
+# Kill a leftover Xvfb on this display. Reusing :40/:61 from a prior confirm
+# left a 1280x800 walk server under a 1600x900 film (C-pad n=2 / A9 r=12.96).
+kill_suite_xvfb() {
+  local display="$1"
+  local n="${display#:}"
+  pkill -9 -f "Xvfb ${display} " >/dev/null 2>&1 || true
+  rm -f "/tmp/.X11-unix/X${n}" "/tmp/.X${n}-lock"
+}
+
+# Films tap_x11. Sharing the VM DISPLAY cascades windows so a later suite's
+# handle-trim click lands on the C pad (in-suite film_spanner n=2).
+start_suite_xvfb() {
+  local display="$1"
+  local n="${display#:}"
+  kill_suite_xvfb "${display}"
+  Xvfb "${display}" -screen 0 1600x900x24 -ac +extension GLX +render -noreset >/dev/null 2>&1 &
+  local pid=$!
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if [[ -S "/tmp/.X11-unix/X${n}" ]]; then
+      echo "${pid}"
+      return 0
+    fi
+    sleep 0.2
+  done
+  kill "${pid}" 2>/dev/null || true
+  echo ""
+  return 1
 }
 # Each suite gets its own HOME (below), which would hide pip --user packages
 # such as numpy from the python3 checkers. Pin the user site to the real one.
@@ -300,14 +348,40 @@ if [[ ${#selected_scripts[@]} -gt 0 ]]; then
     (
       set +e
       # user:// is per process so parallel suites do not share autosaves.
+      # Clone game/ (with .godot) under a fake repo root and symlink tools/
+      # so SxChecker can still reach tools/check_*.py (res:// parent + tools/).
       jobhome="${work}/home-${i}"
-      mkdir -p "${jobhome}/.local/share" "${jobhome}/.config"
-      mapfile -t GODOT_RUN < <(godot_argv_for_render "${selected_renders[$i]}")
+      jobroot="${work}/proj-${i}"
+      jobproj="${jobroot}/game"
+      mkdir -p "${jobhome}/.local/share" "${jobhome}/.config" "${jobhome}/.cache" \
+        "${jobhome}/.local/state" "${jobhome}/.runtime" "${jobroot}" "${work}/tmp-${i}"
+      clone_game_project "${jobproj}"
+      ln -sfn "${ROOT_DIR}/tools" "${jobroot}/tools"
+      # film_manifest_smoke _suite_owns looks at ../packaging/ci/suites.d
+      # from res://. Without this it re-ran hexkey+spanner in-process
+      # (timeout 124, after-trim n=4 closed ellipse 2257).
+      ln -sfn "${ROOT_DIR}/packaging" "${jobroot}/packaging"
+      mapfile -t GODOT_RUN < <(godot_argv_for_render "${selected_renders[$i]}" "${jobproj}")
+      display=":$((40 + i))"
+      xvfb_pid=""
+      xvfb_pid="$(start_suite_xvfb "${display}" || true)"
       HOME="${jobhome}" \
         XDG_DATA_HOME="${jobhome}/.local/share" \
         XDG_CONFIG_HOME="${jobhome}/.config" \
+        XDG_CACHE_HOME="${jobhome}/.cache" \
+        XDG_STATE_HOME="${jobhome}/.local/state" \
+        XDG_RUNTIME_DIR="${jobhome}/.runtime" \
+        TMPDIR="${work}/tmp-${i}" \
+        MESA_SHADER_CACHE_DIR="${jobhome}/.cache/mesa" \
+        DISPLAY="${display}" \
+        WAYLAND_DISPLAY="" \
         timeout --foreground "${secs}" "${GODOT_BIN}" "${GODOT_RUN[@]}" --script "${script}" >"${log}" 2>&1
       echo $? >"${rcfile}"
+      if [[ -n "${xvfb_pid}" ]]; then
+        kill "${xvfb_pid}" 2>/dev/null || true
+      fi
+      kill_suite_xvfb "${display}"
+      rm -rf "${jobproj}"
     ) &
     pids+=($!)
     slot=$((slot + 1))

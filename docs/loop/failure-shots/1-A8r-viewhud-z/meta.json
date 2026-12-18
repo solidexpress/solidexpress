@@ -1,0 +1,12 @@
+{
+  "cause": "ViewHud inset did not keep sketch_fit_canvas_rect off the chrome. Closed on confirm-r21.",
+  "does": "Jaw click-2 / click-3 names the long side; labels sit right of the ViewHud rail.",
+  "expected": "Jaw committed; width and angle labels clear of ViewHud (Z).",
+  "happened": "confirm-r20: ViewHud Zebra overlapped the 0\u00b0 / width labels. Film 022-A8r.png.",
+  "resolution": "1280x800",
+  "row": "A8r",
+  "short": "viewhud-z",
+  "source": "r20-film",
+  "verdict": "FAIL",
+  "walk": 1
+}

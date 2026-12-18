@@ -23,6 +23,7 @@ func _init() -> void:
 	await test_part_mode_f_and_hud()
 	await test_hud_frame_with_timeline()
 	await test_sketch_session_end_f()
+	await test_iso_f_fill()
 	await test_zoom_anchor_matrix()
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	finish()
@@ -233,6 +234,25 @@ func test_hud_frame_with_timeline() -> void:
 			"N6: HUD Frame pose matches F (d %.4f vs %.4f, pivot dist %.4f)" % [
 				cam.distance, pose_f["distance"],
 				cam.pivot.distance_to(pose_f["pivot"])])
+	await _shutdown(ctx)
+
+
+func test_iso_f_fill() -> void:
+	print("- Iso persp / Iso ortho F fill without a sketch session")
+	var ctx := await _boot()
+	var main = ctx.main
+	var cam: OrbitCamera = main.camera
+	var vp: Viewport = main.get_viewport()
+	var body := await _place_box(ctx)
+	check(body != "", "iso case: box placed")
+	await _push_key_local(vp, KEY_ESCAPE)
+	await _push_key_local(vp, KEY_7)
+	await _push_key_local(vp, KEY_F)
+	_assert_body_in_free_rect(ctx, body, "Iso persp F")
+	cam.toggle_projection()
+	await process_frame
+	await _push_key_local(vp, KEY_F)
+	_assert_body_in_free_rect(ctx, body, "Iso ortho F")
 	await _shutdown(ctx)
 
 

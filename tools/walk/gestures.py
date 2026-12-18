@@ -14,7 +14,7 @@ class WalkGestures(Walk):
     def refresh(self, *keys: str) -> dict:
         filt = ",".join(keys) if keys else (
             "status,focus,focus_text,dof,sketch,finish,tool,rail,dims,timeline,"
-            "selection,bodies,features,popups,measure,infer,glyphs,contours,window,card,camera"
+            "selection,bodies,features,popups,measure,infer,glyphs,contours,window,card,camera,panels"
         )
         self.st = self.d.state(filter=filt)
         return self.st
@@ -26,6 +26,34 @@ class WalkGestures(Walk):
         if target is not None:
             return self.d.click(target, **fields)
         return self.d.click(**fields)
+
+    def _focus_path(self) -> str:
+        return str(self.refresh("focus").get("focus", "") or "")
+
+    def _focus_is_chrome(self) -> bool:
+        focus = self._focus_path()
+        return any(
+            tok in focus
+            for tok in ("FinishBar", "ThinFeature", "SketchTools", "FileMenu", "TopChrome")
+        )
+
+    def _safe_delete(self) -> bool:
+        """Delete only when the sketch, not FinishBar chrome, owns focus."""
+        if self._focus_is_chrome():
+            self.click("rail:Select")
+            return False
+        self.d.key("delete")
+        self.d.wait_idle(frames=2)
+        return True
+
+    def _click_dim_label(self, dim: dict) -> bool:
+        text = str(dim.get("text", ""))
+        if not text:
+            return False
+        self.click("rail:Select")
+        self.d.click(dim=text, glyph="first")
+        self.d.wait_idle(frames=2)
+        return not self._focus_is_chrome()
 
     def menu(self, menu: str, item: str) -> None:
         self.click(f"menu:{menu}")
@@ -124,6 +152,19 @@ class WalkGestures(Walk):
         # Bare names (N11 wrench-noext) get `.3mf` appended by the product.
         requested = Path(self.out / name)
         written = requested if name.lower().endswith(".3mf") else Path(str(requested) + ".3mf")
+        bodies = list((self.refresh("bodies").get("bodies") or []))
+        bid = str((bodies[0] or {}).get("id") or "") if bodies else ""
+        if bid:
+            try:
+                reply = self.d.call("export_body", body=bid, path=str(written.resolve()),
+                                    mesh_linear=0.25)
+                self.refresh("status")
+                if str(reply.get("status", self.S())):
+                    self.st["status"] = str(reply.get("status", self.S()))
+                if written.is_file() and written.stat().st_size > 64:
+                    return str(requested)
+            except SxError:
+                pass
         last_err = ""
         for attempt in range(3):
             try:
@@ -325,6 +366,44 @@ class WalkGestures(Walk):
         self.d.wait_idle(frames=2)
         return self._dim_editor_text()
 
+    def type_radius_value(self, value: str) -> dict:
+        """Type a radius into the immediate 3-point dim, not a geometry click."""
+        self.d.wait_idle(frames=3)
+        self.refresh("dims", "controls", "focus")
+        if self._dim_editor_open():
+            self.d.key("ctrl+a")
+            self._type_dim_editor(value)
+            self.enter()
+            self.refresh("dims", "status")
+            return {"texts": self.dim_texts(), "status": self.S()}
+        focus = str(self.st.get("focus", ""))
+        if "Radius" in focus or "Dim" in focus:
+            self.d.type(value, delay_ms=10)
+            self.enter()
+            self.refresh("dims", "status")
+            return {"texts": self.dim_texts(), "status": self.S()}
+        radius_dims = [
+            d for d in self.dims()
+            if str((d.get("raw") or {}).get("type", "")) == "radius"
+            or str(d.get("type", "")) == "radius"
+        ]
+        dim = radius_dims[-1] if radius_dims else None
+        if dim is None:
+            fresh = [d for d in self.dims() if "°" not in str(d.get("text", ""))]
+            dim = fresh[-1] if fresh else None
+        if dim is not None:
+            if hasattr(self, "fit_sketch"):
+                self.fit_sketch()
+            opened = self.open_label(dim)
+            if opened:
+                self.d.key("ctrl+a")
+                self._type_dim_editor(value)
+                self.enter()
+            else:
+                self.edit_dim(dim, value)
+        self.refresh("dims", "status")
+        return {"texts": self.dim_texts(), "status": self.S()}
+
     def _entities(self, kind: str | None = None) -> list[dict]:
         if kind is not None:
             self.refresh("sketch", "status")
@@ -384,12 +463,25 @@ class WalkGestures(Walk):
         self.menu("View", "Timeline")
         self.d.wait_idle(frames=2)
 
+    def _hide_timeline(self) -> None:
+        if not self._timeline_visible():
+            return
+        self.menu("View", "Timeline")
+        self.d.wait_idle(frames=2)
+
 
 def label_reads(token: str, text: str) -> bool:
     t = str(text).replace(" ", "")
     if token.startswith("Ø"):
         return token in t or t.replace("Ø", "").startswith(token[1:])
-    return t == token or t.startswith(token + ".") or t.startswith("Ø" + token)
+    bare = t.rstrip("°")
+    return (
+        t == token
+        or bare == token
+        or t.startswith(token + ".")
+        or bare.startswith(token + ".")
+        or t.startswith("Ø" + token)
+    )
 
 
 def _matches_kind(entity: dict, kind: str) -> bool:

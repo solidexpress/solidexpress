@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "applied=FAIL: Isometric view; one feature=FAIL: []; four edges=FAIL: Isometric view; disarmed=FAIL: Isometric view; S0=FAIL: runner-gap: revolve 2 (1327322.6) bbox 100.000\u00d7130.000\u00d7130.000 want 100\u00d760\u00d750; rounded=FAIL: ; saved=ok: Saved /agent/repos/solidexpress/build/confirm-r28/walk2/rounded.sxp",
+  "resolution": "1280x800",
+  "row": "A9",
+  "seconds": 4.56,
+  "short": "applied",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

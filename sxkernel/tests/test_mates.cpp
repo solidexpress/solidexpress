@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <string>
 
 #include <BRepAdaptor_Surface.hxx>
@@ -383,4 +384,153 @@ TEST_CASE("plane parallel mate aligns normals without closing the gap", "[mates]
     auto pl2 = mate_plane(doc, inst, block_top);
     REQUIRE(pl2);
     CHECK(std::abs(pl2->normal.Dot(gp_Dir(0, 0, 1))) == Approx(1.0).margin(1e-6));
+}
+
+TEST_CASE("concentric offset 0 colinearizes two cylinder instances", "[mates]") {
+    Document doc;
+    auto cyl = doc.add_body(shape::make_cylinder(5, 40), "Cyl");
+    auto inst_a = doc.add_instance(cyl, {0, 0, 0}, {0, 0, 0, 1}, "A");
+    auto inst_b = doc.add_instance(cyl, {80, 20, 5}, {0, 0, 0, 1}, "B");
+    auto face = cylindrical_face(doc, cyl);
+    REQUIRE(!face.is_null());
+
+    auto concentric = [&](double offset) {
+        Mate m;
+        m.type = MateType::Concentric;
+        m.instance_a = inst_a;
+        m.face_a = face;
+        m.instance_b = inst_b;
+        m.face_b = face;
+        m.offset = offset;
+        return doc.add_mate(m);
+    };
+
+    SECTION("NaN offset is refused") {
+        CHECK(concentric(std::numeric_limits<double>::quiet_NaN()).is_null());
+    }
+
+    SECTION("offset 0.2 still accepted") {
+        REQUIRE(!concentric(0.2).is_null());
+    }
+
+    SECTION("offset 0 colinearizes") {
+        REQUIRE(!concentric(0.0).is_null());
+        REQUIRE(solve_mates(doc));
+
+        auto ax_a = mate_axis(doc, inst_a, face);
+        auto ax_b = mate_axis(doc, inst_b, face);
+        REQUIRE(ax_a);
+        REQUIRE(ax_b);
+        CHECK(std::abs(ax_a->dir.Dot(ax_b->dir)) == Approx(1.0).margin(1e-6));
+        gp_Vec d(ax_a->point, ax_b->point);
+        CHECK(d.Crossed(gp_Vec(ax_a->dir)).Magnitude() < 1e-6);
+
+        // Axial slide stays free: a Z nudge survives solve.
+        const auto* before = doc.instance(inst_b);
+        REQUIRE(before != nullptr);
+        auto t = before->translation;
+        t[2] += 12.0;
+        REQUIRE(doc.set_instance_transform(inst_b, t, before->rotation_quat));
+        REQUIRE(solve_mates(doc));
+        CHECK(doc.instance(inst_b)->translation[2] == Approx(t[2]).margin(1e-6));
+        auto ax_b2 = mate_axis(doc, inst_b, face);
+        REQUIRE(ax_b2);
+        gp_Vec d2(ax_a->point, ax_b2->point);
+        CHECK(d2.Crossed(gp_Vec(ax_a->dir)).Magnitude() < 1e-6);
+    }
+}
+
+TEST_CASE("tangent cylinder-to-plane gap is the radius", "[mates][tangent]") {
+    Document doc;
+    auto box = doc.add_body(shape::make_box(10, 80, 80), "Plate");
+    auto cyl = doc.add_body(shape::make_cylinder(22.5, 40), "Head");
+    auto inst = doc.add_instance(cyl, {100, 40, 0}, {0, 0, 0, 1}, "Head-1");
+    auto plane = planar_face_with_normal(doc, box, gp_Dir(1, 0, 0));
+    auto wall = cylindrical_face(doc, cyl);
+    REQUIRE(!plane.is_null());
+    REQUIRE(!wall.is_null());
+
+    Mate m;
+    m.type = MateType::Tangent;
+    m.face_a = plane;
+    m.instance_b = inst;
+    m.face_b = wall;
+    m.flip = false;
+    REQUIRE(!doc.add_mate(m).is_null());
+    REQUIRE(solve_mates(doc));
+
+    auto ax = mate_axis(doc, inst, wall);
+    auto pl = mate_plane(doc, {}, plane);
+    REQUIRE(ax);
+    REQUIRE(pl);
+    CHECK(std::abs(ax->dir.Dot(pl->normal)) < 1e-6);
+    double d = gp_Vec(pl->point, ax->point).Dot(gp_Vec(pl->normal));
+    CHECK(std::abs(std::abs(d) - 22.5) < 1e-6);
+
+    SECTION("flip chooses the other side") {
+        Mate flipped = doc.mates().front();
+        doc.remove_mate(flipped.id);
+        REQUIRE(doc.set_instance_transform(inst, {100, 40, 0}, {0, 0, 0, 1}));
+        flipped.flip = true;
+        REQUIRE(!doc.add_mate(flipped).is_null());
+        REQUIRE(solve_mates(doc));
+        auto ax2 = mate_axis(doc, inst, wall);
+        REQUIRE(ax2);
+        double d2 = gp_Vec(pl->point, ax2->point).Dot(gp_Vec(pl->normal));
+        CHECK(std::abs(std::abs(d2) - 22.5) < 1e-6);
+        CHECK(d2 * d < 0.0);
+    }
+}
+
+TEST_CASE("solver holds concentric and coincident in either order", "[mates][solver]") {
+    auto build = [](bool concentric_first) {
+        Document doc;
+        CommandStack stack;
+        auto plate = doc.add_body(shape::make_box(80, 80, 10), "Plate");
+        auto drill = doc.add_body(shape::make_cylinder(6, 10, {{40, 40, 0}}), "Drill");
+        stack.push(doc, std::make_unique<BooleanCommand>(plate, drill, BooleanOp::Cut));
+        auto disc = doc.add_body(shape::make_cylinder(12, 5), "Washer");
+        auto bore = doc.add_body(shape::make_cylinder(6, 5), "Wbore");
+        stack.push(doc, std::make_unique<BooleanCommand>(disc, bore, BooleanOp::Cut));
+        auto inst = doc.add_instance(disc, {200, 40, 50}, {0, 0, 0, 1}, "Washer-1");
+        auto hole = cylindrical_face(doc, plate);
+        auto inner = cylindrical_face(doc, disc);
+        auto plate_top = planar_face_with_normal(doc, plate, gp_Dir(0, 0, 1));
+        auto wash_bot = planar_face_with_normal(doc, disc, gp_Dir(0, 0, -1));
+        REQUIRE(!hole.is_null());
+        REQUIRE(!inner.is_null());
+        REQUIRE(!plate_top.is_null());
+        REQUIRE(!wash_bot.is_null());
+
+        Mate conc;
+        conc.type = MateType::Concentric;
+        conc.face_a = hole;
+        conc.instance_b = inst;
+        conc.face_b = inner;
+        conc.offset = 0.0;
+        Mate coinc;
+        coinc.type = MateType::PlaneCoincident;
+        coinc.face_a = plate_top;
+        coinc.instance_b = inst;
+        coinc.face_b = wash_bot;
+        if (concentric_first) {
+            REQUIRE(!doc.add_mate(conc).is_null());
+            REQUIRE(!doc.add_mate(coinc).is_null());
+        } else {
+            REQUIRE(!doc.add_mate(coinc).is_null());
+            REQUIRE(!doc.add_mate(conc).is_null());
+        }
+        REQUIRE(solve_mates(doc));
+
+        auto ax = mate_axis(doc, inst, inner);
+        REQUIRE(ax);
+        gp_Vec to_hole(gp_Pnt(40, 40, ax->point.Z()), ax->point);
+        CHECK(to_hole.Crossed(gp_Vec(0, 0, 1)).Magnitude() < 1e-4);
+        double bb[6];
+        world_bbox(doc, *doc.instance(inst), bb);
+        CHECK(bb[2] == Approx(10.0).margin(1e-3));
+    };
+
+    SECTION("concentric then coincident") { build(true); }
+    SECTION("coincident then concentric") { build(false); }
 }

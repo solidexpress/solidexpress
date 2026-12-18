@@ -103,7 +103,12 @@ class Rows03Chunk4:
         kept = self.fillet_count(self.S()) == 9 or "9 edge" in status or "9 edge" in self.S()
         self.clause("picks kept", kept, self.S())
         shown = self.type_into("finish:StripR", "5")
-        self.clause("radius 5", "5" in shown or "5" in self.field("finish:StripR"), shown or self.field("finish:StripR"))
+        self.d.key("tab")
+        self.d.wait_idle(frames=1)
+        self.refresh("status", "finish", "focus")
+        field = self.field("finish:StripR")
+        blob = f"{shown} {field}"
+        self.clause("radius 5", "5" in blob and "50" not in blob and "100" not in blob, shown or field)
 
     @row("A19", chunk=4, on="rung03", expect={"blocker": "A18", "part": True, "min_bodies": 1})
     def row_A19(self) -> None:

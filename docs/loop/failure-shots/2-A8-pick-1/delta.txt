@@ -1,0 +1,10 @@
+camera.distance 135.5354 -> 323.3032
+camera.pitch 0.6981 -> 0.0
+camera.position[0] -9.5522 -> -273.3032
+camera.position[1] -20.0494 -> 65.0
+camera.position[2] 87.1205 -> 0.0
+camera.size 208.0 -> 496.1585
+camera.yaw -0.6109 -> -1.5708
+input.last_accepted_code 55 -> 54
+input.memo_n 8 -> 12
+status 'Isometric view' -> 'Left view'

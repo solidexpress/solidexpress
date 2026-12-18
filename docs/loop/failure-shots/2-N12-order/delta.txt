@@ -1,0 +1,4 @@
+input.last_accepted_code 55 -> -1
+input.memo_n 18 -> 0
+status 'Isometric view' -> 'Exported 3MF → /agent/repos/solidexpress/build/confirm-r22/walk2/final-reopen.3mf'
+undo.doc 14 -> 0

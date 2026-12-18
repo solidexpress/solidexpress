@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "armed 1.5=ok: {'status': 'Fillet r=1.50 \u2014 edit Radius, click edges, Enter', 'radius': '1.5'}; two edges=ok: Fillet: 2 edge(s) \u2014 219.9 mm arc, 188.5 mm arc \u2014 click more, Enter to apply, Esc cancel; applied=ok: Fillet 2 edges 1.50 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed; one feature=ok: ['fillet 8']; S0=ok: extrude 2 (370587.4) bbox 120.000\u00d7120.000\u00d755.000 want 120\u00d7120\u00d755; rounded=ok: 16/16 passed; saved=FAIL: build/confirm-r30/walk3/rounded.sxp Saved /agent/repos/solidexpress/game/rounded.sxp",
+  "resolution": "1280x800",
+  "row": "A20",
+  "seconds": 11.14,
+  "short": "saved",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 3
+}

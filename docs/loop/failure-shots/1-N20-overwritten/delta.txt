@@ -1,0 +1,3 @@
+input.last_accepted_code 4194305 -> 90
+input.memo_n 59 -> 64
+status 'Saved /agent/repos/solidexpress/game/pre-cut.sxp' -> 'Redo: Delete'

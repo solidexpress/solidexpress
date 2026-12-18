@@ -84,7 +84,7 @@ class ParamsTests(unittest.TestCase):
         self.assertEqual(part["V_R3"], 15.45)
         self.assertEqual(part["V_MIRROR"], 38957)
         self.assertEqual(part["V_R1"], 176)
-        self.assertEqual(part["VOLUME"], 38782)
+        self.assertEqual(part["VOLUME"], 38800)
         self.assertEqual(part["VOID_ELL_DEG"], 112.42)
         self.assertEqual(part["VOID_CIR_DEG"], 127.31)
         self.assertEqual(part["VOL_90NECK"], 41102)
@@ -100,7 +100,7 @@ class ParamsTests(unittest.TestCase):
         self.assertAlmostEqual(vols["boss"], 41705, delta=0.01)
         self.assertAlmostEqual(vols["neck"], 42733, delta=0.01)
         self.assertAlmostEqual(vols["mirror"], 38957, delta=0.01)
-        self.assertAlmostEqual(vols["final"], 38782, delta=0.01)
+        self.assertAlmostEqual(vols["final"], 38800, delta=0.01)
 
     def test_params_cli(self):
         proc = subprocess.run(
@@ -146,6 +146,25 @@ class MutationTests(unittest.TestCase):
         self._assert_named(
             "final",
             ImplicitSpanner.for_stage("final", volume_override=c.PART["VOL_90NECK"]),
+            "volume")
+
+    def test_watertight_tjunction_38980_class_is_in_band(self):
+        # iso walk 7 A34: filled 4 µm R30 T-junctions, 3MF 38979.723 (f001).
+        rows = _rows(
+            "final",
+            ImplicitSpanner.for_stage("final", volume_override=38979.723),
+        )
+        self.assertNotIn("volume", _failed(rows), [(r.name, r.got, r.want) for r in rows])
+        open_class = _rows(
+            "final",
+            ImplicitSpanner.for_stage("final", volume_override=38967.9),
+        )
+        self.assertNotIn("volume", _failed(open_class))
+
+    def test_final_volume_39200_still_fails(self):
+        self._assert_named(
+            "final",
+            ImplicitSpanner.for_stage("final", volume_override=39200.0),
             "volume")
 
     def test_two_bodies(self):

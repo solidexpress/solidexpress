@@ -14,7 +14,7 @@ signal picked(body_id: String, face_id: String, point: Vector3)
 ## Emitted when a pick lands on a hole/hex feature pocket.
 signal hole_feature_picked(fid: String)
 
-const BODY_COLOR := Color(0.72, 0.74, 0.78)
+const BODY_COLOR := Color(0.66, 0.67, 0.70)
 ## Cold brushed-metal defaults so canyon HDRI reflections read on bodies.
 ## When Scenic is off, drop metallic so flat ambient does not look cloudy.
 const BODY_METALLIC := 0.92
@@ -54,6 +54,8 @@ var selected_edges: Array[String] = []
 var _offered_edge := ""
 ## Selected component instance (viewport click on an instance mesh).
 var selected_instance := ""
+## Box-select can name several instances; selected_instance is the primary.
+var selected_instances: Array[String] = []
 # World-space point of the most recent viewport pick (armed hole/ops flows).
 var last_pick_point := Vector3.ZERO
 ## Pre-selection hover (distinct from selected materials).
@@ -87,6 +89,9 @@ var _clipboard_bodies: Array[String] = []
 var _clipboard_paste_count := 0
 ## True when clipboard holds cut materializations (hidden until first paste).
 var _clipboard_cut := false
+## Copied component instances (ids + pose snapshot). Mates are not copied.
+var _clipboard_instances: Array[Dictionary] = []
+var _clipboard_instance_paste_count := 0
 
 const EDGE_PICK_TOLERANCE := 2.5  # model units (mm)
 ## Same band as EdgeScreenPick.TIE_PX. A model-point pick has no stacked twin.
@@ -207,7 +212,7 @@ func _make_body_shader() -> Shader:
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
-uniform vec4 albedo_color : source_color = vec4(0.72, 0.74, 0.78, 1.0);
+uniform vec4 albedo_color : source_color = vec4(0.66, 0.67, 0.70, 1.0);
 uniform float metallic : hint_range(0.0, 1.0) = 0.92;
 uniform float roughness : hint_range(0.0, 1.0) = 0.35;
 uniform float emission_energy : hint_range(0.0, 2.0) = 0.0;
@@ -293,7 +298,7 @@ func _make_section_shader() -> Shader:
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
-uniform vec4 albedo_color : source_color = vec4(0.72, 0.74, 0.78, 1.0);
+uniform vec4 albedo_color : source_color = vec4(0.66, 0.67, 0.70, 1.0);
 uniform vec3 section_point = vec3(0.0);
 uniform vec3 section_normal = vec3(1.0, 0.0, 0.0);
 uniform float metallic : hint_range(0.0, 1.0) = 0.92;
@@ -1693,6 +1698,35 @@ func select_in_rect(rect: Rect2, camera: Camera3D, model_space: Node3D,
 		var ok := band.encloses(scr) if not crossing else band.intersects(scr)
 		if ok:
 			hits.append(id)
+	var ihits: Array[String] = []
+	for id in _instance_nodes:
+		var inode: MeshInstance3D = _instance_nodes[id]
+		if inode == null or inode.mesh == null or not inode.visible:
+			continue
+		var scr_i: Rect2 = _node_screen_aabb(inode, camera)
+		if scr_i.size == Vector2.ZERO:
+			continue
+		var ok_i := band.encloses(scr_i) if not crossing else band.intersects(scr_i)
+		if ok_i:
+			ihits.append(str(id))
+	if not ihits.is_empty():
+		if additive:
+			for id in ihits:
+				if not selected_instances.has(id):
+					selected_instances.append(id)
+		else:
+			selected_instances.assign(ihits)
+			selected_bodies.clear()
+			selected_faces.clear()
+			selected_edges.clear()
+			selected_body = ""
+			selected_face = ""
+			selected_edge = ""
+		selected_instance = selected_instances[selected_instances.size() - 1]
+		_apply_instance_highlight()
+		_apply_selection_materials()
+		selection_changed.emit("", "")
+		return
 	if not additive:
 		selected_bodies.assign(hits)
 		selected_faces.clear()
@@ -1710,7 +1744,10 @@ func select_in_rect(rect: Rect2, camera: Camera3D, model_space: Node3D,
 ## Axis-aligned screen rect covering the body's mesh AABB, or zero-size if behind.
 ## `model_space` is unused (kept for call-site symmetry with pad picks).
 func body_screen_aabb(body_id: String, camera: Camera3D, _model_space: Node3D = null) -> Rect2:
-	var node: MeshInstance3D = _body_nodes.get(body_id)
+	return _node_screen_aabb(_body_nodes.get(body_id), camera)
+
+
+static func _node_screen_aabb(node: MeshInstance3D, camera: Camera3D) -> Rect2:
 	if node == null or node.mesh == null or camera == null:
 		return Rect2()
 	var aabb := node.get_aabb()
@@ -1836,8 +1873,9 @@ func select_entity(body_id: String, face_id: String) -> void:
 	selected_bodies.assign([body_id] if body_id != "" and face_id == "" else [])
 	selected_faces.assign([face_id] if face_id != "" else [])
 	selected_edges.clear()
-	if selected_instance != "":
+	if selected_instance != "" or not selected_instances.is_empty():
 		selected_instance = ""
+		selected_instances.clear()
 		_apply_instance_highlight()
 	_apply_selection_materials()
 	_highlight_edge()
@@ -1910,6 +1948,7 @@ func set_import_scale(body_id: String, scale: float) -> bool:
 func select_instance(instance_id: String) -> void:
 	select_entity("", "")
 	selected_instance = instance_id
+	selected_instances.assign([instance_id] if instance_id != "" else [])
 	_apply_instance_highlight()
 	selection_changed.emit("", "")
 
@@ -1919,31 +1958,57 @@ func _apply_instance_highlight() -> void:
 		var node: MeshInstance3D = _instance_nodes[id]
 		if node == null:
 			continue
-		if str(id) == selected_instance:
+		var sid := str(id)
+		if sid == selected_instance or selected_instances.has(sid):
 			node.material_override = _make_material(SELECTED_BODY_COLOR)
 		else:
 			node.material_override = _instance_materials.get(id)
 
 
-## First component instance whose transformed mesh AABB the ray hits.
-## Returns {} or {id, point, distance}. Instances have no kernel B-rep of
-## their own, so this is a view-side AABB test (good enough for drag).
+## First component instance the ray hits. Transforms the ray into the source
+## body and reuses the kernel face pick so two instances of one source are
+## distinguishable. Returns {} or {id, point, distance, face}. AABB is a
+## fallback for drag when the B-rep miss (no face in that case).
 func pick_instance(origin: Vector3, direction: Vector3) -> Dictionary:
 	var best := {}
 	var best_t := INF
 	var d := direction.normalized() if direction.length_squared() > 1e-12 else direction
+	var sources := {}
+	for inst in doc.instance_list():
+		sources[str(inst.get("id", ""))] = str(inst.get("source_body", ""))
 	for id in _instance_nodes:
 		var node: MeshInstance3D = _instance_nodes[id]
 		if node == null or node.mesh == null or not node.visible:
 			continue
+		var iid := str(id)
 		var inv := node.transform.affine_inverse()
-		var t := _ray_aabb_t(inv * origin, (inv.basis * d).normalized(), node.mesh.get_aabb())
-		if t >= 0.0 and t < best_t:
-			best_t = t
+		var local_o: Vector3 = inv * origin
+		var local_d: Vector3 = inv.basis * d
+		if local_d.length_squared() < 1e-16:
+			continue
+		local_d = local_d.normalized()
+		var src: String = str(sources.get(iid, ""))
+		var hit := {}
+		if src != "" and doc.has_method("pick_body"):
+			hit = doc.pick_body(src, local_o, local_d)
+		if not hit.is_empty():
+			var t: float = float(hit.get("distance", INF))
+			if t >= 0.0 and t < best_t:
+				best_t = t
+				best = {
+					"id": iid,
+					"point": node.transform * hit["point"],
+					"distance": t,
+					"face": str(hit.get("face", "")),
+				}
+			continue
+		var t_aabb := _ray_aabb_t(local_o, local_d, node.mesh.get_aabb())
+		if t_aabb >= 0.0 and t_aabb < best_t:
+			best_t = t_aabb
 			best = {
-				"id": str(id),
-				"point": origin + d * t,
-				"distance": t,
+				"id": iid,
+				"point": origin + d * t_aabb,
+				"distance": t_aabb,
 			}
 	return best
 
@@ -2231,7 +2296,7 @@ func _delete_body_ids(ids: Array[String]) -> bool:
 ## True when Paste / Paste Special have something to place.
 func has_clipboard() -> bool:
 	_prune_clipboard()
-	return not _clipboard_bodies.is_empty()
+	return not _clipboard_bodies.is_empty() or not _clipboard_instances.is_empty()
 
 
 func _prune_clipboard() -> void:
@@ -2245,6 +2310,14 @@ func _prune_clipboard() -> void:
 	_clipboard_bodies = keep
 	if _clipboard_bodies.is_empty():
 		_clipboard_cut = false
+	var live_i := {}
+	for inst in doc.instance_list():
+		live_i[str(inst.get("id", ""))] = true
+	var keep_i: Array[Dictionary] = []
+	for snap in _clipboard_instances:
+		if live_i.has(str(snap.get("id", ""))):
+			keep_i.append(snap)
+	_clipboard_instances = keep_i
 
 
 ## Drop hidden cut orphans when starting a fresh copy/cut.
@@ -2263,9 +2336,34 @@ func _discard_cut_orphans() -> void:
 	_clipboard_paste_count = 0
 
 
-## Remember currently selected bodies for paste. Returns how many were copied.
+## Remember currently selected bodies or instances for paste.
+## Returns how many were copied.
 func copy_selection() -> int:
 	_discard_cut_orphans()
+	var inst_ids: Array[String] = []
+	for iid in selected_instances:
+		if iid != "" and not inst_ids.has(iid):
+			inst_ids.append(iid)
+	if inst_ids.is_empty() and selected_instance != "":
+		inst_ids.append(selected_instance)
+	if not inst_ids.is_empty():
+		_clipboard_bodies.clear()
+		_clipboard_paste_count = 0
+		_clipboard_cut = false
+		_clipboard_instances.clear()
+		_clipboard_instance_paste_count = 0
+		for inst in doc.instance_list():
+			var iid := str(inst.get("id", ""))
+			if inst_ids.has(iid):
+				_clipboard_instances.append({
+					"id": iid,
+					"source_body": str(inst.get("source_body", "")),
+					"translation": inst.get("translation", Vector3.ZERO),
+					"rotation_axis": inst.get("rotation_axis", Vector3(0, 0, 1)),
+					"rotation_angle_deg": float(inst.get("rotation_angle_deg", 0.0)),
+					"name": str(inst.get("name", "inst")),
+				})
+		return _clipboard_instances.size()
 	var ids: Array[String] = []
 	for b in selected_bodies:
 		ids.append(b)
@@ -2274,6 +2372,8 @@ func copy_selection() -> int:
 	_clipboard_bodies.clear()
 	_clipboard_paste_count = 0
 	_clipboard_cut = false
+	_clipboard_instances.clear()
+	_clipboard_instance_paste_count = 0
 	var live := {}
 	for id in doc.body_ids():
 		live[id] = true
@@ -2345,11 +2445,52 @@ func clipboard_paste_step() -> Vector3:
 	return step
 
 
+## Paste copied instances: new instance of each source, offset ~30 mm, not
+## Fixed, mates not copied.
+func _paste_instances(offset := Vector3(NAN, NAN, NAN)) -> Array[String]:
+	if _clipboard_instances.is_empty():
+		return []
+	_clipboard_instance_paste_count += 1
+	var step := Vector3(30, 0, 0) * float(_clipboard_instance_paste_count)
+	if not is_nan(offset.x):
+		step = offset * float(_clipboard_instance_paste_count)
+	var created: Array[String] = []
+	for snap in _clipboard_instances:
+		var src := str(snap.get("source_body", ""))
+		if src == "":
+			continue
+		var t: Vector3 = snap.get("translation", Vector3.ZERO) + step
+		var axis: Vector3 = snap.get("rotation_axis", Vector3(0, 0, 1))
+		var ang: float = float(snap.get("rotation_angle_deg", 0.0))
+		var iname: String = str(snap.get("name", "inst")) + " copy"
+		var iid: String = doc.add_instance(src, t, axis, ang, iname)
+		if iid == "":
+			continue
+		doc.set_instance_fixed(iid, false)
+		created.append(iid)
+	if created.is_empty():
+		return []
+	selected_instance = created[created.size() - 1]
+	selected_instances.assign(created)
+	selected_body = ""
+	selected_face = ""
+	selected_edge = ""
+	selected_bodies.clear()
+	selected_faces.clear()
+	selected_edges.clear()
+	_after_mutation()
+	_apply_instance_highlight()
+	selection_changed.emit("", "")
+	return created
+
+
 ## Paste clipboard bodies. When `offset` is omitted (NaN sentinel), uses the
 ## stepped 20% ground-plane delta. Cut bodies are revealed on first paste.
 ## Returns the new (or revealed) body ids; selection is set to them.
 func paste_clipboard(offset := Vector3(NAN, NAN, NAN)) -> Array[String]:
 	_prune_clipboard()
+	if not _clipboard_instances.is_empty():
+		return _paste_instances(offset)
 	if _clipboard_bodies.is_empty():
 		return []
 
@@ -2468,20 +2609,44 @@ func load_from(path: String) -> bool:
 	_clipboard_bodies.clear()
 	_clipboard_paste_count = 0
 	_clipboard_cut = false
+	_clipboard_instances.clear()
+	_clipboard_instance_paste_count = 0
 	_after_mutation()
 	return ok
 
 
-func new_document() -> void:
+func new_document(kind := "part") -> void:
 	doc = SxDocument.new()
 	units = "mmgs"
+	if doc.has_method("set_kind"):
+		doc.set_kind("assembly" if kind == "assembly" else "part")
 	OriginPlanes.seed(doc)
 	clear_selection()
 	hidden_bodies.clear()
 	_clipboard_bodies.clear()
 	_clipboard_paste_count = 0
 	_clipboard_cut = false
+	_clipboard_instances.clear()
+	_clipboard_instance_paste_count = 0
 	_after_mutation()
+
+
+func new_assembly() -> void:
+	new_document("assembly")
+
+
+## Hide a modelling body and place an instance of it at identity. Insert →
+## New Part uses this so the revolved pin is a component, not a ground solid.
+func adopt_as_component(body_id: String, name: String = "Part") -> String:
+	if body_id == "" or doc == null:
+		return ""
+	set_body_hidden(body_id, true)
+	var iid: String = doc.add_instance(body_id, Vector3.ZERO, Vector3(0, 0, 1), 0.0, name)
+	if iid == "":
+		set_body_hidden(body_id, false)
+		return ""
+	refresh()
+	return iid
 
 
 # --- rendering ---

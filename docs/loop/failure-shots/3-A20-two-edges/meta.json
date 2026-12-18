@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "armed 1.5=ok: {'status': 'Fillet r=1.50 \u2014 9 edge(s) selected. Edit Radius, Enter to apply', 'radius': '1.5'}; two edges=FAIL: No edge near click \u2014 click on an edge (a face click fillets the whole face only as the first pick); applied=FAIL: Fillet 9 edges 1.50 applied \u2014 View \u25b8 Timeline to edit parameters \u2014 Fillet no longer armed; one feature=ok: ['fillet 7']; S0=ok: extrude 2 (372522.2) bbox 120.000\u00d7120.000\u00d755.000 want 120\u00d7120\u00d755; rounded=FAIL: 4/16 passed; saved=ok: /agent/repos/solidexpress/build/confirm-r22/walk3/rounded.sxp Saved /agent/repos/solidexpress/build/confirm-r22/walk3/rounded.sxp",
+  "resolution": "1280x800",
+  "row": "A20",
+  "seconds": 10.42,
+  "short": "two-edges",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 3
+}

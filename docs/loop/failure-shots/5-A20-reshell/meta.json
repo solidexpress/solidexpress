@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "exported=ok: reshell.3mf; reshell=FAIL: 9/10 passed; walls 10=ok: PASS  wall        got [-75.0, -65.0, 65.0, 75.0]  want \u00b175, \u00b165 \u00b1 0.2",
+  "resolution": "1280x800",
+  "row": "A20",
+  "seconds": 2.34,
+  "short": "reshell",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 5
+}

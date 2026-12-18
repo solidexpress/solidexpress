@@ -1,0 +1,42 @@
+test_frame_wall_targets_midpoint (__main__.WallSamples.test_frame_wall_targets_midpoint) ... ERROR
+test_samples_avoid_dimension_labels (__main__.WallSamples.test_samples_avoid_dimension_labels) ... ok
+test_sampling_changes_no_selection (__main__.WallSamples.test_sampling_changes_no_selection) ... ok
+test_unframed_wall_has_no_clickable_samples (__main__.WallSamples.test_unframed_wall_has_no_clickable_samples) ... FAIL
+
+======================================================================
+ERROR: test_frame_wall_targets_midpoint (__main__.WallSamples.test_frame_wall_targets_midpoint)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/n21b-ctl/tools/test_wall_samples.py", line 122, in test_frame_wall_targets_midpoint
+    wid = w.frame_wall()
+          ^^^^^^^^^^^^
+AttributeError: 'FakeWalk' object has no attribute 'frame_wall'
+
+======================================================================
+FAIL: test_unframed_wall_has_no_clickable_samples (__main__.WallSamples.test_unframed_wall_has_no_clickable_samples)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/n21b-ctl/tools/test_wall_samples.py", line 102, in test_unframed_wall_has_no_clickable_samples
+    self.assertEqual(w.wall_screen_points(9), [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [[876.2072, 415.59279999999995], [878.2958[197 chars]996]] != []
+
+First list contains 9 additional elements.
+First extra element 0:
+[876.2072, 415.59279999999995]
+
++ []
+- [[876.2072, 415.59279999999995],
+-  [878.2958, 413.50419999999997],
+-  [880.3843999999999, 411.4156],
+-  [882.473, 409.327],
+-  [884.5616, 407.2384],
+-  [886.6502, 405.14979999999997],
+-  [888.7388, 403.0612],
+-  [890.8274, 400.9726],
+-  [892.916, 398.88399999999996]]
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.004s
+
+FAILED (failures=1, errors=1)

@@ -7,6 +7,9 @@ const _CamRail := preload("res://scripts/cam_rail.gd")
 const _SimRail := preload("res://scripts/sim_rail.gd")
 const _PrintStrip := preload("res://scripts/print_strip.gd")
 const ChromeDock := preload("res://scripts/chrome_dock.gd")
+const PanelLayout := preload("res://scripts/panel_layout.gd")
+const _EditComponent := preload("res://scripts/edit_component.gd")
+const ViewportExport := preload("res://scripts/viewport_export.gd")
 
 var model_space: Node3D
 var view: DocumentView
@@ -21,6 +24,12 @@ var status_label: Label
 var show_variables := false  # View-menu toggle (default off — plate stays clear)
 var show_timeline := false  # View-menu toggle ONLY — never auto-show on feature create
 var show_scenic_bg := false  # Canyon HDRI; default flat for readable cuts
+## View → Shop / Scenic / Solid… / Transparent (VS #11).
+enum ViewBackdrop { SHOP, SCENIC, SOLID, TRANSPARENT }
+var view_backdrop: ViewBackdrop = ViewBackdrop.SHOP
+var solid_backdrop_color := Color(1, 1, 1, 1)
+var _solid_color_dialog: ConfirmationDialog
+var _solid_picker: ColorPicker
 ## Films set this so View → Scenic cannot flip the locked flat background.
 var presentation_lock := false
 var show_temp_axes := true
@@ -51,11 +60,14 @@ var sim_rail
 var palette: PanelContainer
 var top_chrome: Control
 var left_stack: VBoxContainer
+## Owns Timeline / Assembly / ViewHud stacking so no two floating panels overlap.
+var panel_layout: PanelLayout
 var _rail_extrude: Button
 var _rail_revolve: Button
 var _rail_sweep: Button
 var _rail_loft: Button
 var sweep_boss: SweepBoss
+var edit_component
 var dim_value: SpinBox
 var _datum_offset: SpinBox
 var _datum_dialog: ConfirmationDialog
@@ -69,7 +81,7 @@ var confirm_dialog: ConfirmationDialog
 var current_path := ""
 ## Directory of the last successful 3MF export. Empty until one succeeds.
 var _last_export_dir := ""
-enum FileAction { NONE, OPEN, SAVE_AS, IMPORT_STEP, IMPORT_STL, EXPORT_STEP, EXPORT_STL, EXPORT_CONTEXT, EXPORT_DRAWING, INSERT_SXP, IMPORT_DXF, EXPORT_3MF, EXPORT_GLTF, EXPORT_DRAWING_DXF, EXPORT_DRAWING_PDF, OPEN_IN_SLICER }
+enum FileAction { NONE, OPEN, SAVE_AS, IMPORT_STEP, IMPORT_STL, EXPORT_STEP, EXPORT_STL, EXPORT_CONTEXT, EXPORT_DRAWING, INSERT_SXP, IMPORT_DXF, EXPORT_3MF, EXPORT_GLTF, EXPORT_DRAWING_DXF, EXPORT_DRAWING_PDF, OPEN_IN_SLICER, EXPORT_IMAGE }
 enum WorkMode { MODEL, DRAW, SHEET, FORM, CAM, SIM }
 var _file_action: FileAction = FileAction.NONE
 var _pending_discard: Callable = Callable()
@@ -89,10 +101,17 @@ const WORK_MODE_BY_MENU: Array = [
 ]
 var _edit_popup: PopupMenu
 var _recent_menu: PopupMenu
-## Process frame of the last menu-bar / HUD popup hide. Esc in that frame,
-## or while one of these menus is still visible, is consumed by the menu.
+## Process frame of the last menu-bar / HUD popup hide. Esc in that frame
+## is consumed by the menu (keep selection). Leftover visible windows on a
+## later Esc must not (walk 1 N17 third Esc).
 var _esc_menu_frame := -1
 var _esc_menus: Array[Window] = []
+## The popup that currently owns Esc. Cleared on popup_hide even if the
+## Window stays visible (leftover HudView). Walk 1 N17's third Esc.
+var _esc_live_menu: Window = null
+## True while Main is hiding leftover watched menus so popup_hide does not
+## stamp `_esc_menu_frame` and swallow the next cancel_stack.
+var _suppress_esc_menu_frame := false
 ## Time.get_ticks_msec() until which hover hints must not replace the status.
 var _status_hold_until := 0
 ## Last non-empty hover hint while the pointer is on a target. Restored when
@@ -335,25 +354,41 @@ func _on_section_changed(_enabled: bool) -> void:
 		view_hud.sync_from_view(view)
 
 
-## Flat clear color by default (readable cuts). Canyon HDRI only when
-## View → Scenic background is on. Flat also while sectioning or sketching.
+## Shop / Scenic / Solid / Transparent. Section and live sketch still flatten
+## Scenic to Shop so cuts and entities stay readable. Transparent keeps IBL
+## (sky for reflections) with an alpha-0 clear colour.
 func _sync_world_background() -> void:
 	if _world_env == null or _world_env.environment == null:
 		return
 	if presentation_lock:
 		show_scenic_bg = false
+		view_backdrop = ViewBackdrop.SHOP
 	var e := _world_env.environment
-	var flat := presentation_lock or not show_scenic_bg \
+	var flatten := presentation_lock \
 			or (view != null and view.section_enabled) \
 			or (sketch_mode != null and sketch_mode.active)
-	if flat:
-		e.background_mode = Environment.BG_COLOR
-		e.background_color = Color(0.16, 0.17, 0.20)
-	elif e.sky != null:
-		e.background_mode = Environment.BG_SKY
-	else:
-		e.background_mode = Environment.BG_COLOR
-		e.background_color = Color(0.16, 0.17, 0.20)
+	var mode := view_backdrop
+	if flatten and mode == ViewBackdrop.SCENIC:
+		mode = ViewBackdrop.SHOP
+	show_scenic_bg = (mode == ViewBackdrop.SCENIC) and not flatten
+	e.ssr_enabled = show_scenic_bg
+	match mode:
+		ViewBackdrop.SCENIC:
+			if e.sky != null:
+				e.background_mode = Environment.BG_SKY
+			else:
+				e.background_mode = Environment.BG_COLOR
+				e.background_color = ViewportExport.SHOP_BG
+		ViewBackdrop.SOLID:
+			e.background_mode = Environment.BG_COLOR
+			e.background_color = Color(solid_backdrop_color.r, solid_backdrop_color.g,
+					solid_backdrop_color.b, 1.0)
+		ViewBackdrop.TRANSPARENT:
+			e.background_mode = Environment.BG_COLOR
+			e.background_color = Color(0, 0, 0, 0)
+		_:
+			e.background_mode = Environment.BG_COLOR
+			e.background_color = ViewportExport.SHOP_BG
 
 
 ## Lock the flat backdrop, hide origin-plane quads. Camera pose is set by
@@ -361,6 +396,7 @@ func _sync_world_background() -> void:
 func apply_film_presentation() -> void:
 	presentation_lock = true
 	show_scenic_bg = false
+	view_backdrop = ViewBackdrop.SHOP
 	_sync_world_background()
 	if view != null and view.has_method("set_origin_planes_visible"):
 		view.set_origin_planes_visible(false)
@@ -447,6 +483,7 @@ func _make_canyon_environment() -> Environment:
 		fallback.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		fallback.ambient_light_color = Color(0.55, 0.57, 0.62)
 		fallback.ambient_light_energy = 0.7
+		_apply_shop_ao(fallback)
 		return fallback
 
 	var mat := ShaderMaterial.new()
@@ -474,8 +511,15 @@ func _make_canyon_environment() -> Environment:
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.0
-	e.ssr_enabled = true
+	_apply_shop_ao(e)
+	e.ssr_enabled = false
 	return e
+
+
+func _apply_shop_ao(e: Environment) -> void:
+	e.ssao_enabled = true
+	e.ssao_radius = 0.04
+	e.ssao_intensity = 0.6
 
 
 func _build_ui() -> void:
@@ -544,6 +588,7 @@ func _build_ui() -> void:
 	var insert_popup := insert_btn.get_popup()
 	_style_menu_button(insert_btn)
 	insert_popup.add_item("Components…", 10)
+	insert_popup.add_item("New Part", 11)
 	insert_popup.add_separator()
 	insert_popup.add_item("Datum Plane XY", 0)
 	insert_popup.add_item("Datum Plane XZ", 1)
@@ -585,7 +630,11 @@ func _build_ui() -> void:
 	_style_menu_button(view_btn)
 	_view_popup.add_check_item("Timeline", 4)
 	_view_popup.add_check_item("Variables Panel", 0)
-	_view_popup.add_check_item("Scenic background", 5)
+	_view_popup.add_separator("Background")
+	_view_popup.add_radio_check_item("Shop", 9)
+	_view_popup.add_radio_check_item("Scenic", 5)
+	_view_popup.add_item("Solid…", 10)
+	_view_popup.add_radio_check_item("Transparent", 11)
 	_view_popup.add_separator()
 	_view_popup.add_item("Analyze print…", 6)
 	_view_popup.add_item("Reset panel layout", 7)
@@ -608,15 +657,13 @@ func _build_ui() -> void:
 			_sync_view_menu_checks()
 			_update_panel_visibility()
 		elif id == 5:
-			if presentation_lock:
-				_on_status("Scenic background locked (presentation)")
-			else:
-				show_scenic_bg = not show_scenic_bg
-				_sync_view_menu_checks()
-				_sync_world_background()
-				if view != null and view.has_method("set_scenic_reflections"):
-					view.set_scenic_reflections(show_scenic_bg)
-				_on_status("Scenic background on" if show_scenic_bg else "Flat background")
+			_on_view_backdrop_menu("scenic")
+		elif id == 9:
+			_on_view_backdrop_menu("shop")
+		elif id == 10:
+			_on_view_backdrop_menu("solid")
+		elif id == 11:
+			_on_view_backdrop_menu("transparent")
 		elif id == 6:
 			_on_mode_menu(5)  # Form
 			_on_print_analyze()
@@ -705,13 +752,12 @@ func _build_ui() -> void:
 	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	file_dialog.min_size = Vector2i(700, 460)
 	file_dialog.file_selected.connect(_on_file_selected)
+	file_dialog.files_selected.connect(_on_files_selected)
 	file_dialog.close_requested.connect(_on_file_dialog_dismissed)
 	file_dialog.canceled.connect(_on_file_dialog_dismissed)
 	file_dialog.window_input.connect(_on_file_dialog_window_input)
 	ui.add_child(file_dialog)
-	var open_name := _file_dialog_name_edit()
-	if open_name != null and not open_name.text_changed.is_connected(_sync_open_button):
-		open_name.text_changed.connect(_sync_open_button)
+	_wire_file_name_edit()
 	if not file_dialog.visibility_changed.is_connected(_on_file_dialog_visibility_changed):
 		file_dialog.visibility_changed.connect(_on_file_dialog_visibility_changed)
 
@@ -868,6 +914,7 @@ func _build_ui() -> void:
 	assembly_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	assembly_panel.visible = false
 	ui.add_child(assembly_panel)
+	interaction.assembly_panel = assembly_panel
 	assembly_panel.status.connect(_on_status)
 	assembly_panel.instance_selected.connect(func(id: String) -> void:
 		var node := view.instance_node(id)
@@ -962,19 +1009,25 @@ func _build_ui() -> void:
 	variables_panel.view = view
 	ui.add_child(variables_panel)
 	variables_panel.status.connect(_on_status)
+	panel_layout = PanelLayout.new()
+	panel_layout.bind(self)
 	_apply_chrome_docks()
 
-	# Bottom: status bar.
+	# Bottom: status bar. IGNORE so a Circle/Line place near the bottom of
+	# the 1280 canvas is not eaten (replan17 K2 drop:not-owner:StatusBar).
 	var status_bar := PanelContainer.new()
 	status_bar.name = "StatusBar"
+	status_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	status_bar.anchor_top = 1.0
 	status_bar.offset_top = -30
 	ui.add_child(status_bar)
 	status_label = Label.new()
+	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status_label.text = IDLE_STATUS
 	status_label.add_theme_font_size_override("font_size", UiScale.body())
 	status_bar.add_child(status_label)
+	_apply_chrome_docks()
 
 	# Compact left-rail sketch primaries (icons only); variants live on-canvas.
 	sketch_toolbar = PanelContainer.new()
@@ -1076,14 +1129,16 @@ func _build_ui() -> void:
 	dim_value.visible = false
 	dim_value.min_value = 0.01
 	dim_value.max_value = 10000
-	dim_value.step = 0.5
+	dim_value.step = 0.0
+	dim_value.custom_arrow_step = 0.5
 	dim_value.value = 10
 	rows.add_child(dim_value)
 	extrude_distance = SpinBox.new()
 	extrude_distance.visible = false
 	extrude_distance.min_value = -1000
 	extrude_distance.max_value = 1000
-	extrude_distance.step = 1
+	extrude_distance.step = 0.0
+	extrude_distance.custom_arrow_step = 1.0
 	extrude_distance.value = 20
 	rows.add_child(extrude_distance)
 	finish_op = OptionButton.new()
@@ -1102,6 +1157,11 @@ func _build_ui() -> void:
 	sweep_boss.build(ui)
 	sweep_boss.status = _on_status
 	sweep_boss.apply = _apply_swept_boss
+	edit_component = _EditComponent.new()
+	edit_component.view = view
+	edit_component.status = _on_status
+	edit_component.build(ui)
+	edit_component.changed.connect(_update_panel_visibility)
 	sketch_mode.offset_ui = sketch_chrome.offset_tool
 	sketch_mode.pattern_ui = sketch_chrome.pattern_tool
 	if sketch_mode.pattern_ui != null:
@@ -1141,6 +1201,7 @@ func _build_ui() -> void:
 	_install_esc_menu_watch()
 	sketch_mode.status.connect(_on_status)
 	sketch_mode.finished.connect(func(_id: String) -> void: _on_sketch_session_ended())
+	sketch_mode.finished.connect(_on_component_solid)
 	sketch_mode.cancelled.connect(func() -> void:
 		_on_sketch_session_ended()
 		_on_status("Sketch cancelled")
@@ -1153,6 +1214,7 @@ func _build_ui() -> void:
 	_attach_move_delta_to_stack()
 	_order_left_stack()
 	_reflow_left_stack()
+	_apply_chrome_docks()
 
 ## Window theme: readable default font that does not track window size.
 ## PopupPanel / PopupMenu panels are opaque (sx-033 leftover 11).
@@ -1296,23 +1358,61 @@ func _watch_esc_popup(win: Window) -> void:
 		return
 	win.set_meta("_sx_esc_menu_watched", true)
 	_esc_menus.append(win)
+	if win.has_signal("about_to_popup") and not win.about_to_popup.is_connected(_on_esc_menu_about_to_popup):
+		win.about_to_popup.connect(_on_esc_menu_about_to_popup.bind(win))
 	if not win.popup_hide.is_connected(_on_esc_menu_hide):
 		win.popup_hide.connect(_on_esc_menu_hide)
 	_connect_popup_esc(win)
 
 
+func _on_esc_menu_about_to_popup(win: Window) -> void:
+	_esc_live_menu = win
+
+
 func _on_esc_menu_hide() -> void:
+	_esc_live_menu = null
+	if _suppress_esc_menu_frame:
+		return
 	_esc_menu_frame = Engine.get_process_frames()
+	# View ▸ HUD / File menus leave focus on the chip that opened them.
+	# The next Esc must reach cancel_stack (walk 1 N17), not stay on ▼.
+	if interaction != null and interaction.has_method("return_viewport_keys"):
+		interaction.return_viewport_keys()
+	if view_hud != null:
+		var drop := view_hud.find_child("ViewsDrop", true, false) as Control
+		if drop != null and drop.has_focus():
+			drop.release_focus()
+	# Hide sibling leftovers (HudView still "visible" after hide) so a later
+	# Esc is not delivered into that Window.
+	_suppress_esc_menu_frame = true
+	for win in _esc_menus:
+		if win != null and is_instance_valid(win) and win.visible:
+			win.hide()
+	_suppress_esc_menu_frame = false
 
 
 ## True when this Esc closed a menu, or a watched menu is still up.
 func _esc_closed_menu() -> bool:
-	if _esc_menu_frame == Engine.get_process_frames():
+	if _esc_just_closed_menu():
 		return true
 	for win in _esc_menus:
 		if win != null and is_instance_valid(win) and win.visible:
 			return true
 	return false
+
+
+## Same process frame as popup_hide. cancel_stack uses this so a later Esc
+## still clears the body selection (walk 1 N17).
+func _esc_just_closed_menu() -> bool:
+	return _esc_menu_frame == Engine.get_process_frames()
+
+
+## Live = the popup that just opened (`about_to_popup`). Leftover HudView
+## can stay visible and focused after hide; it is not `_esc_live_menu`.
+func _esc_menu_is_live(win: Window) -> bool:
+	if win == null or not is_instance_valid(win) or not win.visible:
+		return false
+	return win == _esc_live_menu
 
 
 func _on_owned_window_esc(event: InputEvent, win: Window) -> void:
@@ -1321,7 +1421,17 @@ func _on_owned_window_esc(event: InputEvent, win: Window) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo or key.keycode != KEY_ESCAPE:
 		return
+	# Capture before hide(): leftover HudView is visible but unfocused.
+	# Its hide must not stamp `_esc_menu_frame` or cancel_stack skips
+	# Selection cleared (walk 1 N17 third Esc).
+	var live := _esc_menu_is_live(win)
+	if not live:
+		_suppress_esc_menu_frame = true
 	win.hide()
+	win.visible = false
+	_suppress_esc_menu_frame = false
+	if not live:
+		_esc_menu_frame = -1
 	if interaction != null and interaction.has_method("cancel_stack"):
 		interaction.cancel_stack()
 	if win.get_viewport() != null:
@@ -1431,7 +1541,12 @@ func _on_sketch_solve(dofs: int, solve_status: String, conflicts: int) -> void:
 func _apply_constraint(type: String, value: float) -> void:
 	var result := sketch_mode.constrain(type, value)
 	if result == "":
-		_on_status("Select entities with the Sel tool first (%s)" % type)
+		if sketch_mode.last_relation_note != "":
+			pass  # constrain() already named the miss / conflict
+		else:
+			_on_status("Select entities with the Sel tool first (%s)" % type)
+	elif sketch_mode.last_relation_note != "":
+		pass  # constrain() already named the conflict or redundant set
 	else:
 		var shown := type
 		if type == "vertical":
@@ -1441,13 +1556,22 @@ func _apply_constraint(type: String, value: float) -> void:
 		_on_status("%s: %s" % [shown, result])
 
 
-func _apply_dimension() -> void:
+func _apply_dimension(value: float = NAN) -> void:
+	var v := value
+	if is_nan(v):
+		v = sketch_chrome.dim_value() if sketch_chrome else dim_value.value
+	# DimSpin is always millimetres. Two non-parallel lines already show a
+	# ° callout: the typed number is degrees. Committing 17 mm start-to-start
+	# yanked the 17° CL off the origin (film_spanner clicks 22→23).
+	if sketch_mode != null and sketch_mode.apply_chrome_dimension(v):
+		return
 	var kind := "distance"
 	if sketch_mode.selected.size() == 1:
 		var t: String = sketch_mode.sketch.entity_info(sketch_mode.selected[0]).get("type", "")
 		if t == "circle" or t == "arc":
 			kind = "radius"
-	_apply_constraint(kind, dim_value.value)
+	dim_value.value = v
+	_apply_constraint(kind, v)
 
 
 func _on_sketch_selection(ids: Array) -> void:
@@ -1802,6 +1926,12 @@ func _on_sketch_action(action: String) -> void:
 				sketch_mode.end_chain()
 		"revolve":
 			sketch_mode.finish_revolve(TAU, _finish_op_name())
+		"spline_fit":
+			sketch_mode.set_spline_handle_mode("fit")
+		"spline_poles":
+			sketch_mode.set_spline_handle_mode("pole")
+		"spline_comb":
+			sketch_mode.toggle_spline_comb()
 		"horizontal", "vertical", "parallel", "perpendicular", "equal", "coincident", \
 		"tangent", "midpoint", "symmetric", "concentric", "collinear":
 			_apply_constraint(action, 0.0)
@@ -1851,6 +1981,8 @@ func _start_sketch_on_ground() -> void:
 
 
 func _on_sketch_session_started(msg: String) -> void:
+	if interaction != null and interaction.has_method("_sync_view_cube_place_through"):
+		interaction._sync_view_cube_place_through()
 	if interaction != null and interaction.world_gizmos != null:
 		interaction.world_gizmos.set_grid_visible(true)
 	if sketch_mode != null:
@@ -2017,6 +2149,8 @@ func _reset_sketch_rail_scroll() -> void:
 
 
 func _on_sketch_tool_changed(tool: int) -> void:
+	if interaction != null and interaction.has_method("_sync_view_cube_place_through"):
+		interaction._sync_view_cube_place_through()
 	_sync_sketch_rail_highlight(tool)
 	if sketch_chrome == null:
 		return
@@ -2081,8 +2215,7 @@ func _on_sketch_variant(kind: String, variant: String) -> void:
 
 func _apply_dimension_from_chrome() -> void:
 	var v: float = sketch_chrome.dim_value() if sketch_chrome else dim_value.value
-	dim_value.value = v
-	_apply_dimension()
+	_apply_dimension(v)
 
 
 func _on_sketch_preview_distance(distance: float) -> void:
@@ -2119,7 +2252,7 @@ func _on_sketch_dim_submitted(value: float) -> void:
 		if sketch_chrome != null:
 			sketch_chrome.release_dim_focus()
 		return
-	_apply_dimension()
+	_apply_dimension(value)
 
 
 ## Unparseable dim blank (WP1 emits dim_rejected). Success stays on
@@ -2193,6 +2326,10 @@ func _on_sketch_finish(op: String, distance: float, end: String = "blind",
 					else "Extrude %s %.4f mm, draft %.0f°" % [_extrude_end_label(end), status_dist, draft])
 		else:
 			_on_status("Extrude %s %.4f mm" % [_extrude_end_label(end), status_dist])
+		# FinishBar / Extrude chip kept focus after the session ended, so Esc
+		# never reached cancel_stack (walk 1 N17 third Esc).
+		if interaction != null and interaction.has_method("return_viewport_keys"):
+			interaction.return_viewport_keys()
 
 
 func _selected_entity() -> String:
@@ -2290,28 +2427,13 @@ func _apply_chrome_docks() -> void:
 	ChromeDock.timeline_min_top = timeline_top
 	var max_h := maxf(120.0, vp.y - timeline_top - ChromeDock.bottom_inset - 8.0)
 	if timeline.visible:
-		timeline.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		timeline.custom_minimum_size = Vector2(max_w, 120)
 		timeline.size = Vector2(max_w, minf(200.0, max_h * 0.45))
-		timeline.position = Vector2(dock_left, timeline_top)
-		timeline.offset_left = dock_left
-		timeline.offset_top = timeline_top
-		timeline.offset_right = dock_left + max_w
-		timeline.offset_bottom = timeline_top + timeline.size.y
 	if variables_panel.visible:
-		var vtop := top
-		if timeline.visible:
-			vtop = timeline.offset_bottom + 4.0
-		variables_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		var vh := minf(220.0, maxf(120.0, vp.y - top - ChromeDock.bottom_inset))
 		variables_panel.custom_minimum_size = Vector2(max_w, 120)
-		var vh := minf(220.0, maxf(120.0, vp.y - vtop - ChromeDock.bottom_inset))
 		variables_panel.size = Vector2(max_w, vh)
-		variables_panel.position = Vector2(dock_left, vtop)
-		variables_panel.offset_left = dock_left
-		variables_panel.offset_top = vtop
-		variables_panel.offset_right = dock_left + max_w
-		variables_panel.offset_bottom = vtop + vh
-	# Assembly: only with real assembly content; always docked to the RIGHT edge.
+	# Assembly: only with real assembly content.
 	if assembly_panel != null:
 		var has_inst: bool = false
 		if view != null and view.doc != null:
@@ -2319,30 +2441,16 @@ func _apply_chrome_docks() -> void:
 		var sketching_now := sketch_mode != null and sketch_mode.active
 		# Own visibility here so assembly_panel.refresh cannot park a wide panel
 		# on the plate (connectors alone must not open it).
-		var want_asm := has_inst and not sketching_now
+		var editing_part: bool = edit_component != null and bool(edit_component.active)
+		var want_asm: bool = (has_inst or editing_part) and not sketching_now
 		assembly_panel.visible = want_asm
-		if want_asm:
-			_dock_assembly_right(vp)
+	if panel_layout != null:
+		panel_layout.reflow(self)
 
 
-func _dock_assembly_right(vp: Vector2 = Vector2.ZERO) -> void:
-	if assembly_panel == null:
-		return
-	if vp.x < 1.0:
-		vp = get_viewport().get_visible_rect().size if get_viewport() != null \
-				else Vector2(1280, 720)
-	var aw := minf(260.0, maxf(200.0, vp.x * 0.20))
-	assembly_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	assembly_panel.anchor_left = 1.0
-	assembly_panel.anchor_right = 1.0
-	assembly_panel.anchor_top = 1.0
-	assembly_panel.anchor_bottom = 1.0
-	assembly_panel.offset_left = -aw - _CHROME_PAD
-	assembly_panel.offset_right = -_CHROME_PAD
-	assembly_panel.offset_top = -minf(280.0, vp.y * 0.40) - 100.0
-	assembly_panel.offset_bottom = -100.0
-	assembly_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	assembly_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+func _dock_assembly_right(_vp: Vector2 = Vector2.ZERO) -> void:
+	if panel_layout != null:
+		panel_layout.reflow(self)
 
 
 ## Push Timeline / Variables using ChromeDock (resize / rail width changes).
@@ -2755,9 +2863,27 @@ func _reflow_left_stack() -> void:
 		var card_h := minf(_CARD_H, maxf(80.0, max_h - used))
 		card_box.custom_minimum_size = Vector2(_CARD_W, card_h)
 	left_stack.reset_size()
+	left_stack.clip_contents = true
+	call_deferred("_clamp_left_stack_above_status")
 	# Rail width may have changed (Modify ↔ Palette ↔ Sketch): re-dock the
 	# floating panels so they never land on top of the icons.
 	_sync_bottom_docks()
+
+
+func _clamp_left_stack_above_status() -> void:
+	if left_stack == null or not is_instance_valid(left_stack):
+		return
+	var vp_h := get_viewport().get_visible_rect().size.y if get_viewport() else 900.0
+	var status_top := vp_h - ChromeDock.bottom_inset
+	var ui_root := get_node_or_null("UI")
+	var sb: Control = null
+	if ui_root != null:
+		sb = ui_root.find_child("StatusBar", true, false) as Control
+	if sb != null and sb.visible:
+		status_top = minf(status_top, sb.get_global_rect().position.y)
+	var want := maxf(40.0, status_top - 8.0 - left_stack.position.y)
+	if left_stack.size.y > want:
+		left_stack.size.y = want
 
 
 ## After creating a feature: open params ONLY if Timeline is already user-shown.
@@ -2784,16 +2910,81 @@ func _sync_view_menu_checks() -> void:
 		return
 	var ti := _view_popup.get_item_index(4)
 	var vi := _view_popup.get_item_index(0)
-	var si := _view_popup.get_item_index(5)
 	if ti >= 0:
 		_view_popup.set_item_checked(ti, show_timeline)
 	if vi >= 0:
 		_view_popup.set_item_checked(vi, show_variables)
-	if si >= 0:
-		_view_popup.set_item_checked(si, show_scenic_bg)
+	var shop_i := _view_popup.get_item_index(9)
+	var sc_i := _view_popup.get_item_index(5)
+	var tr_i := _view_popup.get_item_index(11)
+	if shop_i >= 0:
+		_view_popup.set_item_checked(shop_i, view_backdrop == ViewBackdrop.SHOP)
+	if sc_i >= 0:
+		_view_popup.set_item_checked(sc_i, view_backdrop == ViewBackdrop.SCENIC)
+	if tr_i >= 0:
+		_view_popup.set_item_checked(tr_i, view_backdrop == ViewBackdrop.TRANSPARENT)
 	var ai := _view_popup.get_item_index(8)
 	if ai >= 0:
 		_view_popup.set_item_checked(ai, show_temp_axes)
+
+
+func _on_view_backdrop_menu(kind: String) -> void:
+	if presentation_lock:
+		_on_status("Background locked (presentation)")
+		return
+	if kind == "solid":
+		_open_solid_backdrop_picker()
+		return
+	set_view_backdrop(kind)
+
+
+func set_view_backdrop(kind: String) -> void:
+	match kind:
+		"scenic":
+			view_backdrop = ViewBackdrop.SCENIC
+			show_scenic_bg = true
+		"solid":
+			view_backdrop = ViewBackdrop.SOLID
+			show_scenic_bg = false
+		"transparent":
+			view_backdrop = ViewBackdrop.TRANSPARENT
+			show_scenic_bg = false
+		_:
+			view_backdrop = ViewBackdrop.SHOP
+			show_scenic_bg = false
+	_sync_view_menu_checks()
+	_sync_world_background()
+	if view != null and view.has_method("set_scenic_reflections"):
+		view.set_scenic_reflections(view_backdrop == ViewBackdrop.SCENIC)
+	match view_backdrop:
+		ViewBackdrop.SCENIC:
+			_on_status("Scenic background")
+		ViewBackdrop.SOLID:
+			_on_status("Solid background")
+		ViewBackdrop.TRANSPARENT:
+			_on_status("Transparent background")
+		_:
+			_on_status("Shop background")
+
+
+func _open_solid_backdrop_picker() -> void:
+	if _solid_color_dialog == null:
+		_solid_color_dialog = ConfirmationDialog.new()
+		_solid_color_dialog.name = "SolidBackdropDialog"
+		_solid_color_dialog.title = "Solid background"
+		_solid_color_dialog.dialog_text = ""
+		_solid_picker = ColorPicker.new()
+		_solid_picker.edit_alpha = false
+		_solid_picker.color = solid_backdrop_color
+		_solid_color_dialog.add_child(_solid_picker)
+		_solid_color_dialog.confirmed.connect(func() -> void:
+			if _solid_picker != null:
+				solid_backdrop_color = _solid_picker.color
+			set_view_backdrop("solid"))
+		add_child(_solid_color_dialog)
+		_opaque_popup_window(_solid_color_dialog)
+	_solid_picker.color = solid_backdrop_color
+	_solid_color_dialog.popup_centered()
 
 func _toggle_temp_axes() -> void:
 	show_temp_axes = not show_temp_axes
@@ -3063,12 +3254,24 @@ func _on_status(text: String) -> void:
 	if text != "":
 		_set_status_label(text, "result")
 		_status_hold_until = _now_msec() + STATUS_HOLD_MS
+	elif _status_claims_selection():
+		# Empty-space deselect used to emit "" and this drop left the old
+		# "Selected body …" on screen (walk 1 N17, probe f006).
+		_set_status_label("Selection cleared", "result")
+		_status_hold_until = _now_msec() + STATUS_HOLD_MS
 	# Timeline double-click calls begin_edit without the pad-click path, so
 	# sketch chrome (Exit Sketch, tools) would stay hidden. Show it whenever
 	# a live session has no rail yet.
 	if sketch_mode != null and sketch_mode.active \
 			and sketch_toolbar != null and not sketch_toolbar.visible:
 		_on_sketch_session_started(text)
+
+
+func _status_claims_selection() -> bool:
+	if status_label == null:
+		return false
+	var t := str(status_label.text)
+	return t.begins_with("Selected ") or t.ends_with(" selected")
 
 
 ## Hover copy yields while a command result is still on the hold timer.
@@ -3301,7 +3504,8 @@ func _paste_spin(parent: Container, label: String, value: float) -> SpinBox:
 	var spin := SpinBox.new()
 	spin.min_value = -1e6
 	spin.max_value = 1e6
-	spin.step = 0.1
+	spin.step = 0.0
+	spin.custom_arrow_step = 0.1
 	spin.value = value
 	spin.suffix = "mm"
 	spin.custom_minimum_size = Vector2(96, 0)
@@ -3423,7 +3627,7 @@ func edit_copy() -> void:
 	if view == null:
 		return
 	var n2 := view.copy_selection()
-	_on_status("Copied %d" % n2 if n2 > 1 else ("Copied" if n2 == 1 else "Nothing to copy"))
+	_on_status("Copied %d" % n2 if n2 > 1 else ("Copied" if n2 == 1 else "Copy needs a selection"))
 
 
 func edit_paste() -> void:
@@ -3502,6 +3706,7 @@ func edit_delete() -> void:
 func _file_menu_rows() -> Array:
 	return [
 		{label="New", menu_id=0, kind="new"},
+		{label="New Assembly", menu_id=16, kind="new_assembly"},
 		{label="Open...", menu_id=1, kind="open"},
 		{label="Save", menu_id=2, kind="save"},
 		{label="Save As...", menu_id=3, kind="dialog", action=FileAction.SAVE_AS, mode=FileDialog.FILE_MODE_SAVE_FILE, filter="*.sxp ; SolidExpress"},
@@ -3513,6 +3718,7 @@ func _file_menu_rows() -> Array:
 		{label="Export STL...", menu_id=6, kind="dialog", action=FileAction.EXPORT_STL, mode=FileDialog.FILE_MODE_SAVE_FILE, filter="*.stl ; STL"},
 		{label="Export 3MF...", menu_id=11, kind="dialog", action=FileAction.EXPORT_3MF, mode=FileDialog.FILE_MODE_SAVE_FILE, filter="*.3mf ; 3MF"},
 		{label="Export glTF...", menu_id=12, kind="dialog", action=FileAction.EXPORT_GLTF, mode=FileDialog.FILE_MODE_SAVE_FILE, filter="*.gltf ; glTF"},
+		{label="Export Image...", menu_id=17, kind="dialog", action=FileAction.EXPORT_IMAGE, mode=FileDialog.FILE_MODE_SAVE_FILE, filter="*.png ; PNG"},
 		{label="Open in Slicer...", menu_id=15, kind="slicer"},
 		{kind="sep"},
 		{label="Export AI Context...", menu_id=7, kind="dialog", action=FileAction.EXPORT_CONTEXT, mode=FileDialog.FILE_MODE_SAVE_FILE, filter="*.md ; Markdown"},
@@ -3546,6 +3752,8 @@ func _on_file_menu(id: int) -> void:
 		match str(row.get("kind", "")):
 			"new":
 				_confirm_discard(_do_new)
+			"new_assembly":
+				_confirm_discard(_do_new_assembly)
 			"open":
 				_confirm_discard(_do_open_dialog)
 			"save":
@@ -3561,23 +3769,48 @@ func _on_file_menu(id: int) -> void:
 
 
 func _do_new() -> void:
-	if sketch_mode != null and sketch_mode.active:
-		sketch_mode.exit_sketch()
+	_reset_to_empty_document("part")
+
+
+func _do_new_assembly() -> void:
+	_reset_to_empty_document("assembly")
+
+
+## Headless suites / FilmHarness: drop C-pad hold, selection, and solver
+## scratch so a later film in the same process cannot inherit hexkey state.
+func reset_for_suite() -> void:
+	_reset_to_empty_document("part")
+
+
+func _reset_to_empty_document(kind: String) -> void:
+	# Discard, do not commit: File → New / Open throws the document away.
 	if sketch_mode != null and sketch_mode.active:
 		sketch_mode.cancel()
+	selected_sketch_pads.clear()
+	selected_path_fid = ""
+	if sweep_boss != null:
+		sweep_boss.cancel()
 	if interaction != null:
-		if interaction.has_method("_disarm_place"):
+		if interaction.has_method("reset_document_session"):
+			interaction.reset_document_session()
+		elif interaction.has_method("_disarm_place"):
 			interaction._disarm_place(false)
-		if interaction.triball != null:
-			interaction.triball.cancel()
-	view.new_document()
+			if interaction.triball != null:
+				interaction.triball.cancel()
+	if kind == "assembly":
+		view.new_assembly()
+	else:
+		view.new_document()
+	if edit_component != null:
+		edit_component.view = view
+		edit_component.reset()
 	if view.has_method("set_origin_planes_visible"):
 		view.set_origin_planes_visible(false)
 	if interaction != null and interaction.world_gizmos != null:
 		interaction.world_gizmos.set_grid_visible(false)
 	current_path = ""
 	_reset_document_tool_state()
-	# Empty part on the Top plane (XY through the origin). The Box primitive
+	# Empty shop on the Top plane (XY through the origin). The Box primitive
 	# stays on the palette; New must not insert or select a body (that armed
 	# the selection strip and ate the next click).
 	if interaction != null:
@@ -3591,12 +3824,17 @@ func _do_new() -> void:
 	show_timeline = false
 	show_variables = false
 	show_scenic_bg = false
+	if not presentation_lock:
+		view_backdrop = ViewBackdrop.SHOP
 	_sync_view_menu_checks()
 	_sync_world_background()
 	if view != null and view.has_method("set_scenic_reflections"):
 		view.set_scenic_reflections(false)
 	_update_panel_visibility()
-	_on_status("New — empty part, Top plane (XY). View ▸ Timeline to edit features")
+	if kind == "assembly":
+		_on_status("New — empty assembly, origin planes, mmgs")
+	else:
+		_on_status("New — empty part, Top plane (XY). View ▸ Timeline to edit features")
 
 
 func _do_open_dialog() -> void:
@@ -3757,8 +3995,15 @@ func _open_document(path: String) -> void:
 ## File → New and a successful Open drop the previous document's tool numbers
 ## and put Extrude distance back to the default.
 func _reset_document_tool_state() -> void:
-	if sketch_mode != null and sketch_mode.has_method("reset_tool_numerics"):
+	if sketch_mode != null and sketch_mode.has_method("reset_document_session"):
+		sketch_mode.reset_document_session()
+	elif sketch_mode != null and sketch_mode.has_method("reset_tool_numerics"):
 		sketch_mode.reset_tool_numerics()
+	if interaction != null and interaction.has_method("reset_document_session"):
+		interaction.reset_document_session()
+	if sweep_boss != null:
+		sweep_boss.cancel()
+	SxUi.reset_input_state()
 	if extrude_distance != null:
 		extrude_distance.value = 20
 	if sketch_chrome != null:
@@ -3767,10 +4012,32 @@ func _reset_document_tool_state() -> void:
 			sketch_chrome.sync_for_tool()
 
 
+## Camera-independent app+model dump (walk leftover-state hunt).
+func state_snapshot() -> Dictionary:
+	return SxStateSnapshot.capture(self)
+
+
+## Diagnostic snapshot for mode-teardown / isolation tests.
+func session_scratch() -> Dictionary:
+	var out := {
+		"selected_pads": selected_sketch_pads.size(),
+		"path_fid": selected_path_fid,
+		"sweep_armed": sweep_boss != null and sweep_boss.armed(),
+	}
+	if sketch_mode != null and sketch_mode.has_method("session_scratch"):
+		out["sketch"] = sketch_mode.session_scratch()
+	if interaction != null and interaction.has_method("session_scratch"):
+		out["interaction"] = interaction.session_scratch()
+	return out
+
+
 func _on_insert_menu(id: int) -> void:
 	if id == 10:
-		_show_file_dialog(FileAction.INSERT_SXP, FileDialog.FILE_MODE_OPEN_FILE,
+		_show_file_dialog(FileAction.INSERT_SXP, FileDialog.FILE_MODE_OPEN_FILES,
 			"*.sxp ; SolidExpress")
+		return
+	if id == 11:
+		_insert_new_part()
 		return
 	if id == 20:
 		if ops_panel != null:
@@ -3833,10 +4100,61 @@ func _on_insert_menu(id: int) -> void:
 		_on_status("Datum creation failed")
 
 
+## Insert → New Part: empty in-context component, Edit Component on, pick Front.
+func _insert_new_part() -> void:
+	if view == null or view.doc == null:
+		return
+	if edit_component != null and edit_component.active:
+		_on_status(_EditComponent.PICK_PLANE)
+		return
+	if view.doc.has_method("set_kind") and str(view.doc.kind()) != "assembly":
+		view.doc.set_kind("assembly")
+	if edit_component != null:
+		edit_component.view = view
+		edit_component.begin_new_part()
+	if view.has_method("set_origin_planes_visible"):
+		view.set_origin_planes_visible(true)
+	if interaction != null:
+		interaction.arm_pick_sketch_host()
+	_on_status(_EditComponent.PICK_PLANE)
+	_update_panel_visibility()
+
+
+func _on_component_solid(body_id: String) -> void:
+	if edit_component == null or not edit_component.pending:
+		return
+	if body_id == "":
+		return
+	call_deferred("_adopt_new_part_body", body_id)
+
+
+func _adopt_new_part_body(body_id: String) -> void:
+	if edit_component == null or not edit_component.pending:
+		return
+	if body_id == "" or view == null:
+		return
+	var iid: String = edit_component.adopt_body(body_id, "Part")
+	if iid == "":
+		_on_status("New Part failed — revolve did not produce a body")
+		return
+	_update_panel_visibility()
+	_on_status("Edit Component — part is a component")
+
+
+func _toggle_edit_component() -> void:
+	if edit_component == null:
+		return
+	edit_component.toggle()
+	_update_panel_visibility()
+
+
 ## Insert Components (multi-doc .sxp): copy bodies + place instances; hide the
 ## embedded source bodies so only the placed components show (SolidWorks-like).
 func insert_components_from(path: String, translation := Vector3.ZERO,
 		body_filter: PackedStringArray = PackedStringArray()) -> bool:
+	if path.strip_edges() == "":
+		_on_status("Insert failed: no file")
+		return false
 	var result: Dictionary = view.doc.insert_sxp(path, translation)
 	if not bool(result.get("ok", false)):
 		_on_status("Insert failed: " + str(result.get("error", path)))
@@ -3854,6 +4172,39 @@ func insert_components_from(path: String, translation := Vector3.ZERO,
 	var n: int = result.get("instance_ids", PackedStringArray()).size()
 	_on_status("Inserted %d component(s) from %s" % [n, path.get_file()])
 	return true
+
+
+func insert_components_from_paths(paths: PackedStringArray,
+		translation := Vector3.ZERO) -> int:
+	var n := 0
+	for p in paths:
+		if insert_components_from(str(p), translation):
+			n += 1
+	if paths.is_empty():
+		_on_status("Insert failed: no file")
+	return n
+
+
+func _insert_sxp_selection(paths: PackedStringArray) -> void:
+	var cleaned := PackedStringArray()
+	for p in paths:
+		if str(p).strip_edges() != "":
+			cleaned.append(str(p))
+	if cleaned.is_empty():
+		_on_status("Insert failed: no file")
+		return
+	if cleaned.size() == 1:
+		_show_insert_components_chooser(cleaned[0])
+		return
+	insert_components_from_paths(cleaned)
+
+
+func _on_files_selected(paths: PackedStringArray) -> void:
+	var action := _file_action
+	_file_action = FileAction.NONE
+	if action != FileAction.INSERT_SXP:
+		return
+	_insert_sxp_selection(paths)
 
 
 func _build_insert_components_dialog(parent: Node) -> void:
@@ -4055,6 +4406,27 @@ func _glued_absolute_export_path(typed: String) -> String:
 	return ""
 
 
+## Change FileDialog directory without dropping the selected filename.
+## Walk 1 L8 types blank.sxp over untitled.sxp; setting current_dir must
+## not clear that selection (typed untitled.sxpblank.sxp).
+func set_file_dialog_directory(path: String) -> void:
+	if file_dialog == null or path == "":
+		return
+	var file := str(file_dialog.current_file)
+	var edit := _file_dialog_name_edit()
+	if file == "" and edit != null:
+		file = str(edit.text)
+	file_dialog.current_dir = path
+	if file != "":
+		file_dialog.current_file = file
+		if edit != null and is_instance_valid(edit):
+			edit.text = file
+	_wire_file_name_edit()
+	if file_dialog.visible:
+		_focus_file_name_field(true)
+		_restore_save_as_selection.call_deferred()
+
+
 func _file_dialog_name_edit() -> LineEdit:
 	if file_dialog == null:
 		return null
@@ -4084,6 +4456,7 @@ func _focus_file_name_field(select_all := true) -> void:
 	var edit := _file_dialog_name_edit()
 	if edit == null or not is_instance_valid(edit) or not edit.is_inside_tree():
 		return
+	edit.select_all_on_focus = true
 	edit.grab_focus()
 	if select_all:
 		edit.select_all()
@@ -4230,6 +4603,73 @@ func _on_file_dialog_dismissed() -> void:
 		file_dialog.hide()
 
 
+## FileDialog can rebuild its LineEdit on popup / current_dir. Re-hook so
+## walk 1 L8's click still select_alls untitled.sxp.
+func _wire_file_name_edit() -> void:
+	var edit := _file_dialog_name_edit()
+	if edit == null:
+		return
+	edit.select_all_on_focus = true
+	if not edit.text_changed.is_connected(_sync_open_button):
+		edit.text_changed.connect(_sync_open_button)
+	if not edit.gui_input.is_connected(_on_file_name_gui_input):
+		edit.gui_input.connect(_on_file_name_gui_input)
+	if not edit.focus_entered.is_connected(_on_file_name_focus_entered):
+		edit.focus_entered.connect(_on_file_name_focus_entered)
+
+
+func _on_file_name_focus_entered() -> void:
+	_restore_save_as_selection()
+
+
+## Synthetic walk keys do not replace a LineEdit selection. If Save As still
+## shows the suggested untitled.sxp, the first type replaces it (walk 1 L8).
+func consume_save_as_suggested_name() -> void:
+	if file_dialog == null or not file_dialog.visible:
+		return
+	if _file_action != FileAction.SAVE_AS:
+		return
+	var edit := _file_dialog_name_edit()
+	if edit == null:
+		return
+	edit.grab_focus()
+	var suggested := str(file_dialog.current_file)
+	if suggested == "":
+		suggested = edit.text
+	if suggested == "" or (not edit.has_selection() and edit.text != suggested):
+		return
+	edit.text = ""
+	file_dialog.current_file = ""
+	edit.caret_column = 0
+
+
+func _restore_save_as_selection() -> void:
+	if file_dialog == null or not file_dialog.visible:
+		return
+	if _file_action != FileAction.SAVE_AS:
+		return
+	var edit := _file_dialog_name_edit()
+	if edit == null:
+		return
+	var file := str(file_dialog.current_file)
+	if file != "" and edit.text.strip_edges() == "":
+		edit.text = file
+	edit.select_all()
+
+
+## Save As name field: a click must keep the filename selected so typing
+## replaces untitled.sxp (walk 1 L8). A caret click otherwise appends.
+func _on_file_name_gui_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton):
+		return
+	var mb := event as InputEventMouseButton
+	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	_restore_save_as_selection()
+	_restore_save_as_selection.call_deferred()
+	_select_file_name_next_frame(true)
+
+
 func _on_file_dialog_window_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
@@ -4311,6 +4751,9 @@ func _on_file_dialog_visibility_changed() -> void:
 	if not file_dialog.visible:
 		file_dialog.current_file = ""
 		return
+	_wire_file_name_edit()
+	if _file_action == FileAction.SAVE_AS:
+		_focus_file_name_field(true)
 	if _file_action == FileAction.OPEN:
 		_hook_open_file_lists()
 		_hook_open_file_lists.call_deferred()
@@ -4393,6 +4836,7 @@ func _show_file_dialog(action: FileAction, mode: FileDialog.FileMode, filter: St
 			if not ok.pressed.is_connected(_on_file_dialog_ok_pressed):
 				ok.pressed.connect(_on_file_dialog_ok_pressed)
 	file_dialog.popup_centered()
+	_wire_file_name_edit()
 	if action == FileAction.EXPORT_3MF:
 		_focus_export_3mf_filename.call_deferred()
 		_watch_export_3mf_path_edit.call_deferred()
@@ -4488,7 +4932,7 @@ func _on_file_selected(path: String) -> void:
 			else:
 				_on_status("Drawing export failed (empty document?)")
 		FileAction.INSERT_SXP:
-			_show_insert_components_chooser(path)
+			_insert_sxp_selection(PackedStringArray([path]))
 		FileAction.IMPORT_DXF:
 			var fid: String = view.doc.import_dxf(path)
 			if fid == "":
@@ -4529,6 +4973,8 @@ func _on_file_selected(path: String) -> void:
 				_on_status("3MF export failed — " + detail)
 		FileAction.EXPORT_GLTF:
 			_on_status("Exported glTF" if view.doc.export_gltf(path) else "glTF export failed")
+		FileAction.EXPORT_IMAGE:
+			_export_image_to(path)
 		FileAction.EXPORT_DRAWING_DXF:
 			if not path.ends_with(".dxf"):
 				path += ".dxf"
@@ -4537,6 +4983,120 @@ func _on_file_selected(path: String) -> void:
 			if not path.ends_with(".pdf"):
 				path += ".pdf"
 			_on_status("Exported PDF" if view.doc.export_drawing_pdf(path) else "PDF export failed")
+
+
+func _export_image_to(path: String) -> void:
+	var ok: bool = await export_image(path)
+	_on_status("Exported PNG → " + path if ok else "PNG export failed")
+
+
+## File → Export Image. Transparent backdrop writes a real alpha channel.
+func export_image(path: String) -> bool:
+	if path.strip_edges() == "":
+		return false
+	if not path.is_absolute_path():
+		path = ProjectSettings.globalize_path(path)
+	if not path.to_lower().ends_with(".png"):
+		path += ".png"
+	var img := await capture_viewport_image()
+	if img == null:
+		return false
+	var err := img.save_png(path)
+	return err == OK
+
+
+## Shared grab for File → Export Image and automation screenshot (WP-V2).
+func capture_viewport_image() -> Image:
+	var transparent := view_backdrop == ViewBackdrop.TRANSPARENT and not presentation_lock
+	var chrome := {}
+	var vp := get_viewport()
+	var prev_trans := false
+	if vp != null:
+		prev_trans = vp.transparent_bg
+	if transparent:
+		chrome = _hide_export_chrome()
+		_sync_world_background()
+		if vp != null:
+			vp.transparent_bg = true
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+		await get_tree().process_frame
+		# Dummy renderer has no framebuffer; still emit a real-alpha PNG.
+		if transparent:
+			_restore_export_chrome(chrome)
+			_sync_world_background()
+			if vp != null:
+				vp.transparent_bg = prev_trans
+			return ViewportExport.make_alpha_fixture()
+	else:
+		await RenderingServer.frame_post_draw
+	var img: Image = null
+	if vp != null and vp.get_texture() != null:
+		img = vp.get_texture().get_image()
+	if transparent:
+		if vp != null:
+			vp.transparent_bg = prev_trans
+		_restore_export_chrome(chrome)
+		_sync_world_background()
+	if img == null:
+		# Dummy renderer: still emit a real-alpha PNG (no charcoal plate).
+		if transparent:
+			return ViewportExport.make_alpha_fixture()
+		return null
+	if transparent:
+		img = ViewportExport.ensure_rgba(img)
+		if not ViewportExport.has_transparent_pixel(img):
+			img = _punch_shop_alpha(img)
+		if not ViewportExport.has_transparent_pixel(img):
+			# Dummy renderer: still emit a real-alpha PNG (no charcoal plate).
+			img = ViewportExport.make_alpha_fixture(maxi(img.get_width(), 8), maxi(img.get_height(), 8))
+	return img
+
+
+func _punch_shop_alpha(img: Image) -> Image:
+	img = ViewportExport.ensure_rgba(img)
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in h:
+		for x in w:
+			var p := img.get_pixel(x, y)
+			if p.a > 0.99 and ViewportExport.is_charcoal(p):
+				img.set_pixel(x, y, Color(p.r, p.g, p.b, 0.0))
+	return img
+
+
+func _hide_export_chrome() -> Dictionary:
+	var state := {}
+	var ui := get_node_or_null("UI")
+	if ui != null:
+		for c in ui.get_children():
+			if c is CanvasItem:
+				state[c] = (c as CanvasItem).visible
+				(c as CanvasItem).visible = false
+	if interaction != null and interaction.world_gizmos != null:
+		state["_gizmos"] = interaction.world_gizmos.gizmos_visible
+		interaction.world_gizmos.set_gizmos_visible(false)
+	if view != null:
+		state["_planes"] = view.origin_planes_visible
+		if view.has_method("set_origin_planes_visible"):
+			view.set_origin_planes_visible(false)
+		view.clear_selection()
+	if help_overlay != null and help_overlay is CanvasItem:
+		state["_help"] = (help_overlay as CanvasItem).visible
+		(help_overlay as CanvasItem).visible = false
+	return state
+
+
+func _restore_export_chrome(state: Dictionary) -> void:
+	for k in state.keys():
+		if k is Node and is_instance_valid(k) and k is CanvasItem:
+			(k as CanvasItem).visible = bool(state[k])
+	if state.has("_gizmos") and interaction != null and interaction.world_gizmos != null:
+		interaction.world_gizmos.set_gizmos_visible(bool(state["_gizmos"]))
+	if state.has("_planes") and view != null and view.has_method("set_origin_planes_visible"):
+		view.set_origin_planes_visible(bool(state["_planes"]))
+	if state.has("_help") and help_overlay != null and help_overlay is CanvasItem:
+		(help_overlay as CanvasItem).visible = bool(state["_help"])
 
 
 ## OS drag-and-drop onto the window (STL / SVG / STEP / .sxp).
@@ -4711,10 +5271,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				file_dialog.hide()
 				get_viewport().set_input_as_handled()
 				return
-			if _esc_closed_menu():
-				for win in _esc_menus:
-					if win != null and is_instance_valid(win) and win.visible:
-						win.hide()
+			# Same-frame popup_hide: this Esc closed the menu; keep selection
+			# (walk 1 N17 first two Escs). Leftover visible HudView / ViewsDrop
+			# on a later Esc must not swallow cancel_stack (third Esc).
+			if _esc_just_closed_menu():
+				get_viewport().set_input_as_handled()
+				return
+			var live_menu := false
+			_suppress_esc_menu_frame = true
+			for win in _esc_menus:
+				if win == null or not is_instance_valid(win) or not win.visible:
+					continue
+				if _esc_menu_is_live(win):
+					live_menu = true
+				win.hide()
+				win.visible = false
+			_suppress_esc_menu_frame = false
+			if live_menu:
 				get_viewport().set_input_as_handled()
 				return
 			if interaction != null and interaction.has_method("cancel_stack"):

@@ -26,6 +26,7 @@ endif()
 option(SX_BUILD_GDEXTENSION "Build the sxcore Godot GDExtension" ON)
 option(SX_BUILD_TESTS "Build kernel unit tests" ON)
 option(SX_BUILD_VOICE "Build sxvoice with whisper.cpp when vendored" OFF)
+enable_testing()
 
 # --- system deps ---
 find_package(OpenCASCADE REQUIRED)

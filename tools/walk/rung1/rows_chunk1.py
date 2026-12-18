@@ -209,7 +209,9 @@ class RowsChunk1:
         return str(reply.get("status", self.S()))
 
     def _empty_canvas(self) -> dict:
-        return self.click(sketch=[320, 160])
+        # Clear selection in empty space — not a geometry pick, so do not
+        # zoom-to-target (that framed 48 mm around (320,160) and stole focus).
+        return self.click(sketch=[320, 160], no_frame=True)
 
     @row('A4', chunk=1, expect={'blocker': 'A3', 'sketch': True, 'min_circles': 2, 'span_mm': 100})
     def row_A4(self) -> None:
@@ -404,16 +406,30 @@ class RowsChunk1:
         self.refresh("bodies")
         bodies = self.st.get("bodies") or []
         self.need(bool(bodies), "body", "no body")
+        body_id = str(bodies[0]["id"])
         self.click(screen=bodies[0]["screen"])
         self.refresh("status", "selection")
         self.clause("selected", self.S().startswith("Selected "), self.S())
+        self.clause("selection.bodies", self._n17_bodies() == [body_id], str(self.st.get("selection")))
         self.click("menu:View")
         self.esc()
         self.refresh("status", "selection")
         self.clause("esc keeps selection", "Selection cleared" not in self.S(), self.S())
+        self.clause("esc keeps bodies", self._n17_bodies() == [body_id], str(self.st.get("selection")))
         self.click("hud:View")
         self.esc()
-        self.refresh("status")
+        self.refresh("status", "selection")
         self.clause("hud esc keeps selection", "Selection cleared" not in self.S(), self.S())
+        self.clause("hud esc keeps bodies", self._n17_bodies() == [body_id], str(self.st.get("selection")))
         self.esc()
+        self.refresh("status", "selection")
         self.clause("third esc", "Selection cleared" in self.S(), self.S())
+        self.clause("third esc bodies", self._n17_bodies() == [], str(self.st.get("selection")))
+
+    def _n17_bodies(self) -> list[str]:
+        sel = self.st.get("selection") or {}
+        got = [str(x) for x in (sel.get("bodies") or [])]
+        bid = str(sel.get("body") or "")
+        if bid and bid not in got:
+            got.append(bid)
+        return got

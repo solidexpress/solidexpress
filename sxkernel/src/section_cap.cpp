@@ -49,8 +49,8 @@ void append_face(SectionCapMesh& out, const TopoDS_Face& face) {
 
 void tessellate_into(SectionCapMesh& out, const TopoDS_Shape& shape) {
     if (shape.IsNull()) return;
-    BRepMesh_IncrementalMesh mesher(shape, /*linear=*/0.05, /*isRelative=*/false,
-                                    /*angular=*/0.2, /*parallel=*/true);
+    BRepMesh_IncrementalMesh mesher(shape, /*linear=*/0.2, /*isRelative=*/false,
+                                    /*angular=*/0.35, /*parallel=*/true);
     for (TopExp_Explorer ex(shape, TopAbs_FACE); ex.More(); ex.Next())
         append_face(out, TopoDS::Face(ex.Current()));
 }

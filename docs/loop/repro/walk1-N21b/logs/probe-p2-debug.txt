@@ -1,0 +1,24 @@
+N21BDBG click uv=(210.1675, 22.80467) chit=086413ca-5153-4728-99c1-e7124bc6b0c2 dhit=-1 claims=false ent=90fb5501-e05f-4c4b-afc3-f4f5495e3071 tol=5.732 region=-1
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(229.9425, 23.66445) chit=1533a470-b1ec-4de8-be4d-64644c4301fe dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]
+N21BDBG click uv=(300.0, 79.99999) chit= dhit=-1 claims=false ent= tol=5.732 region=-1
+N21BDBG select_at best= region=-1 on_stroke=false selected_before=[]

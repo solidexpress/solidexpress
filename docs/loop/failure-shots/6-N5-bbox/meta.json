@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "reopened=ok: Opened /agent/repos/solidexpress/build/confirm-r27/walk6/final.sxp; one body=ok: [{'aim': [30.002, 5.0, -17.5], 'hidden': False, 'id': '83163131-0509-4584-aac9-eefe425ecc56', 'max': [197.112, 116.329, 17.5], 'min': [0.002, 0.0, -17.5], 'name': 'sweep 5', 'screen': [382.71, 593.15], 'volume': 87618.3247739849}]; no error=ok: Opened /agent/repos/solidexpress/build/confirm-r27/walk6/final.sxp; bbox=FAIL: FAIL  bbox        got 197.101\u00d7116.307\u00d735.000 min (0.002,0.004,-17.500)  want 304.100\u00d7220.000\u00d7224.000 min (-112.000,0.000,-112.000) \u00b1 0.2; volume=FAIL: FAIL  volume      got 86969.507  want 1730343.000 \u00b1 0.5%",
+  "resolution": "1280x800",
+  "row": "N5",
+  "seconds": 6.28,
+  "short": "bbox",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 6
+}

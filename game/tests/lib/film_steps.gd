@@ -661,9 +661,10 @@ static func tangent_arc(ctx: FilmContext, start: Vector2, endp: Vector2, span: f
 	await FilmUI.wait_frames(ctx.tree, 1)
 
 
-## Rail Arc, variant Three Point, three clicks.
+## Rail Arc, variant Three Point, three clicks. Optional `radius` types the
+## immediate Smart Dim (the tutorial path) instead of relying on the bulge click.
 static func three_point_arc(ctx: FilmContext, p1: Vector2, bulge: Vector2, p3: Vector2,
-		span: float = 280.0) -> void:
+		span: float = 280.0, radius: String = "") -> void:
 	await press_rail(ctx, "Arc")
 	if FilmUI.fail_count > 0:
 		return
@@ -673,7 +674,23 @@ static func three_point_arc(ctx: FilmContext, p1: Vector2, bulge: Vector2, p3: V
 	await click_uv(ctx, p1, "3-point start", span)
 	await click_uv(ctx, bulge, "3-point bulge", span)
 	await click_uv(ctx, p3, "3-point end", span)
-	await FilmUI.wait_frames(ctx.tree, 1)
+	await FilmUI.wait_frames(ctx.tree, 2)
+	if radius != "":
+		await _type_open_radius(ctx, radius)
+
+
+static func _type_open_radius(ctx: FilmContext, text: String) -> void:
+	var line := ctx.main.find_child("DimEditLine", true, false) as LineEdit
+	if line == null or not line.is_visible_in_tree():
+		var chrome: SketchContextChrome = ctx.main.sketch_chrome
+		if chrome != null:
+			line = chrome.find_child("DimLineEdit", true, false) as LineEdit
+			if line == null and chrome._dim_spin != null:
+				line = chrome._dim_spin.get_line_edit()
+	if line == null or not line.is_visible_in_tree():
+		return
+	await FilmActor.of(ctx).edit_field(line, text, "Radius %s" % text)
+	await FilmUI.wait_frames(ctx.tree, 2)
 
 
 ## Rail Ellipse, three clicks (centre, major, minor). Uses FilmUI.draw_ellipse.

@@ -44,15 +44,25 @@ var _rename_popup: PopupPanel
 var _rename_edit: LineEdit
 var _user_view_names: PackedStringArray = PackedStringArray()
 var origin_triad: OriginTriadHud
+var view_cube: ViewWidget
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	# IGNORE shell: padding around the cube / buttons must not steal a Line
+	# click that lands on the model under this overlay (jaw diagonal, Ø45).
+	# ViewCube stays IGNORE. Shade/Section/Frame are STOP except while a
+	# draw tool is placing — ViewportInteraction.set_place_through.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Transparent shell so the RGB sticks float without a panel backdrop.
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 4)
 	add_child(col)
+	view_cube = ViewWidget.new()
+	view_cube.name = "ViewCube"
+	view_cube.snap = true
+	col.add_child(view_cube)
 	# Tiny RGB sticks above Shade/Section/Frame — width tracks this menu.
 	origin_triad = OriginTriadHud.new()
 	origin_triad.name = "OriginTriad"
@@ -64,6 +74,7 @@ func _ready() -> void:
 	btn_col.add_theme_constant_override("separation", 4)
 	controls.add_child(btn_col)
 	_display_btn = Button.new()
+	_display_btn.name = "Shade"
 	_display_btn.text = "Shade"
 	_display_btn.tooltip_text = "Cycle display mode (Shift+W)"
 	_display_btn.pressed.connect(func() -> void: display_cycle_requested.emit())
@@ -129,6 +140,7 @@ func _ready() -> void:
 	view_word.text = "View"
 	view_word.flat = true
 	view_word.tooltip_text = "Show default and saved views"
+	view_word.focus_mode = Control.FOCUS_NONE
 	view_word.pressed.connect(_toggle_views_popup)
 	strip_row.add_child(view_word)
 	_views_drop_btn = Button.new()
@@ -138,6 +150,7 @@ func _ready() -> void:
 	_views_drop_btn.tooltip_text = "Show default and saved views"
 	_views_drop_btn.custom_minimum_size = Vector2(28, 28)
 	_compact_icon_btn(_views_drop_btn)
+	_views_drop_btn.focus_mode = Control.FOCUS_NONE
 	_views_drop_btn.pressed.connect(_toggle_views_popup)
 	strip_row.add_child(_views_drop_btn)
 	var gap := Control.new()
@@ -186,8 +199,30 @@ func _ready() -> void:
 
 
 func set_camera(cam: OrbitCamera) -> void:
+	if view_cube != null:
+		view_cube.set_camera(cam)
 	if origin_triad != null:
 		origin_triad.set_camera(cam)
+
+
+## Draw/trim/Jaw tools place through Shade/Section/Zebra/Frame. Cube stays
+## IGNORE. View strip (▼ / Save) stays STOP so Front-view still opens.
+func set_place_through(on: bool) -> void:
+	if view_cube != null:
+		view_cube.place_through = true
+		if view_cube.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			view_cube.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var filt := Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
+	if _display_btn != null:
+		_display_btn.mouse_filter = filt
+	if _section_btn != null:
+		_section_btn.mouse_filter = filt
+	if _zebra_btn != null:
+		_zebra_btn.mouse_filter = filt
+	if _explode_btn != null:
+		_explode_btn.mouse_filter = filt
+	if _fit_btn != null:
+		_fit_btn.mouse_filter = filt
 
 
 func sync_from_view(view: DocumentView) -> void:

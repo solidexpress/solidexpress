@@ -1,0 +1,3 @@
+script=tests/run_rung08_label_hover.gd
+tier=full
+timeout=120

@@ -7,6 +7,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
@@ -36,6 +37,8 @@ public:
     godot::String add_arc(double cx, double cy, double r, double start_angle, double end_angle);
     godot::String add_spline(const godot::PackedVector2Array& fit_points);
     godot::String add_ellipse(double cx, double cy, double rx, double ry, double angle = 0.0);
+    godot::String add_elliptical_arc(double cx, double cy, double rx, double ry, double angle,
+                                     double start_angle, double end_angle);
     bool remove_entity(const godot::String& id);
     void set_construction(const godot::String& id, bool construction);
     bool is_construction(const godot::String& id) const;
@@ -54,8 +57,19 @@ public:
     godot::PackedStringArray circular_pattern_entities(
         const godot::PackedStringArray& ids, double cx, double cy, int count,
         double total_angle);
+    godot::PackedStringArray mirror_entities(const godot::PackedStringArray& ids,
+                                             const godot::String& axis_id);
 
     godot::Dictionary entity_info(const godot::String& id) const;
+    godot::PackedVector2Array spline_samples(const godot::String& id, int n = 64) const;
+    godot::PackedVector2Array interpolate_spline(const godot::PackedVector2Array& fit_points,
+                                                 int n = 64) const;
+    bool set_spline_fit_point(const godot::String& id, int index, double x, double y);
+    bool set_spline_pole(const godot::String& id, int index, double x, double y);
+    bool set_spline_end_tangent(const godot::String& id, bool at_start, double tx, double ty,
+                                bool enabled);
+    godot::Vector2 spline_end_derivative(const godot::String& id, bool at_start) const;
+    godot::Array spline_comb(const godot::String& id, int n = 32, double scale = 8.0) const;
     bool set_entity_geometry(const godot::String& id, const godot::Dictionary& geo);
 
     // refs: Array of Dictionaries {entity: String, role: String}.
@@ -81,6 +95,9 @@ public:
     // outer, holes, area, min, size, center. Empty when the kernel call fails.
     godot::Array contour_outlines() const;
     int region_at(double u, double v) const;
+
+    // Kernel exactness JSON for this sketch (entity types + geometry).
+    godot::String exactness_report() const;
 
     // JSON snapshot for in-sketch undo. Entity and constraint ids are preserved.
     godot::String snapshot() const;

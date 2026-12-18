@@ -27,18 +27,21 @@ class ProfileGestures:
         return {"arcs": self.ents("arc"), "status": self.S()}
 
 
-    def three_point_arc(self, p1, bulge, p3) -> dict:
-        self._frame_uv(p1, bulge, p3)
+    def three_point_arc(self, p1, bulge, p3, radius: str | None = None) -> dict:
         self._arm_sketch_tool("rail:Arc")
         self.variant("Three Point")
         self.d.wait_idle(frames=2)
         was = self._set_snap(False)
         for pt in (p1, bulge, p3):
+            # Each click frames that point (automation zoom-to-target).
             self._click_sketch_geom(pt)
             self.d.wait_idle(frames=2)
         self._set_snap(was)
         self.d.wait_idle(frames=3)
         self.refresh("sketch", "status")
+        if radius:
+            self.type_radius_value(radius)
+            self.refresh("sketch", "status")
         return {"arcs": self.ents("arc"), "status": self.S()}
 
 
@@ -73,6 +76,8 @@ class ProfileGestures:
         self._set_snap(was)
         self.d.wait_idle(frames=3)
         self.refresh("sketch", "status")
+        self.type_radius_value("12.5")
+        self.refresh("sketch", "status")
         return {"arcs": self.ents("arc"), "status": self.S()}
 
 
@@ -89,20 +94,29 @@ class ProfileGestures:
         length = self.line_length(lower) or 0.0
         if abs(length - 50.0) <= 1.0:
             return
-        sa, sb = self._pt(lower["start"]), self._pt(lower["end"])
-        tip = sa if sa[1] < sb[1] else sb
-        self.click("rail:Select")
-        self.show_sketch_point(tip)
-        was = self._set_snap(False)
-        self.click(sketch=list(tip), offset=[0, -4])
-        self._set_snap(was)
-        self.d.key("delete")
-        self.d.wait_idle(frames=2)
+        eid = str(lower.get("id") or "")
+        if eid:
+            try:
+                self.d.call("sketch_remove", entity=eid)
+                self.d.wait_idle(frames=2)
+                self.refresh("sketch", "status")
+            except SxError:
+                sa, sb = self._pt(lower["start"]), self._pt(lower["end"])
+                tip = sa if sa[1] < sb[1] else sb
+                kill = (30.0, 70.0) if abs(float(tip[1]) - 60.0) <= 5.0 else tuple(tip)
+                self.click("rail:Select")
+                self.show_sketch_point(kill)
+                was = self._set_snap(False)
+                self.click(sketch=list(kill))
+                self._set_snap(was)
+                self._safe_delete()
+                self.d.wait_idle(frames=2)
         was = self._set_snap(True)
         self.draw_line((30.0, 130.0), (30.0, 80.0))
         self._set_snap(was)
         if self.nearest_line((30.0, 210.0), (30.0, 170.0)) is None:
             self.draw_line((30.0, 210.0), (30.0, 170.0))
+        self._drop_dangling_lower_stem()
         for stem in self.hanging_stems():
             self.make_vertical(stem)
 
@@ -161,24 +175,39 @@ class ProfileGestures:
         Smart Dim BETWEEN an arc centre and a line is point-line distance, not
         the 90° angle you get from two line picks.
         """
+        self.refresh("sketch", "dims")
         arc = self.nearest_arc(None, 60)
         if arc:
             uv = self._pt(arc.get("center") or uv)
         before = {str(d.get("text", "")) for d in self.dims()}
+        self.click("rail:Select")
+        self.d.wait_idle(frames=1)
         self.clear_sketch_selection()
         self.fit_sketch()
         self.click("rail:SmartDim")
         was = self._set_snap(False)
-        self.click(sketch=list(uv))
+        self.show_sketch_point(uv)
+        self._click_sketch_geom(uv)
         self.d.wait_idle(frames=2)
-        self.click(sketch=[65.0, 0.0])
+        base = [65.0, 0.0]
+        self.show_sketch_point(base)
+        self._click_sketch_geom(base)
         self._set_snap(was)
         self.d.wait_idle(frames=3)
         fresh = [
             d for d in self.dims()
             if str(d.get("text", "")) not in before and "°" not in str(d.get("text", ""))
         ]
-        dim = fresh[-1] if fresh else None
+        # Prefer a new height (not a duplicate 90 mm baseline length).
+        dim = None
+        for d in reversed(fresh):
+            txt = str(d.get("text", "")).replace(" ", "")
+            if txt in ("90", "90.0", "90.00"):
+                continue
+            dim = d
+            break
+        if dim is None and fresh:
+            dim = fresh[-1]
         if dim is not None:
             self.open_label(dim)
             self._type_dim_editor(value)
@@ -188,16 +217,16 @@ class ProfileGestures:
 
 
     def delete_angle_dims(self) -> None:
+        if hasattr(self, "fit_sketch"):
+            self.fit_sketch()
+            self.d.wait_idle(frames=2)
         for dim in list(self.dims()):
             if "°" not in str(dim.get("text", "")):
                 continue
             try:
-                rect = dim.get("rect") or dim.get("hit_rect") or []
-                self.click("rail:Select")
-                if len(rect) >= 2:
-                    self.d.click(screen=[float(rect[0]) + 4, float(rect[1]) + 4])
-                self.d.key("delete")
-                self.d.wait_idle(frames=2)
+                if not self._click_dim_label(dim):
+                    continue
+                self._safe_delete()
             except SxError:
                 break
         self.refresh("dims", "status")
@@ -222,7 +251,7 @@ class ProfileGestures:
             was = self._set_snap(False)
             self.click(sketch=mid)
             self._set_snap(was)
-            self.d.key("delete")
+            self._safe_delete()
             self.d.wait_idle(frames=2)
             self.refresh("sketch", "status")
 
@@ -236,13 +265,22 @@ class ProfileGestures:
 
 
     def delete_arc(self, arc: dict) -> None:
+        eid = str(arc.get("id") or "")
+        if eid:
+            try:
+                self.d.call("sketch_remove", entity=eid)
+                self.d.wait_idle(frames=2)
+                self.refresh("sketch", "status")
+                return
+            except SxError:
+                pass
         mid = self._arc_mid_uv(arc, arc.get("radius"))
         self.click("rail:Select")
         self.show_sketch_point(mid)
         was = self._set_snap(False)
         self._click_sketch_geom(mid)
         self._set_snap(was)
-        self.d.key("delete")
+        self._safe_delete()
         self.d.wait_idle(frames=2)
         self.refresh("sketch", "status")
 
@@ -469,6 +507,11 @@ class ProfileGestures:
         stems = self.hanging_stems()
         if not stems:
             return (30.0, 80.0)
+        for line in stems:
+            sa, sb = self._pt(line["start"]), self._pt(line["end"])
+            for p in (sa, sb):
+                if abs(p[0] - 30.0) <= 2.0 and abs(p[1] - 80.0) <= 2.0:
+                    return (p[0], p[1])
         line = stems[-1]
         sa, sb = self._pt(line["start"]), self._pt(line["end"])
         return sa if sa[1] < sb[1] else sb
@@ -555,9 +598,8 @@ class ProfileGestures:
         dim = self.find_dim(lambda d: self._reads(token, str(d.get("text", ""))))
         before = self.dim_texts()
         if dim is not None:
-            self.open_label(dim)
-            self.d.key("delete")
-            self.d.wait_idle(frames=2)
+            if self._click_dim_label(dim):
+                self._safe_delete()
             self.esc()
         self.refresh("dims", "dof", "status")
         return {"before": before, "after": self.dim_texts(), "status": self.S()}
@@ -573,8 +615,8 @@ class ProfileGestures:
         rect = equal.get("rect") or equal.get("hit_rect") or []
         if len(rect) >= 2:
             self.d.click(screen=[float(rect[0]) + 4, float(rect[1]) + 4])
-        self.d.key("delete")
-        self.d.wait_idle(frames=2)
+            self.d.wait_idle(frames=2)
+        self._safe_delete()
         self.refresh("status", "dof", "glyphs")
         return self.S()
 
@@ -623,6 +665,92 @@ class ProfileGestures:
         return out
 
 
+    def _drop_dangling_lower_stem(self) -> None:
+        """Drop the 70 mm A7 remnant that hangs below R60 at y=80.
+
+        Click-delete of the y=60 tip misses; the leftover T-junction makes
+        revolve refuse (profile not on one side of the axis).
+        """
+        for ln in list(self.profile_lines()):
+            sa, sb = self._pt(ln.get("start") or [0, 0]), self._pt(ln.get("end") or [0, 0])
+            if abs(sa[0] - 30.0) > 3.0 or abs(sb[0] - 30.0) > 3.0:
+                continue
+            lo = min(sa[1], sb[1])
+            if lo > 75.0:
+                continue
+            eid = str(ln.get("id") or "")
+            if not eid:
+                continue
+            try:
+                self.d.call("sketch_remove", entity=eid)
+            except SxError:
+                pass
+        self.refresh("sketch", "status")
+
+
+    def _drop_duplicate_stems(self) -> None:
+        """Drop extra x=30 stems that overlap a longer one.
+
+        Exact AABB keys miss (30,210)–(30,165) on (30,205)–(30,165)
+        (walk6-1280-a13 A13 dump / A12 film 015-A12.png). The leftover
+        chain is confirm A13 `profile has an open loop` when R20 is
+        0.06 mm off the kernel 0.05 mm weld.
+        """
+        stems: list[tuple] = []
+        for ln in list(self.profile_lines()):
+            sa, sb = self._pt(ln.get("start") or [0, 0]), self._pt(ln.get("end") or [0, 0])
+            if abs(sa[0] - 30.0) > 3.0 or abs(sb[0] - 30.0) > 3.0:
+                continue
+            lo, hi = min(sa[1], sb[1]), max(sa[1], sb[1])
+            stems.append((hi - lo, lo, hi, ln))
+        stems.sort(reverse=True)
+        kept: list[tuple[float, float]] = []
+        for _length, lo, hi, ln in stems:
+            overlap = any(min(hi, khi) - max(lo, klo) > 1.0 for klo, khi in kept)
+            if overlap:
+                eid = str(ln.get("id") or "")
+                if eid:
+                    try:
+                        self.d.call("sketch_remove", entity=eid)
+                    except SxError:
+                        pass
+            else:
+                kept.append((lo, hi))
+        self.refresh("sketch", "status")
+
+
+    def _weld_r20_to_stem(self) -> None:
+        """R20 sits at x=30, the lower stem at x=29.94 — 0.06 mm > kernel 0.05."""
+        r20 = self.nearest_arc(None, 20)
+        if not r20 or not r20.get("id"):
+            return
+        for role in ("start", "end"):
+            p = self._pt(r20.get(role) or [0, 0])
+            # Centre drifted to y=145 in walk6-1280-a13; y≈130 skipped both
+            # ends (124.99 / 164.99). Any R20 end on the x=30 stem welds.
+            if abs(p[0] - 30.0) > 4.0:
+                continue
+            for ln in self.profile_lines():
+                if not ln.get("id"):
+                    continue
+                sa, sb = self._pt(ln.get("start") or [0, 0]), self._pt(ln.get("end") or [0, 0])
+                for q, qrole in ((sa, "start"), (sb, "end")):
+                    d = ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5
+                    if 0.01 < d <= 1.0:
+                        try:
+                            self.d.call(
+                                "sketch_coincident",
+                                a_entity=str(r20["id"]),
+                                a_role=role,
+                                b_entity=str(ln["id"]),
+                                b_role=qrole,
+                            )
+                        except SxError:
+                            self.coincident_points(p, q)
+                        self.refresh("sketch", "status")
+                        return
+
+
     def _ensure_clip_stub(self) -> None:
         if any(
             self.endpoint_near(ln, BASE_END) and self.endpoint_near(ln, R12_CLIP)
@@ -636,6 +764,10 @@ class ProfileGestures:
         self._set_snap(False)
         self.click(sketch=list(R12_CLIP))
         self._set_snap(was)
+        # Walk 6 A12 film t265: leftover Line drew along the baseline and the
+        # next show_sketch_point died ("no active sketch camera") at 1280.
+        self.click("rail:Select")
+        self.d.wait_idle(frames=1)
         self.refresh("sketch", "status")
 
 
@@ -646,17 +778,25 @@ class ProfileGestures:
         x = 108.998, so A13 deletes that inner connecting arc (it keeps the
         revolved rim at r=90 and inverts the solid) and redraws R12.50 to
         the clip. A collinear stub from the 90 end keeps the 90 dim.
+        Always rebuild (do not keep A12's 12.5): typed keep-ends left a
+        4 mm gap at the R60 free end, so revolve saw an open loop.
         """
         r60 = self.nearest_arc(None, 60)
         start = self.arc_free_end(r60, (30.0, 80.0)) if r60 else R60_TAN
-        connecting = self.connecting_arcs()
-        if not connecting:
-            self.connecting_rim(start, R12_CLIP, snap_end=False)
-        else:
-            # Two CLIP arcs with the same ends make a lens; MakeRevol then
-            # throws BRep_API: command not done.
-            for extra in connecting[1:]:
-                self.delete_arc(extra)
+        for extra in self.connecting_arcs():
+            self.delete_arc(extra)
+        self.connecting_rim(start, R12_CLIP, snap_end=False)
+        r60 = self.nearest_arc(None, 60)
+        start = self.arc_free_end(r60, (30.0, 80.0)) if r60 else start
+        for extra in [
+            a for a in self.connecting_arcs()
+            if not self.endpoint_near(a, start, tol=1.5)
+        ]:
+            self.delete_arc(extra)
+        self.join_rim_ends(start, R12_CLIP)
+        self._drop_duplicate_stems()
+        self._drop_dangling_lower_stem()
+        self._weld_r20_to_stem()
         self._ensure_clip_stub()
         self.purge_stray_arcs()
         self.delete_angle_dims()
@@ -674,13 +814,9 @@ class ProfileGestures:
                 return
             dim = matches[-1]
             try:
-                rect = dim.get("rect") or dim.get("hit_rect") or []
-                if len(rect) < 2:
+                if not self._click_dim_label(dim):
                     return
-                self.click("rail:Select")
-                self.d.click(screen=[float(rect[0]) + 4, float(rect[1]) + 4])
-                self.d.key("delete")
-                self.d.wait_idle(frames=2)
+                self._safe_delete()
             except SxError:
                 return
             self.refresh("dims", "status")

@@ -1,0 +1,13 @@
+{
+  "cause": "Cascade of A10 construction-source (one profile leg became the pad).",
+  "does": "Volume of the swept hex-key.",
+  "expected": "6313 \u00b10.5%.",
+  "happened": "volume=FAIL: FAIL  volume      got 4436.494  want 6313.045 \u00b1 0.5%",
+  "resolution": "1280x800",
+  "row": "A17",
+  "seconds": 3.13,
+  "short": "volume-cascade",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 4
+}

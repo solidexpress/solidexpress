@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "exported=ok: neck.3mf; neck=FAIL: 4/5 passed; bbox=ok: PASS  bbox        got 281.450\u00d754.590\u00d710.000 min (-24.950,-27.295,-5.000)  want 281.4\u00d754.6\u00d710.0 min (-24.95,-27.30,-5.00) \u00b1 0.2; volume=FAIL: FAIL  volume      got 41852.233  want 42733.000 \u00b1 0.5%",
+  "resolution": "1280x800",
+  "row": "A26",
+  "seconds": 8.56,
+  "short": "neck",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 7
+}

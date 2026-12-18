@@ -16,6 +16,7 @@ import walk.app04  # noqa: E402, F401
 import walk.app05  # noqa: E402, F401
 import walk.app06  # noqa: E402, F401
 import walk.app07  # noqa: E402, F401
+import walk.app08  # noqa: E402, F401
 from walk import registry  # noqa: E402
 from walk.expect import CHECKS, State, gate  # noqa: E402
 from walk.rung import Expect  # noqa: E402
@@ -138,6 +139,24 @@ FROZEN_CHUNKS_07 = {
     4: FROZEN_ROWS_07[33:46],
 }
 
+# 48 checklist ids. Chunks are the slices in docs/loop/rung-08-plan.md.
+FROZEN_ROWS_08 = [
+    "N1", "A1", "L1", "A2", "A3", "A4", "L2", "A5", "N2",
+    "A6", "A7", "A8", "A9", "A10", "A11", "L3",
+    "A12", "A13", "A14", "L4", "A15",
+    "N3", "A16", "L5", "A17", "A18", "A19",
+    "A20", "A21", "A22", "A23", "L6", "A24", "A25",
+    "A26", "A27", "A28", "A29", "A30", "A31", "L7", "A32", "A33", "A34", "N4", "A35", "A36", "A37",
+]
+FROZEN_CHUNKS_08 = {
+    1: FROZEN_ROWS_08[0:9],
+    2: FROZEN_ROWS_08[9:16],
+    3: FROZEN_ROWS_08[16:21],
+    4: FROZEN_ROWS_08[21:27],
+    5: FROZEN_ROWS_08[27:34],
+    6: FROZEN_ROWS_08[34:48],
+}
+
 
 class WalkRegistryTests(unittest.TestCase):
     def test_frozen_id_list_is_registry_order(self) -> None:
@@ -247,6 +266,22 @@ class WalkRegistryTests(unittest.TestCase):
         self.assertEqual(rung.checkpoints[3], "sketch.sxp")
         self.assertEqual(rung.checkpoints[4], "neck.sxp")
 
+    def test_rung8_rows_and_chunks(self) -> None:
+        rung = getattr(registry, "RUNG8", None)
+        self.assertIsNotNone(rung, "rung 8 has no rows")
+        self.assertEqual(list(rung.rows), FROZEN_ROWS_08)
+        self.assertEqual({n: list(rows) for n, rows in rung.chunks.items()}, FROZEN_CHUNKS_08)
+        self.assertEqual(len(FROZEN_ROWS_08), 48)
+        for rid in FROZEN_ROWS_08:
+            self.assertIn(rid, rung.handlers)
+            self.assertTrue(callable(rung.handlers[rid]))
+            self.assertEqual(rung.handlers[rid].__name__, "row_" + rid)
+        self.assertEqual(rung.checker, "check_rung08.py")
+        self.assertEqual(rung.checkpoints[2], "inserted.sxp")
+        self.assertEqual(rung.checkpoints[3], "pin.sxp")
+        self.assertEqual(rung.checkpoints[5], "pipes.sxp")
+        self.assertEqual(rung.checkpoints[6], "bolted.sxp")
+
     def test_gate_walks_the_check_table(self) -> None:
         self.assertEqual(list(CHECKS), ["mode", "sketch", "bodies", "bbox", "timeline", "finish_bar"])
         state = State(
@@ -276,6 +311,34 @@ class WalkRegistryTests(unittest.TestCase):
         self.assertEqual(suite_check_counts(log, "rung01 wrench walk"), (711, 0))
         self.assertIsNone(suite_check_counts(log, "rung01 replan19 shield"))
 
+    def test_suite_check_counts_survives_engine_reprint(self) -> None:
+        from walk.gates import suite_check_counts
+
+        log = (
+            "rung01 replan19 keys\n"
+            "Godot Engine v4.7.stable reprint mid-suite\n"
+            "151 checks, 0 failures\n"
+            "Godot Engine v4.7.stable\n"
+            "rung01 wrench walk (replan-6 WP4 sx-026 sequence)\n"
+            "711 checks, 0 failures\n"
+        )
+        self.assertEqual(suite_check_counts(log, "rung01 replan19 keys"), (151, 0))
+        self.assertEqual(suite_check_counts(log, "rung01 wrench walk"), (711, 0))
+        self.assertIsNone(suite_check_counts(log, "prefix rung01 replan19 keys"))
+
+    def test_parse_tier_prefers_full_summary(self) -> None:
+        from walk.gates import parse_tier
+
+        log = (
+            "note suites: 1 run, 1 failed in a sentence\n"
+            "suites: 262 run, 0 failed\n"
+            "ALSA stderr\n"
+            "suites: 1 run, 1 failed\n"
+        )
+        self.assertEqual(parse_tier(log), (262, 0))
+        self.assertEqual(parse_tier("suites: 262 run, 1 failed\n"), (262, 1))
+        self.assertIsNone(parse_tier("still red: tests/foo.gd\n"))
+
     def test_run_tier_uses_confirm_cache(self) -> None:
         import os
         import tempfile
@@ -294,6 +357,15 @@ class WalkRegistryTests(unittest.TestCase):
         run.assert_not_called()
         self.assertEqual(got.returncode, 0)
         self.assertEqual(got.stdout, "cached-tier\n")
+
+    def test_walk_out_resolves_relative_away_from_game(self) -> None:
+        from walk.harness import Walk
+
+        rel = Path("build/confirm-rel/walk1")
+        w = Walk(rel, 9, Path("godot"), ":1", False, False)
+        self.assertTrue(w.out.is_absolute())
+        self.assertEqual(w.out, rel.resolve())
+        self.assertNotIn("/game/", str(w.out).replace("\\", "/"))
 
     def test_resume_mid_chunk_replays_prefix_or_restores_snapshot(self) -> None:
         from walk.checkpoint import plan_resume
@@ -372,6 +444,65 @@ class WalkRegistryTests(unittest.TestCase):
         self.assertIn("budget 1", note)
         ok, _ = check_log(text, "ubc_wrench", {"ubc_wrench": {"max_actions": 2}})
         self.assertTrue(ok)
+
+    def test_subsections_rung06_and_rung07(self) -> None:
+        from walk.subsections import SUBSECTIONS, for_rung
+
+        r6 = for_rung("rung06")
+        self.assertEqual([s.name for s in r6], ["profile", "revolve", "path", "sweep", "cut"])
+        self.assertIsNone(r6[0].load)
+        self.assertEqual(r6[1].load, "profile.sxp")
+        self.assertTrue(r6[1].reenter)
+        self.assertEqual(r6[0].rows[0], "N1")
+        self.assertEqual(r6[0].rows[-1], "L2")
+        self.assertEqual(r6[-1].rows[-1], "A36")
+        covered6 = [rid for spec in r6 for rid in spec.rows]
+        self.assertEqual(covered6, list(registry.RUNG6.rows))
+
+        r7 = for_rung("rung07")
+        self.assertEqual([s.name for s in r7], ["c_head", "sketch", "neck", "dress"])
+        self.assertEqual(r7[0].rows[-1], "L2")
+        self.assertEqual(r7[1].load, "c_head.sxp")
+        self.assertTrue(r7[1].reenter)
+        self.assertEqual(r7[2].checker, ("neck", "neck.3mf"))
+        covered7 = [rid for spec in r7 for rid in spec.rows]
+        self.assertEqual(covered7, list(registry.RUNG7.rows))
+        self.assertIn("rung06", SUBSECTIONS)
+        self.assertIn("rung07", SUBSECTIONS)
+
+        r1 = for_rung("rung01")
+        self.assertEqual(
+            [s.name for s in r1],
+            ["blank", "jaw", "cut", "slot", "fillets", "finish"],
+        )
+        self.assertIsNone(r1[0].load)
+        self.assertEqual(r1[1].load, "blank.sxp")
+        self.assertTrue(r1[2].reenter)
+        self.assertEqual(r1[0].checker, ("blank", "blank.3mf"))
+        self.assertEqual(r1[-1].checker, ("wrench", "wrench.3mf"))
+        covered1 = [rid for spec in r1 for rid in spec.rows]
+        self.assertEqual(covered1, list(registry.RUNG1.rows))
+
+        r4 = for_rung("rung04")
+        self.assertEqual([s.name for s in r4], ["hex", "path", "sweep"])
+        self.assertEqual(r4[1].load, "hex.sxp")
+        self.assertEqual(r4[-1].checker, ("final", "final.3mf"))
+        covered4 = [rid for spec in r4 for rid in spec.rows]
+        self.assertEqual(covered4, list(registry.RUNG4.rows))
+
+        r8 = for_rung("rung08")
+        self.assertEqual(
+            [s.name for s in r8],
+            ["insert", "pin", "copies", "pipes", "bolted", "wrench"],
+        )
+        self.assertEqual(r8[1].load, "inserted.sxp")
+        self.assertEqual(r8[1].checker, ("pin", "pin.3mf"))
+        self.assertEqual(r8[-1].checker, ("final", "assembly.3mf"))
+        covered8 = [rid for spec in r8 for rid in spec.rows]
+        self.assertEqual(covered8, list(registry.RUNG8.rows))
+        self.assertIn("rung01", SUBSECTIONS)
+        self.assertIn("rung04", SUBSECTIONS)
+        self.assertIn("rung08", SUBSECTIONS)
 
 
 if __name__ == "__main__":

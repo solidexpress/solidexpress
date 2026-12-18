@@ -46,15 +46,20 @@ struct Body {
     TopoDS_Shape shape;
     // Stable ids for subshapes, keyed by kind then map index (1-based, OCCT convention).
     std::map<EntityKind, std::vector<EntityId>> subshape_ids;
-    std::array<float, 3> color{0.7f, 0.7f, 0.75f};
+    std::array<float, 3> color{0.66f, 0.67f, 0.70f};
     // Name from materials::standard(); drives density for mass readouts.
     std::string material{"Unspecified"};
 };
 
 class Document {
 public:
+    enum class Kind { Part, Assembly };
+
     Document();
     ~Document();
+
+    Kind kind() const { return kind_; }
+    void set_kind(Kind k);
 
     // --- bodies ---
     // Registers a body: assigns EntityIds to the body and all faces/edges/vertices,
@@ -262,6 +267,7 @@ private:
     std::unique_ptr<CardRegistry> cards_;
     std::unique_ptr<FeatureGraph> graph_;
     uint64_t revision_ = 0;
+    Kind kind_ = Kind::Part;
 };
 
 }  // namespace sx

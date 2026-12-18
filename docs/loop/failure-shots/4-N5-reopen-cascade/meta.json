@@ -1,0 +1,13 @@
+{
+  "cause": "Cascade of A10 construction-source.",
+  "does": "File\u2192Open the saved final.sxp.",
+  "expected": "One body; same solid as A16\u2013A18.",
+  "happened": "reopened=ok: Opened /tmp/sx-a16-iso/final.sxp; one body=ok: [{'aim': [1.913, 54.5, 40.313], 'hidden': False, 'id': '9e501609-009a-47ee-9633-8a8c1c6eb3ae', 'max': [3.825, 94.0, 41.417], 'min': [-3.825, -4.417, 0.0], 'name': 'sweep 4', 'screen': [640.1, 364.43], 'volume': 4437.81239957386}]; no error=ok: Opened /tmp/sx-a16-iso/final.sxp; bbox=FAIL: PASS  bbox        got 7.650\u00d798.417\u00d741.417 min (-3.825000,-4.416730,0.000000)  want 7.650\u00d798.417\u00d741.417 min (-3.825000,-4.416730,0.000000) \u00b1 0.2; volume=FAIL: FAIL  volume      got 4436.494  want 6313.045 \u00b1 0.5%",
+  "resolution": "1280x800",
+  "row": "N5",
+  "seconds": 7.61,
+  "short": "reopen-cascade",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 4
+}

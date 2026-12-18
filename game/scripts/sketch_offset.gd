@@ -69,7 +69,8 @@ func build(parent: Control) -> void:
 	_distance_spin.name = "OffsetDistance"
 	_distance_spin.min_value = 0.0
 	_distance_spin.max_value = 10000.0
-	_distance_spin.step = 0.1
+	_distance_spin.step = 0.0
+	_distance_spin.custom_arrow_step = 0.1
 	_distance_spin.value = distance
 	_distance_spin.suffix = "mm"
 	_distance_spin.custom_minimum_size = Vector2(UiScale.px(120), 0)
@@ -210,6 +211,7 @@ func _convert_edge(ctx: Context, uv: Vector2) -> String:
 	convert_ctx.doc = ctx.doc
 	convert_ctx.view = ctx.view
 	convert_ctx.plane = ctx.plane
+	convert_ctx.sketch = ctx.sketch
 	convert_ctx.host_face_id = ctx.host_face_id
 	convert_ctx.support_host = ctx.support_host
 	convert_ctx.support_normal = ctx.support_normal
@@ -228,16 +230,20 @@ func _convert_edge(ctx: Context, uv: Vector2) -> String:
 func _pull_typed_distance() -> void:
 	if _distance_spin == null:
 		return
-	var edit := _distance_spin.get_line_edit()
-	if edit != null:
-		var typed := str(edit.text).strip_edges()
-		if typed.is_valid_float():
-			_distance_spin.set_value_no_signal(float(typed))
+	# Prefer the LineEdit so a typed 2.54 lands as 2.54, not the last
+	# committed SpinBox value. Programmatic value=0 (rung-7 refuse) syncs
+	# the LineEdit in _on_distance so leftover "5" cannot revive 5 mm.
+	var parsed: Variant = SxUi.parsed_spin_value(_distance_spin)
+	if parsed != null:
+		_distance_spin.set_value_no_signal(float(parsed))
+		distance = float(parsed)
+		return
 	distance = _distance_spin.value
 
 
 func _on_distance(v: float) -> void:
 	distance = v
+	SxUi.reveal_committed_spin(_distance_spin, v)
 
 
 func _on_reverse(on: bool) -> void:

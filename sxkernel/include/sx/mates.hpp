@@ -34,6 +34,7 @@ enum class MateType {
     PlaneCoincident,  // face planes opposed, signed gap = offset
     PlaneParallel,    // face normals parallel; translation left free
     Concentric,       // cylindrical face axes colinear (axial slide free)
+    Tangent,          // cylinder axis ∥ plane, axis-to-plane distance = radius
     Fastened,         // Onshape-style: implicit connectors, all 6 DOF
 };
 
@@ -69,6 +70,7 @@ struct Mate {
     EntityId face_b;
     double offset = 0.0;  // PlaneCoincident: signed gap along A's normal
     bool flip = false;    // PlaneCoincident: align normals instead of opposing
+                          // Tangent: opposite side of the plane
     std::string name;
 };
 
@@ -96,7 +98,8 @@ std::optional<MateAxis> mate_axis(const Document& doc, const EntityId& instance,
 // references are invalid or geometry is of the wrong type.
 bool apply_mate(Document& doc, const Mate& m);
 
-// Applies every mate stored on the document in insertion order.
+// Gauss-Seidel: apply every mate until instance motion per pass is < 1e-9
+// or 16 passes. False if a mate fails to apply or the last pass still moves.
 bool solve_mates(Document& doc);
 
 }  // namespace sx

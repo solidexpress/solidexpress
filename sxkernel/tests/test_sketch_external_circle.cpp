@@ -224,7 +224,8 @@ TEST_CASE("add_external_edge projects the boss rim as a fixed circle", "[sketch]
     REQUIRE(bs_e != nullptr);
     CHECK(bs_e->type == SketchEntityType::Arc);
     CHECK(bs_e->external);
-    CHECK(graph.feature(fid)->sketch->param(bs_e->params[2]) == Approx(35.0).margin(0.2));
+    CHECK(bs_e->construction);
+    CHECK(graph.feature(fid)->sketch->param(bs_e->params[2]) == Approx(35.0).margin(1e-3));
 
     // Origin-plane silhouette: the rim ∩ YZ is a construction diameter.
     const EntityId side = sketch_on_z(graph, 0.0);

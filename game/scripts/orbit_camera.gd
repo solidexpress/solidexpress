@@ -98,6 +98,10 @@ var _named_views: Dictionary = {}
 var _view_tween: Tween
 ## Pose a running view tween is heading for. Wheel / pinch snap here first.
 var _tween_end_pose: Dictionary = {}
+## Middle / Alt+LMB drag: start pose + screen so motion is start-vs-current,
+## not a sum of relative deltas (dropped frames at low fps).
+var _nav_drag_origin := Vector2.INF
+var _nav_drag_start: Dictionary = {}
 ## When true, orientation changes (orbit / view snaps / ortho toggle) are blocked;
 ## pan and zoom still work. Set by sketch enter/leave.
 var sketch_orientation_locked := false
@@ -338,8 +342,16 @@ func handle_input(event: InputEvent, allow_scroll_gestures := true) -> bool:
 			if mb.pressed and mb.double_click:
 				frame_selection_or_all(false)
 				return true
+			if mb.pressed:
+				_begin_nav_drag(mb.position)
+			else:
+				_end_nav_drag()
 			return true  # claim press/release so LMB paths ignore them
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.alt_pressed:
+			if mb.pressed:
+				_begin_nav_drag(mb.position)
+			else:
+				_end_nav_drag()
 			return true  # Alt+LMB orbit/pan — do not place/select
 		return false
 	elif event is InputEventMouseMotion:
@@ -351,10 +363,12 @@ func handle_input(event: InputEvent, allow_scroll_gestures := true) -> bool:
 		# Middle / 3-finger uses the nav preset. Alt stays orbit-first under SX
 		# so trackpads keep a reliable orbit chord when middle is rebound to pan.
 		var pan := _want_pan(mm.shift_pressed) if middle else _want_alt_pan(mm.shift_pressed)
-		if pan:
-			_pan_by(mm.relative.x, mm.relative.y)
-		else:
-			_orbit_by(mm.relative.x, mm.relative.y)
+		if _nav_drag_origin == Vector2.INF or _nav_drag_start.is_empty():
+			# Press was dropped (headless tests send motion only). Pose is still
+			# the pre-delta pose; origin = now − relative so this packet applies.
+			_nav_drag_origin = mm.position - mm.relative
+			_nav_drag_start = capture_pose()
+		drag_from_start(_nav_drag_start, _nav_drag_origin, mm.position, pan)
 		return true
 	elif event is InputEventKey:
 		return _handle_nav_key(event as InputEventKey)
@@ -666,8 +680,25 @@ static func standard_view_table() -> Array:
 	]
 
 
+## ViewCube corner octants (no number key, not in the View menu).
+static func iso_corner_table() -> Array:
+	return [
+		{"id": "iso_ftl", "label": "Iso FTL", "key": KEY_NONE, "yaw": -35.0, "pitch": 40.0, "ortho": false},
+		{"id": "iso_ftr", "label": "Iso FTR", "key": KEY_NONE, "yaw": 35.0, "pitch": 40.0, "ortho": false},
+		{"id": "iso_fbl", "label": "Iso FBL", "key": KEY_NONE, "yaw": -35.0, "pitch": -40.0, "ortho": false},
+		{"id": "iso_fbr", "label": "Iso FBR", "key": KEY_NONE, "yaw": 35.0, "pitch": -40.0, "ortho": false},
+		{"id": "iso_btl", "label": "Iso BTL", "key": KEY_NONE, "yaw": -145.0, "pitch": 40.0, "ortho": false},
+		{"id": "iso_btr", "label": "Iso BTR", "key": KEY_NONE, "yaw": 145.0, "pitch": 40.0, "ortho": false},
+		{"id": "iso_bbl", "label": "Iso BBL", "key": KEY_NONE, "yaw": -145.0, "pitch": -40.0, "ortho": false},
+		{"id": "iso_bbr", "label": "Iso BBR", "key": KEY_NONE, "yaw": 145.0, "pitch": -40.0, "ortho": false},
+	]
+
+
 static func standard_view_by_id(id: String) -> Dictionary:
 	for entry in standard_view_table():
+		if str(entry["id"]) == id:
+			return entry
+	for entry in iso_corner_table():
 		if str(entry["id"]) == id:
 			return entry
 	return {}
@@ -812,6 +843,44 @@ func _finish_pose_tween() -> void:
 	apply_pose(end)
 
 
+## True while a named-view / standard-view tween is still interpolating.
+func is_pose_tweening() -> bool:
+	return _view_tween != null and _view_tween.is_valid() and _view_tween.is_running()
+
+
+## Kill a view tween and keep the pose that is on screen. A click or drag
+## during the animation picks against this frame, not the tween's target.
+func cancel_pose_tween() -> void:
+	if _view_tween != null and _view_tween.is_valid():
+		_view_tween.kill()
+	_view_tween = null
+	_tween_end_pose = {}
+
+
+func _begin_nav_drag(screen: Vector2) -> void:
+	cancel_pose_tween()
+	_nav_drag_origin = screen
+	_nav_drag_start = capture_pose()
+
+
+func _end_nav_drag() -> void:
+	_nav_drag_origin = Vector2.INF
+	_nav_drag_start = {}
+
+
+## Re-apply a drag from the press pose so dropped motion events cannot
+## shrink the orbit (start-vs-current, not summed relatives).
+func drag_from_start(start_pose: Dictionary, origin: Vector2, now: Vector2, pan: bool) -> void:
+	if start_pose.is_empty() or origin == Vector2.INF:
+		return
+	apply_pose(start_pose)
+	var d := now - origin
+	if pan:
+		_pan_by(d.x, d.y)
+	else:
+		_orbit_by(d.x, d.y)
+
+
 ## Frame selection when anything is selected; otherwise all bodies.
 ## Pass `force_all=true` for Shift+F / “fit whole model”.
 func frame_selection_or_all(force_all := false, center_on_bounds := false) -> void:
@@ -930,27 +999,74 @@ func _frame_world_aabb(united: AABB, center_on_bounds := false) -> void:
 	if vp != null:
 		vp_size = vp.get_visible_rect().size
 	var canvas := Rect2()
-	if vp_size.y > 1.0:
+	# Headless unit tests boot a ~64px window. Chrome-pan against a 1280
+	# fallback free_rect walked the pivot off the body (camera_tests).
+	var chrome_pan := vp_size.x >= 400.0 and vp_size.y >= 300.0
+	if chrome_pan:
 		canvas = sketch_fit_canvas_rect(vp_size)
 		if canvas.size.x > 1.0 and canvas.size.y > 1.0:
 			if center_on_bounds:
 				distance *= _centered_fit_scale(vp_size, canvas)
 			else:
-				distance *= maxf(vp_size.x / canvas.size.x, vp_size.y / canvas.size.y)
+				distance *= minf(maxf(vp_size.x / canvas.size.x, vp_size.y / canvas.size.y), 2.0)
 	distance = clampf(distance, MIN_DISTANCE, MAX_DISTANCE)
 	_update_transform()
 	# Standard views look at the part. Frame / F shifts into the free canvas.
 	if center_on_bounds:
 		return
-	if canvas.size.x > 1.0 and canvas.size.y > 1.0:
+	if chrome_pan and canvas.size.x > 1.0 and canvas.size.y > 1.0:
 		var dc := canvas.get_center() - vp_size * 0.5
 		if dc.length_squared() >= 1e-8:
-			var ppm := pixels_per_mm_at_pivot()
-			var mm_per_px := 1.0 / maxf(ppm, 1e-9)
-			var basis := global_transform.basis if is_inside_tree() else transform.basis
-			pivot -= basis.x * (dc.x * mm_per_px)
-			pivot += basis.y * (dc.y * mm_per_px)
-			_update_transform()
+			_pan_by_pixels(dc)
+		_tighten_fit_in_canvas(united, canvas)
+
+
+## The corner fit above is exact for Top/Front, but at an angle (Iso, or
+## the Iso pose Exit Sketch restores after a Top ortho session) it adds each
+## corner's depth offset even in ortho and centres a symmetric box, so a long
+## flat part filled only ~48% of the free rect (replan14_camera "F after Exit
+## Sketch" 0.533). Measure what is really on screen and, only when it is
+## looser than FIT_MIN_FILL on the tighter axis, zoom in and centre the
+## projected box in the canvas. Views already at or above it are untouched.
+const FIT_MIN_FILL := 0.75
+
+func _projected_aabb_rect(united: AABB) -> Rect2:
+	var min_s := Vector2(INF, INF)
+	var max_s := Vector2(-INF, -INF)
+	for i in 8:
+		var c := united.position + Vector3(
+			united.size.x if (i & 1) != 0 else 0.0,
+			united.size.y if (i & 2) != 0 else 0.0,
+			united.size.z if (i & 4) != 0 else 0.0)
+		if is_position_behind(c):
+			return Rect2()
+		var p := unproject_position(c)
+		min_s = min_s.min(p)
+		max_s = max_s.max(p)
+	return Rect2(min_s, max_s - min_s)
+
+
+func _tighten_fit_in_canvas(united: AABB, canvas: Rect2) -> void:
+	if not is_inside_tree():
+		return
+	for _iter in 4:
+		var r := _projected_aabb_rect(united)
+		if r.size.x <= 0.0 and r.size.y <= 0.0:
+			return
+		var fill := maxf(r.size.x / canvas.size.x, r.size.y / canvas.size.y)
+		if fill <= 1e-6 or fill >= FIT_MIN_FILL - 0.005:
+			if _iter > 0:
+				var dc2 := canvas.get_center() - r.get_center()
+				if dc2.length_squared() >= 0.25:
+					_pan_by_pixels(dc2)
+			return
+		distance = clampf(distance * fill / FIT_MIN_FILL, MIN_DISTANCE, MAX_DISTANCE)
+		_update_transform()
+		var r2 := _projected_aabb_rect(united)
+		if r2.size.x > 0.0 or r2.size.y > 0.0:
+			var dc3 := canvas.get_center() - r2.get_center()
+			if dc3.length_squared() >= 0.25:
+				_pan_by_pixels(dc3)
 
 
 ## Zoom so a viewport-centered part still clears the left rail. The pivot
@@ -963,7 +1079,36 @@ func _centered_fit_scale(vp_size: Vector2, canvas: Rect2) -> float:
 	var bot_room := canvas.end.y - vp_c.y
 	var half_w := maxf(minf(left_room, right_room), 32.0)
 	var half_h := maxf(minf(top_room, bot_room), 32.0)
-	return maxf(vp_size.x / (half_w * 2.0), vp_size.y / (half_h * 2.0))
+	# Cap so a top-heavy chrome stack cannot shrink a standard view to a
+	# postage stamp (extrude_frame: 123 px of 1280). Frame / F still pans
+	# into the free canvas without this cap.
+	return minf(maxf(vp_size.x / (half_w * 2.0), vp_size.y / (half_h * 2.0)), 2.0)
+
+
+func _pan_by_pixels(dc: Vector2) -> void:
+	var ppm := pixels_per_mm_at_pivot()
+	var mm_per_px := 1.0 / maxf(ppm, 1e-9)
+	var basis := global_transform.basis if is_inside_tree() else transform.basis
+	pivot -= basis.x * (dc.x * mm_per_px)
+	pivot += basis.y * (dc.y * mm_per_px)
+	_update_transform()
+
+
+## Shift the camera so `world` projects inside `canvas` (walk sampling / Frame).
+func keep_world_in_canvas(world: Vector3, canvas: Rect2, margin: float = 16.0) -> void:
+	if canvas.size.x < 32.0 or canvas.size.y < 32.0 or not is_inside_tree():
+		return
+	_update_transform()
+	var screen := unproject_position(world)
+	var inner := canvas.grow(-margin)
+	if inner.size.x < 8.0 or inner.size.y < 8.0:
+		inner = canvas
+	if inner.has_point(screen):
+		return
+	var goal := screen
+	goal.x = clampf(goal.x, inner.position.x, inner.end.x)
+	goal.y = clampf(goal.y, inner.position.y, inner.end.y)
+	_pan_by_pixels(goal - screen)
 
 
 ## Minimum orbit distance so `united` fills the view with FRAME_PADDING margin.
@@ -1217,7 +1362,7 @@ func apply_pose(pose: Dictionary) -> void:
 ## Pass `model_up` = sketch plane +Y so screen axes match the plane (not world UP).
 func enter_sketch_view(
 		normal: Vector3, frame_center: Vector3, frame_radius: float,
-		model_up: Vector3 = Vector3.ZERO) -> void:
+		model_up: Vector3 = Vector3.ZERO, fit_canvas: bool = true) -> void:
 	# Keep the pose from the first entry. Fit / reassert call this again while
 	# locked; overwriting _sketch_pose made Extrude restore the zoomed sketch.
 	if not sketch_orientation_locked:
@@ -1244,7 +1389,8 @@ func enter_sketch_view(
 	else:
 		_sketch_view_up = Vector3.UP
 	_look_at_content = true
-	_frame_radius_in_chrome_canvas(maxf(frame_radius, 5.0))
+	if fit_canvas:
+		_frame_radius_in_chrome_canvas(maxf(frame_radius, 5.0))
 
 
 ## Frame a sketch AABB (half extents in plane X/Y, mm) into the chrome-free
@@ -1254,7 +1400,9 @@ func frame_sketch_rect(
 		normal: Vector3, frame_center: Vector3, half_x: float, half_y: float,
 		model_up: Vector3 = Vector3.ZERO) -> void:
 	var span := maxf(maxf(half_x, half_y), 5.0)
-	enter_sketch_view(normal, frame_center, span, model_up)
+	# Orient without the radius pan — _frame_rect_in_chrome_canvas pans once.
+	# Doing both sent Ø20/Ø45 to y=-175 after F (replan13_frame).
+	enter_sketch_view(normal, frame_center, span, model_up, false)
 	_frame_rect_in_chrome_canvas(maxf(half_x, 0.5), maxf(half_y, 0.5))
 
 
@@ -1327,7 +1475,7 @@ func _frame_radius_in_chrome_canvas(frame_radius: float) -> void:
 ## Left inset is `ChromeDock.rail_right` plus the compact LeftStack column —
 ## never a stale/expanded `get_global_rect()` that can swallow most of the
 ## window (that made HUD Frame zoom out further than key F).
-func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO) -> Rect2:
+func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO, keep_view_hud: bool = true) -> Rect2:
 	if vp_size.y < 1.0:
 		var vp := get_viewport()
 		if vp != null:
@@ -1340,7 +1488,46 @@ func sketch_fit_canvas_rect(vp_size: Vector2 = Vector2.ZERO) -> Rect2:
 	var right := SKETCH_FIT_MARGIN_PX
 	if is_inside_tree():
 		for node in get_tree().get_nodes_in_group("sx_main"):
+			var layout = node.get("panel_layout")
+			if layout != null and layout.has_method("free_rect"):
+				var free: Rect2 = layout.free_rect()
+				# Reject a 1280 fallback rect on a tiny/other viewport — Frame
+				# then panned as if chrome lived on a different window
+				# (camera_tests 64px, hexkey y=-17).
+				if free.size.x >= 64.0 and free.size.y >= 64.0 \
+						and free.position.x >= -1.0 and free.position.y >= -1.0 \
+						and free.end.x <= vp_size.x + 1.0 \
+						and free.end.y <= vp_size.y + 1.0:
+					# FinishBar is not a PanelLayout panel. Returning free_rect
+					# raw (3e6e521c) parked walk 6 A4 / walk 7 A4 clicks on
+					# Done (film 6-A4 f010 arc, f015 Sketch+Framed all).
+					var canvas := free
+					var sketch_chrome: Variant = node.get("sketch_chrome")
+					if sketch_chrome != null and sketch_chrome.has_method("top_chrome_bottom"):
+						var bar_bottom := float(sketch_chrome.call("top_chrome_bottom"))
+						if bar_bottom > canvas.position.y + 0.5:
+							var drop := bar_bottom - canvas.position.y
+							canvas.position.y = bar_bottom
+							canvas.size.y = maxf(8.0, canvas.size.y - drop)
+					if canvas.size.x >= 64.0 and canvas.size.y >= 64.0:
+						return canvas
 			left = maxf(left, _left_stack_frame_left(node, vp_size))
+			# Live FinishBar is 3 rows (Dim / End / Revolve+Done). The static
+			# 48 px inset left walk 7 A4–A10 under the bar at 1280×800
+			# (film walk7-full-a18/006-A4, 012-A10).
+			var chrome: Variant = node.get("sketch_chrome")
+			if chrome != null and chrome.has_method("top_chrome_bottom"):
+				var chrome_bottom := float(chrome.call("top_chrome_bottom"))
+				if chrome_bottom > 8.0:
+					top = maxf(top, chrome_bottom)
+			# ViewHud (cube + Edges/Zebra/Frame) is bottom-right. At 1280×800
+			# the blank's head sat under Zebra (walk 1 film 022-A8r.png Jaw
+			# click 3; 029-A9.png first trim start). Keep fitted geometry
+			# off that column so a real user can still click it. Dimension
+			# labels still use the chrome-free canvas (keep_view_hud=false)
+			# so 20°/45° callouts are not stacked into the same right edge.
+			if keep_view_hud:
+				right = maxf(right, _view_hud_frame_right(node, vp_size))
 			break
 	left += SKETCH_FIT_MARGIN_PX
 	top += SKETCH_FIT_MARGIN_PX
@@ -1367,6 +1554,25 @@ func _left_stack_frame_left(main_node: Node, vp_size: Vector2) -> float:
 	return sc.position.x + col_w
 
 
+## Pixels to keep free on the right so ViewHud does not cover fitted sketch
+## points. A rect that covers half the window is layout noise.
+func _view_hud_frame_right(main_node: Node, vp_size: Vector2) -> float:
+	var hud: Variant = main_node.get("view_hud")
+	if not (hud is Control) or not (hud as Control).is_visible_in_tree():
+		return SKETCH_FIT_MARGIN_PX
+	var hc := hud as Control
+	var r := hc.get_global_rect()
+	if r.size.x < 8.0 or r.size.y < 8.0:
+		return SKETCH_FIT_MARGIN_PX
+	var max_col := maxf(120.0, vp_size.x * 0.35)
+	var inset := vp_size.x - r.position.x
+	if inset > max_col:
+		inset = hc.get_combined_minimum_size().x
+	if inset < 8.0 or inset > max_col:
+		return SKETCH_FIT_MARGIN_PX
+	return inset + SKETCH_FIT_MARGIN_PX
+
+
 ## Leave sketch view: unlock orientation and restore the pre-entry pose.
 func leave_sketch_view() -> void:
 	sketch_orientation_locked = false
@@ -1374,6 +1580,11 @@ func leave_sketch_view() -> void:
 	if not _sketch_pose.is_empty():
 		apply_pose(_sketch_pose)
 		_sketch_pose.clear()
+	# File → New starts Top ortho (main._do_new). Restoring that pose leaves
+	# the part edge-on (walk 1 A5 → N17). Straight-down/up part views become
+	# isometric (key 7). Front/iso-ortho restores stay.
+	if projection == PROJECTION_ORTHOGONAL and absf(pitch) > deg_to_rad(80.0):
+		apply_standard_view_id("iso")
 	else:
 		_update_transform()
 

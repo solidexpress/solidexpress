@@ -1,0 +1,12 @@
+{
+  "cause": "Leftover duplicate stem after join_rim_ends. Dropped on confirm-r21 (bbox 223.993, 3/3).",
+  "does": "Clip the rim for revolve, then Blind 360 revolve of the candlestick profile.",
+  "expected": "One body; revolve 3/3; no open-loop refusal.",
+  "happened": "confirm-r20: profile has an open loop (bodies=0). Film 017-A13.png.",
+  "resolution": "1280x800",
+  "row": "A13",
+  "short": "open-loop",
+  "source": "r20-film",
+  "verdict": "FAIL",
+  "walk": 6
+}

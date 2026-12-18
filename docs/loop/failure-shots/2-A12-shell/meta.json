@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "S0=ok: extrude 2 (97500.0) bbox 100.000\u00d760.000\u00d750.000 want 100\u00d760\u00d750; shell=FAIL: 8/13 passed; saved=ok: Saved /agent/repos/solidexpress/build/confirm-r22/walk2/shelled.sxp",
+  "resolution": "1280x800",
+  "row": "A12",
+  "seconds": 5.75,
+  "short": "shell",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

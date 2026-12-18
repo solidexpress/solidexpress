@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "exit=ok: Sketch saved; one sketch=ok: ['profile']; no body=ok: []; role profile=ok: ['profile']; saved=FAIL: build/confirm-r30/walk4/hex.sxp",
+  "resolution": "1280x800",
+  "row": "A6",
+  "seconds": 3.75,
+  "short": "saved",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 4
+}

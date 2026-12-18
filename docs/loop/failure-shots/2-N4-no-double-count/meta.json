@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "no double count=FAIL: no edge; restored 4=FAIL: no edge",
+  "resolution": "1280x800",
+  "row": "N4",
+  "seconds": 1.3,
+  "short": "no-double-count",
+  "source": "live-rerun",
+  "verdict": "FAIL",
+  "walk": 2
+}

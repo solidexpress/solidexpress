@@ -1,0 +1,21 @@
+CMake Warning (policy) at CMakeLists.txt:34 (find_package):
+  Policy CMP0167 is not set: The FindBoost module is removed.  Run "cmake
+  --help-policy CMP0167" for policy details.  Use the cmake_policy command to
+  set the policy and suppress this warning.
+This warning is for project developers.  Use -Wno-author or -Wno-policy to
+suppress it.
+
+-- Found Boost: /mnt/bot/box/.local/opt/sxdeps/usr/lib/x86_64-linux-gnu/cmake/Boost-1.83.0/BoostConfig.cmake (found version "1.83.0")
+-- sxvoice: stub only (SX_BUILD_VOICE=OFF)
+-- Found Python3: /usr/bin/python3.13 (found suitable version "3.13.5", minimum required is "3.4") found components: Interpreter
+-- Auto-detected 8 CPU cores available for build parallelism.
+-- If not already cached, setting CMAKE_MSVC_RUNTIME_LIBRARY.
+	For more information please read godot-cpp/cmake/windows.cmake
+-- Using all cores. You can override this at configure time by using -j <n> or --parallel <n> in the build command.
+--   eg. cmake --build . -j 7  ...
+-- GODOTCPP_GDEXTENSION_API_FILE = '/tmp/sx-wt-n21b/thirdparty/godot-api/extension_api.json'
+-- GODOTCPP_GDEXTENSION_INTERFACE_FILE = 'gdextension/gdextension_interface.json'
+-- There are 2135 Files to generate
+-- Configuring done (0.5s)
+-- Generating done (0.2s)
+-- Build files have been written to: /workspace/sx-050/build-n21b
