@@ -46,7 +46,7 @@ critique **9/10**.
 - step 1, self-test: copy JSON, `largest_gd_lines` −1, `--check` exits 1 `RATCHET FAIL largest_gd_lines: 13178 -> 13179` (not committed)
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
 - step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
-- step 1, confirm kernel **516/0** + sxvoice **8/0**, lint **273**, units 0. Godot ~22/269 jobs=1, now `film_spanner` (~12 min). `549cffbe`
+- step 1, Godot ~73/269 jobs=1 fail 0 (`replan12_labels`). Kernel **516/0**. `fa8ee3d3`
 
 ## Findings
 
