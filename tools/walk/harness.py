@@ -16,6 +16,7 @@ from pathlib import Path
 from sxdrive import SxDrive, SxError
 from walk.expect import State, gate as gate_reasons
 from walk import failure_shots
+from walk.click_budget import count_new
 
 class RowAbort(Exception):
     """A clause already failed; the rest of the row cannot run."""
@@ -48,6 +49,7 @@ class Walk:
         self.ctx: dict = {}
         self.t0 = time.monotonic()
         self.shot_n = 0
+        self._input_off = 0
 
     # --- process ----------------------------------------------------------
 
@@ -71,6 +73,7 @@ class Walk:
         lib = str(Path(prefix) / "lib")
         if Path(lib).is_dir():
             env["LD_LIBRARY_PATH"] = lib + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+        self._input_off = 0
         self.log_fp = open(self.out / "input-trace.log", "w", buffering=1)
         if self.app is not None:
             # Exported binary: cwd is the bundle so libsxcore.so beside it loads.
@@ -213,10 +216,13 @@ class Walk:
         if blocked:
             blocker, why = blocked
             self.clause("precondition", False, why, kind="blocked")
+            clicks, keys = self._row_input_counts()
             rec = {
                 "row": rid,
                 "verdict": f"BLOCKED-by-{blocker}",
                 "seconds": round(time.monotonic() - started, 2),
+                "clicks": clicks,
+                "keys": keys,
                 "clauses": self.clauses,
                 "evidence": f"BLOCKED-by-{blocker}: {why}",
                 "status": self.st.get("status", ""),
@@ -224,7 +230,11 @@ class Walk:
             if record:
                 self.rows.append(rec)
             prefix = "resume-replay " if not record else ""
-            print(f"{prefix}{rid:5} {rec['verdict']:16} {rec['seconds']:6.1f}s  {rec['evidence'][:220]}", flush=True)
+            print(
+                f"{prefix}{rid:5} {rec['verdict']:16} {rec['seconds']:6.1f}s  "
+                f"{clicks}C {keys}K  {rec['evidence'][:220]}",
+                flush=True,
+            )
             return rec["verdict"]
         bodies_before = [str(b.get("name", "")) for b in (self.refresh("bodies").get("bodies") or [])]
         shot = failure_shots.begin(self, rid) if record else None
@@ -262,10 +272,13 @@ class Walk:
             f"{c['name']}={self._clause_mark(c)}: {c['evidence']}"
             for c in self.clauses
         )
+        clicks, keys = self._row_input_counts()
         rec = {
             "row": rid,
             "verdict": verdict,
             "seconds": round(time.monotonic() - started, 2),
+            "clicks": clicks,
+            "keys": keys,
             "clauses": self.clauses,
             "evidence": evidence,
             "status": self.st.get("status", ""),
@@ -273,7 +286,11 @@ class Walk:
         if record:
             self.rows.append(rec)
         prefix = "resume-replay " if not record else ""
-        print(f"{prefix}{rid:5} {verdict:8} {rec['seconds']:6.1f}s  {evidence[:220]}", flush=True)
+        print(
+            f"{prefix}{rid:5} {verdict:8} {rec['seconds']:6.1f}s  "
+            f"{clicks}C {keys}K  {evidence[:220]}",
+            flush=True,
+        )
         self._dump_state_snapshot(rid)
         self._dump_row_film(rid)
         if shot is not None:
@@ -447,20 +464,40 @@ class Walk:
         rows = set(self.rung.chunks[chunk])
         return any(r["row"] in rows and not str(r["verdict"]).startswith("PASS") for r in self.rows)
 
+    def _row_input_counts(self) -> tuple[int, int]:
+        """Clicks/keys since the last row, from input-trace.log (informational)."""
+        path = self.out / "input-trace.log"
+        if self.log_fp is not None:
+            try:
+                self.log_fp.flush()
+            except OSError:
+                pass
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            return 0, 0
+        got, self._input_off = count_new(text, self._input_off)
+        return int(got["clicks"]), int(got["keys"])
+
     def write_report(self) -> None:
         counts: dict[str, int] = {}
         for rec in self.rows:
             counts[rec["verdict"]] = counts.get(rec["verdict"], 0) + 1
         wall = time.monotonic() - self.t0
+        clicks = sum(int(r.get("clicks") or 0) for r in self.rows)
+        keys = sum(int(r.get("keys") or 0) for r in self.rows)
         lines = [
             "# " + self.rung.report_title,
             "",
             f"Rows {len(self.rows)}  " + "  ".join(f"{k} {v}" for k, v in sorted(counts.items())),
-            f"Wall {wall:.1f}s",
+            f"Wall {wall:.1f}s  clicks {clicks}  keys {keys}  actions {clicks + keys}",
             "",
         ]
         for rec in self.rows:
-            lines.append(f"## {rec['row']} — {rec['verdict']} ({rec['seconds']}s)")
+            lines.append(
+                f"## {rec['row']} — {rec['verdict']} ({rec['seconds']}s)  "
+                f"{int(rec.get('clicks') or 0)}C {int(rec.get('keys') or 0)}K"
+            )
             lines.append("")
             lines.append(rec["evidence"] or "(no clauses)")
             lines.append("")
@@ -468,9 +505,16 @@ class Walk:
         (self.out / "walk_report.json").write_text(json.dumps({
             "counts": counts,
             "wall_s": round(wall, 2),
+            "clicks": clicks,
+            "keys": keys,
+            "actions": clicks + keys,
             "rows": self.rows,
         }, indent=2))
-        summary = f"{len(self.rows)} rows  " + "  ".join(f"{k} {v}" for k, v in sorted(counts.items())) + f"  wall {wall:.1f}s"
+        summary = (
+            f"{len(self.rows)} rows  "
+            + "  ".join(f"{k} {v}" for k, v in sorted(counts.items()))
+            + f"  wall {wall:.1f}s  {clicks}C {keys}K"
+        )
         notable = [
             f"{r['row']} {r['verdict']}: {r['evidence'][:180].replace(chr(10), ' ')}"
             for r in self.rows

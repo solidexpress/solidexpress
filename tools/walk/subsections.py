@@ -391,17 +391,24 @@ def run_expect(walk, spec: Subsection) -> str:
         f"{c['name']}={'ok' if c.get('ok') else 'FAIL'}: {c.get('evidence', '')}"
         for c in walk.clauses
     )
+    clicks, keys = walk._row_input_counts()
     rec = {
         "row": f"SUB:{spec.name}",
         "verdict": verdict,
         "seconds": round(time.monotonic() - started, 2),
+        "clicks": clicks,
+        "keys": keys,
         "clauses": walk.clauses,
         "evidence": evidence,
         "status": walk.st.get("status", ""),
         "subsection": spec.name,
     }
     walk.rows.append(rec)
-    print(f"SUB:{spec.name:8} {verdict:8} {rec['seconds']:6.1f}s  {evidence[:220]}", flush=True)
+    print(
+        f"SUB:{spec.name:8} {verdict:8} {rec['seconds']:6.1f}s  "
+        f"{clicks}C {keys}K  {evidence[:220]}",
+        flush=True,
+    )
     return verdict
 
 

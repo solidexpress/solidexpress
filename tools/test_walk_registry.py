@@ -439,6 +439,15 @@ class WalkRegistryTests(unittest.TestCase):
         )
         got = count_trace(text)
         self.assertEqual(got, {"clicks": 1, "keys": 1, "actions": 2})
+        from walk.click_budget import count_new
+
+        first, off = count_new(text, 0)
+        self.assertEqual(first, got)
+        self.assertEqual(off, len(text))
+        more = text + "[input-trace] t=2.0 press (1,1) sketch shift=0 additive=0\n"
+        rest, off2 = count_new(more, off)
+        self.assertEqual(rest, {"clicks": 1, "keys": 0, "actions": 1})
+        self.assertEqual(off2, len(more))
         ok, note = check_log(text, "ubc_wrench", {"ubc_wrench": {"max_actions": 1}})
         self.assertFalse(ok)
         self.assertIn("budget 1", note)

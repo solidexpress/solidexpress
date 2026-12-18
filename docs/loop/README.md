@@ -23,6 +23,7 @@ What remains here is the live contract, not the per-round plans:
 - `walk_rung07.py` listed with the other walks
 - `rung-08-state-sharing.md` — why C-pad / selection / fillet / place leaked across sessions; source teardown + isolation tests
 - `side-effects.md` — per-step state snapshot/diff tool and leftover-delta ledger
+- `click-counts.md` — per-walk click/keystroke totals (informational; live counts from confirm)
 - [`failure-shots/INDEX.md`](failure-shots/INDEX.md) — before/after PNGs + README for every walk FAIL (Andy, Dec 13)
 - `rung-08-plan.md` — rung 8 (UBC ELEC391 Ex 4 pipeline assembly): 25 work packages, 48-row checklist, exactness/spline track
 - `rung-08-checklist.md` — 48 walk rows
