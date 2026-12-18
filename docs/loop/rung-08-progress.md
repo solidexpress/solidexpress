@@ -1,6 +1,6 @@
 # Rung 8 progress
 
-- WIP fix8y: confirm-r33 Godot ~replan18. Kernel **516/0**. Lint **272**. Walks after. No PR.
+- WIP fix8y: confirm-r33 Godot ~sx038. Kernel **516/0**. Lint **272**. Walks after. No PR.
 - WIP fix8y: iso A24–L4 **4/4** A26 neck **5/5** vol **42843**. Fuse fuzzy 0.01. **f022/f023/f055**. No PR.
 - WIP fix8y: walk 7 A26. A24 R30 left 2 T-junction 3MF edges (n=4, 4 µm at z=±3, 3 BRep faces) from a 3.6 µm off-vertical crotch. Neck fuse fuzzy 0.01 (not AABB Common). A23+R30+R20 vol 42850.9 3MF closed. C-neck 3MF exact-delta. **f022/f023/f055**. No PR.
 - WIP fix8y: walk 7 A24/A25. Iso A21–L4: two fillets, R30 dv=971, R20 dv=170, L4 PASS. A26 3MF still open 2/6238 on the walk C (replica 3MF closed). confirm-r32 **f022/f023/f055**. No PR.
