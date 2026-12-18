@@ -23,17 +23,44 @@ GDScript 54828); replan suites 124; failure_shot_bytes 0; tracked film 0.
 
 ### Step 1 baseline (gates 1–4)
 
-Gates started on the start commit before product edits. OCCT 8.0.1 was not
-in this VM snapshot; compile in flight before `make test-kernel`.
+Product tree unchanged vs `3778b1fd`. OCCT 8.0.1 was missing from the VM
+and was built to `/opt/occt-8.0.1` before confirm.
 
 | Gate | Count | Notes |
 |---|---|---|
-| 1 Kernel | **516/0** + sxvoice **8/0** (`kernel.rc=0`) | confirm-stage1-s1 |
+| 1 Kernel | **516/0** + sxvoice **8/0** (`kernel.rc=0`) | 11631 + 8 assertions |
 | 2 Godot full | **269/0** (`godot.rc=0`) | +1 vs rung 8 `268` (`film_pipeline` from #288). No new red. |
 | 3 Lint + ratchet | lint_suites **273** ok (93 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | `make check-metrics` |
-| 4 8-walk confirm | walk 1 in flight (PASS through A11c) | want 77/44/46/32/36/46/46/48 |
-| 5 Critique | pending | pass ≥ 9; no product change so expect 9/10 |
-| 6 Side-effect snapshots | pending | no move; diffs must match start |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | `CONFIRM_RC:0` `build/confirm-stage1-s1` |
+| 5 Critique | **9/10** | same stills as confirm-r33; no product change |
+| 6 Side-effect snapshots | match start | no move; no snapshot delta |
+
+### Stage 1 baseline (gate)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at
+`build/confirm-stage1-s1`. Start 2026-12-18T15:28:41Z, end
+2026-12-18T20:16:33Z. `CONFIRM_RC:0`. Product `3778b1fd` (docs-only
+commits on this branch). Later Stage 1 steps compare against these
+counts.
+
+| Bar | Count |
+|---|---|
+| Walk 1 | **77** FAIL 0. wrench **28/28**, blank **5/5**, thick **7/7**, t14 **18/22 DIAG**, nut **7/7** |
+| Walk 2 | **44** FAIL 0. final-60 **16/16**, final-65 **16/16** |
+| Walk 3 | **46** FAIL 0. final **29/29** reopen **29/29** |
+| Walk 4 | **32** FAIL 0. final **5/5** |
+| Walk 5 | **36** FAIL 0. final **10/10** |
+| Walk 6 | **46** FAIL 0. final **7/7** |
+| Walk 7 | **46** FAIL 0. final **8/8** |
+| Walk 8 | **48** FAIL 0. final **10/10** |
+| Headless | **269/0** |
+| Kernel | **516/0** + sxvoice **8/0** |
+| Lint | **273** (e2e clean) + `ratchets ok (10 checked)` |
+| Critique | **9/10** |
+
+## Critique — 9/10 (pass ≥ 9)
+
+Same rubric as confirm-r33: [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` **t0181** / **t0516**. No product edit in this step, so the walk-7 C pad, neck fillets, recess, and walk-8 bolted stack are the same class as rung 8. Walks **77/44/46/32/36/46/46/48**. Godot **269/0**. Kernel **516/0**. Off 10 unchanged: A24 first pick can still hit a 6 mm vertical before rematch; A34 vs 38800 stays filled T-junctions in-band.
 
 Rung 8 merge class (confirm-r33 on `a6bb822a`): kernel **516/0** + sxvoice
 **8/0**, Godot **268/0**, lint **272**, walks **77/44/46/32/36/46/46/48**,
@@ -46,15 +73,19 @@ critique **9/10**.
 - step 1, self-test: copy JSON, `largest_gd_lines` −1, `--check` exits 1 `RATCHET FAIL largest_gd_lines: 13178 -> 13179` (not committed)
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
 - step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
-- step 1, walks **77/44/46/32/36/46/46** w8 A22 PASS. Godot **269/0**. `5689ad77`
+- step 1, confirm-stage1-s1 **DONE** walks **77/44/46/32/36/46/46/48**. Godot **269/0**. Kernel **516/0**. Lint **273**. Ratchet ok. Critique **9/10**. `CONFIRM_RC:0`. No PR.
 
 ## Findings
 
-None yet.
+None.
 
 ## Structural debt
 
-None yet (no sub-move reverted).
+None (no sub-move reverted).
+
+## Final report
+
+Sub-moves done: metrics.py, ratchet JSON, Makefile `check-metrics`, CI lint+ratchet on Linux kernel job, callgraph doc, progress log. None reverted. Functions moved: **0**. New files: `tools/metrics.py` 336 lines, `tools/metrics-ratchet.json`, `tools/metrics-ratchet.md` (6 lines), `docs/loop/stage1-callgraph.md`, `docs/loop/stage1-lib-progress.md`. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)`; self-test `RATCHET FAIL largest_gd_lines: 13178 -> 13179`. Kernel **516/0** vs **516/0**. Godot **269/0** vs rung 8 **268/0** (+`film_pipeline`). Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Tip sha: after this commit.
 
 ## Metrics.py report (start commit `3778b1fd`)
 
