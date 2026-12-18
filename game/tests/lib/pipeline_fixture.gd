@@ -758,6 +758,13 @@ static func mate_wrench(ctx: FilmContext, kinds: Dictionary) -> void:
 	if not _ok():
 		return
 	await add_mate_clicks(ctx, "tangent", nut, nut_side, wrench, head, "wrench-tan")
+	if not _ok():
+		return
+	# Walk lock_wrench: park the handle at +X on the +Y nut so final bbox is 322.5×229.
+	doc.set_instance_fixed(wrench, false)
+	doc.set_instance_transform(wrench, Vector3(200.0, 94.0, 250.0), Vector3(0, 1, 0), 180.0)
+	doc.solve_mates()
+	ctx.view.refresh()
 
 
 static func _v3(v: Vector3) -> Array:
