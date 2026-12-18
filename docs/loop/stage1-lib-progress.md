@@ -46,7 +46,7 @@ critique **9/10**.
 - step 1, self-test: copy JSON, `largest_gd_lines` −1, `--check` exits 1 `RATCHET FAIL largest_gd_lines: 13178 -> 13179` (not committed)
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
 - step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
-- step 1, OCCT compile in flight (~2735/5666); gates 1, 2, 4 after install
+- step 1, OCCT 8.0.1 installed `/opt/occt-8.0.1`. confirm-stage1-s1 started 2026-12-18T15:28:41Z (`SX_JOBS=1 SX_WALK_JOBS=1`) `2eb9160a`
 
 ## Findings
 
