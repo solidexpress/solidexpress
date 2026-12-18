@@ -161,31 +161,6 @@ class BossGestures:
             "names": self.feature_names(),
         }
 
-    def ensure_twelve_point_bore(self) -> dict:
-        """Unused leftover-hex recovery (sketch 4 / extrude 5). A14 keeps
-        two closed hexes so Sketch1 already punches A_RING 275."""
-        bodies = list(self.refresh("bodies").get("bodies") or [])
-        vol = float(bodies[0].get("volume") or 0.0) if bodies else 0.0
-        if vol and vol <= self.mm("V_BOSS") * 1.01:
-            return {"skipped": True, "status": f"volume {vol:.1f} already at boss"}
-        if bool((self.refresh("sketch").get("sketch") or {}).get("active")):
-            self.exit_sketch()
-        started = self.sketch_on_datum("Front", "1")
-        added = 0
-        if started.get("active"):
-            added = self.draw_twelve_point_star()
-        made = self.try_extrude(f"{self.mm('HEAD_T'):g}", "Cut", "Midplane")
-        if made.get("sketch"):
-            self.exit_sketch()
-        self.refresh("bodies", "features", "status")
-        return {
-            "started": started,
-            "added": added,
-            "cut": made,
-            "status": made.get("status", self.S()),
-            "volume": (self.refresh("bodies").get("bodies") or [{}])[0].get("volume"),
-        }
-
     def z_extent(self) -> tuple[float, float] | None:
         bodies = list(self.refresh("bodies").get("bodies") or [])
         if len(bodies) != 1:

@@ -215,25 +215,6 @@ static func dump_sketch_brief(sm: SketchMode, tag: String) -> void:
 		str(_ellipse_centre_uv(sm)), " | ".join(handles)])
 
 
-## 12-point hole: union of two AF hexes, 24-gon star (named Polygon clicks
-## leave overlapping wires that split into 12 leftover triangles).
-static func add_twelve_point(sm: SketchMode, ctr: Vector2, af: float) -> void:
-	if sm == null or sm.sketch == null:
-		return
-	var outer := af / sqrt(3.0)
-	var inner := (af * 0.5) / cos(deg_to_rad(15.0))
-	var pts: Array[Vector2] = []
-	for k in 24:
-		var ang := deg_to_rad(float(k) * 15.0)
-		var radius := outer if (k % 2) == 0 else inner
-		pts.append(ctr + Vector2(cos(ang), sin(ang)) * radius)
-	# Opposite winding to the circle so the star is a hole, not a second pad.
-	for i in 24:
-		var a: Vector2 = pts[i]
-		var b: Vector2 = pts[(i + 23) % 24]
-		sm.sketch.add_line(a.x, a.y, b.x, b.y)
-
-
 static func face_by_normal(view, body: String, want: Vector3, plane: Variant = null) -> String:
 	if view == null or body == "":
 		return ""
@@ -973,24 +954,6 @@ static func _handle_line_at_y(sm: SketchMode, y: float) -> String:
 	return ""
 
 
-static func _box_end_line_count(sm: SketchMode) -> int:
-	if sm == null or sm.sketch == null:
-		return 0
-	var c := ring_centre()
-	var n := 0
-	for id in sm.sketch.entity_ids():
-		if sm.sketch.is_construction(id):
-			continue
-		var info: Dictionary = sm.sketch.entity_info(id)
-		if str(info.get("type", "")) != "line":
-			continue
-		var a: Vector2 = info.get("start", Vector2.ZERO)
-		var b: Vector2 = info.get("end", Vector2.ZERO)
-		if ((a + b) * 0.5).distance_to(c) <= 16.0:
-			n += 1
-	return n
-
-
 ## Two closed unconstrained AF-25 hexes + Ø33 (t0181–t0235). Drops the
 ## Polygon constraint graph so PlaneGCS does not DogLeg two overlaps.
 static func seal_box_end_hexes(ctx: FilmContext) -> void:
@@ -1353,74 +1316,6 @@ static func _edge_mid(doc: SxDocument, body: String, eid: String) -> Vector3:
 	if pts.size() < 2:
 		return Vector3.ZERO
 	return (pts[0] + pts[pts.size() - 1]) * 0.5
-
-
-static func draw_twelve_point_star(ctx: FilmContext) -> void:
-	var c := ring_centre()
-	var af := mm("HEX_AF")
-	var outer := af / sqrt(3.0)
-	var inner := (af * 0.5) / cos(deg_to_rad(15.0))
-	await frame_uv(ctx, c, SPAN_RING, "Frame 12-point")
-	await FilmSteps._snap_off_if_visible(ctx)
-	var pts: Array[Vector2] = []
-	for k in 24:
-		var ang := deg_to_rad(float(k) * 15.0)
-		var radius := outer if (k % 2) == 0 else inner
-		pts.append(c + Vector2(cos(ang), sin(ang)) * radius)
-	for i in 24:
-		if _failed():
-			return
-		await line(ctx, pts[i], pts[(i + 1) % 24], "12-point", 0.0)
-
-
-## Leftover-hex recovery (sketch 4 / extrude 5). Unused: Sketch1 already
-## punches the 12-point from two closed hexes.
-static func ensure_twelve_point_bore(ctx: FilmContext) -> void:
-	var body := only_body(ctx)
-	if body == "":
-		return
-	var vol := _volume(ctx)
-	if vol > 0.0 and vol <= mm("V_BOSS") * 1.01:
-		return
-	await click_datum(ctx, "Front", "front")
-	if _failed():
-		return
-	await draw_twelve_point_star(ctx)
-	if _failed():
-		return
-	await FilmSteps.midplane_extrude(ctx, mm_text("HEAD_T"), 1)
-
-
-## Unused: Sketch1 already has Ø33. Kept so a one-off film can restore xmax.
-static func ensure_ring_pad(ctx: FilmContext) -> void:
-	var body := only_body(ctx)
-	if body == "":
-		return
-	var xmax := _xmax(ctx)
-	if xmax >= mm("HANDLE_XMAX_MIN"):
-		return
-	print("spanner ring pad restore xmax=", xmax)
-	await click_datum(ctx, "Front", "front")
-	if _failed():
-		return
-	var c := ring_centre()
-	var r := mm("RING_D") * 0.5
-	await frame_uv(ctx, c, SPAN_RING, "Frame Ø33 pad")
-	await circle_at(ctx, c, Vector2(c.x + r, c.y))
-	if _failed():
-		return
-	await set_contours(ctx, PackedStringArray(["ring"]))
-	await FilmSteps.midplane_extrude(ctx, mm_text("HEAD_T"), 2)
-
-
-static func _xmax(ctx: FilmContext) -> float:
-	var body := only_body(ctx)
-	if body == "":
-		return 0.0
-	var bb: Dictionary = ctx.view.doc.measure_bbox(body)
-	if bb.is_empty():
-		return 0.0
-	return float((bb["max"] as Vector3).x)
 
 
 static func _volume(ctx: FilmContext) -> float:
