@@ -159,6 +159,7 @@ critique **9/10**.
 - step 2, ParamLess + region quantised keys, kernel **518/0**, determinism **20/20**
 - step 2, solver_repeat.suite at `game/run_solver_repeat.gd` (not `game/tests/`) so test_lines ratchet stays 107025
 - step 2, solver_repeat Godot 11/0 exact coords 5/5, sha d32bffc1; full Godot tier in flight
+- step 2, film_spanner in-tier PASS 12/0 (bbox 281.4×54.6×10, check_rung07 8/8); 137 suites done 0 fail, rest in flight
 
 ## Findings
 
