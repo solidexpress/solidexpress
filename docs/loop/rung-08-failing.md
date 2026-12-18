@@ -1,3 +1,26 @@
+# Rung 8 failing — confirm-r33 DONE (fix8y)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r33`. Start 2026-12-18T03:18:07Z, end 2026-12-18T07:05:26Z. `CONFIRM_RC:0`. Product `a6bb822a` (Walk 7 VOLUME 38800; neck rematch + fuse fuzzy 0.01). No PR. Do not edit `docs/plan/STATUS.md`.
+
+Walks **77/44/46/32/36/46/46/48** vs expected **77/44/46/32/36/46/46/48**. 0 failed rows (including all godot-floor).
+
+## Closed this confirm
+
+- **Walk 7 A24–L4 / A26 / A34 / N4**: rematch R30/R20 when a 6 mm pick misses `is_neck`; fuse fuzzy 0.01 swallows 4 µm T-junctions; VOLUME pin **38800** (3MF **38979.723** in 0.5% band). Iso A24–L4 **4/4**, A26 neck **5/5** vol **42843**, `[fillet][rung07]` **5/5**. Confirm: L4 two fillets, A26 **5/5**, A34 **38979.723**, N4 **8/8**, A37 **268/0**.
+- **`film_spanner`**: still closed (isolated 3× **5/5**). Film **f022/f023/f055**. Confirm Godot **268/0**.
+
+## Standing (not a fail)
+
+1. A24/A25 first pick still emits limit / could-not-build on a 6 mm vertical; rematch lands both fillets. A34 **38979.7** vs 38800 is watertight T-junction fill, in-band.
+
+## Counts (final)
+
+- Headless **268/0**. Kernel **516/0**. Lint **272**. Checkers rc=0 (`check_rung05` **10/10**, `check_rung06` **7/7**, `check_rung07` **8/8**, `check_rung08` **10/10**).
+- Walk 1 **77/0**. Walk 2 **44/0**. Walk 3 **46/0**. Walk 4 **32/0**. Walk 5 **36/0**. Walk 6 **46/0**.
+- Walk 7 **46/0**. A21 C **1495.8**. A26 **42843**. A34 **38979.723**.
+- Walk 8 **48/0**. final **10/10**.
+- Critique **9/10**. Pass gate met. No PR.
+
 # Rung 8 failing — confirm-r32 DONE (fix8x)
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` at `build/confirm-r32`. Start 2026-12-17T18:51:14Z, end 2026-12-17T22:03:03Z. Product `460a723e` (`film_spanner` Dim 17/20). No PR. Do not edit `docs/plan/STATUS.md`.

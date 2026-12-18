@@ -1,3 +1,45 @@
+# Rung 8 result — confirm-r33 (fix8y)
+
+One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r33`. Start 2026-12-18T03:18:07Z, end 2026-12-18T07:05:26Z. `CONFIRM_RC:0`. Confirm product `a6bb822a` (Walk 7 A34 VOLUME 38800 watertight class; neck rematch + fuse fuzzy 0.01). No PR. Do not edit `docs/plan/STATUS.md`.
+
+Harness: zoom-to-target before geometry clicks; tutorial numbers typed. Snapshots after every walk row. Confirm_all full-chain at Xvfb 1280×800.
+
+| Bar | Count |
+|---|---|
+| Head sha | WIP docs after product `a6bb822a` |
+| Confirm sha | `a6bb822a` (`build/confirm-r33`) |
+| Walk 1 | **77** FAIL 0. wrench **28/28**. Expected 77 class |
+| Walk 2 | **44** FAIL 0. Expected 44 class |
+| Walk 3 | **46** FAIL 0. L7 cap **PASS**. Expected 46 class. Checkers **29/29** |
+| Walk 4 | **32** FAIL 0. Expected 32 class. Final **5/5** |
+| Walk 5 | **36** FAIL 0. Expected 36 class. Final **10/10** |
+| Walk 6 | **46** FAIL 0. Expected 46 class. Final **7/7** |
+| Walk 7 | **46** FAIL 0. A21 C **1495.8**. A26 neck **5/5** vol **42843**. L4 two fillets. A34 vol **38979.723**. N4 **8/8**. A37 **268/0**. Expected 46 class |
+| Walk 8 | **48** FAIL 0. final **10/10**. Expected 48 class |
+| `check_rung05` | **10/10** |
+| `check_rung06` | **7/7** |
+| `check_rung07` | **8/8** vol **38979.723** bbox **281.45×54.59** recessBoth |
+| `check_rung08` | **10/10** |
+| Other checkers | wrench **28/28**, wrench-noext **28/28**, wrench-t14 **18/22 DIAG** (T=14), thick **7/7**, nut **7/7**, blank **5/5** |
+| Headless | **268/0**. Isolated `film_spanner` 3× **5/5**. TRACE after mouth trim n=1 **1495.7** |
+| Kernel | **516/0** + sxvoice **8/0** (confirm `kernel.rc=0`) |
+| Lint | **272** (e2e clean) |
+| Critique | **9/10** |
+
+## Recess / volume (one line)
+
+Walk 7 confirm-r33 C pad **1495.8** (A21) and recessBoth pass. R30/R20 rematch lands two neck fillets (L4 `['sketch','extrude','extrude','fillet','fillet']`). A26 **5/5** vol **42843.108**. A34 **38979.723** want 38800 ±0.5% (watertight T-junction fill). Reopen **8/8**. Walk 8 assembly **10/10**. Walk 3 final **29/29**. Walk 1 wrench **28/28**.
+
+## Critique — 9/10 (pass ≥ 9)
+
+Judged against [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` **t0181** (C + Ø33 hex, Polygon 6, R15/20/50) and **t0516** (finished combo: Extrude1/2, Fillet1–5, Cut, Mirror).
+
+`film_spanner` stays closed: film `build/films/film-spanner-c/` **clicks/22.png** (17° callout, typing DimSpin mm) → **clicks/23.png** (`distance: success`, 17° CL off origin) → **clicks/55.png** (Mirror `No sketch entities`). After Dim 17/20, TRACE after mouth trim **n=1 area=1495.7**. Walk 7 A21 C **1495.8** matches t0181 C pad. [7-A37-godot-floor](failure-shots/7-A37-godot-floor/) **f001**: Iso combo (open C, ring, handle recess) matching t0516 silhouette; confirm-r33 L4 two fillets + A31 recessBoth + A34 **8/8**. Walk 8 [8-A37-godot-floor](failure-shots/8-A37-godot-floor/) after.png: bolted stack **10/10**. Walk 1 Iso AF-20. Walk 3 L7 cap. Godot **268/0**.
+
+Off 10: A24 first pick still hits a 6 mm vertical (`Fillet r=30.00 exceeds the 21.569 mm limit`) before rematch; A25 first pick `could not be built on 2 edge(s)` — both recover (L4 two fillets, A26 **42843**). A34 **38979.7** vs 38800 is filled 4 µm T-junctions, in-band.
+
+Walks **77/44/46/32/36/46/46/48**. Godot **268/0**. Kernel **516/0**. Pass gate met. No PR.
+
 # Rung 8 result — confirm-r32 (fix8x)
 
 One-clean `SX_JOBS=1 SX_WALK_JOBS=1 tools/confirm_all.sh` from row 1 (`--a15`, no restores, checkpoint OFF) at `build/confirm-r32`. Start 2026-12-17T18:51:14Z, end 2026-12-17T22:03:03Z. Confirm product `460a723e` (`film_spanner` Dim 17/20). No PR. Do not edit `docs/plan/STATUS.md`.
