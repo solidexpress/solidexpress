@@ -158,6 +158,7 @@ critique **9/10**.
 - step 2, audit pointer-keyed maps listed under "Step 2 — pointer-key audit"
 - step 2, ParamLess + region quantised keys, kernel **518/0**, determinism **20/20**
 - step 2, solver_repeat.suite at `game/run_solver_repeat.gd` (not `game/tests/`) so test_lines ratchet stays 107025
+- step 2, solver_repeat Godot 11/0 exact coords 5/5, sha d32bffc1; full Godot tier in flight
 
 ## Findings
 
