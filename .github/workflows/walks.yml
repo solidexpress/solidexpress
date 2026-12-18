@@ -84,6 +84,12 @@ jobs:
           export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           make build
 
+      - name: Warm Godot class cache
+        run: |
+          export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          echo "Warming import cache..."
+          tools/godot/godot --headless --path game --import > /dev/null 2>&1 || true
+
       - name: Run packaging/ci/run_suites.sh (full tier, non-required)
         timeout-minutes: 150
         run: |
@@ -178,7 +184,7 @@ jobs:
           name: failure-shots
           path: docs/loop/failure-shots/
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 90
 
       - name: Fail the job when walks or confirm_all missed
         if: always()

@@ -23,3 +23,13 @@ dist/releases/
 *.bak
 __pycache__/
 *.pyc
+# Walk failure images are generated output and must not be checked in.
+# The runner writes them to docs/loop/failure-shots/; git keeps only text
+# records (INDEX.md, README.md, meta.json, delta.txt). The walks workflow
+# uploads the full folder as the "failure-shots" Actions artifact.
+docs/loop/failure-shots/**/*.png
+docs/loop/failure-shots/**/*.jpg
+docs/loop/failure-shots/**/*.jpeg
+docs/loop/failure-shots/**/*.webp
+docs/loop/failure-shots/**/*.gif
+docs/loop/failure-shots/report.html

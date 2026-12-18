@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7 — 2026-12-18
+
+- UBC ELEC391 Exercise 4 pipeline assembly (ladder rung 8, PR #286) is now fully makeable end to end, with all 8 walks passing cleanly (77/44/46/32/36/46/46/48, 0 failures), 268/0 Godot headless checks, and 516/0 kernel checks.
+
 ## 0.1.6 — 2026-10-19
 
 - Combination spanner from "How to Sketch Combination Spanner in Solidworks" (ladder rung 7: angled construction axis, ellipse, 12-point box end from two trimmed hexes, mid-plane extrudes, neck fillets, offset recess mirrored to both faces) is now fully makeable end to end, with all rung 1 through 6 walks still passing.

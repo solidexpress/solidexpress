@@ -217,6 +217,12 @@ jobs:
           export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           make build
 
+      - name: Warm Godot class cache
+        run: |
+          export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          echo "Warming import cache..."
+          tools/godot/godot --headless --path game --import > /dev/null 2>&1 || true
+
       - name: Run packaging/ci/run_suites.sh (full tier, non-required)
         run: |
           export LD_LIBRARY_PATH="/opt/occt-${OCCT_VERSION}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
