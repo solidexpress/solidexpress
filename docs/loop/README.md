@@ -39,5 +39,8 @@ What remains here is the live contract, not the per-round plans:
 - `post-rung-05-result.md` — confirm pass after the flanged-pipe film (headless 229)
 - `post-rung-06-result.md` — confirm pass after Part A + candlestick film
 - `post-rung-07-result.md` — confirm pass after Part A + combination-spanner film (headless 245)
+- `rung-09-prep.md` — Lesson 2 Assembly (Tutor2) mapping, gaps, checker numbers
+- `rung-09-plan.md` — P19 scope (WP4/WP5/WP6/WP9/WP10 only)
+- `rung-09-frames/` — labeled schematics (YouTube au8Vdnw-XyU was IP-blocked)
 
 The walks are `tools/walk_rung01.py` (77 rows), `tools/walk_rung02.py` (44 rows, the Lesson 2 box), `tools/walk_rung03.py` (46 rows, Lesson 1 parts), `tools/walk_rung04.py` (32 rows, hex key), `tools/walk_rung05.py` (36 rows, pipe section), `tools/walk_rung06.py` (46 rows, candlestick), `tools/walk_rung07.py` (46 rows, combination spanner), and `tools/walk_rung08.py` (48 rows, pipeline assembly). A walk is a `Rung` in `tools/walk/rung.py`: rows, chunks, checkpoints, checker, expectations. History of deleted per-round plans: `git log --diff-filter=D --name-only -- docs/loop`. `tools/gui_click_probe.sh` stays: it sends real X11 clicks, which the in-engine bridge does not; it is the dead-first-click probe from re-PLAN 17.
