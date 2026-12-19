@@ -285,6 +285,7 @@ after SessionState lands).
 - step 4, ratchet VI **8491** tutorial **920**; main still 5384; godot-full2 in flight (expect 271/0)
 - step 4, godot-full2 157/0 at 30min, film suites green; remaining replan suites
 - step 4, KEEP_GOING test-godot **271/0** (was 270 + session_state). confirm_all SX_JOBS=1 started build/confirm-stage1-s4
+- step 4, confirm kernel.rc=0 lint 0; in-confirm godot 22/0 (SX_JOBS=1, film_spanner)
 
 ## Step 1 final report
 
