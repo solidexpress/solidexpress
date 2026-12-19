@@ -280,6 +280,7 @@ after SessionState lands).
 - step 4, cut `cursor/stage1-step04-session-state-20261219` from `191035ab`, lines 13179/8492/5384
 - step 4, SketchSession + SessionState door + accessors; ratchet sketch_mode **13168**; OCCT in flight
 - step 4, accessors indented (Godot parse); kernel **518/0**; session_state **31/0**; rung08_state_sharing **61/0**; goldens match idle scratch
+- step 4, KEEP_GOING test-godot in flight at 646dd802 (film suites ~11min each; 4 jobs)
 
 ## Step 1 final report
 
