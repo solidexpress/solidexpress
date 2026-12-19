@@ -233,6 +233,7 @@ GOAL B: one walk engine. Dry-run row list saved `docs/loop/stage1-walk-rows-befo
 - step 3, confirm godot 111/270 0 fail (SX_JOBS=1) `5c9071cd`
 - step 3, confirm godot 171/270 0 fail `d4c26940`
 - step 3, confirm godot **270/0**; walk 1 started (`python3 -m walk.cli --rung 1`) `2cec8fb4`
+- step 3, confirm walk 1 **77 PASS** 721s; walk 2 in flight `0128f284`
 
 ## Step 1 final report
 
