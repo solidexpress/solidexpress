@@ -164,6 +164,7 @@ critique **9/10**.
 - step 2, film_spanner 1/5 PASS same bbox 281.4374×54.60635×10.0; hash fedd97bf; run 2 in flight
 - step 2, film_spanner 2/5 identical hash fedd97bf; run 3 in flight
 - step 2, film_spanner 3/5 identical hash fedd97bf; run 4 in flight
+- step 2, film_spanner 4/5 identical hash fedd97bf; run 5 in flight
 
 ## Findings
 
