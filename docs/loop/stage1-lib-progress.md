@@ -294,6 +294,11 @@ after SessionState lands).
 - step 4, walks **77/44/46/32** rc=0; walk 5 in flight
 - step 4, walks **77/44/46/32/36**; walk 6 in flight
 - step 4, walks **77/44/46/32/36/46/46**; walk 8 in flight
+- step 4, confirm_all **CONFIRM_RC:0** walks **77/44/46/32/36/46/46/48** godot **271/0** kernel **518/0**
+
+## Step 4 final report
+
+Sub-moves done: SketchSession + SketchMode accessors; SessionState door + same-name wrappers; ownership replace on begin/end/New/Open; goldens + `session_state.suite`; pending-NEW preserved across inner Esc; Godot 4.7 indented accessors. None reverted. Functions kept as wrappers (not removed): **34** tagged cluster funcs on SketchMode / ViewportInteraction / Main / OpsPanel. New files: `game/scripts/session_state.gd` **79**, `game/scripts/sketch_session.gd` **77**, `game/run_session_state.gd` **142**, `packaging/ci/suites.d/session_state.suite`, goldens under `game/tests/goldens/stage1_session/` (6). sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** → **13176 / 8491 / 5384**. Fields moved into SketchSession: **36**. Reset participants (ORDER): sketch_mode, viewport_interaction, ops_panel, main_tool_state, sx_ui. `session_state.suite` **31/0**. Ratchet: `ratchets ok (10 checked)` (largest 13176, VI 8491, tutorial 920). Kernel **518/0** + sxvoice **8/0** vs **518/0**. Godot **271/0** vs **270/0** (+`session_state`). Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: inner Esc overwrote File→New pending (fixed, not logged as leftover). Side-effect snapshots: walk counts match; no snapshot fail. Tip sha: after this commit.
 
 ## Step 1 final report
 
