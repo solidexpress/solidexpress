@@ -1,5 +1,9 @@
 # Stage 1 library progress
 
+Step 4 of 11: SessionState + SketchSession (one reset door). Branch
+`cursor/stage1-step04-session-state-20261219` from `origin/main` `191035ab`
+(step 3 #293). No PR. Andy merges.
+
 Step 3 of 11: failure images out of git (verify) + one walk engine (test
 side only). Branch `cursor/stage1-step03-test-hygiene-20261219` from
 `origin/main` `3a486ba1` (step 2 #292). No product code change. No PR.
@@ -255,6 +259,26 @@ Images untracked: **0** png/jpg/report.html in git (`failure_shot_bytes` 0). Ret
 ## Step 3 final report
 
 Sub-moves done: GOAL A verify (gitignore/workflow already good; README artifacts note); fold walk apps into `walk.apps` + `python3 -m walk.cli --rung N`; shared chrome helpers. None reverted. Functions moved: **6** (`try_extrude`, `select_body`, `apply_shell`, `pick_edge_again`, `rail_label_nodes`, `_release_numeric_focus`) onto `WalkChrome`. New files: `tools/walk/apps.py` 120, `tools/walk/__main__.py` 3, `docs/loop/stage1-walk-rows-before.txt`. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)`. Kernel **518/0** vs **518/0**. Godot **270/0** vs **270/0**. Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Images untracked 0/0 MB. Retention 90. Walk Python 17449/17182. Dry-run row diff empty yes. Tip sha: after this commit.
+
+### Step 4 baseline (gates 1–4)
+
+Start commit: `191035ab` (step 3 merge). Product scripts **13179 / 8492 / 5384**
+(funcs 546 / 384 / 263). SessionState cluster still in sketch_mode 762–801,
+1291–1299, 1986–2072, 7000–7071. OCCT 8.0.1 compiling to `~/.local/opt` on
+this VM; gate counts below are step 3 after on this product SHA (re-run
+after SessionState lands).
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | step 3 after; re-run on this VM |
+| 2 Godot full | **270/0** | step 3 after; +1 suite expected (`session_state`) |
+| 3 Lint + ratchet | lint_suites **274**; e2e clean; ratchet **ok** | +1 suite after this step |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | step 3 after |
+| 5 Critique | **9/10** | |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 4, cut `cursor/stage1-step04-session-state-20261219` from `191035ab`, lines 13179/8492/5384
+- step 4, SketchSession + SessionState door + accessors; ratchet sketch_mode **13168**; OCCT in flight
 
 ## Step 1 final report
 
