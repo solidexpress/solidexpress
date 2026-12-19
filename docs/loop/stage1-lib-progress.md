@@ -291,6 +291,7 @@ after SessionState lands).
 - step 4, confirm godot 156/0 at 61min; replan5_smartdim
 - step 4, confirm godot 216/0 at 76min
 - step 4, confirm godot **271/0**; walk 1 in flight (wrench 28/28, N23/A12 PASS)
+- step 4, walks **77/44/46/32** rc=0; walk 5 in flight
 
 ## Step 1 final report
 
