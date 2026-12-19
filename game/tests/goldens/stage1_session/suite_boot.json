@@ -1,0 +1,40 @@
+{
+	"scratch": {
+		"selected_pads": 0,
+		"path_fid": "",
+		"sweep_armed": false,
+		"sketch": {
+			"active": false,
+			"c_head_armed": false,
+			"c_pad": 0,
+			"c_pad_fid": "",
+			"selected": 0,
+			"selected_constraint": "",
+			"tool_points": 0,
+			"trim_dragging": false,
+			"trim_hover": "",
+			"smart_dim_pending": 0,
+			"has_sketch": false,
+			"editing_fid": "",
+			"jaw_armed": false,
+			"angle_datum_n": 0,
+			"tool": 0,
+			"last_dofs": -1,
+			"last_solve_status": "",
+			"intersection_n": 0,
+			"undo_n": 0,
+			"redo_n": 0
+		},
+		"interaction": {
+			"placing": false,
+			"place_kind": "",
+			"drag_mode": 0,
+			"pending": 0,
+			"pressed": false,
+			"preview_typed": "",
+			"sketch_dragging": false,
+			"lmb_depth": 0
+		}
+	},
+	"snapshot": {}
+}

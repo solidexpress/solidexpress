@@ -64,12 +64,12 @@ func _run() -> void:
 
 
 func _check_reason(ctx: FilmContext, stem: String, label: String) -> void:
-	var got: Dictionary = ctx.main.session_scratch()
+	var got: Dictionary = _norm(ctx.main.session_scratch())
 	var golden := _load_golden(stem)
 	if golden.is_empty():
 		check(false, "%s missing golden %s" % [label, stem])
 		return
-	var want: Dictionary = golden.get("scratch", {})
+	var want: Dictionary = _norm(golden.get("scratch", {}))
 	check(got == want, "%s scratch (got %s want %s)" % [label, str(got), str(want)])
 	check(not bool(got.get("sketch", {}).get("c_head_armed", true)), "%s c_head idle" % label)
 	check(int(got.get("sketch", {}).get("selected", 1)) == 0, "%s selection empty" % label)
@@ -98,14 +98,35 @@ func _isolation(ctx: FilmContext) -> void:
 	ctx.main._do_new()
 	await process_frame
 	await process_frame
-	var after: Dictionary = ctx.main.session_scratch()
+	var after: Dictionary = _norm(ctx.main.session_scratch())
 	var boot := _load_golden("suite_boot")
-	var idle: Dictionary = boot.get("scratch", {})
+	var idle: Dictionary = _norm(boot.get("scratch", {}))
 	check(after == idle, "second document matches idle (got %s want %s)" % [str(after), str(idle)])
 	check(sm.session != first_session, "SketchSession object was replaced")
 	check(not bool(after["sketch"]["c_head_armed"]), "second document has no C-pad hold")
 	check(int(after["sketch"]["selected"]) == 0, "second document has no selection")
 	check(int(after["sketch"]["c_pad"]) == 0, "second document has no pad golden")
+
+
+func _norm(v: Variant) -> Variant:
+	match typeof(v):
+		TYPE_DICTIONARY:
+			var out := {}
+			for k in (v as Dictionary):
+				out[str(k)] = _norm((v as Dictionary)[k])
+			return out
+		TYPE_ARRAY:
+			var a: Array = []
+			for item in (v as Array):
+				a.append(_norm(item))
+			return a
+		TYPE_FLOAT:
+			var f := float(v)
+			if f == floor(f) and f >= -2147483648.0 and f <= 2147483647.0:
+				return int(f)
+			return f
+		_:
+			return v
 
 
 func _load_golden(stem: String) -> Dictionary:
