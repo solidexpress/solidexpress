@@ -3790,8 +3790,6 @@ func _reset_to_empty_document(kind: String) -> void:
 	# Discard, do not commit: File → New / Open throws the document away.
 	if sketch_mode != null and sketch_mode.active:
 		sketch_mode.cancel()
-	if SessionState.pending != SessionState.Reason.SUITE_BOOT:
-		SessionState.pending = SessionState.Reason.NEW
 	selected_sketch_pads.clear()
 	selected_path_fid = ""
 	if sweep_boss != null:
