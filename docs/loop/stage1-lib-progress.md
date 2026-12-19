@@ -165,6 +165,7 @@ critique **9/10**.
 - step 2, film_spanner 2/5 identical hash fedd97bf; run 3 in flight
 - step 2, film_spanner 3/5 identical hash fedd97bf; run 4 in flight
 - step 2, film_spanner 4/5 identical hash fedd97bf; run 5 in flight
+- step 2, film_spanner **5/5** identical answers hash fedd97bf (bbox 281.4374×54.60635×10.0, check 8/8)
 
 ## Findings
 
