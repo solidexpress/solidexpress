@@ -172,6 +172,7 @@ critique **9/10**.
 - step 2, confirm kernel **518/0** + sxvoice 8/0; godot 22/270 0 fail, film_spanner in-confirm running
 - step 2, confirm godot 98/270 0 fail; replan15_extrude running
 - step 2, confirm godot 156/270 0 fail
+- step 2, confirm godot 235/270 0 fail; rung08_solver running
 
 ## Findings
 
