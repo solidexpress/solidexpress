@@ -139,7 +139,7 @@ Post-fix kernel: **518/0** (516 + fork case + regions case) + sxvoice **8/0**.
 
 ## Critique — 9/10 (pass ≥ 9)
 
-Same rubric as confirm-r33: [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` **t0181** / **t0516**. No product edit in this step, so the walk-7 C pad, neck fillets, recess, and walk-8 bolted stack are the same class as rung 8. Walks **77/44/46/32/36/46/46/48**. Godot **269/0**. Kernel **516/0**. Off 10 unchanged: A24 first pick can still hit a 6 mm vertical before rematch; A34 vs 38800 stays filled T-junctions in-band.
+Same rubric as confirm-r33: [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` **t0181** / **t0516**. Step 2 product edit is solver/region order only; walk-7 C pad, neck fillets, recess, and walk-8 bolted stack stay the same class as rung 8. Walks **77/44/46/32/36/46/46/48**. Godot **270/0**. Kernel **518/0**. Off 10 unchanged: A24 first pick can still hit a 6 mm vertical before rematch; A34 vs 38800 stays filled T-junctions in-band.
 
 Rung 8 merge class (confirm-r33 on `a6bb822a`): kernel **516/0** + sxvoice
 **8/0**, Godot **268/0**, lint **272**, walks **77/44/46/32/36/46/46/48**,
@@ -178,6 +178,18 @@ critique **9/10**.
 - step 2, confirm walks 77/44/46/32/36/46 PASS; walk 7 in flight
 - step 2, confirm walk 7 at N2 (A21 next); 77/44/46/32/36/46 done
 - step 2, confirm walk 7 **46 PASS**; walk 8 in flight (A15)
+- step 2, confirm_all **DONE** walks **77/44/46/32/36/46/46/48** Godot **270/0** Kernel **518/0** Lint **274** `CONFIRM_RC:0` `build/confirm-stage1-s2`
+
+### Step 2 gate (after)
+
+| Gate | Count | vs baseline |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | 516/0 + 2 new `[determinism]` cases |
+| 2 Godot full | **270/0** | 269/0 + `solver_repeat` green; no new red |
+| 3 Lint + ratchet | lint_suites **274** (94 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | 273 + 1 suite |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | same |
+| 5 Critique | **9/10** | same |
+| 6 Side-effect snapshots | walks same counts; no snapshot fail | match |
 
 ## Findings
 
@@ -187,7 +199,11 @@ None.
 
 None (no sub-move reverted).
 
-## Final report
+## Step 2 final report
+
+Sub-moves done: ParamLess solver maps, region quantised `stable_sort`, Catch2 `[determinism]` 20/20 + regions 40×, `solver_repeat` suite, film_spanner 5/5 identical, walk 7 A21 5/5 identical contours, confirm_all. None reverted. Functions moved: **0**. New files: `game/run_solver_repeat.gd` 50, `packaging/ci/suites.d/solver_repeat.suite` 4, `sxkernel/tests/test_region_determinism.cpp` 112. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)` (suite lives beside `game/` so `test_lines` stays 107025). Kernel **518/0** vs **516/0**. Godot **270/0** vs **269/0**. Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Determinism loop **20/20**. film_spanner **5/5** identical answers (hash fedd97bf). Tip sha: after this commit.
+
+## Step 1 final report
 
 Sub-moves done: metrics.py, ratchet JSON, Makefile `check-metrics`, CI lint+ratchet on Linux kernel job, callgraph doc, progress log. None reverted. Functions moved: **0**. New files: `tools/metrics.py` 336 lines, `tools/metrics-ratchet.json`, `tools/metrics-ratchet.md` (6 lines), `docs/loop/stage1-callgraph.md`, `docs/loop/stage1-lib-progress.md`. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)`; self-test `RATCHET FAIL largest_gd_lines: 13178 -> 13179`. Kernel **516/0** vs **516/0**. Godot **269/0** vs rung 8 **268/0** (+`film_pipeline`). Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Tip sha: after this commit.
 
