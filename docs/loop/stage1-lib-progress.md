@@ -217,7 +217,7 @@ Start commit: `3a486ba1`. Product scripts unchanged vs step 2
 | 1 Kernel | **518/0** + sxvoice **8/0** (12099 + 8) | same as step 2 after |
 | 2 Godot full | **270/0** (`GODOT_RC:0`) | same as step 2 after; no new red |
 | 3 Lint + ratchet | lint_suites **274** ok (94 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked); `failure_shot_bytes` 0 | |
-| 4 8-walk confirm | not started | step 2 **77/44/46/32/36/46/46/48** FAIL 0 |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | `CONFIRM_RC:0` `build/confirm-stage1-s3` |
 | 5 Critique | **9/10** | no product change |
 | 6 Side-effect snapshots | match start | walk engine only |
 
@@ -237,6 +237,24 @@ GOAL B: one walk engine. Dry-run row list saved `docs/loop/stage1-walk-rows-befo
 - step 3, confirm walks 77/44/46/32 PASS; walk 5 in flight `ee44bab6`
 - step 3, confirm walks 77/44/46/32/36/46 PASS; walk 7 in flight `86a4319e`
 - step 3, confirm walk 7 **46 PASS**; walk 8 in flight `119dda70`
+- step 3, confirm_all **DONE** walks **77/44/46/32/36/46/46/48** Godot **270/0** Kernel **518/0** Lint **274** `CONFIRM_RC:0` `build/confirm-stage1-s3`
+
+### Step 3 gate (after)
+
+| Gate | Count | vs baseline |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **270/0** | same |
+| 3 Lint + ratchet | lint_suites **274**; e2e clean; ratchet **ok** (10 checked) | same; `failure_shot_bytes` 0 |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | same |
+| 5 Critique | **9/10** | no product change |
+| 6 Side-effect snapshots | walk counts match; no snapshot fail | match |
+
+Images untracked: **0** png/jpg/report.html in git (`failure_shot_bytes` 0). Retention **90** days. Walk Python **17449 → 17182** (89 files). Dry-run row diff empty: **yes**.
+
+## Step 3 final report
+
+Sub-moves done: GOAL A verify (gitignore/workflow already good; README artifacts note); fold walk apps into `walk.apps` + `python3 -m walk.cli --rung N`; shared chrome helpers. None reverted. Functions moved: **6** (`try_extrude`, `select_body`, `apply_shell`, `pick_edge_again`, `rail_label_nodes`, `_release_numeric_focus`) onto `WalkChrome`. New files: `tools/walk/apps.py` 120, `tools/walk/__main__.py` 3, `docs/loop/stage1-walk-rows-before.txt`. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)`. Kernel **518/0** vs **518/0**. Godot **270/0** vs **270/0**. Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Images untracked 0/0 MB. Retention 90. Walk Python 17449/17182. Dry-run row diff empty yes. Tip sha: after this commit.
 
 ## Step 1 final report
 
