@@ -231,6 +231,7 @@ GOAL B: one walk engine. Dry-run row list saved `docs/loop/stage1-walk-rows-befo
 - step 3, Godot full **270/0**; starting confirm_all `build/confirm-stage1-s3` `8c2b9486`
 - step 3, confirm kernel **518/0** lint **274** registry 0; godot suites in flight (SX_JOBS=1) `1ea1c503`
 - step 3, confirm godot 111/270 0 fail (SX_JOBS=1) `5c9071cd`
+- step 3, confirm godot 171/270 0 fail `d4c26940`
 
 ## Step 1 final report
 
