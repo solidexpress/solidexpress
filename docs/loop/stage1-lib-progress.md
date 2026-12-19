@@ -173,6 +173,7 @@ critique **9/10**.
 - step 2, confirm godot 98/270 0 fail; replan15_extrude running
 - step 2, confirm godot 156/270 0 fail
 - step 2, confirm godot 235/270 0 fail; rung08_solver running
+- step 2, confirm godot **270/0**; walk 1 **77 PASS**; walk 2 in flight
 
 ## Findings
 
