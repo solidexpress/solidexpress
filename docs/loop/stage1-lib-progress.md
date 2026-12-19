@@ -177,6 +177,7 @@ critique **9/10**.
 - step 2, confirm walks 77/44/46/32 PASS; walk 5 in flight
 - step 2, confirm walks 77/44/46/32/36/46 PASS; walk 7 in flight
 - step 2, confirm walk 7 at N2 (A21 next); 77/44/46/32/36/46 done
+- step 2, confirm walk 7 **46 PASS**; walk 8 in flight (A15)
 
 ## Findings
 
