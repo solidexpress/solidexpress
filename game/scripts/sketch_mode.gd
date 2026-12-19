@@ -41,10 +41,16 @@ const STROKE_FILL_FRAC := 0.5
 const SNAP_RADIUS := 1.25  # tighter magnet (Fusion/Onshape-scale at typical zoom)
 const GLYPH_PICK_RADIUS := 2.0  # constraint badges are small, precise targets
 
-var sketch: SxSketch: get: return session.sketch; set(v): session.sketch = v
+var sketch: SxSketch:
+	get: return session.sketch
+	set(v): session.sketch = v
 var view: DocumentView
-var tool: Tool: get: return session.tool; set(v): session.tool = v
-var active: bool: get: return session.active; set(v): session.active = v
+var tool: Tool:
+	get: return session.tool
+	set(v): session.tool = v
+var active: bool:
+	get: return session.active
+	set(v): session.active = v
 ## Minimum sketch working scale. Framing on a 5 mm blank made screen drags
 ## land as sub-millimetre segments; floor the ortho view so 1 px ≈ 0.05 mm.
 const MIN_SKETCH_VIEW_RADIUS_MM := 15.0
@@ -74,45 +80,56 @@ var polygon_sides := 6:
 ## names and Polygon still comes back as across-flats (or vertex, if chosen).
 var tool_variant := "corner"
 var _polygon_variant := "across_flats"
-## True while the rail Jaw button is the armed rect tool. Jaw has one gesture
-## and shows no variant chips. Rect, when Jaw is not armed, shows all five in
-## SolidWorks flyout order (Corner first).
-var _jaw_armed: bool: get: return session._jaw_armed; set(v): session._jaw_armed = v
-var _arming_jaw: bool: get: return session._arming_jaw; set(v): session._arming_jaw = v
-## Construction +X used only as an angle datum. Jaw trim must not pick these
-## as the cutter — they pass through the rectangle centre and sit closer to
-## the trim click than the real centreline.
-var _angle_datum_lines: Dictionary: get: return session._angle_datum_lines; set(v): session._angle_datum_lines = v
-## Jaw floor / walls / keep-side arc from the last successful Power Trim.
-## Re-welded after the extrude-time solve so 1e-6 joints survive DogLeg.
-var _jaw_floor_id: String: get: return session._jaw_floor_id; set(v): session._jaw_floor_id = v
-var _jaw_arc_id: String: get: return session._jaw_arc_id; set(v): session._jaw_arc_id = v
-var _jaw_wall_ids: Array[String]: get: return session._jaw_wall_ids; set(v): session._jaw_wall_ids = v
-## Once a ring circle has been seen with the Front C, later solves and
-## Power Trim must not eat the pad. Session-owned: cleared on cancel /
-## exit / File→New. Recaptured from live geometry on the next activate.
-var _c_head_armed: bool: get: return session._c_head_armed; set(v): session._c_head_armed = v
-## Ellipse / elliptical_arc of the Front C at first arm. Live snapshots of
-## jaws still track the handle junction; this pad is the fallback when
-## trim or solve deletes the arc (that disarmed the hold and left n=2).
-## Entity ids reuse across sketches, so this is tagged with `_c_pad_fid`
-## and must not outlive the sketch that captured it.
-var _c_pad_golden: Dictionary: get: return session._c_pad_golden; set(v): session._c_pad_golden = v
-var _c_pad_fid: String: get: return session._c_pad_fid; set(v): session._c_pad_fid = v
+var _jaw_armed: bool:
+	get: return session._jaw_armed
+	set(v): session._jaw_armed = v
+var _arming_jaw: bool:
+	get: return session._arming_jaw
+	set(v): session._arming_jaw = v
+var _angle_datum_lines: Dictionary:
+	get: return session._angle_datum_lines
+	set(v): session._angle_datum_lines = v
+var _jaw_floor_id: String:
+	get: return session._jaw_floor_id
+	set(v): session._jaw_floor_id = v
+var _jaw_arc_id: String:
+	get: return session._jaw_arc_id
+	set(v): session._jaw_arc_id = v
+var _jaw_wall_ids: Array[String]:
+	get: return session._jaw_wall_ids
+	set(v): session._jaw_wall_ids = v
+var _c_head_armed: bool:
+	get: return session._c_head_armed
+	set(v): session._c_head_armed = v
+var _c_pad_golden: Dictionary:
+	get: return session._c_pad_golden
+	set(v): session._c_pad_golden = v
+var _c_pad_fid: String:
+	get: return session._c_pad_fid
+	set(v): session._c_pad_fid = v
 ## Draw next line as construction (centerline mode).
 var draw_construction := false
-## Power-trim drag state: list of already-trimmed entity ids this stroke.
-var _trim_drag_ids: Array[String]: get: return session._trim_drag_ids; set(v): session._trim_drag_ids = v
-var _trim_dragging: bool: get: return session._trim_dragging; set(v): session._trim_dragging = v
+var _trim_drag_ids: Array[String]:
+	get: return session._trim_drag_ids
+	set(v): session._trim_drag_ids = v
+var _trim_dragging: bool:
+	get: return session._trim_dragging
+	set(v): session._trim_dragging = v
 ## Faint red polyline of a Power Trim drag. Freed when the drag ends.
 var _trim_trail: MeshInstance3D
 var _trim_trail_pts: PackedVector2Array
-var _trim_jaw_done_in_drag: bool: get: return session._trim_jaw_done_in_drag; set(v): session._trim_jaw_done_in_drag = v
-## Highlight entity under trim hover (red).
-var _trim_hover_id: String: get: return session._trim_hover_id; set(v): session._trim_hover_id = v
-## Smart-dim / convert / mirror / pattern scratch.
-var _smart_dim_first: Variant: get: return session._smart_dim_first; set(v): session._smart_dim_first = v
-var _mirror_axis_id: String: get: return session._mirror_axis_id; set(v): session._mirror_axis_id = v
+var _trim_jaw_done_in_drag: bool:
+	get: return session._trim_jaw_done_in_drag
+	set(v): session._trim_jaw_done_in_drag = v
+var _trim_hover_id: String:
+	get: return session._trim_hover_id
+	set(v): session._trim_hover_id = v
+var _smart_dim_first: Variant:
+	get: return session._smart_dim_first
+	set(v): session._smart_dim_first = v
+var _mirror_axis_id: String:
+	get: return session._mirror_axis_id
+	set(v): session._mirror_axis_id = v
 var _pattern_count := 3
 var _pattern_spacing := 10.0
 ## Sketch blocks: name -> PackedStringArray of entity ids.
@@ -133,11 +150,12 @@ var slot_radius := DEFAULT_SLOT_RADIUS
 ## radius of 5 does not become the next Circle's starting Radius.
 const DEFAULT_CIRCLE_RADIUS := 10.0
 var circle_radius := DEFAULT_CIRCLE_RADIUS
-## Last committed length / AF / c-c for each numeric field. Missing key means
-## the blank is empty. Never copy one tool's number into another field.
-var _tool_numeric: Dictionary: get: return session._tool_numeric; set(v): session._tool_numeric = v
-## Smart Dimension first pick when it is a centre/point rather than a curve.
-var _smart_dim_pending: Dictionary: get: return session._smart_dim_pending; set(v): session._smart_dim_pending = v
+var _tool_numeric: Dictionary:
+	get: return session._tool_numeric
+	set(v): session._tool_numeric = v
+var _smart_dim_pending: Dictionary:
+	get: return session._smart_dim_pending
+	set(v): session._smart_dim_pending = v
 ## True after an Esc dropped a pending draw point and the status said the
 ## next Esc leaves. A click or a tool change clears it. Without this, a
 ## sketch that already holds geometry inserts "Tool dropped" between that
@@ -155,15 +173,17 @@ var support_side := ""
 ## Face the session was opened on. Cleared when the session ends so part mode
 ## does not keep that face's selection card over the rail.
 var host_face_id := ""
-## Feature id of the sketch being edited ("" when creating a new sketch).
-var editing_fid: String: get: return session.editing_fid; set(v): session.editing_fid = v
-## Kernel snapshot at begin_edit. An Exit with no change skips the graph write.
-var _edit_baseline: String: get: return session._edit_baseline; set(v): session._edit_baseline = v
+var editing_fid: String:
+	get: return session.editing_fid
+	set(v): session.editing_fid = v
+var _edit_baseline: String:
+	get: return session._edit_baseline
+	set(v): session._edit_baseline = v
 ## Optional OrbitCamera for enter/leave sketch view locking.
 var camera: OrbitCamera
-## Pierce / coincident points from other geometry (model-space projected to 2D).
-## Array of Vector2 in sketch coords — used for snap/select/measure.
-var intersection_points: Array[Vector2]: get: return session.intersection_points; set(v): session.intersection_points = v
+var intersection_points: Array[Vector2]:
+	get: return session.intersection_points
+	set(v): session.intersection_points = v
 
 # Sketch plane frame in model space. Outside readers use the properties.
 var plane: PlaneBasis = PlaneBasis.from_axes(Vector3.ZERO, Vector3.RIGHT, Vector3.UP)
@@ -177,12 +197,15 @@ var plane_y: Vector3:
 	get:
 		return plane.y
 
-## Selected entity ids (SELECT tool), most recent last, max 2.
-var selected: Array[String]: get: return session.selected; set(v): session.selected = v
-## Parallel to `selected`. "self" is the whole line; "start"/"end" is an endpoint.
-var selected_roles: Array[String]: get: return session.selected_roles; set(v): session.selected_roles = v
-## Selected constraint id (click its glyph with the SELECT tool); Del removes.
-var selected_constraint: String: get: return session.selected_constraint; set(v): session.selected_constraint = v
+var selected: Array[String]:
+	get: return session.selected
+	set(v): session.selected = v
+var selected_roles: Array[String]:
+	get: return session.selected_roles
+	set(v): session.selected_roles = v
+var selected_constraint: String:
+	get: return session.selected_constraint
+	set(v): session.selected_constraint = v
 ## Shift/Ctrl/Meta from the live pointer event. `push_input` keys do not update
 ## `Input.is_key_pressed`; A12 still has to add the second circle.
 var _pointer_additive := false
@@ -202,9 +225,13 @@ var _contour_fill_material: StandardMaterial3D
 var _contour_line_material: StandardMaterial3D
 var _contour_tags: Node3D
 var _contour_tag: Label3D
-var _contour_included: Array: get: return session._contour_included; set(v): session._contour_included = v
+var _contour_included: Array:
+	get: return session._contour_included
+	set(v): session._contour_included = v
 var _contour_focus := -1
-var _contour_cache: Array: get: return session._contour_cache; set(v): session._contour_cache = v
+var _contour_cache: Array:
+	get: return session._contour_cache
+	set(v): session._contour_cache = v
 var _contour_cache_sig := "\u0001"
 var _contour_fill_alphas: Array = []
 var _contour_outline_count := 0
@@ -225,23 +252,25 @@ var _coincident_keep: Dictionary = {}
 ## Live inference hint while drawing (shows H/V/coincident before commit).
 var _infer_label: Label3D
 var _selected_material: StandardMaterial3D
-var _tool_points: Array[Vector2]: get: return session._tool_points; set(v): session._tool_points = v
+var _tool_points: Array[Vector2]:
+	get: return session._tool_points
+	set(v): session._tool_points = v
 var _hover: Vector2 = Vector2.ZERO
 ## View → Temporary Axes. Default on; overlay only with a revolve body.
 var temp_axes_visible := true
-## When ≥ 0, rubber-band length/radius is locked to this value; mouse only
-## steers direction. Cleared on tool change / Esc / after the next commit click.
-var _length_override: float: get: return session._length_override; set(v): session._length_override = v
+var _length_override: float:
+	get: return session._length_override
+	set(v): session._length_override = v
 var _point_from_length := false
 ## Last named commit sentence (polygon AF, circle radius, centre-to-flat).
 ## Empty means the caller should keep a generic length status.
 var _last_commit_text := ""
-## Set by snap_point when a snap applied; drawn as a small cross in preview.
-var _snap_marker: Variant: get: return session._snap_marker; set(v): session._snap_marker = v
-## Active SELECT-tool geometry drag. Empty when idle. Keys when dragging:
-## id, part ("start"|"end"|"whole"|"center"|"radius"), grab_pos, orig_info,
-## preview_info. Commits live via SxSketch.set_entity_geometry + re-solve.
-var _drag: Dictionary: get: return session._drag; set(v): session._drag = v
+var _snap_marker: Variant:
+	get: return session._snap_marker
+	set(v): session._snap_marker = v
+var _drag: Dictionary:
+	get: return session._drag
+	set(v): session._drag = v
 ## In-sketch undo: snapshots of the kernel sketch plus the dimension records.
 ## Not document history — Exit Sketch is the only write to the feature graph.
 const UNDO_STACK_MAX := 100
@@ -314,12 +343,18 @@ const INFER_TOL := 0.5
 
 ## Automatic constraint inference on entity creation (H/V + coincident).
 var infer_enabled := true
-## Diagnostics from the most recent solve: -1 until first solve.
-var last_dofs: int: get: return session.last_dofs; set(v): session.last_dofs = v
-var last_solve_status: String: get: return session.last_solve_status; set(v): session.last_solve_status = v
-## Constraint ids the solver reported as conflicting / redundant.
-var last_conflicting: Array: get: return session.last_conflicting; set(v): session.last_conflicting = v
-var last_redundant: Array: get: return session.last_redundant; set(v): session.last_redundant = v
+var last_dofs: int:
+	get: return session.last_dofs
+	set(v): session.last_dofs = v
+var last_solve_status: String:
+	get: return session.last_solve_status
+	set(v): session.last_solve_status = v
+var last_conflicting: Array:
+	get: return session.last_conflicting
+	set(v): session.last_conflicting = v
+var last_redundant: Array:
+	get: return session.last_redundant
+	set(v): session.last_redundant = v
 ## Set when constrain() already named a conflict or redundant relation.
 var last_relation_note := ""
 ## Entity ids involved in conflicting constraints (drawn red).
@@ -694,49 +729,41 @@ func face_lies_on_plane(face_id: String) -> bool:
 
 
 func _init() -> void:
-	session = SketchSession.new()
 	SessionState.register("sketch_mode", _on_session_reset)
 
 
-func _replace_session() -> void:
-	session = SketchSession.new()
-
-
 func _apply_cancel() -> void:
-	if not active:
-		_replace_session()
-		reset_tool_numerics()
-		return
-	_undo_parked.clear()
-	_undo_stack.clear()
-	_redo_stack.clear()
-	_replace_session()
+	var was := active
+	if was:
+		_undo_parked.clear()
+		_undo_stack.clear()
+		_redo_stack.clear()
+	session = SketchSession.new()
 	reset_tool_numerics()
-	_clear_meshes()
-	_leave_camera()
-	cancelled.emit()
+	if was:
+		_clear_meshes()
+		_leave_camera()
+		cancelled.emit()
 
 
 func _on_session_reset(reason: int) -> void:
 	if reason == SessionState.Reason.ESC or reason == SessionState.Reason.LEAVE_SKETCH:
-		_replace_session()
+		session = SketchSession.new()
 		reset_tool_numerics()
 		return
 	if active:
 		_apply_cancel()
 	else:
-		_replace_session()
+		session = SketchSession.new()
 		reset_tool_numerics()
 	_undo_parked.clear()
 	_undo_stack.clear()
 	_redo_stack.clear()
 
 
-## Begin a sketch on the model-space plane (origin + normal). The in-plane
-## axes come from PlaneBasis.for_face.
-## Extrude follows this normal.
+## Begin a sketch on the model-space plane (origin + normal).
 func begin(origin: Vector3, normal: Vector3, support: Dictionary = {}) -> void:
-	_replace_session()
+	session = SketchSession.new()
 	editing_fid = ""
 	_clear_support()
 	if not support.is_empty():
@@ -751,11 +778,11 @@ func begin(origin: Vector3, normal: Vector3, support: Dictionary = {}) -> void:
 	status.emit("Sketch: Select · Line · Rect · Circle · Exit Sketch · Esc discard")
 
 
-## New sketch on an explicit plane (3D path legs, UI movies).
+## New sketch on an explicit plane.
 func begin_on_plane(origin: Vector3, x_dir: Vector3, y_dir: Vector3) -> bool:
 	if view == null or active:
 		return false
-	_replace_session()
+	session = SketchSession.new()
 	editing_fid = ""
 	_clear_support()
 	plane = PlaneBasis.from_axes(origin, x_dir.normalized(), y_dir.normalized())
@@ -768,9 +795,7 @@ func begin_on_plane(origin: Vector3, x_dir: Vector3, y_dir: Vector3) -> bool:
 	return true
 
 
-## Reopen an existing Sketch feature for editing.
-## `announce` is false when Save re-enters the same session: that path must
-## not print "Editing sketch" again (the pencil click is the only time).
+## Reopen an existing Sketch feature. `announce` is false on Save re-entry.
 func begin_edit(fid: String, announce: bool = true) -> bool:
 	if view == null or view.doc == null or fid == "":
 		return false
@@ -781,7 +806,7 @@ func begin_edit(fid: String, announce: bool = true) -> bool:
 	var pi: Dictionary = loaded.plane_info()
 	if pi.is_empty():
 		return false
-	_replace_session()
+	session = SketchSession.new()
 	editing_fid = fid
 	plane = PlaneBasis.from_axes(
 			pi["origin"],
@@ -2028,9 +2053,7 @@ func reset_tool_numerics() -> void:
 	_length_override = -1.0
 
 
-## Drop session-owned scratch that used to live on this long-lived node
-## across cancel / exit / File→New. C-pad golden is recaptured from the
-## live sketch on the next `_activate_session`, never inherited by id.
+## Drop session-owned scratch (cancel / exit / File→New).
 func _clear_session_scratch() -> void:
 	SessionState.reset(SessionState.Reason.ESC)
 
@@ -6996,9 +7019,7 @@ func arm_refusal_exit_ladder() -> void:
 	_refusal_esc_ladder = true
 
 
-## One status for the Esc that follows a refusal, or "" when that ladder is
-## not armed. Ends an open line chain in the same press and promises the
-## following Esc leaves.
+## One status for the Esc that follows a refusal, or "" when not armed.
 func take_refusal_exit_ladder() -> String:
 	_hide_infer_hint()
 	if not _refusal_esc_ladder or not active:
@@ -7024,27 +7045,14 @@ func take_refusal_exit_ladder() -> String:
 	return "Tool dropped — Esc again exits the sketch"
 
 
-## Esc rungs between "drop a pending point" and leaving the sketch: clear a
-## selection, then drop a draw tool back to Select once the sketch holds
-## geometry. Returns the status to show, or "" when nothing is left to drop.
-## The caller then saves a sketch that has committed geometry and cancels
-## only an empty one.
-##
-## A pending-point drop already promised the next Esc leaves. A live
-## selection still spends the key first (the promise stays armed), so a
-## Select click after a hover measure cannot exit on the same Esc.
+## Esc rungs before leaving the sketch: clear selection, then drop the tool.
 func esc_keep_sketch() -> String:
 	_hide_infer_hint()
 	if not active or sketch == null:
 		return ""
-	# Convert / Offset / Pattern Esc drops the tool. A leftover selection
-	# would spend that key on "selection cleared" and leave the panel armed.
 	if tool == Tool.CONVERT or tool == Tool.OFFSET or tool == Tool.PATTERN:
 		set_tool(Tool.SELECT)
 		return "Tool dropped — Esc again exits the sketch"
-	# A selection (entity or constraint glyph) always spends this Esc.
-	# Honouring the exit promise first left the sketch on the same key that
-	# should have cleared a Select click made after a hover measure.
 	if not selected.is_empty() or selected_constraint != "":
 		if not selected.is_empty():
 			_set_selected([])

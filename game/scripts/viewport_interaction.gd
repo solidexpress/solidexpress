@@ -108,7 +108,6 @@ var _sketch_abandoned_pos := Vector2.INF
 var _sketch_box_additive := false
 ## One physical Esc must run the sketch ladder once. `_input` and `_gui_input`
 ## can both see the same key in a frame; the second pass would exit.
-var _sketch_esc_frame: int: get: return SessionState.sketch_esc_frame; set(v): SessionState.sketch_esc_frame = v
 ## Digits routed to the dim blank while a single-DOF preview is up, or while
 ## Slot is waiting for its radius (no rubber-band yet). Kept so KEY_0 after
 ## KEY_2 calls focus_dim_for_typing("20") instead of replacing.
@@ -4396,9 +4395,9 @@ func _sketch_input(event: InputEvent) -> void:
 ## True the first time this frame handles sketch Esc.
 func _consume_sketch_esc() -> bool:
 	var frame := Engine.get_process_frames()
-	if _sketch_esc_frame == frame:
+	if SessionState.sketch_esc_frame == frame:
 		return false
-	_sketch_esc_frame = frame
+	SessionState.sketch_esc_frame = frame
 	return true
 
 
