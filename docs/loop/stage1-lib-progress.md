@@ -170,6 +170,7 @@ critique **9/10**.
 - step 2, confirm_all SX_JOBS=1 SX_WALK_JOBS=1 in flight `build/confirm-stage1-s2`
 - step 2, confirm kernel/lint/units rc=0, lint 274; godot 21/270 0 fail (jobs=1)
 - step 2, confirm kernel **518/0** + sxvoice 8/0; godot 22/270 0 fail, film_spanner in-confirm running
+- step 2, confirm godot 98/270 0 fail; replan15_extrude running
 
 ## Findings
 
