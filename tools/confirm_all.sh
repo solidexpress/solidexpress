@@ -118,24 +118,30 @@ echo "confirm: walks" >&2
 WALK_JOBS="${SX_WALK_JOBS:-8}"
 
 run_one_walk() {
-  local n="$1" display="$2" port="$3" script="$4"
+  local n="$1" display="$2" port="$3"
   start_xvfb "${display}"
   set +e
-  SX_AUTOMATION=1 python3 "tools/${script}" --a15 --port "${port}" --display "${display}" \
+  PYTHONPATH="${ROOT}/tools${PYTHONPATH:+:${PYTHONPATH}}" \
+  SX_AUTOMATION=1 python3 -m walk.cli --rung "${n}" --a15 --port "${port}" --display "${display}" \
     --resolution 1280x800 --out "${OUT}/walk${n}" >"${OUT}/walk${n}.stdout" 2>&1
   echo $? >"${OUT}/walk${n}.rc"
   set -e
 }
 
+walk_cli() {
+  PYTHONPATH="${ROOT}/tools${PYTHONPATH:+:${PYTHONPATH}}" \
+  SX_AUTOMATION=1 python3 -m walk.cli "$@"
+}
+
 if [[ "${WALK_JOBS}" == "1" ]]; then
-  run_one_walk 1 :21 47321 walk_rung01.py
-  run_one_walk 2 :22 47322 walk_rung02.py
-  run_one_walk 3 :23 47323 walk_rung03.py
-  run_one_walk 4 :24 47324 walk_rung04.py
-  run_one_walk 5 :25 47325 walk_rung05.py
-  run_one_walk 6 :26 47326 walk_rung06.py
-  run_one_walk 7 :27 47327 walk_rung07.py
-  run_one_walk 8 :28 47328 walk_rung08.py
+  run_one_walk 1 :21 47321
+  run_one_walk 2 :22 47322
+  run_one_walk 3 :23 47323
+  run_one_walk 4 :24 47324
+  run_one_walk 5 :25 47325
+  run_one_walk 6 :26 47326
+  run_one_walk 7 :27 47327
+  run_one_walk 8 :28 47328
 else
   start_xvfb :21
   start_xvfb :22
@@ -145,28 +151,28 @@ else
   start_xvfb :26
   start_xvfb :27
   start_xvfb :28
-  SX_AUTOMATION=1 python3 tools/walk_rung01.py --a15 --port 47321 --display :21 \
+  walk_cli --rung 1 --a15 --port 47321 --display :21 \
     --resolution 1280x800 --out "${OUT}/walk1" >"${OUT}/walk1.stdout" 2>&1 &
   p1=$!
-  SX_AUTOMATION=1 python3 tools/walk_rung02.py --a15 --port 47322 --display :22 \
+  walk_cli --rung 2 --a15 --port 47322 --display :22 \
     --resolution 1280x800 --out "${OUT}/walk2" >"${OUT}/walk2.stdout" 2>&1 &
   p2=$!
-  SX_AUTOMATION=1 python3 tools/walk_rung03.py --a15 --port 47323 --display :23 \
+  walk_cli --rung 3 --a15 --port 47323 --display :23 \
     --resolution 1280x800 --out "${OUT}/walk3" >"${OUT}/walk3.stdout" 2>&1 &
   p3=$!
-  SX_AUTOMATION=1 python3 tools/walk_rung04.py --a15 --port 47324 --display :24 \
+  walk_cli --rung 4 --a15 --port 47324 --display :24 \
     --resolution 1280x800 --out "${OUT}/walk4" >"${OUT}/walk4.stdout" 2>&1 &
   p4=$!
-  SX_AUTOMATION=1 python3 tools/walk_rung05.py --a15 --port 47325 --display :25 \
+  walk_cli --rung 5 --a15 --port 47325 --display :25 \
     --resolution 1280x800 --out "${OUT}/walk5" >"${OUT}/walk5.stdout" 2>&1 &
   p5=$!
-  SX_AUTOMATION=1 python3 tools/walk_rung06.py --a15 --port 47326 --display :26 \
+  walk_cli --rung 6 --a15 --port 47326 --display :26 \
     --resolution 1280x800 --out "${OUT}/walk6" >"${OUT}/walk6.stdout" 2>&1 &
   p6=$!
-  SX_AUTOMATION=1 python3 tools/walk_rung07.py --a15 --port 47327 --display :27 \
+  walk_cli --rung 7 --a15 --port 47327 --display :27 \
     --resolution 1280x800 --out "${OUT}/walk7" >"${OUT}/walk7.stdout" 2>&1 &
   p7=$!
-  SX_AUTOMATION=1 python3 tools/walk_rung08.py --a15 --port 47328 --display :28 \
+  walk_cli --rung 8 --a15 --port 47328 --display :28 \
     --resolution 1280x800 --out "${OUT}/walk8" >"${OUT}/walk8.stdout" 2>&1 &
   p8=$!
   set +e

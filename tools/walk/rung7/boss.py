@@ -136,31 +136,6 @@ class BossGestures:
             "names": self.feature_names(),
         }
 
-    def try_extrude(self, distance: str, op: str = "New", end: str = "Midplane",
-                    apply: bool = True, keep: set[str] | None = None) -> dict:
-        self._ensure_finish_bar()
-        self.set_option("finish:Op", op)
-        self.set_option("finish:End", end)
-        shown = self.type_into("finish:Distance", distance)
-        if keep:
-            self.set_contours(keep)
-        mark = self.mark()
-        reply = self.click("finish:Extrude", frames=8) if apply else {}
-        if apply:
-            self.d.wait_idle(frames=8)
-        results = self.result_texts(mark) if apply else []
-        self.refresh("status", "sketch", "finish", "bodies", "features")
-        return {
-            "field": shown,
-            "op": self.field("finish:Op"),
-            "end": self.field("finish:End"),
-            "reply": reply,
-            "status": " | ".join(results) or str(reply.get("status", self.S())),
-            "sketch": bool((self.st.get("sketch") or {}).get("active")),
-            "bodies": list(self.st.get("bodies") or []),
-            "names": self.feature_names(),
-        }
-
     def z_extent(self) -> tuple[float, float] | None:
         bodies = list(self.refresh("bodies").get("bodies") or [])
         if len(bodies) != 1:

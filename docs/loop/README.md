@@ -25,7 +25,7 @@ What remains here is the live contract, not the per-round plans:
 - `side-effects.md` — per-step state snapshot/diff tool and leftover-delta ledger
 - `click-counts.md` — per-walk click/keystroke totals (informational; live counts from confirm)
 - `post-rung-08-findings.md` — carried fix8x leftovers; sidecar 3MF is F10
-- [`failure-shots/INDEX.md`](failure-shots/INDEX.md) — before/after PNGs + README for every walk FAIL (Andy, Dec 13)
+- [`failure-shots/INDEX.md`](failure-shots/INDEX.md) — text record of every walk FAIL. Images (`before.png` / `after.png` / frames) and `report.html` are **not** in git; they are the walks workflow Artifacts zip `failure-shots.zip` (retention 90 days). Open that zip from the run's Artifacts tab.
 - `rung-08-plan.md` — rung 8 (UBC ELEC391 Ex 4 pipeline assembly): 25 work packages, 48-row checklist, exactness/spline track
 - `rung-08-checklist.md` — 48 walk rows
 - `rung-08-prep.md` — pre-plan notes (frames win over prep)
@@ -44,4 +44,4 @@ What remains here is the live contract, not the per-round plans:
 - `rung-09-plan.md` — P19 scope (WP4/WP5/WP6/WP9/WP10 only)
 - `rung-09-frames/` — labeled schematics (YouTube au8Vdnw-XyU was IP-blocked)
 
-The walks are `tools/walk_rung01.py` (77 rows), `tools/walk_rung02.py` (44 rows, the Lesson 2 box), `tools/walk_rung03.py` (46 rows, Lesson 1 parts), `tools/walk_rung04.py` (32 rows, hex key), `tools/walk_rung05.py` (36 rows, pipe section), `tools/walk_rung06.py` (46 rows, candlestick), `tools/walk_rung07.py` (46 rows, combination spanner), and `tools/walk_rung08.py` (48 rows, pipeline assembly). A walk is a `Rung` in `tools/walk/rung.py`: rows, chunks, checkpoints, checker, expectations. History of deleted per-round plans: `git log --diff-filter=D --name-only -- docs/loop`. `tools/gui_click_probe.sh` stays: it sends real X11 clicks, which the in-engine bridge does not; it is the dead-first-click probe from re-PLAN 17.
+The walks are `python3 -m walk.cli --rung N` (PYTHONPATH=`tools`; shims `tools/walk_rung01.py`…`walk_rung08.py` still work): 77 / 44 / 46 / 32 / 36 / 46 / 46 / 48 rows. A walk is a `Rung` in `tools/walk/rung.py`: rows, chunks, checkpoints, checker, expectations. History of deleted per-round plans: `git log --diff-filter=D --name-only -- docs/loop`. `tools/gui_click_probe.sh` stays: it sends real X11 clicks, which the in-engine bridge does not; it is the dead-first-click probe from re-PLAN 17.

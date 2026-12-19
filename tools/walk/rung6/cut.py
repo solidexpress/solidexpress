@@ -71,21 +71,6 @@ class CutGestures:
         return abs(float(origin[1]) - 220.0) <= 2.0 and abs(float(normal[1]) - 1.0) <= 0.08
 
 
-    def select_body(self) -> str:
-        self.refresh("bodies", "selection")
-        if str((self.st.get("selection") or {}).get("body") or ""):
-            return self.S()
-        bodies = self.st.get("bodies") or []
-        if not bodies:
-            return self.S()
-        screen = bodies[0].get("screen")
-        if screen:
-            self.click(screen=screen)
-            self.d.wait_idle(frames=2)
-            self.refresh("selection", "status")
-        return self.S()
-
-
     def open_top_disc_sketch(self) -> dict:
         if bool((self.refresh("sketch").get("sketch") or {}).get("active")):
             self.exit_sketch()

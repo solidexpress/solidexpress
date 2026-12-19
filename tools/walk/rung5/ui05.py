@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sxdrive import SxError
 from walk.chrome import WalkChrome
 
 PINNED_NEW = "New — empty part, Top plane (XY). View ▸ Timeline to edit features"
@@ -216,55 +215,6 @@ class WalkUI05(WalkChrome):
                 found.append(circle)
         return found
 
-    def try_extrude(
-        self, distance: str, op: str = "New", end: str = "Blind", apply: bool = True,
-    ) -> dict:
-        self._ensure_finish_bar()
-        self.set_option("finish:Op", op)
-        self.set_option("finish:End", end)
-        shown = self.type_into("finish:Distance", distance)
-        self.refresh("finish")
-        op_text = self.field("finish:Op")
-        end_text = self.field("finish:End")
-        if op_text == "" or end_text == "":
-            self.d.wait_idle(frames=3)
-            self.refresh("finish")
-            op_text = self.field("finish:Op") or op_text
-            end_text = self.field("finish:End") or end_text
-        mark = self.mark()
-        reply = self.click("finish:Extrude", frames=8) if apply else {}
-        if apply:
-            self.d.wait_idle(frames=8)
-        results = self.result_texts(mark) if apply else []
-        self.refresh("status", "sketch", "finish", "bodies")
-        bodies = list(self.st.get("bodies") or [])
-        return {
-            "field": shown,
-            "op": op_text,
-            "end": end_text,
-            "reply": reply,
-            "results": results,
-            "status": " | ".join(results) or str(reply.get("status", self.S())),
-            "sketch": bool((self.refresh("sketch").get("sketch") or {}).get("active")),
-            "bodies": bodies,
-            "names": self.feature_names(),
-        }
-
-    def select_body(self) -> str:
-        self.refresh("bodies", "selection")
-        if str((self.st.get("selection") or {}).get("body") or ""):
-            return self.S()
-        bodies = self.st.get("bodies") or []
-        if not bodies:
-            raise SxError("no body to select")
-        screen = bodies[0].get("screen")
-        if not screen:
-            z = self.mm("L0") * 0.5
-            screen = self.d.project(model=[0, 0, z])["screen"]
-        self.click(screen=screen)
-        self.refresh("selection", "status")
-        return self.S()
-
     def pick_face(self, key: str, shift: bool = False) -> dict:
         normal, world_z, view = FACES[key]
         self.view_key(view)
@@ -312,22 +262,6 @@ class WalkUI05(WalkChrome):
             "active": bool(sk.get("active")),
             "plane": sk.get("plane") or {},
             "status": self.S(),
-        }
-
-    def apply_shell(self, text: str) -> dict:
-        self.click("strip:shell")
-        self.refresh("controls")
-        shown = self.type_into("finish:Thickness", text)
-        mark = self.mark()
-        self.click("finish:Ok")
-        self.d.wait_idle(frames=8)
-        results = self.result_texts(mark)
-        field = str((self.control("finish:Thickness") or {}).get("text", ""))
-        return {
-            "shown": shown,
-            "field": field,
-            "status": " | ".join(results) or self.S(),
-            "names": self.feature_names(),
         }
 
     def shell_both_ends(self, thickness: str) -> dict:

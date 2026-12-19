@@ -1,5 +1,9 @@
 # Stage 1 library progress
 
+Step 3 of 11: failure images out of git (verify) + one walk engine (test
+side only). Branch `cursor/stage1-step03-test-hygiene-20261219` from
+`origin/main` `3a486ba1` (step 2 #292). No product code change. No PR.
+
 Step 2 of 11: deterministic sketch solver + region order. Branch
 `cursor/stage1-step02-solver-determinism-20261218` from step 1 tip
 `65f0ee80` (product still `3778b1fd`). No PR. Andy merges.
@@ -202,6 +206,55 @@ None (no sub-move reverted).
 ## Step 2 final report
 
 Sub-moves done: ParamLess solver maps, region quantised `stable_sort`, Catch2 `[determinism]` 20/20 + regions 40×, `solver_repeat` suite, film_spanner 5/5 identical, walk 7 A21 5/5 identical contours, confirm_all. None reverted. Functions moved: **0**. New files: `game/run_solver_repeat.gd` 50, `packaging/ci/suites.d/solver_repeat.suite` 4, `sxkernel/tests/test_region_determinism.cpp` 112. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)` (suite lives beside `game/` so `test_lines` stays 107025). Kernel **518/0** vs **516/0**. Godot **270/0** vs **269/0**. Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Determinism loop **20/20**. film_spanner **5/5** identical answers (hash fedd97bf). Tip sha: after this commit.
+
+### Step 3 baseline (gates 1–4)
+
+Start commit: `3a486ba1`. Product scripts unchanged vs step 2
+(13179/8492/5384). OCCT 8.0.1 built to `~/.local/opt/occt-8.0.1`.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** (12099 + 8) | same as step 2 after |
+| 2 Godot full | **270/0** (`GODOT_RC:0`) | same as step 2 after; no new red |
+| 3 Lint + ratchet | lint_suites **274** ok (94 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked); `failure_shot_bytes` 0 | |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | `CONFIRM_RC:0` `build/confirm-stage1-s3` |
+| 5 Critique | **9/10** | no product change |
+| 6 Side-effect snapshots | match start | walk engine only |
+
+GOAL A: `git ls-files docs/loop/failure-shots` images/report.html empty (0 files). `.gitignore` already has png/jpg/jpeg/webp/gif + report.html. `walks.yml` upload-artifact `failure-shots` `retention-days: 90`. `ci_failure_summary.py` writes `report.html`. README now points at Artifacts `failure-shots.zip`.
+
+GOAL B: one walk engine. Dry-run row list saved `docs/loop/stage1-walk-rows-before.txt` (373 `dry-run` lines). After fold, dry-run diff empty. Walk Python **17449 → 17059**. Helpers `try_extrude` / `select_body` / `apply_shell` / `pick_edge_again` / `rail_label_nodes` / `clear_sketch_selection` live on `WalkChrome` only. `python3 -m walk.cli --rung N`.
+
+- step 3, cut branch from `3a486ba1`, GOAL A images untracked, retention 90
+- step 3, kernel **518/0** + sxvoice **8/0**, lint **274**, ratchet ok
+- step 3, fold walk apps + shared chrome helpers; dry-run diff empty
+- step 3, Godot full **270/0**; starting confirm_all `build/confirm-stage1-s3` `8c2b9486`
+- step 3, confirm kernel **518/0** lint **274** registry 0; godot suites in flight (SX_JOBS=1) `1ea1c503`
+- step 3, confirm godot 111/270 0 fail (SX_JOBS=1) `5c9071cd`
+- step 3, confirm godot 171/270 0 fail `d4c26940`
+- step 3, confirm godot **270/0**; walk 1 started (`python3 -m walk.cli --rung 1`) `2cec8fb4`
+- step 3, confirm walk 1 **77 PASS** 721s; walk 2 in flight `0128f284`
+- step 3, confirm walks 77/44/46/32 PASS; walk 5 in flight `ee44bab6`
+- step 3, confirm walks 77/44/46/32/36/46 PASS; walk 7 in flight `86a4319e`
+- step 3, confirm walk 7 **46 PASS**; walk 8 in flight `119dda70`
+- step 3, confirm_all **DONE** walks **77/44/46/32/36/46/46/48** Godot **270/0** Kernel **518/0** Lint **274** `CONFIRM_RC:0` `build/confirm-stage1-s3`
+
+### Step 3 gate (after)
+
+| Gate | Count | vs baseline |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **270/0** | same |
+| 3 Lint + ratchet | lint_suites **274**; e2e clean; ratchet **ok** (10 checked) | same; `failure_shot_bytes` 0 |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | same |
+| 5 Critique | **9/10** | no product change |
+| 6 Side-effect snapshots | walk counts match; no snapshot fail | match |
+
+Images untracked: **0** png/jpg/report.html in git (`failure_shot_bytes` 0). Retention **90** days. Walk Python **17449 → 17182** (89 files). Dry-run row diff empty: **yes**.
+
+## Step 3 final report
+
+Sub-moves done: GOAL A verify (gitignore/workflow already good; README artifacts note); fold walk apps into `walk.apps` + `python3 -m walk.cli --rung N`; shared chrome helpers. None reverted. Functions moved: **6** (`try_extrude`, `select_body`, `apply_shell`, `pick_edge_again`, `rail_label_nodes`, `_release_numeric_focus`) onto `WalkChrome`. New files: `tools/walk/apps.py` 120, `tools/walk/__main__.py` 3, `docs/loop/stage1-walk-rows-before.txt`. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)`. Kernel **518/0** vs **518/0**. Godot **270/0** vs **270/0**. Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Images untracked 0/0 MB. Retention 90. Walk Python 17449/17182. Dry-run row diff empty yes. Tip sha: after this commit.
 
 ## Step 1 final report
 

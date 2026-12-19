@@ -1,4 +1,4 @@
-"""Shared argv for walk_rung01.py and walk_rung02.py."""
+"""Shared argv for walk_rung01.py and `python3 -m walk.cli --rung N`."""
 from __future__ import annotations
 
 import argparse
@@ -129,3 +129,62 @@ def main(app_cls: type, rung, description: str, default_out: str) -> int:
             walk.shutdown()
     failed = [r for r in walk.rows if str(r["verdict"]).startswith("FAIL")]
     return 1 if failed or resume_failed else 0
+
+
+_RUNG_NUM = {
+    "1": 1, "01": 1, "rung1": 1, "rung01": 1,
+    "2": 2, "02": 2, "rung2": 2, "rung02": 2,
+    "3": 3, "03": 3, "rung3": 3, "rung03": 3,
+    "4": 4, "04": 4, "rung4": 4, "rung04": 4,
+    "5": 5, "05": 5, "rung5": 5, "rung05": 5,
+    "6": 6, "06": 6, "rung6": 6, "rung06": 6,
+    "7": 7, "07": 7, "rung7": 7, "rung07": 7,
+    "8": 8, "08": 8, "rung8": 8, "rung08": 8,
+}
+
+
+def parse_rung_token(token: str) -> int:
+    key = str(token).strip().lower().replace("_", "").replace("-", "")
+    if key not in _RUNG_NUM:
+        raise ValueError(token)
+    return _RUNG_NUM[key]
+
+
+def cli_main(argv: list[str] | None = None) -> int:
+    """`python3 -m walk.cli --rung N` plus the usual walk flags."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    rung_n = None
+    rest: list[str] = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--rung":
+            if i + 1 >= len(argv):
+                print("missing --rung value", file=sys.stderr)
+                return 2
+            rung_n = argv[i + 1]
+            i += 2
+            continue
+        if a.startswith("--rung="):
+            rung_n = a.split("=", 1)[1]
+            i += 1
+            continue
+        rest.append(a)
+        i += 1
+    if rung_n is None:
+        print("usage: python3 -m walk.cli --rung N [walk args]", file=sys.stderr)
+        return 2
+    try:
+        n = parse_rung_token(rung_n)
+    except ValueError:
+        print("unknown --rung " + str(rung_n), file=sys.stderr)
+        return 2
+    sys.argv = [sys.argv[0], *rest]
+    from walk.apps import main_for
+
+    return main_for(n)
+
+
+if __name__ == "__main__":
+    raise SystemExit(cli_main())
+

@@ -9,14 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-import walk.app  # noqa: E402, F401
-import walk.app02  # noqa: E402, F401
-import walk.app03  # noqa: E402, F401
-import walk.app04  # noqa: E402, F401
-import walk.app05  # noqa: E402, F401
-import walk.app06  # noqa: E402, F401
-import walk.app07  # noqa: E402, F401
-import walk.app08  # noqa: E402, F401
+import walk.apps  # noqa: E402, F401
 from walk import registry  # noqa: E402
 from walk.expect import CHECKS, State, gate  # noqa: E402
 from walk.rung import Expect  # noqa: E402
@@ -512,6 +505,26 @@ class WalkRegistryTests(unittest.TestCase):
         self.assertIn("rung01", SUBSECTIONS)
         self.assertIn("rung04", SUBSECTIONS)
         self.assertIn("rung08", SUBSECTIONS)
+
+    def test_cli_rung_dry_run_matches_frozen(self) -> None:
+        import io
+        from unittest import mock
+        from walk.cli import cli_main
+
+        buf = io.StringIO()
+        argv = list(sys.argv)
+        try:
+            with mock.patch("sys.stdout", buf):
+                rc = cli_main(["--rung", "2", "--dry-run"])
+        finally:
+            sys.argv = argv
+        self.assertEqual(rc, 0)
+        ids = [
+            ln.split()[1]
+            for ln in buf.getvalue().splitlines()
+            if ln.startswith("dry-run ")
+        ]
+        self.assertEqual(ids, FROZEN_ROWS_02)
 
 
 if __name__ == "__main__":
