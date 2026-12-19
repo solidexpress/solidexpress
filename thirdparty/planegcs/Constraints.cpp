@@ -47,6 +47,7 @@ namespace GCS
 // Constraints
 ///////////////////////////////////////
 
+// SX determinism: Constraint* maps/sets order by this, not by malloc address.
 static unsigned long long next_constraint_serial()
 {
     static thread_local unsigned long long counter = 0;

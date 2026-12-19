@@ -53,6 +53,7 @@
 #include <iostream>
 #include <limits>
 #include <numbers>
+#include <unordered_map>
 
 #include "GCS.h"
 #include "qp_eq.h"
@@ -220,6 +221,39 @@ FullPivLU<MatrixdType>& FullPivLU<MatrixdType>::compute(const MatrixdType& matri
 
 namespace GCS
 {
+
+// SX determinism: creation-index registry for double* map/set keys.
+namespace
+{
+thread_local unsigned long long g_next_param_serial = 0;
+thread_local std::unordered_map<const double*, unsigned long long> g_param_serial;
+}  // namespace
+
+void clearParamSerials()
+{
+    g_next_param_serial = 0;
+    g_param_serial.clear();
+}
+
+void registerParam(double* p)
+{
+    if (!p) {
+        return;
+    }
+    if (g_param_serial.find(p) != g_param_serial.end()) {
+        return;
+    }
+    g_param_serial[p] = ++g_next_param_serial;
+}
+
+unsigned long long paramSerial(const double* p)
+{
+    auto it = g_param_serial.find(p);
+    if (it != g_param_serial.end()) {
+        return it->second;
+    }
+    return ~0ull;
+}
 
 class SolverReportingManager
 {
@@ -504,6 +538,8 @@ System::System()
     , DL_tolxRedundant(1E-80)
     , DL_tolfRedundant(1E-10)
 {
+    // SX determinism: drop leftover param serials from a previous System on this thread.
+    clearParamSerials();
     // currently Eigen only supports multithreading for multiplications
     // There is no appreciable gain from using more threads
 #ifdef EIGEN_SPARSEQR_COMPATIBLE
@@ -574,6 +610,8 @@ int System::addConstraint(Constraint* constr)
     clist.push_back(constr);
     VEC_pD constr_params = constr->params();
     for (const auto& param : constr_params) {
+        // SX determinism: assign a creation index before the pointer is a map key.
+        registerParam(param);
         // jacobi.set(constr, *param, 0.);
         c2p[constr].push_back(param);
         p2c[param].push_back(constr);
@@ -1724,6 +1762,7 @@ void System::declareUnknowns(VEC_pD& params)
     plist = params;
     pIndex.clear();
     for (int i = 0; i < int(plist.size()); ++i) {
+        registerParam(plist[i]);  // SX determinism
         pIndex[plist[i]] = i;
     }
     hasUnknowns = true;
@@ -4540,11 +4579,13 @@ int System::solve(SubSystem* subsysA, SubSystem* subsysB, bool /*isFine*/, bool 
         subsysA->getParamList(plistA);
         subsysB->getParamList(plistB);
 
-        std::sort(plistA.begin(), plistA.end());
-        std::sort(plistB.begin(), plistB.end());
+        // SX determinism: union by creation index, not pointer address.
+        std::sort(plistA.begin(), plistA.end(), ParamLess{});
+        std::sort(plistB.begin(), plistB.end(), ParamLess{});
 
         VEC_pD::const_iterator it;
-        it = std::set_union(plistA.begin(), plistA.end(), plistB.begin(), plistB.end(), plistAB.begin());
+        it = std::set_union(plistA.begin(), plistA.end(), plistB.begin(), plistB.end(),
+                            plistAB.begin(), ParamLess{});
         plistAB.resize(it - plistAB.begin());
     }
     int xsize = plistAB.size();

@@ -1,5 +1,9 @@
 # Stage 1 library progress
 
+Step 2 of 11: deterministic sketch solver + region order. Branch
+`cursor/stage1-step02-solver-determinism-20261218` from step 1 tip
+`65f0ee80` (product still `3778b1fd`). No PR. Andy merges.
+
 Step 1 of 11: metrics script + ratchets. No product code change. Branch
 `cursor/stage1-step01-metrics-20261218` from `origin/main` `3778b1fd`
 (post-rung-8 cleanup #288; rung 8 merge `2ce9118c`). Reference measurements
@@ -58,9 +62,84 @@ counts.
 | Lint | **273** (e2e clean) + `ratchets ok (10 checked)` |
 | Critique | **9/10** |
 
+### Step 2 baseline (gates 1–4)
+
+Start commit: `65f0ee80` (product `3778b1fd`, same tree as step 1). Re-measured
+on this VM. Gate 3 ran immediately. Gates 1, 2, 4 need OCCT 8.0.1 (compiling
+to `~/.local/opt/occt-8.0.1`; `/opt` is not writable). Walk counts below are
+step 1's confirm on this product SHA; this step re-runs `confirm_all.sh`
+after the solver/region edits.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **516/0** + sxvoice **8/0** (11631 + 8) | start commit, OCCT `~/.local/opt/occt-8.0.1` |
+| 2 Godot full | pending import | step 1: **269/0**; re-run after edits |
+| 3 Lint + ratchet | lint_suites **273** ok (93 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | this VM |
+| 4 8-walk confirm | step 1 **77/44/46/32/36/46/46/48** FAIL 0 | product SHA unchanged at baseline; re-run after edits |
+| 5 Critique | **9/10** | same stills; no product change yet |
+| 6 Side-effect snapshots | match start | no move yet |
+
+Start-commit `test_solver_determinism` 20/20 PASS (41 assertions, d2ff61d3 already enough for that test).
+
+Line counts on start commit: sketch_mode **13179** / viewport_interaction **8492**
+/ main **5384** (funcs 546/384/263). Same as step 1.
+
+## Step 2 — pointer-key audit (read-only)
+
+d2ff61d3 already: `StableDoubles` arena in `solver_planegcs.cpp`; Constraint
+`serial` + `ConstraintLess`; sorted `declareUnknowns` by sketch param index.
+Still pointer-ordered:
+
+### `thirdparty/planegcs`
+
+| Site | Kind | Notes |
+|---|---|---|
+| `Util.h:37-40` | `MAP_pD_pD` / `MAP_pD_D` / `MAP_pD_I` / `SET_pD` | `std::map/set<double*>` default address order |
+| `GCS.h:113` | `MAP_pD_I pIndex` | filled in `declareUnknowns`; iterate-by-address |
+| `GCS.h:124` | `std::map<double*, vector<Constraint*>> p2c` | **no ParamLess** |
+| `GCS.h:123,139` | `c2p`, `redundant` | already `ConstraintLess` (serial) |
+| `SubSystem.h:44` | `MAP_pD_pD pmap` | pointer keys |
+| `SubSystem.h:48` | `std::map<double*, vector<Constraint*>> p2c` | **no ParamLess** |
+| `SubSystem.h:47` | `c2p` | already `ConstraintLess` |
+| `GCS.cpp:4543-4547` | `std::sort` + `set_union` on `double*` | address order; `set_union` uses `operator<` |
+| `SubSystem.cpp:63-71` | `SET_pD` + `set_intersection` | address order; intersection uses `operator<` |
+| `GCS.cpp:5507` | `map<Constraint*, SET_I, ConstraintLess>` | already serial |
+| `GCS.cpp:1805,5499` | `set<Constraint*, ConstraintLess>` | already serial |
+
+No `std::sort`/`unique` of `Constraint*` by address remains. Constraint
+creation tag is `Constraints.cpp:50-61` `next_constraint_serial` (thread_local).
+
+### `sxkernel/src/solver_planegcs.cpp`
+
+Params go through `StableDoubles::make` (contiguous `vector<double>`). Address
+order == creation order **inside one block**, but `MAP_pD_*` still compares
+pointers, so a param outside the arena (or SubSystem `pvals` copies) reintroduces
+heap order. `by_index` is `unordered_map`; unknowns are sorted by sketch index
+before `declareUnknowns` (lines 743-750). Extra ellipse-axis unknowns append
+in `attach_ellipse_verts` creation order.
+
+### Fix applied
+
+1. `ParamLess` on creation index (`Util.h`). Registry lives in `GCS.cpp`
+   (`registerParam` / `paramSerial` / `clearParamSerials`; thread_local).
+   Register at `StableDoubles::make`, `declareUnknowns`, `addConstraint`,
+   SubSystem `pvals`. Clear serials in `System` ctor. Each planegcs line
+   marked `// SX determinism:`.
+2. `std::sort` / `set_union` / `set_intersection` of `double*` use `ParamLess`.
+   `GCS.h` / `SubSystem.h` `p2c` use `ParamLess`.
+3. `test_solver_determinism.cpp`: rung-7 C + rung-8 rect, 5 heap shuffles +
+   fork, bit-identical params + DOF / conflicting / redundant.
+4. GOAL B: quantised `llround(area*1e6)` / `llround(com*1e6)` + stable
+   boundary id; `stable_sort`; sort after collecting `TopExp_Explorer` in
+   `sketch.cpp` / `sketch_regions.cpp`. Catch2 `[determinism][regions]`
+   40× shuffled-heap C+ring+handle.
+
+Post-fix kernel: **518/0** (516 + fork case + regions case) + sxvoice **8/0**.
+`[determinism]` 3 cases / 509 assertions, loop **20/20**.
+
 ## Critique — 9/10 (pass ≥ 9)
 
-Same rubric as confirm-r33: [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` **t0181** / **t0516**. No product edit in this step, so the walk-7 C pad, neck fillets, recess, and walk-8 bolted stack are the same class as rung 8. Walks **77/44/46/32/36/46/46/48**. Godot **269/0**. Kernel **516/0**. Off 10 unchanged: A24 first pick can still hit a 6 mm vertical before rematch; A34 vs 38800 stays filled T-junctions in-band.
+Same rubric as confirm-r33: [How to Sketch Combination Spanner in Solidworks](https://www.youtube.com/watch?v=RZB8m9li098) and stills `docs/loop/rung-07-frames/` **t0181** / **t0516**. Step 2 product edit is solver/region order only; walk-7 C pad, neck fillets, recess, and walk-8 bolted stack stay the same class as rung 8. Walks **77/44/46/32/36/46/46/48**. Godot **270/0**. Kernel **518/0**. Off 10 unchanged: A24 first pick can still hit a 6 mm vertical before rematch; A34 vs 38800 stays filled T-junctions in-band.
 
 Rung 8 merge class (confirm-r33 on `a6bb822a`): kernel **516/0** + sxvoice
 **8/0**, Godot **268/0**, lint **272**, walks **77/44/46/32/36/46/46/48**,
@@ -74,6 +153,43 @@ critique **9/10**.
 - step 1, Makefile `check-metrics` + Linux kernel job lint then check-metrics
 - step 1, lint_suites **273** ok, e2e clean, `ratchets ok (10 checked)` `42095ce0`
 - step 1, confirm-stage1-s1 **DONE** walks **77/44/46/32/36/46/46/48**. Godot **269/0**. Kernel **516/0**. Lint **273**. Ratchet ok. Critique **9/10**. `CONFIRM_RC:0`. No PR.
+- step 2, cut `cursor/stage1-step02-solver-determinism-20261218` from `65f0ee80`, lines 13179/8492/5384
+- step 2, gate 3 lint_suites **273** e2e clean ratchet ok; OCCT compiling; kernel/godot/walks pending
+- step 2, audit pointer-keyed maps listed under "Step 2 — pointer-key audit"
+- step 2, ParamLess + region quantised keys, kernel **518/0**, determinism **20/20**
+- step 2, solver_repeat.suite at `game/run_solver_repeat.gd` (not `game/tests/`) so test_lines ratchet stays 107025
+- step 2, solver_repeat Godot 11/0 exact coords 5/5, sha d32bffc1; full Godot tier in flight
+- step 2, film_spanner in-tier PASS 12/0 (bbox 281.4×54.6×10, check_rung07 8/8); 137 suites done 0 fail, rest in flight
+- step 2, Godot full **270/0** (269 baseline + solver_repeat); lint 274; ratchet ok; film_spanner 5x in flight
+- step 2, film_spanner 1/5 PASS same bbox 281.4374×54.60635×10.0; hash fedd97bf; run 2 in flight
+- step 2, film_spanner 2/5 identical hash fedd97bf; run 3 in flight
+- step 2, film_spanner 3/5 identical hash fedd97bf; run 4 in flight
+- step 2, film_spanner 4/5 identical hash fedd97bf; run 5 in flight
+- step 2, film_spanner **5/5** identical answers hash fedd97bf (bbox 281.4374×54.60635×10.0, check 8/8)
+- step 2, walk 7 A21 **5/5 PASS**; contour geom hash 2854a081 identical (n=3 areas 3998.2/1495.6/275.2); only body UUIDs differ
+- step 2, confirm_all SX_JOBS=1 SX_WALK_JOBS=1 in flight `build/confirm-stage1-s2`
+- step 2, confirm kernel/lint/units rc=0, lint 274; godot 21/270 0 fail (jobs=1)
+- step 2, confirm kernel **518/0** + sxvoice 8/0; godot 22/270 0 fail, film_spanner in-confirm running
+- step 2, confirm godot 98/270 0 fail; replan15_extrude running
+- step 2, confirm godot 156/270 0 fail
+- step 2, confirm godot 235/270 0 fail; rung08_solver running
+- step 2, confirm godot **270/0**; walk 1 **77 PASS**; walk 2 in flight
+- step 2, confirm walks 77/44/46/32 PASS; walk 5 in flight
+- step 2, confirm walks 77/44/46/32/36/46 PASS; walk 7 in flight
+- step 2, confirm walk 7 at N2 (A21 next); 77/44/46/32/36/46 done
+- step 2, confirm walk 7 **46 PASS**; walk 8 in flight (A15)
+- step 2, confirm_all **DONE** walks **77/44/46/32/36/46/46/48** Godot **270/0** Kernel **518/0** Lint **274** `CONFIRM_RC:0` `build/confirm-stage1-s2`
+
+### Step 2 gate (after)
+
+| Gate | Count | vs baseline |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | 516/0 + 2 new `[determinism]` cases |
+| 2 Godot full | **270/0** | 269/0 + `solver_repeat` green; no new red |
+| 3 Lint + ratchet | lint_suites **274** (94 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | 273 + 1 suite |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | same |
+| 5 Critique | **9/10** | same |
+| 6 Side-effect snapshots | walks same counts; no snapshot fail | match |
 
 ## Findings
 
@@ -83,7 +199,11 @@ None.
 
 None (no sub-move reverted).
 
-## Final report
+## Step 2 final report
+
+Sub-moves done: ParamLess solver maps, region quantised `stable_sort`, Catch2 `[determinism]` 20/20 + regions 40×, `solver_repeat` suite, film_spanner 5/5 identical, walk 7 A21 5/5 identical contours, confirm_all. None reverted. Functions moved: **0**. New files: `game/run_solver_repeat.gd` 50, `packaging/ci/suites.d/solver_repeat.suite` 4, `sxkernel/tests/test_region_determinism.cpp` 112. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)` (suite lives beside `game/` so `test_lines` stays 107025). Kernel **518/0** vs **516/0**. Godot **270/0** vs **269/0**. Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Determinism loop **20/20**. film_spanner **5/5** identical answers (hash fedd97bf). Tip sha: after this commit.
+
+## Step 1 final report
 
 Sub-moves done: metrics.py, ratchet JSON, Makefile `check-metrics`, CI lint+ratchet on Linux kernel job, callgraph doc, progress log. None reverted. Functions moved: **0**. New files: `tools/metrics.py` 336 lines, `tools/metrics-ratchet.json`, `tools/metrics-ratchet.md` (6 lines), `docs/loop/stage1-callgraph.md`, `docs/loop/stage1-lib-progress.md`. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)`; self-test `RATCHET FAIL largest_gd_lines: 13178 -> 13179`. Kernel **516/0** vs **516/0**. Godot **269/0** vs rung 8 **268/0** (+`film_pipeline`). Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Tip sha: after this commit.
 

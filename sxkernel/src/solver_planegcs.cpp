@@ -58,10 +58,8 @@ static bool point_left_of_line(const GCS::Point& point, const GCS::Line& line) {
 
 // All numbers GCS keeps pointers to (sketch params, ellipse axis ends, spline
 // poles, dimension values) live in ONE block, handed out in creation order.
-// planegcs orders its maps/sets by pointer value (std::map<double*,...>), so
-// pointers from separate new double() calls made the solve order, the redundant
-// count and the last-digit results depend on malloc layout (ASLR, environment,
-// heap history). One block makes address order == creation order.
+// SX determinism: ParamLess orders MAP_pD_* / SET_pD / p2c by creation index
+// (registerParam), not malloc address, so SubSystem pvals copies stay stable.
 struct StableDoubles {
     std::vector<double> block;
     size_t used = 0;
@@ -69,7 +67,9 @@ struct StableDoubles {
     double* make(double v) {
         if (used >= block.size()) throw std::length_error("StableDoubles capacity");
         block[used] = v;
-        return &block[used++];
+        double* p = &block[used++];
+        GCS::registerParam(p);  // SX determinism: creation index == push order
+        return p;
     }
     void push_back(double v) { make(v); }
     double& back() { return block[used - 1]; }

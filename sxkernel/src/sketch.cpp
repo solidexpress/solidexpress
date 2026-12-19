@@ -54,9 +54,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <optional>
 #include <set>
 #include <sstream>
+#include <string>
+#include <tuple>
 #include <vector>
 
 namespace sx {
@@ -909,6 +912,61 @@ gp_Pnt face_com(const TopoDS_Shape& face) {
     return props.CentreOfMass();
 }
 
+long long q6(double v) { return std::llround(v * 1e6); }
+
+std::string edge_sort_key(const TopoDS_Edge& e) {
+    BRepAdaptor_Curve c(e);
+    gp_Pnt a = c.Value(c.FirstParameter());
+    gp_Pnt b = c.Value(c.LastParameter());
+    auto ta = std::make_tuple(q6(a.X()), q6(a.Y()), q6(a.Z()));
+    auto tb = std::make_tuple(q6(b.X()), q6(b.Y()), q6(b.Z()));
+    if (tb < ta) std::swap(a, b);
+    char buf[192];
+    std::snprintf(buf, sizeof buf, "%lld %lld %lld %lld %lld %lld", q6(a.X()), q6(a.Y()),
+                  q6(a.Z()), q6(b.X()), q6(b.Y()), q6(b.Z()));
+    return buf;
+}
+
+// Stable face id from the boundary: sorted quantized edge endpoints (the
+// identity of the sketch entities that bound the face, without depending on
+// TopExp order or OCCT handle addresses).
+std::string face_boundary_id(const TopoDS_Shape& face) {
+    std::vector<std::string> keys;
+    for (TopExp_Explorer ex(face, TopAbs_EDGE); ex.More(); ex.Next())
+        keys.push_back(edge_sort_key(TopoDS::Edge(ex.Current())));
+    std::sort(keys.begin(), keys.end());
+    std::string id;
+    for (const auto& k : keys) {
+        if (!id.empty()) id += '|';
+        id += k;
+    }
+    return id;
+}
+
+bool face_sort_less(const TopoDS_Shape& a, const TopoDS_Shape& b) {
+    const long long qa = q6(std::abs(shape::area(a)));
+    const long long qb = q6(std::abs(shape::area(b)));
+    if (qa != qb) return qa > qb;
+    const gp_Pnt ca = face_com(a), cb = face_com(b);
+    const long long ax = q6(ca.X()), bx = q6(cb.X());
+    if (ax != bx) return ax < bx;
+    const long long ay = q6(ca.Y()), by = q6(cb.Y());
+    if (ay != by) return ay < by;
+    const long long az = q6(ca.Z()), bz = q6(cb.Z());
+    if (az != bz) return az < bz;
+    return face_boundary_id(a) < face_boundary_id(b);
+}
+
+void sort_faces_by_area(std::vector<TopoDS_Shape>& faces) {
+    std::stable_sort(faces.begin(), faces.end(), face_sort_less);
+}
+
+void sort_edges_stable(std::vector<TopoDS_Edge>& edges) {
+    std::stable_sort(edges.begin(), edges.end(), [](const TopoDS_Edge& a, const TopoDS_Edge& b) {
+        return edge_sort_key(a) < edge_sort_key(b);
+    });
+}
+
 bool point_inside_face(const TopoDS_Face& face, const gp_Pnt& p) {
     BRepClass_FaceClassifier cls(face, p, 1e-6);
     return cls.State() == TopAbs_IN || cls.State() == TopAbs_ON;
@@ -923,10 +981,12 @@ TopoDS_Face wire_face(const gp_Pln& pln, const TopoDS_Wire& wire) {
 }
 
 TopoDS_Shape largest_face_below(const TopoDS_Shape& shape, double below) {
+    std::vector<TopoDS_Shape> faces;
+    for (TopExp_Explorer ex(shape, TopAbs_FACE); ex.More(); ex.Next()) faces.push_back(ex.Current());
+    sort_faces_by_area(faces);
     TopoDS_Shape best;
     double best_a = -1.0;
-    for (TopExp_Explorer ex(shape, TopAbs_FACE); ex.More(); ex.Next()) {
-        const TopoDS_Shape f = ex.Current();
+    for (const auto& f : faces) {
         const double a = std::abs(shape::area(f));
         if (a < below - 1e-6 && a > best_a) {
             best_a = a;
@@ -1045,13 +1105,7 @@ std::vector<TopoDS_Shape> nest_solid_contours(const gp_Pln& pln,
         }
         contours.push_back(face);
     }
-    std::sort(contours.begin(), contours.end(), [](const TopoDS_Shape& a, const TopoDS_Shape& b) {
-        double aa = shape::area(a), ba = shape::area(b);
-        if (std::abs(aa - ba) > 1e-9) return aa > ba;
-        gp_Pnt ca = face_com(a), cb = face_com(b);
-        if (std::abs(ca.X() - cb.X()) > 1e-9) return ca.X() < cb.X();
-        return ca.Y() < cb.Y();
-    });
+    sort_faces_by_area(contours);
     return contours;
 }
 
@@ -1124,8 +1178,12 @@ std::vector<TopoDS_Shape> contours_by_planar_split(const gp_Pln& pln, const gp_A
 
     std::vector<TopoDS_Face> simple_faces;
     std::vector<TopoDS_Wire> wires;
-    for (TopExp_Explorer ex(splitter.Shape(), TopAbs_FACE); ex.More(); ex.Next()) {
-        TopoDS_Face f = TopoDS::Face(ex.Current());
+    std::vector<TopoDS_Shape> split_faces;
+    for (TopExp_Explorer ex(splitter.Shape(), TopAbs_FACE); ex.More(); ex.Next())
+        split_faces.push_back(ex.Current());
+    sort_faces_by_area(split_faces);
+    for (const auto& sh : split_faces) {
+        TopoDS_Face f = TopoDS::Face(sh);
         Bnd_Box fb;
         BRepBndLib::Add(f, fb);
         double fx0, fy0, fz0, fx1, fy1, fz1;
@@ -1157,9 +1215,10 @@ struct CircPad {
 
 bool face_has_inner_wire(const TopoDS_Shape& s) {
     if (s.IsNull() || s.ShapeType() != TopAbs_FACE) return false;
-    int nw = 0;
-    for (TopExp_Explorer wx(TopoDS::Face(s), TopAbs_WIRE); wx.More(); wx.Next()) ++nw;
-    return nw > 1;
+    std::vector<TopoDS_Wire> ws;
+    for (TopExp_Explorer wx(TopoDS::Face(s), TopAbs_WIRE); wx.More(); wx.Next())
+        ws.push_back(TopoDS::Wire(wx.Current()));
+    return ws.size() > 1;
 }
 
 bool any_face_has_inner_wire(const std::vector<TopoDS_Shape>& faces) {
@@ -1191,15 +1250,6 @@ bool sliver_inside_larger_pad(const gp_Pnt& com, double area,
     return false;
 }
 
-void sort_faces_by_area(std::vector<TopoDS_Shape>& faces) {
-    std::sort(faces.begin(), faces.end(), [](const TopoDS_Shape& a, const TopoDS_Shape& b) {
-        const double aa = std::abs(shape::area(a)), ba = std::abs(shape::area(b));
-        if (std::abs(aa - ba) > 1e-9) return aa > ba;
-        const gp_Pnt ca = face_com(a), cb = face_com(b);
-        if (std::abs(ca.X() - cb.X()) > 1e-9) return ca.X() < cb.X();
-        return ca.Y() < cb.Y();
-    });
-}
 
 // Power Trim of overlapping hexes leaves ~6.5 mm² star-tip cells inside Ø33.
 // They are not Selected Contours (film/boss show C + ring + handle).
@@ -1738,8 +1788,11 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
     std::vector<TopoDS_Edge> all_edges;
     for (const auto& s : segs) all_edges.push_back(s.edge);
     for (const auto& cw : circle_wires) {
+        std::vector<TopoDS_Edge> es;
         for (TopExp_Explorer ex(cw, TopAbs_EDGE); ex.More(); ex.Next())
-            all_edges.push_back(TopoDS::Edge(ex.Current()));
+            es.push_back(TopoDS::Edge(ex.Current()));
+        sort_edges_stable(es);
+        for (const auto& e : es) all_edges.push_back(e);
     }
     std::vector<CircPad> circs;
     for (const auto* ep : drawn) {
@@ -1966,8 +2019,11 @@ void sample_wire_uv(const TopoDS_Wire& wire, const TopoDS_Face& face, double def
         take_edge(TopoDS::Edge(exp.Current()));
     }
     if (!any) {
+        std::vector<TopoDS_Edge> es;
         for (TopExp_Explorer ex(wire, TopAbs_EDGE); ex.More(); ex.Next())
-            take_edge(TopoDS::Edge(ex.Current()));
+            es.push_back(TopoDS::Edge(ex.Current()));
+        sort_edges_stable(es);
+        for (const auto& e : es) take_edge(e);
     }
     if (loop.size() >= 2 && uv_near(loop.front(), loop.back())) loop.pop_back();
 }
@@ -1990,8 +2046,20 @@ std::vector<Sketch::ContourOutline> Sketch::contour_outlines(double deflection,
         const TopoDS_Wire outer_wire = BRepTools::OuterWire(face);
         ContourOutline region;
         region.area = shape::area(face);
-        for (TopExp_Explorer wx(face, TopAbs_WIRE); wx.More(); wx.Next()) {
-            const TopoDS_Wire wire = TopoDS::Wire(wx.Current());
+        std::vector<TopoDS_Wire> ws;
+        for (TopExp_Explorer wx(face, TopAbs_WIRE); wx.More(); wx.Next())
+            ws.push_back(TopoDS::Wire(wx.Current()));
+        std::stable_sort(ws.begin(), ws.end(), [](const TopoDS_Wire& a, const TopoDS_Wire& b) {
+            std::vector<std::string> ka, kb;
+            for (TopExp_Explorer ex(a, TopAbs_EDGE); ex.More(); ex.Next())
+                ka.push_back(edge_sort_key(TopoDS::Edge(ex.Current())));
+            for (TopExp_Explorer ex(b, TopAbs_EDGE); ex.More(); ex.Next())
+                kb.push_back(edge_sort_key(TopoDS::Edge(ex.Current())));
+            std::sort(ka.begin(), ka.end());
+            std::sort(kb.begin(), kb.end());
+            return ka < kb;
+        });
+        for (const auto& wire : ws) {
             std::vector<std::array<double, 2>> loop;
             sample_wire_uv(wire, face, deflection, origin, x_dir, y_dir, loop);
             if (wire.IsSame(outer_wire)) region.outer = std::move(loop);
