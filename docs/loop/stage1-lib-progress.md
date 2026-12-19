@@ -293,6 +293,7 @@ after SessionState lands).
 - step 4, confirm godot **271/0**; walk 1 in flight (wrench 28/28, N23/A12 PASS)
 - step 4, walks **77/44/46/32** rc=0; walk 5 in flight
 - step 4, walks **77/44/46/32/36**; walk 6 in flight
+- step 4, walks **77/44/46/32/36/46/46**; walk 8 in flight
 
 ## Step 1 final report
 
