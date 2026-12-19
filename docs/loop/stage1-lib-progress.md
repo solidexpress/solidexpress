@@ -215,7 +215,7 @@ Start commit: `3a486ba1`. Product scripts unchanged vs step 2
 | Gate | Count | Notes |
 |---|---|---|
 | 1 Kernel | **518/0** + sxvoice **8/0** (12099 + 8) | same as step 2 after |
-| 2 Godot full | in flight (`KEEP_GOING=1 make test-godot`) | step 2 after: **270/0** |
+| 2 Godot full | **270/0** (`GODOT_RC:0`) | same as step 2 after; no new red |
 | 3 Lint + ratchet | lint_suites **274** ok (94 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked); `failure_shot_bytes` 0 | |
 | 4 8-walk confirm | not started | step 2 **77/44/46/32/36/46/46/48** FAIL 0 |
 | 5 Critique | **9/10** | no product change |
@@ -228,6 +228,7 @@ GOAL B: one walk engine. Dry-run row list saved `docs/loop/stage1-walk-rows-befo
 - step 3, cut branch from `3a486ba1`, GOAL A images untracked, retention 90
 - step 3, kernel **518/0** + sxvoice **8/0**, lint **274**, ratchet ok
 - step 3, fold walk apps + shared chrome helpers; dry-run diff empty
+- step 3, Godot full **270/0**; starting confirm_all `build/confirm-stage1-s3` `8c2b9486`
 
 ## Step 1 final report
 
