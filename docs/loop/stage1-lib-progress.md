@@ -284,6 +284,7 @@ after SessionState lands).
 - step 4, File→New chrome skip: cancel() reset(ESC) overwrote pending; preserve NEW/OPEN/SUITE_BOOT. replan13_arm 140/0 session_state 31/0 r08 61/0
 - step 4, ratchet VI **8491** tutorial **920**; main still 5384; godot-full2 in flight (expect 271/0)
 - step 4, godot-full2 157/0 at 30min, film suites green; remaining replan suites
+- step 4, KEEP_GOING test-godot **271/0** (was 270 + session_state). confirm_all SX_JOBS=1 started build/confirm-stage1-s4
 
 ## Step 1 final report
 
