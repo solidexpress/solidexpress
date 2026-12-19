@@ -4,13 +4,7 @@ Rows call these helpers. Pixel positions come from project(), never literals.
 """
 from __future__ import annotations
 
-import subprocess
-import sys
-
-from sxdrive import SxError
-from walk import proc
 from walk.chrome import WalkChrome
-from walk.gates import run_kernel, run_tier, take
 
 # Vertical corner → view key. Iso (yaw -35) shows the two y=0 edges.
 # Right and Left show the y=W edges on the +X and -X faces.
@@ -35,6 +29,7 @@ FEATURE_ORDER = (
 
 class WalkUI02(WalkChrome):
     _RUNG = 2
+    _RAIL_LABELS = {"Rect", "Smart Dim", "Circle", "Convert", "Select"}
     _INTENDED = (
         "Dimension must be a positive number",
         "limit",
@@ -81,46 +76,6 @@ class WalkUI02(WalkChrome):
         vert = [ln for ln in self.profile_lines() if abs(self._pt(ln["start"])[0] - self._pt(ln["end"])[0]) < 0.5]
         return max(vert, key=lambda ln: self._pt(ln["start"])[0], default=None)
 
-    def rail_label_nodes(self) -> list[dict]:
-        want = {"Rect", "Smart Dim", "Circle", "Convert", "Select"}
-        nodes = []
-        for c in (self.refresh("controls").get("controls") or []):
-            if str(c.get("text", "")) in want:
-                nodes.append(c)
-        return nodes
-
-    def try_extrude(self, distance: str, op: str = "New", end: str = "Blind", apply: bool = True) -> dict:
-        self._ensure_finish_bar()
-        self.set_option("finish:Op", op)
-        self.set_option("finish:End", end)
-        shown = self.type_into("finish:Distance", distance)
-        self.refresh("finish")
-        op_text = self.field("finish:Op")
-        end_text = self.field("finish:End")
-        if op_text == "" or end_text == "":
-            self.d.wait_idle(frames=3)
-            self.refresh("finish")
-            op_text = self.field("finish:Op") or op_text
-            end_text = self.field("finish:End") or end_text
-        mark = self.mark()
-        reply = self.click("finish:Extrude", frames=8) if apply else {}
-        if apply:
-            self.d.wait_idle(frames=8)
-        results = self.result_texts(mark) if apply else []
-        self.refresh("status", "sketch", "finish")
-        bodies = list(self.refresh("bodies").get("bodies") or [])
-        return {
-            "field": shown,
-            "op": op_text,
-            "end": end_text,
-            "reply": reply,
-            "results": results,
-            "status": " | ".join(results) or str(reply.get("status", self.S())),
-            "sketch": bool((self.refresh("sketch").get("sketch") or {}).get("active")),
-            "bodies": bodies,
-            "names": self.feature_names(),
-        }
-
     def s0(self, width: float) -> dict:
         self.refresh("bodies")
         bodies = list(self.st.get("bodies") or [])
@@ -142,20 +97,6 @@ class WalkUI02(WalkChrome):
         if not (prefix and size_ok):
             evidence = "runner-gap: " + evidence
         return {"ok": prefix and size_ok, "evidence": evidence, "volume": body.get("volume")}
-
-    def select_body(self) -> str:
-        self.refresh("bodies", "selection")
-        if str((self.st.get("selection") or {}).get("body") or ""):
-            return self.S()
-        bodies = self.st.get("bodies") or []
-        if not bodies:
-            raise SxError("no body to select")
-        screen = bodies[0].get("screen")
-        if not screen:
-            screen = self.d.project(model=[50, self.width() * 0.5, 25])["screen"]
-        self.click(screen=screen)
-        self.refresh("selection", "status")
-        return self.S()
 
     def arm_fillet(self, radius: str = "10") -> dict:
         self.select_body()
@@ -229,14 +170,6 @@ class WalkUI02(WalkChrome):
         self.ctx["corner_edges"] = picked
         return picked
 
-    def pick_edge_again(self, edge_id: str, view: str = "") -> str:
-        if view:
-            self.d.key(view)
-            self.d.wait_idle(frames=2)
-        mark = self.mark()
-        reply = self.d.click(edge=edge_id, along=0.5)
-        return " | ".join(self.result_texts(mark)) or str(reply.get("status", self.S()))
-
     def apply_enter(self) -> str:
         mark = self.mark()
         # A focused Radius line commits the number and swallows Enter.
@@ -259,16 +192,6 @@ class WalkUI02(WalkChrome):
         else:
             self.refresh("controls")
         return {"face": str(sel.get("face") or ""), "status": str(reply.get("status", self.S())), "normal": reply.get("normal")}
-
-    def apply_shell(self, text: str) -> dict:
-        self.click("strip:shell")
-        self.refresh("controls")
-        shown = self.type_into("finish:Thickness", text)
-        mark = self.mark()
-        self.enter()
-        results = self.result_texts(mark)
-        field = str((self.control("finish:Thickness") or {}).get("text", ""))
-        return {"shown": shown, "field": field, "status": " | ".join(results) or self.S(), "names": self.feature_names()}
 
     def covered(self, rect: list) -> bool:
         if len(rect) < 4:
@@ -379,23 +302,6 @@ class WalkUI02(WalkChrome):
             for i in range(3)
         ]
 
-    def _ensure_finish_bar(self) -> None:
-        # Op / End live on the sketch finish bar. Exit Sketch hides that bar;
-        # the newest sketch's pencil is what shows it again.
-        snap = self.refresh("sketch", "controls")
-        active = bool((snap.get("sketch") or {}).get("active"))
-        ids = {str(c.get("id", "")) for c in (snap.get("controls") or [])}
-        if active and "finish:Op" in ids:
-            return
-        sketches = [n for n in self.feature_names() if str(n).startswith("sketch")]
-        if sketches:
-            self._pencil(sketches[-1])
-        for _ in range(6):
-            shown = {str(c.get("id", "")) for c in (self.refresh("controls").get("controls") or [])}
-            if "finish:Op" in shown:
-                return
-            self.d.wait_idle(frames=2)
-
     def edit_base_sketch(self) -> str:
         return self._pencil(FEATURE_ORDER[0])
 
@@ -416,52 +322,3 @@ class WalkUI02(WalkChrome):
         self.open_file(name)
         self.refresh("status", "timeline", "sketch")
         return {"status": self.S(), "names": self.feature_names()}
-
-    def headless(self) -> dict[str, dict]:
-        keys = ("kernel", "godot", "lint", "unit", "registry", "errors")
-        if not self.run_a15:
-            blocked = "BLOCKED-by-flag: pass --a15"
-            return {key: {"ok": False, "evidence": blocked} for key in keys}
-        # Read the walk log first: stopping the GUI closes it, and the
-        # relaunch below truncates the file.
-        errors = self.log_errors()
-        owned = take("kernel")
-        if owned is not None:
-            return self._headless_report(
-                owned, run_tier(self), take("lint_suites"), take("unit_rung02"), take("registry"), errors,
-            )
-        self._release_project()
-        try:
-            # `make test-kernel` re-runs cmake. This snapshot's configure does
-            # not finish, so the kernel binaries already built are run directly.
-            kernel = self._kernel_tests()
-            godot = run_tier(self)
-            lint = proc.run([sys.executable, "tools/lint_suites.py"], cwd=self.repo)
-            unit = proc.run([sys.executable, "tools/test_check_rung02.py"], cwd=self.repo)
-            registry = proc.run([sys.executable, "tools/test_walk_registry.py"], cwd=self.repo)
-        finally:
-            # The row's dialog check still talks to the bridge.
-            if getattr(self, "proc", None) is None or self.proc.poll() is not None:
-                self.launch()
-        return self._headless_report(kernel, godot, lint, unit, registry, errors)
-
-
-
-    def _release_project(self) -> None:
-        # Import and the kernel tests need the project. The open GUI holds it.
-        self.d.close()
-        proc = getattr(self, "proc", None)
-        if proc is not None and proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait(timeout=5)
-        log_fp = getattr(self, "log_fp", None)
-        if log_fp is not None and not log_fp.closed:
-            log_fp.close()
-
-
-    def _kernel_tests(self) -> subprocess.CompletedProcess:
-        return run_kernel(self.repo)

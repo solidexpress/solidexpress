@@ -12,20 +12,6 @@ from walk.rung7.ui07 import NeckPolicy, STAGE_FILE
 
 class DressGestures:
 
-    def select_body(self) -> str:
-        self.refresh("bodies", "selection")
-        if str((self.st.get("selection") or {}).get("body") or ""):
-            return self.S()
-        bodies = self.st.get("bodies") or []
-        if not bodies:
-            return self.S()
-        screen = bodies[0].get("screen")
-        if screen:
-            self.click(screen=screen)
-            self.d.wait_idle(frames=2)
-            self.refresh("selection", "status")
-        return self.S()
-
     def arm_fillet(self, radius: str) -> dict:
         self.select_body()
         self.d.key("7")

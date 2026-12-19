@@ -435,16 +435,130 @@ class WalkChrome:
         self.d.wait_idle(frames=2)
         self.click(f"popup:{name}")
 
+    def rail_label_nodes(self) -> list[dict]:
+        want = getattr(self, "_RAIL_LABELS", {"Rect", "Smart Dim", "Circle", "Convert", "Select"})
+        nodes = []
+        for c in (self.refresh("controls").get("controls") or []):
+            if str(c.get("text", "")) in want:
+                nodes.append(c)
+        return nodes
+
+    def try_extrude(
+        self, distance: str, op: str = "New", end: str = "Blind", apply: bool = True,
+        keep: set[str] | None = None,
+    ) -> dict:
+        self._ensure_finish_bar()
+        self.set_option("finish:Op", op)
+        self.set_option("finish:End", end)
+        shown = self.type_into("finish:Distance", distance)
+        if keep:
+            self.set_contours(keep)
+        self.refresh("finish")
+        op_text = self.field("finish:Op")
+        end_text = self.field("finish:End")
+        if op_text == "" or end_text == "":
+            self.d.wait_idle(frames=3)
+            self.refresh("finish")
+            op_text = self.field("finish:Op") or op_text
+            end_text = self.field("finish:End") or end_text
+        mark = self.mark()
+        reply = self.click("finish:Extrude", frames=8) if apply else {}
+        if apply:
+            self.d.wait_idle(frames=8)
+        results = self.result_texts(mark) if apply else []
+        self.refresh("status", "sketch", "finish", "bodies", "features")
+        bodies = list(self.st.get("bodies") or [])
+        return {
+            "field": shown,
+            "op": op_text if keep is None else self.field("finish:Op"),
+            "end": end_text if keep is None else self.field("finish:End"),
+            "reply": reply,
+            "results": results,
+            "status": " | ".join(results) or str(reply.get("status", self.S())),
+            "sketch": bool((self.refresh("sketch").get("sketch") or {}).get("active")),
+            "bodies": bodies,
+            "names": self.feature_names(),
+        }
+
+    def _select_body_fallback_xyz(self):
+        n = self._rung()
+        if n == 2:
+            return [50, self.width() * 0.5, 25]
+        if n == 3:
+            return [0, 0, self.height() * 0.5]
+        if n == 5:
+            return [0, 0, self.mm("L0") * 0.5]
+        return None
+
+    def select_body(self) -> str:
+        self.refresh("bodies", "selection")
+        if str((self.st.get("selection") or {}).get("body") or ""):
+            return self.S()
+        bodies = self.st.get("bodies") or []
+        if not bodies:
+            if self._rung() in (6, 7):
+                return self.S()
+            raise SxError("no body to select")
+        screen = bodies[0].get("screen")
+        if not screen:
+            xyz = self._select_body_fallback_xyz()
+            if xyz is not None:
+                screen = self.d.project(model=list(xyz))["screen"]
+        if screen:
+            self.click(screen=screen)
+            if self._rung() in (6, 7):
+                self.d.wait_idle(frames=2)
+            self.refresh("selection", "status")
+        return self.S()
+
+    def _release_numeric_focus(self) -> None:
+        focus = str(self.refresh("focus").get("focus", ""))
+        if "LineEdit" not in focus and "Spin" not in focus:
+            return
+        self.d.key("enter")
+        self.d.wait_idle(frames=2)
+
+    def pick_edge_again(self, edge_id: str, view: str = "") -> str:
+        if view:
+            self._release_numeric_focus()
+            self.d.key(view)
+            self.d.wait_idle(frames=8 if self._rung() == 3 else 2)
+        mark = self.mark()
+        reply = self.d.click(edge=edge_id, along=0.5)
+        return " | ".join(self.result_texts(mark)) or str(reply.get("status", self.S()))
+
+    def apply_shell(self, text: str) -> dict:
+        self.click("strip:shell")
+        self.refresh("controls")
+        shown = self.type_into("finish:Thickness", text)
+        mark = self.mark()
+        if self._rung() == 5:
+            self.click("finish:Ok")
+            self.d.wait_idle(frames=8)
+        else:
+            self.enter()
+        results = self.result_texts(mark)
+        field = str((self.control("finish:Thickness") or {}).get("text", ""))
+        return {
+            "shown": shown,
+            "field": field,
+            "status": " | ".join(results) or self.S(),
+            "names": self.feature_names(),
+        }
+
     def _ensure_finish_bar(self) -> None:
+        # Op / End live on the sketch finish bar. Exit Sketch hides that bar;
+        # the newest sketch's pencil is what shows it again.
         snap = self.refresh("sketch", "controls")
         active = bool((snap.get("sketch") or {}).get("active"))
         ids = {str(c.get("id", "")) for c in (snap.get("controls") or [])}
         if active and "finish:Op" in ids:
             return
-        if not active:
-            sketches = [n for n in self.feature_names() if str(n).startswith("sketch")]
-            if sketches:
-                self._pencil(sketches[-1])
+        sketches = [n for n in self.feature_names() if str(n).startswith("sketch")]
+        # Rung 2 always reopens the last sketch when the bar is gone; other
+        # rungs only pencil when the sketch is already inactive.
+        if sketches and (not active or self._rung() == 2):
+            self._pencil(sketches[-1])
         for _ in range(6):
             shown = {str(c.get("id", "")) for c in (self.refresh("controls").get("controls") or [])}
             if "finish:Op" in shown:
