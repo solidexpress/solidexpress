@@ -288,6 +288,7 @@ after SessionState lands).
 - step 4, confirm kernel.rc=0 lint 0; in-confirm godot 22/0 (SX_JOBS=1, film_spanner)
 - step 4, confirm godot 24/0 still in film suites (ubc_wrench_pointer)
 - step 4, confirm godot 108/0 at 46min (SX_JOBS=1)
+- step 4, confirm godot 156/0 at 61min; replan5_smartdim
 
 ## Step 1 final report
 
