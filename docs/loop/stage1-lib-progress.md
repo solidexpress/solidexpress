@@ -168,6 +168,7 @@ critique **9/10**.
 - step 2, film_spanner **5/5** identical answers hash fedd97bf (bbox 281.4374×54.60635×10.0, check 8/8)
 - step 2, walk 7 A21 **5/5 PASS**; contour geom hash 2854a081 identical (n=3 areas 3998.2/1495.6/275.2); only body UUIDs differ
 - step 2, confirm_all SX_JOBS=1 SX_WALK_JOBS=1 in flight `build/confirm-stage1-s2`
+- step 2, confirm kernel/lint/units rc=0, lint 274; godot 21/270 0 fail (jobs=1)
 
 ## Findings
 
