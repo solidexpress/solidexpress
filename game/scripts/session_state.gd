@@ -57,13 +57,21 @@ static func sx_ui_reset(reason: int) -> void:
 		SxUi.reset_input_state()
 
 
+static func is_document_reason(reason: int) -> bool:
+	return reason == Reason.NEW or reason == Reason.OPEN or reason == Reason.SUITE_BOOT
+
+
 static func reset(reason: int) -> void:
 	if not _fn.has("sx_ui"):
 		_fn["sx_ui"] = sx_ui_reset
 	if _running:
 		return
 	_running = true
-	pending = reason
+	# File → New/Open/suite boot set pending first, then cancel() the sketch.
+	# That inner Esc must not overwrite the document reason, or the later
+	# _reset_document_tool_state door would skip chrome (finish Op/End).
+	if is_document_reason(reason) or not is_document_reason(pending):
+		pending = reason
 	for name in ORDER:
 		var fn: Callable = _fn.get(name, Callable())
 		if fn.is_valid():

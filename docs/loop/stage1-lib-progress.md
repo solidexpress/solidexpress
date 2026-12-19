@@ -281,6 +281,7 @@ after SessionState lands).
 - step 4, SketchSession + SessionState door + accessors; ratchet sketch_mode **13168**; OCCT in flight
 - step 4, accessors indented (Godot parse); kernel **518/0**; session_state **31/0**; rung08_state_sharing **61/0**; goldens match idle scratch
 - step 4, KEEP_GOING test-godot in flight at 646dd802 (film suites ~11min each; 4 jobs)
+- step 4, File→New chrome skip: cancel() reset(ESC) overwrote pending; preserve NEW/OPEN/SUITE_BOOT. replan13_arm 140/0 session_state 31/0 r08 61/0
 
 ## Step 1 final report
 
