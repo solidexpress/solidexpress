@@ -175,6 +175,7 @@ critique **9/10**.
 - step 2, confirm godot 235/270 0 fail; rung08_solver running
 - step 2, confirm godot **270/0**; walk 1 **77 PASS**; walk 2 in flight
 - step 2, confirm walks 77/44/46/32 PASS; walk 5 in flight
+- step 2, confirm walks 77/44/46/32/36/46 PASS; walk 7 in flight
 
 ## Findings
 
