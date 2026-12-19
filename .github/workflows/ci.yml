@@ -72,7 +72,7 @@ jobs:
 
   # PR/push compile check: macOS kernel against source-built OCCT 8.0.1.
   macos-kernel:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:

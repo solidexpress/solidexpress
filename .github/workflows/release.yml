@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to rebuild and re-upload (e.g. v0.1.7). Empty = use the dispatched ref / VERSION."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -21,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.ref }}
           submodules: recursive
 
       - name: Install build dependencies
@@ -48,7 +55,8 @@ jobs:
       - name: Resolve version
         id: ver
         run: |
-          if [[ "${GITHUB_REF_NAME}" =~ ^v(.+)$ ]]; then
+          ref_name="${{ inputs.tag || github.ref_name }}"
+          if [[ "${ref_name}" =~ ^v(.+)$ ]]; then
             echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           else
             echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
@@ -111,6 +119,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.ref }}
           submodules: recursive
 
       # Bump key when vcpkg packages/triplet change; sync EXPECTED_VCPKG_WIN_CACHE_KEY in scripts/release/test_windows_vcpkg_cache_key.py
@@ -164,7 +173,8 @@ jobs:
         id: ver
         shell: bash
         run: |
-          if [[ "${GITHUB_REF_NAME}" =~ ^v(.+)$ ]]; then
+          ref_name="${{ inputs.tag || github.ref_name }}"
+          if [[ "${ref_name}" =~ ^v(.+)$ ]]; then
             echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           else
             echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
@@ -173,6 +183,45 @@ jobs:
       - name: Sync VERSION
         shell: bash
         run: echo "${{ steps.ver.outputs.version }}" > VERSION
+
+      # Rebuilding an older tag (workflow_dispatch tag=v0.1.7) checks out that
+      # tag's fetch-godot-templates.sh, which still calls unzip directly. If
+      # unzip is missing, provide a small unzip shim that extracts with bsdtar
+      # (Windows tar.exe) or Python. No-op when unzip is on PATH.
+      - name: Provide unzip fallback for older tags
+        shell: bash
+        run: |
+          if command -v unzip >/dev/null 2>&1; then
+            echo "unzip found: $(command -v unzip)"
+            exit 0
+          fi
+          echo "unzip not on PATH; installing fallback shim"
+          shim="$RUNNER_TEMP/unzip-shim"
+          mkdir -p "$shim"
+          cat > "$shim/unzip" <<'EOF'
+          #!/usr/bin/env bash
+          # Minimal unzip replacement: supports [-o] [-q] <zip> [-d <dir>].
+          set -euo pipefail
+          zip=""; dest="."
+          while [[ $# -gt 0 ]]; do
+            case "$1" in
+              -d) dest="$2"; shift 2 ;;
+              -*) shift ;;
+              *) zip="$1"; shift ;;
+            esac
+          done
+          [[ -n "$zip" ]] || { echo "unzip shim: no archive given" >&2; exit 1; }
+          mkdir -p "$dest"
+          if tar -tf "$zip" >/dev/null 2>&1; then
+            tar -xf "$zip" -C "$dest"
+          elif command -v python3 >/dev/null 2>&1; then
+            python3 -m zipfile -e "$zip" "$dest"
+          else
+            python -m zipfile -e "$zip" "$dest"
+          fi
+          EOF
+          chmod +x "$shim/unzip"
+          echo "$shim" >> "$GITHUB_PATH"
 
       - name: Fetch Godot
         shell: bash
@@ -226,7 +275,7 @@ jobs:
             dist/releases/SolidExpress-*-x64-setup.exe.sha256
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
       APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -237,6 +286,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.ref }}
           submodules: recursive
 
       - name: Install build dependencies
@@ -260,7 +310,8 @@ jobs:
       - name: Resolve version
         id: ver
         run: |
-          if [[ "${GITHUB_REF_NAME}" =~ ^v(.+)$ ]]; then
+          ref_name="${{ inputs.tag || github.ref_name }}"
+          if [[ "${ref_name}" =~ ^v(.+)$ ]]; then
             echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           else
             echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
@@ -311,11 +362,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Resolve version
         id: ver
         run: |
-          if [[ "${GITHUB_REF_NAME}" =~ ^v(.+)$ ]]; then
+          ref_name="${{ inputs.tag || github.ref_name }}"
+          if [[ "${ref_name}" =~ ^v(.+)$ ]]; then
             echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           else
             echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
@@ -358,6 +412,9 @@ jobs:
   # scripts/sx-publish-demo-movies, which uploads the WebMs and commits posters
   # + JSON, so sync-website only copies committed website/ files.
   sync-website:
+    # Rebuilding an existing tag (workflow_dispatch with tag=...) must not
+    # overwrite the live site with that tag's older website/ files.
+    if: ${{ inputs.tag == '' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
