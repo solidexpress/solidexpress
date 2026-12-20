@@ -45,6 +45,8 @@ var _orbit_start_pose: Dictionary = {}
 var _rmb_start_pose: Dictionary = {}
 ## One FIFO for viewport events. Nested push_input appends; it cannot jump
 ## the event currently being handled (typing cannot overtake a prior key).
+## Owned by InputQueue; aliases stay for drain-time pose and tests.
+var input_queue: InputQueue
 var _input_q: Array = []
 var _input_draining := false
 ## Camera pose that was on screen when the event being handled arrived.
@@ -354,6 +356,7 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 	set_process_input(true)
 	set_process_unhandled_input(true)
+	_ensure_input_queue()
 
 
 func is_placing() -> bool:
@@ -6354,44 +6357,36 @@ func _route_prefocus_numeric_key(ke: InputEventKey) -> bool:
 	return true
 
 
+func _ensure_input_queue() -> InputQueue:
+	if input_queue == null:
+		input_queue = InputQueue.new()
+		input_queue.bind_host(self)
+	else:
+		input_queue.host = self
+		input_queue.camera = camera
+	return input_queue
+
+
 func input_queue_busy() -> bool:
-	return _input_draining or not _input_q.is_empty()
+	var q := _ensure_input_queue()
+	return q.busy()
 
 
 func _pointer_cancels_camera(event: InputEvent) -> bool:
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_WHEEL_UP \
-				or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			return false
-		return mb.pressed
-	if event is InputEventMouseMotion:
-		return (event as InputEventMouseMotion).button_mask != 0
-	if event is InputEventScreenDrag:
-		return true
-	return false
+	return InputQueue.pointer_cancels_camera(event)
 
 
 func _enqueue_input(event: InputEvent) -> void:
-	var pose := {}
-	if camera != null and camera.has_method("capture_pose"):
-		pose = camera.capture_pose()
-	if _pointer_cancels_camera(event) and camera != null and camera.has_method("cancel_pose_tween"):
-		camera.cancel_pose_tween()
-	_input_q.append({"event": event, "pose": pose})
-	if _input_draining:
-		return
-	_input_draining = true
-	while not _input_q.is_empty():
-		var item: Dictionary = _input_q.pop_front()
-		_input_view_snap = item.get("pose", {})
-		_process_input(item["event"])
-	_input_draining = false
-	_input_view_snap = {}
+	_ensure_input_queue().push(event, InputQueue.PHASE_INPUT)
 
 
 func _input(event: InputEvent) -> void:
-	_enqueue_input(event)
+	_ensure_input_queue().push(event, InputQueue.PHASE_INPUT)
+
+
+func _iq_process_input_item(item: Dictionary) -> bool:
+	_process_input(item["event"] as InputEvent)
+	return true
 
 
 func _process_input(event: InputEvent) -> void:

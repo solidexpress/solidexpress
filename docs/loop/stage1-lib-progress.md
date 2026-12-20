@@ -1,5 +1,9 @@
 # Stage 1 library progress
 
+Step 5 of 11: InputQueue (one ordered key/click/drag queue + named-action
+table). Branch `cursor/stage1-step05-input-queue-20261220` from
+`origin/main` `6369c46c` (step 4 #294). No PR. Andy merges.
+
 Step 4 of 11: SessionState + SketchSession (one reset door). Branch
 `cursor/stage1-step04-session-state-20261219` from `origin/main` `191035ab`
 (step 3 #293). No PR. Andy merges.
@@ -295,6 +299,25 @@ after SessionState lands).
 - step 4, walks **77/44/46/32/36**; walk 6 in flight
 - step 4, walks **77/44/46/32/36/46/46**; walk 8 in flight
 - step 4, confirm_all **CONFIRM_RC:0** walks **77/44/46/32/36/46/46/48** godot **271/0** kernel **518/0**
+
+### Step 5 baseline (gates 1–4)
+
+Start commit: `6369c46c` (step 4 merge). Re-measured: sketch_mode **13176** /
+viewport_interaction **8491** / main **5384** (funcs 549 / 384 / 263).
+Gate 3 on this VM before product edits. Gates 1/2/4 need OCCT 8.0.1
+(compiling to `~/.local/opt`).
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT (step 4 after **518/0** + sxvoice **8/0**) | re-run |
+| 2 Godot full | pending (step 4 after **271/0**) | re-run |
+| 3 Lint + ratchet | lint_suites **275** ok (95 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | this VM, start commit |
+| 4 8-walk confirm | pending (step 4 after **77/44/46/32/36/46/46/48**) | re-run |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 5, cut `cursor/stage1-step05-input-queue-20261220` from `6369c46c`, lines 13176/8491/5384
+- step 5, gate 3 lint **275** ratchet ok; OCCT in flight
 
 ## Step 4 final report
 
