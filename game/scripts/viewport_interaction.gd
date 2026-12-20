@@ -108,7 +108,6 @@ var _sketch_abandoned_pos := Vector2.INF
 var _sketch_box_additive := false
 ## One physical Esc must run the sketch ladder once. `_input` and `_gui_input`
 ## can both see the same key in a frame; the second pass would exit.
-var _sketch_esc_frame := -1
 ## Digits routed to the dim blank while a single-DOF preview is up, or while
 ## Slot is waiting for its radius (no rubber-band yet). Kept so KEY_0 after
 ## KEY_2 calls focus_dim_for_typing("20") instead of replacing.
@@ -364,6 +363,8 @@ func is_placing() -> bool:
 ## File → New / Open / suite boot. Place, drags, hole markers, and the
 ## Modify pending pick belong to the current document, not this overlay.
 func reset_document_session() -> void:
+	if not SessionState.is_running():
+		SessionState.reset(SessionState.effective_reason(SessionState.Reason.NEW)); return
 	_disarm_place(false)
 	if has_method("_disarm_finish_click_shield"):
 		_disarm_finish_click_shield()
@@ -382,8 +383,6 @@ func reset_document_session() -> void:
 		measure_overlay.clear_pair()
 	if has_method("clear_hole_markers"):
 		clear_hole_markers()
-	if ops_panel != null and ops_panel.has_method("reset_document_session"):
-		ops_panel.reset_document_session()
 	if _shell_chrome != null:
 		_shell_chrome.cancel()
 
@@ -4396,9 +4395,9 @@ func _sketch_input(event: InputEvent) -> void:
 ## True the first time this frame handles sketch Esc.
 func _consume_sketch_esc() -> bool:
 	var frame := Engine.get_process_frames()
-	if _sketch_esc_frame == frame:
+	if SessionState.sketch_esc_frame == frame:
 		return false
-	_sketch_esc_frame = frame
+	SessionState.sketch_esc_frame = frame
 	return true
 
 

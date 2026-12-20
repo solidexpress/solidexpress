@@ -2016,6 +2016,8 @@ func is_pending() -> bool:
 ## File → New / Open: drop fillet / hole / pattern picks so the next document
 ## does not inherit an armed Modify tool or a leftover Radius spin.
 func reset_document_session() -> void:
+	if not SessionState.is_running():
+		SessionState.reset(SessionState.effective_reason(SessionState.Reason.NEW)); return
 	cancel_pending_pick()
 	_pending = Pending.NONE
 	_pending_first = ""

@@ -243,6 +243,7 @@ func _ready() -> void:
 		if path != "":
 			voice_executor.handle_wav(path))
 	_fit_window_to_screen()
+	SessionState.bind_app(self)
 	_start_automation_bridge()
 
 
@@ -3779,10 +3780,13 @@ func _do_new_assembly() -> void:
 ## Headless suites / FilmHarness: drop C-pad hold, selection, and solver
 ## scratch so a later film in the same process cannot inherit hexkey state.
 func reset_for_suite() -> void:
+	SessionState.pending = SessionState.Reason.SUITE_BOOT
 	_reset_to_empty_document("part")
 
 
 func _reset_to_empty_document(kind: String) -> void:
+	if SessionState.pending != SessionState.Reason.SUITE_BOOT:
+		SessionState.pending = SessionState.Reason.NEW
 	# Discard, do not commit: File → New / Open throws the document away.
 	if sketch_mode != null and sketch_mode.active:
 		sketch_mode.cancel()
@@ -3978,6 +3982,7 @@ func _on_recent_menu(id: int) -> void:
 
 
 func _open_document(path: String) -> void:
+	SessionState.pending = SessionState.Reason.OPEN
 	if sketch_mode != null and sketch_mode.active:
 		sketch_mode.cancel()
 	if view.load_from(path):
@@ -3995,15 +4000,10 @@ func _open_document(path: String) -> void:
 ## File → New and a successful Open drop the previous document's tool numbers
 ## and put Extrude distance back to the default.
 func _reset_document_tool_state() -> void:
-	if sketch_mode != null and sketch_mode.has_method("reset_document_session"):
-		sketch_mode.reset_document_session()
-	elif sketch_mode != null and sketch_mode.has_method("reset_tool_numerics"):
-		sketch_mode.reset_tool_numerics()
-	if interaction != null and interaction.has_method("reset_document_session"):
-		interaction.reset_document_session()
+	if not SessionState.is_running():
+		SessionState.reset(SessionState.effective_reason(SessionState.Reason.NEW)); return
 	if sweep_boss != null:
 		sweep_boss.cancel()
-	SxUi.reset_input_state()
 	if extrude_distance != null:
 		extrude_distance.value = 20
 	if sketch_chrome != null:

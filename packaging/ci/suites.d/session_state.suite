@@ -1,0 +1,4 @@
+script=run_session_state.gd
+tier=ci
+timeout=60
+render=dummy

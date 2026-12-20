@@ -1,5 +1,9 @@
 # Stage 1 library progress
 
+Step 4 of 11: SessionState + SketchSession (one reset door). Branch
+`cursor/stage1-step04-session-state-20261219` from `origin/main` `191035ab`
+(step 3 #293). No PR. Andy merges.
+
 Step 3 of 11: failure images out of git (verify) + one walk engine (test
 side only). Branch `cursor/stage1-step03-test-hygiene-20261219` from
 `origin/main` `3a486ba1` (step 2 #292). No product code change. No PR.
@@ -255,6 +259,46 @@ Images untracked: **0** png/jpg/report.html in git (`failure_shot_bytes` 0). Ret
 ## Step 3 final report
 
 Sub-moves done: GOAL A verify (gitignore/workflow already good; README artifacts note); fold walk apps into `walk.apps` + `python3 -m walk.cli --rung N`; shared chrome helpers. None reverted. Functions moved: **6** (`try_extrude`, `select_body`, `apply_shell`, `pick_edge_again`, `rail_label_nodes`, `_release_numeric_focus`) onto `WalkChrome`. New files: `tools/walk/apps.py` 120, `tools/walk/__main__.py` 3, `docs/loop/stage1-walk-rows-before.txt`. sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** before and after. Ratchet: `ratchets ok (10 checked)`. Kernel **518/0** vs **518/0**. Godot **270/0** vs **270/0**. Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: none. Images untracked 0/0 MB. Retention 90. Walk Python 17449/17182. Dry-run row diff empty yes. Tip sha: after this commit.
+
+### Step 4 baseline (gates 1–4)
+
+Start commit: `191035ab` (step 3 merge). Product scripts **13179 / 8492 / 5384**
+(funcs 546 / 384 / 263). SessionState cluster still in sketch_mode 762–801,
+1291–1299, 1986–2072, 7000–7071. OCCT 8.0.1 compiling to `~/.local/opt` on
+this VM; gate counts below are step 3 after on this product SHA (re-run
+after SessionState lands).
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | step 3 after; re-run on this VM |
+| 2 Godot full | **270/0** | step 3 after; +1 suite expected (`session_state`) |
+| 3 Lint + ratchet | lint_suites **274**; e2e clean; ratchet **ok** | +1 suite after this step |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | step 3 after |
+| 5 Critique | **9/10** | |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 4, cut `cursor/stage1-step04-session-state-20261219` from `191035ab`, lines 13179/8492/5384
+- step 4, SketchSession + SessionState door + accessors; ratchet sketch_mode **13168**; OCCT in flight
+- step 4, accessors indented (Godot parse); kernel **518/0**; session_state **31/0**; rung08_state_sharing **61/0**; goldens match idle scratch
+- step 4, KEEP_GOING test-godot in flight at 646dd802 (film suites ~11min each; 4 jobs)
+- step 4, File→New chrome skip: cancel() reset(ESC) overwrote pending; preserve NEW/OPEN/SUITE_BOOT. replan13_arm 140/0 session_state 31/0 r08 61/0
+- step 4, ratchet VI **8491** tutorial **920**; main still 5384; godot-full2 in flight (expect 271/0)
+- step 4, godot-full2 157/0 at 30min, film suites green; remaining replan suites
+- step 4, KEEP_GOING test-godot **271/0** (was 270 + session_state). confirm_all SX_JOBS=1 started build/confirm-stage1-s4
+- step 4, confirm kernel.rc=0 lint 0; in-confirm godot 22/0 (SX_JOBS=1, film_spanner)
+- step 4, confirm godot 24/0 still in film suites (ubc_wrench_pointer)
+- step 4, confirm godot 108/0 at 46min (SX_JOBS=1)
+- step 4, confirm godot 156/0 at 61min; replan5_smartdim
+- step 4, confirm godot 216/0 at 76min
+- step 4, confirm godot **271/0**; walk 1 in flight (wrench 28/28, N23/A12 PASS)
+- step 4, walks **77/44/46/32** rc=0; walk 5 in flight
+- step 4, walks **77/44/46/32/36**; walk 6 in flight
+- step 4, walks **77/44/46/32/36/46/46**; walk 8 in flight
+- step 4, confirm_all **CONFIRM_RC:0** walks **77/44/46/32/36/46/46/48** godot **271/0** kernel **518/0**
+
+## Step 4 final report
+
+Sub-moves done: SketchSession + SketchMode accessors; SessionState door + same-name wrappers; ownership replace on begin/end/New/Open; goldens + `session_state.suite`; pending-NEW preserved across inner Esc; Godot 4.7 indented accessors. None reverted. Functions kept as wrappers (not removed): **34** tagged cluster funcs on SketchMode / ViewportInteraction / Main / OpsPanel. New files: `game/scripts/session_state.gd` **79**, `game/scripts/sketch_session.gd` **77**, `game/run_session_state.gd` **142**, `packaging/ci/suites.d/session_state.suite`, goldens under `game/tests/goldens/stage1_session/` (6). sketch_mode / viewport_interaction / main **13179 / 8492 / 5384** → **13176 / 8491 / 5384**. Fields moved into SketchSession: **36**. Reset participants (ORDER): sketch_mode, viewport_interaction, ops_panel, main_tool_state, sx_ui. `session_state.suite` **31/0**. Ratchet: `ratchets ok (10 checked)` (largest 13176, VI 8491, tutorial 920). Kernel **518/0** + sxvoice **8/0** vs **518/0**. Godot **271/0** vs **270/0** (+`session_state`). Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: inner Esc overwrote File→New pending (fixed, not logged as leftover). Side-effect snapshots: walk counts match; no snapshot fail. Tip sha: after this commit.
 
 ## Step 1 final report
 

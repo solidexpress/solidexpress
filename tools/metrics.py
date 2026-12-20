@@ -61,7 +61,10 @@ ALLOW_TOKENS = [
     r'jaw_af',            # W6.2 clearance builtin (real print parameter)
     r'walkthrough',
 ]
-ALLOW_FILES = set()        # e.g. {'game/scripts/automation_bridge.gd'} once it moves out
+ALLOW_FILES = {
+    # Field names stay on SketchMode accessors; the holder is not a second source.
+    'game/scripts/sketch_session.gd',
+}
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}
 FILM_EXT = {'.webm', '.mp4', '.mov', '.mkv', '.vtt'}
