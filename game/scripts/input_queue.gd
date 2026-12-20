@@ -40,9 +40,10 @@ var last_item: Dictionary = {}
 ## Survives drain so tests can read the pose captured for the last event.
 var last_pose: Dictionary = {}
 var _drag_start := Vector2.INF
+## Keys for events currently in `_q` or the item being dispatched. Cleared
+## when that item finishes so a later `_input` of the same object (tests
+## tap X twice) is a new enqueue. Main does not push PHASE_INPUT.
 var _seen: Dictionary = {}
-var _done: Dictionary = {}
-var _done_frame := -1
 
 
 func busy() -> bool:
@@ -109,13 +110,9 @@ func contexts_for(phase: String) -> Array:
 func push(event: InputEvent, phase: String = PHASE_INPUT) -> void:
 	if event == null:
 		return
-	var frame := Engine.get_process_frames()
-	if _done_frame != frame:
-		_done.clear()
-		_done_frame = frame
 	var eid := event.get_instance_id()
 	var seen_key := "%s:%d" % [phase, eid]
-	if _seen.has(seen_key) or _done.has(seen_key):
+	if _seen.has(seen_key):
 		return
 	var pose := {}
 	if camera != null and camera.has_method("capture_pose"):
@@ -151,9 +148,7 @@ func push(event: InputEvent, phase: String = PHASE_INPUT) -> void:
 		_dispatch(it)
 		var ev: InputEvent = it.get("event") as InputEvent
 		if ev != null:
-			var done_key := "%s:%d" % [str(it.get("phase", PHASE_INPUT)), ev.get_instance_id()]
-			_done[done_key] = true
-			_seen.erase(done_key)
+			_seen.erase("%s:%d" % [str(it.get("phase", PHASE_INPUT)), ev.get_instance_id()])
 	draining = false
 	view_snap = {}
 	last_item = {}
@@ -163,10 +158,7 @@ func push(event: InputEvent, phase: String = PHASE_INPUT) -> void:
 
 func _dispatch(item: Dictionary) -> void:
 	var phase := str(item.get("phase", PHASE_INPUT))
-	var vp: Viewport = host.get_viewport() if host != null else null
 	for ctx in contexts_for(phase):
-		if vp != null and vp.is_input_handled():
-			return
 		var guard: Callable = ctx.get("guard", Callable())
 		if guard.is_valid() and not bool(guard.call(item)):
 			continue

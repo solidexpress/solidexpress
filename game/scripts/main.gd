@@ -3194,9 +3194,10 @@ func _flush_relayout_guard() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if interaction != null:
-		interaction._ensure_input_queue().push(event, InputQueue.PHASE_INPUT)
-	else:
+	# ViewportInteraction._input owns InputQueue PHASE_INPUT (APP relayout
+	# is registered on that drain). Do not push here: a second enqueue of
+	# the same event would re-run handlers. Tests also reuse one Key object.
+	if interaction == null:
 		_iq_handle_relayout({"event": event})
 
 
@@ -5250,9 +5251,8 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if interaction != null:
-		interaction._ensure_input_queue().push(event, InputQueue.PHASE_UNHANDLED)
-	else:
+	# PHASE_UNHANDLED drain already includes app.unhandled via bind_app_host.
+	if interaction == null:
 		_iq_handle_app_unhandled({"event": event})
 
 

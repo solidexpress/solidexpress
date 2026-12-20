@@ -320,12 +320,14 @@ Gate 3 on this VM before product edits. Gates 1/2/4 need OCCT 8.0.1
 - step 5, gate 3 lint **275** ratchet ok; OCCT in flight
 - step 5, sub-move queue drain `b3966c13` InputQueue.push + named table
 - step 5, sub-move context handlers + main APP + input_queue.suite; VI **8156** main **5260**
+- step 5, dispatch: stop only on true; no `is_input_handled` skip between contexts
+- step 5, Main._input does not push PHASE_INPUT (VI owns drain); drop frame `_done` so tests can reuse one Key for two taps. place 110/0, assembly 88/0, select 100/0
 
 ## Findings
 
 - Live `_process_input` runs VIEW (camera) before PLACE/SKETCH. Brief listed SKETCH/PLACE before VIEW. Dispatch keeps live order so orbit still beats place/sketch.
 - `orbit_camera.handle_input` still uses `mm.relative` in model-pointer orbit (`viewport_interaction` ~3235). Not converted; start-vs-current already used for empty-drag orbit pose. Same at 60 fps for a single packet; not proven for dropped packets.
-- Esc-menu watch stays on `Window.window_input` (not the viewport queue). APP queue owns main `_input` / `_unhandled_input`.
+- Esc-menu watch stays on `Window.window_input` (not the viewport queue). APP relayout/unhandled register on the VI drain; Main `_input` / `_unhandled_input` are no-ops when Interaction exists so Godot does not double-dispatch.
 
 ## Step 4 final report
 
