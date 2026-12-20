@@ -323,7 +323,7 @@ Gate 3 on this VM before product edits. Gates 1/2/4 need OCCT 8.0.1
 - step 5, dispatch: stop only on true; no `is_input_handled` skip between contexts
 - step 5, Main._input does not push PHASE_INPUT (VI owns drain); drop frame `_done` so tests can reuse one Key for two taps. place 110/0, assembly 88/0, select 100/0
 - step 5, kernel **518/0** + sxvoice **8/0**; lint 276; ratchet ok (tutorial 919)
-- step 5, confirm Godot **272/0**; walks **77/44/46/32/36/46**; walk 7 running. Kernel 518/0.
+- step 5, confirm Godot **272/0**; walks **77/44/46/32/36/46/46**; walk 8 running. Kernel 518/0.
 
 ## Findings
 
