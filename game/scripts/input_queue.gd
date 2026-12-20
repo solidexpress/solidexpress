@@ -220,8 +220,12 @@ func _bind_once(action: String, fn: Callable, ctx: String, phase: String, priori
 
 
 func bind_app_host(main: Node) -> void:
-	_bind_once("app.relayout", Callable(main, "_iq_handle_relayout"), APP, PHASE_INPUT, PRI_APP_SIDE)
-	_bind_once("app.unhandled", Callable(main, "_iq_handle_app_unhandled"), APP, PHASE_UNHANDLED, PRI_APP)
+	# Named table / step 9. Live Godot still delivers these on Main, not via
+	# the viewport drain (double-dispatch would re-run Esc / relayout).
+	if not has_action("app.relayout"):
+		bind_action("app.relayout", Callable(main, "_iq_handle_relayout"))
+	if not has_action("app.unhandled"):
+		bind_action("app.unhandled", Callable(main, "_iq_handle_app_unhandled"))
 
 
 static func _event_pos(event: InputEvent) -> Vector2:

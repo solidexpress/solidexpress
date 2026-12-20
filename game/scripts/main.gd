@@ -3194,11 +3194,8 @@ func _flush_relayout_guard() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# ViewportInteraction._input owns InputQueue PHASE_INPUT (APP relayout
-	# is registered on that drain). Do not push here: a second enqueue of
-	# the same event would re-run handlers. Tests also reuse one Key object.
-	if interaction == null:
-		_iq_handle_relayout({"event": event})
+	# Named APP relayout. Do not push PHASE_INPUT: Interaction owns that drain.
+	_iq_handle_relayout({"event": event})
 
 
 func _iq_handle_relayout(item: Dictionary) -> bool:
@@ -5251,9 +5248,9 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# PHASE_UNHANDLED drain already includes app.unhandled via bind_app_host.
-	if interaction == null:
-		_iq_handle_app_unhandled({"event": event})
+	# Named APP action (not the viewport drain). Tests call this directly;
+	# Godot also delivers here independently of ViewportInteraction.
+	_iq_handle_app_unhandled({"event": event})
 
 
 func _iq_handle_app_unhandled(item: Dictionary) -> bool:
