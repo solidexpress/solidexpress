@@ -18,8 +18,10 @@ const APP := "APP"
 ## Live _process_input order (camera before place/sketch). Brief listed
 ## SKETCH/PLACE before VIEW; that would change who wins. Finding in
 ## docs/loop/stage1-lib-progress.md.
+const PRI_APP_SIDE := 5
 const PRI_PREAMBLE := 10
 const PRI_TEXT_FIELD := 20
+const PRI_VIEW_EARLY := 25
 const PRI_DIM_EDIT := 30
 const PRI_VIEW := 40
 const PRI_PLACE := 50
@@ -35,8 +37,12 @@ var _q: Array = []
 var draining := false
 var view_snap: Dictionary = {}
 var last_item: Dictionary = {}
+## Survives drain so tests can read the pose captured for the last event.
+var last_pose: Dictionary = {}
 var _drag_start := Vector2.INF
 var _seen: Dictionary = {}
+var _done: Dictionary = {}
+var _done_frame := -1
 
 
 func busy() -> bool:
@@ -103,9 +109,13 @@ func contexts_for(phase: String) -> Array:
 func push(event: InputEvent, phase: String = PHASE_INPUT) -> void:
 	if event == null:
 		return
+	var frame := Engine.get_process_frames()
+	if _done_frame != frame:
+		_done.clear()
+		_done_frame = frame
 	var eid := event.get_instance_id()
 	var seen_key := "%s:%d" % [phase, eid]
-	if _seen.has(seen_key):
+	if _seen.has(seen_key) or _done.has(seen_key):
 		return
 	var pose := {}
 	if camera != null and camera.has_method("capture_pose"):
@@ -135,12 +145,15 @@ func push(event: InputEvent, phase: String = PHASE_INPUT) -> void:
 		var it: Dictionary = _q.pop_front()
 		view_snap = it.get("camera_pose", {})
 		last_item = it
+		last_pose = view_snap
 		if host != null:
 			host.set("_input_view_snap", view_snap)
 		_dispatch(it)
 		var ev: InputEvent = it.get("event") as InputEvent
 		if ev != null:
-			_seen.erase("%s:%d" % [str(it.get("phase", PHASE_INPUT)), ev.get_instance_id()])
+			var done_key := "%s:%d" % [str(it.get("phase", PHASE_INPUT)), ev.get_instance_id()]
+			_done[done_key] = true
+			_seen.erase(done_key)
 	draining = false
 	view_snap = {}
 	last_item = {}
@@ -194,9 +207,29 @@ func bind_host(vi: Node) -> void:
 	host = vi
 	camera = vi.get("camera") as Node
 	bind_named_table()
-	if not has_action("viewport.process_input"):
-		bind_action("viewport.process_input", Callable(vi, "_iq_process_input_item"))
-	bind_context(VIEW, "viewport.process_input", PHASE_INPUT, PRI_VIEW)
+	_bind_once("input.preamble", Callable(vi, "_iq_handle_preamble"), TEXT_FIELD, PHASE_INPUT, PRI_PREAMBLE)
+	_bind_once("input.view_early", Callable(vi, "_iq_handle_view_early"), VIEW, PHASE_INPUT, PRI_VIEW_EARLY)
+	_bind_once("input.length_keys", Callable(vi, "_iq_handle_length"), DIM_EDIT, PHASE_INPUT, PRI_DIM_EDIT)
+	_bind_once("input.view_nav", Callable(vi, "_iq_handle_view_nav"), VIEW, PHASE_INPUT, PRI_VIEW)
+	_bind_once("input.place", Callable(vi, "_iq_handle_place"), PLACE, PHASE_INPUT, PRI_PLACE)
+	_bind_once("input.sketch", Callable(vi, "_iq_handle_sketch"), SKETCH, PHASE_INPUT, PRI_SKETCH)
+	_bind_once("input.app", Callable(vi, "_iq_handle_app"), APP, PHASE_INPUT, PRI_APP)
+	_bind_once("gui.fallback", Callable(vi, "_iq_handle_gui"), SKETCH, PHASE_GUI, PRI_SKETCH)
+	_bind_once("unhandled.viewport", Callable(vi, "_iq_handle_unhandled"), VIEW, PHASE_UNHANDLED, PRI_VIEW)
+
+
+func _bind_once(action: String, fn: Callable, ctx: String, phase: String, priority: int) -> void:
+	if not has_action(action):
+		bind_action(action, fn)
+	for c in _contexts:
+		if str(c["action"]) == action and str(c["phase"]) == phase:
+			return
+	bind_context(ctx, action, phase, priority)
+
+
+func bind_app_host(main: Node) -> void:
+	_bind_once("app.relayout", Callable(main, "_iq_handle_relayout"), APP, PHASE_INPUT, PRI_APP_SIDE)
+	_bind_once("app.unhandled", Callable(main, "_iq_handle_app_unhandled"), APP, PHASE_UNHANDLED, PRI_APP)
 
 
 static func _event_pos(event: InputEvent) -> Vector2:
