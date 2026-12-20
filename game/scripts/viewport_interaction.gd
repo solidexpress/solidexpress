@@ -17,6 +17,7 @@ signal paste_special_requested
 
 var view: DocumentView
 var camera: OrbitCamera
+var view_framing: ViewFraming
 var model_space: Node3D  # kernel Z-up frame
 var sketch_mode: SketchMode  # optional; when active, input goes to sketching
 var sketch_chrome: SketchContextChrome  # finish-bar dim blank while sketching
@@ -127,13 +128,11 @@ var _pp_badge_screen := Vector2.ZERO
 ## Selection-aware chrome.
 var _context_menu: PopupMenu
 var _selection_strip: PanelContainer
-var _cached_top_chrome: Control
 var _layout_strip_busy := false
 var _strip_layout_again := false
 var _last_strip_rect := Rect2()
 var _last_strip_bottom := -1.0
 var _strip_x_floor := 0.0
-var _left_stack_wired: Control
 var _strip_fillet: Button
 var _strip_chamfer: Button
 var _shell_chrome: ShellChrome
@@ -518,17 +517,15 @@ func refresh_selection_chrome() -> void:
 	_refresh_transform_hud()
 
 
+func _ensure_view_framing() -> ViewFraming:
+	if view_framing == null:
+		view_framing = ViewFraming.new()
+		view_framing.bind(self)
+	return view_framing
+
+
 func _on_camera_view_changed() -> void:
-	# The work grid sheet is authored at ±50 mm until LOD runs. Zooming out to
-	# a sketch leaves that sheet as a grey patch unless the step grows.
-	_refresh_work_grid()
-	# A hover ✕ is a pointer cue. F / Shift+F / HUD Frame move the camera
-	# without a leave event, so the mark would stay at the old spot.
-	if measure_overlay != null and measure_overlay.has_anchor():
-		measure_overlay.clear_pair()
-	# Gizmo screen projections only need a redraw when the camera moves.
-	if view != null and view.selected_body != "" and _place_kind == "":
-		queue_redraw()
+	_ensure_view_framing()._on_camera_view_changed()
 
 
 func _refresh_work_grid() -> void:
@@ -1429,13 +1426,7 @@ func _apply_axis_lock_to_snap(cand: Vector3, raw: Vector3) -> Vector3:
 
 
 func _screen_delta_px(a: Vector3, b: Vector3) -> float:
-	if camera == null:
-		return 1e9
-	var wa: Vector3 = model_space.to_global(a)
-	var wb: Vector3 = model_space.to_global(b)
-	if camera.is_position_behind(wa) or camera.is_position_behind(wb):
-		return 1e9
-	return camera.unproject_position(wa).distance_to(camera.unproject_position(wb))
+	return _ensure_view_framing()._screen_delta_px(a, b)
 
 
 ## Closest AABB surface pair along `axis` (0=X,1=Y,2=Z). Returns gap segment + mm.
@@ -2526,9 +2517,7 @@ func insert_at_center(kind: String) -> void:
 
 
 func _screen_center() -> Vector2:
-	if size.x > 1.0 and size.y > 1.0:
-		return size * 0.5
-	return get_viewport().get_visible_rect().size * 0.5
+	return _ensure_view_framing()._screen_center()
 
 
 ## Offset from floor point to centered ghost along the place sit normal.
@@ -3222,25 +3211,23 @@ func _pointer_off_model(pos: Vector2) -> bool:
 	var host := get_parent()
 	if host == null:
 		return false
+	var layout: Variant = _panel_layout()
+	if layout == null:
+		return false
 	for panel_name in ["TopChrome", "StatusBar", "FileMenu"]:
-		var panel := host.find_child(panel_name, true, false) as Control
-		if panel == null or not panel.visible or not panel.is_visible_in_tree():
-			continue
 		# Status is display-only; draw tools place through it (K2 Circle).
 		if panel_name == "StatusBar" and _sketch_places_point():
 			continue
-		if panel.get_global_rect().has_point(pos):
+		if layout.live_named_covers(host, pos, panel_name):
 			return true
 	return false
 
 
 func _chrome_area_cap() -> float:
-	var vp := get_viewport()
-	var vp_area := 1.0
-	if vp != null:
-		var s := vp.get_visible_rect().size
-		vp_area = maxf(s.x * s.y, 1.0)
-	return vp_area * 0.25
+	var layout: Variant = _panel_layout()
+	if layout == null:
+		return 1.0
+	return layout.chrome_area_cap(get_viewport())
 
 
 func _control_block_name(node: Node) -> String:
@@ -3503,13 +3490,12 @@ func _dock_panel_at(pos: Vector2) -> Control:
 	var host := get_parent()
 	if host == null:
 		return null
+	var layout: Variant = _panel_layout()
+	if layout == null:
+		return null
 	for panel_name in ["Timeline", "OpsPanel"]:
-		var panel := host.find_child(panel_name, true, false) as Control
-		if panel == null or not panel.visible or not panel.is_visible_in_tree():
-			continue
-		var rect := panel.get_global_rect()
-		if rect.size.x >= 2.0 and rect.size.y >= 2.0 and rect.has_point(pos):
-			return panel
+		if layout.live_named_covers(host, pos, panel_name):
+			return layout.named_chrome_control(host, panel_name)
 	return null
 
 
@@ -5765,8 +5751,7 @@ func _show_precision_after_drag(distance: float, hint: String, unit := "mm") -> 
 
 
 func _model_to_screen(model_pt: Vector3) -> Vector2:
-	var world: Vector3 = model_space.to_global(model_pt)
-	return camera.unproject_position(world)
+	return _ensure_view_framing()._model_to_screen(model_pt)
 
 
 ## Pick an AABB face stretch handle near `screen_pos` (primitives only).
@@ -6582,11 +6567,10 @@ func selection_strip_content_bottom() -> float:
 
 
 func _control_visual_end_y(ctrl: Control) -> float:
-	var end_y := ctrl.get_global_rect().end.y
-	var sb := ctrl.get_theme_stylebox("panel")
-	if sb is StyleBoxFlat:
-		end_y += (sb as StyleBoxFlat).expand_margin_bottom
-	return end_y
+	var layout: Variant = _panel_layout()
+	if layout == null:
+		return ctrl.get_global_rect().end.y
+	return layout.control_visual_end_y(ctrl)
 
 
 ## Left-anchor SelectionStrip below the menu row and wrap it inside the window.
@@ -6698,81 +6682,24 @@ func _selection_strip_x_fixed() -> float:
 
 
 func _left_stack_column_width(left_stack: Control) -> float:
-	# Model-mode column only: Palette / CardPanel / OpsPanel (and whatever is
-	# already visible). Skip hidden sketch / Cam / Sim / MoveDelta chrome so
-	# x_fixed is LeftStack+8, not an unused toolbar. HBox rows inside Modify
-	# (including hidden face-ops) are summed so the first body layout already
-	# uses the widest state. When that walk is still wider than the live
-	# size, add 8 px of PanelContainer theme chrome that combined_min misses
-	# until the first real layout (280 → 322).
-	var walked := 230.0
-	for child in left_stack.get_children():
-		var c := child as Control
-		if c == null:
-			continue
-		var n := String(c.name)
-		if not c.visible and n != "CardPanel" and n != "OpsPanel" and n != "Palette":
-			continue
-		walked = maxf(walked, _control_column_width(c, 0))
-	var stack_w := maxf(left_stack.size.x, walked)
-	if walked > left_stack.size.x + 0.5:
-		stack_w = maxf(stack_w, walked + 8.0)
-	return stack_w
+	var layout: Variant = _panel_layout()
+	if layout == null:
+		return 230.0
+	return layout.left_stack_column_width(left_stack)
 
 
 func _control_column_width(c: Control, depth: int) -> float:
-	if c == null or depth > 10:
+	var layout: Variant = _panel_layout()
+	if layout == null:
 		return 0.0
-	# Pre-layout budget: mins and children only. Live size is max()'d on
-	# LeftStack so we do not add the +8 chrome pad on top of an already
-	# laid-out 322 px panel.
-	var w := maxf(c.custom_minimum_size.x, c.get_combined_minimum_size().x)
-	if c is HBoxContainer:
-		var box := c as HBoxContainer
-		var sep := float(box.get_theme_constant("separation"))
-		var sum := 0.0
-		var n := 0
-		for child in box.get_children():
-			var g := child as Control
-			if g == null:
-				continue
-			if n > 0:
-				sum += sep
-			sum += _control_column_width(g, depth + 1)
-			n += 1
-		w = maxf(w, sum)
-	else:
-		for child in c.get_children():
-			var g := child as Control
-			if g == null:
-				continue
-			w = maxf(w, _control_column_width(g, depth + 1))
-	return w
+	return layout.control_column_width(c, depth)
 
 
 func _ensure_left_stack_layout_wire() -> void:
-	var left_stack := _named_chrome_control("LeftStack")
-	if left_stack == null:
+	var layout: Variant = _panel_layout()
+	if layout == null:
 		return
-	if left_stack != _left_stack_wired:
-		if _left_stack_wired != null:
-			if _left_stack_wired.resized.is_connected(_layout_selection_strip):
-				_left_stack_wired.resized.disconnect(_layout_selection_strip)
-			if _left_stack_wired.minimum_size_changed.is_connected(_layout_selection_strip):
-				_left_stack_wired.minimum_size_changed.disconnect(_layout_selection_strip)
-		_left_stack_wired = left_stack
-		if not left_stack.resized.is_connected(_layout_selection_strip):
-			left_stack.resized.connect(_layout_selection_strip)
-		if not left_stack.minimum_size_changed.is_connected(_layout_selection_strip):
-			left_stack.minimum_size_changed.connect(_layout_selection_strip)
-	for child in left_stack.get_children():
-		var c := child as Control
-		if c == null:
-			continue
-		if not c.resized.is_connected(_layout_selection_strip):
-			c.resized.connect(_layout_selection_strip)
-		if not c.minimum_size_changed.is_connected(_layout_selection_strip):
-			c.minimum_size_changed.connect(_layout_selection_strip)
+	layout.ensure_left_stack_layout_wire(self, Callable(self, "_layout_selection_strip"))
 
 
 func _selection_strip_y_fixed() -> float:
@@ -6785,21 +6712,31 @@ func _selection_strip_y_fixed() -> float:
 
 
 func _cached_top_chrome_node() -> Control:
-	if _cached_top_chrome != null and is_instance_valid(_cached_top_chrome):
-		return _cached_top_chrome
-	_cached_top_chrome = _named_chrome_control("TopChrome")
-	return _cached_top_chrome
+	var layout: Variant = _panel_layout()
+	if layout == null:
+		return null
+	return layout.cached_top_chrome_node(self)
 
 
 func _named_chrome_control(n: String) -> Control:
-	if not is_inside_tree():
+	var layout: Variant = _panel_layout()
+	if layout == null:
 		return null
-	return get_tree().root.find_child(n, true, false) as Control
+	return layout.named_chrome_control(self, n)
 
 
 func _rect_in_this(ctrl: Control) -> Rect2:
-	var g := ctrl.get_global_rect()
-	return Rect2(g.position - get_global_rect().position, g.size)
+	var layout: Variant = _panel_layout()
+	if layout == null:
+		return Rect2()
+	return layout.rect_in_host(ctrl, self)
+
+
+func _panel_layout():
+	var host := _find_main()
+	if host == null:
+		return null
+	return host.get("panel_layout")
 
 
 func _selection_strip_content_width() -> float:
@@ -7687,12 +7624,7 @@ func _ctx_print_check() -> void:
 
 
 func _ctx_look_at() -> void:
-	if camera == null or view == null or view.selected_face == "":
-		status.emit("Select a face first")
-		return
-	var n := view.selected_face_normal()
-	camera.look_along_model_normal(n)
-	status.emit("Look at face")
+	_ensure_view_framing()._ctx_look_at()
 
 
 func _show_orient_popup() -> void:
