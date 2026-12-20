@@ -1,0 +1,4 @@
+script=run_view_framing.gd
+tier=ci
+timeout=90
+render=dummy

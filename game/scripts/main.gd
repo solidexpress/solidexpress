@@ -14,6 +14,7 @@ const ViewportExport := preload("res://scripts/viewport_export.gd")
 var model_space: Node3D
 var view: DocumentView
 var camera: OrbitCamera
+var view_framing: ViewFraming
 var interaction: ViewportInteraction
 ## Canyon HDRI world env; section mode swaps to a flat clear color.
 var _world_env: WorldEnvironment
@@ -123,10 +124,25 @@ var _clock_override_msec := -1
 ## down on either, or for this long after the last such press. The pending
 ## dock is applied once the guard ends.
 const TIMELINE_RELAYOUT_GUARD_MSEC := 600
-var _relayout_press_msec := -1
+var _relayout_press_msec: int:
+	get:
+		return -1 if panel_layout == null else panel_layout._relayout_press_msec
+	set(v):
+		if panel_layout != null:
+			panel_layout._relayout_press_msec = v
 var _relayout_button_down := false
-var _relayout_pending := false
-var _pinned_timeline_y := -1.0
+var _relayout_pending: bool:
+	get:
+		return false if panel_layout == null else panel_layout._relayout_pending
+	set(v):
+		if panel_layout != null:
+			panel_layout._relayout_pending = v
+var _pinned_timeline_y: float:
+	get:
+		return -1.0 if panel_layout == null else panel_layout._pinned_timeline_y
+	set(v):
+		if panel_layout != null:
+			panel_layout._pinned_timeline_y = v
 ## [status-trace] lines, kept so a headless test can read the hold gap.
 var status_trace_log: PackedStringArray = []
 var popup_trace_log: PackedStringArray = []
@@ -264,29 +280,13 @@ func _start_automation_bridge() -> void:
 ## Empty when `win_size` is already within 8 px of the usable rect minus
 ## decorations. Otherwise the rect the window should occupy.
 static func window_fit_rect(usable: Rect2i, win_size: Vector2i, decor: Vector2i) -> Rect2i:
-	var want := usable.size - decor
-	if win_size.x >= want.x - 8 and win_size.y >= want.y - 8:
-		return Rect2i()
-	return Rect2i(usable.position, want)
+	return PanelLayout.window_fit_rect(usable, win_size, decor)
 
 
 func _fit_window_to_screen() -> void:
-	if DisplayServer.get_name() == "headless" or OS.get_environment("SX_TEST_WINDOW") != "":
+	if panel_layout == null:
 		return
-	var win := get_window()
-	if win == null or win.mode == Window.MODE_FULLSCREEN or win.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
-		return
-	win.mode = Window.MODE_MAXIMIZED
-	for _i in 3:
-		await get_tree().process_frame
-	var id := win.get_window_id()
-	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen(id))
-	var decor := DisplayServer.window_get_size_with_decorations(id) - DisplayServer.window_get_size(id)
-	var r := window_fit_rect(usable, win.size, decor)
-	if r.size != Vector2i.ZERO:
-		win.mode = Window.MODE_WINDOWED
-		win.position = r.position
-		win.size = r.size
+	await panel_layout._fit_window_to_screen()
 
 
 func _build_world() -> void:
@@ -1444,81 +1444,40 @@ func _on_owned_window_esc(event: InputEvent, win: Window) -> void:
 ## Resize expands the 3D viewport only — menu/chrome scale stays DPI-fixed.
 ## Redock so fixed-pixel panels don't clip when the window shrinks.
 func _on_viewport_resized() -> void:
-	if left_stack == null:
+	if panel_layout == null:
 		return
-	_update_left_rail()
-	_reflow_left_stack()
-	_apply_chrome_docks()
+	panel_layout._on_viewport_resized()
 
 
 ## View menu Orientation section. Same ids and keys as OrbitCamera.standard_view_table.
+func _ensure_view_framing() -> ViewFraming:
+	if view_framing == null:
+		view_framing = ViewFraming.new()
+		view_framing.bind(self)
+	return view_framing
+
+
 func _install_orientation_menu() -> void:
-	_view_popup.add_separator("Orientation")
-	var n := 0
-	for entry in OrbitCamera.standard_view_table():
-		var id := 100 + n
-		n += 1
-		_view_popup.add_item(str(entry["label"]), id)
-		var idx := _view_popup.get_item_index(id)
-		_view_popup.set_item_metadata(idx, str(entry["id"]))
-		var ev := InputEventKey.new()
-		ev.keycode = int(entry["key"]) as Key
-		var sc := Shortcut.new()
-		sc.events.append(ev)
-		_view_popup.set_item_shortcut(idx, sc, false)
-	_view_popup.add_separator()
-	_view_popup.add_item("Normal To", 90)
+	_ensure_view_framing()._install_orientation_menu()
 
 
 ## Menu bar, HUD View list, and the number keys share this.
 ## Ctrl+8 and View → Normal To. The active sketch wins. With no sketch, a
 ## named origin plane in `view.datum_focus` is framed from its BASIS row.
 func normal_to_view() -> void:
-	if camera == null:
-		return
-	if sketch_mode != null and sketch_mode.active:
-		var center: Vector3 = sketch_mode.plane.origin
-		var radius := 40.0
-		var ext: Dictionary = sketch_mode.sketch_extents(0.2) if sketch_mode.has_method("sketch_extents") else {}
-		if not ext.is_empty():
-			center = ext.get("center", center)
-			radius = float(ext.get("radius", radius))
-		camera.enter_sketch_view(sketch_mode.plane_normal(), center, radius, sketch_mode.plane_y)
-		_on_status("Normal to")
-		return
-	var focus := ""
-	if view != null:
-		focus = str(view.get("datum_focus"))
-	var row := OriginPlanes.row(focus)
-	if row.is_empty():
-		_on_status("Normal to needs an active sketch")
-		return
-	camera.enter_sketch_view(row["normal"], Vector3.ZERO, DocumentView.DATUM_PLANE_HALF, row["y"])
-	_on_status("Normal to")
+	_ensure_view_framing().normal_to_view()
 
 
 func _apply_named_standard_view(view_id: String) -> void:
-	if camera == null:
-		return
-	if camera.apply_standard_view_id(view_id):
-		var spec := OrbitCamera.standard_view_by_id(view_id)
-		_on_status("%s view" % str(spec["label"]))
-	else:
-		_on_status("Unknown view “%s”" % view_id)
+	_ensure_view_framing()._apply_named_standard_view(view_id)
 
 
 func _on_default_view(view_id: String) -> void:
-	# Immediate apply (no tween) so UI / tests see the pose right away.
-	_apply_named_standard_view(view_id)
+	_ensure_view_framing()._on_default_view(view_id)
 
 
 func _on_save_named_view(view_name: String) -> void:
-	view_name = view_name.strip_edges()
-	if view_name == "":
-		return
-	camera.save_named_view(view_name)
-	view_hud.sync_named_views(camera.named_view_list())
-	_on_status("Saved view “%s” — pick it under Views to restore" % view_name)
+	_ensure_view_framing()._on_save_named_view(view_name)
 
 
 func _on_sketch_solve(dofs: int, solve_status: String, conflicts: int) -> void:
@@ -2106,49 +2065,15 @@ func _sync_rail_after_sketch_history() -> void:
 
 
 func _sync_sketch_rail_highlight(tool: int) -> void:
-	var jaw_armed := sketch_mode != null and sketch_mode.is_jaw_armed()
-	# Centerline is a Line variant. The rail has no button for tool 15,
-	# so the Line button stays lit while it is armed.
-	var shown := tool
-	if shown == int(SketchMode.Tool.CENTERLINE):
-		shown = int(SketchMode.Tool.LINE)
-	var armed: Button = null
-	var buttons: Array[Button] = []
-	for b in _sketch_rail_buttons:
-		if b == null or not is_instance_valid(b):
-			continue
-		buttons.append(b)
-		var id := int(b.get_meta("sx_tool", -1))
-		var want := id == shown
-		if jaw_armed and id == int(SketchMode.Tool.RECT):
-			want = false
-		if want:
-			armed = b
-	var jaw: Button = null
-	if sketch_toolbar != null:
-		jaw = sketch_toolbar.find_child("JawTool", true, false) as Button
-	if jaw != null and is_instance_valid(jaw):
-		buttons.append(jaw)
-		if jaw_armed:
-			armed = jaw
-	# set_pressed_no_signal does not unpress the rest of the group. Clear every
-	# button first, then press the armed one, so a rail click and a key (L/D/T/C/S)
-	# cannot leave the previous button's pressed flag set.
-	for b in buttons:
-		if b.button_pressed:
-			b.set_pressed_no_signal(false)
-	if armed != null:
-		armed.set_pressed_no_signal(true)
-	for b in buttons:
-		if b != armed:
-			_relax_stuck_rail_press(b)
-			_split_rail_hover_from_armed(b)
-	_sync_rail_accent_bars()
+	if panel_layout == null:
+		return
+	panel_layout._sync_sketch_rail_highlight(tool)
 
 
 func _reset_sketch_rail_scroll() -> void:
-	if _sketch_rail_scroll != null:
-		_sketch_rail_scroll.scroll_vertical = 0
+	if panel_layout == null:
+		return
+	panel_layout._reset_sketch_rail_scroll()
 
 
 func _on_sketch_tool_changed(tool: int) -> void:
@@ -2370,95 +2295,29 @@ func _on_document_changed() -> void:
 ## they have content. Timeline / Variables default OFF so the plate stays clear
 ## on small screens — pull them up when editing history or equations.
 func _update_panel_visibility() -> void:
-	var sketching := sketch_mode != null and sketch_mode.active
-	card_box.visible = _selected_entity() != "" and not sketching
-	var has_feats: bool = view.doc.graph_features().size() > 0
-	# Hard gate: Timeline only when the user asked (View ▸ Timeline).
-	timeline.visible = show_timeline and has_feats and not sketching
-	if not timeline.visible and timeline.property_panel != null:
-		timeline.property_panel.visible = false
-	variables_panel.visible = show_variables and not sketching
-	_apply_chrome_docks()
-	_update_left_rail()
-	_schedule_card_dock()
+	if panel_layout == null:
+		return
+	panel_layout._update_panel_visibility()
 
 
 ## Place Timeline / Variables in a tight left column (never over plate center).
 func _apply_chrome_docks() -> void:
-	if timeline == null or variables_panel == null:
+	if panel_layout == null:
 		return
-	if _relayout_guarded():
-		_relayout_pending = true
-		return
-	var rail_right := _CHROME_PAD + _RAIL_ICON_W + 8.0
-	if left_stack != null:
-		var stack_w := maxf(left_stack.size.x, left_stack.get_combined_minimum_size().x)
-		stack_w = maxf(stack_w, _RAIL_ICON_W)
-		rail_right = maxf(rail_right, left_stack.position.x + stack_w + 8.0)
-	ChromeDock.rail_right = rail_right
-	var vp := get_viewport().get_visible_rect().size if get_viewport() != null \
-			else Vector2(1280, 720)
-	if vp.x < 400.0:
-		vp = Vector2(1280, 720)
-	# Right of the icon rail, and right of the Modify column when that stack
-	# is on screen, so Timeline never covers the Radius field.
-	var dock_left := _CHROME_PAD + _RAIL_ICON_W + 8.0
-	if left_stack != null and left_stack.visible:
-		var stack_right := left_stack.position.x + maxf(
-				left_stack.size.x, left_stack.get_combined_minimum_size().x)
-		for child in left_stack.get_children():
-			if not (child is Control):
-				continue
-			var column := child as Control
-			if not column.visible:
-				continue
-			stack_right = maxf(stack_right, column.get_global_rect().end.x)
-		dock_left = maxf(dock_left, stack_right + 8.0)
-	var max_w := minf(220.0, vp.x * 0.28)
-	var top := ChromeDock.top_inset
-	# Part chip row keeps its fixed x (N3). When it overlaps this column,
-	# drop the Timeline under the row's real bottom (wrap included) plus a
-	# fixed physical gap, instead of covering the left chips.
-	var timeline_top := top
-	var strip := interaction.selection_strip_global_rect() if interaction != null else Rect2()
-	var chip_bottom := -1.0
-	if interaction != null and interaction.has_method("selection_strip_content_bottom"):
-		chip_bottom = interaction.selection_strip_content_bottom()
-	if chip_bottom >= 0.0 and strip.size != Vector2.ZERO \
-			and strip.end.x > dock_left and strip.position.x < dock_left + max_w:
-		timeline_top = maxf(top, chip_bottom + ChromeDock.TIMELINE_CHIP_GAP)
-	ChromeDock.timeline_min_top = timeline_top
-	var max_h := maxf(120.0, vp.y - timeline_top - ChromeDock.bottom_inset - 8.0)
-	if timeline.visible:
-		timeline.custom_minimum_size = Vector2(max_w, 120)
-		timeline.size = Vector2(max_w, minf(200.0, max_h * 0.45))
-	if variables_panel.visible:
-		var vh := minf(220.0, maxf(120.0, vp.y - top - ChromeDock.bottom_inset))
-		variables_panel.custom_minimum_size = Vector2(max_w, 120)
-		variables_panel.size = Vector2(max_w, vh)
-	# Assembly: only with real assembly content.
-	if assembly_panel != null:
-		var has_inst: bool = false
-		if view != null and view.doc != null:
-			has_inst = view.doc.instance_list().size() > 0
-		var sketching_now := sketch_mode != null and sketch_mode.active
-		# Own visibility here so assembly_panel.refresh cannot park a wide panel
-		# on the plate (connectors alone must not open it).
-		var editing_part: bool = edit_component != null and bool(edit_component.active)
-		var want_asm: bool = (has_inst or editing_part) and not sketching_now
-		assembly_panel.visible = want_asm
-	if panel_layout != null:
-		panel_layout.reflow(self)
+	panel_layout._apply_chrome_docks()
 
 
 func _dock_assembly_right(_vp: Vector2 = Vector2.ZERO) -> void:
-	if panel_layout != null:
-		panel_layout.reflow(self)
+	if panel_layout == null:
+		return
+	panel_layout._dock_assembly_right(_vp)
 
 
 ## Push Timeline / Variables using ChromeDock (resize / rail width changes).
 func _sync_bottom_docks() -> void:
-	_apply_chrome_docks()
+	if panel_layout == null:
+		return
+	panel_layout._sync_bottom_docks()
 
 
 func _on_mode_menu(id: int) -> void:
@@ -2517,376 +2376,119 @@ func _on_print_orient() -> void:
 
 
 func _update_mode_overlays() -> void:
-	if drawing_sheet != null:
-		if _work_mode == WorkMode.DRAW and view != null and view.doc != null:
-			view.doc.ensure_drawing_sheet()
-			view.doc.refresh_drawing_dims()
-			drawing_sheet.set_preview(view.doc.drawing_preview())
-		drawing_sheet.show_sheet(_work_mode == WorkMode.DRAW)
-	if sheet_metal_view != null:
-		var flat := 0.0
-		if view != null and view.doc != null:
-			flat = view.doc.sheet_flat_length(30.0, 30.0, 1.5, 0.44, 1.5)
-		sheet_metal_view.show_split(_work_mode == WorkMode.SHEET, flat, 0.44)
-	if print_strip != null:
-		print_strip.visible = _work_mode == WorkMode.FORM
-		if _work_mode == WorkMode.FORM and print_strip.has_method("sync_from_doc"):
-			print_strip.sync_from_doc()
-	if view != null and view.has_method("set_print_preview"):
-		view.call("set_print_preview", _work_mode == WorkMode.FORM)
-	if cam_rail != null:
-		cam_rail.visible = _work_mode == WorkMode.CAM
-		if _work_mode != WorkMode.CAM:
-			cam_rail.clear_path()
-	if sim_rail != null:
-		sim_rail.visible = _work_mode == WorkMode.SIM
-	# Bed ghost visible in Form only (gate the toggle).
-	if bed_ghost != null:
-		var on := false
-		if print_strip != null and is_instance_valid(print_strip._bed_toggle):
-			on = print_strip._bed_toggle.button_pressed
-		bed_ghost.visible = (_work_mode == WorkMode.FORM) and on
+	if panel_layout == null:
+		return
+	panel_layout._update_mode_overlays()
 
 
 func _update_left_rail() -> void:
-	if palette == null or ops_panel == null:
+	if panel_layout == null:
 		return
-	var sketching := sketch_mode != null and sketch_mode.active
-	if sketch_toolbar != null:
-		sketch_toolbar.visible = sketching
-	if sketching:
-		palette.visible = false
-		ops_panel.visible = false
-		if cam_rail: cam_rail.visible = false
-		if sim_rail: sim_rail.visible = false
-		# A Timeline pencil press guards chrome docks so the panel cannot jump
-		# under the pointer. That same guard used to skip the left-stack fit,
-		# leaving SketchTools at height 0 for the next 600 ms so Exit / Select
-		# were not clickable. Size the rail now; the pending reflow still runs
-		# when the guard ends, and the timeline pin is unchanged.
-		if _relayout_guarded():
-			_relayout_pending = true
-			_fit_sketch_rail(_left_stack_top())
-			if left_stack != null:
-				left_stack.reset_size()
-		else:
-			_reflow_left_stack()
-		return
-	var placing := interaction != null and interaction.is_placing()
-	var has_body := view.selected_body != ""
-	ops_panel.visible = has_body and _work_mode == WorkMode.MODEL
-	if _work_mode == WorkMode.CAM or _work_mode == WorkMode.SIM or _work_mode == WorkMode.DRAW \
-			or _work_mode == WorkMode.SHEET or _work_mode == WorkMode.FORM:
-		palette.visible = false
-		ops_panel.visible = false
-		return
-	if has_body and not placing:
-		palette.visible = false
-	else:
-		palette.visible = true
-	_reflow_left_stack()
+	panel_layout._update_left_rail()
 
 
 ## Selection card sits under the visible left rail (palette / modify / sketch).
 func _schedule_card_dock() -> void:
-	# OpsPanel clamps height one frame after dock; wait so we measure TopChrome.
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_reflow_left_stack()
+	if panel_layout == null:
+		return
+	await panel_layout._schedule_card_dock()
 
 
 func _attach_move_delta_to_stack() -> void:
-	if interaction == null or interaction.transform_hud == null or left_stack == null:
+	if panel_layout == null:
 		return
-	var panel: Control = interaction.transform_hud.move_delta_panel()
-	if panel == null:
-		return
-	var parent := panel.get_parent()
-	if parent == left_stack:
-		return
-	if parent != null:
-		parent.remove_child(panel)
-	left_stack.add_child(panel)
+	panel_layout._attach_move_delta_to_stack()
 
 
 func _order_left_stack() -> void:
-	if left_stack == null:
+	if panel_layout == null:
 		return
-	var order: Array = [palette, ops_panel, sketch_toolbar, cam_rail, sim_rail]
-	if interaction != null and interaction.transform_hud != null:
-		order.append(interaction.transform_hud.move_delta_panel())
-	order.append(card_box)
-	var idx := 0
-	for node in order:
-		if node == null or node.get_parent() != left_stack:
-			continue
-		left_stack.move_child(node, idx)
-		idx += 1
+	panel_layout._order_left_stack()
 
 
 func _left_stack_top() -> float:
-	if top_chrome == null:
-		return _CHROME_PAD + 36.0
-	top_chrome.reset_size()
-	var h := maxf(top_chrome.size.y, top_chrome.get_combined_minimum_size().y)
-	# Before the first layout pass the File row can still report 0.
-	if h < 24.0:
-		h = 32.0
-	return _CHROME_PAD + h + _STACK_GAP
+	if panel_layout == null:
+		return 0.0
+	return panel_layout._left_stack_top()
 
 
 ## Icon + label at a fixed row height. Theme content margins otherwise keep
 ## each button near 36 px, and 19 of those plus the DOF tail do not fit in
 ## an 800 px window even when the rail uses the full column.
 func _compact_sketch_rail_button(b: Button) -> void:
-	b.custom_minimum_size.y = _SKETCH_RAIL_ROW_H
-	b.add_theme_font_size_override("font_size", UiScale.body())
-	# Glyphs rasterize at 2× (36 px for an 18 px icon) and otherwise force a
-	# ~38 px row. Cap the drawn icon so the label row can sit at 30 px.
-	b.add_theme_constant_override("icon_max_width", 16)
-	for state_name in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		if not b.has_theme_stylebox(state_name):
-			continue
-		var src := b.get_theme_stylebox(state_name)
-		if src == null:
-			continue
-		# duplicate(true) so border widths are not shared with the theme style
-		# the next state (or the next button) still reads.
-		var dup := src.duplicate(true) as StyleBox
-		if dup == null:
-			continue
-		# Style margin (border / expand) is what makes the default button ~38 px.
-		# Content margin alone cannot shrink below that, so zero the vertical
-		# expand and keep a 1 px content pad. custom_minimum_size then holds 30.
-		if dup is StyleBoxFlat:
-			var flat := dup as StyleBoxFlat
-			# Expand draws outside the control. The rail ScrollContainer clips
-			# that, which is how a left border disappears. Keep every edge
-			# inside the button rect.
-			flat.set_expand_margin_all(0.0)
-			flat.set_border_width(SIDE_TOP, 0)
-			flat.set_border_width(SIDE_BOTTOM, 0)
-			# The focus ring is drawn after the pressed style. A 2 px left
-			# border there would cover the accent bar, so the ring stays empty.
-			if state_name == "focus":
-				flat.set_border_width_all(0)
-			# Armed tool: darker accent fill plus a pure-accent left bar the
-			# hover style lacks. Same colour for both reads as a flat fill.
-			if state_name == "pressed" or state_name == "hover_pressed":
-				var accent := Color.html(UIIcons.ACCENT)
-				var fill := accent.lerp(Color(0.08, 0.11, 0.16, 1.0), _RAIL_ARMED_FILL_MIX)
-				fill.a = 1.0
-				flat.bg_color = fill
-				flat.border_color = accent
-				flat.border_blend = false
-				flat.anti_aliasing = false
-				flat.set_corner_radius_all(0)
-				flat.set_border_width(SIDE_LEFT, _RAIL_ACCENT_BAR_PX)
-				flat.set_border_width(SIDE_RIGHT, 0)
-		dup.set_content_margin(SIDE_TOP, 1.0)
-		dup.set_content_margin(SIDE_BOTTOM, 1.0)
-		# Deep copy. A shallow duplicate can alias the theme style, so painting
-		# the armed fill onto "pressed" also paints "hover" and the previous
-		# tool stays lit after the pointer moves on.
-		b.add_theme_stylebox_override(state_name, dup)
-	# Theme types often omit hover_pressed; the armed bar has to exist on
-	# that state too, not only on pressed.
-	var armed_box := b.get_theme_stylebox("pressed")
-	if armed_box is StyleBoxFlat:
-		var hover_armed := armed_box.duplicate(true) as StyleBoxFlat
-		hover_armed.set_border_width(SIDE_LEFT, _RAIL_ACCENT_BAR_PX)
-		hover_armed.border_color = Color.html(UIIcons.ACCENT)
-		b.add_theme_stylebox_override("hover_pressed", hover_armed)
-	# Button draws the focus ring after the stylebox. A child rect is painted
-	# later, so the 3 px bar stays on top of the fill and of that ring, and
-	# it stays inside the clip rect (no expand margin).
-	_ensure_rail_accent_bar(b)
-	_split_rail_hover_from_armed(b)
+	if panel_layout == null:
+		return
+	panel_layout._compact_sketch_rail_button(b)
 
 
 func _ensure_rail_accent_bar(b: Button) -> void:
-	var bar := b.get_node_or_null("RailAccentBar") as ColorRect
-	if bar == null:
-		bar = ColorRect.new()
-		bar.name = "RailAccentBar"
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.anchor_left = 0.0
-		bar.anchor_top = 0.0
-		bar.anchor_right = 0.0
-		bar.anchor_bottom = 1.0
-		bar.offset_left = 0.0
-		bar.offset_top = 0.0
-		bar.offset_right = float(_RAIL_ACCENT_BAR_PX)
-		bar.offset_bottom = 0.0
-		bar.grow_horizontal = Control.GROW_DIRECTION_END
-		bar.grow_vertical = Control.GROW_DIRECTION_BOTH
-		bar.z_index = 1
-		b.clip_contents = false
-		b.add_child(bar)
-		if not b.toggled.is_connected(_on_rail_accent_toggled):
-			b.toggled.connect(_on_rail_accent_toggled.bind(b))
-	bar.color = Color.html(UIIcons.ACCENT)
-	bar.visible = b.button_pressed
+	if panel_layout == null:
+		return
+	panel_layout._ensure_rail_accent_bar(b)
 
 
 func _on_rail_accent_toggled(_on: bool, b: Button) -> void:
-	var bar := b.get_node_or_null("RailAccentBar") as ColorRect
-	if bar != null:
-		bar.visible = b.button_pressed
-		bar.color = Color.html(UIIcons.ACCENT)
-	if not b.button_pressed:
-		_relax_stuck_rail_press(b)
+	if panel_layout == null:
+		return
+	panel_layout._on_rail_accent_toggled(_on, b)
 
 
 ## Hover must not keep the armed fill. A lost mouse-up leaves press_attempt
 ## set, and Godot then draws DRAW_PRESSED while the pointer is over the button
 ## even though it is no longer the armed tool.
 func _relax_stuck_rail_press(b: Button) -> void:
-	if b == null or not is_instance_valid(b) or not b.toggle_mode:
+	if panel_layout == null:
 		return
-	if b.button_pressed:
-		return
-	var mode := b.get_draw_mode()
-	if mode != BaseButton.DRAW_PRESSED and mode != BaseButton.DRAW_HOVER_PRESSED:
-		return
-	b.disabled = true
-	b.disabled = false
-	b.set_pressed_no_signal(false)
-	b.queue_redraw()
+	panel_layout._relax_stuck_rail_press(b)
 
 
 func _rail_style_is_armed(box: StyleBox) -> bool:
-	if not (box is StyleBoxFlat):
+	if panel_layout == null:
 		return false
-	var flat := box as StyleBoxFlat
-	if flat.get_border_width(SIDE_LEFT) < _RAIL_ACCENT_BAR_PX:
-		return false
-	var accent := Color.html(UIIcons.ACCENT)
-	var c := flat.border_color
-	return absf(c.r - accent.r) <= 0.05 and absf(c.g - accent.g) <= 0.05 \
-			and absf(c.b - accent.b) <= 0.05 and c.a >= 0.85
+	return panel_layout._rail_style_is_armed(box)
 
 
 ## The hover style is the unarmed look. If it aliases the pressed style, or
 ## it picked up the 3 px accent bar, replace it from the normal style.
 func _split_rail_hover_from_armed(b: Button) -> void:
-	if b == null or not is_instance_valid(b):
+	if panel_layout == null:
 		return
-	var hover := b.get_theme_stylebox("hover")
-	var pressed := b.get_theme_stylebox("pressed")
-	if hover != pressed and not _rail_style_is_armed(hover):
-		return
-	var normal := b.get_theme_stylebox("normal")
-	if normal == null:
-		return
-	var clean := normal.duplicate(true) as StyleBox
-	if clean == null:
-		return
-	if clean is StyleBoxFlat:
-		var flat := clean as StyleBoxFlat
-		flat.set_border_width(SIDE_LEFT, 0)
-		flat.set_border_width(SIDE_RIGHT, 0)
-		flat.set_expand_margin_all(0.0)
-	b.add_theme_stylebox_override("hover", clean)
+	panel_layout._split_rail_hover_from_armed(b)
 
 
 func _sync_rail_accent_bars() -> void:
-	if sketch_toolbar == null:
+	if panel_layout == null:
 		return
-	for c in sketch_toolbar.find_children("*", "Button", true, false):
-		var b := c as Button
-		if b == null:
-			continue
-		var bar := b.get_node_or_null("RailAccentBar") as ColorRect
-		if bar == null:
-			continue
-		bar.color = Color.html(UIIcons.ACCENT)
-		bar.visible = b.button_pressed
+	panel_layout._sync_rail_accent_bars()
 
 
 ## Size the sketch rail to the open column: top of the left stack down to the
 ## status bar. A fixed scroll height left Trim and the tools below it off
 ## screen at 1280×800 while the rest of the column sat empty (sx-036 A1).
 func _fit_sketch_rail(stack_top: float) -> void:
-	if sketch_toolbar == null:
+	if panel_layout == null:
 		return
-	if not sketch_toolbar.visible:
-		if sketch_toolbar.custom_minimum_size.y != 0.0:
-			sketch_toolbar.custom_minimum_size.y = 0.0
-		_publish_sketch_rail_right()
-		return
-	var vp_h := 800.0
-	if get_viewport() != null:
-		vp_h = get_viewport().get_visible_rect().size.y
-	var avail := maxf(_SKETCH_RAIL_ROW_H * 8.0, vp_h - stack_top - _STATUS_BAR_H - _STACK_GAP)
-	sketch_toolbar.custom_minimum_size = Vector2(_SKETCH_RAIL_MIN_W, avail)
-	if _sketch_rail_scroll != null:
-		_sketch_rail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_publish_sketch_rail_right()
+	panel_layout._fit_sketch_rail(stack_top)
 
 
 ## Rail scroll's right edge + 4 px while sketching; 0 after exit and when the
 ## rail is hidden. Resize republishes through `_fit_sketch_rail`.
 func _publish_sketch_rail_right() -> void:
-	if sketch_toolbar == null or not sketch_toolbar.visible \
-			or sketch_mode == null or not sketch_mode.active:
-		ChromeDock.sketch_rail_right = 0.0
+	if panel_layout == null:
 		return
-	var box: Control = _sketch_rail_scroll if _sketch_rail_scroll != null else sketch_toolbar
-	var rect := box.get_global_rect()
-	var end_x := rect.end.x
-	if rect.size.x < 8.0:
-		end_x = box.global_position.x + maxf(box.get_combined_minimum_size().x, 120.0)
-	ChromeDock.sketch_rail_right = end_x + 4.0
+	panel_layout._publish_sketch_rail_right()
 
 
 func _reflow_left_stack() -> void:
-	if left_stack == null or not is_instance_valid(left_stack):
+	if panel_layout == null:
 		return
-	if _relayout_guarded():
-		_relayout_pending = true
-		return
-	var top := _left_stack_top()
-	left_stack.position = Vector2(_CHROME_PAD, top)
-	_fit_sketch_rail(top)
-	var limit := _LEFT_STACK_LIMIT
-	if timeline != null and timeline.visible:
-		limit = minf(limit, timeline.get_global_rect().position.y - _STACK_GAP)
-	else:
-		var vp_h := get_viewport().get_visible_rect().size.y if get_viewport() else 900.0
-		limit = minf(limit, vp_h - 42.0)
-	var max_h := maxf(80.0, limit - top)
-	if card_box != null and card_box.get_parent() == left_stack:
-		var used := 0.0
-		for c in left_stack.get_children():
-			if c == card_box or not (c is Control) or not (c as Control).visible:
-				continue
-			var cc := c as Control
-			used += maxf(cc.size.y, cc.get_combined_minimum_size().y) + _STACK_GAP
-		var card_h := minf(_CARD_H, maxf(80.0, max_h - used))
-		card_box.custom_minimum_size = Vector2(_CARD_W, card_h)
-	left_stack.reset_size()
-	left_stack.clip_contents = true
-	call_deferred("_clamp_left_stack_above_status")
-	# Rail width may have changed (Modify ↔ Palette ↔ Sketch): re-dock the
-	# floating panels so they never land on top of the icons.
-	_sync_bottom_docks()
+	panel_layout._reflow_left_stack()
 
 
 func _clamp_left_stack_above_status() -> void:
-	if left_stack == null or not is_instance_valid(left_stack):
+	if panel_layout == null:
 		return
-	var vp_h := get_viewport().get_visible_rect().size.y if get_viewport() else 900.0
-	var status_top := vp_h - ChromeDock.bottom_inset
-	var ui_root := get_node_or_null("UI")
-	var sb: Control = null
-	if ui_root != null:
-		sb = ui_root.find_child("StatusBar", true, false) as Control
-	if sb != null and sb.visible:
-		status_top = minf(status_top, sb.get_global_rect().position.y)
-	var want := maxf(40.0, status_top - 8.0 - left_stack.position.y)
-	if left_stack.size.y > want:
-		left_stack.size.y = want
+	panel_layout._clamp_left_stack_above_status()
 
 
 ## After creating a feature: open params ONLY if Timeline is already user-shown.
@@ -3000,10 +2602,9 @@ func _toggle_temp_axes() -> void:
 
 
 func _reset_panel_layout() -> void:
-	if FileAccess.file_exists(ChromeDock.CFG_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(ChromeDock.CFG_PATH))
-	_apply_chrome_docks()
-	_on_status("Panel layout reset")
+	if panel_layout == null:
+		return
+	panel_layout._reset_panel_layout()
 
 
 ## Esc / Cancel: close PropertyPanel if open.
@@ -3145,52 +2746,45 @@ func _process(_delta: float) -> void:
 ## A left press on the Timeline or the Modify column. `down` stays true until
 ## the matching release so a held button cannot relayout under the pointer.
 func note_relayout_press(at_msec: int) -> void:
-	_relayout_press_msec = at_msec
-	_relayout_button_down = true
+	if panel_layout == null:
+		return
+	panel_layout.note_relayout_press(at_msec)
 
 
 func pin_timeline_top(y: float) -> void:
-	_pinned_timeline_y = y
+	if panel_layout == null:
+		return
+	panel_layout.pin_timeline_top(y)
 
 
 func pinned_timeline_top() -> float:
-	return _pinned_timeline_y
+	if panel_layout == null:
+		return -1.0
+	return panel_layout.pinned_timeline_top()
 
 
 func _pin_guarded_timeline() -> void:
-	if not _relayout_guarded():
-		_pinned_timeline_y = -1.0
+	if panel_layout == null:
 		return
-	if timeline == null or _pinned_timeline_y < 0.0 or not timeline.visible:
-		return
-	var gy: float = timeline.get_global_rect().position.y
-	if absf(gy - _pinned_timeline_y) <= 0.5:
-		return
-	var dy := _pinned_timeline_y - gy
-	timeline.position.y += dy
-	timeline.offset_top += dy
-	timeline.offset_bottom += dy
+	panel_layout._pin_guarded_timeline()
 
 
 func note_relayout_release() -> void:
-	_relayout_button_down = false
-	_flush_relayout_guard()
+	if panel_layout == null:
+		return
+	panel_layout.note_relayout_release()
 
 
 func _relayout_guarded() -> bool:
-	if _relayout_button_down:
-		return true
-	if _relayout_press_msec < 0:
+	if panel_layout == null:
 		return false
-	return _now_msec() < _relayout_press_msec + TIMELINE_RELAYOUT_GUARD_MSEC
+	return panel_layout._relayout_guarded()
 
 
 func _flush_relayout_guard() -> void:
-	if _relayout_guarded() or not _relayout_pending:
+	if panel_layout == null:
 		return
-	_relayout_pending = false
-	_apply_chrome_docks()
-	_update_left_rail()
+	panel_layout._flush_relayout_guard()
 
 
 func _input(event: InputEvent) -> void:
@@ -4775,25 +4369,9 @@ func _apply_open_list_name(raw: String) -> void:
 ## Hide any Window this file is currently showing. Returns true if at least one
 ## was visible (so WM close must not quit).
 func _hide_visible_owned_windows() -> bool:
-	var hid := false
-	if _file_dialog_is_visible():
-		file_dialog.hide()
-		hid = true
-	if confirm_dialog != null and is_instance_valid(confirm_dialog) and confirm_dialog.visible:
-		confirm_dialog.hide()
-		_pending_discard = Callable()
-		hid = true
-	if not is_inside_tree():
-		return hid
-	for node in find_children("*", "Window", true, false):
-		var win := node as Window
-		if win == null or not is_instance_valid(win) or not win.visible:
-			continue
-		if win == file_dialog or win == confirm_dialog:
-			continue
-		win.hide()
-		hid = true
-	return hid
+	if panel_layout == null:
+		return false
+	return panel_layout._hide_visible_owned_windows()
 
 
 func _show_file_dialog(action: FileAction, mode: FileDialog.FileMode, filter: String) -> void:

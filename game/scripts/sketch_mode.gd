@@ -58,7 +58,12 @@ const MIN_SKETCH_VIEW_MM := 20.0
 ## Shortest committed segment — below this the click is treated as a mis-drag
 ## instead of silently adding junk geometry that can never close a profile.
 const MIN_SEGMENT_MM := 0.5
-var _sketch_view_radius := 25.0
+var view_framing: ViewFraming
+var _sketch_view_radius: float:
+	get:
+		return 25.0 if view_framing == null else view_framing._sketch_view_radius
+	set(v):
+		_ensure_view_framing()._sketch_view_radius = v
 ## Invalidates a pending `_reassert_camera` after Save restores the live pose.
 var _camera_reassert_gen := 0
 ## Save bumps this so apply_pose's view_changed does not restack at the
@@ -871,116 +876,57 @@ func _activate_session() -> void:
 	_undo_drag_open = false
 
 
+func _ensure_view_framing() -> ViewFraming:
+	if view_framing == null:
+		view_framing = ViewFraming.new()
+		view_framing.bind(self)
+	return view_framing
+
+
 func _enter_camera() -> void:
-	if camera == null:
-		return
-	camera.sketch_fit = fit_view
-	_apply_sketch_frame(sketch_extents(0.2))
-	if not camera.view_changed.is_connected(_on_sketch_camera_moved):
-		camera.view_changed.connect(_on_sketch_camera_moved)
-	# Re-assert after layout/resize handlers settle so nothing zooms us into
-	# the 0.1 mm grid behind our back.
-	_camera_reassert_gen += 1
-	var gen := _camera_reassert_gen
-	_reassert_camera_if.call_deferred(gen)
+	_ensure_view_framing()._enter_camera()
 
 
 ## Drop a pending fit-view reassert (Save restores the live camera pose).
 ## Also hold restack until reapply_dimension_records so apply_pose cannot
 ## grow fit-view stacks onto 20 / 45° at 150 px (N1b).
 func keep_current_view() -> void:
-	_camera_reassert_gen += 1
-	_label_restack_hold = _camera_reassert_gen
+	_ensure_view_framing().keep_current_view()
 
 
 func _reassert_camera_if(gen: int) -> void:
-	if gen != _camera_reassert_gen:
-		return
-	if not active or camera == null:
-		return
-	# The first fit runs inside begin(), before the sketch rail is shown.
-	# Refit once layout has settled so the whole face lands in the canvas
-	# that is actually left of the rail, not the pre-rail column.
-	_apply_sketch_frame(sketch_extents(0.2))
+	_ensure_view_framing()._reassert_camera_if(gen)
 
 
 func _reassert_camera() -> void:
-	if not active or camera == null:
-		return
-	if camera.projection != Camera3D.PROJECTION_ORTHOGONAL or camera.size < MIN_SKETCH_VIEW_MM:
-		_apply_sketch_frame(sketch_extents(0.2))
+	_ensure_view_framing()._reassert_camera()
 
 
 ## Fit half-extents into the chrome canvas. A wide sketch used to be framed
 ## as a circle of radius max(half)*1.414 inside the shorter canvas side, which
 ## left the profile in a loose band of the window.
 func _apply_sketch_frame(ext: Dictionary) -> void:
-	if camera == null:
-		return
-	var center: Vector3 = plane_origin
-	var hx := 25.0
-	var hy := 25.0
-	if not ext.is_empty():
-		center = ext["center"]
-		hx = float(ext.get("half_x", 25.0))
-		hy = float(ext.get("half_y", 25.0))
-	# Floor the working scale: a sketch framed on a 5 mm blank made screen
-	# drags land as sub-millimetre segments (0.15 mm "lines").
-	hx = maxf(hx, MIN_SKETCH_VIEW_RADIUS_MM)
-	hy = maxf(hy, MIN_SKETCH_VIEW_RADIUS_MM)
-	_sketch_view_radius = maxf(hx, hy)
-	if camera.has_method("frame_sketch_rect"):
-		camera.frame_sketch_rect(plane_normal(), center, hx, hy, plane_y)
-	else:
-		camera.enter_sketch_view(plane_normal(), center, _sketch_view_radius, plane_y)
+	_ensure_view_framing()._apply_sketch_frame(ext)
 
 
 ## Frame the sketch plane at a workable scale (mechanic "fit sketch").
 func fit_view() -> void:
-	if not active:
-		return
-	_enter_camera()
-	status.emit("Sketch view fit")
+	_ensure_view_framing().fit_view()
 
 
 ## Approximate model-space width of the sketch view (mm) for status text.
 func _view_span_mm() -> float:
-	if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
-		return maxf(camera.size, 1.0)
-	return _sketch_view_radius * 2.0
+	return _ensure_view_framing()._view_span_mm()
 
 
 func _leave_camera() -> void:
-	if camera != null:
-		if camera.view_changed.is_connected(_on_sketch_camera_moved):
-			camera.view_changed.disconnect(_on_sketch_camera_moved)
-		camera.sketch_fit = Callable()
-		camera.leave_sketch_view()
+	_ensure_view_framing()._leave_camera()
 
 
 ## Re-stack labels at the current zoom. Pixel offsets that were resolved at
 ## fit-view overlap again when the head is ~150 px (N1a / N1b).
 func _on_sketch_camera_moved() -> void:
-	if not active or _undo_restoring or sketch == null:
-		return
-	var hold := _label_restack_hold != 0 and _label_restack_hold == _camera_reassert_gen
-	if not hold and not dimensions.is_empty() and _dimension_labels != null:
-		_rebuild_constraint_glyphs()
-		_resolve_label_overlaps()
-		var li := 0
-		for dim in dimensions:
-			if typeof(dim) != TYPE_DICTIONARY or dim.get("label_pos", null) == null:
-				continue
-			if li >= _dimension_labels.get_child_count():
-				break
-			var lab := _dimension_labels.get_child(li) as Label3D
-			if lab != null:
-				lab.offset = _dimension_label_offset_px(dim)
-				lab.position = _to3(dim["label_pos"] as Vector2) + plane_normal() * 0.2
-			li += 1
-	# Glyph badges are a fixed pixel size. Restack them in screen space whenever
-	# the zoom changes, or a 2.5 mm step stays an 8 px pile at a 150 px head.
-	_rebuild_constraint_glyphs()
+	_ensure_view_framing()._on_sketch_camera_moved()
 
 
 ## Discard the session without committing (Esc).
@@ -1703,11 +1649,7 @@ func _finish_feature(sk_fid: String, feat_fid: String, op: String, fail_msg: Str
 
 ## Fit the body just created. Selection is the new body; fall back to all.
 func _frame_new_body() -> void:
-	if camera == null:
-		return
-	if camera.frame_selection():
-		return
-	camera.frame_contents()
+	_ensure_view_framing()._frame_new_body()
 
 
 ## Model-space ray -> sketch 2D coords (null if parallel to plane).
@@ -6998,14 +6940,7 @@ func smart_dim_pending_uv() -> Vector2:
 ## Live draw/dim anchors that zoom-to-target must keep on canvas with the
 ## next click (ellipse centre+major, Smart Dim pick 1). Empty when idle.
 func pending_frame_uvs() -> Array:
-	var out: Array = []
-	for p in _tool_points:
-		if p is Vector2:
-			out.append(p)
-	var sd := smart_dim_pending_uv()
-	if sd.is_finite():
-		out.append(sd)
-	return out
+	return _ensure_view_framing().pending_frame_uvs()
 
 
 ## The status line just told the user the next Esc leaves the sketch.

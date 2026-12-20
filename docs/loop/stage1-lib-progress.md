@@ -1,5 +1,27 @@
 # Stage 1 library progress
 
+Step 6 of 11: PanelLayout (one layout manager) + ViewFraming (one framing
+library). Branch `cursor/stage1-step06-layout-framing-20261220` from
+`origin/main` `e5bd5500` (step 5 #295). No PR. Andy merges.
+
+Re-measured on start commit `e5bd5500`: sketch_mode **13176** / viewport
+**8156** / main **5257** (funcs 549 / 394 / 265). `panel_layout.gd` 475 / 30.
+
+### Step 6 baseline (gates 1–4)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT on this VM (step 5 after **518/0** + sxvoice **8/0**) | re-run |
+| 2 Godot full | pending (step 5 after **272/0**) | re-run after moves |
+| 3 Lint + ratchet | lint_suites **276** ok (96 ci, 176 full, 4 known-red); ratchet **ok** | start commit |
+| 4 8-walk confirm | pending (step 5 after **77/44/46/32/36/46/46/48**) | re-run |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 6, cut `cursor/stage1-step06-layout-framing-20261220` from `e5bd5500`, lines 13176/8156/5257
+- step 6, PanelLayout owns docks/stack/rail/relayout; VI column widths + live covers; ViewFraming owns sketch/main/viewport frame helpers; wrappers kept
+- step 6, suites `panel_layout.suite` + `view_framing.suite` (game/run_*.gd)
+
 Step 5 of 11: InputQueue (one ordered key/click/drag queue + named-action
 table). Branch `cursor/stage1-step05-input-queue-20261220` from
 `origin/main` `6369c46c` (step 4 #294). No PR. Andy merges.
