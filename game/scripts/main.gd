@@ -707,6 +707,8 @@ func _build_ui() -> void:
 	interaction.sketch_mode = sketch_mode
 	interaction.top_chrome = top_chrome
 	ui.add_child(interaction)
+	interaction._ensure_input_queue()
+	interaction.input_queue.bind_app_host(self)
 	ui.add_child(top_chrome)
 
 	# Tall-block temp / context menus stack here so they never share File's Y band.
@@ -3192,28 +3194,12 @@ func _flush_relayout_guard() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton):
-		return
-	var mb := event as InputEventMouseButton
-	if mb.button_index != MOUSE_BUTTON_LEFT:
-		return
-	# A press on Modify / Timeline sets the guard. The release often lands
-	# outside that rect (the next click, or a headless event whose position
-	# is not inside the panel), and the guard used to stay down so
-	# ChromeDock.rail_right kept the wide Modify column. Frame then shoved
-	# the sketch off the right edge.
-	if not mb.pressed:
-		if _relayout_button_down:
-			note_relayout_release()
-		return
-	if ops_panel == null or not ops_panel.visible or not ops_panel.is_visible_in_tree():
-		return
-	var pos := mb.global_position
-	if pos == Vector2.ZERO:
-		pos = mb.position
-	if not ops_panel.get_global_rect().has_point(pos):
-		return
-	note_relayout_press(_now_msec())
+	# Named APP relayout. Do not push PHASE_INPUT: Interaction owns that drain.
+	_iq_handle_relayout({"event": event})
+
+
+func _iq_handle_relayout(item: Dictionary) -> bool:
+	return InputContexts.relayout(self, item)
 
 
 func _hint_tick() -> void:
@@ -5262,123 +5248,10 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE:
-			if sweep_boss != null and sweep_boss.cancel():
-				get_viewport().set_input_as_handled()
-				return
-			if _file_dialog_is_visible():
-				file_dialog.hide()
-				get_viewport().set_input_as_handled()
-				return
-			# Same-frame popup_hide: this Esc closed the menu; keep selection
-			# (walk 1 N17 first two Escs). Leftover visible HudView / ViewsDrop
-			# on a later Esc must not swallow cancel_stack (third Esc).
-			if _esc_just_closed_menu():
-				get_viewport().set_input_as_handled()
-				return
-			var live_menu := false
-			_suppress_esc_menu_frame = true
-			for win in _esc_menus:
-				if win == null or not is_instance_valid(win) or not win.visible:
-					continue
-				if _esc_menu_is_live(win):
-					live_menu = true
-				win.hide()
-				win.visible = false
-			_suppress_esc_menu_frame = false
-			if live_menu:
-				get_viewport().set_input_as_handled()
-				return
-			if interaction != null and interaction.has_method("cancel_stack"):
-				if bool(interaction.cancel_stack()):
-					get_viewport().set_input_as_handled()
-					return
-			else:
-				# No cancel_stack yet: drop the gizmo and the selection in this
-				# same keypress. Do not return between those two.
-				var had_gizmo := interaction != null and interaction.triball != null \
-						and (interaction.triball.active or interaction.triball.visible)
-				if had_gizmo:
-					interaction.triball.cancel()
-					_on_status("TriBall cancelled")
-				var had_sel := view != null and (view.selected_body != "" \
-						or view.selection_size() > 0 or view.selected_instance != "")
-				if had_sel:
-					view.clear_selection()
-					_update_panel_visibility()
-					_on_status("Selection cleared")
-				if had_gizmo or had_sel:
-					get_viewport().set_input_as_handled()
-					return
-			if cancel_property_panel():
-				_on_status("Edits cancelled")
-				get_viewport().set_input_as_handled()
-				return
-			if view != null and (view.selected_body != "" or view.selection_size() > 0):
-				view.clear_selection()
-				_update_panel_visibility()
-				_on_status("Selection cleared")
-				get_viewport().set_input_as_handled()
-				return
-			var hid := false
-			if show_timeline:
-				show_timeline = false
-				hid = true
-			if show_variables:
-				show_variables = false
-				hid = true
-			if hid:
-				_sync_view_menu_checks()
-				_update_panel_visibility()
-				_on_status("Panels hidden (View ▸ Timeline / Variables to show)")
-				get_viewport().set_input_as_handled()
-				return
-		if event.ctrl_pressed:
-			match event.keycode:
-				KEY_S:
-					_save_current()
-					get_viewport().set_input_as_handled()
-				KEY_O:
-					_confirm_discard(_do_open_dialog)
-					get_viewport().set_input_as_handled()
-				KEY_Z:
-					if SxUi.focus_owner_mid_entry(get_viewport()):
-						return
-					if sketch_mode != null and sketch_mode.active:
-						if event.shift_pressed:
-							var rl := sketch_mode.redo()
-							_sync_rail_after_sketch_history()
-							_on_status("Redo: " + rl if rl != "" else "Nothing to redo")
-						else:
-							var ul := sketch_mode.undo()
-							_sync_rail_after_sketch_history()
-							_on_status("Undo: " + ul if ul != "" else "Nothing to undo")
-						get_viewport().set_input_as_handled()
-					elif view != null:
-						# Ctrl+Shift+Z is Redo in part mode. Ctrl+Z stays Undo.
-						if event.shift_pressed:
-							view.redo()
-							_sync_dof_after_part_history()
-							_on_status("Redo")
-						elif view.doc.can_undo():
-							view.undo()
-							_sync_dof_after_part_history()
-							_on_status("Undo")
-						get_viewport().set_input_as_handled()
-				KEY_Y:
-					if SxUi.focus_owner_mid_entry(get_viewport()):
-						return
-					if sketch_mode != null and sketch_mode.active:
-						var ry := sketch_mode.redo()
-						_sync_rail_after_sketch_history()
-						_on_status("Redo: " + ry if ry != "" else "Nothing to redo")
-						get_viewport().set_input_as_handled()
-					elif view != null:
-						view.redo()
-						_sync_dof_after_part_history()
-						_on_status("Redo")
-						get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_F1:
-			help_overlay.toggle()
-			get_viewport().set_input_as_handled()
+	# Named APP action (not the viewport drain). Tests call this directly;
+	# Godot also delivers here independently of ViewportInteraction.
+	_iq_handle_app_unhandled({"event": event})
+
+
+func _iq_handle_app_unhandled(item: Dictionary) -> bool:
+	return InputContexts.app_unhandled(self, item)

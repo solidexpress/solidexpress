@@ -1,5 +1,9 @@
 # Stage 1 library progress
 
+Step 5 of 11: InputQueue (one ordered key/click/drag queue + named-action
+table). Branch `cursor/stage1-step05-input-queue-20261220` from
+`origin/main` `6369c46c` (step 4 #294). No PR. Andy merges.
+
 Step 4 of 11: SessionState + SketchSession (one reset door). Branch
 `cursor/stage1-step04-session-state-20261219` from `origin/main` `191035ab`
 (step 3 #293). No PR. Andy merges.
@@ -295,6 +299,43 @@ after SessionState lands).
 - step 4, walks **77/44/46/32/36**; walk 6 in flight
 - step 4, walks **77/44/46/32/36/46/46**; walk 8 in flight
 - step 4, confirm_all **CONFIRM_RC:0** walks **77/44/46/32/36/46/46/48** godot **271/0** kernel **518/0**
+
+### Step 5 baseline (gates 1–4)
+
+Start commit: `6369c46c` (step 4 merge). Re-measured: sketch_mode **13176** /
+viewport_interaction **8491** / main **5384** (funcs 549 / 384 / 263).
+Gate 3 on this VM before product edits. Gates 1/2/4 need OCCT 8.0.1
+(compiling to `~/.local/opt`).
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT (step 4 after **518/0** + sxvoice **8/0**) | re-run |
+| 2 Godot full | pending (step 4 after **271/0**) | re-run |
+| 3 Lint + ratchet | lint_suites **275** ok (95 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** (10 checked) | this VM, start commit |
+| 4 8-walk confirm | pending (step 4 after **77/44/46/32/36/46/46/48**) | re-run |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 5, cut `cursor/stage1-step05-input-queue-20261220` from `6369c46c`, lines 13176/8491/5384
+- step 5, gate 3 lint **275** ratchet ok; OCCT in flight
+- step 5, sub-move queue drain `b3966c13` InputQueue.push + named table
+- step 5, sub-move context handlers + main APP + input_queue.suite; VI **8156** main **5260**
+- step 5, dispatch: stop only on true; no `is_input_handled` skip between contexts
+- step 5, Main._input does not push PHASE_INPUT (VI owns drain); drop frame `_done` so tests can reuse one Key for two taps. place 110/0, assembly 88/0, select 100/0
+- step 5, kernel **518/0** + sxvoice **8/0**; lint 276; ratchet ok (tutorial 919)
+- step 5, confirm Godot **272/0**; walks **77/44/46/32/36/46/46**; walk 8 running. Kernel 518/0.
+- step 5, confirm_all **CONFIRM_RC:0** walks **77/44/46/32/36/46/46/48** godot **272/0** kernel **518/0** `build/confirm-stage1-s5`
+
+## Findings
+
+- Live `_process_input` runs VIEW (camera) before PLACE/SKETCH. Brief listed SKETCH/PLACE before VIEW. Dispatch keeps live order so orbit still beats place/sketch.
+- `orbit_camera.handle_input` still uses `mm.relative` in model-pointer orbit (`viewport_interaction` ~3235). Not converted; start-vs-current already used for empty-drag orbit pose. Same at 60 fps for a single packet; not proven for dropped packets.
+- Esc-menu watch stays on `Window.window_input` (not the viewport queue). APP relayout and unhandled are named-table actions invoked from Main `_input` / `_unhandled_input` forwarders; they are not on the viewport drain (double-dispatch).
+- Cluster helper fields (`_input_q`, dim-edit keys, numeric press targets, …) stay on ViewportInteraction / Main; handlers read them there. Not moved.
+
+## Step 5 final report
+
+Sub-moves done: InputQueue drain; context handlers + named-action table; Main APP forwarders; `input_queue.suite`; dispatch/dedupe fixes. None reverted. Functions moved: **11** context handlers onto `InputContexts` (`gui`, `unhandled`, `preamble`, `view_early`, `length_keys`, `view_nav`, `place`, `sketch`, `app`, `relayout`, `app_unhandled`). Same-name wrappers kept: `input_queue_busy`, `_enqueue_input`, `_pointer_cancels_camera`, `_input`/`_gui_input`/`_unhandled_input` on VI, Main `_input`/`_unhandled_input`, plus `_iq_handle_*`. New files: `game/scripts/input_queue.gd` **246**, `game/scripts/input_contexts.gd` **584**, `game/run_input_queue.gd` **186**, `packaging/ci/suites.d/input_queue.suite`. sketch_mode / viewport_interaction / main **13176 / 8491 / 5384** → **13176 / 8156 / 5257**. `_process_input` **18** lines (chain), `_sketch_input` **382**, `_gui_key` **216**, `_gui_input` **4**. Handlers (context → action): TEXT_FIELD `input.preamble`; VIEW `input.view_early`/`input.view_nav`/`unhandled.viewport`; DIM_EDIT `input.length_keys`; PLACE `input.place`; SKETCH `input.sketch`/`gui.fallback`; APP `input.app` plus Main `app.relayout`/`app.unhandled`. Fast/slow replay identical (10 vs 120 fps, tween and not). Named table covers CommandRegistry.TABLE + view/Esc/numeric keys. Ratchet: `ratchets ok (10 checked)` (VI 8156, main 5257, tutorial 919). Kernel **518/0** + sxvoice **8/0**. Godot **272/0** vs baseline **271/0** (+`input_queue`). Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: live VIEW-before-PLACE; `mm.relative` orbit; Esc watch off-queue. Side-effect snapshots: walk checkers match; no snapshot fail. Tip sha: after this commit.
 
 ## Step 4 final report
 

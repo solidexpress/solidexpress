@@ -1,0 +1,4 @@
+script=run_input_queue.gd
+tier=ci
+timeout=90
+render=dummy

@@ -45,6 +45,8 @@ var _orbit_start_pose: Dictionary = {}
 var _rmb_start_pose: Dictionary = {}
 ## One FIFO for viewport events. Nested push_input appends; it cannot jump
 ## the event currently being handled (typing cannot overtake a prior key).
+## Owned by InputQueue; aliases stay for drain-time pose and tests.
+var input_queue: InputQueue
 var _input_q: Array = []
 var _input_draining := false
 ## Camera pose that was on screen when the event being handled arrived.
@@ -354,6 +356,7 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 	set_process_input(true)
 	set_process_unhandled_input(true)
+	_ensure_input_queue()
 
 
 func is_placing() -> bool:
@@ -2889,66 +2892,11 @@ func _commit_place(screen_pos: Vector2) -> void:
 	place_changed.emit(false)
 
 func _gui_input(event: InputEvent) -> void:
-	# Prefer `_input` for model pointers (works when this Control is not the
-	# hovered target). Keep `_gui_input` as a fallback for headless tests and
-	# for sketch which historically used Control-local events.
-	# Length keys during a rubber-band must beat camera nav here too: a canvas
-	# click focuses this Control, so Godot delivers the next keys to _gui_input.
-	# Unfocused Distance 7.5 (no preview) uses the same gate.
-	_note_numeric_press_target(event)
-	if SxUi.swallow_rejected_echo(event):
-		accept_event()
-		return
-	if SxUi.press_accepted(event):
-		var early_key := event as InputEventKey
-		if _consume_numeric_select_all(early_key):
-			accept_event()
-			return
-		if _route_prefocus_numeric_key(early_key):
-			accept_event()
-			return
-		_promote_visible_numeric_line()
-	if _try_route_length_key(event):
-		accept_event()
-		return
-	if event is InputEventKey and (_text_field_has_focus() or _sketch_keys_blocked()):
-		return
-	var allow_scroll := _camera_may_scroll(event)
-	if camera != null and camera.is_nav_event(event, allow_scroll):
-		if camera.handle_input(event, allow_scroll):
-			accept_event()
-		return
-	# Place is owned entirely by `_input` — do not swallow `_gui_input` here.
-	if _place_kind != "" or _picking_active_plane:
-		return
-	# Up To Surface pick before sketch clicks, same order as `_input`.
-	if _input_up_to_face_pick(event):
-		accept_event()
-		return
-	if sketch_mode != null and sketch_mode.active:
-		# Dim / distance already own the key; do not re-seed a single digit.
-		if event is InputEventKey and _sketch_keys_blocked():
-			return
-		# `_gui_input` position is local. A chip that `_input` already treated
-		# as chrome must not fall through here and become a line point.
-		if event is InputEventMouse:
-			var gp := _pointer_viewport_pos(event as InputEventMouse)
-			if _over_chrome(gp) or not _viewport_owns_pointer(gp):
-				accept_event()
-				return
-		_sketch_input(event)
-		return
-	# StatusBar is IGNORE so sketch places through it (K2). `_input` drops
-	# that press without marking handled, then this fallback would fillet
-	# the solid behind the bar (replan15 C2). Treat off-model chrome as
-	# a miss here too — but an in-progress empty-orbit / box-select must
-	# keep moving when the cursor crosses the bar (visibility crossing).
-	if event is InputEventMouse and not _pressed:
-		var part_at := _pointer_viewport_pos(event as InputEventMouse)
-		if _over_chrome(part_at) or not _viewport_owns_pointer(part_at):
-			return
-	if _handle_model_pointer(event):
-		accept_event()
+	_ensure_input_queue().push(event, InputQueue.PHASE_GUI)
+
+
+func _iq_handle_gui(item: Dictionary) -> bool:
+	return InputContexts.gui(self, item)
 
 
 ## True when the sketch FinishBar (Thin feature, End condition, …) owns focus.
@@ -6255,25 +6203,11 @@ func _try_append_focused_distance_length_key(event: InputEvent) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Headless Viewport.push_input with no GUI focus owner never reaches
-	# _input/_gui_input on this Control; leftover 10 still has to seed the blank.
-	if _try_route_length_key(event):
-		get_viewport().set_input_as_handled()
-		return
-	# Camera nav before the face pick so a headless middle-drag orbits
-	# instead of falling through as an unhandled button.
-	var allow_scroll := _camera_may_scroll(event)
-	if camera != null:
-		var block_nav := false
-		if event is InputEventKey:
-			block_nav = _nav_blocked_by_text()
-		if not block_nav and camera.is_nav_event(event, allow_scroll):
-			if camera.handle_input(event, allow_scroll):
-				_emit_view_key_status(event)
-				get_viewport().set_input_as_handled()
-				return
-	if _input_up_to_face_pick(event):
-		return
+	_ensure_input_queue().push(event, InputQueue.PHASE_UNHANDLED)
+
+
+func _iq_handle_unhandled(item: Dictionary) -> bool:
+	return InputContexts.unhandled(self, item)
 
 
 func _trace_key_press(event: InputEvent) -> void:
@@ -6354,345 +6288,76 @@ func _route_prefocus_numeric_key(ke: InputEventKey) -> bool:
 	return true
 
 
+func _ensure_input_queue() -> InputQueue:
+	if input_queue == null:
+		input_queue = InputQueue.new()
+		input_queue.bind_host(self)
+	else:
+		input_queue.host = self
+		input_queue.camera = camera
+	return input_queue
+
+
 func input_queue_busy() -> bool:
-	return _input_draining or not _input_q.is_empty()
+	var q := _ensure_input_queue()
+	return q.busy()
 
 
 func _pointer_cancels_camera(event: InputEvent) -> bool:
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_WHEEL_UP \
-				or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			return false
-		return mb.pressed
-	if event is InputEventMouseMotion:
-		return (event as InputEventMouseMotion).button_mask != 0
-	if event is InputEventScreenDrag:
-		return true
-	return false
+	return InputQueue.pointer_cancels_camera(event)
 
 
 func _enqueue_input(event: InputEvent) -> void:
-	var pose := {}
-	if camera != null and camera.has_method("capture_pose"):
-		pose = camera.capture_pose()
-	if _pointer_cancels_camera(event) and camera != null and camera.has_method("cancel_pose_tween"):
-		camera.cancel_pose_tween()
-	_input_q.append({"event": event, "pose": pose})
-	if _input_draining:
-		return
-	_input_draining = true
-	while not _input_q.is_empty():
-		var item: Dictionary = _input_q.pop_front()
-		_input_view_snap = item.get("pose", {})
-		_process_input(item["event"])
-	_input_draining = false
-	_input_view_snap = {}
+	_ensure_input_queue().push(event, InputQueue.PHASE_INPUT)
 
 
 func _input(event: InputEvent) -> void:
-	_enqueue_input(event)
+	_ensure_input_queue().push(event, InputQueue.PHASE_INPUT)
+
+
+func _iq_handle_preamble(item: Dictionary) -> bool:
+	return InputContexts.preamble(self, item)
+
+
+func _iq_handle_view_early(item: Dictionary) -> bool:
+	return InputContexts.view_early(self, item)
+
+
+func _iq_handle_length(item: Dictionary) -> bool:
+	return InputContexts.length_keys(self, item)
+
+
+func _iq_handle_view_nav(item: Dictionary) -> bool:
+	return InputContexts.view_nav(self, item)
+
+
+func _iq_handle_place(item: Dictionary) -> bool:
+	return InputContexts.place(self, item)
+
+
+func _iq_handle_sketch(item: Dictionary) -> bool:
+	return InputContexts.sketch(self, item)
+
+
+func _iq_handle_app(item: Dictionary) -> bool:
+	return InputContexts.app(self, item)
 
 
 func _process_input(event: InputEvent) -> void:
-	_trace_key_press(event)
-	_note_numeric_press_target(event)
-	if SxUi.swallow_rejected_echo(event):
-		get_viewport().set_input_as_handled()
+	var item := {"event": event}
+	if _iq_handle_preamble(item):
 		return
-	if event is InputEventKey and _commit_enter_on_focused_numeric(event as InputEventKey):
+	if _iq_handle_view_early(item):
 		return
-	if sketch_mode != null and sketch_mode.active:
-		_remember_extrude_rect()
-	_track_finish_press_guard(event)
-	if _swallow_finish_press(event):
-		get_viewport().set_input_as_handled()
+	if _iq_handle_length(item):
 		return
-	_note_finish_press_outside(event)
-	# Motion onto the menu bar or a dock never reaches `_gui_input`, so the
-	# hover tint has to clear from here. The canvas path still uses `_gui_input`.
-	if event is InputEventMouseMotion and _place_kind == "" and _drag_mode == DragMode.NONE \
-			and not _pressed:
-		var hover_mm := event as InputEventMouseMotion
-		var hover_pos := hover_mm.position
-		if hover_pos == Vector2.ZERO:
-			hover_pos = hover_mm.global_position
-		if _pointer_off_model(hover_pos):
-			_update_hover(hover_pos)
-	# Strip / other STOP children swallow gui_input; still give the viewport
-	# the keys when the press is not on the focused numeric field.
-	_on_numeric_canvas_press(event)
-	if SxUi.press_accepted(event):
-		var early := event as InputEventKey
-		if _consume_numeric_select_all(early):
-			return
-		# Click and keys in one frame: the line may not own focus yet.
-		if _route_prefocus_numeric_key(early):
-			get_viewport().set_input_as_handled()
-			return
-		# A field can still show a selection after focus was stolen. Put the
-		# keyboard back before camera / select-all see the key.
-		_promote_visible_numeric_line()
-	# Camera first — before Control STOP panels so orbit works over docks, and
-	# before place so Alt+drag / two-finger pan don't commit a solid.
-	# Never steal wheel / two-finger pan from ScrollContainers; pinch always zooms.
-	var allow_scroll := _camera_may_scroll(event)
-	# Magnify must never fall through place/sketch even if scroll gating diffs.
-	if event is InputEventMagnifyGesture and camera != null:
-		if camera.handle_input(event, true):
-			get_viewport().set_input_as_handled()
-			return
-	# Enter in this frame released a numeric line. A view key is the camera's
-	# even while a sketch has orientation locked (that lock is what made "3"
-	# a no-op after Distance Enter). The lock is restored so the sketch view
-	# is not left orbitable.
-	if _viewport_keys_held() and camera != null and event is InputEventKey \
-			and SxUi.press_accepted(event):
-		var vk := event as InputEventKey
-		var was_locked := camera.sketch_orientation_locked
-		camera.sketch_orientation_locked = false
-		var took := camera.is_nav_event(vk, allow_scroll) and camera.handle_input(vk, allow_scroll)
-		camera.sketch_orientation_locked = was_locked
-		if took:
-			_emit_view_key_status(vk)
-			get_viewport().set_input_as_handled()
-			return
-	# Length keys during a single-DOF rubber-band seed the dim blank before
-	# OrbitCamera claims 1/2/3/5/7 as standard views. With no preview they
-	# seed Distance (unfocused 7.5). Same seed _sketch_input already uses.
-	if _try_route_length_key(event):
-		get_viewport().set_input_as_handled()
+	if _iq_handle_view_nav(item):
 		return
-	# Suppress camera nav keys while a text edit control owns focus so digits
-	# (1/2/3/7) type into numeric fields (e.g. TransformHud / PropertyPanel).
-	if camera != null:
-		var block_nav := false
-		if event is InputEventKey:
-			block_nav = _nav_blocked_by_text()
-		if not block_nav and camera.is_nav_event(event, allow_scroll):
-			if camera.handle_input(event, allow_scroll):
-				_emit_view_key_status(event)
-				get_viewport().set_input_as_handled()
-				return
-	# Place mode uses viewport mouse coords so ghost/commit work even when the
-	# cursor is "over" a sibling Control or Interaction fails hit-tests.
-	if _place_kind != "" and sketch_mode != null and sketch_mode.active:
-		_disarm_place(false)
-	# One-shot: click a flat face to set the active move plane.
-	if _picking_active_plane:
-		if event is InputEventMouseButton or event is InputEventMouseMotion:
-			var mouse_pos := (event as InputEventMouse).position
-			if _over_chrome(mouse_pos):
-				return
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if not mb.pressed:
-				get_viewport().set_input_as_handled()
-				return
-			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.alt_pressed:
-				_commit_pick_active_plane(mb.position)
-				get_viewport().set_input_as_handled()
-				return
-			if mb.button_index == MOUSE_BUTTON_RIGHT:
-				cancel_pick_active_plane()
-				get_viewport().set_input_as_handled()
-				return
-		if SxUi.press_accepted(event):
-			if (event as InputEventKey).keycode == KEY_ESCAPE:
-				cancel_pick_active_plane()
-				get_viewport().set_input_as_handled()
-				return
+	if _iq_handle_place(item):
 		return
-	# One-shot: pick face / yellow pad / ground to start or reopen a sketch.
-	if _picking_sketch_host:
-		if event is InputEventMouseButton or event is InputEventMouseMotion:
-			var mouse_pos2 := (event as InputEventMouse).position
-			if _over_chrome(mouse_pos2):
-				return
-		if event is InputEventMouseButton:
-			var mb2 := event as InputEventMouseButton
-			if not mb2.pressed:
-				get_viewport().set_input_as_handled()
-				return
-			if mb2.button_index == MOUSE_BUTTON_LEFT and not mb2.alt_pressed:
-				_commit_pick_sketch_host(mb2.position)
-				get_viewport().set_input_as_handled()
-				return
-			if mb2.button_index == MOUSE_BUTTON_RIGHT:
-				cancel_pick_sketch_host()
-				get_viewport().set_input_as_handled()
-				return
-		if SxUi.press_accepted(event):
-			if (event as InputEventKey).keycode == KEY_ESCAPE:
-				cancel_pick_sketch_host()
-				get_viewport().set_input_as_handled()
-				return
+	if _iq_handle_sketch(item):
 		return
-	if _input_up_to_face_pick(event):
-		return
-	if _place_kind != "":
-		# Don't steal clicks aimed at the snap / transform chrome.
-		if event is InputEventMouseButton or event is InputEventMouseMotion:
-			var mouse_pos := (event as InputEventMouse).position
-			if _over_chrome(mouse_pos):
-				return
-		if event is InputEventMouseMotion:
-			# event.position is viewport coords in _input (not Control-local).
-			_update_ghost((event as InputEventMouseMotion).position)
-			get_viewport().set_input_as_handled()
-			return
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if not mb.pressed:
-				if _ignore_select_release and mb.button_index == MOUSE_BUTTON_LEFT:
-					_ignore_select_release = false
-				get_viewport().set_input_as_handled()
-				return
-			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.alt_pressed:
-				_commit_place(mb.position)
-				get_viewport().set_input_as_handled()
-				return
-			if mb.button_index == MOUSE_BUTTON_RIGHT:
-				_disarm_place(true)
-				get_viewport().set_input_as_handled()
-				return
-		if SxUi.press_accepted(event):
-			if (event as InputEventKey).keycode == KEY_ESCAPE:
-				_disarm_place(true)
-				get_viewport().set_input_as_handled()
-				return
-		return
-
-	# Sketch: same `_input` ownership so it works if Interaction isn't hovered.
-	# Do not steal clicks aimed at the sketch toolbar / docks / spinboxes —
-	# Fusion/Onshape chrome owns the pointer there. `_over_chrome` includes
-	# the rail by rect so a stale Interaction hover cannot eat Slot.
-	if sketch_mode != null and sketch_mode.active:
-		if event is InputEventMouse:
-			var mouse_pos := (event as InputEventMouse).position
-			var left_press := _is_left_press(event)
-			if left_press:
-				var rail_at := mouse_pos
-				if event is InputEventMouseButton:
-					var rail_gp := (event as InputEventMouseButton).global_position
-					if rail_gp != Vector2.ZERO:
-						rail_at = rail_gp
-				var rail_btn := _sketch_rail_button_at(rail_at)
-				if rail_btn != null:
-					# Switch before Button.pressed. A focused Dim field used
-					# to eat the first Select click and keep Line armed.
-					_activate_sketch_rail_button(rail_btn)
-					_note_press_drop(str(rail_btn.name), mouse_pos)
-					return
-				var cube_at := rail_at
-				if _try_view_cube_click(cube_at):
-					get_viewport().set_input_as_handled()
-					return
-			var who := _over_chrome_who(mouse_pos)
-			if who == "" and left_press:
-				who = _press_blocker_name(mouse_pos)
-			if who != "" or not _viewport_owns_pointer(mouse_pos):
-				if left_press:
-					_note_press_drop(who, mouse_pos)
-				return
-			_sketch_input(event)
-			get_viewport().set_input_as_handled()
-			return
-		if event is InputEventKey and event.pressed:
-			# Tab moves focus. Swallowing it here kept the Extrude Distance
-			# field from ever gaining focus that way, so the first key could
-			# not replace its value.
-			var ke_tab := event as InputEventKey
-			if ke_tab.keycode == KEY_TAB and not ke_tab.ctrl_pressed \
-					and not ke_tab.alt_pressed and not ke_tab.meta_pressed:
-				return
-			if _sketch_keys_blocked() and not _release_tool_claimed_dim_for_hotkey(event as InputEventKey):
-				return
-			var ke_len := event as InputEventKey
-			# A focused length field that has not been typed in yet must still
-			# receive digits. Falling into _sketch_input would accept the key
-			# and the LineEdit would never see it.
-			if ke_len != null and SxUi.press_accepted(ke_len) and not ke_len.ctrl_pressed \
-					and not ke_len.meta_pressed and _focused_tracked_numeric() != null \
-					and (_is_length_type_key(ke_len) \
-						or ke_len.keycode == KEY_ENTER or ke_len.keycode == KEY_KP_ENTER \
-						or ke_len.keycode == KEY_ESCAPE):
-				return
-			_sketch_input(event)
-			get_viewport().set_input_as_handled()
-			return
-
-	# Select / empty-orbit / handles — also via `_input` so they work when
-	# Interaction has size 0 or is under another Control for hit-testing.
-	# Keep capturing motion/release after a press even if the cursor drifts
-	# over a dock edge.
-	var event_pos := Vector2.INF
-	if event is InputEventMouse:
-		event_pos = (event as InputEventMouse).position
-	# A press that started on the Timeline (or the Modify column) keeps its
-	# release. Otherwise the mouse-up, now over empty plate, is a model click
-	# and the row button never sees it.
-	if event is InputEventMouseButton:
-		var dock_up := event as InputEventMouseButton
-		if not dock_up.pressed and dock_up.button_index == MOUSE_BUTTON_LEFT \
-				and _suppress_dock_release:
-			_suppress_dock_release = false
-			return
-	if _is_left_press(event) and not _pressed:
-		if _try_view_cube_click(event_pos):
-			get_viewport().set_input_as_handled()
-			return
-		var who2 := _over_chrome_who(event_pos)
-		if who2 == "":
-			who2 = _press_blocker_name(event_pos)
-		if who2 != "" or not _viewport_owns_pointer(event_pos):
-			if _point_on_dock_panel(event_pos):
-				_suppress_dock_release = true
-			_note_press_drop(who2, event_pos)
-			return
-	if _pressed or _viewport_owns_pointer(event_pos):
-		if _handle_model_pointer(event):
-			get_viewport().set_input_as_handled()
-			return
-
-	# Tap X / Y / Z mid body-move to lock the drag to that axis (tap again to free).
-	# Handled here (not _gui_key) so it works regardless of Control focus.
-	# Plain Z only — Ctrl+Z still reaches undo via _gui_key when not dragging.
-	if SxUi.press_accepted(event) \
-			and not event.ctrl_pressed and _drag_mode == DragMode.MOVE_BODY:
-		var kc := (event as InputEventKey).keycode
-		var axis := -1
-		match kc:
-			KEY_X: axis = AXIS_X
-			KEY_Y: axis = AXIS_Y
-			KEY_Z: axis = AXIS_Z
-		if axis >= 0:
-			_move_axis_lock = -1 if _move_axis_lock == axis else axis
-			_on_drag(_last_drag_pos)  # re-apply preview under the new lock
-			queue_redraw()
-			get_viewport().set_input_as_handled()
-			return
-
-	if SxUi.press_accepted(event):
-		var ke := event as InputEventKey
-		var sketching := sketch_mode != null and sketch_mode.active
-		# Outside a sketch, Esc clears the focused field, TriBall, and the
-		# selection together — even when focus sits on a strip button or spin.
-		# Sketch Esc stays in `_sketch_input` (this branch is not reached).
-		if ke.keycode == KEY_ESCAPE and not sketching:
-			cancel_stack()
-			get_viewport().set_input_as_handled()
-			return
-		# Ctrl+A in a numeric field selects that field's text, not the scene.
-		if ke.keycode == KEY_A and (ke.ctrl_pressed or ke.meta_pressed) \
-				and not ke.alt_pressed \
-				and (SxUi.numeric_field_focused(get_viewport()) or _text_field_has_focus()):
-			return
-		# View shortcuts belong to the model. A HUD button that took focus on
-		# click (Section, Shell) must not swallow K or Delete. A text field
-		# still owns its keys.
-		if not _text_field_has_focus() and _gui_key(ke):
-			get_viewport().set_input_as_handled()
+	_iq_handle_app(item)
 
 
 ## True when a LineEdit / TextEdit (incl. SpinBox inner edit) owns focus.
