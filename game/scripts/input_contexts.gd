@@ -491,12 +491,12 @@ static func app_unhandled(main: Node, item: Dictionary) -> bool:
 			else:
 				# No cancel_stack yet: drop the gizmo and the selection in this
 				# same keypress. Do not return between those two.
-				var had_gizmo := main.interaction != null and main.interaction.triball != null \
+				var had_gizmo: bool = main.interaction != null and main.interaction.triball != null \
 						and (main.interaction.triball.active or main.interaction.triball.visible)
 				if had_gizmo:
 					main.interaction.triball.cancel()
 					main._on_status("TriBall cancelled")
-				var had_sel := main.view != null and (main.view.selected_body != "" \
+				var had_sel: bool = main.view != null and (main.view.selected_body != "" \
 						or main.view.selection_size() > 0 or main.view.selected_instance != "")
 				if had_sel:
 					main.view.clear_selection()
@@ -535,7 +535,7 @@ static func app_unhandled(main: Node, item: Dictionary) -> bool:
 					main.get_viewport().set_input_as_handled()
 					return true
 				KEY_O:
-					main._confirm_discard(main._do_open_dialog)
+					main._confirm_discard(Callable(main, "_do_open_dialog"))
 					main.get_viewport().set_input_as_handled()
 					return true
 				KEY_Z:
@@ -543,11 +543,11 @@ static func app_unhandled(main: Node, item: Dictionary) -> bool:
 						return true
 					if main.sketch_mode != null and main.sketch_mode.active:
 						if event.shift_pressed:
-							var rl := main.sketch_mode.redo()
+							var rl: String = str(main.sketch_mode.redo())
 							main._sync_rail_after_sketch_history()
 							main._on_status("Redo: " + rl if rl != "" else "Nothing to redo")
 						else:
-							var ul := main.sketch_mode.undo()
+							var ul: String = str(main.sketch_mode.undo())
 							main._sync_rail_after_sketch_history()
 							main._on_status("Undo: " + ul if ul != "" else "Nothing to undo")
 						main.get_viewport().set_input_as_handled()
@@ -567,7 +567,7 @@ static func app_unhandled(main: Node, item: Dictionary) -> bool:
 					if SxUi.focus_owner_mid_entry(main.get_viewport()):
 						return true
 					if main.sketch_mode != null and main.sketch_mode.active:
-						var ry := main.sketch_mode.redo()
+						var ry: String = str(main.sketch_mode.redo())
 						main._sync_rail_after_sketch_history()
 						main._on_status("Redo: " + ry if ry != "" else "Nothing to redo")
 						main.get_viewport().set_input_as_handled()
