@@ -3211,7 +3211,7 @@ func _pointer_off_model(pos: Vector2) -> bool:
 	var host := get_parent()
 	if host == null:
 		return false
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
 		return false
 	for panel_name in ["TopChrome", "StatusBar", "FileMenu"]:
@@ -3224,7 +3224,7 @@ func _pointer_off_model(pos: Vector2) -> bool:
 
 
 func _chrome_area_cap() -> float:
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
 		return 1.0
 	return layout.chrome_area_cap(get_viewport())
@@ -3490,7 +3490,7 @@ func _dock_panel_at(pos: Vector2) -> Control:
 	var host := get_parent()
 	if host == null:
 		return null
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
 		return null
 	for panel_name in ["Timeline", "OpsPanel"]:
@@ -6567,9 +6567,9 @@ func selection_strip_content_bottom() -> float:
 
 
 func _control_visual_end_y(ctrl: Control) -> float:
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
-		return 0.0
+		return ctrl.get_global_rect().end.y
 	return layout.control_visual_end_y(ctrl)
 
 
@@ -6682,21 +6682,21 @@ func _selection_strip_x_fixed() -> float:
 
 
 func _left_stack_column_width(left_stack: Control) -> float:
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
 		return 230.0
 	return layout.left_stack_column_width(left_stack)
 
 
 func _control_column_width(c: Control, depth: int) -> float:
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
 		return 0.0
 	return layout.control_column_width(c, depth)
 
 
 func _ensure_left_stack_layout_wire() -> void:
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
 		return
 	layout.ensure_left_stack_layout_wire(self, Callable(self, "_layout_selection_strip"))
@@ -6712,31 +6712,31 @@ func _selection_strip_y_fixed() -> float:
 
 
 func _cached_top_chrome_node() -> Control:
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
 		return null
 	return layout.cached_top_chrome_node(self)
 
 
 func _named_chrome_control(n: String) -> Control:
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
 		return null
 	return layout.named_chrome_control(self, n)
 
 
 func _rect_in_this(ctrl: Control) -> Rect2:
-	var layout := _panel_layout()
+	var layout: Variant = _panel_layout()
 	if layout == null:
 		return Rect2()
 	return layout.rect_in_host(ctrl, self)
 
 
-func _panel_layout() -> PanelLayout:
-	var host := get_parent()
+func _panel_layout():
+	var host := _find_main()
 	if host == null:
 		return null
-	return host.get("panel_layout") as PanelLayout
+	return host.get("panel_layout")
 
 
 func _selection_strip_content_width() -> float:
