@@ -466,7 +466,7 @@ static func app_unhandled(main: Node, item: Dictionary) -> bool:
 				main.get_viewport().set_input_as_handled()
 				return true
 			# Same-frame popup_hide: this Esc closed the menu; keep selection
-			# (walk 1 N17 first two Escs). Leftover visible HudView / ViewsDrop
+			# (N17 first two Escs). Leftover visible HudView / ViewsDrop
 			# on a later Esc must not swallow cancel_stack (third Esc).
 			if main._esc_just_closed_menu():
 				main.get_viewport().set_input_as_handled()
