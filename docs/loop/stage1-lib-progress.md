@@ -18,12 +18,41 @@ Re-measured on start commit `e5bd5500`: sketch_mode **13176** / viewport
 | 5 Critique | **9/10** | no product change at baseline |
 | 6 Side-effect snapshots | match start | no move at baseline |
 
+### Step 6 gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same as step 5 |
+| 2 Godot full | **274/0** | +2 vs 272 (`panel_layout` + `view_framing`). No new red. |
+| 3 Lint + ratchet | lint_suites **278** ok (98 ci, 176 full, 4 known-red); ratchet **ok** | +2 ci suites |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | `CONFIRM_RC:0` `build/confirm-stage1-s6` |
+| 5 Critique | **9/10** | named tools; no substitute; walk checkers green |
+| 6 Side-effect snapshots | match | confirm checkers + walks; no snapshot fail |
+
 - step 6, cut `cursor/stage1-step06-layout-framing-20261220` from `e5bd5500`, lines 13176/8156/5257
 - step 6, PanelLayout owns docks/stack/rail/relayout; VI column widths + live covers; ViewFraming owns sketch/main/viewport frame helpers; wrappers kept
 - step 6, suites `panel_layout.suite` + `view_framing.suite` (game/run_*.gd)
 - step 6, Godot 4.7 typed `:=` on PanelLayout/ViewFraming (`_main.*` is untyped)
 - step 6, kernel **518/0** + sxvoice **8/0**; panel_layout **55/0**; view_framing **11/0**
 - step 6, finding: Top Frame fill of free_rect is **0.338** (chrome pad), not 0.75; suite asserts in-rect + fill≥0.25. Iso `apply_standard_view` never flips to perspective.
+- step 6, `_panel_layout()` must walk to Main (`_find_main`); VI parent is UI, so `get_parent().get("panel_layout")` was always null and `_chrome_area_cap` returned 1.0 (chrome clicks fell through). `as PanelLayout` also fails vs Main's preload instance.
+- step 6, dropped accidental `.uid` add from import (`c90fc712` then `c341777c`).
+- step 6, confirm_all **CONFIRM_RC:0** walks **77/44/46/32/36/46/46/48** godot **274/0** kernel **518/0** `build/confirm-stage1-s6`
+
+## Findings (step 6)
+
+- Top Frame fill of `PanelLayout.free_rect()` is **0.338** with FRAME_PADDING; do not change Frame to hit 0.75.
+- `OrbitCamera.apply_standard_view` never sets perspective; Isometric stays the camera's current projection.
+- ViewportInteraction lives under `UI`, not Main. PanelLayout lookup must use `_find_main()`, not `get_parent()`.
+- `Main` preloads `panel_layout.gd` as `const PanelLayout`; `x as PanelLayout` (global class_name) returns null for that instance.
+
+## Structural debt (step 6)
+
+None reverted. Two honest tries on chrome-cap (cast vs parent) then fixed lookup.
+
+## Step 6 final report
+
+Sub-moves done: docks/stack/rail/relayout → PanelLayout; VI column widths + live covers; ViewFraming (sketch/viewport/main); fast suites; chrome-cap lookup fix. None reverted. Functions moved: **~35** Main layout + **8** VI column/chrome + **11** sketch framing + **5** VI framing + **5** Main view → PanelLayout **75** funcs / **1222** lines; ViewFraming **24** funcs / **272** lines. New files: `game/scripts/view_framing.gd` **272**, `game/run_panel_layout.gd` **95**, `game/run_view_framing.gd` **137**, `packaging/ci/suites.d/panel_layout.suite`, `view_framing.suite`. sketch_mode / viewport_interaction / main **13176 / 8156 / 5257** → **13111 / 8088 / 4835**. Remaining position/size writes outside PanelLayout: **64** (excl. `automation_bridge.gd`; `_build_ui` init, selection strip, menus, finish bars). Pose diffs vs baseline: `view_framing.suite` 1e-4; walks same counts (no pose fail). Ratchet: `ratchets ok (10 checked)`. Kernel **518/0** vs **518/0**. Godot **274/0** vs **272/0** (+2 suites). Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: Top fill 0.338; iso projection unchanged; VI parent is UI. Side-effect snapshots: walk checkers match; no snapshot fail. Tip sha: after this commit.
 
 Step 5 of 11: InputQueue (one ordered key/click/drag queue + named-action
 table). Branch `cursor/stage1-step05-input-queue-20261220` from
