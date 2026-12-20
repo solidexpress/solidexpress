@@ -21,6 +21,9 @@ Re-measured on start commit `e5bd5500`: sketch_mode **13176** / viewport
 - step 6, cut `cursor/stage1-step06-layout-framing-20261220` from `e5bd5500`, lines 13176/8156/5257
 - step 6, PanelLayout owns docks/stack/rail/relayout; VI column widths + live covers; ViewFraming owns sketch/main/viewport frame helpers; wrappers kept
 - step 6, suites `panel_layout.suite` + `view_framing.suite` (game/run_*.gd)
+- step 6, Godot 4.7 typed `:=` on PanelLayout/ViewFraming (`_main.*` is untyped)
+- step 6, kernel **518/0** + sxvoice **8/0**; panel_layout **55/0**; view_framing **11/0**
+- step 6, finding: Top Frame fill of free_rect is **0.338** (chrome pad), not 0.75; suite asserts in-rect + fill≥0.25. Iso `apply_standard_view` never flips to perspective.
 
 Step 5 of 11: InputQueue (one ordered key/click/drag queue + named-action
 table). Branch `cursor/stage1-step05-input-queue-20261220` from

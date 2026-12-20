@@ -193,7 +193,7 @@ func _ctx_look_at() -> void:
 	if camera == null or view == null or view.selected_face == "":
 		_emit_status("Select a face first")
 		return
-	var n := view.selected_face_normal()
+	var n: Vector3 = view.selected_face_normal()
 	camera.look_along_model_normal(n)
 	_emit_status("Look at face")
 

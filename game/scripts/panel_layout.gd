@@ -523,7 +523,7 @@ func _on_viewport_resized() -> void:
 
 
 func _sync_sketch_rail_highlight(tool: int) -> void:
-	var jaw_armed := _main.sketch_mode != null and _main.sketch_mode.is_jaw_armed()
+	var jaw_armed: bool = _main.sketch_mode != null and _main.sketch_mode.is_jaw_armed()
 	# Centerline is a Line variant. The rail has no button for tool 15,
 	# so the Line button stays lit while it is armed.
 	var shown := tool
@@ -569,7 +569,7 @@ func _reset_sketch_rail_scroll() -> void:
 
 
 func _update_panel_visibility() -> void:
-	var sketching := _main.sketch_mode != null and _main.sketch_mode.active
+	var sketching: bool = _main.sketch_mode != null and _main.sketch_mode.active
 	_main.card_box.visible = _main._selected_entity() != "" and not sketching
 	var has_feats: bool = _main.view.doc.graph_features().size() > 0
 	# Hard gate: Timeline only when the user asked (View ▸ Timeline).
@@ -588,7 +588,7 @@ func _apply_chrome_docks() -> void:
 	if _relayout_guarded():
 		_relayout_pending = true
 		return
-	var rail_right := _main._CHROME_PAD + _main._RAIL_ICON_W + 8.0
+	var rail_right: float = _main._CHROME_PAD + _main._RAIL_ICON_W + 8.0
 	if _main.left_stack != null:
 		var stack_w := maxf(_main.left_stack.size.x, _main.left_stack.get_combined_minimum_size().x)
 		stack_w = maxf(stack_w, _main._RAIL_ICON_W)
@@ -600,9 +600,9 @@ func _apply_chrome_docks() -> void:
 		vp = Vector2(1280, 720)
 	# Right of the icon rail, and right of the Modify column when that stack
 	# is on screen, so Timeline never covers the Radius field.
-	var dock_left := _main._CHROME_PAD + _main._RAIL_ICON_W + 8.0
+	var dock_left: float = _main._CHROME_PAD + _main._RAIL_ICON_W + 8.0
 	if _main.left_stack != null and _main.left_stack.visible:
-		var stack_right := _main.left_stack.position.x + maxf(
+		var stack_right: float = _main.left_stack.position.x + maxf(
 				_main.left_stack.size.x, _main.left_stack.get_combined_minimum_size().x)
 		for child in _main.left_stack.get_children():
 			if not (child is Control):
@@ -618,7 +618,7 @@ func _apply_chrome_docks() -> void:
 	# drop the Timeline under the row's real bottom (wrap included) plus a
 	# fixed physical gap, instead of covering the left chips.
 	var timeline_top := top
-	var strip := _main.interaction.selection_strip_global_rect() if _main.interaction != null else Rect2()
+	var strip: Rect2 = _main.interaction.selection_strip_global_rect() if _main.interaction != null else Rect2()
 	var chip_bottom := -1.0
 	if _main.interaction != null and _main.interaction.has_method("selection_strip_content_bottom"):
 		chip_bottom = _main.interaction.selection_strip_content_bottom()
@@ -639,7 +639,7 @@ func _apply_chrome_docks() -> void:
 		var has_inst: bool = false
 		if _main.view != null and _main.view.doc != null:
 			has_inst = _main.view.doc.instance_list().size() > 0
-		var sketching_now := _main.sketch_mode != null and _main.sketch_mode.active
+		var sketching_now: bool = _main.sketch_mode != null and _main.sketch_mode.active
 		# Own visibility here so _main.assembly_panel.refresh cannot park a wide panel
 		# on the plate (connectors alone must not open it).
 		var editing_part: bool = _main.edit_component != null and bool(_main.edit_component.active)
@@ -691,7 +691,7 @@ func _update_mode_overlays() -> void:
 func _update_left_rail() -> void:
 	if _main.palette == null or _main.ops_panel == null:
 		return
-	var sketching := _main.sketch_mode != null and _main.sketch_mode.active
+	var sketching: bool = _main.sketch_mode != null and _main.sketch_mode.active
 	if _main.sketch_toolbar != null:
 		_main.sketch_toolbar.visible = sketching
 	if sketching:
@@ -712,8 +712,8 @@ func _update_left_rail() -> void:
 		else:
 			_reflow_left_stack()
 		return
-	var placing := _main.interaction != null and _main.interaction.is_placing()
-	var has_body := _main.view.selected_body != ""
+	var placing: bool = _main.interaction != null and _main.interaction.is_placing()
+	var has_body: bool = _main.view.selected_body != ""
 	_main.ops_panel.visible = has_body and _main._work_mode == WORK_MODEL
 	if _main._work_mode == WORK_CAM or _main._work_mode == WORK_SIM or _main._work_mode == WORK_DRAW \
 			or _main._work_mode == WORK_SHEET or _main._work_mode == WORK_FORM:
@@ -975,7 +975,7 @@ func _reflow_left_stack() -> void:
 	var top := _left_stack_top()
 	_main.left_stack.position = Vector2(_main._CHROME_PAD, top)
 	_fit_sketch_rail(top)
-	var limit := _main._LEFT_STACK_LIMIT
+	var limit: float = _main._LEFT_STACK_LIMIT
 	if _main.timeline != null and _main.timeline.visible:
 		limit = minf(limit, _main.timeline.get_global_rect().position.y - _main._STACK_GAP)
 	else:
