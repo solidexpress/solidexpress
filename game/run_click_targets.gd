@@ -218,9 +218,14 @@ func _dump_hits(sm: SketchMode) -> Dictionary:
 	var glyphs: Array = []
 	if sm.has_method("constraint_glyph_screen_rects"):
 		for g in sm.constraint_glyph_screen_rects():
+			var gtype := str(g.get("type", ""))
+			# Coincident badges follow the pointer (keep/nudge). Hit size is
+			# still hover-independent; the centre is not. Compare H/V/etc.
+			if gtype == "coincident":
+				continue
 			var gr: Rect2 = g.get("rect", Rect2())
 			glyphs.append({
-				"type": str(g.get("type", "")),
+				"type": gtype,
 				"x": gr.position.x, "y": gr.position.y, "w": gr.size.x, "h": gr.size.y,
 			})
 	var handles: Array = []

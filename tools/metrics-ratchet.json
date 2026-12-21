@@ -7,6 +7,6 @@
  "failure_shot_bytes": 0,
  "tracked_film_bytes": 0,
  "lines:game/scripts/sketch_mode.gd": 12308,
- "lines:game/scripts/viewport_interaction.gd": 7464,
+ "lines:game/scripts/viewport_interaction.gd": 7466,
  "lines:game/scripts/main.gd": 4830
 }

@@ -23,6 +23,7 @@ sketch pick 2030–12642; VI 2003–7802; main `_pick_under_cursor` 4774.
 - step 7, ClickTargets: sketch pick + VI chrome/grips + label_hit_rect; wrappers kept
 - step 7, chrome StatusBar occupancy via PanelLayout.covers_point(); who-names unchanged
 - step 7, suite `click_targets.suite` (hover vs no-hover hit rects, tight-space, fps pick)
+- step 7, finding: coincident glyph *centres* follow the pointer; H/V/equal rects and all dimension_label_hit_rect values are hover-identical. File `click_targets.gd` is 1702 lines (Stage 1 new-file target 1500).
 
 Step 6 of 11: PanelLayout (one layout manager) + ViewFraming (one framing
 library). Branch `cursor/stage1-step06-layout-framing-20261220` from

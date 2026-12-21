@@ -166,6 +166,8 @@ var _extrude_button_rect := Rect2()
 ## Rect covered after the sketch commits. A second click there must not
 ## reach a part-mode chip or clear the selection.
 var _finish_click_rect := Rect2()
+## Chip-row floor while the Extrude shield is up (Interaction-local Y).
+var _finish_strip_floor_y := -1.0
 var _finish_click_global := Vector2.ZERO
 var _finish_click_shield_armed := false
 var _finish_click_shield: Control
