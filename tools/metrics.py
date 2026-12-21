@@ -68,6 +68,7 @@ ALLOW_FILES = {
     'game/scripts/sketch_label_layout.gd',
     'game/scripts/sketch_jaw_trim.gd',
     'game/scripts/sketch_trim.gd',
+    'game/scripts/sketch_draw.gd',
 }
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}

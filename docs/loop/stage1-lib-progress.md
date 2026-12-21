@@ -80,6 +80,40 @@ accessors. Cross-cluster: `trim_at` → `_trim_open_jaw` via SketchMode wrapper.
 | 5 Critique | **9/10** | named trim libraries; wrappers; jaw helpers quarantined |
 | 6 Side-effect snapshots | match | trim suites green |
 
+### Step 8c SketchDraw
+
+Moved 43 draw functions to `game/scripts/sketch_draw.gd` (`class_name SketchDraw`).
+`click()` and `_update_preview()` stay as SketchMode dispatcher wrappers.
+`polygon_sides` stays on SketchMode (clamp setter). Moved fields with
+forwarding accessors: `_auto_close`, `_pattern_count`, `_pattern_spacing`,
+`_point_from_length`. Signals stay on the host (`status`,
+`preview_distance_changed`, `selection_actions_needed`). Restored
+`SMART_DIM_*` consts on SketchMode (they sat between `_add_slot` and
+`_infer_rect` and were extracted by accident).
+
+Cross-cluster via SketchMode wrappers: `click` → `trim_at` / `extend_at` /
+`_click_smart_dim` / `_convert_edge_click` / `_offset_click` /
+`mirror_selected` / `pattern_selected` / `chamfer_selected`;
+`_update_preview` → `_append_jaw_preview` / `_densify_fit_spline`;
+`_add_angle_to_horizontal` → `_lines_signed_angle` / `_normalize_jaw_angle_rad`.
+
+- sketch_mode **8636 → 7544**
+- `sketch_draw.gd` **1363** lines / **45** funcs (43 + bind + session),
+  tutorial **33** (jaw 23, walk 6, wrench 2, c_pad 1, rung 1) — ALLOW_FILES
+- targeted draw suites (slot/poly/preview/tangent/sx038/label/ellipse/jaw/circle)
+  all 0 failed
+
+### Step 8c gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8b. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | largest 8636→7544; tutorial 779→746 |
+| 4 8-walk confirm | pending | after 8d and 8j |
+| 5 Critique | **9/10** | named draw library; click stays dispatcher wrapper |
+| 6 Side-effect snapshots | match | targeted draw/slot/poly/jaw suites green |
+
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
 (step 6 #296). No PR. Andy merges.

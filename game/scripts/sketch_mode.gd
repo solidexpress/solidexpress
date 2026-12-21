@@ -63,6 +63,7 @@ var click_targets: ClickTargets
 var label_layout: SketchLabelLayout
 var jaw_trim: SketchJawTrim
 var sketch_trim: SketchTrim
+var sketch_draw: SketchDraw
 var _sketch_view_radius: float:
 	get:
 		return 25.0 if view_framing == null else view_framing._sketch_view_radius
@@ -76,7 +77,11 @@ var _label_restack_hold := 0
 ## When true, click/hover positions pass through snap_point().
 var snap_enabled := true
 ## When true, end_chain / Done / Esc auto-adds a closing segment if ends are near.
-var _auto_close := true
+var _auto_close:
+	get:
+		return _ensure_draw()._auto_close
+	set(v):
+		_ensure_draw()._auto_close = v
 ## Regular N-gon side count for the POLYGON tool (clamped 3..24).
 var polygon_sides := 6:
 	set(v):
@@ -147,8 +152,16 @@ var _smart_dim_first: Variant:
 var _mirror_axis_id: String:
 	get: return session._mirror_axis_id
 	set(v): session._mirror_axis_id = v
-var _pattern_count := 3
-var _pattern_spacing := 10.0
+var _pattern_count:
+	get:
+		return _ensure_draw()._pattern_count
+	set(v):
+		_ensure_draw()._pattern_count = v
+var _pattern_spacing:
+	get:
+		return _ensure_draw()._pattern_spacing
+	set(v):
+		_ensure_draw()._pattern_spacing = v
 ## Sketch blocks: name -> PackedStringArray of entity ids.
 var blocks: Dictionary = {}
 ## Sketch picture underlay (Texture2D on plane); null when none.
@@ -286,7 +299,11 @@ var temp_axes_visible := true
 var _length_override: float:
 	get: return session._length_override
 	set(v): session._length_override = v
-var _point_from_length := false
+var _point_from_length:
+	get:
+		return _ensure_draw()._point_from_length
+	set(v):
+		_ensure_draw()._point_from_length = v
 ## Last named commit sentence (polygon AF, circle radius, centre-to-flat).
 ## Empty means the caller should keep a generic length status.
 var _last_commit_text := ""
@@ -922,6 +939,13 @@ func _ensure_trim() -> SketchTrim:
 		sketch_trim = SketchTrim.new()
 		sketch_trim.bind(self)
 	return sketch_trim
+
+
+func _ensure_draw() -> SketchDraw:
+	if sketch_draw == null:
+		sketch_draw = SketchDraw.new()
+		sketch_draw.bind(self)
+	return sketch_draw
 
 
 func _ensure_view_framing() -> ViewFraming:
@@ -1832,164 +1856,30 @@ func _variant_arm_hint(v: String) -> String:
 	return "Variant: %s" % v.replace("_", " ")
 
 
-## True when a draw tool has the first anchor and is waiting for the tip.
 func has_pending_draw_point() -> bool:
-	match tool:
-		Tool.RECT:
-			if tool_variant == "center_three_point" or tool_variant == "three_point" \
-					or tool_variant == "parallelogram":
-				return _tool_points.size() >= 1
-			return _tool_points.size() == 1
-		Tool.LINE, Tool.CENTERLINE, Tool.POLYGON, Tool.SLOT:
-			return _tool_points.size() == 1
-		Tool.CIRCLE:
-			if tool_variant == "three_point" or tool_variant == "perimeter":
-				return not _tool_points.is_empty()
-			return _tool_points.size() == 1
-		Tool.ARC:
-			# Centre and three-point are three clicks; tangent is two. Any
-			# collected point means the rest of the gesture must place, not
-			# open a dimension editor that sits on the next click.
-			return not _tool_points.is_empty()
-		Tool.ELLIPSE:
-			return _tool_points.size() == 1 or _tool_points.size() == 2
-		_:
-			return false
+	return _ensure_draw().has_pending_draw_point()
 
-
-## Draw / trim tools place on the model. Overlays (ViewCube) must not snap
-## the camera or swallow that click. Select / Smart Dim still use the cube.
 func places_on_model() -> bool:
-	if not active:
-		return false
-	match tool:
-		Tool.LINE, Tool.CENTERLINE, Tool.ARC, Tool.CIRCLE, Tool.RECT, \
-		Tool.POLYGON, Tool.SLOT, Tool.ELLIPSE, Tool.MIRROR, Tool.TRIM, \
-		Tool.EXTEND, Tool.SPLINE, Tool.POINT:
-			return true
-		_:
-			return has_pending_draw_point()
+	return _ensure_draw().places_on_model()
 
-
-## Esc with a first anchor placed: drop the anchor and keep the sketch session.
 func cancel_pending_draw() -> void:
-	_hide_infer_hint()
-	_tool_points.clear()
-	_length_override = -1.0
-	_update_preview()
+	return _ensure_draw().cancel_pending_draw()
 
-
-## A stationary mouse-up lands on the anchor that the press just stored.
-## That is not a second point: keep the anchor so the next click can finish
-## the segment. A real second point closer than MIN_SEGMENT_MM is rejected
-## without clearing the first anchor.
 func reject_tiny_draw(pos2: Vector2) -> void:
-	if _tool_points.is_empty():
-		return
-	var prev: Vector2 = _tool_points[_tool_points.size() - 1]
-	var dist := prev.distance_to(pos2)
-	if dist < 1e-4:
-		return
-	if dist < MIN_SEGMENT_MM:
-		status.emit("Too short — drag further (view is %.0f mm across)" % _view_span_mm())
-		_update_preview()
-		return
-	click(pos2)
+	return _ensure_draw().reject_tiny_draw(pos2)
 
-
-## If the sketch is a single open polyline whose ends nearly meet, add a
-## closing segment so Extrude can build a solid (wrench outline, etc.).
-## When `force`, connect the two open ends regardless of distance (Done/Esc).
-## Never "closes" a lone segment (that would only duplicate the same edge).
 func _try_close_open_chain(tol: float = 0.5, force: bool = false) -> void:
-	if sketch == null or profile_is_closed(sketch, tol):
-		return
-	var ends: Array = []  # unmatched endpoints
-	var line_count := 0
-	for id in sketch.entity_ids():
-		if sketch.is_construction(id):
-			continue
-		var info: Dictionary = sketch.entity_info(id)
-		if str(info.get("type", "")) != "line":
-			continue
-		var a: Vector2 = info["start"]
-		var b: Vector2 = info["end"]
-		if a.distance_to(b) <= 1e-9:
-			continue
-		line_count += 1
-		ends.append(a)
-		ends.append(b)
-	if line_count < 2:
-		return
-	# Pair endpoints that coincide; leftovers are open ends.
-	var used := {}
-	var open_pts: Array[Vector2] = []
-	for i in range(ends.size()):
-		if used.has(i):
-			continue
-		var matched := false
-		for j in range(i + 1, ends.size()):
-			if used.has(j):
-				continue
-			if ends[i].distance_to(ends[j]) <= tol:
-				used[i] = true
-				used[j] = true
-				matched = true
-				break
-		if not matched:
-			open_pts.append(ends[i])
-	if open_pts.size() == 2 and (force \
-			or open_pts[0].distance_to(open_pts[1]) <= maxf(tol * 8.0, 5.0)):
-		var lid: String = sketch.add_line(open_pts[0].x, open_pts[0].y,
-				open_pts[1].x, open_pts[1].y)
-		_infer_line(lid, open_pts[0], open_pts[1])
-		_redraw()
-		status.emit("Closed open profile for Extrude")
+	return _ensure_draw()._try_close_open_chain(tol, force)
 
-
-## True when the current tool step has exactly one free length/radius DOF
-## (line from last anchor, center-circle radius, polygon radius, slot length,
-## or center-arc radius after the center click).
 func has_single_dof_preview() -> bool:
-	if _tool_points.is_empty():
-		return false
-	match tool:
-		Tool.LINE, Tool.CENTERLINE, Tool.POLYGON, Tool.SLOT:
-			return true
-		Tool.CIRCLE:
-			return tool_variant == "center" and _tool_points.size() == 1
-		Tool.ARC:
-			if tool_variant == "three_point":
-				return _tool_points.size() == 2
-			return tool_variant == "center" and _tool_points.size() == 1
-		_:
-			return false
+	return _ensure_draw().has_single_dof_preview()
 
-
-## Digits type into the dim blank, not Extrude Distance. Slot and Circle
-## radius are typed as soon as the tool is armed, before the first centre.
 func wants_dim_length_keys() -> bool:
-	if not active:
-		return false
-	if has_single_dof_preview():
-		return true
-	return tool == Tool.SLOT or tool == Tool.CIRCLE
+	return _ensure_draw().wants_dim_length_keys()
 
-
-## Rubber-band length currently shown (override or mouse distance).
 func preview_distance() -> float:
-	if not has_single_dof_preview():
-		return 0.0
-	if _length_override >= 0.0:
-		return _length_override
-	if tool == Tool.ARC and tool_variant == "three_point" and _tool_points.size() == 2:
-		var ctr_v: Variant = _circumcenter(_tool_points[0], _tool_points[1], _hover)
-		if ctr_v == null:
-			return 0.0
-		return (_tool_points[0] as Vector2).distance_to(ctr_v as Vector2)
-	if tool == Tool.POLYGON and tool_variant == "across_flats":
-		return _tool_points[0].distance_to(_polygon_pointer_tip(_tool_points[0], _hover))
-	return _tool_points[_tool_points.size() - 1].distance_to(_hover)
+	return _ensure_draw().preview_distance()
+
 
 
 ## Lock rubber-band length; mouse keeps steering direction.
@@ -2072,60 +1962,21 @@ func has_length_override() -> bool:
 ## Hover / preview endpoint: mouse when free; last + dir×override when locked.
 func effective_hover() -> Vector2:
 	return _ensure_click_targets().effective_hover()
-
-## Commit the next click at `length` along the current hover direction.
-## Returns false when no single-DOF preview is active, or when `length` is
-## below MIN_SEGMENT_MM (typed arm must not sneak a 0.01 mm segment through).
 func commit_at_length(length: float) -> bool:
-	if not has_single_dof_preview():
-		return false
-	if length < MIN_SEGMENT_MM:
-		status.emit("Too short")
-		return false
-	set_length_override(length)
-	# Pass the live hover so click() snaps the pointer for direction, then
-	# locks `length`. click(effective_hover()) would snap the scaled tip.
-	click(_hover)
-	return not has_length_override()
+	return _ensure_draw().commit_at_length(length)
 
-
-## Sentence from the last polygon-AF / circle / centre-to-flat / slot commit.
 func last_commit_text() -> String:
-	return _last_commit_text
+	return _ensure_draw().last_commit_text()
 
-
-## Slot stadium readback. Four decimals so a rubber-band 150.3466 is visible.
 func slot_cc_status(cc: float, typed: bool = false) -> String:
-	return "Slot c-c %.4f R%.4f%s" % [cc, slot_radius, " — typed" if typed else ""]
+	return _ensure_draw().slot_cc_status(cc, typed)
 
-
-## Slot c-c readback for a recorded dimension, or "" if it is not a slot stadium.
 func slot_cc_status_for_dim(index: int) -> String:
-	if sketch == null or index < 0 or index >= dimensions.size():
-		return ""
-	return slot_cc_status_for_record(dimensions[index])
+	return _ensure_draw().slot_cc_status_for_dim(index)
 
-
-## Same readback from a dimension record captured before a label rebuild.
-## #154 collapses duplicate label texts and reindexes `dimensions` inside
-## set_dimension_value, so the index the editor held can point at another dim.
 func slot_cc_status_for_record(dim: Dictionary) -> String:
-	if sketch == null or dim.is_empty():
-		return ""
-	if str(dim.get("type", "")) != "distance":
-		return ""
-	var ids: Array = dim.get("ids", [])
-	if ids.size() != 2:
-		return ""
-	var r := -1.0
-	for id in ids:
-		var info: Dictionary = sketch.entity_info(str(id))
-		if str(info.get("type", "")) != "arc":
-			return ""
-		r = float(info.get("radius", 0.0))
-	if r <= 0.0:
-		r = slot_radius
-	return "Slot c-c %.4f R%.4f" % [float(dim.get("value", 0.0)), r]
+	return _ensure_draw().slot_cc_status_for_record(dim)
+
 
 
 ## True when this session is a new sketch with no entities yet.
@@ -4449,636 +4300,39 @@ func _loop_area(poly: PackedVector2Array) -> float:
 		var q: Vector2 = poly[(i + 1) % n]
 		a += p.x * q.y - q.x * p.y
 	return a * 0.5
-
-
 func click(pos2: Vector2) -> void:
-	if not active:
-		return
-	# A new pick means the user kept drawing. The next Esc is the normal
-	# ladder again, not the exit promised by the previous point drop or by
-	# an Extrude refusal.
-	_esc_exit_promised = false
-	_refusal_esc_ladder = false
-	# Select hit-tests the real cursor. Snapping first pulls a shaft-line
-	# click onto a nearby centre or endpoint and the line reads as a miss.
-	var select_pos := pos2
-	_point_from_length = false
-	_last_commit_text = ""
-	# A dimension label sits a few millimetres off the geometry. Snapping first
-	# pulls that click onto the line and the in-sketch editor never opens.
-	# Jaw / Trim / SMART_DIM stay armed after a commit; a click on the first
-	# glyph must open the editor instead of starting a new gesture. Draw tools
-	# use the on-screen text rect only — the 22 px / 6 mm halo would steal a
-	# Jaw click 2 near a typed-circle radius label.
-	# Line and Centerline still place the point: the jaw-width "20" label sits
-	# on the 45° ray, and #164's rect hit ate the centreline's second click.
-	# An in-progress Jaw (click 2 already down) must place click 3 too. The
-	# 8 px pad around a shaft "22.5" covers the half-width point, and opening
-	# that editor drops the gesture.
-	# Polygon click 1 is a draw point. A 60° callout on the ring centre
-	# stole walk 7 A13's vertex-hex centre (8→8) the same way a radius
-	# label stole Line. Do not add RECT: Jaw stays armed after commit
-	# so a click on `20` / `45°` must open the editor (jaw_label_hit).
-	var place_point := tool == Tool.LINE or tool == Tool.CENTERLINE \
-			or tool == Tool.ARC \
-			or tool == Tool.MIRROR \
-			or tool == Tool.POLYGON \
-			or has_pending_draw_point()
-	var dhit_raw := -1
-	if not place_point:
-		dhit_raw = dimension_hit(pos2, tool != Tool.SELECT and tool != Tool.SMART_DIM)
-	# A stacked Ø45 radius label walks onto the top rim. Select still picks
-	# that circle; the editor opens only when the click is not on its rim.
-	# A typed radius commits through click(_hover). A callout under that
-	# hover must not open the editor and drop the circle.
-	# A 22 px / 6 mm halo around a callout used to steal a click that was
-	# already on a curve. At 1280×800 the upper shaft line's midpoint sits
-	# in that halo, so Select opened a broken editor and reported no
-	# entities. The text rect still opens the editor. The curve wins when
-	# the pointer is on it and only the halo matches.
-	if dhit_raw >= 0 and _length_override < 0.0 and _dimension_claims_click(pos2, dhit_raw):
-		_emit_dimension_edit(dhit_raw)
-		return
-	# TRIM/EXTEND need the raw pick along the curve; snap would pull away.
-	if tool != Tool.TRIM and tool != Tool.EXTEND:
-		pos2 = snap_point(pos2)
-	# Typed length wins over the cursor: keep the (snapped) pick's direction
-	# and lock the distance. Do not write the pick into _hover — finish_extrude
-	# and the next rubber-band still need the live pointer — and do not snap
-	# the already-scaled tip (that pulls a 150 mm slot onto 3D pierce points).
-	_point_from_length = false
-	if _length_override >= 0.0 and has_single_dof_preview():
-		_point_from_length = true
-		if _length_override < MIN_SEGMENT_MM:
-			status.emit("Too short")
-			return
-		if tool == Tool.ARC and tool_variant == "three_point" and _tool_points.size() == 2:
-			pos2 = _three_point_end_at_radius(_tool_points[0], _tool_points[1], pos2, _length_override)
-		else:
-			var last: Vector2 = _tool_points[_tool_points.size() - 1]
-			var d := pos2 - last
-			if d.length_squared() < 1e-12:
-				pos2 = last + Vector2(_length_override, 0.0)
-			else:
-				pos2 = last + d.normalized() * _length_override
-		_length_override = -1.0
-	elif tool == Tool.POLYGON and _tool_points.size() == 1 and not _point_from_length:
-		pos2 = _polygon_pointer_tip(_tool_points[0], pos2)
-	match tool:
-		Tool.SELECT:
-			# A badge parked beside a short edge can cover the vertex. The nearer
-			# target wins: the endpoint when the click is on it, the badge when
-			# the click is on the badge. Coincident uses the same rule so a hex
-			# vertex press still picks the point (Vertical), while n21 clicks
-			# the published glyph centre.
-			var chit := constraint_hit(select_pos)
-			if chit != "" and not _endpoint_nearer_than_glyph(select_pos, chit):
-				select_constraint(chit)
-				return
-			if selected_constraint != "":
-				select_constraint("")
-			var dhit := dimension_hit(select_pos)
-			if dhit >= 0 and _dimension_claims_click(select_pos, dhit):
-				_emit_dimension_edit(dhit)
-				return
-			_select_at(select_pos)
-			selection_actions_needed.emit()
-		Tool.TRIM:
-			trim_at(pos2)
-		Tool.EXTEND:
-			extend_at(pos2)
-		Tool.LINE, Tool.CENTERLINE:
-			if not _tool_points.is_empty():
-				var prev: Vector2 = _tool_points[_tool_points.size() - 1]
-				if prev.distance_to(pos2) < MIN_SEGMENT_MM:
-					status.emit("Too short — drag further (view is %.0f mm across)" % _view_span_mm())
-					return
-			_tool_points.append(pos2)
-			if _tool_points.size() >= 2:
-				var a := _tool_points[_tool_points.size() - 2]
-				var b := _tool_points[_tool_points.size() - 1]
-				var as_centreline := draw_construction or tool == Tool.CENTERLINE
-				var lid: String = sketch.add_line(a.x, a.y, b.x, b.y)
-				remember_numeric(a.distance_to(b))
-				if as_centreline:
-					sketch.set_construction(lid, true)
-					# One leftover jaw cutter at a time (along-jaw then the
-					# offset retry). Keep the rung 7 CL + 17° — those are not
-					# jaw-cutter candidates.
-					_drop_replaced_jaw_cutter_construction(lid)
-					# Two-point centreline: do not extend the next click.
-					_tool_points.clear()
-				_infer_line(lid, a, b)
-				_hide_infer_hint()
-				if as_centreline:
-					_drop_stale_dimensions()
-				_redraw()
-				# Propose chips follow new geometry even when infer did not solve.
-				selection_actions_needed.emit()
-				if as_centreline:
-					status.emit("Centerline added — construction, not part of the profile")
-		Tool.RECT:
-			_click_rect(pos2)
-		Tool.CIRCLE:
-			_click_circle(pos2)
-		Tool.ARC:
-			_click_arc(pos2)
-		Tool.POLYGON:
-			if not _tool_points.is_empty() \
-					and _tool_points[0].distance_to(pos2) < MIN_SEGMENT_MM:
-				status.emit("Too small — drag further (view is %.0f mm across)" % _view_span_mm())
-				return
-			_tool_points.append(pos2)
-			if _tool_points.size() == 1:
-				status.emit(POLYGON_CENTRE_SET)
-			if _tool_points.size() == 2:
-				var c := _tool_points[0]
-				var vertex := _tool_points[1]
-				var drag := c.distance_to(vertex)
-				# Across-flats is always flats-horizontal (start angle 0), in
-				# preview and on commit. The drag/typed length is the AF.
-				if tool_variant == "across_flats":
-					polygon_sides = 6
-				var verts := _polygon_ring_vertices(c, vertex)
-				if verts.size() >= 3:
-					var n := verts.size()
-					var lids: Array[String] = []
-					for i in range(n):
-						var va: Vector2 = verts[i]
-						var vb: Vector2 = verts[(i + 1) % n]
-						var lid: String = sketch.add_line(va.x, va.y, vb.x, vb.y)
-						lids.append(lid)
-					_weld_loop(lids)
-					for i in range(n):
-						var a_id: String = lids[i]
-						var b_id: String = lids[(i + 1) % n]
-						sketch.add_constraint("coincident", [
-							{"entity": a_id, "role": "end"},
-							{"entity": b_id, "role": "start"}], 0.0)
-					if tool_variant == "across_flats":
-						for lid in lids:
-							var einfo: Dictionary = sketch.entity_info(lid)
-							var ed: Vector2 = einfo["end"] - einfo["start"]
-							if absf(ed.y) <= 1e-6 and absf(ed.x) > 1e-6:
-								sketch.add_constraint("horizontal", [{"entity": lid, "role": "self"}], 0.0)
-						PolygonPose.regularize(sketch, lids)
-						if c.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL:
-							SketchOriginAnchor.apply(sketch, lids, "polygon.af", c)
-							PolygonPose.inscribed_circle(sketch, lids)
-					else:
-						# Walk 7 A13: a second hex at the ring (30° vertex)
-						# next to an AF hex. Equal+parallel keeps the loop
-						# without stealing the first hex's horizontals.
-						# Skip run_solve: vertex+C DogLegs ~100s; AF already
-						# solved. Click 1 place_point is what unblocked 8→8.
-						PolygonPose.regularize(sketch, lids)
-					if tool_variant == "across_flats":
-						run_solve()
-					_weld_loop(lids)
-					remember_numeric(drag)
-					if tool_variant == "across_flats":
-						_last_commit_text = "Polygon AF %.4f — flats horizontal" % drag
-						status.emit(_last_commit_text)
-					else:
-						_last_commit_text = "Polygon vertex n=%d r=%.4f" % [n, drag]
-						status.emit(_last_commit_text)
-				_tool_points.clear()
-				_redraw()
-		Tool.POINT:
-			sketch.add_point(pos2.x, pos2.y)
-			_redraw()
-		Tool.SPLINE:
-			_spline_pts.append(pos2)
-			_update_preview()
-		Tool.ELLIPSE:
-			_tool_points.append(pos2)
-			if _tool_points.size() == 3:
-				var eid := SketchEllipse.build(sketch, _tool_points[0], _tool_points[1], _tool_points[2])
-				if eid != "":
-					_coincident_ellipse_to_path(eid, _tool_points[0])
-					if infer_enabled:
-						SketchOriginAnchor.apply(sketch, [eid], "ellipse", _tool_points[0])
-					var info: Dictionary = sketch.entity_info(eid)
-					remember_numeric(float(info.get("rx", 0.0)) * 2.0)
-					run_solve()
-				else:
-					status.emit("Ellipse: major and minor must be positive")
-				_tool_points.clear()
-				_redraw()
-		Tool.SLOT:
-			_tool_points.append(pos2)
-			if _tool_points.size() == 2:
-				var cc := _tool_points[0].distance_to(_tool_points[1])
-				remember_numeric(cc, "slot_cc")
-				_add_slot(_tool_points[0], _tool_points[1], slot_radius)
-				_last_commit_text = slot_cc_status(cc, _point_from_length)
-				status.emit(_last_commit_text)
-				_tool_points.clear()
-				_redraw()
-		Tool.SMART_DIM:
-			_click_smart_dim(pos2)
-		Tool.CONVERT:
-			_convert_edge_click(pos2)
-		Tool.OFFSET:
-			_offset_click(pos2)
-		Tool.MIRROR:
-			# Selection must already include axis + geometry; click confirms.
-			mirror_selected()
-		Tool.PATTERN:
-			if tool_variant == "circular":
-				_pattern_centre_click(pos2)
-			else:
-				pattern_selected(_pattern_spacing, 0.0, _pattern_count)
-		Tool.CHAMFER:
-			chamfer_selected(2.0)
-	_update_preview()
-	if has_single_dof_preview():
-		preview_distance_changed.emit(preview_distance())
-
+	return _ensure_draw().click(pos2)
 
 func _click_rect(pos2: Vector2) -> void:
-	_tool_points.append(pos2)
-	match tool_variant:
-		"center":
-			if _tool_points.size() == 2:
-				var c := _tool_points[0]
-				var corner := _tool_points[1]
-				var d := corner - c
-				var a := c - d
-				var b := c + d
-				var had := {}
-				for existing in sketch.entity_ids():
-					had[str(existing)] = true
-				_add_rect_lines(a, b)
-				if infer_enabled:
-					var added: Array[String] = []
-					for existing in sketch.entity_ids():
-						if not had.has(str(existing)):
-							added.append(str(existing))
-					SketchOriginAnchor.apply(sketch, added, "rect.center", c)
-					run_solve()
-				_tool_points.clear()
-		"three_point":
-			if _tool_points.size() == 3:
-				var p0 := _tool_points[0]
-				var p1 := _tool_points[1]
-				var p2 := _tool_points[2]
-				var edge := p1 - p0
-				var n := Vector2(-edge.y, edge.x).normalized()
-				var depth := (p2 - p0).dot(n)
-				var a := p0
-				var b := p1
-				var c := p1 + n * depth
-				var d := p0 + n * depth
-				var l1: String = sketch.add_line(a.x, a.y, b.x, b.y)
-				var l2: String = sketch.add_line(b.x, b.y, c.x, c.y)
-				var l3: String = sketch.add_line(c.x, c.y, d.x, d.y)
-				var l4: String = sketch.add_line(d.x, d.y, a.x, a.y)
-				_infer_rect(l1, l2, l3, l4)
-				_tool_points.clear()
-		"center_three_point":
-			# Click 1 = centre, click 2 = long-side direction and half-length,
-			# click 3 = half-width (perpendicular distance from the axis).
-			# Repeat click 2 must not commit: camera/snap noise sits well above
-			# 1e-6 mm and still prints width 0.0000. Same floor as a line.
-			var npts := _tool_points.size()
-			if npts == 1:
-				status.emit(JAW_AFTER_CENTRE)
-			elif npts == 2:
-				if _tool_points[0].distance_to(_tool_points[1]) < MIN_SEGMENT_MM:
-					_tool_points.remove_at(1)
-					status.emit(JAW_ZERO_LONG)
-				else:
-					status.emit(JAW_AFTER_LONG)
-			elif npts >= 3:
-				var ctr: Vector2 = _tool_points[0]
-				var along: Vector2 = _tool_points[1] - ctr
-				if along.length() < MIN_SEGMENT_MM:
-					_tool_points.resize(1)
-					status.emit(JAW_ZERO_LONG)
-				else:
-					var dir := along.normalized()
-					var half_len := along.length()
-					var nrm := Vector2(-dir.y, dir.x)
-					var half_w := absf((_tool_points[2] - ctr).dot(nrm))
-					var near_click2 := _tool_points[2].distance_to(_tool_points[1]) \
-							< MIN_SEGMENT_MM
-					if half_w < MIN_SEGMENT_MM or near_click2:
-						_tool_points.resize(2)
-						status.emit(JAW_ZERO_WIDTH)
-					else:
-						var u := dir * half_len
-						var v := nrm * half_w
-						var ra := ctr - u - v
-						var rb := ctr + u - v
-						var rc := ctr + u + v
-						var rd := ctr - u + v
-						var q1: String = sketch.add_line(ra.x, ra.y, rb.x, rb.y)
-						var q2: String = sketch.add_line(rb.x, rb.y, rc.x, rc.y)
-						var q3: String = sketch.add_line(rc.x, rc.y, rd.x, rd.y)
-						var q4: String = sketch.add_line(rd.x, rd.y, ra.x, ra.y)
-						var qids: Array[String] = [q1, q2, q3, q4]
-						_weld_loop(qids)
-						_constrain_quad(q1, q2, q3, q4, false)
-						var pt: String = sketch.add_point(ctr.x, ctr.y)
-						# Short side drives the jaw width. Long side is an angle
-						# to a construction +X through the centre. Construction
-						# stays out of the profile.
-						_add_centre_rect_dimensions(q1, q2, q3, ctr, pt)
-						_undo_note("Jaw")
-						status.emit("Jaw committed — width %.4f, long side %.1f° — click a label to edit it" % [
-								half_w * 2.0, fposmod(rad_to_deg(dir.angle()), 180.0)])
-						_tool_points.clear()
-		"parallelogram":
-			if _tool_points.size() == 3:
-				var p0 := _tool_points[0]
-				var p1 := _tool_points[1]
-				var p2 := _tool_points[2]
-				var p3 := p0 + (p2 - p1)
-				sketch.add_line(p0.x, p0.y, p1.x, p1.y)
-				sketch.add_line(p1.x, p1.y, p2.x, p2.y)
-				sketch.add_line(p2.x, p2.y, p3.x, p3.y)
-				sketch.add_line(p3.x, p3.y, p0.x, p0.y)
-				_tool_points.clear()
-		_:  # corner
-			if _tool_points.size() == 2:
-				_add_rect_lines(_tool_points[0], _tool_points[1])
-				_tool_points.clear()
-	_redraw()
-
+	return _ensure_draw()._click_rect(pos2)
 
 func _add_rect_lines(a: Vector2, b: Vector2) -> void:
-	var l1: String = sketch.add_line(a.x, a.y, b.x, a.y)
-	var l2: String = sketch.add_line(b.x, a.y, b.x, b.y)
-	var l3: String = sketch.add_line(b.x, b.y, a.x, b.y)
-	var l4: String = sketch.add_line(a.x, b.y, a.x, a.y)
-	_infer_rect(l1, l2, l3, l4)
-
+	return _ensure_draw()._add_rect_lines(a, b)
 
 func _click_circle(pos2: Vector2) -> void:
-	_tool_points.append(pos2)
-	match tool_variant:
-		"perimeter", "three_point":
-			if _tool_points.size() == 3:
-				var p1 := _tool_points[0]
-				var p2 := _tool_points[1]
-				var p3 := _tool_points[2]
-				var tangent := tool_variant == "perimeter" \
-						and SketchCircleTangent.two_lines(sketch, p1, p2, _pick_tolerance())
-				if tangent:
-					_place_tangent_circle(p1, p2, p3)
-				else:
-					var c_v: Variant = _circumcenter(p1, p2, p3)
-					if c_v != null:
-						var c: Vector2 = c_v
-						var r: float = c.distance_to(p1)
-						if r > 1e-6:
-							sketch.add_circle(c.x, c.y, r)
-							circle_radius = r
-				_tool_points.clear()
-		_:  # center
-			if _tool_points.size() == 1:
-				status.emit(CIRCLE_CENTRE_SET)
-			elif _tool_points.size() == 2:
-				var c := _tool_points[0]
-				var r := c.distance_to(_tool_points[1])
-				if r > 1e-6:
-					var typed := _point_from_length
-					var circ_id: String = sketch.add_circle(c.x, c.y, r)
-					circle_radius = r
-					_last_commit_text = "Circle r=%.4f (Ø%.4f)" % [r, r * 2.0]
-					status.emit(_last_commit_text)
-					if infer_enabled and circ_id != "":
-						SketchOriginAnchor.apply(sketch, [circ_id], "circle.center", c)
-						run_solve()
-					if typed and circ_id != "":
-						var rcid: String = sketch.add_constraint(
-								"radius", [{"entity": circ_id, "role": "self"}], r)
-						_record_dimension("radius", [circ_id], r, rcid)
-				_tool_points.clear()
-	_redraw()
+	return _ensure_draw()._click_circle(pos2)
 
-
-## Two line picks and a side click. A zero inset adds no circle.
 func _place_tangent_circle(p1: Vector2, p2: Vector2, side: Vector2) -> void:
-	var circ_id := SketchCircleTangent.build(sketch, p1, p2, side, _pick_tolerance())
-	if circ_id == "":
-		status.emit("Circle refused")
-		return
-	var r := float(sketch.entity_info(circ_id).get("radius", 0.0))
-	circle_radius = r
-	_last_commit_text = "Tangent circle Ø%.4f" % (r * 2.0)
-	status.emit(_last_commit_text)
-	run_solve()
-
+	return _ensure_draw()._place_tangent_circle(p1, p2, side)
 
 func _circumcenter(a: Vector2, b: Vector2, c: Vector2) -> Variant:
-	var d := 2.0 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y))
-	if absf(d) < 1e-12:
-		return null
-	var ux := ((a.x * a.x + a.y * a.y) * (b.y - c.y)
-			+ (b.x * b.x + b.y * b.y) * (c.y - a.y)
-			+ (c.x * c.x + c.y * c.y) * (a.y - b.y)) / d
-	var uy := ((a.x * a.x + a.y * a.y) * (c.x - b.x)
-			+ (b.x * b.x + b.y * b.y) * (a.x - c.x)
-			+ (c.x * c.x + c.y * c.y) * (b.x - a.x)) / d
-	return Vector2(ux, uy)
+	return _ensure_draw()._circumcenter(a, b, c)
 
-
-## Third 3-point click on the circle of `radius` through p1 and p2 (the bulge).
 func _three_point_end_at_radius(p1: Vector2, p2: Vector2, hover: Vector2, radius: float) -> Vector2:
-	var chord := p2 - p1
-	var d := chord.length()
-	if d < 1e-9:
-		return hover
-	var r := maxf(radius, d * 0.5 + 1e-6)
-	var mid := (p1 + p2) * 0.5
-	var n := Vector2(-chord.y, chord.x).normalized()
-	var h := sqrt(maxf(0.0, r * r - (d * 0.5) * (d * 0.5)))
-	var best_p3 := hover
-	var best_score := INF
-	for sign in [1.0, -1.0]:
-		var c: Vector2 = mid + n * h * sign
-		var from := hover - c
-		if from.length_squared() < 1e-12:
-			from = (p2 - c).rotated(PI * 0.5)
-			if from.length_squared() < 1e-12:
-				from = n
-		var p3: Vector2 = c + from.normalized() * r
-		if p3.distance_to(p1) < 1e-3 or p3.distance_to(p2) < 1e-3:
-			p3 = c + from.rotated(0.35).normalized() * r
-		var sa := (p1 - c).angle()
-		var ea := (p3 - c).angle()
-		var ma := (p2 - c).angle()
-		var from_m := fposmod(ma - sa, TAU)
-		var span := fposmod(ea - sa, TAU)
-		if span < 1e-9:
-			span = TAU
-		var score := p3.distance_to(hover)
-		if from_m > span + 1e-6:
-			score += 1.0e6
-		if score < best_score:
-			best_score = score
-			best_p3 = p3
-	return best_p3
+	return _ensure_draw()._three_point_end_at_radius(p1, p2, hover, radius)
 
-
-## Driving radius on a 3-point arc. Typed value is already the radius; an
-## untyped click still gets a radius dim so the user (and walks) can type it.
 func _drive_three_point_radius(aid: String, typed: bool) -> void:
-	if sketch == null or aid == "":
-		return
-	var info: Dictionary = sketch.entity_info(aid)
-	var r := float(info.get("radius", 0.0))
-	remember_numeric(r)
-	# Do not Fix-pin or solve yet: that inferred 90° and ate the film C pad.
-	# The walk/film types R15 next; rebuild_keep_ends then pins.
-	info = sketch.entity_info(aid)
-	r = float(info.get("radius", r))
-	if r <= 1e-6:
-		return
-	if _entity_has_constraint(aid, "radius") or _entity_has_constraint(aid, "diameter"):
-		_last_commit_text = "Arc · Three Point R%.4f" % r
-		status.emit(_last_commit_text)
-		return
-	var rcid: String = sketch.add_constraint("radius", [{"entity": aid, "role": "self"}], r)
-	if rcid == "":
-		return
-	_record_dimension("radius", [aid], r, rcid)
-	_tag_label_anchor({"label_anchor": "rim"}, [aid])
-	_last_commit_text = "Arc · Three Point R%.4f%s" % [r, " — typed" if typed else ""]
-	status.emit(_last_commit_text)
-	_redraw()
-	if typed:
-		return
-	# Immediate Smart Dim: the on-canvas editor is how a user types R15.
-	for i in range(dimensions.size() - 1, -1, -1):
-		var dim: Dictionary = dimensions[i]
-		if str(dim.get("type", "")) == "radius" and str(dim.get("cid", "")) == rcid:
-			_emit_dimension_edit(i)
-			break
+	return _ensure_draw()._drive_three_point_radius(aid, typed)
 
-
-## Construction +X / jaw diagonal used only as an angle datum. Undo/redo
-## reissues entity ids, so the node dict is not the source of truth.
 func _is_angle_datum_line(id: String) -> bool:
-	if id == "" or sketch == null:
-		return false
-	# Undo/redo reissues e1… ids. A leftover dict entry must not tag a
-	# profile Line as a datum (walk 1 A9 then skips the real cutter).
-	if not sketch.is_construction(id):
-		return false
-	if str(sketch.entity_info(id).get("type", "")) != "line":
-		return false
-	if _angle_datum_lines.has(id):
-		return true
-	# Midpoint on a centreline is ordinary CL-through-origin, not a datum.
-	# Treating it as one left the along-jaw leftover in place (wrench B2.10).
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(str(cid))
-		if str(info.get("type", "")) != "angle":
-			continue
-		for ref in info.get("refs", []):
-			if typeof(ref) == TYPE_DICTIONARY and str(ref.get("entity", "")) == id:
-				return true
-	return false
-
+	return _ensure_draw()._is_angle_datum_line(id)
 
 func _click_arc(pos2: Vector2) -> void:
-	_tool_points.append(pos2)
-	match tool_variant:
-		"three_point":
-			if _tool_points.size() == 3:
-				var p1 := _tool_points[0]
-				var p2 := _tool_points[1]
-				var p3 := _tool_points[2]
-				var typed := _point_from_length
-				var aid := SketchTangentArc.add_three_point(
-						sketch, p1, p2, p3, _snap_radius())
-				if aid != "":
-					_drive_three_point_radius(aid, typed)
-				_tool_points.clear()
-		"tangent":
-			# First click near existing curve endpoint; second = end.
-			if _tool_points.size() == 2:
-				var start_pt := _tool_points[0]
-				var end_pt := _tool_points[1]
-				var aid := SketchTangentArc.build(sketch, start_pt, end_pt, _snap_radius())
-				if aid != "":
-					var info: Dictionary = sketch.entity_info(aid)
-					remember_numeric(float(info.get("radius", 0.0)))
-					run_solve()
-				else:
-					# Empty-space two clicks still make a free arc (no host).
-					var chord := end_pt - start_pt
-					var r_free := chord.length() * 0.5
-					if r_free > 1e-6:
-						var mid := (start_pt + end_pt) * 0.5
-						var n := Vector2(-chord.y, chord.x).normalized()
-						var c := mid + n * r_free
-						remember_numeric(r_free)
-						sketch.add_arc(c.x, c.y, r_free, (start_pt - c).angle(), (end_pt - c).angle())
-					else:
-						status.emit("Tangent Arc: radius must be positive")
-				_tool_points.clear()
-		_:  # center
-			if _tool_points.size() == 3:
-				var c := _tool_points[0]
-				var start_pt := _tool_points[1]
-				var end_pt := _tool_points[2]
-				var r := c.distance_to(start_pt)
-				if r > 1e-6:
-					remember_numeric(r)
-					sketch.add_arc(c.x, c.y, r, (start_pt - c).angle(), (end_pt - c).angle())
-				_tool_points.clear()
-	_redraw()
-
+	return _ensure_draw()._click_arc(pos2)
 
 func _add_slot(a: Vector2, b: Vector2, half_w: float) -> void:
-	var d := b - a
-	if d.length() < 1e-6 or half_w < 1e-6:
-		return
-	_undo_note("Slot")
-	var r := half_w
-	var n := Vector2(-d.y, d.x).normalized() * r
-	var p_top_a := a + n
-	var p_top_b := b + n
-	var p_bot_a := a - n
-	var p_bot_b := b - n
-	var top: String = sketch.add_line(p_top_a.x, p_top_a.y, p_top_b.x, p_top_b.y)
-	var bot: String = sketch.add_line(p_bot_a.x, p_bot_a.y, p_bot_b.x, p_bot_b.y)
-	var out_b := d.normalized()
-	var out_a := -out_b
-	# CCW semicircle through the outward direction: start = outward-90°, end = outward+90°.
-	var cap_b: String = sketch.add_arc(b.x, b.y, r, out_b.angle() - PI * 0.5, out_b.angle() + PI * 0.5)
-	var cap_a: String = sketch.add_arc(a.x, a.y, r, out_a.angle() - PI * 0.5, out_a.angle() + PI * 0.5)
-	sketch.add_constraint("radius", [{"entity": cap_a, "role": "self"}], r)
-	sketch.add_constraint("radius", [{"entity": cap_b, "role": "self"}], r)
-	var dist_cid: String = sketch.add_constraint("distance", [
-		{"entity": cap_a, "role": "center"},
-		{"entity": cap_b, "role": "center"}], a.distance_to(b))
-	_record_dimension("distance", [cap_a, cap_b], a.distance_to(b), dist_cid)
-	_record_dimension("radius", [cap_a], r, "")
-	run_solve()
-	# Arc rules can drift the caps; put the four joints back on the circles.
-	_weld_slot(top, bot, cap_a, cap_b, a, b, r)
-	# Keep the joints through the extrude re-solve (1e-6 wire tolerance).
-	sketch.add_constraint("coincident", [
-		{"entity": top, "role": "start"},
-		{"entity": cap_a, "role": "start"}], 0.0)
-	sketch.add_constraint("coincident", [
-		{"entity": top, "role": "end"},
-		{"entity": cap_b, "role": "end"}], 0.0)
-	sketch.add_constraint("coincident", [
-		{"entity": bot, "role": "start"},
-		{"entity": cap_a, "role": "end"}], 0.0)
-	sketch.add_constraint("coincident", [
-		{"entity": bot, "role": "end"},
-		{"entity": cap_b, "role": "start"}], 0.0)
+	return _ensure_draw()._add_slot(a, b, half_w)
 
-const SMART_DIM_PICK_HINT := "Smart Dim: first pick set — click the second circle's centre or edge (Esc drops it)"
-const SMART_DIM_MISS_HINT := "Smart Dim: nothing there — first pick kept, click the second circle's centre or edge (Esc drops it)"
-const SMART_DIM_SAME_HINT := "Smart Dim: pick a different circle — first pick kept"
 
 
 ## True while Smart Dim holds a first centre pick and waits for the second.
@@ -5261,6 +4515,11 @@ func _smart_dim_kind(ref: Dictionary) -> SmartDimTable.End:
 		return SmartDimTable.end_for("circle", "center", false)
 	var info: Dictionary = sketch.entity_info(id)
 	return SmartDimTable.end_for(str(info.get("type", "")), role, sketch.is_external(id))
+
+
+const SMART_DIM_PICK_HINT := "Smart Dim: first pick set — click the second circle's centre or edge (Esc drops it)"
+const SMART_DIM_MISS_HINT := "Smart Dim: nothing there — first pick kept, click the second circle's centre or edge (Esc drops it)"
+const SMART_DIM_SAME_HINT := "Smart Dim: pick a different circle — first pick kept"
 
 
 func _click_smart_dim(pos2: Vector2) -> void:
@@ -7030,228 +6289,40 @@ static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: flo
 func _endpoint_hit(p: Vector2, exclude_id: String) -> Array:
 	return _ensure_click_targets()._endpoint_hit(p, exclude_id)
 
-## Rectangle: H/V on the four sides plus coincident corners, so the rect
-## stays rectangular under later edits.
+
 func _infer_rect(l1: String, l2: String, l3: String, l4: String) -> void:
-	if not infer_enabled or "" in [l1, l2, l3, l4]:
-		return
-	for lid in [l1, l3]:
-		sketch.add_constraint("horizontal", [{"entity": lid, "role": "self"}], 0.0)
-	for lid in [l2, l4]:
-		sketch.add_constraint("vertical", [{"entity": lid, "role": "self"}], 0.0)
-	var corners := [[l1, "end", l2, "start"], [l2, "end", l3, "start"],
-		[l3, "end", l4, "start"], [l4, "end", l1, "start"]]
-	for c in corners:
-		sketch.add_constraint("coincident", [
-			{"entity": c[0], "role": c[1]},
-			{"entity": c[2], "role": c[3]}], 0.0)
-	_pin_rect_corner_at_origin([l1, l2, l3, l4])
-	run_solve()
+	return _ensure_draw()._infer_rect(l1, l2, l3, l4)
 
-
-## A corner rectangle that starts on the sketch origin is fully defined once
-## its two side lengths are driving. Without this pin the profile still has
-## two translational degrees of freedom and a later length edit slides it.
 func _pin_rect_corner_at_origin(line_ids: Array) -> void:
-	if sketch == null:
-		return
-	var best_id := ""
-	var best_role := ""
-	var best := ORIGIN_PIN_TOL * ORIGIN_PIN_TOL
-	for lid in line_ids:
-		var info: Dictionary = sketch.entity_info(str(lid))
-		if str(info.get("type", "")) != "line":
-			continue
-		for role in ["start", "end"]:
-			var p: Vector2 = info[role]
-			var d := p.length_squared()
-			if d <= best:
-				best = d
-				best_id = str(lid)
-				best_role = role
-	if best_id == "":
-		return
-	var origin := sketch.add_point(0.0, 0.0)
-	if origin == "":
-		return
-	sketch.set_construction(origin, true)
-	sketch.add_constraint("fix", [{"entity": origin, "role": "self"}], 0.0)
-	sketch.add_constraint("coincident", [
-		{"entity": origin, "role": "self"},
-		{"entity": best_id, "role": best_role}], 0.0)
+	return _ensure_draw()._pin_rect_corner_at_origin(line_ids)
 
-
-## Centre-3-pt rectangle: driving width on the short side, and an angle from
-## the long side to a construction line along sketch +X through the centre.
-## `opp_long_id` is the opposite long side; a construction diagonal pins the
-## centre so a later width edit cannot flatten the driving angle.
 func _add_centre_rect_dimensions(long_id: String, short_id: String, opp_long_id: String,
 		ctr: Vector2, pt_id: String) -> void:
-	if sketch == null:
-		return
-	var short_info: Dictionary = sketch.entity_info(short_id)
-	if str(short_info.get("type", "")) == "line":
-		var a: Vector2 = short_info["end"]
-		var b: Vector2 = short_info["start"]
-		var width := a.distance_to(b)
-		if width > 1e-6:
-			var cid: String = sketch.add_constraint("distance", [
-				{"entity": short_id, "role": "start"},
-				{"entity": short_id, "role": "end"}], width)
-			_record_dimension("distance", [short_id], width, cid, "jaw_width")
-	if pt_id != "" and long_id != "" and opp_long_id != "":
-		var ia: Dictionary = sketch.entity_info(long_id)
-		var ic: Dictionary = sketch.entity_info(opp_long_id)
-		if str(ia.get("type", "")) == "line" and str(ic.get("type", "")) == "line":
-			var ra: Vector2 = ia["start"]
-			var rc: Vector2 = ic["start"]
-			var diag: String = sketch.add_line(ra.x, ra.y, rc.x, rc.y)
-			if diag != "":
-				sketch.set_construction(diag, true)
-				_angle_datum_lines[diag] = true
-				sketch.add_constraint("coincident", [
-					{"entity": long_id, "role": "start"},
-					{"entity": diag, "role": "start"}], 0.0)
-				sketch.add_constraint("coincident", [
-					{"entity": opp_long_id, "role": "start"},
-					{"entity": diag, "role": "end"}], 0.0)
-				sketch.add_constraint("midpoint", [
-					{"entity": pt_id, "role": "self"},
-					{"entity": diag, "role": "self"}], 0.0)
-		sketch.add_constraint("fix", [{"entity": pt_id, "role": "self"}], 0.0)
-	_add_angle_to_horizontal(long_id, ctr, pt_id, "jaw_angle")
-	run_solve()
+	return _ensure_draw()._add_centre_rect_dimensions(long_id, short_id, opp_long_id, ctr, pt_id)
 
-
-## Construction +X through `through`, plus a driving angle to `line_id`.
-## The construction line stays construction so it is not part of the profile.
-## `pt_id` when set is kept on that line (the rectangle centre).
 func _add_angle_to_horizontal(line_id: String, through: Vector2, pt_id: String = "",
 		callout: String = "") -> void:
-	if sketch == null or line_id == "" or _line_has_angle_dim(line_id):
-		return
-	var info: Dictionary = sketch.entity_info(line_id)
-	if str(info.get("type", "")) != "line":
-		return
-	var span: float = (info["end"] - info["start"]).length()
-	var half := maxf(span * 0.75, 15.0)
-	var a := through + Vector2(-half, 0.0)
-	var b := through + Vector2(half, 0.0)
-	var xid: String = sketch.add_line(a.x, a.y, b.x, b.y)
-	if xid == "":
-		return
-	sketch.set_construction(xid, true)
-	_angle_datum_lines[xid] = true
-	sketch.add_constraint("horizontal", [{"entity": xid, "role": "self"}], 0.0)
-	if pt_id == "":
-		pt_id = sketch.add_point(through.x, through.y)
-	if pt_id != "":
-		sketch.add_constraint("point_on_line", [
-			{"entity": pt_id, "role": "self"},
-			{"entity": xid, "role": "self"}], 0.0)
-	var ang := _lines_signed_angle(xid, line_id)
-	var cid: String = sketch.add_constraint("angle", [
-		{"entity": xid, "role": "self"},
-		{"entity": line_id, "role": "self"}], ang, true)
-	var recorded := _normalize_jaw_angle_rad(ang) if callout == "jaw_angle" else ang
-	_record_dimension("angle", [xid, line_id], recorded, cid, callout)
-
+	return _ensure_draw()._add_angle_to_horizontal(line_id, through, pt_id, callout)
 
 func _line_locked_axis(line_id: String) -> bool:
-	if sketch == null or line_id == "":
-		return false
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(str(cid))
-		var kind := str(info.get("type", ""))
-		if kind != "horizontal" and kind != "vertical":
-			continue
-		for ref in info.get("refs", []):
-			if str(ref.get("entity", "")) == line_id:
-				return true
-	return false
-
+	return _ensure_draw()._line_locked_axis(line_id)
 
 func _line_has_angle_dim(line_id: String) -> bool:
-	for dim in dimensions:
-		if typeof(dim) != TYPE_DICTIONARY:
-			continue
-		if str(dim.get("type", "")) != "angle":
-			continue
-		for id in dim.get("ids", []):
-			if str(id) == line_id:
-				return true
-	return false
+	return _ensure_draw()._line_has_angle_dim(line_id)
 
-
-## Closed quad: coincident corners, parallel opposite sides, perpendicular
-## neighbours. Axis-aligned rects also get H/V. Rotated centre-rects must not.
 func _constrain_quad(l1: String, l2: String, l3: String, l4: String, axis_aligned: bool) -> void:
-	if "" in [l1, l2, l3, l4]:
-		return
-	var ids: Array[String] = [l1, l2, l3, l4]
-	_weld_loop(ids)
-	for i in 4:
-		sketch.add_constraint("coincident", [
-			{"entity": ids[i], "role": "end"},
-			{"entity": ids[(i + 1) % 4], "role": "start"}], 0.0)
-	sketch.add_constraint("parallel", [
-		{"entity": l1, "role": "self"}, {"entity": l3, "role": "self"}], 0.0)
-	sketch.add_constraint("parallel", [
-		{"entity": l2, "role": "self"}, {"entity": l4, "role": "self"}], 0.0)
-	sketch.add_constraint("perpendicular", [
-		{"entity": l1, "role": "self"}, {"entity": l2, "role": "self"}], 0.0)
-	if axis_aligned:
-		for lid in [l1, l3]:
-			sketch.add_constraint("horizontal", [{"entity": lid, "role": "self"}], 0.0)
-		for lid in [l2, l4]:
-			sketch.add_constraint("vertical", [{"entity": lid, "role": "self"}], 0.0)
-	run_solve()
-	_weld_loop(ids)
+	return _ensure_draw()._constrain_quad(l1, l2, l3, l4, axis_aligned)
 
-
-## Copy each edge's end onto the next edge's start so contour_faces (1e-6)
-## sees one wire even when a later solve only partially converges.
 func _weld_loop(ids: Array) -> void:
-	if sketch == null or ids.size() < 2:
-		return
-	for i in ids.size():
-		var a_id := str(ids[i])
-		var b_id := str(ids[(i + 1) % ids.size()])
-		var ia: Dictionary = sketch.entity_info(a_id)
-		var ib: Dictionary = sketch.entity_info(b_id)
-		if ia.get("type", "") != "line" or ib.get("type", "") != "line":
-			continue
-		sketch.set_entity_geometry(b_id, {"start": ia["end"], "end": ib["end"]})
-
+	return _ensure_draw()._weld_loop(ids)
 
 func _weld_slot(top: String, bot: String, cap_a: String, cap_b: String,
 		a: Vector2, b: Vector2, r: float) -> void:
-	var d := b - a
-	if d.length() < 1e-9:
-		return
-	var n := Vector2(-d.y, d.x).normalized() * r
-	sketch.set_entity_geometry(top, {"start": a + n, "end": b + n})
-	sketch.set_entity_geometry(bot, {"start": a - n, "end": b - n})
-	var out_b := d.normalized()
-	var out_a := -out_b
-	_set_arc_ends(cap_b, b, r, out_b.angle() - PI * 0.5, out_b.angle() + PI * 0.5)
-	_set_arc_ends(cap_a, a, r, out_a.angle() - PI * 0.5, out_a.angle() + PI * 0.5)
-	var ainfo: Dictionary = sketch.entity_info(cap_a)
-	var binfo: Dictionary = sketch.entity_info(cap_b)
-	if not ainfo.is_empty() and not binfo.is_empty():
-		sketch.set_entity_geometry(top, {"start": ainfo["start"], "end": binfo["end"]})
-		sketch.set_entity_geometry(bot, {"start": ainfo["end"], "end": binfo["start"]})
-
+	return _ensure_draw()._weld_slot(top, bot, cap_a, cap_b, a, b, r)
 
 func _set_arc_ends(id: String, c: Vector2, r: float, sa: float, ea: float) -> void:
-	sketch.set_entity_geometry(id, {
-		"center": c,
-		"radius": r,
-		"start_angle": sa,
-		"end_angle": ea,
-		"start": c + Vector2.from_angle(sa) * r,
-		"end": c + Vector2.from_angle(ea) * r,
-	})
+	return _ensure_draw()._set_arc_ends(id, c, r, sa, ea)
+
 
 
 ## PlaneGCS stores angles in radians. The label and the edit popup speak degrees,
@@ -7572,27 +6643,15 @@ func _sync_missing_radius_records() -> void:
 	# Label every dimensional constraint the kernel already has. Do not add
 	# new radius constraints here — that makes Shaft Lines / infer conflict.
 	dimensions = _merge_dimension_records(_dimension_records_from_sketch(), dimensions)
-
-
-## Double-click or right-click ends a line chain / commits a spline.
 func end_chain() -> void:
-	_hide_infer_hint()
-	if tool == Tool.SPLINE and _spline_pts.size() >= 2:
-		_commit_spline()
-	elif _auto_close and (tool == Tool.LINE or tool == Tool.CENTERLINE):
-		# Explicit end: close open polyline even when ends are far apart.
-		_try_close_open_chain(0.5, true)
-	_tool_points.clear()
-	_length_override = -1.0
-	_update_preview()
-
+	return _ensure_draw().end_chain()
 
 func set_auto_close(on: bool) -> void:
-	_auto_close = on
-
+	return _ensure_draw().set_auto_close(on)
 
 func has_open_chain() -> bool:
-	return (tool == Tool.LINE or tool == Tool.CENTERLINE) and _tool_points.size() >= 1
+	return _ensure_draw().has_open_chain()
+
 
 
 func note_pointer_screen(screen: Vector2) -> void:
@@ -8337,178 +7396,27 @@ func _redraw() -> void:
 
 
 func _append_preview_seg(im: ImmediateMesh, a: Vector2, b: Vector2) -> void:
-	im.surface_add_vertex(_to3(a))
-	im.surface_add_vertex(_to3(b))
+	return _ensure_draw()._append_preview_seg(im, a, b)
+
 func _append_jaw_preview(im: ImmediateMesh, tip: Vector2) -> void:
 	return _ensure_jaw_trim()._append_jaw_preview(im, tip)
 
 
-
 func _append_slot_preview(im: ImmediateMesh, a: Vector2, b: Vector2, r: float) -> void:
-	var d := b - a
-	if d.length() < 1e-6 or r < 1e-6:
-		im.surface_add_vertex(_to3(a))
-		im.surface_add_vertex(_to3(b))
-		return
-	var n := Vector2(-d.y, d.x).normalized() * r
-	_append_entity_lines(im, {"type": "line", "start": a + n, "end": b + n})
-	_append_entity_lines(im, {"type": "line", "start": a - n, "end": b - n})
-	var out_b := d.normalized()
-	var out_a := -out_b
-	_append_entity_lines(im, {
-		"type": "arc", "center": b, "radius": r,
-		"start_angle": out_b.angle() - PI * 0.5,
-		"end_angle": out_b.angle() + PI * 0.5,
-	})
-	_append_entity_lines(im, {
-		"type": "arc", "center": a, "radius": r,
-		"start_angle": out_a.angle() - PI * 0.5,
-		"end_angle": out_a.angle() + PI * 0.5,
-	})
+	return _ensure_draw()._append_slot_preview(im, a, b, r)
 
-
-## Pointer -> the across-flats "tip" `_polygon_ring_vertices` expects: its
-## distance from the centre is the AF, so the circumscribed circle passes
-## through the pointer. A typed length bypasses this (effective_hover()).
 func _polygon_pointer_tip(c: Vector2, p: Vector2) -> Vector2:
-	if tool_variant != "across_flats":
-		return p
-	return c + (p - c) * sqrt(3.0)
+	return _ensure_draw()._polygon_pointer_tip(c, p)
 
-
-## Across-flats is always a flats-horizontal hex (start angle 0). The drag
-## length is the across-flats size; the vertex variant keeps the pointer angle.
 func _polygon_ring_vertices(c: Vector2, tip: Vector2) -> Array[Vector2]:
-	var drag := c.distance_to(tip)
-	var n := polygon_sides
-	var radius := drag
-	var start_angle := (tip - c).angle() if drag > 1e-9 else 0.0
-	if tool_variant == "across_flats":
-		n = 6
-		radius = drag / sqrt(3.0)
-		start_angle = 0.0
-	var verts: Array[Vector2] = []
-	if n < 3 or radius < 1e-9:
-		return verts
-	for i in range(n):
-		var a := start_angle + TAU * float(i) / float(n)
-		verts.append(c + Vector2(cos(a), sin(a)) * radius)
-	return verts
+	return _ensure_draw()._polygon_ring_vertices(c, tip)
 
-
-## Live across-flats / vertex ring. Empty until the centre click is down.
 func polygon_preview_vertices() -> Array[Vector2]:
-	if tool != Tool.POLYGON or _tool_points.is_empty():
-		return []
-	return _polygon_ring_vertices(_tool_points[0], effective_hover())
-
+	return _ensure_draw().polygon_preview_vertices()
 
 func _update_preview() -> void:
-	# Smart Dim's centre pick is a status sentence, not a drawn cross.
-	if tool == Tool.SMART_DIM:
-		_snap_marker = null
-	var im := ImmediateMesh.new()
-	var has := false
-	var dragging := not _drag.is_empty()
-	var trim_hover := tool == Tool.TRIM and _trim_hover_id != ""
-	if _tool_points.size() > 0 or dragging or trim_hover or _spline_pts.size() > 0:
-		im.surface_begin(Mesh.PRIMITIVE_LINES)
-		has = true
-	if trim_hover and sketch != null:
-		_append_entity_lines(im, sketch.entity_info(_trim_hover_id))
-	if dragging:
-		_append_entity_lines(im, _drag["preview_info"])
-	if _spline_pts.size() > 0:
-		# Preview = committed fit points plus an imaginary point at the cursor.
-		var preview_pts: Array[Vector2] = _spline_pts.duplicate()
-		preview_pts.append(_hover)
-		var densified := _densify_fit_spline(preview_pts)
-		for i in range(densified.size() - 1):
-			im.surface_add_vertex(_to3(densified[i]))
-			im.surface_add_vertex(_to3(densified[i + 1]))
-	if _tool_points.size() > 0:
-		var last := _tool_points[_tool_points.size() - 1]
-		var tip := effective_hover()
-		match tool:
-			Tool.LINE, Tool.CENTERLINE:
-				im.surface_add_vertex(_to3(last))
-				im.surface_add_vertex(_to3(tip))
-			Tool.RECT:
-				if tool_variant == "center_three_point":
-					_append_jaw_preview(im, tip)
-				else:
-					var a := _tool_points[0]
-					var b := tip
-					im.surface_add_vertex(_to3(a)); im.surface_add_vertex(_to3(Vector2(b.x, a.y)))
-					im.surface_add_vertex(_to3(Vector2(b.x, a.y))); im.surface_add_vertex(_to3(b))
-					im.surface_add_vertex(_to3(b)); im.surface_add_vertex(_to3(Vector2(a.x, b.y)))
-					im.surface_add_vertex(_to3(Vector2(a.x, b.y))); im.surface_add_vertex(_to3(a))
-			Tool.CIRCLE:
-				var c := _tool_points[0]
-				var r := c.distance_to(tip)
-				var steps := 48
-				for i in range(steps):
-					var a0 := TAU * i / steps
-					var a1 := TAU * (i + 1) / steps
-					im.surface_add_vertex(_to3(c + Vector2(cos(a0), sin(a0)) * r))
-					im.surface_add_vertex(_to3(c + Vector2(cos(a1), sin(a1)) * r))
-			Tool.ELLIPSE:
-				var c := _tool_points[0]
-				if _tool_points.size() == 1:
-					im.surface_add_vertex(_to3(c))
-					im.surface_add_vertex(_to3(tip))
-				else:
-					var posed := SketchEllipse.pose(c, _tool_points[1], tip)
-					if posed.is_empty():
-						im.surface_add_vertex(_to3(c))
-						im.surface_add_vertex(_to3(tip))
-					else:
-						posed["type"] = "ellipse"
-						_append_entity_lines(im, posed)
-			Tool.ARC:
-				var c := _tool_points[0]
-				if _tool_points.size() == 1:
-					im.surface_add_vertex(_to3(c))
-					im.surface_add_vertex(_to3(tip))
-				else:
-					var start_pt := _tool_points[1]
-					var r := c.distance_to(start_pt)
-					var s := (start_pt - c).angle()
-					var e := (tip - c).angle()
-					if e < s:
-						e += TAU
-					var steps2 := 32
-					for i in range(steps2):
-						var a0 := s + (e - s) * i / steps2
-						var a1 := s + (e - s) * (i + 1) / steps2
-						im.surface_add_vertex(_to3(c + Vector2(cos(a0), sin(a0)) * r))
-						im.surface_add_vertex(_to3(c + Vector2(cos(a1), sin(a1)) * r))
-			Tool.POLYGON:
-				var c := _tool_points[0]
-				var verts := _polygon_ring_vertices(c, tip)
-				var r := c.distance_to(verts[0]) if not verts.is_empty() else 0.0
-				var steps := 48
-				for i in range(steps):
-					var a0 := TAU * i / steps
-					var a1 := TAU * (i + 1) / steps
-					im.surface_add_vertex(_to3(c + Vector2(cos(a0), sin(a0)) * r))
-					im.surface_add_vertex(_to3(c + Vector2(cos(a1), sin(a1)) * r))
-				var n := verts.size()
-				for i in range(n):
-					im.surface_add_vertex(_to3(verts[i]))
-					im.surface_add_vertex(_to3(verts[(i + 1) % n]))
-			Tool.SLOT:
-				_append_slot_preview(im, last, tip, slot_radius)
-	if has:
-		im.surface_end()
-		if trim_hover:
-			_preview_material.albedo_color = Color(1.0, 0.25, 0.2, 0.95)
-		else:
-			_preview_material.albedo_color = Color(0.5, 0.8, 1.0, 0.8)
-		_preview_node.mesh = im
-	else:
-		_preview_node.mesh = null
-	_sync_pick_marker()
+	return _ensure_draw()._update_preview()
+
 
 
 ## Cross at the snap point. Smart Dim never shows it: a centre pick is not a
