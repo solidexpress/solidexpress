@@ -1,5 +1,27 @@
 # Stage 1 library progress
 
+Step 8 of 11: SketchLabelLayout + sketch tools one file each. Branch
+`cursor/stage1-step08-sketch-split-20261221` from `origin/main` `e39dcdfb`
+(step 7 #297). No PR. Andy merges.
+
+Re-measured on start commit `e39dcdfb`: sketch_mode **12308** / viewport
+**7466** / main **4830** (funcs 551 / 397 / 266). 8a cluster still in
+sketch_mode 9185–11783 (97 funcs, 2460 lines).
+
+### Step 8 baseline (gates 1–4)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT on this VM (step 7 after **518/0** + sxvoice **8/0**) | re-run |
+| 2 Godot full | pending (step 7 after **275/0**) | +1 suite expected (`sketch_label_layout`) |
+| 3 Lint + ratchet | lint_suites pending; ratchet **ok** at start (largest 12308) | re-run |
+| 4 8-walk confirm | pending (step 7 after **77/44/46/32/36/46/46/48**) | re-run after 8d and 8j |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 8, cut `cursor/stage1-step08-sketch-split-20261221` from `e39dcdfb`, lines 12308/7466/4830
+- step 8, tutorial hits in sketch_mode **549** (jaw 312, c_pad 120, walk 43, golden 33)
+
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
 (step 6 #296). No PR. Andy merges.
