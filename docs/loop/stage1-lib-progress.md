@@ -114,6 +114,35 @@ Cross-cluster via SketchMode wrappers: `click` → `trim_at` / `extend_at` /
 | 5 Critique | **9/10** | named draw library; click stays dispatcher wrapper |
 | 6 Side-effect snapshots | match | targeted draw/slot/poly/jaw suites green |
 
+### Step 8d SketchConstrain
+
+Moved 36 constrain/solve functions to `game/scripts/sketch_constrain.gd`
+(`class_name SketchConstrain`). `last_relation_note` moved with a forwarding
+accessor. Signals stay on the host (`status`, `solve_updated`). Restored
+`ORIGIN_PIN_TOL` on SketchMode (it sat between `_lock_sized_circle` and
+`_centers_share_horizontal` and was extracted by accident). `SketchVertical` /
+`SketchHorizontal` via class_name, not `SketchMode._SketchVertical`.
+
+Cross-cluster via SketchMode wrappers: `run_solve` → `_snapshot_c_head` /
+`_restore_c_head_geometry` / `_ensure_c_pad_recipe` (8e);
+`constrain` → `_record_dimension` (8j).
+
+- sketch_mode **7544 → 6636**
+- `sketch_constrain.gd` **1114** lines / **38** funcs (36 + bind + session),
+  tutorial **18** (c_pad 8, jaw 6, wrench 2, walk 1, golden 1) — ALLOW_FILES
+- targeted solve/dof/vertical/horizontal/coincident/smartdim/label suites 0 failed
+
+### Step 8d gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same (no C++ change) |
+| 2 Godot full | **276/0** | same as 8c. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | largest 7544→7466 (now VI); tutorial 746→728 |
+| 4 8-walk confirm | pending | after this gate and 8j |
+| 5 Critique | **9/10** | named constrain library; wrappers; stray const restored |
+| 6 Side-effect snapshots | match | targeted constrain suites green |
+
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
 (step 6 #296). No PR. Andy merges.

@@ -58,12 +58,14 @@ const MIN_SKETCH_VIEW_MM := 20.0
 ## Shortest committed segment — below this the click is treated as a mis-drag
 ## instead of silently adding junk geometry that can never close a profile.
 const MIN_SEGMENT_MM := 0.5
+const ORIGIN_PIN_TOL := 0.5
 var view_framing: ViewFraming
 var click_targets: ClickTargets
 var label_layout: SketchLabelLayout
 var jaw_trim: SketchJawTrim
 var sketch_trim: SketchTrim
 var sketch_draw: SketchDraw
+var sketch_constrain: SketchConstrain
 var _sketch_view_radius: float:
 	get:
 		return 25.0 if view_framing == null else view_framing._sketch_view_radius
@@ -398,7 +400,11 @@ var last_redundant: Array:
 	get: return session.last_redundant
 	set(v): session.last_redundant = v
 ## Set when constrain() already named a conflict or redundant relation.
-var last_relation_note := ""
+var last_relation_note:
+	get:
+		return _ensure_constrain().last_relation_note
+	set(v):
+		_ensure_constrain().last_relation_note = v
 ## Entity ids involved in conflicting constraints (drawn red).
 var _conflict_entities := {}
 
@@ -946,6 +952,13 @@ func _ensure_draw() -> SketchDraw:
 		sketch_draw = SketchDraw.new()
 		sketch_draw.bind(self)
 	return sketch_draw
+
+
+func _ensure_constrain() -> SketchConstrain:
+	if sketch_constrain == null:
+		sketch_constrain = SketchConstrain.new()
+		sketch_constrain.bind(self)
+	return sketch_constrain
 
 
 func _ensure_view_framing() -> ViewFraming:
@@ -2817,56 +2830,21 @@ func measured_value(ids: Array = []) -> float:
 			return _endpoint_pos(str(sel[0]), pair[0]).distance_to(
 				_endpoint_pos(str(sel[1]), pair[1]))
 	return 0.0
-
-
 func _constraint_relation_name(type_str: String) -> String:
-	if type_str == "symmetric":
-		return "Symmetric (mirror)"
-	if type_str == "":
-		return ""
-	return type_str.replace("_", " ").capitalize()
-
+	return _ensure_constrain()._constraint_relation_name(type_str)
 
 func _join_relation_names(names: PackedStringArray) -> String:
-	if names.is_empty():
-		return ""
-	if names.size() == 1:
-		return names[0]
-	if names.size() == 2:
-		return "%s and %s" % [names[0], names[1]]
-	var s := names[0]
-	for i in range(1, names.size()):
-		if i == names.size() - 1:
-			s += ", and " + names[i]
-		else:
-			s += ", " + names[i]
-	return s
-
+	return _ensure_constrain()._join_relation_names(names)
 
 func _named_relations(ids: Array) -> PackedStringArray:
-	var names: PackedStringArray = PackedStringArray()
-	if sketch == null:
-		return names
-	for cid in ids:
-		var t := str(sketch.constraint_info(str(cid)).get("type", ""))
-		var n := _constraint_relation_name(t)
-		if n != "" and not names.has(n):
-			names.append(n)
-	return names
-
+	return _ensure_constrain()._named_relations(ids)
 
 func _relation_conflict_message() -> String:
-	var names := _named_relations(last_conflicting)
-	if names.is_empty():
-		return "Relation did not stick"
-	return "Conflicts with " + _join_relation_names(names)
-
+	return _ensure_constrain()._relation_conflict_message()
 
 func _relation_redundant_message() -> String:
-	var names := _named_relations(last_redundant)
-	if names.is_empty():
-		return "Redundant relation"
-	return "Redundant: " + _join_relation_names(names)
+	return _ensure_constrain()._relation_redundant_message()
+
 
 
 ## DimSpin millimetres with two non-parallel lines: the number is degrees.
@@ -2959,165 +2937,9 @@ func _angle_cid_between(ida: String, idb: String) -> String:
 		if hit_a and hit_b:
 			return str(cid)
 	return ""
-
-
-## Applies a constraint to the current selection. Supported types:
-## horizontal/vertical (each selected line), parallel/perpendicular/equal
-## (two entities), coincident (nearest endpoints of two lines), distance
-## (line length, or nearest endpoints of two entities), radius (circle/arc).
-## Solves afterwards; returns the solve status string ("" when nothing done).
 func constrain(type: String, value: float = 0.0) -> String:
-	last_relation_note = ""
-	if not active or selected.is_empty():
-		return ""
-	var added := false
-	var cid := ""  # id of the (last) constraint added, kept for editable dims
-	match type:
-		"horizontal", "vertical":
-			if type == "vertical":
-				cid = _SketchVertical.apply(sketch, selected, selected_roles)
-				added = cid != ""
-				if not added:
-					if _endpoint_pick() and _endpoint_count() < 2:
-						last_relation_note = "Vertical needs two endpoints"
-						status.emit(last_relation_note)
-					return ""
-			else:
-				cid = _SketchHorizontal.apply(sketch, selected, selected_roles)
-				added = cid != ""
-				if not added:
-					if _endpoint_pick() and _endpoint_count() < 2:
-						last_relation_note = "Horizontal needs two endpoints"
-						status.emit(last_relation_note)
-					return ""
-		"parallel", "perpendicular", "equal":
-			if selected.size() == 2:
-				cid = sketch.add_constraint(type, [
-					{"entity": selected[0], "role": "self"},
-					{"entity": selected[1], "role": "self"}], 0.0)
-				added = true
-		"coincident":
-			if selected.size() == 2:
-				var pair := _closest_endpoints(selected[0], selected[1])
-				if pair.size() == 2:
-					cid = sketch.add_constraint("coincident", [
-						{"entity": selected[0], "role": pair[0]},
-						{"entity": selected[1], "role": pair[1]}], 0.0)
-					added = true
-			if not added:
-				# Handle end on the C: both picks land on the strip, so the
-				# ellipse never joins the selection. Weld the end to the curve.
-				cid = _coincident_line_to_curve()
-				added = cid != ""
-		"distance":
-			if selected.size() == 1 and sketch.entity_info(selected[0]).get("type", "") == "line":
-				cid = sketch.add_constraint("distance", [
-					{"entity": selected[0], "role": "start"},
-					{"entity": selected[0], "role": "end"}], value)
-				added = true
-			elif selected.size() == 2:
-				var pair2 := _closest_endpoints(selected[0], selected[1])
-				if pair2.size() == 2:
-					cid = sketch.add_constraint("distance", [
-						{"entity": selected[0], "role": pair2[0]},
-						{"entity": selected[1], "role": pair2[1]}], value)
-					added = true
-		"radius":
-			for id in selected:
-				var k: String = sketch.entity_info(id).get("type", "")
-				if k == "circle" or k == "arc":
-					cid = sketch.add_constraint("radius", [{"entity": id, "role": "self"}], value)
-					added = true
-		"diameter":
-			for id in selected:
-				var kd: String = sketch.entity_info(id).get("type", "")
-				if kd == "circle" or kd == "arc":
-					cid = sketch.add_constraint("diameter", [{"entity": id, "role": "self"}], value)
-					added = true
-		"tangent", "angle", "point_on_line":
-			if selected.size() == 2:
-				var r0 := "self"
-				var r1 := "self"
-				if type == "tangent":
-					var pair_t := _closest_endpoints(selected[0], selected[1])
-					if pair_t.size() == 2:
-						r0 = pair_t[0]
-						r1 = pair_t[1]
-				cid = sketch.add_constraint(type, [
-					{"entity": selected[0], "role": r0},
-					{"entity": selected[1], "role": r1}], value)
-				added = true
-		"concentric":
-			if selected.size() == 2:
-				cid = sketch.add_constraint("concentric", [
-					{"entity": selected[0], "role": "center"},
-					{"entity": selected[1], "role": "center"}], 0.0)
-				added = true
-		"midpoint":
-			# Point is the midpoint of a line (ConstraintType::Midpoint).
-			if selected.size() == 2:
-				var line_id := selected[0]
-				var pt_id := selected[1]
-				if sketch.entity_info(line_id).get("type") != "line":
-					line_id = selected[1]
-					pt_id = selected[0]
-				if sketch.entity_info(line_id).get("type") == "line":
-					var pt_role := "center" if sketch.entity_info(pt_id).get("type", "") in ["circle", "arc"] else "self"
-					cid = sketch.add_constraint("midpoint", [
-						{"entity": pt_id, "role": pt_role},
-						{"entity": line_id, "role": "self"}], 0.0)
-					added = true
-		"symmetric":
-			status.emit("Symmetric: select two entities then a mirror line (use Mirror tool)")
-		"collinear":
-			if selected.size() == 2:
-				cid = sketch.add_constraint("parallel", [
-					{"entity": selected[0], "role": "self"},
-					{"entity": selected[1], "role": "self"}], 0.0)
-				# Also coincident one endpoint onto the other line.
-				sketch.add_constraint("point_on_line", [
-					{"entity": selected[0], "role": "start"},
-					{"entity": selected[1], "role": "self"}], 0.0)
-				added = true
-		"fix":
-			# Soft fix: lock a line by horizontal+vertical is wrong; emit status.
-			status.emit("Fix relation: use dimensions to lock geometry (v1)")
-	if not added:
-		return ""
-	if type == "distance" or type == "radius" or type == "diameter" or type == "angle":
-		_undo_note("Dimension")
-	# Record dimensional constraints (distance/radius, or any with a numeric value).
-	if type == "distance" or type == "radius" or type == "diameter" or type == "angle" or absf(value) > 0.0:
-		_record_dimension(type, selected.duplicate(), value, cid)
-	var res: Dictionary = run_solve()
-	if str(res.get("status", "")) == "failed" and cid != "":
-		# Same as a failed drag: drop the relation that did not stick and
-		# leave last_solve_status on the previous good solve. Name the
-		# diagnose() conflict set before the rollback clears it.
-		last_relation_note = _relation_conflict_message()
-		if sketch.has_method("remove_constraint"):
-			sketch.remove_constraint(cid)
-		for i in range(dimensions.size() - 1, -1, -1):
-			if str(dimensions[i].get("cid", "")) == cid:
-				dimensions.remove_at(i)
-		res = run_solve()
-		status.emit(last_relation_note)
-		_redraw()
-		_redraw_selected()
-		return "failed"
-	# Only name a leftover as redundant when the constraint just added is in
-	# that set. A prior Tangent leftover must not overwrite "Vertical".
-	if cid != "" and last_redundant.has(cid):
-		last_relation_note = _relation_redundant_message()
-		status.emit(last_relation_note)
-	# Two-entity geometric relations are done. Leaving the pair selected
-	# makes the next Smart Dim an angle of those leftovers.
-	if type in ["tangent", "parallel", "perpendicular", "equal", "coincident",
-			"concentric", "midpoint", "collinear"]:
-		_set_selected([])
-	_redraw()
-	_redraw_selected()
-	return res["status"]
+	return _ensure_constrain().constrain(type, value)
+
 func _normalize_jaw_angle_rad(rad: float) -> float:
 	return _ensure_jaw_trim()._normalize_jaw_angle_rad(rad)
 
@@ -3129,13 +2951,9 @@ func _ids_are_jaw_angle(ids: Array) -> bool:
 
 func _dimension_is_jaw_angle(dim: Dictionary) -> bool:
 	return _ensure_jaw_trim()._dimension_is_jaw_angle(dim)
-
-
-
 func _num_close(a: float, b: float, tol: float) -> bool:
-	var diff := absf(a - b)
-	var scale := maxf(absf(a), absf(b))
-	return diff <= tol or (scale > 0.0 and diff <= tol * scale)
+	return _ensure_constrain()._num_close(a, b, tol)
+
 
 
 ## True when two sketch snapshots are the same feature: same entities and
@@ -3685,185 +3503,24 @@ func _delete_other_non_datum_construction_lines() -> void:
 
 func _drop_replaced_jaw_cutter_construction(keep_id: String) -> void:
 	return _ensure_jaw_trim()._drop_replaced_jaw_cutter_construction(keep_id)
-
-
-
-## Flip construction flag on all selected entities and redraw (construction
-## entities use a dimmer gray so the style persists across redraws).
 func toggle_construction_selected() -> void:
-	if not active or selected.is_empty():
-		status.emit("Select entities to toggle construction")
-		return
-	var any_on := false
-	for id in selected:
-		var on := not sketch.is_construction(id)
-		sketch.set_construction(id, on)
-		if on:
-			any_on = true
-	var removed := 0
-	if any_on:
-		var sides := _jaw_long_sides()
-		if sides.size() == 2:
-			var drop: Array[String] = []
-			for id in sketch.entity_ids():
-				if id in selected:
-					continue
-				if not sketch.is_construction(id) or _angle_datum_lines.has(id):
-					continue
-				var info: Dictionary = sketch.entity_info(id)
-				if str(info.get("type", "")) != "line":
-					continue
-				if _line_is_jaw_cutter_candidate(info["start"], info["end"], sides):
-					# Only drop when the line we just turned on is itself a jaw candidate.
-					var turned_on_is_candidate := false
-					for sel in selected:
-						if not sketch.is_construction(sel):
-							continue
-						var si: Dictionary = sketch.entity_info(sel)
-						if str(si.get("type", "")) != "line":
-							continue
-						if _line_is_jaw_cutter_candidate(si["start"], si["end"], sides):
-							turned_on_is_candidate = true
-					if turned_on_is_candidate:
-						drop.append(id)
-			for id in drop:
-				sketch.remove_entity(id)
-				removed += 1
-	if removed > 0:
-		status.emit("Removed %d jaw construction line(s) — one cutter at a time" % removed)
-	else:
-		status.emit("Construction " + ("on" if any_on else "off"))
-	_redraw()
-	_redraw_selected()
-
+	return _ensure_constrain().toggle_construction_selected()
 
 func _endpoint_pos(id: String, role: String) -> Vector2:
-	var info: Dictionary = sketch.entity_info(id)
-	match info.get("type", ""):
-		"line":
-			return info["start"] if role == "start" else info["end"]
-		"arc":
-			if role == "start" and info.has("start"):
-				return info["start"]
-			if role == "end" and info.has("end"):
-				return info["end"]
-			return info["center"]
-		"ellipse":
-			if role == "start" and info.has("major_start"):
-				return info["major_start"]
-			if role == "end" and info.has("major_end"):
-				return info["major_end"]
-			return info.get("center", Vector2.ZERO)
-		"elliptical_arc":
-			if role == "start" and info.has("start"):
-				return info["start"]
-			if role == "end" and info.has("end"):
-				return info["end"]
-			return info.get("center", Vector2.ZERO)
-		"circle":
-			return info["center"]
-		"spline":
-			var fits: Array = info.get("fit_points", [])
-			if role == "start" and not fits.is_empty():
-				return fits[0]
-			if role == "end" and not fits.is_empty():
-				return fits[fits.size() - 1]
-			return info.get("start", Vector2.ZERO)
-	return info.get("position", Vector2.ZERO)
-
+	return _ensure_constrain()._endpoint_pos(id, role)
 
 func _is_curve_kind(kind: String) -> bool:
-	return kind == "circle" or kind == "arc" or kind == "ellipse" or kind == "elliptical_arc"
-
+	return _ensure_constrain()._is_curve_kind(kind)
 
 func _point_roles_for(id: String) -> Array[String]:
-	var k: String = sketch.entity_info(id).get("type", "")
-	var out: Array[String] = []
-	if k == "line":
-		out.assign(["start", "end"])
-	elif k == "point":
-		out.assign(["self"])
-	elif k == "spline":
-		out.assign(["start", "end"])
-	elif _is_curve_kind(k):
-		out.assign(["center"])
-	else:
-		out.assign(["self"])
-	return out
+	return _ensure_constrain()._point_roles_for(id)
 
-
-## Roles of the closest endpoint pair between two entities (["end","start"]...).
-## A curve Self is point-on-curve when that hit is closer than the centre.
 func _closest_endpoints(id_a: String, id_b: String) -> Array[String]:
-	var ka: String = sketch.entity_info(id_a).get("type", "")
-	var kb: String = sketch.entity_info(id_b).get("type", "")
-	if _is_curve_kind(ka) != _is_curve_kind(kb):
-		var curve_id := id_a if _is_curve_kind(ka) else id_b
-		var other_id := id_b if _is_curve_kind(ka) else id_a
-		var centre := _endpoint_pos(curve_id, "center")
-		var best := INF
-		var best_role := ""
-		var on_curve := false
-		for role: String in _point_roles_for(other_id):
-			var p := _endpoint_pos(other_id, role)
-			var d_curve := closest_on_entity(curve_id, p).distance_to(p)
-			if d_curve < best:
-				best = d_curve
-				best_role = role
-				on_curve = d_curve + 1.0e-6 < p.distance_to(centre)
-		if best_role == "":
-			var none: Array[String] = []
-			return none
-		var curve_role := "self" if on_curve else "center"
-		var roles: Array[String] = []
-		if _is_curve_kind(ka):
-			roles.assign([curve_role, best_role])
-		else:
-			roles.assign([best_role, curve_role])
-		return roles
-	var best := INF
-	var pair: Array[String] = []
-	for ra: String in _point_roles_for(id_a):
-		for rb: String in _point_roles_for(id_b):
-			var d := _endpoint_pos(id_a, ra).distance_to(_endpoint_pos(id_b, rb))
-			if d < best:
-				best = d
-				pair = [ra, rb]
-	return pair
+	return _ensure_constrain()._closest_endpoints(id_a, id_b)
 
-
-## Coincident with only a strip selected: weld each end that already sits on
-## a circle / arc / ellipse (handle-C at y=±10, handle-Ø33 at the chord).
 func _coincident_line_to_curve() -> String:
-	if sketch == null:
-		return ""
-	const ON_CURVE_MM := 1.25
-	var cid := ""
-	for id in selected:
-		if sketch.is_construction(id):
-			continue
-		if str(sketch.entity_info(id).get("type", "")) != "line":
-			continue
-		for role: String in ["start", "end"]:
-			var p := _endpoint_pos(id, role)
-			var curve_id := ""
-			var best_d := ON_CURVE_MM
-			for oid in sketch.entity_ids():
-				if oid == id or sketch.is_construction(oid):
-					continue
-				var info: Dictionary = sketch.entity_info(oid)
-				if not _is_curve_kind(str(info.get("type", ""))):
-					continue
-				var d := _entity_distance(info, p)
-				if d < best_d:
-					best_d = d
-					curve_id = str(oid)
-			if curve_id == "":
-				continue
-			cid = sketch.add_constraint("coincident", [
-				{"entity": id, "role": role},
-				{"entity": curve_id, "role": "self"}], 0.0)
-	return cid
+	return _ensure_constrain()._coincident_line_to_curve()
+
 
 
 func _redraw_selected() -> void:
@@ -4987,185 +4644,24 @@ func _point_xy(ref: Dictionary) -> Vector2:
 		"point":
 			return info.get("position", Vector2.ZERO)
 	return Vector2.ZERO
-
-
-# --- constraint inference (automatic relations on creation) ---
-
-## Toolbar DOF chip for the live profile. Empty (no entities) emits dofs < 0,
-## which the chip shows as "—". Anything drawn is solved, including a sketch
-## just opened for edit or reloaded after part-level undo/redo.
 func refresh_dof_state() -> void:
-	if sketch == null or sketch.entity_ids().is_empty():
-		last_dofs = -1
-		last_solve_status = ""
-		last_conflicting.clear()
-		last_redundant.clear()
-		_conflict_entities.clear()
-		solve_updated.emit(-1, "", 0)
-		return
-	run_solve()
+	return _ensure_constrain().refresh_dof_state()
 
-
-## Solve and remember diagnostics; all sketch-mode solves go through here so
-## DOF coloring stays current.
 func run_solve() -> Dictionary:
-	# An empty profile is not "fully constrained". The chip shows "—", never "OK".
-	if sketch == null or sketch.entity_ids().is_empty():
-		last_dofs = -1
-		last_solve_status = ""
-		last_conflicting.clear()
-		last_redundant.clear()
-		_conflict_entities.clear()
-		solve_updated.emit(-1, "", 0)
-		return {"dofs": -1, "status": "", "residual": 0.0, "conflicting": PackedStringArray(), "redundant": PackedStringArray()}
-	# Ring/handle/hex solves at x=240 DogLeg the C jaws. Hold the open-end
-	# pad (x < 80) once the mouth is an elliptical_arc and ring/handle
-	# geometry exists — not only while a live Ø33 circle is still in the
-	# profile (hex trim can drop it), and not while the C is still a
-	# closed ellipse (that froze walk-7 R15 at the unconstrained 3-point).
-	var c_head := _snapshot_c_head()
-	var res: Dictionary = sketch.solve()
-	last_dofs = res["dofs"]
-	last_solve_status = res["status"]
-	last_conflicting = Array(res.get("conflicting", PackedStringArray()))
-	last_redundant = Array(res.get("redundant", PackedStringArray()))
-	_conflict_entities.clear()
-	for cid in last_conflicting:
-		var cinfo: Dictionary = sketch.constraint_info(str(cid))
-		for ref in cinfo.get("refs", []):
-			_conflict_entities[str(ref["entity"])] = true
-	solve_updated.emit(last_dofs, last_solve_status, last_conflicting.size())
-	# A Converged leftover above 1e-6 is not applied. Snap coincident line
-	# ends so a 2×40 mm rectangle still closes for contour chips.
-	if last_solve_status == "failed":
-		_weld_coincident_line_ends()
-	if not c_head.is_empty():
-		_restore_c_head_geometry(c_head)
-	elif _c_head_armed or not _c_pad_golden.is_empty() or _front_c_ring_present():
-		_ensure_c_pad_recipe()
-	return res
-
+	return _ensure_constrain().run_solve()
 
 func auto_define() -> int:
-	if sketch == null:
-		return 0
-	var n := 0
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(cid)
-		if info.get("weak", false):
-			if sketch.set_constraint_weak(cid, false):
-				n += 1
-	run_solve()
-	_redraw()
-	status.emit("Auto-define promoted %d dim(s) — DOF %d" % [n, last_dofs])
-	return n
-
+	return _ensure_constrain().auto_define()
 
 func promote_propose(verb: String = "parallel") -> String:
-	if sketch == null:
-		return ""
-	var want := verb.trim_suffix("?")
-	var lines: Array = []
-	for eid in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(eid)
-		if str(info.get("type", "")) == "line":
-			lines.append({"id": eid, "start": info["start"], "end": info["end"]})
-	for i in range(lines.size()):
-		for j in range(i + 1, lines.size()):
-			var da: Vector2 = (lines[i]["end"] as Vector2) - (lines[i]["start"] as Vector2)
-			var db: Vector2 = (lines[j]["end"] as Vector2) - (lines[j]["start"] as Vector2)
-			if da.length() < 1e-6 or db.length() < 1e-6:
-				continue
-			var la := da.length()
-			var lb := db.length()
-			da = da.normalized()
-			db = db.normalized()
-			var dot := absf(da.dot(db))
-			var match_verb := ""
-			if want == "parallel" and dot > 0.98:
-				match_verb = "parallel"
-			elif want == "perpendicular" and dot < 0.15:
-				if _entity_has_driving_angle(str(lines[i]["id"])) \
-						or _entity_has_driving_angle(str(lines[j]["id"])):
-					continue
-				match_verb = "perpendicular"
-			elif want == "equal" and la > 1e-6 and lb > 1e-6 and absf(la - lb) / maxf(la, lb) < 0.05:
-				match_verb = "equal"
-			if match_verb == "":
-				continue
-			var refs := [
-				{"entity": lines[i]["id"], "role": "self"},
-				{"entity": lines[j]["id"], "role": "self"},
-			]
-			var cid: String = sketch.add_constraint(match_verb, refs, 0.0)
-			run_solve()
-			_redraw()
-			status.emit("Proposed %s" % match_verb)
-			return cid
-	status.emit("Nothing to propose")
-	return ""
+	return _ensure_constrain().promote_propose(verb)
 
-
-## On-canvas “parallel?” / “equal?” chips from the live sketch (Wave 3.9).
 func propose_verbs() -> Array:
-	var verbs: Array = []
-	if sketch == null:
-		return verbs
-	var lines: Array = []
-	for eid in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(eid)
-		if str(info.get("type", "")) == "line":
-			lines.append({"start": info["start"], "end": info["end"]})
-	for i in range(lines.size()):
-		for j in range(i + 1, lines.size()):
-			var da: Vector2 = (lines[i]["end"] as Vector2) - (lines[i]["start"] as Vector2)
-			var db: Vector2 = (lines[j]["end"] as Vector2) - (lines[j]["start"] as Vector2)
-			if da.length() < 1e-6 or db.length() < 1e-6:
-				continue
-			var la := da.length()
-			var lb := db.length()
-			da = da.normalized()
-			db = db.normalized()
-			var dot := absf(da.dot(db))
-			if dot > 0.98 and "parallel?" not in verbs:
-				verbs.append("parallel?")
-			elif dot < 0.15 and "perpendicular?" not in verbs:
-				verbs.append("perpendicular?")
-			if la > 1e-6 and lb > 1e-6 and absf(la - lb) / maxf(la, lb) < 0.05 \
-					and "equal?" not in verbs:
-				verbs.append("equal?")
-	return verbs
+	return _ensure_constrain().propose_verbs()
 
-
-## New line: add horizontal/vertical when near axis-aligned, and coincident
-## constraints where its endpoints land on existing line endpoints.
-## `pin_tangent` (Shaft Lines): a tangent plus a point-on-circle of the same
-## radius is one equation twice, and PlaneGCS paints that as a redundant /
-## conflicting H. Pin the contact with a construction radius perpendicular
-## to the line instead of the extra distance.
-## True when `eid` is named by a driving (non-weak) angle constraint.
-## Inferred H/V/perpendicular must not override a typed 17° / 45°.
 func _entity_has_driving_angle(eid: String) -> bool:
-	if sketch == null or eid == "":
-		return false
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(cid)
-		if str(info.get("type", "")) != "angle":
-			continue
-		if bool(info.get("weak", false)):
-			continue
-		for ref in info.get("refs", []):
-			if typeof(ref) == TYPE_DICTIONARY and str(ref.get("entity", "")) == eid:
-				return true
-	for dim in dimensions:
-		if typeof(dim) != TYPE_DICTIONARY:
-			continue
-		if str(dim.get("type", "")) != "angle":
-			continue
-		for id in dim.get("ids", []):
-			if str(id) == eid:
-				return true
-	return false
+	return _ensure_constrain()._entity_has_driving_angle(eid)
+
 
 
 func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false) -> void:
@@ -5289,34 +4785,9 @@ func _infer_on_circle(lid: String, role: String, p: Vector2) -> bool:
 			{"entity": id, "role": "center"}], r)
 		return true
 	return false
-
-
-## Shaft Lines: keep the tangent, and pin the contact with a construction
-## radius perpendicular to the line. A point-on-circle distance of the same
-## radius is the same equation as the tangent once the contact is the foot of
-## the perpendicular, so PlaneGCS reports one redundant and paints the H
-## badges red. The far end (on the larger circle, not tangent) still gets
-## `_infer_on_circle`.
 func _pin_tangent_contact(lid: String, role: String, circle_id: String, p: Vector2) -> void:
-	if sketch == null or lid == "" or circle_id == "" or _shaft_has_tangent_pin(lid, role):
-		return
-	var info: Dictionary = sketch.entity_info(circle_id)
-	if info.is_empty():
-		return
-	var c: Vector2 = info["center"]
-	var helper: String = sketch.add_line(c.x, c.y, p.x, p.y)
-	if helper == "":
-		return
-	sketch.set_construction(helper, true)
-	sketch.add_constraint("coincident", [
-		{"entity": circle_id, "role": "center"},
-		{"entity": helper, "role": "start"}], 0.0)
-	sketch.add_constraint("coincident", [
-		{"entity": lid, "role": role},
-		{"entity": helper, "role": "end"}], 0.0)
-	sketch.add_constraint("perpendicular", [
-		{"entity": helper, "role": "self"},
-		{"entity": lid, "role": "self"}], 0.0)
+	return _ensure_constrain()._pin_tangent_contact(lid, role, circle_id, p)
+
 
 
 func _shaft_has_tangent_pin(lid: String, role: String) -> bool:
@@ -5343,236 +4814,36 @@ func _shaft_has_tangent_pin(lid: String, role: String) -> bool:
 		if sketch.is_construction(other):
 			return true
 	return false
-
-
-## Construction radii added by `_pin_tangent_contact` follow the shaft endpoint
-## after a flip restore. Other construction lines (centre dimension) are left
-## alone.
 func _sync_tangent_pins() -> void:
-	if sketch == null:
-		return
-	for id in sketch.entity_ids():
-		if not sketch.is_construction(str(id)):
-			continue
-		var info: Dictionary = sketch.entity_info(str(id))
-		if str(info.get("type", "")) != "line":
-			continue
-		var bound := _tangent_pin_binding(str(id))
-		if bound.is_empty():
-			continue
-		var cinfo: Dictionary = sketch.entity_info(str(bound["circle"]))
-		var linfo: Dictionary = sketch.entity_info(str(bound["shaft"]))
-		if cinfo.is_empty() or linfo.is_empty():
-			continue
-		var c: Vector2 = cinfo["center"]
-		var p: Vector2 = linfo["start"] if str(bound["role"]) == "start" else linfo["end"]
-		sketch.set_entity_geometry(str(id), {"start": c, "end": p})
-
+	return _ensure_constrain()._sync_tangent_pins()
 
 func _tangent_pin_binding(helper_id: String) -> Dictionary:
-	var circle_id := ""
-	var shaft_id := ""
-	var shaft_role := ""
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(cid)
-		if str(info.get("type", "")) != "coincident":
-			continue
-		var refs: Array = info.get("refs", [])
-		if refs.size() != 2:
-			continue
-		var mine: Dictionary = {}
-		var other: Dictionary = {}
-		if str(refs[0].get("entity", "")) == helper_id:
-			mine = refs[0]
-			other = refs[1]
-		elif str(refs[1].get("entity", "")) == helper_id:
-			mine = refs[1]
-			other = refs[0]
-		else:
-			continue
-		var oid := str(other.get("entity", ""))
-		var oinfo: Dictionary = sketch.entity_info(oid)
-		var kind := str(oinfo.get("type", ""))
-		if str(mine.get("role", "")) == "start" and str(other.get("role", "")) == "center" \
-				and (kind == "circle" or kind == "arc"):
-			circle_id = oid
-		elif str(mine.get("role", "")) == "end" and kind == "line" \
-				and str(other.get("role", "")) in ["start", "end"]:
-			shaft_id = oid
-			shaft_role = str(other.get("role", ""))
-	if circle_id == "" or shaft_id == "":
-		return {}
-	return {"circle": circle_id, "shaft": shaft_id, "role": shaft_role}
+	return _ensure_constrain()._tangent_pin_binding(helper_id)
 
-
-## True when `entity_id` already has a constraint of `type_name`.
 func _entity_has_constraint(entity_id: String, type_name: String) -> bool:
-	if sketch == null or entity_id == "":
-		return false
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(cid)
-		if str(info.get("type", "")) != type_name:
-			continue
-		for ref in info.get("refs", []):
-			if typeof(ref) != TYPE_DICTIONARY:
-				continue
-			if str(ref.get("entity", "")) == entity_id:
-				return true
-	return false
+	return _ensure_constrain()._entity_has_constraint(entity_id, type_name)
 
-
-## Lock a circle that already has a radius so a later tangent solve cannot
-## translate its centre or change that radius. Contact may still slide.
 func _lock_sized_circle(id: String) -> void:
-	if sketch == null or id == "":
-		return
-	var info: Dictionary = sketch.entity_info(id)
-	if str(info.get("type", "")) != "circle":
-		return
-	var r := float(info.get("radius", 0.0))
-	if r <= 1e-6:
-		return
-	if _entity_has_constraint(id, "fix"):
-		return
-	# A3 already pins the bosses (coincident, or a centre-to-centre distance).
-	# A second Fix makes one shaft tangent redundant and paints the H badge.
-	if _entity_has_constraint(id, "coincident"):
-		return
-	if _entity_has_constraint(id, "distance"):
-		return
-	# Centre only. A full Fix also locks the radius and duplicates the driving
-	# radius dimension.
-	sketch.add_constraint("fix", [{"entity": id, "role": "center"}], 0.0)
+	return _ensure_constrain()._lock_sized_circle(id)
 
-
-const ORIGIN_PIN_TOL := 0.5
-
-
-## True when a two-point horizontal already ties these centres together.
 func _centers_share_horizontal(ida: String, idb: String) -> bool:
-	if sketch == null:
-		return false
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(cid)
-		if str(info.get("type", "")) != "horizontal":
-			continue
-		var refs: Array = info.get("refs", [])
-		if refs.size() < 2:
-			continue
-		var a := str(refs[0].get("entity", ""))
-		var b := str(refs[1].get("entity", ""))
-		if (a == ida and b == idb) or (a == idb and b == ida):
-			return true
-	return false
+	return _ensure_constrain()._centers_share_horizontal(ida, idb)
 
-
-## Centre-distance dims use the circle.center rule. Draw-time calls are the
-## other caller; both go through SketchOriginAnchor so this is not a second pin.
 func _pin_circle_at_sketch_origin(id: String, center: Vector2) -> void:
-	SketchOriginAnchor.apply(sketch, [id], "circle.center", center)
+	return _ensure_constrain()._pin_circle_at_sketch_origin(id, center)
 
-
-## Lock every sized circle (typed radius on the wrench bosses).
 func _lock_sized_circles() -> void:
-	if sketch == null:
-		return
-	for id in sketch.entity_ids():
-		_lock_sized_circle(id)
+	return _ensure_constrain()._lock_sized_circles()
 
-
-## Snap Distance-pinned on-circle endpoints onto the circle so the 1e-6
-## chain and `_seal_tangent_bosses` both see a closed wire. Tangent is a
-## mid-edge contact (AF hex, nut hole); do not drag those vertices onto
-## the circle.
 func _weld_on_circle_endpoints(line_id: String = "") -> void:
-	if sketch == null:
-		return
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(cid)
-		if str(info.get("type", "")) != "distance":
-			continue
-		var refs: Array = info.get("refs", [])
-		if refs.size() < 2:
-			continue
-		var lid := ""
-		var role := ""
-		var circ := ""
-		for ref in refs:
-			if typeof(ref) != TYPE_DICTIONARY:
-				continue
-			var eid := str(ref.get("entity", ""))
-			var rle := str(ref.get("role", ""))
-			var einfo: Dictionary = sketch.entity_info(eid)
-			var et := str(einfo.get("type", ""))
-			if et == "line" and (rle == "start" or rle == "end"):
-				lid = eid
-				role = rle
-			elif (et == "circle" or et == "arc") and (rle == "center" or rle == "self"):
-				circ = eid
-		if lid == "" or circ == "":
-			continue
-		if line_id != "" and lid != line_id:
-			continue
-		_weld_line_role_to_circle(lid, role, circ)
-
+	return _ensure_constrain()._weld_on_circle_endpoints(line_id)
 
 func _weld_coincident_line_ends() -> void:
-	if sketch == null:
-		return
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(cid)
-		if str(info.get("type", "")) != "coincident":
-			continue
-		var refs: Array = info.get("refs", [])
-		if refs.size() < 2:
-			continue
-		var ends: Array = []
-		for ref in refs:
-			if typeof(ref) != TYPE_DICTIONARY:
-				continue
-			var role := str(ref.get("role", ""))
-			if role != "start" and role != "end":
-				continue
-			var eid := str(ref.get("entity", ""))
-			var einfo: Dictionary = sketch.entity_info(eid)
-			if str(einfo.get("type", "")) != "line":
-				continue
-			ends.append({"id": eid, "role": role, "pos": einfo[role]})
-		if ends.size() != 2:
-			continue
-		var a: Vector2 = ends[0]["pos"]
-		var b: Vector2 = ends[1]["pos"]
-		var gap := a.distance_to(b)
-		if gap < 1e-12 or gap > INFER_TOL:
-			continue
-		var mid: Vector2 = (a + b) * 0.5
-		for end in ends:
-			var linfo: Dictionary = sketch.entity_info(str(end["id"]))
-			if str(end["role"]) == "start":
-				sketch.set_entity_geometry(str(end["id"]), {"start": mid, "end": linfo["end"]})
-			else:
-				sketch.set_entity_geometry(str(end["id"]), {"start": linfo["start"], "end": mid})
-
+	return _ensure_constrain()._weld_coincident_line_ends()
 
 func _weld_line_role_to_circle(lid: String, role: String, circ: String) -> void:
-	var linfo: Dictionary = sketch.entity_info(lid)
-	var cinfo: Dictionary = sketch.entity_info(circ)
-	if linfo.is_empty() or cinfo.is_empty():
-		return
-	var c: Vector2 = cinfo["center"]
-	var rad := float(cinfo.get("radius", 0.0))
-	if rad < 1e-6:
-		return
-	var p: Vector2 = linfo["start"] if role == "start" else linfo["end"]
-	var d := p - c
-	var welded: Vector2 = c + Vector2(rad, 0.0) if d.length_squared() < 1e-16 \
-			else c + d.normalized() * rad
-	if p.distance_to(welded) < 1e-12:
-		return
-	if role == "start":
-		sketch.set_entity_geometry(lid, {"start": welded, "end": linfo["end"]})
-	else:
-		sketch.set_entity_geometry(lid, {"start": linfo["start"], "end": welded})
+	return _ensure_constrain()._weld_line_role_to_circle(lid, role, circ)
+
 
 
 ## Line id → {start, end} for the current sketch.
@@ -6184,104 +5455,19 @@ func _restore_flipped_shaft_lines(before: Dictionary) -> void:
 				or (_endpoint_on_a_circle(e0, circs, 0.05) and not _endpoint_on_a_circle(e1, circs, 0.05)):
 			sketch.set_entity_geometry(str(id), {"start": s0, "end": e0})
 	_sync_tangent_pins()
-
-
 func _endpoint_on_a_circle(p: Vector2, circs: Array, tol: float) -> bool:
-	for circ in circs:
-		if absf(p.distance_to(circ["c"]) - float(circ["r"])) <= tol:
-			return true
-	return false
+	return _ensure_constrain()._endpoint_on_a_circle(p, circs, tol)
 
-
-## Status for a still-open extrude. Names the open vertex; does not offer
-## Thin wall or Insert Box as the way to finish the blank.
 func _open_profile_status() -> String:
-	var p: Variant = _open_profile_point()
-	if p is Vector2:
-		var v: Vector2 = p
-		return "Extrude failed — open profile at (%.1f, %.1f). Close that vertex." % [v.x, v.y]
-	return "Extrude failed — open profile at (0.0, 0.0). Close that vertex."
+	return _ensure_constrain()._open_profile_status()
 
-
-## A degree-1 endpoint, or a tangent contact on a circle that does not yet
-## close the wire (only one hit). Null when the sketch is empty.
 func _open_profile_point() -> Variant:
-	if sketch == null:
-		return null
-	var ends: Array[Vector2] = []
-	var circs: Array = []
-	var segs: Array = []
-	for id in sketch.entity_ids():
-		if sketch.is_construction(id):
-			continue
-		var info: Dictionary = sketch.entity_info(id)
-		match str(info.get("type", "")):
-			"circle":
-				circs.append({"c": info["center"], "r": float(info.get("radius", 0.0))})
-			"line":
-				var a: Vector2 = info["start"]
-				var b: Vector2 = info["end"]
-				if a.distance_to(b) > 1e-9:
-					ends.append(a)
-					ends.append(b)
-					segs.append({"a": a, "b": b})
-			"arc", "elliptical_arc":
-				var pa: Vector2 = info["start"] if info.has("start") else info["center"]
-				var pb: Vector2 = info["end"] if info.has("end") else info["center"]
-				if pa.distance_to(pb) > 1e-9:
-					ends.append(pa)
-					ends.append(pb)
-					segs.append({"a": pa, "b": pb})
-			_:
-				pass
-	const TOL := 0.05
-	var used := {}
-	var unmatched: Array[Vector2] = []
-	for i in range(ends.size()):
-		if used.has(i):
-			continue
-		var matched := false
-		for j in range(i + 1, ends.size()):
-			if used.has(j):
-				continue
-			if ends[i].distance_to(ends[j]) <= TOL:
-				used[i] = true
-				used[j] = true
-				matched = true
-				break
-		if not matched:
-			unmatched.append(ends[i])
-	for p in unmatched:
-		if _circle_hit_count_at(p, circs, segs, maxf(TOL, 1e-4)) < 2:
-			return p
-	if not unmatched.is_empty():
-		return unmatched[0]
-	return null
+	return _ensure_constrain()._open_profile_point()
 
 
 static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: float) -> int:
-	var best := -1
-	var best_err := tol
-	for i in range(circs.size()):
-		if typeof(circs[i]) != TYPE_DICTIONARY:
-			continue
-		var err := absf(p.distance_to(circs[i]["c"]) - float(circs[i]["r"]))
-		if err <= best_err:
-			best_err = err
-			best = i
-	if best < 0:
-		return 0
-	var c: Vector2 = circs[best]["c"]
-	var r := float(circs[best]["r"])
-	var n := 0
-	for s in segs:
-		if typeof(s) != TYPE_DICTIONARY:
-			continue
-		if absf((s["a"] as Vector2).distance_to(c) - r) <= tol:
-			n += 1
-		if absf((s["b"] as Vector2).distance_to(c) - r) <= tol:
-			n += 1
-	return n
+	return SketchConstrain._circle_hit_count_at(p, circs, segs, tol)
+
 
 
 ## Existing line endpoint within INFER_TOL of `p` (excluding `exclude_id`),
@@ -7442,103 +6628,9 @@ func _sync_pick_marker() -> void:
 	_pick_marker.visible = true
 
 
-## True when the sketch's non-construction geometry forms one or more closed
-## profiles (circles, closed chains, or open chains whose ends lie on a circle).
-## Default chain tolerance matches contour_faces (0.05 mm). Callers that pass a
-## looser tol (auto-close at 0.5 mm) keep that tolerance.
 static func profile_is_closed(sk: SxSketch, tol: float = 0.05) -> bool:
-	if sk == null:
-		return false
-	var segs: Array = []  # {a: Vector2, b: Vector2}
-	var circs: Array = []  # {c: Vector2, r: float}
-	var closed_prims := 0
-	for id in sk.entity_ids():
-		if sk.is_construction(id):
-			continue
-		var info: Dictionary = sk.entity_info(id)
-		match str(info.get("type", "")):
-			"circle":
-				circs.append({"c": info["center"], "r": float(info.get("radius", 0.0))})
-				closed_prims += 1
-			"ellipse":
-				closed_prims += 1
-			"elliptical_arc":
-				var pea: Vector2 = info["start"] if info.has("start") else info["center"]
-				var peb: Vector2 = info["end"] if info.has("end") else info["center"]
-				if pea.distance_to(peb) > 1e-9:
-					segs.append({"a": pea, "b": peb, "used": false})
-			"line":
-				var a: Vector2 = info["start"]
-				var b: Vector2 = info["end"]
-				if a.distance_to(b) > 1e-9:
-					segs.append({"a": a, "b": b, "used": false})
-			"arc":
-				# Chain the stored endpoints. Rebuilding them from angles in
-				# float32 misses the line corners by more than the wire tol.
-				var pa: Vector2 = info["start"] if info.has("start") else info["center"]
-				var pb: Vector2 = info["end"] if info.has("end") else info["center"]
-				if pa.distance_to(pb) > 1e-9:
-					segs.append({"a": pa, "b": pb, "used": false})
-			"spline":
-				var fps: Array = info.get("fit_points", [])
-				if fps.size() >= 2:
-					var a2: Vector2 = fps[0]
-					var b2: Vector2 = fps[fps.size() - 1]
-					segs.append({"a": a2, "b": b2, "used": false})
-			_:
-				pass
-	if segs.is_empty():
-		return closed_prims > 0
-	# Ends of an open chain may lie on a circle (kernel planar-split, 1e-4).
-	var on_tol := maxf(tol, 1e-4)
-	# Greedy-chain every unused segment. A chain is closed, or both ends sit
-	# on some circle (tangent lines between the wrench bosses).
-	while true:
-		var seed := -1
-		for i in range(segs.size()):
-			if not segs[i]["used"]:
-				seed = i
-				break
-		if seed < 0:
-			break
-		segs[seed]["used"] = true
-		var loop_start: Vector2 = segs[seed]["a"]
-		var cursor: Vector2 = segs[seed]["b"]
-		var progressing := true
-		while progressing and cursor.distance_to(loop_start) > tol:
-			progressing = false
-			for j in range(segs.size()):
-				if segs[j]["used"]:
-					continue
-				var sa2: Vector2 = segs[j]["a"]
-				var sb2: Vector2 = segs[j]["b"]
-				if sa2.distance_to(cursor) <= tol:
-					cursor = sb2
-				elif sb2.distance_to(cursor) <= tol:
-					cursor = sa2
-				else:
-					continue
-				segs[j]["used"] = true
-				progressing = true
-				break
-		if cursor.distance_to(loop_start) <= tol:
-			continue
-		# Ends on a circle close the chain only when that circle is a
-		# two-hit connector (both shaft tangents). One tangent is still open.
-		if _point_on_any_circle(loop_start, circs, on_tol) \
-				and _point_on_any_circle(cursor, circs, on_tol) \
-				and _circle_hit_count_at(loop_start, circs, segs, on_tol) >= 2 \
-				and _circle_hit_count_at(cursor, circs, segs, on_tol) >= 2:
-			continue
-		return false
-	return true
-
+	return SketchConstrain.profile_is_closed(sk, tol)
 
 static func _point_on_any_circle(p: Vector2, circs: Array, tol: float) -> bool:
-	for c in circs:
-		if typeof(c) != TYPE_DICTIONARY:
-			continue
-		var center: Vector2 = c["c"]
-		if absf(p.distance_to(center) - float(c["r"])) <= tol:
-			return true
-	return false
+	return SketchConstrain._point_on_any_circle(p, circs, tol)
+
