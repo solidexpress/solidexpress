@@ -12,18 +12,19 @@ sketch pick 2030–12642; VI 2003–7802; main `_pick_under_cursor` 4774.
 
 | Gate | Count | Notes |
 |---|---|---|
-| 1 Kernel | pending OCCT on this VM (step 6 after **518/0** + sxvoice **8/0**) | re-run |
-| 2 Godot full | pending (step 6 after **274/0**) | re-run after moves |
-| 3 Lint + ratchet | lint_suites **278** ok (98 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** | start commit |
-| 4 8-walk confirm | pending (step 6 after **77/44/46/32/36/46/46/48**) | re-run |
-| 5 Critique | **9/10** | no product change at baseline |
-| 6 Side-effect snapshots | match start | no move at baseline |
+| 1 Kernel | **518/0** + sxvoice **8/0** (12099 + 8) | this VM after OCCT `~/.local/opt/occt-8.0.1` |
+| 2 Godot full | step 6 **274/0**; +1 suite expected **275/0** | first KEEP_GOING after extract: **275/1** hexkey DIM_ANCHOR on Node; re-run after const fix **0** |
+| 3 Lint + ratchet | lint_suites **279** ok (99 ci, 176 full, 4 known-red); ratchet **ok** | +1 ci `click_targets` |
+| 4 8-walk confirm | pending (`SX_CONFIRM_DIR=build/confirm-stage1-s7`) | step 6 **77/44/46/32/36/46/46/48** |
+| 5 Critique | **9/10** | named pick service; hover does not grow hit rects; wrappers kept |
+| 6 Side-effect snapshots | match start | suite empty hover-diff; confirm checkers pending |
 
 - step 7, cut `cursor/stage1-step07-click-targets-20261220` from `5a829fa6`, lines 13111/8088/4835
-- step 7, ClickTargets: sketch pick + VI chrome/grips + label_hit_rect; wrappers kept
+- step 7, ClickTargets: sketch pick + VI chrome/grips + label_hit_rect; wrappers kept (SM 56, VI 48)
 - step 7, chrome StatusBar occupancy via PanelLayout.covers_point(); who-names unchanged
-- step 7, suite `click_targets.suite` (hover vs no-hover hit rects, tight-space, fps pick)
-- step 7, finding: coincident glyph *centres* follow the pointer; H/V/equal rects and all dimension_label_hit_rect values are hover-identical. File `click_targets.gd` is 1702 lines (Stage 1 new-file target 1500).
+- step 7, suite `click_targets.suite` (hover vs no-hover hit rects, tight-space, fps pick) **27/0**; empty hover-diff on 5 sketches
+- step 7, finding: coincident glyph *centres* follow the pointer; H/V/equal rects and all dimension_label_hit_rect values are hover-identical. File `click_targets.gd` is **1700** lines (Stage 1 new-file target 1500).
+- step 7, Godot 4.7 cannot read class consts through untyped `Node` host (`sm.DIM_ANCHOR_SLOP_PX`). Use `SketchMode.*` / `ViewportInteraction.*`; `DIM_ANCHOR_SLOP_PX` lives on ClickTargets after the extractor moved it. Hexkey bbox fail was that script error, not a pick-math change.
 
 Step 6 of 11: PanelLayout (one layout manager) + ViewFraming (one framing
 library). Branch `cursor/stage1-step06-layout-framing-20261220` from
