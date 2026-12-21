@@ -194,6 +194,32 @@ annotation).
 | 5 Critique | **9/10** | named contour library; wrappers; consts restored |
 | 6 Side-effect snapshots | match | contour_highlight_state goldens match |
 
+### Step 8g SketchSmartDim
+
+Moved 26 Smart Dim functions to `game/scripts/sketch_smart_dim.gd`
+(`class_name SketchSmartDim`). Signals stay on SketchMode
+(`dimension_edit_requested`, `status`). SMART_DIM_* consts stay on
+SketchMode. Godot 4.7 typed `Array[String]` cannot take an untyped `[id]`
+literal from another object; helper uses `_host_set_selected`. Cross-cluster
+via SketchMode wrappers: `constrain` / `run_solve` (8d), `_record_dimension`
+(8j).
+
+- sketch_mode **5613 → 5180**
+- helper **592** lines / **29** funcs (26 + bind + session + _host_set_selected),
+  tutorial **7** (walk 6, rung 1) — ALLOW_FILES
+- targeted smartdim suites **0 failed**
+
+### Step 8g gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8f. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 5613→5180 |
+| 4 8-walk confirm | pending | after 8j |
+| 5 Critique | **9/10** | named smart-dim library; wrappers; typed select glue |
+| 6 Side-effect snapshots | match | smartdim suites green |
+
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
 (step 6 #296). No PR. Andy merges.

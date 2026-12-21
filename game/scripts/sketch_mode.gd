@@ -68,6 +68,7 @@ var sketch_draw: SketchDraw
 var sketch_constrain: SketchConstrain
 var tutorial_repairs: SketchTutorialRepairs
 var sketch_contour: SketchContour
+var sketch_smart_dim: SketchSmartDim
 var _sketch_view_radius: float:
 	get:
 		return 25.0 if view_framing == null else view_framing._sketch_view_radius
@@ -1003,6 +1004,13 @@ func _ensure_contour() -> SketchContour:
 		sketch_contour = SketchContour.new()
 		sketch_contour.bind(self)
 	return sketch_contour
+
+
+func _ensure_smart_dim() -> SketchSmartDim:
+	if sketch_smart_dim == null:
+		sketch_smart_dim = SketchSmartDim.new()
+		sketch_smart_dim.bind(self)
+	return sketch_smart_dim
 
 
 func _ensure_view_framing() -> ViewFraming:
@@ -3521,38 +3529,12 @@ func _click_arc(pos2: Vector2) -> void:
 
 func _add_slot(a: Vector2, b: Vector2, half_w: float) -> void:
 	return _ensure_draw()._add_slot(a, b, half_w)
-
-
-
-## True while Smart Dim holds a first centre pick and waits for the second.
 func has_pending_dim_pick() -> bool:
-	return tool == Tool.SMART_DIM and not _smart_dim_pending.is_empty()
+	return _ensure_smart_dim().has_pending_dim_pick()
 
-
-## Sketch UV of the pending Smart Dim first pick, or INF when none.
-## Automation frames this with the second click so zoom-to-target on pick 1
-## does not hide pick 2 (walk 6 A12 centre → baseline).
 func smart_dim_pending_uv() -> Vector2:
-	if _smart_dim_pending.is_empty() or sketch == null:
-		return Vector2.INF
-	var id := str(_smart_dim_pending.get("entity", ""))
-	if id == "":
-		return Vector2.INF
-	var info: Dictionary = sketch.entity_info(id)
-	if info.is_empty():
-		return Vector2.INF
-	var role := str(_smart_dim_pending.get("role", "self"))
-	if role == "center" and info.has("center"):
-		return info["center"]
-	if role == "start" and info.has("start"):
-		return info["start"]
-	if role == "end" and info.has("end"):
-		return info["end"]
-	if info.has("center"):
-		return info["center"]
-	if info.has("start") and info.has("end"):
-		return ((info["start"] as Vector2) + (info["end"] as Vector2)) * 0.5
-	return Vector2.INF
+	return _ensure_smart_dim().smart_dim_pending_uv()
+
 
 
 ## Live draw/dim anchors that zoom-to-target must keep on canvas with the
@@ -3619,13 +3601,9 @@ func esc_keep_sketch() -> String:
 		set_tool(Tool.SELECT)
 		return "Tool dropped — Esc again exits the sketch"
 	return ""
-
-
-## Esc with a first Smart Dim pick: drop the pick and keep the sketch session.
 func cancel_pending_dim_pick() -> void:
-	_smart_dim_pending.clear()
-	_smart_dim_first = null
-	_set_selected([])
+	return _ensure_smart_dim().cancel_pending_dim_pick()
+
 
 
 func _convert_edge_click(uv: Vector2) -> void:
@@ -3691,491 +3669,80 @@ func _pattern_centre_click(uv: Vector2) -> void:
 		status.emit("Pattern centre at (%.4f, %.4f)" % [pattern_ui.centre.x, pattern_ui.centre.y])
 	else:
 		status.emit("Pattern centre is the origin")
-
-
 func _smart_dim_kind(ref: Dictionary) -> SmartDimTable.End:
-	var id := str(ref.get("entity", ""))
-	if id == "" or sketch == null:
-		return null
-	var role := str(ref.get("role", "self"))
-	# An arc/line vertex is a point. BETWEEN + a line is then point_line
-	# (candlestick path vertical 65 from the R150 end to the 60 mm line).
-	if role == "start" or role == "end":
-		return SmartDimTable.end_for("circle", "center", false)
-	var info: Dictionary = sketch.entity_info(id)
-	return SmartDimTable.end_for(str(info.get("type", "")), role, sketch.is_external(id))
+	return _ensure_smart_dim()._smart_dim_kind(ref)
+
 
 
 const SMART_DIM_PICK_HINT := "Smart Dim: first pick set — click the second circle's centre or edge (Esc drops it)"
 const SMART_DIM_MISS_HINT := "Smart Dim: nothing there — first pick kept, click the second circle's centre or edge (Esc drops it)"
 const SMART_DIM_SAME_HINT := "Smart Dim: pick a different circle — first pick kept"
-
-
 func _click_smart_dim(pos2: Vector2) -> void:
-	# Two already-selected lines: the click confirms angle or flat-to-flat.
-	# Empty space or a re-click on one of them must not start a lone length.
-	# Circle + line after centre-to-flat must not take this path — the next
-	# click on the circle centre starts a new pending (rung 2 face edges 40).
-	if selected.size() == 2 and _smart_dim_pending.is_empty():
-		var t0 := str(sketch.entity_info(selected[0]).get("type", ""))
-		var t1 := str(sketch.entity_info(selected[1]).get("type", ""))
-		if t0 == "line" and t1 == "line":
-			var hit_sel := _nearest_profile_entity_at(pos2)
-			if hit_sel == "":
-				hit_sel = _nearest_entity_at(pos2)
-			# Confirm the leftover pair only by re-clicking one of them.
-			# Empty space used to mint an angle (walk 6 80 → 90° then deleted;
-			# walk 7 stray 90° next to 17°) when the intended pick missed.
-			if hit_sel == str(selected[0]) or hit_sel == str(selected[1]):
-				# Pair already has its offset/angle: the click is the next
-				# dim (film_spanner JAW_LEN after JAW_OFF 12.5 minted
-				# start-to-start 20 mm and the C pad went 1594 not 1495).
-				if _pair_has_driving_dim(selected[0], selected[1]):
-					_set_selected([hit_sel])
-				else:
-					var a_ref := {"entity": selected[0], "role": "self"}
-					var b_ref := {"entity": selected[1], "role": "self"}
-					if _dispatch_smart_dim(SmartDimTable.Channel.SELECTION, a_ref, b_ref):
-						_smart_dim_first = null
-						return
-	var center_ref := _center_ref_near(pos2)
-	if not center_ref.is_empty():
-		if not _smart_dim_pending.is_empty():
-			if str(_smart_dim_pending["entity"]) == str(center_ref["entity"]):
-				status.emit(SMART_DIM_SAME_HINT)
-				return
-			_smart_dim_between(_smart_dim_pending, center_ref)
-			_smart_dim_pending.clear()
-		else:
-			_smart_dim_pending = center_ref
-			_set_selected([str(center_ref["entity"])])
-			status.emit(SMART_DIM_PICK_HINT)
-		_smart_dim_first = null
-		return
-	# Construction (the incircle) shares the flat's tangent point. The profile
-	# line is the dimension the click asked for.
-	var hit := _nearest_profile_entity_at(pos2)
-	if hit == "":
-		hit = _nearest_entity_at(pos2)
-	if hit == "":
-		var first := _smart_dim_pending
-		if first.is_empty() and selected.size() == 1:
-			first = {"entity": selected[0], "role": "self"}
-		if not first.is_empty():
-			var sid := _convert_silhouette_at(pos2)
-			if sid != "":
-				var second := {"entity": sid, "role": "self"}
-				if _dispatch_smart_dim(SmartDimTable.Channel.BETWEEN, first, second):
-					_smart_dim_pending.clear()
-					_smart_dim_first = null
-					return
-			if not _smart_dim_pending.is_empty():
-				status.emit(SMART_DIM_MISS_HINT)
-				return
-		_smart_dim_first = null
-		return
-	var hit_role := "self"
-	if str(sketch.entity_info(hit).get("type", "")) == "arc":
-		var ep := _endpoint_role_at(hit, pos2)
-		if ep == "start" or ep == "end":
-			hit_role = ep
-	var hit_ref := {"entity": hit, "role": hit_role}
-	if not _smart_dim_pending.is_empty():
-		if str(_smart_dim_pending["entity"]) == hit \
-				and str(_smart_dim_pending.get("role", "self")) == hit_role \
-				and str(sketch.entity_info(hit).get("type", "")) in ["circle", "arc"]:
-			status.emit(SMART_DIM_SAME_HINT)
-			return
-		var second := hit_ref
-		if SmartDimTable.resolve(SmartDimTable.Channel.BETWEEN, _smart_dim_kind(_smart_dim_pending),
-				_smart_dim_kind(hit_ref)).is_empty():
-			var as_center := {"entity": hit, "role": "center"}
-			if not SmartDimTable.resolve(SmartDimTable.Channel.BETWEEN, _smart_dim_kind(_smart_dim_pending),
-					_smart_dim_kind(as_center)).is_empty():
-				second = as_center
-		if not _dispatch_smart_dim(SmartDimTable.Channel.BETWEEN, _smart_dim_pending, second):
-			_set_selected([hit])
-			_smart_dim_first = pos2
-			_smart_dim_pending.clear()
-			return
-		_smart_dim_pending.clear()
-		_smart_dim_first = null
-		return
-	# First pick on an arc vertex waits for the second pick. Curve clicks
-	# still emit radius immediately (SINGLE ROUND).
-	if hit_role == "start" or hit_role == "end":
-		_smart_dim_pending = hit_ref
-		_set_selected([hit])
-		status.emit(SMART_DIM_PICK_HINT)
-		_smart_dim_first = null
-		return
-	if selected.size() == 1 and str(selected[0]) != hit:
-		var sel_ref := {"entity": selected[0], "role": "self"}
-		if _dispatch_smart_dim(SmartDimTable.Channel.SELECTION, sel_ref, hit_ref):
-			_smart_dim_first = null
-			return
-	var single := SmartDimTable.resolve(SmartDimTable.Channel.SINGLE, _smart_dim_kind(hit_ref))
-	if single.is_empty():
-		_set_selected([hit])
-		_smart_dim_first = pos2
-		_smart_dim_pending.clear()
-		return
-	if str(sketch.entity_info(hit).get("type", "")) == "ellipse":
-		single["ellipse_axis"] = SketchEllipse.axis_at(sketch.entity_info(hit), pos2)
-	_apply_smart_dim_single(hit_ref, single)
-	_smart_dim_first = null
+	return _ensure_smart_dim()._click_smart_dim(pos2)
 
-
-## Click nearer a circle/arc centre than its curve → that centre, else {}.
-## Cap is 0.35 r, at most 12 mm. Do not widen with `_snap_radius()`: after
-## a rim zoom that snap is ~4 mm, so a click 2 mm inside a Ø10 bore
-## (`d < curve`) becomes a centre pick and replan5's diameter is stolen.
-## Walk 6 A12 still hits the R60 centre (12 mm) after fit_sketch drift.
-## `d < curve` already means the inner half of the disk.
 func _center_ref_near(pos2: Vector2) -> Dictionary:
-	var best: Dictionary = {}
-	var best_d := 1.0e9
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		var kind := str(info.get("type", ""))
-		if kind != "circle" and kind != "arc":
-			continue
-		var c: Vector2 = info["center"]
-		var r := float(info.get("radius", 0.0))
-		var d := pos2.distance_to(c)
-		var curve := _entity_distance(info, pos2)
-		var cap := minf(r * 0.35, 12.0)
-		if d < curve and d <= cap and d < best_d:
-			best_d = d
-			best = {"entity": id, "role": "center"}
-	return best
-
+	return _ensure_smart_dim()._center_ref_near(pos2)
 
 func _lines_signed_angle(id_a: String, id_b: String) -> float:
-	var ia: Dictionary = sketch.entity_info(id_a)
-	var ib: Dictionary = sketch.entity_info(id_b)
-	var da: Vector2 = ia["end"] - ia["start"]
-	var db: Vector2 = ib["end"] - ib["start"]
-	if da.length_squared() < 1e-12 or db.length_squared() < 1e-12:
-		return PI * 0.5
-	return da.angle_to(db)
-
+	return _ensure_smart_dim()._lines_signed_angle(id_a, id_b)
 
 func _smart_dim_between(a: Dictionary, b: Dictionary) -> void:
-	_dispatch_smart_dim(SmartDimTable.Channel.BETWEEN, a, b)
-
+	return _ensure_smart_dim()._smart_dim_between(a, b)
 
 func _dispatch_smart_dim(channel: SmartDimTable.Channel, a: Dictionary, b: Dictionary) -> bool:
-	var ida := str(a.get("entity", ""))
-	var idb := str(b.get("entity", ""))
-	if ida == "" or idb == "":
-		return false
-	var hint := "parallel" if _lines_parallel(ida, idb) else ""
-	var intent := SmartDimTable.resolve(channel, _smart_dim_kind(a), _smart_dim_kind(b), hint)
-	if intent.is_empty():
-		return false
-	_set_selected([ida, idb])
-	match str(intent.get("form", "")):
-		"point_line":
-			_apply_point_line_dim(a, b, intent)
-		"parallel_distance":
-			_apply_parallel_distance_dim(ida, idb, intent)
-		"centres":
-			_apply_centre_distance_dim(ida, idb, intent)
-		"angle":
-			_apply_angle_dim(ida, idb, intent)
-		_:
-			return false
-	return true
-
+	return _ensure_smart_dim()._dispatch_smart_dim(channel, a, b)
 
 func _drop_solo_line_length(entity_id: String) -> void:
-	if sketch == null or entity_id == "":
-		return
-	var drop: Array[String] = []
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(str(cid))
-		if str(info.get("type", "")) != "distance":
-			continue
-		var refs: Array = info.get("refs", [])
-		if refs.size() != 2:
-			continue
-		var only := true
-		for ref in refs:
-			if typeof(ref) != TYPE_DICTIONARY or str(ref.get("entity", "")) != entity_id:
-				only = false
-		if only:
-			drop.append(str(cid))
-	for cid in drop:
-		sketch.remove_constraint(cid)
-	for i in range(dimensions.size() - 1, -1, -1):
-		var ids: Array = dimensions[i].get("ids", [])
-		if ids.size() == 1 and str(ids[0]) == entity_id and str(dimensions[i].get("type", "")) == "distance":
-			dimensions.remove_at(i)
-
+	return _ensure_smart_dim()._drop_solo_line_length(entity_id)
 
 func _lines_parallel(ida: String, idb: String) -> bool:
-	if _constraint_joins("parallel", ida, idb):
-		return true
-	var ia: Dictionary = sketch.entity_info(ida)
-	var ib: Dictionary = sketch.entity_info(idb)
-	if str(ia.get("type", "")) != "line" or str(ib.get("type", "")) != "line":
-		return false
-	var da: Vector2 = ia["end"] - ia["start"]
-	var db: Vector2 = ib["end"] - ib["start"]
-	if da.length_squared() < 1e-12 or db.length_squared() < 1e-12:
-		return false
-	return absf(da.cross(db)) <= 1e-4 * da.length() * db.length()
-
+	return _ensure_smart_dim()._lines_parallel(ida, idb)
 
 func _constraint_joins(kind: String, ida: String, idb: String) -> bool:
-	if sketch == null or ida == "" or idb == "" or ida == idb:
-		return false
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(str(cid))
-		if str(info.get("type", "")) != kind:
-			continue
-		var hit_a := false
-		var hit_b := false
-		for ref in info.get("refs", []):
-			if typeof(ref) != TYPE_DICTIONARY:
-				continue
-			var eid := str(ref.get("entity", ""))
-			hit_a = hit_a or eid == ida
-			hit_b = hit_b or eid == idb
-		if hit_a and hit_b:
-			return true
-	return false
-
+	return _ensure_smart_dim()._constraint_joins(kind, ida, idb)
 
 func _apply_parallel_distance_dim(ida: String, idb: String, intent: Dictionary) -> void:
-	# The first line click armed a length. The flat-to-flat distance replaces it
-	# so the hex keeps one driving dimension.
-	_drop_solo_line_length(ida)
-	_drop_solo_line_length(idb)
-	var ia: Dictionary = sketch.entity_info(ida)
-	var ib: Dictionary = sketch.entity_info(idb)
-	var dist := SketchGeom.point_line_distance(ia["start"], ib["start"], ib["end"])
-	var cid: String = sketch.add_constraint("distance", [
-		{"entity": ida, "role": "start"},
-		{"entity": idb, "role": "self"}], dist)
-	var ids := [ida, idb]
-	_record_dimension("distance", ids, dist, cid, "parallel_distance")
-	_tag_label_anchor(intent, ids)
-	_last_commit_text = "flat-to-flat %.4f" % dist
-	status.emit(_last_commit_text)
-	_undo_note("Dimension")
-	run_solve()
-	_redraw()
-
+	return _ensure_smart_dim()._apply_parallel_distance_dim(ida, idb, intent)
 
 func _apply_smart_dim_single(ref: Dictionary, intent: Dictionary) -> void:
-	_smart_dim_pending.clear()
-	match str(intent.get("form", "")):
-		"line_length":
-			_apply_line_length_dim(ref, intent)
-		"diameter":
-			_apply_diameter_dim(ref, intent)
-		"radius":
-			_apply_radius_dim(ref, intent)
-
+	return _ensure_smart_dim()._apply_smart_dim_single(ref, intent)
 
 func _apply_line_length_dim(ref: Dictionary, intent: Dictionary) -> void:
-	var hit := str(ref.get("entity", ""))
-	var info: Dictionary = sketch.entity_info(hit)
-	_set_selected([hit])
-	constrain("distance", info["start"].distance_to(info["end"]))
-	_tag_label_anchor(intent, [hit])
-	# An axis-locked side (a rectangle's H/V) already has its angle. A second
-	# angle-to-horizontal fights that lock and the length dim does not stick.
-	# A near-vertical/horizontal line without H/V yet would mint a 90°/0°
-	# leftover next to a typed 17° (walk 7) or eat the 80 height (walk 6).
-	var span: Vector2 = (info["end"] as Vector2) - (info["start"] as Vector2)
-	var axis_aligned := absf(span.x) <= INFER_TOL or absf(span.y) <= INFER_TOL
-	if str(intent.get("also", "")) == "angle_to_horizontal" and not _line_locked_axis(hit) \
-			and not axis_aligned and not _entity_has_driving_angle(hit):
-		var mid: Vector2 = (info["start"] + info["end"]) * 0.5
-		_add_angle_to_horizontal(hit, mid)
-		run_solve()
-		_redraw()
-
+	return _ensure_smart_dim()._apply_line_length_dim(ref, intent)
 
 func _apply_diameter_dim(ref: Dictionary, intent: Dictionary) -> void:
-	var hit := str(ref.get("entity", ""))
-	var info: Dictionary = sketch.entity_info(hit)
-	if str(info.get("type", "")) == "ellipse":
-		var axis := str(intent.get("ellipse_axis", "major"))
-		var a_role := "start" if axis == "major" else "minor_start"
-		var b_role := "end" if axis == "major" else "minor_end"
-		var a: Vector2 = info.get("major_start" if axis == "major" else "minor_start", Vector2.ZERO)
-		var b: Vector2 = info.get("major_end" if axis == "major" else "minor_end", Vector2.ZERO)
-		var cid := str(sketch.add_constraint("distance", [
-			{"entity": hit, "role": a_role},
-			{"entity": hit, "role": b_role}], a.distance_to(b)))
-		if cid != "":
-			_record_dimension("distance", [hit], a.distance_to(b), cid)
-		run_solve()
-		_redraw()
-		_tag_label_anchor(intent, [hit])
-		return
-	_drop_size_constraints(hit, "radius")
-	_set_selected([hit])
-	constrain("diameter", float(info.get("radius", 5.0)) * 2.0)
-	_tag_label_anchor(intent, [hit])
-
+	return _ensure_smart_dim()._apply_diameter_dim(ref, intent)
 
 func _apply_radius_dim(ref: Dictionary, intent: Dictionary) -> void:
-	var hit := str(ref.get("entity", ""))
-	var info: Dictionary = sketch.entity_info(hit)
-	_drop_size_constraints(hit, "diameter")
-	_set_selected([hit])
-	constrain("radius", float(info.get("radius", 5.0)))
-	_tag_label_anchor(intent, [hit])
+	return _ensure_smart_dim()._apply_radius_dim(ref, intent)
 
-
-## A typed radius and a diameter are the same size twice. Smart Dim on a
-## full circle keeps diameter; on an arc it keeps radius.
 func _drop_size_constraints(entity_id: String, type: String) -> void:
-	if sketch == null or entity_id == "":
-		return
-	var drop: Array[String] = []
-	for cid in sketch.constraint_ids():
-		var info: Dictionary = sketch.constraint_info(str(cid))
-		if str(info.get("type", "")) != type:
-			continue
-		for ref in info.get("refs", []):
-			if str(ref.get("entity", "")) == entity_id:
-				drop.append(str(cid))
-				break
-	for cid in drop:
-		sketch.remove_constraint(cid)
-	for i in range(dimensions.size() - 1, -1, -1):
-		var dim: Dictionary = dimensions[i]
-		if str(dim.get("type", "")) != type:
-			continue
-		var ids: Array = dim.get("ids", [])
-		if not ids.is_empty() and str(ids[0]) == entity_id:
-			dimensions.remove_at(i)
-
+	return _ensure_smart_dim()._drop_size_constraints(entity_id, type)
 
 func _apply_point_line_dim(a: Dictionary, b: Dictionary, intent: Dictionary) -> void:
-	var point: Dictionary = a if str(intent.get("point", "a")) == "a" else b
-	var line: Dictionary = b if str(intent.get("point", "a")) == "a" else a
-	if str(intent.get("point_role", "")) != "":
-		point = point.duplicate()
-		point["role"] = str(intent["point_role"])
-	var line_id := str(line.get("entity", ""))
-	var pref := _point_xy(point)
-	var li: Dictionary = sketch.entity_info(line_id)
-	var dist := SketchGeom.point_line_distance(pref, li["start"], li["end"])
-	var cid: String = sketch.add_constraint("distance", [
-		{"entity": str(point["entity"]), "role": str(point.get("role", "center"))},
-		{"entity": line_id, "role": "self"}], dist)
-	var ids := [str(point["entity"]), line_id]
-	_record_dimension("distance", ids, dist, cid, "point_line")
-	_tag_label_anchor(intent, ids)
-	_last_commit_text = "centre-to-flat %.4f" % dist
-	status.emit(_last_commit_text)
-	_undo_note("Dimension")
-	run_solve()
-	_redraw()
-
+	return _ensure_smart_dim()._apply_point_line_dim(a, b, intent)
 
 func _apply_centre_distance_dim(ida: String, idb: String, intent: Dictionary) -> void:
-	var ca: Vector2 = sketch.entity_info(ida)["center"]
-	var cb: Vector2 = sketch.entity_info(idb)["center"]
-	_pin_circle_at_sketch_origin(ida, ca)
-	_pin_circle_at_sketch_origin(idb, cb)
-	var dxy: Vector2 = cb - ca
-	# Nearly level centres stay level when the distance is driven, without
-	# a construction line or a coincident dot inside either circle (T14).
-	if absf(dxy.x) > 1e-9 and absf(dxy.y) <= tan(deg_to_rad(2.0)) * absf(dxy.x) \
-			and not _centers_share_horizontal(ida, idb):
-		sketch.add_constraint("horizontal", [
-			{"entity": ida, "role": "center"},
-			{"entity": idb, "role": "center"}], 0.0)
-	_snap_marker = null
-	constrain("distance", ca.distance_to(cb))
-	_tag_label_anchor(intent, [ida, idb])
-	# A failed solve reverts the constraint. Do not open a popup on a
-	# stale index — only emit when that centre distance is still live.
-	var idx := _distance_dim_index_for(ida, idb)
-	if idx >= 0:
-		_emit_dimension_edit(idx)
-
+	return _ensure_smart_dim()._apply_centre_distance_dim(ida, idb, intent)
 
 func _apply_angle_dim(ida: String, idb: String, intent: Dictionary) -> void:
-	constrain("angle", _lines_signed_angle(ida, idb))
-	_tag_label_anchor(intent, [ida, idb])
-
+	return _ensure_smart_dim()._apply_angle_dim(ida, idb, intent)
 
 func _tag_label_anchor(intent: Dictionary, ids: Array) -> void:
-	var anchor := str(intent.get("label_anchor", ""))
-	if anchor == "":
-		return
-	for i in range(dimensions.size() - 1, -1, -1):
-		var dim: Dictionary = dimensions[i]
-		var have: Array = dim.get("ids", [])
-		if have.size() != ids.size():
-			continue
-		var same := true
-		for j in ids.size():
-			if str(have[j]) != str(ids[j]):
-				same = false
-				break
-		if not same:
-			continue
-		dim["label_anchor"] = anchor
-		dimensions[i] = dim
-		return
+	return _ensure_smart_dim()._tag_label_anchor(intent, ids)
 
-
-## Open the in-viewport editor now, and again next frame. A click that hits
-## a label while the popup is already up dismisses that popup on mouse-up;
-## the deferred emit puts it back so a label click still leaves it visible.
 func _emit_dimension_edit(index: int) -> void:
-	if index < 0:
-		return
-	dimension_edit_requested.emit(index)
-	_reemit_dimension_edit.call_deferred(index)
-
+	return _ensure_smart_dim()._emit_dimension_edit(index)
 
 func _reemit_dimension_edit(index: int) -> void:
-	if index < 0 or index >= dimensions.size():
-		return
-	if str(dimensions[index].get("cid", "")) == "":
-		return
-	dimension_edit_requested.emit(index)
-
+	return _ensure_smart_dim()._reemit_dimension_edit(index)
 
 func _distance_dim_index_for(ida: String, idb: String) -> int:
-	for i in range(dimensions.size()):
-		var dim: Dictionary = dimensions[i]
-		if str(dim.get("type", "")) != "distance":
-			continue
-		if str(dim.get("cid", "")) == "":
-			continue
-		var ids: Array = dim.get("ids", [])
-		if ids.size() < 2:
-			continue
-		var a := str(ids[0])
-		var b := str(ids[1])
-		if (a == ida and b == idb) or (a == idb and b == ida):
-			return i
-	return -1
-
+	return _ensure_smart_dim()._distance_dim_index_for(ida, idb)
 
 func _point_xy(ref: Dictionary) -> Vector2:
-	var info: Dictionary = sketch.entity_info(str(ref.get("entity", "")))
-	var role := str(ref.get("role", "self"))
-	match str(info.get("type", "")):
-		"line":
-			return info["start"] if role == "start" else info["end"]
-		"circle", "arc":
-			return info["center"]
-		"point":
-			return info.get("position", Vector2.ZERO)
-	return Vector2.ZERO
+	return _ensure_smart_dim()._point_xy(ref)
+
 func refresh_dof_state() -> void:
 	return _ensure_constrain().refresh_dof_state()
 
