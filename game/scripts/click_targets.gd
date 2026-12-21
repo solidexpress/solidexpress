@@ -235,11 +235,11 @@ func _segment_crosses_rect(a: Vector2, b: Vector2, rect: Rect2) -> bool:
 
 func _pick_tolerance() -> float:
 	var sm = host
-	var tol = sm.PICK_TOLERANCE
+	var tol = SketchMode.PICK_TOLERANCE
 	if sm.camera != null and sm.camera.has_method("pixels_per_mm_at_pivot"):
 		var ppm = float(sm.camera.pixels_per_mm_at_pivot())
 		if ppm > 1e-4:
-			tol = maxf(tol, minf(sm.PICK_SCREEN_PX / ppm, sm.PICK_TOLERANCE_MAX_MM))
+			tol = maxf(tol, minf(SketchMode.PICK_SCREEN_PX / ppm, SketchMode.PICK_TOLERANCE_MAX_MM))
 	return tol
 
 func _nearest_profile_entity_at(pos2: Vector2) -> String:
@@ -433,7 +433,7 @@ func _on_stroke(id: String, pos2: Vector2) -> bool:
 		var centre: Vector2 = info["center"]
 		var radius = float(info.get("radius", 0.0))
 		var dc = pos2.distance_to(centre)
-		if dc < radius * sm.STROKE_FILL_FRAC:
+		if dc < radius * SketchMode.STROKE_FILL_FRAC:
 			return false
 		return absf(dc - radius) < _pick_tolerance()
 	return _entity_distance(info, pos2) < _stroke_mm()
@@ -695,9 +695,9 @@ func _endpoint_hit(p: Vector2, exclude_id: String) -> Array:
 		var info: Dictionary = sm.sketch.entity_info(id)
 		if info.get("type", "") != "line":
 			continue
-		if p.distance_to(info["start"]) <= sm.INFER_TOL:
+		if p.distance_to(info["start"]) <= SketchMode.INFER_TOL:
 			return [id, "start"]
-		if p.distance_to(info["end"]) <= sm.INFER_TOL:
+		if p.distance_to(info["end"]) <= SketchMode.INFER_TOL:
 			return [id, "end"]
 	return []
 
@@ -849,7 +849,7 @@ func constraint_hit(pos2: Vector2) -> String:
 				best = str(a.get("cid", ""))
 		return best
 	var best2 = ""
-	var best_mm = sm.GLYPH_PICK_RADIUS
+	var best_mm = SketchMode.GLYPH_PICK_RADIUS
 	for a in sm._glyph_anchors:
 		var d2: float = pos2.distance_to(a["pos"])
 		if d2 < best_mm:
@@ -896,7 +896,7 @@ func _dimension_anchor_contains(pos2: Vector2, hit: int) -> bool:
 		return false
 	var sp: Vector2 = cam.unproject_position(sm._dimension_label_world(lp as Vector2))
 	var screen = cam.unproject_position(sm.to_global(sm.to_model(pos2)))
-	return screen.distance_to(sp) <= sm.DIM_ANCHOR_SLOP_PX
+	return screen.distance_to(sp) <= DIM_ANCHOR_SLOP_PX
 
 func _dimension_pad_contains(pos2: Vector2, hit: int) -> bool:
 	var sm = host
@@ -1157,7 +1157,7 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 	elif event is InputEventMouseMotion:
 		var mm = event as InputEventMouseMotion
 		if vi._rmb_pressed:
-			if not vi._rmb_orbiting and mm.position.distance_to(vi._rmb_press_pos) >= vi.CLICK_SLOP:
+			if not vi._rmb_orbiting and mm.position.distance_to(vi._rmb_press_pos) >= ViewportInteraction.CLICK_SLOP:
 				vi._rmb_orbiting = true
 				vi._last_drag_pos = vi._rmb_press_pos
 				vi.status.emit("Orbit (right-drag) — release without drag for context menu")
@@ -1597,7 +1597,7 @@ func _pick_resize_handle(screen_pos: Vector2) -> Dictionary:
 	var mx: Vector3 = bb["max"]
 	var pad = maxf(maxf(bb["size"].x, bb["size"].y), bb["size"].z) * 0.06 + 2.0
 	var best = {}
-	var best_d = vi.HANDLE_PX
+	var best_d = ViewportInteraction.HANDLE_PX
 	var face_handles = [
 		{"point": Vector3(mx.x, (mn.y + mx.y) * 0.5, (mn.z + mx.z) * 0.5),
 			"signs": Vector3(1, 0, 0), "hint": "ΔX"},
@@ -1634,7 +1634,7 @@ func _pick_z_move_grip(screen_pos: Vector2) -> Dictionary:
 	var tip_d: float = vi._model_to_screen(h["point"]).distance_to(screen_pos)
 	var mid: Vector3 = (h["base"] as Vector3).lerp(h["point"], 0.55)
 	var mid_d: float = vi._model_to_screen(mid).distance_to(screen_pos)
-	if minf(tip_d, mid_d) > vi.AXIS_HANDLE_PX:
+	if minf(tip_d, mid_d) > ViewportInteraction.AXIS_HANDLE_PX:
 		return {}
 	return h
 
@@ -1670,7 +1670,7 @@ func _press_hits_triball_ring(pt: Vector3) -> bool:
 func _pick_rotate_grip(screen_pos: Vector2) -> Dictionary:
 	var vi = host
 	var best = {}
-	var best_d = vi.AXIS_HANDLE_PX
+	var best_d = ViewportInteraction.AXIS_HANDLE_PX
 	for g in vi._rotate_grips():
 		for pt in vi._rotate_tick_points(g):
 			var d: float = vi._model_to_screen(pt).distance_to(screen_pos)
@@ -1684,7 +1684,7 @@ func _pick_push_pull_handle(screen_pos: Vector2) -> Dictionary:
 	var h = vi._face_pull_anchor()
 	if h.is_empty():
 		return {}
-	if vi._model_to_screen(h["point"]).distance_to(screen_pos) > vi.AXIS_HANDLE_PX:
+	if vi._model_to_screen(h["point"]).distance_to(screen_pos) > ViewportInteraction.AXIS_HANDLE_PX:
 		return {}
 	return h
 
