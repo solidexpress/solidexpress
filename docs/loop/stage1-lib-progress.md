@@ -139,9 +139,32 @@ Cross-cluster via SketchMode wrappers: `run_solve` → `_snapshot_c_head` /
 | 1 Kernel | **518/0** + sxvoice **8/0** | same (no C++ change) |
 | 2 Godot full | **276/0** | same as 8c. No new red. |
 | 3 Lint + ratchet | lint_suites **280** ok; ratchet down | largest 7544→7466 (now VI); tutorial 746→728 |
-| 4 8-walk confirm | pending | after this gate and 8j |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | `build/confirm-stage1-s8d` EXIT:0; same as baseline |
 | 5 Critique | **9/10** | named constrain library; wrappers; stray const restored |
 | 6 Side-effect snapshots | match | targeted constrain suites green |
+
+### Step 8e SketchTutorialRepairs (quarantine)
+
+Moved 30 C-pad/spanner/handle functions verbatim to
+`game/scripts/sketch_tutorial_repairs.gd` (`class_name SketchTutorialRepairs`)
+with a quarantine header. No cluster-only fields. Cross-cluster: `run_solve`
+(8d) already called these via SketchMode wrappers.
+
+- sketch_mode **6636 → 6020**
+- helper **790** lines / **32** funcs, tutorial **132** (c_pad 89, golden 27,
+  spanner 6, jaw 4, hexkey 2, neck 2, walk 1, wrench 1) — ALLOW_FILES
+- film_spanner + film_hexkey **0 failed**
+
+### Step 8e gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8d. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | tutorial 728→630 |
+| 4 8-walk confirm | pending | after 8j (8d already matched baseline) |
+| 5 Critique | **9/10** | quarantine header; moved verbatim |
+| 6 Side-effect snapshots | match | film_spanner green |
 
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
