@@ -71,6 +71,7 @@ ALLOW_FILES = {
     'game/scripts/sketch_draw.gd',
     'game/scripts/sketch_constrain.gd',
     'game/scripts/sketch_tutorial_repairs.gd',
+    'game/scripts/sketch_contour.gd',
 }
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}

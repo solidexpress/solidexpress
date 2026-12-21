@@ -166,6 +166,34 @@ with a quarantine header. No cluster-only fields. Cross-cluster: `run_solve`
 | 5 Critique | **9/10** | quarantine header; moved verbatim |
 | 6 Side-effect snapshots | match | film_spanner green |
 
+### Step 8f SketchContour
+
+Moved 26 contour-highlight / up-to-face functions to
+`game/scripts/sketch_contour.gd` (`class_name SketchContour`). Cluster-only
+fields `_contour_cache_sig`, `_contour_focus`, `_contour_id_sig`,
+`_contour_sig`, `_contour_tag_leader`, `_contour_tag_leader_from` move with
+forwarding accessors (`automation_bridge` reads `_contour_tag_leader` via
+`sm.get`). Restored `CONTOUR_*` consts on SketchMode (they sat between
+`_redraw_selected` and `set_contour_highlight`). Dict `"outlines":
+_contour_outline_count` needed `sm.` (colon after a string is not a type
+annotation).
+
+- sketch_mode **6020 → 5613**
+- helper **582** lines / **28** funcs (26 + bind + session), tutorial **0**
+  — ALLOW_FILES
+- targeted contours / UTS / tag / label-layout **0 failed**
+
+### Step 8f gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8e. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 6020→5613; tutorial 630 (no drop) |
+| 4 8-walk confirm | pending | after 8j |
+| 5 Critique | **9/10** | named contour library; wrappers; consts restored |
+| 6 Side-effect snapshots | match | contour_highlight_state goldens match |
+
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
 (step 6 #296). No PR. Andy merges.

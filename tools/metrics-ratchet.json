@@ -6,7 +6,7 @@
  "replan_suites": 124,
  "failure_shot_bytes": 0,
  "tracked_film_bytes": 0,
- "lines:game/scripts/sketch_mode.gd": 6020,
+ "lines:game/scripts/sketch_mode.gd": 5613,
  "lines:game/scripts/viewport_interaction.gd": 7466,
  "lines:game/scripts/main.gd": 4830
 }

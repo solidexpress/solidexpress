@@ -67,6 +67,7 @@ var sketch_trim: SketchTrim
 var sketch_draw: SketchDraw
 var sketch_constrain: SketchConstrain
 var tutorial_repairs: SketchTutorialRepairs
+var sketch_contour: SketchContour
 var _sketch_view_radius: float:
 	get:
 		return 25.0 if view_framing == null else view_framing._sketch_view_radius
@@ -265,11 +266,39 @@ var _contour_tag: Label3D
 var _contour_included: Array:
 	get: return session._contour_included
 	set(v): session._contour_included = v
-var _contour_focus := -1
+var _contour_focus:
+	get:
+		return _ensure_contour()._contour_focus
+	set(v):
+		_ensure_contour()._contour_focus = v
 var _contour_cache: Array:
 	get: return session._contour_cache
 	set(v): session._contour_cache = v
-var _contour_cache_sig := "\u0001"
+var _contour_cache_sig:
+	get:
+		return _ensure_contour()._contour_cache_sig
+	set(v):
+		_ensure_contour()._contour_cache_sig = v
+var _contour_id_sig:
+	get:
+		return _ensure_contour()._contour_id_sig
+	set(v):
+		_ensure_contour()._contour_id_sig = v
+var _contour_sig:
+	get:
+		return _ensure_contour()._contour_sig
+	set(v):
+		_ensure_contour()._contour_sig = v
+var _contour_tag_leader:
+	get:
+		return _ensure_contour()._contour_tag_leader
+	set(v):
+		_ensure_contour()._contour_tag_leader = v
+var _contour_tag_leader_from:
+	get:
+		return _ensure_contour()._contour_tag_leader_from
+	set(v):
+		_ensure_contour()._contour_tag_leader_from = v
 var _contour_fill_alphas: Array = []
 var _contour_outline_count := 0
 var _dimension_labels: Node3D
@@ -969,6 +998,13 @@ func _ensure_tutorial_repairs() -> SketchTutorialRepairs:
 	return tutorial_repairs
 
 
+func _ensure_contour() -> SketchContour:
+	if sketch_contour == null:
+		sketch_contour = SketchContour.new()
+		sketch_contour.bind(self)
+	return sketch_contour
+
+
 func _ensure_view_framing() -> ViewFraming:
 	if view_framing == null:
 		view_framing = ViewFraming.new()
@@ -1604,79 +1640,18 @@ func _graph_error_suffix() -> String:
 	if err == "":
 		return ""
 	return " — " + err
-
-
 func _up_to_face_id() -> String:
-	var chrome := _sketch_chrome()
-	if chrome == null:
-		return ""
-	return str(chrome.up_to_face_id).strip_edges()
+	return _ensure_contour()._up_to_face_id()
 
-
-## Signed sketch-plane → Up To Surface face depth (mm). NAN when the face is
-## missing or has no midpoint. Status uses this instead of the Blind spinbox.
 func up_to_surface_depth() -> float:
-	var face_id := _up_to_face_id()
-	if face_id == "" or view == null or view.doc == null:
-		return NAN
-	if not view.doc.has_method("face_midpoint"):
-		return NAN
-	var n := plane_normal()
-	if n.length_squared() < 1e-12:
-		return NAN
-	n = n.normalized()
-	var mid: Variant = view.doc.face_midpoint(face_id)
-	if not (mid is Vector3):
-		return NAN
-	return absf(((mid as Vector3) - plane_origin).dot(n))
-
-
-var _contour_sig := ""
-var _contour_id_sig := ""
-
+	return _ensure_contour().up_to_surface_depth()
 
 func _sync_contour_bar() -> void:
-	# The finish bar only listed contours at session start, so a three-region
-	# blank never offered Selected Contours until the next New.
-	# Geometry is part of the signature: a Smart Dim moves a circle without
-	# changing entity ids, and the filled disc must follow.
-	var ids: PackedStringArray = sketch.entity_ids()
-	var id_sig := ",".join(ids)
-	var full := id_sig + "|" + _contour_geom_sig() + "|" + host_face_id
-	if full == _contour_sig:
-		return
-	var ids_changed := id_sig != _contour_id_sig
-	_contour_id_sig = id_sig
-	_contour_sig = full
-	if ids_changed:
-		var chrome := _sketch_chrome()
-		if chrome != null:
-			chrome.refresh_contours(sketch)
-	_redraw_contour_highlight()
-
+	return _ensure_contour()._sync_contour_bar()
 
 func _contour_geom_sig() -> String:
-	if sketch == null:
-		return ""
-	var parts: PackedStringArray = PackedStringArray()
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		var ty := str(info.get("type", ""))
-		match ty:
-			"line":
-				var a: Vector2 = info["start"]
-				var b: Vector2 = info["end"]
-				parts.append("%s:L:%.3f,%.3f,%.3f,%.3f" % [id, a.x, a.y, b.x, b.y])
-			"circle", "arc":
-				var c: Vector2 = info["center"]
-				parts.append("%s:%s:%.3f,%.3f,%.3f" % [
-					id, ty, c.x, c.y, float(info.get("radius", 0.0))])
-			"point":
-				var p: Vector2 = info.get("position", info.get("point", Vector2.ZERO))
-				parts.append("%s:P:%.3f,%.3f" % [id, p.x, p.y])
-			_:
-				parts.append("%s:%s" % [id, ty])
-	return "|".join(parts)
+	return _ensure_contour()._contour_geom_sig()
+
 
 
 func _sketch_chrome() -> SketchContextChrome:
@@ -1684,31 +1659,9 @@ func _sketch_chrome() -> SketchContextChrome:
 	if tree == null:
 		return null
 	return tree.root.find_child("SketchContextChrome", true, false) as SketchContextChrome
-
-
-## Copy a stashed Up To Surface face onto the new extrude. The finish signal
-## arity does not carry the id; the chrome object does.
 func _store_up_to_face(ex_fid: String) -> void:
-	if ex_fid == "" or view == null or view.doc == null:
-		return
-	var chrome := _sketch_chrome()
-	if chrome == null:
-		return
-	var face_id := str(chrome.up_to_face_id).strip_edges()
-	if face_id == "":
-		return
-	var params: Dictionary = {}
-	for f in view.doc.graph_features():
-		if str(f.get("id", "")) == ex_fid:
-			var parsed = JSON.parse_string(str(f.get("params", "{}")))
-			if typeof(parsed) == TYPE_DICTIONARY:
-				params = parsed
-			break
-	if params.is_empty():
-		return
-	params["to_face"] = face_id
-	if not view.doc.graph_set_params(ex_fid, JSON.stringify(params)):
-		status.emit("Up To Surface face was not stored" + _graph_error_suffix())
+	return _ensure_contour()._store_up_to_face(ex_fid)
+
 
 
 func _finish_feature(sk_fid: String, feat_fid: String, op: String, fail_msg: String) -> void:
@@ -3459,30 +3412,8 @@ func _closest_endpoints(id_a: String, id_b: String) -> Array[String]:
 
 func _coincident_line_to_curve() -> String:
 	return _ensure_constrain()._coincident_line_to_curve()
-
-
-
 func _redraw_selected() -> void:
-	if sketch == null or selected.is_empty():
-		_selected_node.mesh = null
-		return
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINES)
-	var any := false
-	for id in selected:
-		var info: Dictionary = sketch.entity_info(id)
-		if info.is_empty():
-			continue
-		_append_entity_lines(im, info)
-		if info.get("type", "") == "spline":
-			_append_spline_edit_lines(im, info)
-		any = true
-	if not any:
-		_selected_node.mesh = null
-		return
-	im.surface_end()
-	_selected_node.mesh = im
-
+	return _ensure_contour()._redraw_selected()
 
 const CONTOUR_COLORS := [
 	Color(0.20, 0.65, 1.00),
@@ -3496,406 +3427,68 @@ const CONTOUR_OFF_COLOR := Color(0.55, 0.55, 0.55, 0.8)
 const CONTOUR_LIFT_MM := 0.05
 const CONTOUR_TAG_CLEAR_PX := 4.0
 
-
 func set_contour_highlight(included: Array, focus: int = -1) -> void:
-	_contour_included = included.duplicate()
-	_contour_focus = focus
-	_redraw_contour_highlight()
-
+	return _ensure_contour().set_contour_highlight(included, focus)
 
 func contour_label(index: int) -> String:
-	var regions := _contour_regions()
-	var n := regions.size()
-	if index < 0 or index >= n:
-		return "Contour %d of %d" % [index + 1, n]
-	var region: Dictionary = regions[index]
-	var sz: Vector2 = region["size"]
-	var c: Vector2 = region["center"]
-	return "Contour %d of %d — %.1f × %.1f mm at (%.1f, %.1f)" % [
-		index + 1, n, sz.x, sz.y, c.x, c.y]
-
+	return _ensure_contour().contour_label(index)
 
 func contour_highlight_state() -> Dictionary:
-	var tag := ""
-	if _contour_tag != null and _contour_tag.visible:
-		tag = _contour_tag.text
-	return {
-		"count": _contour_fill_alphas.size(),
-		"included": _contour_included.duplicate(),
-		"focus": _contour_focus,
-		"fills": _contour_fill_alphas.duplicate(),
-		"outlines": _contour_outline_count,
-		"tag": tag,
-	}
+	return _ensure_contour().contour_highlight_state()
 
-
-var _contour_tag_leader := false
-var _contour_tag_leader_from := Vector2.ZERO
-
-
-## Interior point with the most screen clearance to every contour outline.
-## A tag that cannot clear its own outline by 4 px sits outside, with a leader.
 func _contour_tag_anchor(region: Dictionary, text: String) -> Vector2:
-	var centre: Vector2 = region["center"]
-	_contour_tag_leader = false
-	_contour_tag_leader_from = centre
-	var holes: Array = region.get("holes", [])
-	var outer: PackedVector2Array = region["outer"]
-	if camera == null or not is_inside_tree():
-		return centre
-	var tris := _contour_fill_triangles(outer, holes)
-	var candidates: Array[Vector2] = []
-	var i := 0
-	while i + 2 < tris.size():
-		candidates.append((tris[i] + tris[i + 1] + tris[i + 2]) / 3.0)
-		i += 3
-	if candidates.is_empty():
-		candidates.append(centre)
-	var loops := _all_contour_loops()
-	var best := candidates[0]
-	var best_clear := -1.0
-	for c in candidates:
-		var rect := _contour_tag_screen_rect(c, text)
-		var clear := _loops_screen_clearance(loops, rect)
-		if clear > best_clear:
-			best_clear = clear
-			best = c
-	if best_clear + 0.01 >= CONTOUR_TAG_CLEAR_PX:
-		return best
-	return _contour_tag_outside(outer, text, loops, centre)
-
+	return _ensure_contour()._contour_tag_anchor(region, text)
 
 func _all_contour_loops() -> Array:
-	var loops: Array = []
-	for region in _contour_regions():
-		if typeof(region) != TYPE_DICTIONARY:
-			continue
-		loops.append(region.get("outer", PackedVector2Array()))
-		for hole in region.get("holes", []):
-			loops.append(hole)
-	return loops
-
+	return _ensure_contour()._all_contour_loops()
 
 func _contour_tag_outside(outer: PackedVector2Array, text: String, loops: Array,
 		centre: Vector2) -> Vector2:
-	var ppm := 1.0
-	if camera != null and camera.has_method("pixels_per_mm_at_pivot"):
-		ppm = maxf(float(camera.pixels_per_mm_at_pivot()), 0.05)
-	var probe := _contour_tag_screen_rect(centre, text)
-	var reach := (maxf(probe.size.x, probe.size.y) * 0.5 + CONTOUR_TAG_CLEAR_PX + 2.0) / ppm
-	var best := centre
-	var best_score := INF
-	var n := outer.size()
-	for i in n:
-		var a: Vector2 = outer[i]
-		var b: Vector2 = outer[(i + 1) % n]
-		var edge := b - a
-		if edge.length_squared() < 1e-8:
-			continue
-		var mid := (a + b) * 0.5
-		var nrm := Vector2(-edge.y, edge.x).normalized()
-		if (mid + nrm).distance_to(centre) < (mid - nrm).distance_to(centre):
-			nrm = -nrm
-		for step in [1.0, 1.5, 2.2]:
-			var opt: Vector2 = mid + nrm * reach * step
-			if outer.size() >= 3 and Geometry2D.is_point_in_polygon(opt, outer):
-				continue
-			var rect := _contour_tag_screen_rect(opt, text)
-			var clear := _loops_screen_clearance(loops, rect)
-			if clear + 0.01 < CONTOUR_TAG_CLEAR_PX:
-				continue
-			var score := opt.distance_to(centre)
-			if score < best_score:
-				best_score = score
-				best = opt
-				_contour_tag_leader_from = mid
-	_contour_tag_leader = true
-	if best_score >= INF * 0.5:
-		var fallback := centre
-		if n >= 2:
-			var a0: Vector2 = outer[0]
-			var b0: Vector2 = outer[1]
-			var mid0 := (a0 + b0) * 0.5
-			var edge0 := b0 - a0
-			var nrm0 := Vector2(-edge0.y, edge0.x).normalized() if edge0.length_squared() > 1e-8 else Vector2.UP
-			if (mid0 + nrm0).distance_to(centre) < (mid0 - nrm0).distance_to(centre):
-				nrm0 = -nrm0
-			fallback = mid0 + nrm0 * reach
-			_contour_tag_leader_from = mid0
-		return fallback
-	return best
-
+	return _ensure_contour()._contour_tag_outside(outer, text, loops, centre)
 
 func _contour_tag_screen_rect(anchor: Vector2, text: String) -> Rect2:
-	var sp := camera.unproject_position(to_global(_to3(anchor)))
-	var size := _dimension_label_size_px(text) * _label_px_scale(camera)
-	return Rect2(sp - size * 0.5, size)
+	return _ensure_contour()._contour_tag_screen_rect(anchor, text)
 
 func _loops_screen_clearance(loops: Array, rect: Rect2) -> float:
-	var best := 1e9
-	for loop in loops:
-		var poly: PackedVector2Array = loop
-		if poly.size() < 2:
-			continue
-		for j in poly.size():
-			var a := _sketch_point_screen(poly[j])
-			var b := _sketch_point_screen(poly[(j + 1) % poly.size()])
-			best = minf(best, SketchGeom.segment_rect_distance(a, b, rect))
-	return best
-
+	return _ensure_contour()._loops_screen_clearance(loops, rect)
 
 func _sketch_point_screen(p: Vector2) -> Vector2:
-	return camera.unproject_position(to_global(_to3(p)))
-
+	return _ensure_contour()._sketch_point_screen(p)
 
 func _contour_regions() -> Array:
-	if sketch == null:
-		return []
-	var sig := _contour_geom_sig() + "|" + host_face_id
-	if _contour_cache_sig != sig:
-		if host_face_id != "" and view != null and view.doc != null \
-				and view.doc.has_method("sketch_region_outlines"):
-			_contour_cache = view.doc.sketch_region_outlines(sketch, host_face_id)
-		elif sketch.has_method("contour_outlines"):
-			_contour_cache = sketch.contour_outlines()
-		else:
-			_contour_cache = []
-		_contour_cache_sig = sig
-	return _contour_cache
-
+	return _ensure_contour()._contour_regions()
 
 func _contour_bar_visible() -> bool:
-	var chrome := _sketch_chrome()
-	return chrome != null and chrome._contour_bar != null and chrome._contour_bar.visible
-
+	return _ensure_contour()._contour_bar_visible()
 
 func _contour_is_on(index: int) -> bool:
-	for x in _contour_included:
-		if int(x) == index:
-			return true
-	return false
-
+	return _ensure_contour()._contour_is_on(index)
 
 func _redraw_contour_highlight() -> void:
-	_contour_fill_alphas = []
-	_contour_outline_count = 0
-	if _contour_tag != null:
-		_contour_tag.visible = false
-		_contour_tag.text = ""
-		_contour_tag.set_meta("leader", false)
-	var regions := _contour_regions()
-	var show := not _contour_included.is_empty() or _contour_bar_visible()
-	if sketch == null or regions.is_empty() or not show:
-		if _contour_node != null:
-			_contour_node.mesh = null
-		return
-	if _contour_node == null:
-		for i in regions.size():
-			var on := _contour_is_on(i)
-			var focused := i == _contour_focus
-			var fill_alpha := 0.0
-			if on:
-				fill_alpha = CONTOUR_FOCUS_ALPHA if focused else CONTOUR_FILL_ALPHA
-			_contour_fill_alphas.append(fill_alpha)
-		return
-	var tris := PackedVector2Array()
-	var tri_cols := PackedColorArray()
-	var lines := PackedVector2Array()
-	var line_cols := PackedColorArray()
-	for i in regions.size():
-		var region: Dictionary = regions[i]
-		var on := _contour_is_on(i)
-		var focused := i == _contour_focus
-		var base: Color = CONTOUR_COLORS[i % CONTOUR_COLORS.size()]
-		var fill_alpha := 0.0
-		if on:
-			fill_alpha = CONTOUR_FOCUS_ALPHA if focused else CONTOUR_FILL_ALPHA
-		_contour_fill_alphas.append(fill_alpha)
-		var outer: PackedVector2Array = region["outer"]
-		var holes: Array = region["holes"]
-		if on and fill_alpha > 0.0 and outer.size() >= 3:
-			var fill := Color(base.r, base.g, base.b, fill_alpha)
-			for p in _contour_fill_triangles(outer, holes):
-				tris.append(p)
-				tri_cols.append(fill)
-		var outline_col := base if on else CONTOUR_OFF_COLOR
-		outline_col.a = 1.0 if on else CONTOUR_OFF_COLOR.a
-		if _append_outline(lines, line_cols, outer, outline_col):
-			_contour_outline_count += 1
-		for hole in holes:
-			if _append_outline(lines, line_cols, hole, outline_col):
-				_contour_outline_count += 1
-		if focused:
-			_append_outline(lines, line_cols, _inset_loop(outer, 0.35), outline_col)
-			_append_outline(lines, line_cols, _inset_loop(outer, 0.70), outline_col)
-			for hole in holes:
-				_append_outline(lines, line_cols, _inset_loop(hole, 0.35), outline_col)
-				_append_outline(lines, line_cols, _inset_loop(hole, 0.70), outline_col)
-	var tag_text := ""
-	var tag_uv := Vector2.ZERO
-	var draw_tag := false
-	if _contour_focus >= 0 and _contour_focus < regions.size() and _contour_tag != null:
-		var focused_region: Dictionary = regions[_contour_focus]
-		tag_text = str(_contour_focus + 1)
-		tag_uv = _contour_tag_anchor(focused_region, tag_text)
-		draw_tag = true
-		if _contour_tag_leader:
-			var leader_col: Color = CONTOUR_COLORS[_contour_focus % CONTOUR_COLORS.size()]
-			leader_col.a = 1.0
-			lines.append(_contour_tag_leader_from)
-			lines.append(tag_uv)
-			line_cols.append(leader_col)
-			line_cols.append(leader_col)
-	if tris.is_empty() and lines.is_empty():
-		_contour_node.mesh = null
-		return
-	# ArrayMesh so fills and outlines stay separate surfaces (vertex colours).
-	# The sketch lines stay ImmediateMesh; this overlay only needs a static mesh.
-	var mesh := ArrayMesh.new()
-	var lift := plane_normal() * CONTOUR_LIFT_MM
-	if tris.size() >= 3:
-		var verts := PackedVector3Array()
-		for p in tris:
-			verts.append(_to3(p) + lift)
-		var arrays: Array = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_COLOR] = tri_cols
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, _contour_fill_material)
-	if lines.size() >= 2:
-		var lverts := PackedVector3Array()
-		for p in lines:
-			lverts.append(_to3(p) + lift)
-		var larrays: Array = []
-		larrays.resize(Mesh.ARRAY_MAX)
-		larrays[Mesh.ARRAY_VERTEX] = lverts
-		larrays[Mesh.ARRAY_COLOR] = line_cols
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, larrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, _contour_line_material)
-	_contour_node.mesh = mesh
-	if draw_tag and _contour_tag != null:
-		_contour_tag.text = tag_text
-		_contour_tag.position = _to3(tag_uv)
-		_contour_tag.modulate = CONTOUR_COLORS[_contour_focus % CONTOUR_COLORS.size()]
-		_contour_tag.set_meta("leader", _contour_tag_leader)
-		_contour_tag.visible = true
-
+	return _ensure_contour()._redraw_contour_highlight()
 
 func _append_outline(lines: PackedVector2Array, cols: PackedColorArray,
 		loop: PackedVector2Array, col: Color) -> bool:
-	if loop.size() < 2:
-		return false
-	for i in loop.size():
-		lines.append(loop[i])
-		lines.append(loop[(i + 1) % loop.size()])
-		cols.append(col)
-		cols.append(col)
-	return true
-
+	return _ensure_contour()._append_outline(lines, cols, loop, col)
 
 func _inset_loop(loop: PackedVector2Array, dist: float) -> PackedVector2Array:
-	if loop.size() < 3:
-		return PackedVector2Array()
-	var c := Vector2.ZERO
-	for p in loop:
-		c += p
-	c /= float(loop.size())
-	var out := PackedVector2Array()
-	for p in loop:
-		var d: Vector2 = c - p
-		if d.length() > dist * 1.5:
-			out.append(p + d.normalized() * dist)
-		else:
-			out.append(p)
-	return out
-
+	return _ensure_contour()._inset_loop(loop, dist)
 
 func _contour_fill_triangles(outer: PackedVector2Array, holes: Array) -> PackedVector2Array:
-	var polys: Array = _contour_polygons(outer, holes)
-	var tris := PackedVector2Array()
-	for poly in polys:
-		var loop: PackedVector2Array = poly
-		tris.append_array(_triangulate_loop(loop))
-	return tris
-
+	return _ensure_contour()._contour_fill_triangles(outer, holes)
 
 func _contour_polygons(outer: PackedVector2Array, holes: Array) -> Array:
-	if holes.is_empty():
-		return [outer]
-	var acc := outer
-	for hole in holes:
-		var hole_loop: PackedVector2Array = hole
-		var clipped: Array = Geometry2D.clip_polygons(acc, hole_loop)
-		var kept: Array = []
-		for p in clipped:
-			var poly: PackedVector2Array = p
-			if Geometry2D.is_polygon_clockwise(poly):
-				continue
-			kept.append(poly)
-		var kept_area := 0.0
-		for p in kept:
-			kept_area += absf(_loop_area(p))
-		var base := absf(_loop_area(acc))
-		var hole_area := absf(_loop_area(hole_loop))
-		if kept.is_empty() or kept_area > base - hole_area * 0.5:
-			acc = _bridge_hole(acc, hole_loop)
-		else:
-			return kept
-	return [acc]
-
+	return _ensure_contour()._contour_polygons(outer, holes)
 
 func _bridge_hole(outer: PackedVector2Array, hole: PackedVector2Array) -> PackedVector2Array:
-	var h := hole.duplicate()
-	if Geometry2D.is_polygon_clockwise(outer) == Geometry2D.is_polygon_clockwise(h):
-		h.reverse()
-	var bi := 0
-	var hi := 0
-	var best := INF
-	for i in outer.size():
-		for j in h.size():
-			var d: float = outer[i].distance_squared_to(h[j])
-			if d < best:
-				best = d
-				bi = i
-				hi = j
-	var result := PackedVector2Array()
-	for i in outer.size():
-		result.append(outer[(bi + i) % outer.size()])
-	result.append(outer[bi])
-	for i in h.size():
-		result.append(h[(hi + i) % h.size()])
-	result.append(h[hi])
-	return result
-
+	return _ensure_contour()._bridge_hole(outer, hole)
 
 func _triangulate_loop(poly: PackedVector2Array) -> PackedVector2Array:
-	if poly.size() < 3:
-		return PackedVector2Array()
-	var idx := Geometry2D.triangulate_polygon(poly)
-	var src := poly
-	if idx.is_empty():
-		src = poly.duplicate()
-		src.reverse()
-		idx = Geometry2D.triangulate_polygon(src)
-	var tris := PackedVector2Array()
-	for t in range(0, idx.size(), 3):
-		tris.append(src[idx[t]])
-		tris.append(src[idx[t + 1]])
-		tris.append(src[idx[t + 2]])
-	return tris
-
+	return _ensure_contour()._triangulate_loop(poly)
 
 func _loop_area(poly: PackedVector2Array) -> float:
-	var a := 0.0
-	var n := poly.size()
-	if n < 3:
-		return 0.0
-	for i in n:
-		var p: Vector2 = poly[i]
-		var q: Vector2 = poly[(i + 1) % n]
-		a += p.x * q.y - q.x * p.y
-	return a * 0.5
+	return _ensure_contour()._loop_area(poly)
+
 func click(pos2: Vector2) -> void:
 	return _ensure_draw().click(pos2)
 
