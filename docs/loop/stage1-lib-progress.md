@@ -1,5 +1,29 @@
 # Stage 1 library progress
 
+Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
+`cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
+(step 6 #296). No PR. Andy merges.
+
+Re-measured on start commit `5a829fa6`: sketch_mode **13111** / viewport
+**8088** / main **4835** (funcs 550 / 396 / 266). Cluster remap (not 9427daaa):
+sketch pick 2030–12642; VI 2003–7802; main `_pick_under_cursor` 4774.
+
+### Step 7 baseline (gates 1–4)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT on this VM (step 6 after **518/0** + sxvoice **8/0**) | re-run |
+| 2 Godot full | pending (step 6 after **274/0**) | re-run after moves |
+| 3 Lint + ratchet | lint_suites **278** ok (98 ci, 176 full, 4 known-red); e2e clean; ratchet **ok** | start commit |
+| 4 8-walk confirm | pending (step 6 after **77/44/46/32/36/46/46/48**) | re-run |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 7, cut `cursor/stage1-step07-click-targets-20261220` from `5a829fa6`, lines 13111/8088/4835
+- step 7, ClickTargets: sketch pick + VI chrome/grips + label_hit_rect; wrappers kept
+- step 7, chrome StatusBar occupancy via PanelLayout.covers_point(); who-names unchanged
+- step 7, suite `click_targets.suite` (hover vs no-hover hit rects, tight-space, fps pick)
+
 Step 6 of 11: PanelLayout (one layout manager) + ViewFraming (one framing
 library). Branch `cursor/stage1-step06-layout-framing-20261220` from
 `origin/main` `e5bd5500` (step 5 #295). No PR. Andy merges.

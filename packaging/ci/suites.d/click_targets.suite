@@ -1,0 +1,4 @@
+script=run_click_targets.gd
+tier=ci
+timeout=90
+render=dummy

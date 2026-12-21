@@ -59,6 +59,7 @@ const MIN_SKETCH_VIEW_MM := 20.0
 ## instead of silently adding junk geometry that can never close a profile.
 const MIN_SEGMENT_MM := 0.5
 var view_framing: ViewFraming
+var click_targets: ClickTargets
 var _sketch_view_radius: float:
 	get:
 		return 25.0 if view_framing == null else view_framing._sketch_view_radius
@@ -213,7 +214,11 @@ var selected_constraint: String:
 	set(v): session.selected_constraint = v
 ## Shift/Ctrl/Meta from the live pointer event. `push_input` keys do not update
 ## `Input.is_key_pressed`; A12 still has to add the second circle.
-var _pointer_additive := false
+var _pointer_additive: bool:
+	get:
+		return _ensure_click_targets()._pointer_additive
+	set(v):
+		_ensure_click_targets()._pointer_additive = v
 
 ## Applied dimensional constraints: {type, ids, value}. Rebuilt into Label3Ds.
 var dimensions: Array = []
@@ -874,6 +879,13 @@ func _activate_session() -> void:
 	_undo_label = ""
 	_undo_merge_frame = -1
 	_undo_drag_open = false
+
+
+func _ensure_click_targets() -> ClickTargets:
+	if click_targets == null:
+		click_targets = ClickTargets.new()
+		click_targets.bind(self)
+	return click_targets
 
 
 func _ensure_view_framing() -> ViewFraming:
@@ -2028,18 +2040,7 @@ func has_length_override() -> bool:
 
 ## Hover / preview endpoint: mouse when free; last + dir×override when locked.
 func effective_hover() -> Vector2:
-	if _length_override < 0.0 or not has_single_dof_preview():
-		if tool == Tool.POLYGON and _tool_points.size() == 1:
-			return _polygon_pointer_tip(_tool_points[0], _hover)
-		return _hover
-	if tool == Tool.ARC and tool_variant == "three_point" and _tool_points.size() == 2:
-		return _three_point_end_at_radius(_tool_points[0], _tool_points[1], _hover, _length_override)
-	var last: Vector2 = _tool_points[_tool_points.size() - 1]
-	var d := _hover - last
-	if d.length_squared() < 1e-12:
-		return last + Vector2(_length_override, 0.0)
-	return last + d.normalized() * _length_override
-
+	return _ensure_click_targets().effective_hover()
 
 ## Commit the next click at `length` along the current hover direction.
 ## Returns false when no single-DOF preview is active, or when `length` is
@@ -2530,579 +2531,145 @@ func _snap_mid_centers(id: String) -> Array[Vector2]:
 # --- selection & constraints ---
 
 func _set_selected(ids: Array[String]) -> void:
-	var picks: Array = []
-	for id in ids:
-		picks.append({"id": id, "role": "self"})
-	_set_picks(picks)
-
+	return _ensure_click_targets()._set_selected(ids)
 
 func _set_picks(picks: Array) -> void:
-	var ids: Array[String] = []
-	selected_roles.clear()
-	var seen: Dictionary = {}
-	for pick in picks:
-		var sid := str(pick.get("id", ""))
-		var role := str(pick.get("role", "self"))
-		var key := "%s:%s" % [sid, role]
-		if sid == "" or seen.has(key):
-			continue
-		seen[key] = true
-		ids.append(sid)
-		selected_roles.append(role)
-	selected = ids
-	_redraw_selected()
-	_rebuild_constraint_glyphs()
-	selection_changed.emit(selected)
-	selection_actions_needed.emit()
-
+	return _ensure_click_targets()._set_picks(picks)
 
 func _role_at(index: int) -> String:
-	if index < 0 or index >= selected_roles.size():
-		return "self"
-	return selected_roles[index]
-
+	return _ensure_click_targets()._role_at(index)
 
 func _ref_at(index: int) -> Dictionary:
-	return {"entity": selected[index], "role": _role_at(index)}
-
+	return _ensure_click_targets()._ref_at(index)
 
 ## Select every sketch entity (Ctrl+A). Returns count selected.
 func select_all_entities() -> int:
-	if sketch == null:
-		return 0
-	var ids: Array[String] = []
-	for id in sketch.entity_ids():
-		ids.append(id)
-	_set_selected(ids)
-	return ids.size()
-
+	return _ensure_click_targets().select_all_entities()
 
 ## Public pick used by the viewport marquee press (empty canvas starts a box).
 func entity_at(pos2: Vector2) -> String:
-	if sketch == null:
-		return ""
-	return _nearest_entity_at(pos2)
-
+	return _ensure_click_targets().entity_at(pos2)
 
 ## Window or crossing select in screen pixels. Returns the selection size.
 ## Window: every sample inside `rect`. Crossing: any sample inside, or a
 ## consecutive sample pair that crosses the rectangle. No 8-entity cap.
 func select_in_screen_rect(rect: Rect2, crossing: bool, additive: bool) -> int:
-	if sketch == null or camera == null:
-		return 0
-	var ids: Array[String] = []
-	if additive:
-		ids = selected.duplicate()
-	for id in sketch.entity_ids():
-		var sid := str(id)
-		if ids.has(sid):
-			continue
-		var info: Dictionary = sketch.entity_info(sid)
-		var pts := _entity_screen_samples(info)
-		if pts.is_empty():
-			continue
-		var hit := false
-		if crossing:
-			for p in pts:
-				if rect.has_point(p):
-					hit = true
-					break
-			if not hit and _samples_cross_rect(pts, rect, str(info.get("type", "")) == "circle"):
-				hit = true
-		else:
-			hit = true
-			for p in pts:
-				if not rect.has_point(p):
-					hit = false
-					break
-		if hit:
-			ids.append(sid)
-	_set_selected(ids)
-	return ids.size()
-
+	return _ensure_click_targets().select_in_screen_rect(rect, crossing, additive)
 
 func _entity_screen_samples(info: Dictionary) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	if camera == null:
-		return out
-	match str(info.get("type", "")):
-		"line":
-			var a: Vector2 = info["start"]
-			var b: Vector2 = info["end"]
-			var sa := camera.unproject_position(to_global(to_model(a)))
-			var sb := camera.unproject_position(to_global(to_model(b)))
-			out.append(sa)
-			var dist := sa.distance_to(sb)
-			var n := int(ceil(dist / 8.0))
-			for i in range(1, n):
-				out.append(sa.lerp(sb, float(i) / float(n)))
-			out.append(sb)
-		"circle":
-			var c: Vector2 = info["center"]
-			var r: float = info["radius"]
-			for i in 48:
-				var ang := TAU * float(i) / 48.0
-				var p := c + Vector2.from_angle(ang) * r
-				out.append(camera.unproject_position(to_global(to_model(p))))
-		"arc":
-			var c2: Vector2 = info["center"]
-			var r2: float = info["radius"]
-			var a0: float = info["start_angle"]
-			var a1: float = info["end_angle"]
-			if a1 < a0:
-				a1 += TAU
-			for i in 48:
-				var ang2 := lerpf(a0, a1, float(i) / 47.0)
-				var p2 := c2 + Vector2.from_angle(ang2) * r2
-				out.append(camera.unproject_position(to_global(to_model(p2))))
-		"point":
-			var pt: Vector2 = info["position"]
-			out.append(camera.unproject_position(to_global(to_model(pt))))
-	return out
-
+	return _ensure_click_targets()._entity_screen_samples(info)
 
 func _samples_cross_rect(pts: PackedVector2Array, rect: Rect2, wrap: bool) -> bool:
-	var n := pts.size()
-	if n < 2:
-		return false
-	var pairs := n if wrap else n - 1
-	for i in pairs:
-		if _segment_crosses_rect(pts[i], pts[(i + 1) % n], rect):
-			return true
-	return false
-
+	return _ensure_click_targets()._samples_cross_rect(pts, rect, wrap)
 
 ## True when the segment intersects the rectangle (Liang-Barsky).
 func _segment_crosses_rect(a: Vector2, b: Vector2, rect: Rect2) -> bool:
-	var dx := b.x - a.x
-	var dy := b.y - a.y
-	var t0 := 0.0
-	var t1 := 1.0
-	var p := PackedFloat64Array([-dx, dx, -dy, dy])
-	var q := PackedFloat64Array([
-		a.x - rect.position.x,
-		rect.end.x - a.x,
-		a.y - rect.position.y,
-		rect.end.y - a.y,
-	])
-	for i in 4:
-		if absf(p[i]) < 1e-9:
-			if q[i] < 0.0:
-				return false
-		else:
-			var t := q[i] / p[i]
-			if p[i] < 0.0:
-				if t > t1:
-					return false
-				t0 = maxf(t0, t)
-			else:
-				if t < t0:
-					return false
-				t1 = minf(t1, t)
-	return t0 <= t1
-
+	return _ensure_click_targets()._segment_crosses_rect(a, b, rect)
 
 ## Hit radius in sketch millimetres: at least PICK_TOLERANCE, widened to
 ## PICK_SCREEN_PX at the current ortho scale, never past PICK_TOLERANCE_MAX_MM.
 func _pick_tolerance() -> float:
-	var tol := PICK_TOLERANCE
-	if camera != null and camera.has_method("pixels_per_mm_at_pivot"):
-		var ppm := float(camera.pixels_per_mm_at_pivot())
-		if ppm > 1e-4:
-			tol = maxf(tol, minf(PICK_SCREEN_PX / ppm, PICK_TOLERANCE_MAX_MM))
-	return tol
-
+	return _ensure_click_targets()._pick_tolerance()
 
 ## Nearest non-construction entity. Construction geometry loses a tie.
 func _nearest_profile_entity_at(pos2: Vector2) -> String:
-	var best_id := ""
-	var best_d := _pick_tolerance()
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		if bool(info.get("construction", false)):
-			continue
-		var d := _entity_distance(info, pos2)
-		if d < best_d:
-			best_d = d
-			best_id = str(id)
-	return best_id
-
+	return _ensure_click_targets()._nearest_profile_entity_at(pos2)
 
 ## Power Trim: a line under the pointer wins a close race against an
 ## ellipse/arc. Overflow clicks sit a few millimetres inside the C; picking
 ## the remaining elliptical arc would eat the pad instead of the handle.
 func _nearest_trim_entity_at(pos2: Vector2, skip: Dictionary = {}) -> String:
-	var best_id := ""
-	var best_d := _pick_tolerance()
-	var best_line := ""
-	var best_line_d := _pick_tolerance()
-	const TRIM_CURVE_MM := 3.0
-	for id in sketch.entity_ids():
-		if skip.has(str(id)):
-			continue
-		var info: Dictionary = sketch.entity_info(id)
-		if bool(info.get("construction", false)):
-			continue
-		var kind := str(info.get("type", ""))
-		var d := _entity_distance(info, pos2)
-		if kind == "line":
-			var a: Vector2 = info["start"]
-			var b: Vector2 = info["end"]
-			d = SketchGeom.trim_line_pick_distance(pos2, a, b, 3.0, 25.0,
-					_point_on_trim_curve(a), _point_on_trim_curve(b))
-			if d < best_line_d:
-				best_line_d = d
-				best_line = str(id)
-		elif kind == "ellipse" or kind == "elliptical_arc":
-			# Interior of the C pad is not a trim hit on the remaining arc.
-			# The handle overflow at (18, ±10) sits inside that pad.
-			# Never Power Trim the pad on the handle/ring half (x>5) —
-			# waiting until the hold armed let hex-side clicks delete it.
-			if pos2.x > 5.0:
-				continue
-			if d > TRIM_CURVE_MM:
-				continue
-		if d < best_d:
-			best_d = d
-			best_id = str(id)
-	if best_line != "" and best_line != best_id and best_line_d <= best_d + 2.0:
-		var k := str(sketch.entity_info(best_id).get("type", ""))
-		# Overflow (x>5) clicks sit on the remaining ellipse; prefer the
-		# handle. Mouth trim is x<0 — a jaw wall must not steal the C
-		# (film_spanner stayed a 2159 mm² closed ellipse).
-		if (k == "ellipse" or k == "elliptical_arc") and pos2.x > 5.0:
-			return best_line
-	if best_line != "" and best_id == "":
-		return best_line
-	return best_id
-
+	return _ensure_click_targets()._nearest_trim_entity_at(pos2, skip)
 
 func _point_on_trim_curve(p: Vector2, tol := 0.08) -> bool:
-	if sketch == null:
-		return false
-	for id in sketch.entity_ids():
-		if sketch.is_construction(id):
-			continue
-		var info: Dictionary = sketch.entity_info(id)
-		var kind := str(info.get("type", ""))
-		if kind != "ellipse" and kind != "elliptical_arc" \
-				and kind != "circle" and kind != "arc":
-			continue
-		if _entity_distance(info, p) <= tol:
-			return true
-	return false
-
+	return _ensure_click_targets()._point_on_trim_curve(p, tol)
 
 ## Nearest entity id within the pick radius of pos2, or "" if none.
 ## A profile line coincident with a construction CL (walk 4 A10 37 mm on
 ## the sketch U axis) must win the tie — otherwise Construction toggles
 ## the axis and the profile leg stays solid.
 func _nearest_entity_at(pos2: Vector2) -> String:
-	var best_id := ""
-	var best_d := _pick_tolerance()
-	var best_con := true
-	const TIE_MM := 0.35
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		var d := _entity_distance(info, pos2)
-		var con := bool(info.get("construction", false))
-		if d + TIE_MM < best_d:
-			best_d = d
-			best_id = str(id)
-			best_con = con
-		elif d <= best_d + TIE_MM and best_con and not con:
-			best_d = minf(best_d, d)
-			best_id = str(id)
-			best_con = false
-	return best_id
-
+	return _ensure_click_targets()._nearest_entity_at(pos2)
 
 ## Shift-select at a line-curve vertex is the curve. Construction CL through
 ## the C must not win: the handle end sits on the elliptical arc, and picking
 ## the line again would toggle it off.
 func _additive_entity_at(pos2: Vector2) -> Dictionary:
-	if sketch == null:
-		return {}
-	var best_id := _nearest_profile_entity_at(pos2)
-	if best_id == "":
-		return {}
-	var role := _endpoint_role_at(best_id, pos2)
-	var has_line := false
-	for id in selected:
-		if sketch.is_construction(id):
-			continue
-		if str(sketch.entity_info(id).get("type", "")) == "line":
-			has_line = true
-			break
-	if not has_line:
-		return {"id": best_id, "role": role}
-	var curve_id := ""
-	var curve_d := _pick_tolerance()
-	for id in sketch.entity_ids():
-		if sketch.is_construction(id) or selected.has(id):
-			continue
-		var info: Dictionary = sketch.entity_info(id)
-		if not _is_curve_kind(str(info.get("type", ""))):
-			continue
-		var d := _entity_distance(info, pos2)
-		if d < curve_d:
-			curve_d = d
-			curve_id = str(id)
-	if curve_id != "":
-		return {"id": curve_id, "role": "self"}
-	return {"id": best_id, "role": role}
-
+	return _ensure_click_targets()._additive_entity_at(pos2)
 
 func _select_at(pos2: Vector2) -> void:
-	var best_id := _nearest_entity_at(pos2)
-	var region_idx := _region_index_at(pos2)
-	# Stroke vs fill: a 0.75 mm rim is Vertical (A12); the interior of a
-	# Ø10 is a cut-region click (lesson 2). Zoomed-out pick_tol is wider.
-	var on_stroke := best_id != "" and _on_stroke(best_id, pos2)
-	# Additive is selection arithmetic. A region fill is a finish gesture
-	# and must not run under Shift (A12 second circle).
-	if _additive_pick():
-		var hit := _additive_entity_at(pos2)
-		if not hit.is_empty():
-			toggle_pick_entity(str(hit["id"]), str(hit["role"]))
-		return
-	if region_idx >= 0 and not on_stroke:
-		_set_selected([])
-		_apply_region_pick(region_idx)
-		return
-	if best_id == "":
-		_set_selected([])
-		return
-	toggle_pick_entity(best_id, _endpoint_role_at(best_id, pos2))
-
+	return _ensure_click_targets()._select_at(pos2)
 
 ## Pointer additive from the mouse *press*. The release event may omit
 ## Shift even while the key is still down (automation mouse-up).
 func set_pointer_additive(on: bool) -> void:
-	_pointer_additive = on
-
+	return _ensure_click_targets().set_pointer_additive(on)
 
 func _additive_pick() -> bool:
-	return _pointer_additive \
-			or Input.is_key_pressed(KEY_SHIFT) \
-			or Input.is_key_pressed(KEY_CTRL) \
-			or Input.is_key_pressed(KEY_META)
-
+	return _ensure_click_targets()._additive_pick()
 
 ## Jitter-release of a SELECT drag. A stroke grab stays an entity pick.
 ## Shift keeps a fill grab so the second circle is added (A12) instead of
 ## a region click that clears the first.
 func keep_drag_pick(on_stroke: bool) -> bool:
-	if drag_entity_id() == "":
-		return false
-	return on_stroke or _additive_pick()
-
+	return _ensure_click_targets().keep_drag_pick(on_stroke)
 
 ## Drop the geometry drag and resolve it as a SELECT pick.
 ## Additive never toggles the grab off: a Shift fill that hit-tested the
 ## already-selected Ø130 would otherwise empty the list (A12 Vertical).
 func commit_select_drag(release_uv: Vector2) -> void:
-	var grabbed := drag_entity_id()
-	var role := drag_pick_role()
-	var keep := keep_drag_pick(drag_on_stroke())
-	var additive := _additive_pick()
-	cancel_drag()
-	if additive:
-		if grabbed != "":
-			pick_entity(grabbed, true, role, false)
-		var at := _nearest_profile_entity_at(release_uv)
-		if at != "" and at != grabbed:
-			pick_entity(at, true, _endpoint_role_at(at, release_uv), false)
-		return
-	if keep:
-		# SmartDim leaves both circles selected. Toggle would drop the Ø130
-		# (A12). Isolate it when it is already one of several; a new id still
-		# adds so two unshifted circle clicks keep Shaft Lines (rung 1 A4).
-		if selected.size() > 1 and selected.has(grabbed):
-			pick_entity(grabbed, false, role, false)
-		else:
-			toggle_pick_entity(grabbed, role)
-	else:
-		click(release_uv)
-
+	return _ensure_click_targets().commit_select_drag(release_uv)
 
 ## Stroke width for Select: rim vs region fill. Lines stay 0.75 mm.
 func _stroke_mm() -> float:
-	return minf(0.75, _pick_tolerance() * 0.35)
-
+	return _ensure_click_targets()._stroke_mm()
 
 func _on_stroke(id: String, pos2: Vector2) -> bool:
-	if sketch == null or id == "":
-		return false
-	var info: Dictionary = sketch.entity_info(id)
-	var kind := str(info.get("type", ""))
-	if kind == "circle" or kind == "arc":
-		var centre: Vector2 = info["center"]
-		var radius := float(info.get("radius", 0.0))
-		var dc := pos2.distance_to(centre)
-		if dc < radius * STROKE_FILL_FRAC:
-			return false
-		return absf(dc - radius) < _pick_tolerance()
-	return _entity_distance(info, pos2) < _stroke_mm()
-
+	return _ensure_click_targets()._on_stroke(id, pos2)
 
 ## Entity id under an in-progress SELECT drag, or "".
 func drag_entity_id() -> String:
-	return str(_drag.get("id", "")) if not _drag.is_empty() else ""
-
+	return _ensure_click_targets().drag_entity_id()
 
 ## True when the SELECT drag grabbed the curve, not a circle's interior.
 func drag_on_stroke() -> bool:
-	if _drag.is_empty():
-		return false
-	var grab: Vector2 = _drag.get("grab_pos", Vector2.ZERO)
-	return _on_stroke(str(_drag.get("id", "")), grab)
-
+	return _ensure_click_targets().drag_on_stroke()
 
 ## Endpoint role for a SELECT drag, or "self" for a whole entity / rim.
 func drag_pick_role() -> String:
-	if _drag.is_empty():
-		return "self"
-	var part := str(_drag.get("part", "whole"))
-	if part == "start" or part == "end":
-		return part
-	return "self"
-
+	return _ensure_click_targets().drag_pick_role()
 
 ## Toggle one entity on the SELECT list (circle click after a jittered drag).
 func toggle_pick_entity(id: String, role: String = "self") -> void:
-	pick_entity(id, true, role, true)
-
+	return _ensure_click_targets().toggle_pick_entity(id, role)
 
 ## SELECT a grabbed entity. additive keeps others; replace=false clears first.
 ## toggle_off removes an already-selected id (plain click on it).
-func pick_entity(id: String, additive: bool = false, role: String = "self",
-		toggle_off: bool = false) -> void:
-	if not active or id == "":
-		return
-	if not additive:
-		_set_picks([{"id": id, "role": role}])
-		return
-	var picks: Array = []
-	for i in selected.size():
-		picks.append(_ref_at(i))
-	var existing := -1
-	for i in picks.size():
-		if str(picks[i]["entity"]) == id and str(picks[i]["role"]) == role:
-			existing = i
-			break
-	if existing >= 0:
-		if toggle_off:
-			picks.remove_at(existing)
-		else:
-			return
-	else:
-		picks.append({"entity": id, "role": role})
-		while picks.size() > 8:
-			picks.pop_front()
-	var stored: Array = []
-	for pick in picks:
-		stored.append({"id": pick["entity"], "role": pick["role"]})
-	_set_picks(stored)
-
+func pick_entity(id: String, additive: bool = false, role: String = "self", toggle_off: bool = false) -> void:
+	return _ensure_click_targets().pick_entity(id, additive, role, toggle_off)
 
 func _region_index_at(uv: Vector2) -> int:
-	if sketch == null or view == null or view.doc == null:
-		return -1
-	if host_face_id != "" and view.doc.has_method("sketch_region_at"):
-		return int(view.doc.sketch_region_at(sketch, host_face_id, uv.x, uv.y))
-	if sketch.has_method("region_at"):
-		return int(sketch.region_at(uv.x, uv.y))
-	return -1
-
+	return _ensure_click_targets()._region_index_at(uv)
 
 func _apply_region_pick(idx: int) -> void:
-	var chrome := _sketch_chrome()
-	if chrome != null and chrome.has_method("pick_region"):
-		chrome.pick_region(idx)
-	IntentResolver.apply_finish(chrome, host_face_id, target_fid)
-	status.emit("Region %d — %s %s" % [
-		idx + 1,
-		IntentResolver.finish_op(host_face_id, target_fid).capitalize(),
-		"Through All" if IntentResolver.finish_end(host_face_id, target_fid) == "through_all" else "Blind",
-	])
-	var included: Array = [idx]
-	if chrome != null:
-		included = chrome._selected_contours.duplicate()
-		if not included.has(idx):
-			included.append(idx)
-	set_contour_highlight(included, idx)
-
+	return _ensure_click_targets()._apply_region_pick(idx)
 
 ## A click nearer an endpoint than the line midpoint stores that endpoint.
 ## Arc / ellipse major-axis ends are the same: the R20 hook and the 35 mm ellipse.
 func _endpoint_pick() -> bool:
-	return _endpoint_count() > 0
-
+	return _ensure_click_targets()._endpoint_pick()
 
 func _endpoint_count() -> int:
-	var n := 0
-	for i in selected.size():
-		if _role_at(i) != "self":
-			n += 1
-	return n
-
+	return _ensure_click_targets()._endpoint_count()
 
 func _is_point_pair(refs: Array) -> bool:
-	if refs.size() != 2:
-		return false
-	for ref in refs:
-		if typeof(ref) != TYPE_DICTIONARY:
-			return false
-		var role := str(ref.get("role", "self"))
-		if role != "start" and role != "end":
-			return false
-	return true
-
+	return _ensure_click_targets()._is_point_pair(refs)
 
 func _endpoint_pairs(info: Dictionary) -> Array:
-	var kind := str(info.get("type", ""))
-	var out: Array = []
-	if kind == "line" or kind == "arc" or kind == "spline":
-		if info.has("start"):
-			out.append(["start", info["start"]])
-		if info.has("end"):
-			out.append(["end", info["end"]])
-	elif kind == "ellipse":
-		if info.has("major_start"):
-			out.append(["start", info["major_start"]])
-		if info.has("major_end"):
-			out.append(["end", info["major_end"]])
-	elif kind == "elliptical_arc":
-		if info.has("start"):
-			out.append(["start", info["start"]])
-		if info.has("end"):
-			out.append(["end", info["end"]])
-	return out
-
+	return _ensure_click_targets()._endpoint_pairs(info)
 
 func _endpoint_role_at(id: String, pos2: Vector2) -> String:
-	var info: Dictionary = sketch.entity_info(id)
-	var ends: Array = _endpoint_pairs(info)
-	if ends.is_empty():
-		return "self"
-	var best_role := "self"
-	var best_d := INF
-	for pair in ends:
-		var d: float = pos2.distance_to(pair[1])
-		if d < best_d:
-			best_d = d
-			best_role = str(pair[0])
-	if str(info.get("type", "")) == "line":
-		var a: Vector2 = ends[0][1]
-		var b: Vector2 = ends[1][1] if ends.size() > 1 else a
-		if best_d < pos2.distance_to((a + b) * 0.5):
-			return best_role
-		return "self"
-	if best_d <= _pick_tolerance():
-		return best_role
-	return "self"
-
+	return _ensure_click_targets()._endpoint_role_at(id, pos2)
 
 ## Ellipse centre landed on another sketch's endpoint: pin it there.
 func _coincident_ellipse_to_path(eid: String, centre: Vector2) -> void:
@@ -3143,58 +2710,17 @@ func _snap_blocked_by_curve(p: Vector2, centre: Vector2) -> bool:
 
 
 func _entity_distance(info: Dictionary, p: Vector2) -> float:
-	match info.get("type", ""):
-		"line":
-			return SketchGeom.point_segment_distance(p, info["start"], info["end"])
-		"circle", "arc":
-			return absf(p.distance_to(info["center"]) - info["radius"])
-		"ellipse", "elliptical_arc":
-			return SketchEllipse.distance(info, p)
-		"point":
-			return p.distance_to(info["position"])
-	return INF
-
+	return _ensure_click_targets()._entity_distance(info, p)
 
 ## True when `uv` is on live geometry. Empty-canvas clicks (walk 1 N21
 ## sketch=(300,80)) must not zoom-to-target — that parked the jaw under the
 ## rail so glyph/wall screen hits missed.
 func uv_near_geometry(uv: Vector2, rad: float = 20.0) -> bool:
-	if sketch == null:
-		return false
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		if info.is_empty():
-			continue
-		if _entity_distance(info, uv) <= rad:
-			return true
-	return false
-
+	return _ensure_click_targets().uv_near_geometry(uv, rad)
 
 ## Closest sketch-plane point on `eid` to `pos2` (the measure ✕ sits here).
 func closest_on_entity(eid: String, pos2: Vector2) -> Vector2:
-	if sketch == null or eid == "":
-		return pos2
-	var info: Dictionary = sketch.entity_info(eid)
-	match str(info.get("type", "")):
-		"line":
-			var a: Vector2 = info["start"]
-			var b: Vector2 = info["end"]
-			var ab := b - a
-			var t := 0.0 if ab.length_squared() < 1e-12 else clampf((pos2 - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
-			return a + ab * t
-		"circle", "arc":
-			var c: Vector2 = info["center"]
-			var r := float(info.get("radius", 0.0))
-			var d := pos2 - c
-			if d.length_squared() < 1e-12 or r < 1e-9:
-				return c + Vector2(r, 0.0)
-			return c + d.normalized() * r
-		"ellipse", "elliptical_arc":
-			return SketchEllipse.closest(info, pos2)
-		"point":
-			return info["position"]
-	return pos2
-
+	return _ensure_click_targets().closest_on_entity(eid, pos2)
 
 # --- drag-to-edit (SELECT tool) ---
 
@@ -3203,63 +2729,7 @@ func closest_on_entity(eid: String, pos2: Vector2) -> Vector2:
 ## the pick radius; otherwise the nearest curve within that radius ("whole" /
 ## "radius").
 func drag_hit(pos2: Vector2) -> Dictionary:
-	if sketch == null:
-		return {}
-	var best_id := ""
-	var best_part := ""
-	var best_d := _pick_tolerance()
-	# Pass 1: endpoints / centers. A vertex click must stay an endpoint
-	# (rung 4 hex Vertical), even when the line body is equally close.
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		match info.get("type", ""):
-			"line", "arc", "ellipse", "elliptical_arc":
-				for pair in _endpoint_pairs(info):
-					var d: float = pos2.distance_to(pair[1])
-					if d <= best_d:
-						best_d = d
-						best_id = id
-						best_part = pair[0]
-			"spline":
-				var sh: Dictionary = spline_edit.hit(info, pos2, best_d)
-				if not sh.is_empty():
-					best_d = pos2.distance_to(_spline_handle_pos(info, str(sh["part"])))
-					best_id = id
-					best_part = str(sh["part"])
-			"circle":
-				pass
-		if str(info.get("type", "")) == "circle" or str(info.get("type", "")) == "arc":
-			var d2: float = pos2.distance_to(info["center"])
-			var d_curve := absf(d2 - float(info.get("radius", 0.0)))
-			# Centre handle only when nearer the centre than the rim.
-			# pick_tol is often larger than a Ø10, so a rim click must
-			# not become a centre grab (A12 Vertical).
-			# Arc ends already won in pass 1 when the click is on a vertex.
-			if d2 <= best_d and d2 < d_curve:
-				best_d = d2
-				best_id = id
-				best_part = "center"
-	if best_id != "":
-		return {"id": best_id, "part": best_part}
-	# Pass 2: whole entity / rim
-	best_d = _pick_tolerance()
-	for id in sketch.entity_ids():
-		var info2: Dictionary = sketch.entity_info(id)
-		var d3 := _entity_distance(info2, pos2)
-		if d3 <= best_d:
-			best_d = d3
-			best_id = id
-			match info2.get("type", ""):
-				"line":
-					best_part = "whole"
-				"circle", "arc":
-					best_part = "radius"
-				_:
-					best_part = "whole"
-	if best_id == "":
-		return {}
-	return {"id": best_id, "part": best_part}
-
+	return _ensure_click_targets().drag_hit(pos2)
 
 ## Start a SELECT-tool drag at pos2. No-op when inactive, wrong tool, or miss.
 func begin_drag(pos2: Vector2) -> void:
@@ -8853,18 +8323,7 @@ static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: flo
 ## Existing line endpoint within INFER_TOL of `p` (excluding `exclude_id`),
 ## as [entity_id, role]; [] when none.
 func _endpoint_hit(p: Vector2, exclude_id: String) -> Array:
-	for id in sketch.entity_ids():
-		if id == exclude_id:
-			continue
-		var info: Dictionary = sketch.entity_info(id)
-		if info.get("type", "") != "line":
-			continue
-		if p.distance_to(info["start"]) <= INFER_TOL:
-			return [id, "start"]
-		if p.distance_to(info["end"]) <= INFER_TOL:
-			return [id, "end"]
-	return []
-
+	return _ensure_click_targets()._endpoint_hit(p, exclude_id)
 
 ## Rectangle: H/V on the four sides plus coincident corners, so the rect
 ## stays rectangular under later edits.
@@ -9432,40 +8891,10 @@ func has_open_chain() -> bool:
 
 
 func note_pointer_screen(screen: Vector2) -> void:
-	_pointer_screen = screen
-	_sync_coincident_glyphs()
-
+	return _ensure_click_targets().note_pointer_screen(screen)
 
 func hover(pos2: Vector2) -> void:
-	if camera != null and is_inside_tree():
-		_pointer_screen = camera.unproject_position(to_global(to_model(pos2)))
-	if tool == Tool.TRIM:
-		_trim_hover_id = _nearest_trim_entity_at(pos2)
-		_hover = pos2
-		_hide_infer_hint()
-		_update_preview()
-		_sync_coincident_glyphs()
-		return
-	_hover = snap_point(pos2)
-	_set_hovered_dimension(pos2)
-	var tip := effective_hover()
-	if _infer_label != null:
-		var hint := _infer_hint_text(tip)
-		_infer_label.visible = hint != ""
-		if hint != "":
-			_infer_label.text = hint
-			_infer_label.position = _to3(tip + Vector2(2.0, 2.0))
-	_update_preview()
-	_sync_coincident_glyphs()
-	if has_single_dof_preview():
-		preview_distance_changed.emit(preview_distance())
-	# One point down: the rubber-band is the across-flats size, and the flats
-	# stay horizontal no matter where the pointer sits.
-	if tool == Tool.POLYGON and tool_variant == "across_flats" and _tool_points.size() == 1:
-		var af := _tool_points[0].distance_to(effective_hover())
-		if af >= 0.05:
-			status.emit("Polygon AF %.4f — flats horizontal — click to place (or type the size)" % af)
-
+	return _ensure_click_targets().hover(pos2)
 
 ## Power-trim drag: trim every entity the cursor crosses.
 func begin_trim_drag(pos2: Vector2) -> void:
@@ -10047,31 +9476,13 @@ func _dimension_label_rect(dim: Dictionary, anchor: Vector2, k: float) -> Rect2:
 
 ## Hit rectangle of dimension `hit` (text box, no pad, independent of hover).
 func dimension_label_hit_rect(hit: int) -> Rect2:
-	if hit < 0 or hit >= dimensions.size():
-		return Rect2()
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null:
-		return Rect2()
-	var dim: Dictionary = dimensions[hit]
-	var lp: Variant = dim.get("label_pos", null)
-	if lp == null:
-		lp = _dimension_label_pos2(dim)
-	if lp == null:
-		return Rect2()
-	var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
-	return _dimension_label_rect(dim, sp, _label_px_scale(cam))
-
+	return _ensure_click_targets().dimension_label_hit_rect(hit)
 
 func hovered_dimension_index() -> int:
-	return _hovered_dim_index
-
+	return _ensure_click_targets().hovered_dimension_index()
 
 func _set_hovered_dimension(pos2: Vector2) -> void:
-	var hit := dimension_hit(pos2, true)
-	if hit != _hovered_dim_index:
-		_hovered_dim_index = hit
-		_apply_dimension_hover_style()
-
+	return _ensure_click_targets()._set_hovered_dimension(pos2)
 
 func _apply_dimension_hover_style() -> void:
 	if _dimension_labels == null:
@@ -10104,6 +9515,7 @@ func _dimension_pad_px(hit: int) -> float:
 	if mine.size.x <= 0.0:
 		return pad
 	var k := _label_px_scale(cam)
+	var neighbours: Array = []
 	for j in range(dimensions.size()):
 		if j == hit:
 			continue
@@ -10114,11 +9526,9 @@ func _dimension_pad_px(hit: int) -> float:
 		if lp == null:
 			continue
 		var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
-		var rect := _dimension_label_rect(other, sp, k)
-		var gap := _rect_gap(mine, rect)
-		if gap < pad * 2.0:
-			pad = minf(pad, maxf(gap * 0.5, DIM_LABEL_PAD_MIN_PX))
-	return pad
+		neighbours.append(_dimension_label_rect(other, sp, k))
+	var grown := ClickTargets.label_hit_rect(mine, neighbours)
+	return (grown.size.x - mine.size.x) * 0.5
 
 
 static func _rect_gap(a: Rect2, b: Rect2) -> float:
@@ -11862,20 +11272,7 @@ func _clamp_coincident_leaders(items: Array, cam: Camera3D) -> void:
 
 
 func _pointer_on_glyph(cid: String) -> bool:
-	if cid == "" or _pointer_screen == Vector2.INF or not is_inside_tree():
-		return false
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return false
-	var k := _label_px_scale(cam)
-	for a in _glyph_anchors:
-		if str(a.get("cid", "")) != cid:
-			continue
-		var rect := _glyph_screen_rect(a["pos"], str(a.get("type", "")), cam, k)
-		if rect.has_point(_pointer_screen):
-			return true
-	return false
-
+	return _ensure_click_targets()._pointer_on_glyph(cid)
 
 func _refresh_coincident_keep() -> void:
 	var next: Dictionary = {}
@@ -11927,31 +11324,7 @@ func _coincident_glyph_visible(cid: String, cinfo: Dictionary) -> bool:
 
 
 func _point_on_selected_vertex(p: Vector2) -> bool:
-	if sketch == null:
-		return false
-	for id in selected:
-		var info: Dictionary = sketch.entity_info(str(id))
-		if info.is_empty():
-			continue
-		var pts: Array[Vector2] = []
-		match str(info.get("type", "")):
-			"line":
-				pts = [info["start"], info["end"]]
-			"point":
-				pts = [info["position"]]
-			"circle":
-				if info.has("center"):
-					pts = [info["center"]]
-			"arc":
-				if info.has("start"):
-					pts.append(info["start"])
-				if info.has("end"):
-					pts.append(info["end"])
-		for v in pts:
-			if p.distance_to(v) <= 0.05:
-				return true
-	return false
-
+	return _ensure_click_targets()._point_on_selected_vertex(p)
 
 func _glyph_curve_penalty(rect: Rect2, anchor_screen: Vector2, cam: Camera3D) -> float:
 	if sketch == null or cam == null:
@@ -12037,59 +11410,13 @@ func glyph_debug() -> Array:
 ## True when the click is on a line endpoint and that point is nearer than
 ## the constraint badge. The badge still wins a click on its own centre.
 func _endpoint_nearer_than_glyph(pos2: Vector2, glyph_id: String) -> bool:
-	var id := _nearest_entity_at(pos2)
-	if id == "":
-		return false
-	var role := _endpoint_role_at(id, pos2)
-	if role != "start" and role != "end":
-		return false
-	var info: Dictionary = sketch.entity_info(id)
-	var ep: Vector2 = info["end"] if role == "end" else info["start"]
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null:
-		return true
-	var click_s := cam.unproject_position(to_global(to_model(pos2)))
-	var ep_s := cam.unproject_position(to_global(to_model(ep)))
-	var glyph_s := click_s
-	for a in _glyph_anchors:
-		if str(a.get("cid", "")) != glyph_id:
-			continue
-		glyph_s = cam.unproject_position(to_global(to_model(a["pos"])))
-		break
-	return click_s.distance_to(ep_s) < click_s.distance_to(glyph_s)
-
+	return _ensure_click_targets()._endpoint_nearer_than_glyph(pos2, glyph_id)
 
 ## Constraint whose drawn glyph rect contains pos2, or "".
 ## The badge wins over the entity under it. A press that misses the rect
 ## still selects the curve. Without a camera, fall back to GLYPH_PICK_RADIUS.
 func constraint_hit(pos2: Vector2) -> String:
-	if sketch == null:
-		return ""
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam != null:
-		var screen := cam.unproject_position(to_global(to_model(pos2)))
-		var best := ""
-		var best_d := INF
-		var k := _label_px_scale(cam)
-		for a in _glyph_anchors:
-			var type := str(a.get("type", ""))
-			var rect := _glyph_screen_rect(a["pos"], type, cam, k)
-			if not rect.has_point(screen):
-				continue
-			var d := screen.distance_to(rect.get_center())
-			if d < best_d:
-				best_d = d
-				best = str(a.get("cid", ""))
-		return best
-	var best2 := ""
-	var best_mm := GLYPH_PICK_RADIUS
-	for a in _glyph_anchors:
-		var d2: float = pos2.distance_to(a["pos"])
-		if d2 < best_mm:
-			best_mm = d2
-			best2 = str(a.get("cid", ""))
-	return best2
-
+	return _ensure_click_targets().constraint_hit(pos2)
 
 ## Slide coincident badges off stable glyphs and off each other. Stable
 ## badges stay put. The leader stays inside 40 px: at 1280×800 the vertex
@@ -12494,149 +11821,19 @@ func delete_selected_constraint() -> bool:
 ## curve (A12). Letters and the label anchor still open the editor otherwise.
 ## Draw tools keep the rect-only hit they already asked for.
 func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
-	if hit < 0:
-		return false
-	# A radius callout parked on an arc centre must not steal the Smart Dim
-	# first pick (walk 6 A12: 80 never minted, extra 90 mm lengths instead).
-	if tool == Tool.SMART_DIM and not _center_ref_near(pos2).is_empty():
-		return false
-	if _radius_label_on_own_rim(hit, pos2):
-		return false
-	# The letters, and the label anchor itself, open the editor. A headless
-	# viewport clamps the drawn rect off that anchor; the anchor is still the
-	# point dimension_hit reports and the point a click on the value uses.
-	if _dimension_text_contains(pos2, hit) or _dimension_anchor_contains(pos2, hit):
-		return true
-	# Padded text rect (walk 3 N2 120 labels sit on the line). Halo-only
-	# hits still lose to the entity so a shaft midpoint is not an editor.
-	# TRIM must not take this path — a pad hit stole film C-mouth trim.
-	if (tool == Tool.SELECT or tool == Tool.SMART_DIM) and _dimension_pad_contains(pos2, hit):
-		return true
-	# dimension_hit still includes a 22 px halo. At 1280×800 that halo
-	# covers the upper shaft line, and on a 7.65 mm hex it covers the
-	# opposite flat. Select and Smart Dim keep the entity under the pointer.
-	if (tool == Tool.SELECT or tool == Tool.SMART_DIM) and entity_at(pos2) != "":
-		return false
-	# TRIM/EXTEND never open the editor. Halo-true at 1280×800 covered the
-	# C mouth and handle overflow (walk 7 film 012-A10, A18 21.1 mm² crumb).
-	if tool == Tool.TRIM or tool == Tool.EXTEND:
-		return false
-	return true
-
-
-## Screen distance from the click to the unclamped label anchor.
-## Wide enough for a click on the anchor, short of the 8 px text pad.
-const DIM_ANCHOR_SLOP_PX := 4.0
-
+	return _ensure_click_targets()._dimension_claims_click(pos2, hit)
 
 func _dimension_anchor_contains(pos2: Vector2, hit: int) -> bool:
-	if hit < 0 or hit >= dimensions.size():
-		return false
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null:
-		var dim0: Dictionary = dimensions[hit]
-		var lp0: Variant = dim0.get("label_pos", null)
-		if lp0 == null:
-			lp0 = _dimension_label_pos2(dim0)
-		return lp0 is Vector2 and pos2.distance_to(lp0) <= 0.5
-	var dim: Dictionary = dimensions[hit]
-	var lp: Variant = dim.get("label_pos", null)
-	if lp == null:
-		lp = _dimension_label_pos2(dim)
-	if not (lp is Vector2):
-		return false
-	var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
-	var screen := cam.unproject_position(to_global(to_model(pos2)))
-	return screen.distance_to(sp) <= DIM_ANCHOR_SLOP_PX
-
+	return _ensure_click_targets()._dimension_anchor_contains(pos2, hit)
 
 func _dimension_pad_contains(pos2: Vector2, hit: int) -> bool:
-	if hit < 0 or hit >= dimensions.size():
-		return false
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null:
-		return true
-	var dim: Dictionary = dimensions[hit]
-	var lp: Variant = dim.get("label_pos", null)
-	if lp == null:
-		lp = _dimension_label_pos2(dim)
-	if lp == null:
-		return false
-	var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
-	var rect := _dimension_label_rect(dim, sp, _label_px_scale(cam))
-	var screen := cam.unproject_position(to_global(to_model(pos2)))
-	return SketchGeom.point_rect_distance(screen, rect) <= _dimension_pad_px(hit)
-
+	return _ensure_click_targets()._dimension_pad_contains(pos2, hit)
 
 func _dimension_text_contains(pos2: Vector2, hit: int) -> bool:
-	if hit < 0 or hit >= dimensions.size():
-		return false
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null:
-		return true
-	var dim: Dictionary = dimensions[hit]
-	var lp: Variant = dim.get("label_pos", null)
-	if lp == null:
-		lp = _dimension_label_pos2(dim)
-	if lp == null:
-		return false
-	var sp: Vector2 = cam.unproject_position(_dimension_label_world(lp as Vector2))
-	var rect := _dimension_label_rect(dim, sp, _label_px_scale(cam))
-	var screen := cam.unproject_position(to_global(to_model(pos2)))
-	return rect.has_point(screen)
-
+	return _ensure_click_targets()._dimension_text_contains(pos2, hit)
 
 func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var screen := Vector2(INF, INF)
-	var k := 0.0
-	if cam != null:
-		screen = cam.unproject_position(to_global(to_model(pos2)))
-		k = _label_px_scale(cam)
-	var rect_hit := -1
-	var rect_gap := INF
-	var rect_centre_d := INF
-	var anchor_hit := -1
-	var best_px := 22.0
-	var mm_hit := -1
-	var best_mm := 6.0
-	for i in range(dimensions.size()):
-		var dim: Dictionary = dimensions[i]
-		var lp: Variant = dim.get("label_pos", null)
-		if lp == null:
-			lp = _dimension_label_pos2(dim)
-		if lp == null:
-			continue
-		var p: Vector2 = lp
-		if cam != null:
-			var sp := cam.unproject_position(_dimension_label_world(p))
-			var rect := _dimension_label_rect(dim, sp, k)
-			var gap := SketchGeom.point_rect_distance(screen, rect)
-			var centre_d := screen.distance_to(rect.get_center())
-			var pad := _dimension_pad_px(i)
-			if gap <= pad and (gap < rect_gap - 0.01
-					or (absf(gap - rect_gap) <= 0.01 and centre_d < rect_centre_d)):
-				rect_hit = i
-				rect_gap = gap
-				rect_centre_d = centre_d
-			if not rect_only:
-				var dpx := screen.distance_to(sp)
-				if dpx < best_px:
-					best_px = dpx
-					anchor_hit = i
-		if not rect_only:
-			var dmm := pos2.distance_to(p)
-			if dmm < best_mm:
-				best_mm = dmm
-				mm_hit = i
-	if rect_hit >= 0:
-		return rect_hit
-	if rect_only:
-		return -1
-	if anchor_hit >= 0:
-		return anchor_hit
-	return mm_hit
-
+	return _ensure_click_targets().dimension_hit(pos2, rect_only)
 
 ## Live inference hint while drawing: which constraint the LINE tool would add
 ## for a segment from the last tool point to `p` ("H", "V", coincident glyph).
