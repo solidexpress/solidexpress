@@ -55,6 +55,31 @@ Cross-cluster edges (via SketchMode wrappers for now): `_dimension_display_value
 | 5 Critique | **9/10** | named layout library; wrappers; rects identical |
 | 6 Side-effect snapshots | match | suite goldens identical; no snapshot fail |
 
+### Step 8b SketchTrim + SketchJawTrim
+
+Moved 61 trim functions: 15 into `sketch_trim.gd` (`class_name SketchTrim`) and
+46 opening-specific helpers into `sketch_jaw_trim.gd` (`class_name SketchJawTrim`,
+quarantine header). `_trim_trail` / `_trim_trail_pts` moved with forwarding
+accessors. Cross-cluster: `trim_at` → `_trim_open_jaw` via SketchMode wrapper.
+
+- sketch_mode **10057 → 8636**
+- `sketch_trim.gd` **318** lines / **17** funcs, tutorial **23** (jaw 12, c_pad 8)
+- `sketch_jaw_trim.gd` **1462** lines / **48** funcs, tutorial **168** (jaw 157)
+- holders ALLOW_FILES (wrappers on SketchMode are the counted names)
+- Godot 4.7: `sm._set_selected([])` from a helper is an untyped Array; use
+  `Array[String]`. Dict `"k": plane.to_uv` was parsed as a type annotation.
+
+### Step 8b gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8a. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 10057→8636 |
+| 4 8-walk confirm | pending | after 8d and 8j |
+| 5 Critique | **9/10** | named trim libraries; wrappers; jaw helpers quarantined |
+| 6 Side-effect snapshots | match | trim suites green |
+
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
 (step 6 #296). No PR. Andy merges.

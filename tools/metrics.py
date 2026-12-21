@@ -66,6 +66,8 @@ ALLOW_FILES = {
     # second source. Stage 1 libraries that SketchMode still wraps.
     'game/scripts/sketch_session.gd',
     'game/scripts/sketch_label_layout.gd',
+    'game/scripts/sketch_jaw_trim.gd',
+    'game/scripts/sketch_trim.gd',
 }
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}
