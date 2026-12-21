@@ -1,0 +1,4 @@
+script=run_sketch_label_layout.gd
+tier=ci
+timeout=90
+render=dummy

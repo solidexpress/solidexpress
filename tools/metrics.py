@@ -62,8 +62,10 @@ ALLOW_TOKENS = [
     r'walkthrough',
 ]
 ALLOW_FILES = {
-    # Field names stay on SketchMode accessors; the holder is not a second source.
+    # Field/method names stay on SketchMode accessors; the holder is not a
+    # second source. Stage 1 libraries that SketchMode still wraps.
     'game/scripts/sketch_session.gd',
+    'game/scripts/sketch_label_layout.gd',
 }
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}

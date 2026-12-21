@@ -12,15 +12,48 @@ sketch_mode 9185–11783 (97 funcs, 2460 lines).
 
 | Gate | Count | Notes |
 |---|---|---|
-| 1 Kernel | pending OCCT on this VM (step 7 after **518/0** + sxvoice **8/0**) | re-run |
+| 1 Kernel | **518/0** + sxvoice **8/0** (12099 + 8) | this VM after OCCT `~/.local/opt/occt-8.0.1` |
 | 2 Godot full | pending (step 7 after **275/0**) | +1 suite expected (`sketch_label_layout`) |
-| 3 Lint + ratchet | lint_suites pending; ratchet **ok** at start (largest 12308) | re-run |
+| 3 Lint + ratchet | lint_suites **279** ok at start (99 ci, 176 full, 4 known-red); ratchet **ok** (largest 12308) | |
 | 4 8-walk confirm | pending (step 7 after **77/44/46/32/36/46/46/48**) | re-run after 8d and 8j |
 | 5 Critique | **9/10** | no product change at baseline |
 | 6 Side-effect snapshots | match start | no move at baseline |
 
 - step 8, cut `cursor/stage1-step08-sketch-split-20261221` from `e39dcdfb`, lines 12308/7466/4830
 - step 8, tutorial hits in sketch_mode **549** (jaw 312, c_pad 120, walk 43, golden 33)
+
+### Step 8a SketchLabelLayout
+
+Moved 97 layout/glyph functions to `game/scripts/sketch_label_layout.gd`
+(`class_name SketchLabelLayout`, bind(host) like ClickTargets). Same-name
+wrappers stay on SketchMode. `_coincident_sig` moved with a forwarding
+accessor. Hit tests stay on ClickTargets (step 7).
+
+Tutorial specials to generalize (moved verbatim): `_is_jaw_callout`,
+`_is_jaw_angle_ids`, `_is_jaw_width_ids`, `_separate_capped_jaw_labels`,
+`_jaw_side_push_px`, `_jaw_vert_push_px`.
+
+Cross-cluster edges (via SketchMode wrappers for now): `_dimension_display_value`
+→ `_lines_signed_angle` (8g), `_dimension_is_jaw_angle` / `_normalize_jaw_angle_rad`
+(8b), `_format_dimension` / `_sync_missing_radius_records` (8j), `_point_xy` (8g).
+
+- sketch_mode **12308 → 10057**; helper **2782** lines / **99** funcs (97 + bind + session)
+- helper tutorial hits **55** (jaw 41, walk 12, wrench 2) — holder is ALLOW_FILES
+  so wrappers on SketchMode are not a second source (same as sketch_session)
+- suite `sketch_label_layout.suite` **19/0** (5 sketches; label/glyph rects match golden)
+- Godot 4.7: `:=` from untyped Node host → `=`; `sm.selected = []` needs typed
+  `Array[String]`; `FaceLabelPark.park(sm)` not `SketchMode._FaceLabelPark`
+
+### Step 8a gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same as baseline |
+| 2 Godot full | **276/0** | +1 vs 275 (`sketch_label_layout`). No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok (100 ci, 176 full, 4 known-red); ratchet **ok** | largest 12308→10057; tutorial 902→859 |
+| 4 8-walk confirm | pending | after 8d and 8j |
+| 5 Critique | **9/10** | named layout library; wrappers; rects identical |
+| 6 Side-effect snapshots | match | suite goldens identical; no snapshot fail |
 
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
