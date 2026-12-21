@@ -4774,12 +4774,7 @@ func _import_svg_to_surface(path: String) -> bool:
 func _pick_under_cursor() -> Dictionary:
 	if interaction == null or view == null:
 		return {}
-	var screen := get_viewport().get_mouse_position()
-	var ray: Array = interaction._model_ray(screen)
-	if ray.size() < 2:
-		return {}
-	return view.doc.pick(ray[0], ray[1])
-
+	return interaction._ensure_click_targets()._pick_under_cursor()
 
 func _load_svg_texture(path: String) -> Texture2D:
 	var f := FileAccess.open(path, FileAccess.READ)

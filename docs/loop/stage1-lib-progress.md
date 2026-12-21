@@ -1,5 +1,56 @@
 # Stage 1 library progress
 
+Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
+`cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
+(step 6 #296). No PR. Andy merges.
+
+Re-measured on start commit `5a829fa6`: sketch_mode **13111** / viewport
+**8088** / main **4835** (funcs 550 / 396 / 266). Cluster remap (not 9427daaa):
+sketch pick 2030–12642; VI 2003–7802; main `_pick_under_cursor` 4774.
+
+### Step 7 baseline (gates 1–4)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** (12099 + 8) | this VM after OCCT `~/.local/opt/occt-8.0.1` |
+| 2 Godot full | step 6 **274/0**; +1 suite expected **275/0** | first KEEP_GOING after extract: **275/1** hexkey DIM_ANCHOR on Node; re-run after const fix **0** |
+| 3 Lint + ratchet | lint_suites **279** ok (99 ci, 176 full, 4 known-red); ratchet **ok** | +1 ci `click_targets` |
+| 4 8-walk confirm | pending (`SX_CONFIRM_DIR=build/confirm-stage1-s7`) | step 6 **77/44/46/32/36/46/46/48** |
+| 5 Critique | **9/10** | named pick service; hover does not grow hit rects; wrappers kept |
+| 6 Side-effect snapshots | match start | suite empty hover-diff; confirm checkers pending |
+
+- step 7, cut `cursor/stage1-step07-click-targets-20261220` from `5a829fa6`, lines 13111/8088/4835
+- step 7, ClickTargets: sketch pick + VI chrome/grips + label_hit_rect; wrappers kept (SM 56, VI 48)
+- step 7, chrome StatusBar occupancy via PanelLayout.covers_point(); who-names unchanged
+- step 7, suite `click_targets.suite` (hover vs no-hover hit rects, tight-space, fps pick) **27/0**; empty hover-diff on 5 sketches
+- step 7, finding: coincident glyph *centres* follow the pointer; H/V/equal rects and all dimension_label_hit_rect values are hover-identical. File `click_targets.gd` is **1700** lines (Stage 1 new-file target 1500).
+- step 7, Godot 4.7 cannot read class consts through untyped `Node` host (`sm.DIM_ANCHOR_SLOP_PX`). Use `SketchMode.*` / `ViewportInteraction.*`; `DIM_ANCHOR_SLOP_PX` lives on ClickTargets after the extractor moved it. Hexkey bbox fail was that script error, not a pick-math change.
+
+### Step 7 gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same as step 6 |
+| 2 Godot full | **275/0** | +1 vs 274 (`click_targets`). No new red. |
+| 3 Lint + ratchet | lint_suites **279** ok (99 ci, 176 full, 4 known-red); ratchet **ok** | +1 ci suite |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | `CONFIRM_EXIT:0` `build/confirm-stage1-s7` |
+| 5 Critique | **9/10** | one pick service; label_hit_rect; hover does not grow hits; wrappers |
+| 6 Side-effect snapshots | match | walk checkers same as step 6; no snapshot fail |
+
+## Findings (step 7)
+
+- Coincident glyph *centres* follow the pointer on hover; H/V/equal glyph rects and every `dimension_label_hit_rect` are hover-identical. Layout, not `label_hit_rect`.
+- Untyped `Node` host cannot read class consts (`sm.DIM_ANCHOR_SLOP_PX`). Hexkey 3MF bbox rotated until consts used `SketchMode.*` / `ViewportInteraction.*`.
+- `click_targets.gd` is **1700** lines (Stage 1 new-file target 1500).
+
+## Structural debt (step 7)
+
+None reverted.
+
+## Step 7 final report
+
+Sub-moves done: extract pick/chrome/grips → ClickTargets + wrappers; Godot 4.7 `:=` / `_finish_strip_floor_y`; class-const access. None reverted. Functions moved: **101** in `click_targets.gd` (**1700** lines) with **56** SketchMode + **48** ViewportInteraction same-name wrappers. New files: `game/scripts/click_targets.gd` **1700**, `game/run_click_targets.gd` **267**, `packaging/ci/suites.d/click_targets.suite`. sketch_mode / viewport_interaction / main **13111 / 8088 / 4835** → **12308 / 7466 / 4830**. Hit-rect diff vs hover: empty on 5 sketches (`27 checks, 0 failures`). Tight pad **1.000**. StatusBar who matches `covers_point`. entity_at identical at 10/120 fps. Ratchet: `ratchets ok (10 checked)`. Kernel **518/0** vs **518/0**. Godot **275/0** vs **274/0** (+1 suite). Walks **77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: coincident glyph centres; class-const access; 1700-line new file. Side-effect snapshots: walk checkers match; no snapshot fail. Tip sha: after this commit.
+
 Step 6 of 11: PanelLayout (one layout manager) + ViewFraming (one framing
 library). Branch `cursor/stage1-step06-layout-framing-20261220` from
 `origin/main` `e5bd5500` (step 5 #295). No PR. Andy merges.
