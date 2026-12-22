@@ -50,6 +50,13 @@ wrappers. Named-step Catch2 cases in `test_sketch_regions.cpp`.
 - `sketch_region_detail.hpp` **44**
 - `sketch_regions.cpp` **334** (SketchRegions unchanged)
 - Catch2 `[sketch]` **52 → 56**; `[regions]` **8**; `[determinism]` **3** (509). All pass.
+- 10K-a film (sxcore from this split): convert_entities **4/0** (pre-existing SCRIPT ERROR on SketchMode.project_edge_line / convert_selected_edges, exit 0); rung01_replan15_contours **53/0**; film_spanner still running at commit time.
+
+### Step 10K-b SKETCH ENTITIES / CONSTRAINTS / PROJECTION
+
+CMake globs `src/*.cpp`. sketch.cpp keeps ctor, plane, contour wrappers.
+
+- 10K-b1: `sketch_entities.cpp` **651** (points/lines/circles/arcs/ellipses/splines, params, spline_*, ellipse_axes); `sketch_constraints.cpp` **337** (to_string, add/remove/set, expressions, analyze, fully_define). sketch.cpp **1256 → 294** (wrappers + projection). `[sketch]` 56 / `[determinism]` 3 pass.
 
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
