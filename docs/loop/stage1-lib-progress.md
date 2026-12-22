@@ -1,5 +1,46 @@
 # Stage 1 library progress
 
+Step 9 of 11: CommandBus (every user action is a command). Branch
+`cursor/stage1-step09-command-bus-20261222` from `origin/main` `0cfa1253`
+(step 8 #298). No PR. Andy merges.
+
+Re-measured on start commit `0cfa1253`: sketch_mode **4104** / viewport
+**7466** / main **4830** (funcs 562 / 397 / 266). Command cluster still in
+those hosts (finish/undo/clipboard, `_ctx_*`, `edit_*` / menus).
+
+### Step 9 baseline (gates 1–4)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** (12099 + 8) | this VM after `make occt` `~/.local/opt/occt-8.0.1` |
+| 2 Godot full | **276/0** at start; after CommandBus **277/0** | +1 suite (`command_bus`) |
+| 3 Lint + ratchet | lint_suites **280** ok at start (100 ci, 176 full, 4 known-red); after suite **281** (101 ci); ratchet **ok** (largest 7466→7413) | |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | `build/confirm-stage1-s9` EXIT:0; same as step 8 |
+| 5 Critique | **9/10** | named CommandBus; wrappers; InputQueue drain unchanged |
+| 6 Side-effect snapshots | match | command_bus.suite undo/rollback; walks green |
+
+- step 9, cut `cursor/stage1-step09-command-bus-20261222` from `0cfa1253`, lines 4104/7466/4830
+- step 9, CommandBus.run: undo capture (via apply), SxStateSnapshot + session_scratch diff, failure_log `{ids, state}`, status from apply
+- step 9, CommandRegistry.TABLE gained `command` + A/D/E sketch tool rows (previously bound locally, now in Help)
+- step 9, InputQueue drain unchanged; TABLE actions rebound to CommandBus; `_gui_key` / `app_unhandled` look up commands
+- step 9, hosts 4104/7466/4830 → **4079 / 7415 / 4818**; `command_bus.gd` ~965 lines; ratchet JSON written down
+- step 9, sketch/model clipboard+delete keys dispatch registered commands; `_diff_nested` (not `_diff_walk`) so tutorial ratchet stays 602
+- step 9, Help TABLE extra Sketch A/D/E (previously local-only). Remaining local KEY_*: widget Esc/Tab/Enter/F2, view digits 1–8/F/Home via camera, H/I hide/isolate, Ctrl+8 `normal_to_view`, FinishBar swallow
+- step 9, no MCP server. Failure log `{ids, state}` empty until F1. args_schema `unit`/`kind` for F2
+- step 9, commands registered **65** (Model 35, Sketch 18, View 8, File 4). Hosts **4079 / 7413 / 4818**. `command_bus.gd` **967**. suite 31/0
+- step 9 after: kernel **518/0**, Godot **277/0**, walks **77/44/46/32/36/46/46/48**, critique **9/10**, tip `4fd9fccd`
+
+### Step 9 after (gates)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same as baseline |
+| 2 Godot full | **277/0** | +1 vs 276 (`command_bus`). No new red |
+| 3 Lint + ratchet | lint_suites **281** ok (101 ci, 176 full, 4 known-red); ratchet **ok** | largest 7466→7413 |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | `confirm-stage1-s9` EXIT:0 |
+| 5 Critique | **9/10** | one CommandBus.run; TABLE + InputQueue rebind; wrappers |
+| 6 Side-effect snapshots | match | 8 walks green; suite undo restores entity_count |
+
 Step 8 of 11: SketchLabelLayout + sketch tools one file each. Branch
 `cursor/stage1-step08-sketch-split-20261221` from `origin/main` `e39dcdfb`
 (step 7 #297). No PR. Andy merges.
