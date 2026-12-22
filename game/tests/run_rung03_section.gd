@@ -343,7 +343,7 @@ func _click_popup_item(ctx: FilmContext, popup: PopupMenu, idx: int) -> void:
 	var bridge = ctx.main.get_node_or_null("AutomationBridge")
 	var owned := false
 	if bridge == null:
-		bridge = load("res://scripts/automation_bridge.gd").new()
+		bridge = load("res://addons/sx_test_bridge/automation_bridge.gd").new()
 		bridge.name = "AutomationBridge"
 		ctx.main.add_child(bridge)
 		owned = true

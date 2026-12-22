@@ -82,6 +82,9 @@ ALLOW_FILES = {
     'game/scripts/main_sketch_host.gd',
     'game/scripts/main_ui_build.gd',
     'game/scripts/world_environment_builder.gd',
+    'game/addons/sx_test_bridge/automation_bridge.gd',
+    'game/addons/sx_test_bridge/film_hooks.gd',
+    'game/addons/sx_test_bridge/plugin.gd',
 }
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}

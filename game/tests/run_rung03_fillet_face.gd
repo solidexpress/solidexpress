@@ -155,7 +155,7 @@ func _fillet_face_first(ctx: FilmContext) -> void:
 	var mark := _status_log.size()
 	# The walk names the face. A lone edge used to steal that click, and the
 	# bridge's second press then toggled one rim off.
-	var bridge := preload("res://scripts/automation_bridge.gd").new()
+	var bridge := preload("res://addons/sx_test_bridge/automation_bridge.gd").new()
 	ctx.main.add_child(bridge)
 	await process_frame
 	var reply: Dictionary = await bridge._cmd_pointer({"face_normal": [0, 0, 1], "plane": 55.0}, "click")

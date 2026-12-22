@@ -117,6 +117,29 @@ stay on Main. Added `class_name Main` so helpers can name `Main.FileAction` /
 | 5 Critique | **9/10** | named helpers; wrappers; `_ready` on Main |
 | 6 Side-effect snapshots | unchanged product behaviour | |
 
+### Step 10d test bridge out of the product
+
+`automation_bridge.gd` moved to `game/addons/sx_test_bridge/` (plugin.cfg,
+loaded only when `SX_AUTOMATION=1`). Release `exclude_filter` drops the add-on.
+`game/scripts/sx_query.gd` is the read-only query API (`state_snapshot`,
+`session_scratch`, label/glyph rects, panels). Film/trace hooks live in
+`film_hooks.gd`; Main wrappers load them by path so a release build without
+the add-on still parses. Export Image capture stays on Main.
+
+- main **2711 → 2676** (wrappers + capture stay); leftover vs 2000 is wrappers
+- tutorial hits drop by moving the bridge into ALLOW_FILES / add-on
+
+### Step 10d gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT | expect **518/0** |
+| 2 Godot | `SX_WALK_JOBS=2` confirm_all (default SX_JOBS) | +0 suites |
+| 3 Lint + ratchet | down | |
+| 4 8-walk confirm | `SX_WALK_JOBS=2` | flake → rerun that walk at 1 |
+| 5 Critique | **9/10** | add-on + SxQuery |
+| 6 Side-effect snapshots | SxQuery.state_snapshot same capture | |
+
 Step 9 of 11: CommandBus (every user action is a command). Branch
 `cursor/stage1-step09-command-bus-20261222` from `origin/main` `0cfa1253`
 (step 8 #298). No PR. Andy merges.

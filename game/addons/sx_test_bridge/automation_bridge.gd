@@ -181,7 +181,7 @@ func _exec_state(req: Dictionary) -> Dictionary:
 
 
 func _exec_state_snapshot(_req: Dictionary) -> Dictionary:
-	return {"state": SxStateSnapshot.capture(_main())}
+	return {"state": SxQuery.state_snapshot(_main())}
 
 
 func _exec_trace(req: Dictionary) -> Dictionary:
@@ -2760,9 +2760,9 @@ func _string_list(v: Variant) -> Array:
 
 func _collect_dims(sm) -> Array:
 	var out: Array = []
-	if sm == null or not sm.has_method("dimension_label_screen_rects"):
+	if sm == null:
 		return out
-	var rects: Array = sm.dimension_label_screen_rects()
+	var rects: Array = SxQuery.dimension_label_screen_rects(_main())
 	var labels: Node = sm.get("_dimension_labels")
 	for i in rects.size():
 		var entry: Dictionary = rects[i]
@@ -2855,11 +2855,11 @@ func _occluded(rect: Rect2) -> bool:
 
 func _collect_glyphs(sm) -> Array:
 	var out: Array = []
-	if sm == null or not sm.has_method("constraint_glyph_screen_rects"):
+	if sm == null:
 		return out
 	var debug: Array = sm.glyph_debug() if sm.has_method("glyph_debug") else []
 	var i := 0
-	for g in sm.constraint_glyph_screen_rects():
+	for g in SxQuery.constraint_glyph_screen_rects(_main()):
 		if typeof(g) != TYPE_DICTIONARY:
 			continue
 		var rect: Rect2 = g.get("rect", Rect2())

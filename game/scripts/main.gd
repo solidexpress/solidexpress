@@ -26,6 +26,7 @@ var file_dialogs: MainFileDialogs
 var sketch_host: MainSketchHost
 var world_builder: WorldEnvironmentBuilder
 var ui_build: MainUiBuild
+var film_hooks
 ## Canyon HDRI world env; section mode swaps to a flat clear color.
 var _world_env: WorldEnvironment
 var bed_ghost: PrintBedGhost
@@ -219,9 +220,23 @@ var status_trace_log: PackedStringArray:
 		return _ensure_ui_build().status_trace_log
 	set(v):
 		_ensure_ui_build().status_trace_log = v
-var popup_trace_log: PackedStringArray = []
+var popup_trace_log: PackedStringArray:
+	get:
+		var h = _ensure_film_hooks()
+		return h.popup_trace_log if h != null else PackedStringArray()
+	set(v):
+		var h = _ensure_film_hooks()
+		if h != null:
+			h.popup_trace_log = v
 ## [hover-trace] lines. A repeat of the same target is not recorded.
-var hover_trace_log: PackedStringArray = []
+var hover_trace_log: PackedStringArray:
+	get:
+		var h = _ensure_film_hooks()
+		return h.hover_trace_log if h != null else PackedStringArray()
+	set(v):
+		var h = _ensure_film_hooks()
+		if h != null:
+			h.hover_trace_log = v
 var _hover_traced: String:
 	get:
 		return _ensure_ui_build()._hover_traced
@@ -430,6 +445,16 @@ func _ready() -> void:
 	_start_automation_bridge()
 
 
+func _ensure_film_hooks():
+	if film_hooks != null:
+		return film_hooks
+	var scr = load("res://addons/sx_test_bridge/film_hooks.gd")
+	if scr == null:
+		return null
+	film_hooks = scr.new()
+	film_hooks.bind(self)
+	return film_hooks
+
 func _ensure_ui_build() -> MainUiBuild:
 	if ui_build == null:
 		ui_build = MainUiBuild.new()
@@ -476,9 +501,9 @@ func _dispatch_command(name: String, args: Dictionary = {}) -> bool:
 func _start_automation_bridge() -> void:
 	if OS.get_environment("SX_AUTOMATION") != "1":
 		return
-	var bridge_script := load("res://scripts/automation_bridge.gd")
+	var bridge_script := load("res://addons/sx_test_bridge/automation_bridge.gd")
 	if bridge_script == null:
-		push_error("SX_AUTOMATION=1 but automation_bridge.gd failed to load")
+		push_error("SX_AUTOMATION=1 but sx_test_bridge failed to load")
 		return
 	var bridge: Node = bridge_script.new()
 	bridge.name = "AutomationBridge"
@@ -512,83 +537,32 @@ func _sync_world_background() -> void:
 
 
 
-## Lock the flat backdrop, hide origin-plane quads. Camera pose is set by
-## FilmPresentation (oblique iso fitted to the workplane).
 func apply_film_presentation() -> void:
-	presentation_lock = true
-	show_scenic_bg = false
-	view_backdrop = ViewBackdrop.SHOP
-	_sync_world_background()
-	if view != null and view.has_method("set_origin_planes_visible"):
-		view.set_origin_planes_visible(false)
-	if view != null and view.has_method("set_scenic_reflections"):
-		view.set_scenic_reflections(false)
-	_sync_view_menu_checks()
+	var h = _ensure_film_hooks()
+	if h != null:
+		h.apply_film_presentation()
 
 
-## Brighter key + readable part albedo for films. Does not change app defaults
-## unless called (FilmPresentation.apply).
-func apply_film_look(
-		key_energy: float = 1.65,
-		part_color: Color = Color(0.78, 0.84, 0.92),
-		emission: float = 0.16) -> void:
-	var sun := get_node_or_null("KeyLight") as DirectionalLight3D
-	if sun == null:
-		for c in get_children():
-			if c is DirectionalLight3D:
-				sun = c
-				break
-	if sun != null:
-		sun.light_energy = key_energy
-		sun.light_color = Color(0.96, 0.97, 1.0)
-	if _world_env != null and _world_env.environment != null:
-		var e := _world_env.environment
-		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_color = Color(0.70, 0.74, 0.82)
-		e.ambient_light_energy = 1.15
-		e.tonemap_exposure = 1.12
-	if view != null and view.has_method("apply_film_body_look"):
-		view.apply_film_body_look(part_color, emission)
+
+func apply_film_look(key_energy: float = 1.65, part_color: Color = Color(0.78, 0.84, 0.92), emission: float = 0.16) -> void:
+	var h = _ensure_film_hooks()
+	if h != null:
+		h.apply_film_look(key_energy, part_color, emission)
 
 
-## End-shot hygiene: close popups, leave sketch, drop picks, hide gizmos/dims/planes.
+
 func film_prepare_outro() -> void:
-	_close_film_popups()
-	if sketch_mode != null and sketch_mode.active:
-		sketch_mode.exit_sketch()
-	selected_sketch_pads.clear()
-	selected_path_fid = ""
-	if view != null:
-		view.clear_selection()
-		if view.has_method("set_origin_planes_visible"):
-			view.set_origin_planes_visible(false)
-	if interaction != null:
-		if interaction.triball != null and interaction.triball.has_method("cancel"):
-			interaction.triball.cancel()
-		if interaction.world_gizmos != null:
-			interaction.world_gizmos.set_gizmos_visible(false)
-		if interaction.transform_hud != null:
-			interaction.transform_hud.hide_dims()
-			interaction.transform_hud.hide_move_delta()
-		if interaction.measure_overlay != null:
-			interaction.measure_overlay.clear_all()
-	_update_panel_visibility()
+	var h = _ensure_film_hooks()
+	if h != null:
+		h.film_prepare_outro()
 
 
-## Hide exclusive/transient Windows and PopupMenus so the outro is not a dialog.
+
 func _close_film_popups() -> void:
-	var main_win := get_window()
-	var from: Node = get_tree().root if get_tree() != null else self
-	for node in from.find_children("*", "Window", true, false):
-		var win := node as Window
-		if win == null or not win.visible:
-			continue
-		if win == main_win:
-			continue
-		win.hide()
-	for popup in from.find_children("*", "Popup", true, false):
-		if popup.visible:
-			popup.hide()
+	var h = _ensure_film_hooks()
+	if h != null:
+		h._close_film_popups()
+
 
 
 func _make_canyon_environment() -> Environment:
@@ -636,49 +610,42 @@ func _style_popup_menu(popup: PopupMenu) -> void:
 
 
 func _trace_popup(popup: PopupMenu) -> void:
-	if popup == null or popup.has_meta("_sx_popup_traced"):
-		return
-	var shown := str(popup.name)
-	var parent := popup.get_parent()
-	if parent is MenuButton and str((parent as MenuButton).text) != "":
-		if shown == "" or shown.begins_with("@") or shown == "PopupMenu":
-			shown = str((parent as MenuButton).text)
-			popup.name = shown
-	elif shown == "":
-		shown = "PopupMenu"
-	trace_named_popup(popup, shown)
+	var h = _ensure_film_hooks()
+	if h != null:
+		h._trace_popup(popup)
 
 
-## Show/hide trace for a popup the menu bar does not own (finish-bar
-## OptionButtons, HUD View ▼). `shown` is the trace name, not the node name.
+
 func trace_named_popup(popup: Window, shown: String) -> void:
-	if popup == null or popup.has_meta("_sx_popup_traced"):
-		return
-	popup.set_meta("_sx_popup_traced", true)
-	popup.set_meta("_sx_popup_trace_name", shown)
-	popup.about_to_popup.connect(_on_popup_trace.bind("show", popup))
-	popup.popup_hide.connect(_on_popup_trace.bind("hide", popup))
+	var h = _ensure_film_hooks()
+	if h != null:
+		h.trace_named_popup(popup, shown)
+
 
 
 func _on_popup_trace(kind: String, popup: Window) -> void:
-	if popup == null or not _input_trace_on():
-		return
-	var shown := str(popup.get_meta("_sx_popup_trace_name", popup.name))
-	var line := "[popup-trace] t=%.3f %s %s" % [_trace_seconds(), kind, shown]
-	popup_trace_log.append(line)
-	printerr(line)
+	var h = _ensure_film_hooks()
+	if h != null:
+		h._on_popup_trace(kind, popup)
+
 
 
 func _input_trace_on() -> bool:
-	if OS.get_environment("SX_INPUT_TRACE") == "1":
-		return true
-	return SxUi.trace_enabled()
+	var h = _ensure_film_hooks()
+	if h != null:
+		return h._input_trace_on()
+	return OS.get_environment("SX_INPUT_TRACE") == "1" or SxUi.trace_enabled()
+
 
 
 func _trace_seconds() -> float:
+	var h = _ensure_film_hooks()
+	if h != null:
+		return h._trace_seconds()
 	if _clock_override_msec >= 0:
 		return float(_clock_override_msec) / 1000.0
 	return Time.get_unix_time_from_system()
+
 
 
 ## Esc on a menu or dialog this file owns hides that window and runs cancel_stack
@@ -1706,11 +1673,10 @@ func _hint_tick() -> void:
 
 
 func _trace_hover(target: String) -> void:
-	if not _input_trace_on():
-		return
-	var line := "[hover-trace] t=%.3f target=%s" % [_trace_seconds(), target]
-	hover_trace_log.append(line)
-	printerr(line)
+	var h = _ensure_film_hooks()
+	if h != null:
+		h._trace_hover(target)
+
 
 
 func _set_status_label(text: String, kind: String) -> void:
@@ -1948,6 +1914,7 @@ func file_menu_id_labels() -> Dictionary:
 		if row.has("menu_id") and row.has("label"):
 			out[int(row.menu_id)] = str(row.label)
 	return out
+
 
 
 func _on_file_menu(id: int) -> void:
@@ -2188,7 +2155,7 @@ func _reset_document_tool_state() -> void:
 
 ## Camera-independent app+model dump (walk leftover-state hunt).
 func state_snapshot() -> Dictionary:
-	return SxStateSnapshot.capture(self)
+	return SxQuery.state_snapshot(self)
 
 
 ## Diagnostic snapshot for mode-teardown / isolation tests.
@@ -2574,7 +2541,6 @@ func capture_viewport_image() -> Image:
 	if DisplayServer.get_name() == "headless":
 		await get_tree().process_frame
 		await get_tree().process_frame
-		# Dummy renderer has no framebuffer; still emit a real-alpha PNG.
 		if transparent:
 			_restore_export_chrome(chrome)
 			_sync_world_background()
@@ -2592,7 +2558,6 @@ func capture_viewport_image() -> Image:
 		_restore_export_chrome(chrome)
 		_sync_world_background()
 	if img == null:
-		# Dummy renderer: still emit a real-alpha PNG (no charcoal plate).
 		if transparent:
 			return ViewportExport.make_alpha_fixture()
 		return null
@@ -2601,7 +2566,6 @@ func capture_viewport_image() -> Image:
 		if not ViewportExport.has_transparent_pixel(img):
 			img = _punch_shop_alpha(img)
 		if not ViewportExport.has_transparent_pixel(img):
-			# Dummy renderer: still emit a real-alpha PNG (no charcoal plate).
 			img = ViewportExport.make_alpha_fixture(maxi(img.get_width(), 8), maxi(img.get_height(), 8))
 	return img
 
@@ -2650,6 +2614,7 @@ func _restore_export_chrome(state: Dictionary) -> void:
 		view.set_origin_planes_visible(bool(state["_planes"]))
 	if state.has("_help") and help_overlay != null and help_overlay is CanvasItem:
 		(help_overlay as CanvasItem).visible = bool(state["_help"])
+
 
 
 func _on_files_dropped(files: PackedStringArray) -> void:

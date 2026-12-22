@@ -96,7 +96,7 @@ func _case(ctx: FilmContext, tag: String, top_ortho: bool) -> void:
 		cam._update_transform()
 	await process_frame
 	await process_frame
-	var bridge = load("res://scripts/automation_bridge.gd").new()
+	var bridge = load("res://addons/sx_test_bridge/automation_bridge.gd").new()
 	bridge.name = "AutomationBridge"
 	main.add_child(bridge)
 	var rows: Array = bridge._bodies_state(view)
