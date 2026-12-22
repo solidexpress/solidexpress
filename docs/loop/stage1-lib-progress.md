@@ -59,6 +59,12 @@ CMake globs `src/*.cpp`. sketch.cpp keeps ctor, plane, contour wrappers.
 - 10K-b1: `sketch_entities.cpp` **651** (points/lines/circles/arcs/ellipses/splines, params, spline_*, ellipse_axes); `sketch_constraints.cpp` **337** (to_string, add/remove/set, expressions, analyze, fully_define). sketch.cpp **1256 → 294** (wrappers + projection). `[sketch]` 56 / `[determinism]` 3 pass.
 - 10K-b2: `sketch_project.cpp` **253** (to_sketch_uv, project_*_edge, update_projected_*, mark_dangling_external). sketch.cpp **294 → 49**. `[sketch]` 56 / `[determinism]` 3 pass.
 
+### Step 10K-c DOCUMENT BINDINGS
+
+`_bind_methods` stays in `sx_document.cpp`. Helpers `to_std` / `to_gd` / `parse_id` / `parse_ids` live in `sx_document_internal.hpp` (inline). One sibling file per commit.
+
+- 10K-c1: `sx_document_bodies.cpp` **664**. sx_document.cpp **2949 → 2137**. Objects compile.
+
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
 from `origin/main` `f0d23bf7` (step 9 #299). No C++ splits (those are 10K).

@@ -1,4 +1,5 @@
 #include "sx_document.hpp"
+#include "sx_document_internal.hpp"
 
 #include <godot_cpp/core/class_db.hpp>
 
@@ -72,378 +73,19 @@
 using namespace godot;
 
 namespace sx_godot {
-
-static std::string to_std(const String& s) { return s.utf8().get_data(); }
-static String to_gd(const std::string& s) { return String::utf8(s.c_str()); }
-
-static sx::EntityId parse_id(const String& s) {
-    try {
-        return sx::EntityId::from_string(to_std(s));
-    } catch (...) {
-        return {};
-    }
-}
-
 SxDocument::SxDocument() : doc_(std::make_unique<sx::Document>()) {}
-
-String SxDocument::add_primitive(sx::PrimitiveType type, double a, double b, double c,
-                                 const Vector3& origin) {
-    sx::PrimitiveParams p;
-    p.type = type;
-    p.a = a;
-    p.b = b;
-    p.c = c;
-    p.placement.origin = {origin.x, origin.y, origin.z};
-    auto cmd = std::make_unique<sx::AddPrimitiveCommand>(p);
-    sx::AddPrimitiveCommand* raw = cmd.get();
-    try {
-        stack_.push(*doc_, std::move(cmd));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("add_primitive failed: ") + e.what());
-        return {};
-    }
-    return to_gd(raw->created_body().str());
-}
-
-String SxDocument::add_box(double dx, double dy, double dz, const Vector3& origin) {
-    return add_primitive(sx::PrimitiveType::Box, dx, dy, dz, origin);
-}
-String SxDocument::add_cylinder(double radius, double height, const Vector3& origin) {
-    return add_primitive(sx::PrimitiveType::Cylinder, radius, height, 0, origin);
-}
-String SxDocument::add_sphere(double radius, const Vector3& origin) {
-    return add_primitive(sx::PrimitiveType::Sphere, radius, 0, 0, origin);
-}
-String SxDocument::add_cone(double r1, double r2, double height, const Vector3& origin) {
-    return add_primitive(sx::PrimitiveType::Cone, r1, r2, height, origin);
-}
-String SxDocument::add_torus(double major_r, double minor_r, const Vector3& origin) {
-    return add_primitive(sx::PrimitiveType::Torus, major_r, minor_r, 0, origin);
-}
-
-String SxDocument::extrude_sketch(const Ref<SxSketch>& sketch, double distance,
-                                  bool symmetric) {
-    if (sketch.is_null()) return {};
-    auto cmd = std::make_unique<sx::ExtrudeCommand>(sketch->sketch(), distance, symmetric);
-    sx::ExtrudeCommand* raw = cmd.get();
-    try {
-        stack_.push(*doc_, std::move(cmd));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("extrude failed: ") + e.what());
-        return {};
-    }
-    return to_gd(raw->created_body().str());
-}
-
-String SxDocument::revolve_sketch(const Ref<SxSketch>& sketch, const Vector2& axis_point,
-                                  const Vector2& axis_dir, double angle) {
-    if (sketch.is_null()) return {};
-    auto cmd = std::make_unique<sx::RevolveCommand>(
-        sketch->sketch(), std::array<double, 2>{axis_point.x, axis_point.y},
-        std::array<double, 2>{axis_dir.x, axis_dir.y}, angle);
-    sx::RevolveCommand* raw = cmd.get();
-    try {
-        stack_.push(*doc_, std::move(cmd));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("revolve failed: ") + e.what());
-        return {};
-    }
-    return to_gd(raw->created_body().str());
-}
-
-bool SxDocument::delete_body(const String& body_id) {
-    auto id = parse_id(body_id);
-    if (id.is_null() || !doc_->body(id)) return false;
-    try {
-        stack_.push(*doc_, std::make_unique<sx::DeleteBodyCommand>(id));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("delete_body failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
-bool SxDocument::translate_body(const String& body_id, const Vector3& delta) {
-    auto id = parse_id(body_id);
-    if (id.is_null() || !doc_->body(id)) return false;
-    try {
-        stack_.push(*doc_, std::make_unique<sx::TranslateBodyCommand>(
-                               id, std::array<double, 3>{delta.x, delta.y, delta.z}));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("translate_body failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
-bool SxDocument::push_pull(const String& face_id, double distance) {
-    auto id = parse_id(face_id);
-    if (id.is_null()) return false;
-    try {
-        stack_.push(*doc_, std::make_unique<sx::PushPullCommand>(id, distance));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("push_pull failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
-bool SxDocument::boolean_op(const String& target_body, const String& tool_body,
-                            const String& op, bool keep_tool) {
-    auto target = parse_id(target_body);
-    auto tool = parse_id(tool_body);
-    std::string op_name = to_std(op);
-    sx::BooleanOp bop;
-    if (op_name == "fuse") bop = sx::BooleanOp::Fuse;
-    else if (op_name == "cut") bop = sx::BooleanOp::Cut;
-    else if (op_name == "common") bop = sx::BooleanOp::Common;
-    else return false;
-    try {
-        stack_.push(*doc_, std::make_unique<sx::BooleanCommand>(target, tool, bop, keep_tool));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("boolean_op failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
-static std::vector<sx::EntityId> parse_ids(const PackedStringArray& arr) {
-    std::vector<sx::EntityId> out;
-    for (int i = 0; i < arr.size(); ++i) {
-        auto id = parse_id(arr[i]);
-        if (!id.is_null()) out.push_back(id);
-    }
-    return out;
-}
-
-bool SxDocument::fillet_edges(const PackedStringArray& edge_ids, double radius) {
-    try {
-        stack_.push(*doc_, std::make_unique<sx::FilletCommand>(parse_ids(edge_ids), radius));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("fillet failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
-bool SxDocument::chamfer_edges(const PackedStringArray& edge_ids, double distance) {
-    try {
-        stack_.push(*doc_, std::make_unique<sx::ChamferCommand>(parse_ids(edge_ids), distance));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("chamfer failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
 bool SxDocument::export_step(const String& path) {
     std::string err;
     bool ok = sx::interop::export_step(*doc_, to_std(path), &err);
     if (!ok) sx::log::error("export_step: " + err);
     return ok;
 }
-
 bool SxDocument::export_stl(const String& path, bool binary) {
     std::string err;
     bool ok = sx::interop::export_stl(*doc_, to_std(path), binary, &err);
     if (!ok) sx::log::error("export_stl: " + err);
     return ok;
 }
-
-String SxDocument::mirror_body(const String& body_id, const Vector3& plane_point,
-                               const Vector3& plane_normal, bool keep_original) {
-    auto cmd = std::make_unique<sx::MirrorBodyCommand>(
-        parse_id(body_id), std::array<double, 3>{plane_point.x, plane_point.y, plane_point.z},
-        std::array<double, 3>{plane_normal.x, plane_normal.y, plane_normal.z}, keep_original);
-    sx::MirrorBodyCommand* raw = cmd.get();
-    try {
-        stack_.push(*doc_, std::move(cmd));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("mirror_body failed: ") + e.what());
-        return {};
-    }
-    return to_gd(raw->created_body().str());
-}
-
-PackedStringArray SxDocument::linear_pattern(const String& body_id, const Vector3& direction,
-                                             double spacing, int count) {
-    auto cmd = std::make_unique<sx::LinearPatternCommand>(
-        parse_id(body_id), std::array<double, 3>{direction.x, direction.y, direction.z},
-        spacing, count);
-    sx::LinearPatternCommand* raw = cmd.get();
-    PackedStringArray out;
-    try {
-        stack_.push(*doc_, std::move(cmd));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("linear_pattern failed: ") + e.what());
-        return out;
-    }
-    for (const auto& id : raw->created_bodies()) out.push_back(to_gd(id.str()));
-    return out;
-}
-
-PackedStringArray SxDocument::circular_pattern(const String& body_id, const Vector3& axis_point,
-                                               const Vector3& axis_dir, int count,
-                                               double total_angle) {
-    auto cmd = std::make_unique<sx::CircularPatternCommand>(
-        parse_id(body_id), std::array<double, 3>{axis_point.x, axis_point.y, axis_point.z},
-        std::array<double, 3>{axis_dir.x, axis_dir.y, axis_dir.z}, count, total_angle);
-    sx::CircularPatternCommand* raw = cmd.get();
-    PackedStringArray out;
-    try {
-        stack_.push(*doc_, std::move(cmd));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("circular_pattern failed: ") + e.what());
-        return out;
-    }
-    for (const auto& id : raw->created_bodies()) out.push_back(to_gd(id.str()));
-    return out;
-}
-
-bool SxDocument::rotate_body(const String& body_id, const Vector3& axis_point,
-                             const Vector3& axis_dir, double angle) {
-    try {
-        stack_.push(*doc_, std::make_unique<sx::RotateBodyCommand>(
-                               parse_id(body_id),
-                               std::array<double, 3>{axis_point.x, axis_point.y, axis_point.z},
-                               std::array<double, 3>{axis_dir.x, axis_dir.y, axis_dir.z}, angle));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("rotate_body failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
-bool SxDocument::shell_body(const PackedStringArray& faces_to_remove, double thickness) {
-    try {
-        stack_.push(*doc_, std::make_unique<sx::ShellCommand>(parse_ids(faces_to_remove),
-                                                              thickness));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("shell_body failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
-bool SxDocument::offset_body(const String& body_id, double offset) {
-    try {
-        stack_.push(*doc_, std::make_unique<sx::OffsetBodyCommand>(parse_id(body_id), offset));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("offset_body failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
-bool SxDocument::draft_faces(const PackedStringArray& face_ids, double angle_deg,
-                             const Vector3& pull_dir, const Vector3& neutral_point,
-                             const Vector3& neutral_normal) {
-    auto faces = parse_ids(face_ids);
-    if (faces.empty()) return false;
-    auto owner = doc_->owning_body(faces.front());
-    if (!owner) return false;
-
-    const double angle = angle_deg * M_PI / 180.0;
-    const gp_Dir pull(pull_dir.x, pull_dir.y, pull_dir.z);
-    const gp_Pln neutral(gp_Pnt(neutral_point.x, neutral_point.y, neutral_point.z),
-                         gp_Dir(neutral_normal.x, neutral_normal.y, neutral_normal.z));
-
-    auto cmd = std::make_unique<sx::DraftCommand>(*owner, std::move(faces), angle, pull,
-                                                  neutral);
-    // Fallible: only adopt into the undo stack when the algorithm succeeds.
-    // try_execute mutates the doc; undo restores it so stack_.push can
-    // re-execute cleanly (face ids are preserved by topological naming, so a
-    // second try_execute without undo would clobber the undo snapshots).
-    if (!cmd->try_execute(*doc_)) return false;
-    cmd->undo(*doc_);
-    try {
-        stack_.push(*doc_, std::move(cmd));
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("draft_faces failed: ") + e.what());
-        return false;
-    }
-    return true;
-}
-
-Dictionary SxDocument::measure_distance(const String& a, const String& b) const {
-    Dictionary out;
-    auto r = sx::measure::min_distance(*doc_, parse_id(a), parse_id(b));
-    if (!r) return out;
-    out["distance"] = r->distance;
-    out["point_a"] = Vector3(r->point_a[0], r->point_a[1], r->point_a[2]);
-    out["point_b"] = Vector3(r->point_b[0], r->point_b[1], r->point_b[2]);
-    return out;
-}
-
-Dictionary SxDocument::closest_point_on(const String& shape_id, const Vector3& from) const {
-    Dictionary out;
-    auto r = sx::measure::closest_point(*doc_, parse_id(shape_id),
-                                        {from.x, from.y, from.z});
-    if (!r) return out;
-    out["distance"] = r->distance;
-    out["point_a"] = Vector3(r->point_a[0], r->point_a[1], r->point_a[2]);
-    out["point_b"] = Vector3(r->point_b[0], r->point_b[1], r->point_b[2]);
-    return out;
-}
-
-Vector3 SxDocument::face_midpoint(const String& face_id) const {
-    auto r = sx::measure::face_midpoint(*doc_, parse_id(face_id));
-    if (!r) return Vector3();
-    return Vector3((*r)[0], (*r)[1], (*r)[2]);
-}
-
-Vector3 SxDocument::face_pick_point(const String& face_id) const {
-    auto r = sx::measure::face_pick_point(*doc_, parse_id(face_id));
-    if (!r) return Vector3();
-    return Vector3((*r)[0], (*r)[1], (*r)[2]);
-}
-
-Dictionary SxDocument::measure_bbox(const String& id) const {
-    Dictionary out;
-    auto r = sx::measure::bounding_box(*doc_, parse_id(id));
-    if (!r) return out;
-    out["min"] = Vector3(r->min[0], r->min[1], r->min[2]);
-    out["max"] = Vector3(r->max[0], r->max[1], r->max[2]);
-    return out;
-}
-
-Dictionary SxDocument::measure_mass(const String& body_id) const {
-    Dictionary out;
-    auto r = sx::measure::mass_properties(*doc_, parse_id(body_id));
-    if (!r) return out;
-    out["volume"] = r->volume;
-    out["surface_area"] = r->surface_area;
-    out["center_of_mass"] =
-        Vector3(r->center_of_mass[0], r->center_of_mass[1], r->center_of_mass[2]);
-    // Mass in grams from the body's material density (volume is mm^3).
-    const sx::Body* b = doc_->body(parse_id(body_id));
-    double density = 1.0;
-    String mat_name = "Unspecified";
-    if (b) {
-        if (auto m = sx::materials::find(b->material)) {
-            density = m->density_g_cm3;
-            mat_name = to_gd(m->name);
-        }
-    }
-    out["material"] = mat_name;
-    out["density_g_cm3"] = density;
-    out["mass_g"] = r->volume / 1000.0 * density;
-    return out;
-}
-
-double SxDocument::measure_edge_length(const String& edge_id) const {
-    return sx::measure::edge_length(*doc_, parse_id(edge_id));
-}
-
-double SxDocument::measure_face_area(const String& face_id) const {
-    return sx::measure::face_area(*doc_, parse_id(face_id));
-}
-
-double SxDocument::measure_face_angle(const String& f1, const String& f2) const {
-    auto r = sx::measure::angle_between_faces(*doc_, parse_id(f1), parse_id(f2));
-    return r ? *r : -1.0;
-}
-
 PackedStringArray SxDocument::import_step(const String& path) {
     PackedStringArray out;
     std::string err;
@@ -452,7 +94,6 @@ PackedStringArray SxDocument::import_step(const String& path) {
     for (const auto& id : ids) out.push_back(to_gd(id.str()));
     return out;
 }
-
 PackedStringArray SxDocument::import_stl(const String& path) {
     PackedStringArray out;
     std::string err;
@@ -461,212 +102,6 @@ PackedStringArray SxDocument::import_stl(const String& path) {
     for (const auto& id : ids) out.push_back(to_gd(id.str()));
     return out;
 }
-
-bool SxDocument::undo() { return stack_.undo(*doc_); }
-bool SxDocument::redo() { return stack_.redo(*doc_); }
-bool SxDocument::can_undo() const { return stack_.can_undo(); }
-bool SxDocument::can_redo() const { return stack_.can_redo(); }
-
-PackedStringArray SxDocument::undo_labels() const {
-    PackedStringArray out;
-    for (const auto& s : stack_.labels()) out.push_back(to_gd(s));
-    return out;
-}
-
-PackedStringArray SxDocument::redo_labels() const {
-    PackedStringArray out;
-    for (const auto& s : stack_.redo_labels()) out.push_back(to_gd(s));
-    return out;
-}
-
-PackedStringArray SxDocument::body_ids() const {
-    PackedStringArray out;
-    for (const auto& id : doc_->body_ids()) out.push_back(to_gd(id.str()));
-    return out;
-}
-
-String SxDocument::body_name(const String& body_id) const {
-    const sx::Body* b = doc_->body(parse_id(body_id));
-    return b ? to_gd(b->name) : String();
-}
-
-bool SxDocument::rename_body(const String& body_id, const String& name) {
-    return doc_->rename_body(parse_id(body_id), to_std(name));
-}
-
-bool SxDocument::set_body_color(const String& body_id, const Color& color) {
-    sx::Body* b = doc_->body_mut(parse_id(body_id));
-    if (!b) return false;
-    b->color = {color.r, color.g, color.b};
-    doc_->bump_revision();
-    return true;
-}
-
-Color SxDocument::get_body_color(const String& body_id) const {
-    const sx::Body* b = doc_->body(parse_id(body_id));
-    if (!b) return Color(0.66f, 0.67f, 0.70f);
-    return Color(b->color[0], b->color[1], b->color[2]);
-}
-
-bool SxDocument::set_body_material(const String& body_id, const String& material) {
-    return doc_->set_body_material(parse_id(body_id), to_std(material));
-}
-
-String SxDocument::body_material(const String& body_id) const {
-    const sx::Body* b = doc_->body(parse_id(body_id));
-    return b ? to_gd(b->material) : String();
-}
-
-Array SxDocument::material_list() const {
-    Array out;
-    for (const auto& m : sx::materials::standard()) {
-        Dictionary d;
-        d["name"] = to_gd(m.name);
-        d["density_g_cm3"] = m.density_g_cm3;
-        out.push_back(d);
-    }
-    return out;
-}
-
-bool SxDocument::save_configuration(const String& name) {
-    return doc_->save_configuration(to_std(name));
-}
-
-bool SxDocument::activate_configuration(const String& name) {
-    if (!doc_->activate_configuration(to_std(name))) return false;
-    doc_->graph().regenerate(*doc_);
-    return true;
-}
-
-bool SxDocument::remove_configuration(const String& name) {
-    return doc_->remove_configuration(to_std(name));
-}
-
-Array SxDocument::configuration_list() const {
-    Array out;
-    for (const auto& c : doc_->configurations()) {
-        Dictionary d;
-        d["name"] = to_gd(c.name);
-        Dictionary vars;
-        for (const auto& [var, expr] : c.variables) vars[to_gd(var)] = to_gd(expr);
-        d["variables"] = vars;
-        out.push_back(d);
-    }
-    return out;
-}
-
-String SxDocument::active_configuration() const {
-    return to_gd(doc_->active_configuration());
-}
-
-double SxDocument::body_volume(const String& body_id) const {
-    const sx::Body* b = doc_->body(parse_id(body_id));
-    return b ? sx::shape::volume(b->shape) : 0.0;
-}
-
-String SxDocument::exactness_report(const String& body_id) const {
-    if (body_id.is_empty()) return to_gd(sx::exactness::report(*doc_).dump());
-    return to_gd(sx::exactness::report_body(*doc_, parse_id(body_id)).dump());
-}
-
-uint64_t SxDocument::revision() const { return doc_->revision(); }
-
-String SxDocument::kind() const {
-    return doc_->kind() == sx::Document::Kind::Assembly ? "assembly" : "part";
-}
-
-void SxDocument::set_kind(const String& kind) {
-    doc_->set_kind(to_std(kind) == "assembly" ? sx::Document::Kind::Assembly
-                                             : sx::Document::Kind::Part);
-}
-
-Ref<ArrayMesh> SxDocument::get_mesh(const String& body_id) const {
-    Ref<ArrayMesh> mesh;
-    mesh.instantiate();
-    auto id = parse_id(body_id);
-    if (id.is_null() || !doc_->body(id)) return mesh;
-
-    sx::BodyMesh bm;
-    try {
-        bm = sx::tessellate_body(*doc_, id);
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("tessellate failed: ") + e.what());
-        return mesh;
-    }
-
-    for (const auto& fm : bm.faces) {
-        PackedVector3Array positions;
-        PackedVector3Array normals;
-        PackedInt32Array indices;
-        const size_t n = fm.positions.size() / 3;
-        positions.resize(static_cast<int64_t>(n));
-        normals.resize(static_cast<int64_t>(n));
-        for (size_t i = 0; i < n; ++i) {
-            positions[static_cast<int64_t>(i)] =
-                Vector3(fm.positions[3 * i], fm.positions[3 * i + 1], fm.positions[3 * i + 2]);
-            normals[static_cast<int64_t>(i)] =
-                Vector3(fm.normals[3 * i], fm.normals[3 * i + 1], fm.normals[3 * i + 2]);
-        }
-        indices.resize(static_cast<int64_t>(fm.indices.size()));
-        for (size_t i = 0; i < fm.indices.size(); ++i)
-            indices[static_cast<int64_t>(i)] = static_cast<int32_t>(fm.indices[i]);
-
-        Array arrays;
-        arrays.resize(Mesh::ARRAY_MAX);
-        arrays[Mesh::ARRAY_VERTEX] = positions;
-        arrays[Mesh::ARRAY_NORMAL] = normals;
-        arrays[Mesh::ARRAY_INDEX] = indices;
-        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-    }
-    return mesh;
-}
-
-Ref<ArrayMesh> SxDocument::section_cap_mesh(const String& body_id, const Vector3& point,
-                                           const Vector3& normal) const {
-    Ref<ArrayMesh> mesh;
-    mesh.instantiate();
-    const sx::Body* b = doc_->body(parse_id(body_id));
-    if (!b) return mesh;
-    sx::SectionCapMesh cap = sx::section_cap(b->shape, point.x, point.y, point.z, normal.x, normal.y,
-                                             normal.z);
-    if (cap.empty()) return mesh;
-
-    PackedVector3Array positions;
-    PackedInt32Array indices;
-    const size_t n = cap.positions.size() / 3;
-    positions.resize(static_cast<int64_t>(n));
-    for (size_t i = 0; i < n; ++i) {
-        positions[static_cast<int64_t>(i)] = Vector3(cap.positions[3 * i], cap.positions[3 * i + 1],
-                                                      cap.positions[3 * i + 2]);
-    }
-    indices.resize(static_cast<int64_t>(cap.indices.size()));
-    for (size_t i = 0; i < cap.indices.size(); ++i)
-        indices[static_cast<int64_t>(i)] = static_cast<int32_t>(cap.indices[i]);
-
-    Array arrays;
-    arrays.resize(Mesh::ARRAY_MAX);
-    arrays[Mesh::ARRAY_VERTEX] = positions;
-    arrays[Mesh::ARRAY_INDEX] = indices;
-    mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-    return mesh;
-}
-
-PackedStringArray SxDocument::get_face_ids(const String& body_id) const {
-    PackedStringArray out;
-    const sx::Body* b = doc_->body(parse_id(body_id));
-    if (!b) return out;
-    for (const auto& fid : b->subshape_ids.at(sx::EntityKind::Face))
-        out.push_back(to_gd(fid.str()));
-    return out;
-}
-
-PackedStringArray SxDocument::edges_of_face(const String& face_id) const {
-    PackedStringArray out;
-    for (const auto& id : sx::edges_of_face(*doc_, parse_id(face_id)))
-        out.push_back(to_gd(id.str()));
-    return out;
-}
-
 namespace {
 Array outlines_to_array(const std::vector<sx::Sketch::ContourOutline>& regions) {
     Array out;
@@ -706,115 +141,17 @@ TopoDS_Shape host_face_of(const sx::Document& doc, const String& face_id) {
     return host;
 }
 }  // namespace
-
 int SxDocument::sketch_region_at(const Ref<SxSketch>& sketch, const String& face_id, double u,
                                  double v) const {
     if (sketch.is_null() || !sketch->sketch()) return -1;
     auto arranged = sx::SketchRegions::arrange(*sketch->sketch(), host_face_of(*doc_, face_id));
     return arranged.containing_uv(*sketch->sketch(), u, v);
 }
-
 Array SxDocument::sketch_region_outlines(const Ref<SxSketch>& sketch, const String& face_id) const {
     if (sketch.is_null() || !sketch->sketch()) return Array();
     auto arranged = sx::SketchRegions::arrange(*sketch->sketch(), host_face_of(*doc_, face_id));
     return outlines_to_array(arranged.outlines(*sketch->sketch()));
 }
-
-PackedStringArray SxDocument::get_edge_ids(const String& body_id) const {
-    PackedStringArray out;
-    const sx::Body* b = doc_->body(parse_id(body_id));
-    if (!b) return out;
-    for (const auto& eid : b->subshape_ids.at(sx::EntityKind::Edge))
-        out.push_back(to_gd(eid.str()));
-    return out;
-}
-
-Dictionary SxDocument::get_edge_lines(const String& body_id) const {
-    Dictionary out;
-    auto id = parse_id(body_id);
-    if (id.is_null() || !doc_->body(id)) return out;
-    sx::BodyMesh bm;
-    try {
-        bm = sx::tessellate_body(*doc_, id);
-    } catch (...) {
-        return out;
-    }
-    for (const auto& el : bm.edges) {
-        PackedVector3Array pts;
-        const size_t n = el.points.size() / 3;
-        pts.resize(static_cast<int64_t>(n));
-        for (size_t i = 0; i < n; ++i)
-            pts[static_cast<int64_t>(i)] =
-                Vector3(el.points[3 * i], el.points[3 * i + 1], el.points[3 * i + 2]);
-        out[to_gd(el.edge.str())] = pts;
-    }
-    return out;
-}
-
-namespace {
-
-sx::SketchPlane gd_plane(const Vector3& origin, const Vector3& x_dir, const Vector3& y_dir) {
-    sx::SketchPlane pl;
-    pl.origin = {origin.x, origin.y, origin.z};
-    pl.x_dir = {x_dir.x, x_dir.y, x_dir.z};
-    pl.y_dir = {y_dir.x, y_dir.y, y_dir.z};
-    return pl;
-}
-
-}  // namespace
-
-Array SxDocument::circles_on_plane(const Vector3& origin, const Vector3& x_dir,
-                                   const Vector3& y_dir) const {
-    Array out;
-    if (!doc_) return out;
-    for (const auto& c : sx::circles_on_plane(*doc_, gd_plane(origin, x_dir, y_dir))) {
-        Dictionary row;
-        row["edge"] = to_gd(c.edge.str());
-        row["center"] = Vector3(static_cast<float>(c.center[0]), static_cast<float>(c.center[1]),
-                                static_cast<float>(c.center[2]));
-        row["radius"] = c.radius;
-        out.push_back(row);
-    }
-    return out;
-}
-
-PackedVector2Array SxDocument::pierce_uvs(const Vector3& origin, const Vector3& x_dir,
-                                          const Vector3& y_dir) const {
-    PackedVector2Array out;
-    if (!doc_) return out;
-    for (const auto& uv : sx::pierce_uvs(*doc_, gd_plane(origin, x_dir, y_dir))) {
-        out.push_back(Vector2(static_cast<float>(uv[0]), static_cast<float>(uv[1])));
-    }
-    return out;
-}
-
-static Dictionary pick_hit_dict(const std::optional<sx::PickHit>& hit) {
-    Dictionary out;
-    if (!hit) return out;
-    out["body"] = to_gd(hit->body.str());
-    out["face"] = to_gd(hit->face.str());
-    out["point"] = Vector3(static_cast<float>(hit->point[0]),
-                           static_cast<float>(hit->point[1]),
-                           static_cast<float>(hit->point[2]));
-    out["distance"] = hit->distance;
-    return out;
-}
-
-Dictionary SxDocument::pick(const Vector3& origin, const Vector3& direction) const {
-    if (!doc_) return {};
-    return pick_hit_dict(sx::pick_ray(*doc_, {origin.x, origin.y, origin.z},
-                                      {direction.x, direction.y, direction.z}));
-}
-
-Dictionary SxDocument::pick_body(const String& body_id, const Vector3& origin,
-                                 const Vector3& direction) const {
-    if (!doc_) return {};
-    auto eid = parse_id(body_id);
-    if (eid.is_null()) return {};
-    return pick_hit_dict(sx::pick_ray_body(*doc_, eid, {origin.x, origin.y, origin.z},
-                                           {direction.x, direction.y, direction.z}));
-}
-
 String SxDocument::card_markdown(const String& entity_id) const {
     const sx::Card* c = doc_->cards().find(parse_id(entity_id));
     if (!c) return String();
@@ -829,29 +166,23 @@ String SxDocument::card_markdown(const String& entity_id) const {
     }
     return md;
 }
-
 void SxDocument::set_card_alias(const String& entity_id, const String& text) {
     doc_->cards().set_alias(parse_id(entity_id), to_std(text));
 }
-
 void SxDocument::set_card_notes(const String& entity_id, const String& text) {
     doc_->cards().set_notes(parse_id(entity_id), to_std(text));
 }
-
 String SxDocument::get_card_alias(const String& entity_id) const {
     const sx::Card* c = doc_->cards().find(parse_id(entity_id));
     return c ? to_gd(c->aliases) : String();
 }
-
 String SxDocument::get_card_notes(const String& entity_id) const {
     const sx::Card* c = doc_->cards().find(parse_id(entity_id));
     return c ? to_gd(c->notes) : String();
 }
-
 String SxDocument::export_context() const {
     return to_gd(sx::export_context_markdown(*doc_));
 }
-
 Array SxDocument::graph_features() const {
     Array out;
     for (const auto& f : doc_->graph().timeline()) {
@@ -877,11 +208,6 @@ Array SxDocument::graph_features() const {
     }
     return out;
 }
-
-// Applies a graph mutation as an undoable command. `mutate` edits the graph
-// data in place (no regenerate); the command's execute performs the actual
-// regenerate. On regeneration failure the graph is rolled back to `before`
-// and false is returned.
 bool SxDocument::apply_graph_edit(const std::string& label,
                                   const std::function<bool()>& mutate) {
     nlohmann::json before = doc_->graph().to_json();
@@ -910,7 +236,6 @@ bool SxDocument::apply_graph_edit(const std::string& label,
             label, std::move(before), std::move(after)));
     return true;
 }
-
 String SxDocument::graph_add_primitive(const String& kind, double a, double b, double c,
                                        const Vector3& origin) {
     sx::EntityId fid;
@@ -930,7 +255,6 @@ String SxDocument::graph_add_primitive(const String& kind, double a, double b, d
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_sketch(const Ref<SxSketch>& sketch) {
     if (sketch.is_null()) return {};
     sx::EntityId fid;
@@ -943,7 +267,6 @@ String SxDocument::graph_add_sketch(const Ref<SxSketch>& sketch) {
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 Ref<SxSketch> SxDocument::graph_get_sketch(const String& fid) const {
     const sx::Feature* f = doc_->graph().feature(parse_id(fid));
     if (f == nullptr || f->type != sx::FeatureType::Sketch || !f->sketch) {
@@ -956,7 +279,6 @@ Ref<SxSketch> SxDocument::graph_get_sketch(const String& fid) const {
     out->adopt(std::move(copy));
     return out;
 }
-
 bool SxDocument::graph_update_sketch(const String& fid, const Ref<SxSketch>& sketch) {
     if (sketch.is_null()) return false;
     return apply_graph_edit("edit sketch", [&] {
@@ -966,7 +288,6 @@ bool SxDocument::graph_update_sketch(const String& fid, const Ref<SxSketch>& ske
         return true;
     });
 }
-
 String SxDocument::sketch_add_external_edge(const String& sketch_id, const String& edge_id) {
     const sx::EntityId fid = parse_id(sketch_id);
     const sx::EntityId eid = parse_id(edge_id);
@@ -977,7 +298,6 @@ String SxDocument::sketch_add_external_edge(const String& sketch_id, const Strin
     });
     return ok ? to_gd(added.str()) : String();
 }
-
 String SxDocument::graph_add_extrude(const String& sketch_fid, double distance,
                                      bool symmetric, const String& op,
                                      const String& target_fid, const String& end,
@@ -1021,7 +341,6 @@ String SxDocument::graph_add_extrude(const String& sketch_fid, double distance,
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_revolve(const String& sketch_fid, const Vector2& axis_point,
                                      const Vector2& axis_dir, double angle, const String& op,
                                      const String& target_fid) {
@@ -1040,7 +359,6 @@ String SxDocument::graph_add_revolve(const String& sketch_fid, const Vector2& ax
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_sweep(const String& sketch_fid, const PackedVector3Array& path) {
     if (path.size() < 2) return {};
     nlohmann::json path_json = nlohmann::json::array();
@@ -1059,7 +377,6 @@ String SxDocument::graph_add_sweep(const String& sketch_fid, const PackedVector3
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_sweep_along_path(const String& sketch_fid, const String& path_fid,
                                               const PackedStringArray& guide_fids, bool contact) {
     if (sketch_fid.is_empty() || path_fid.is_empty()) return {};
@@ -1090,7 +407,6 @@ String SxDocument::graph_add_sweep_along_path(const String& sketch_fid, const St
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_path(const PackedStringArray& sketch_fids, const String& mode) {
     if (sketch_fids.size() < 1) return {};
     nlohmann::json sketches = nlohmann::json::array();
@@ -1108,7 +424,6 @@ String SxDocument::graph_add_path(const PackedStringArray& sketch_fids, const St
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_loft(const PackedStringArray& sketch_fids, bool ruled,
                                   const PackedStringArray& guide_fids) {
     if (sketch_fids.size() < 2) return {};
@@ -1128,7 +443,6 @@ String SxDocument::graph_add_loft(const PackedStringArray& sketch_fids, bool rul
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_dressup(bool fillet, const String& target_fid,
                                      const PackedStringArray& edge_ids, double value) {
     // Store durable edge UUIDs (ADR-002). Legacy integer indices still load via
@@ -1164,17 +478,14 @@ String SxDocument::graph_add_dressup(bool fillet, const String& target_fid,
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_fillet(const String& target_fid, const PackedStringArray& edge_ids,
                                     double radius) {
     return graph_add_dressup(true, target_fid, edge_ids, radius);
 }
-
 String SxDocument::graph_add_chamfer(const String& target_fid, const PackedStringArray& edge_ids,
                                      double distance) {
     return graph_add_dressup(false, target_fid, edge_ids, distance);
 }
-
 String SxDocument::graph_add_hole(const String& target_fid, const String& type,
                                   const Vector3& position, const Vector3& direction,
                                   double diameter, double depth, double cb_diameter, double cb_depth,
@@ -1203,7 +514,6 @@ String SxDocument::graph_add_hole(const String& target_fid, const String& type,
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_import_step(const String& path, double scale) {
     if (path.is_empty()) return {};
     sx::EntityId fid;
@@ -1218,7 +528,6 @@ String SxDocument::graph_add_import_step(const String& path, double scale) {
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_import_stl(const String& path, double scale) {
     if (path.is_empty()) return {};
     sx::EntityId fid;
@@ -1232,7 +541,6 @@ String SxDocument::graph_add_import_stl(const String& path, double scale) {
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_boolean(const String& op, const String& target_fid,
                                      const String& tool_fid) {
     if (target_fid.is_empty() || tool_fid.is_empty() || target_fid == tool_fid) return {};
@@ -1250,7 +558,6 @@ String SxDocument::graph_add_boolean(const String& op, const String& target_fid,
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 bool SxDocument::graph_set_params(const String& fid, const String& params_json) {
     nlohmann::json p;
     try {
@@ -1262,7 +569,6 @@ bool SxDocument::graph_set_params(const String& fid, const String& params_json) 
         return doc_->graph().set_params(parse_id(fid), std::move(p));
     });
 }
-
 bool SxDocument::graph_set_params_no_regen(const String& fid, const String& params_json) {
     nlohmann::json p;
     try {
@@ -1272,35 +578,29 @@ bool SxDocument::graph_set_params_no_regen(const String& fid, const String& para
     }
     return doc_->graph().set_params(parse_id(fid), std::move(p));
 }
-
 bool SxDocument::graph_set_suppressed(const String& fid, bool suppressed) {
     return apply_graph_edit(suppressed ? "suppress feature" : "unsuppress feature", [&] {
         return doc_->graph().set_suppressed(parse_id(fid), suppressed);
     });
 }
-
 bool SxDocument::graph_remove(const String& fid) {
     return apply_graph_edit("delete feature", [&] {
         return doc_->graph().remove(parse_id(fid));
     });
 }
-
 bool SxDocument::graph_move(const String& fid, int new_index) {
     return apply_graph_edit("move feature", [&] {
         return doc_->graph().move(parse_id(fid), new_index);
     });
 }
-
 bool SxDocument::graph_rename(const String& fid, const String& name) {
     return apply_graph_edit("rename feature", [&] {
         return doc_->graph().rename(parse_id(fid), to_std(name));
     });
 }
-
 bool SxDocument::graph_rename_no_undo(const String& fid, const String& name) {
     return doc_->graph().rename(parse_id(fid), to_std(name));
 }
-
 Dictionary SxDocument::graph_regenerate() {
     Dictionary out;
     std::string err;
@@ -1317,17 +617,14 @@ Dictionary SxDocument::graph_regenerate() {
     out["error"] = to_gd(err);
     return out;
 }
-
 bool SxDocument::graph_set_rollback(int index) {
     return apply_graph_edit("rollback", [&] {
         return doc_->graph().set_rollback(index);
     });
 }
-
 int SxDocument::graph_rollback() const {
     return doc_->graph().rollback();
 }
-
 bool SxDocument::set_variable(const String& name, const String& expr) {
     if (name.is_empty()) return false;
     // Keep the write even when regenerate fails (same policy as remove_variable).
@@ -1350,21 +647,17 @@ bool SxDocument::set_variable(const String& name, const String& expr) {
         "set variable", std::move(before), std::move(after)));
     return true;
 }
-
 String SxDocument::last_graph_error() const {
     return to_gd(last_graph_error_);
 }
-
 PackedStringArray SxDocument::graph_warnings() const {
     PackedStringArray out;
     for (const auto& w : doc_->graph().warnings()) out.push_back(to_gd(w.second));
     return out;
 }
-
 void SxDocument::set_kernel_log(const String& path) {
     sx::log::set_file_sink(to_std(path));
 }
-
 bool SxDocument::remove_variable(const String& name) {
     // Unlike other graph edits, keep the removal even when regenerate fails
     // (features may still reference the name). Undo restores the prior
@@ -1380,7 +673,6 @@ bool SxDocument::remove_variable(const String& name) {
         "remove variable", std::move(before), std::move(after)));
     return true;
 }
-
 Array SxDocument::list_variables() const {
     Array out;
     std::map<std::string, double> values;
@@ -1407,21 +699,18 @@ Array SxDocument::list_variables() const {
     }
     return out;
 }
-
 bool SxDocument::save(const String& path) {
     std::string err;
     bool ok = sx::save_sxp(*doc_, to_std(path), &err);
     if (!ok) sx::log::error("save failed: " + err);
     return ok;
 }
-
 bool SxDocument::load(const String& path) {
     std::string err;
     bool ok = sx::load_sxp(*doc_, to_std(path), &err);
     if (!ok) sx::log::error("load failed: " + err);
     return ok;
 }
-
 Dictionary SxDocument::insert_sxp(const String& path, const Vector3& translation) {
     Dictionary out;
     sx::InsertSxpResult result;
@@ -1439,7 +728,6 @@ Dictionary SxDocument::insert_sxp(const String& path, const Vector3& translation
     if (!ok) sx::log::error("insert_sxp failed: " + err);
     return out;
 }
-
 Dictionary SxDocument::sxp_component_info(const String& path) const {
     Dictionary out;
     auto info = sx::sxp_component_info(to_std(path));
@@ -1458,24 +746,20 @@ Dictionary SxDocument::sxp_component_info(const String& path) const {
     out["volumes"] = vols;
     return out;
 }
-
 String SxDocument::add_datum_plane(const Vector3& point, const Vector3& normal) {
     auto id = doc_->add_datum_plane({point.x, point.y, point.z},
                                     {normal.x, normal.y, normal.z});
     return to_gd(id.str());
 }
-
 String SxDocument::add_datum_axis(const Vector3& point, const Vector3& dir) {
     auto id =
         doc_->add_datum_axis({point.x, point.y, point.z}, {dir.x, dir.y, dir.z});
     return to_gd(id.str());
 }
-
 String SxDocument::add_datum_point(const Vector3& p) {
     auto id = doc_->add_datum_point({p.x, p.y, p.z});
     return to_gd(id.str());
 }
-
 String SxDocument::graph_add_datum_plane(const Vector3& origin, const Vector3& normal) {
     if (normal.length_squared() < 1e-12f) return {};
     sx::EntityId fid;
@@ -1490,7 +774,6 @@ String SxDocument::graph_add_datum_plane(const Vector3& origin, const Vector3& n
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_datum_axis(const Vector3& point, const Vector3& direction) {
     if (direction.length_squared() < 1e-12f) return {};
     sx::EntityId fid;
@@ -1505,7 +788,6 @@ String SxDocument::graph_add_datum_axis(const Vector3& point, const Vector3& dir
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_datum_point(const Vector3& position) {
     sx::EntityId fid;
     bool ok = apply_graph_edit("datum point", [&] {
@@ -1518,7 +800,6 @@ String SxDocument::graph_add_datum_point(const Vector3& position) {
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 Array SxDocument::datum_list() const {
     Array out;
     for (const auto& d : doc_->datums()) {
@@ -1549,20 +830,16 @@ Array SxDocument::datum_list() const {
     }
     return out;
 }
-
 bool SxDocument::remove_datum(const String& id) {
     auto eid = parse_id(id);
     if (eid.is_null()) return false;
     return doc_->remove_datum(eid);
 }
-
 bool SxDocument::rename_datum(const String& id, const String& name) {
     auto eid = parse_id(id);
     if (eid.is_null()) return false;
     return doc_->rename_datum(eid, to_std(name));
 }
-
-// Axis-angle (degrees) → unit quaternion (x, y, z, w). Degenerate axis → identity.
 static std::array<double, 4> axis_angle_to_quat(const Vector3& axis, double angle_deg) {
     gp_Vec ax(axis.x, axis.y, axis.z);
     if (ax.SquareMagnitude() < 1e-24) return {0, 0, 0, 1};
@@ -1571,7 +848,6 @@ static std::array<double, 4> axis_angle_to_quat(const Vector3& axis, double angl
     q.SetVectorAndAngle(ax, angle_deg * M_PI / 180.0);
     return {q.X(), q.Y(), q.Z(), q.W()};
 }
-
 static void quat_to_axis_angle(const std::array<double, 4>& quat, Vector3& axis_out,
                                double& angle_deg_out) {
     gp_Quaternion q(quat[0], quat[1], quat[2], quat[3]);
@@ -1593,7 +869,6 @@ static void quat_to_axis_angle(const std::array<double, 4>& quat, Vector3& axis_
                        static_cast<float>(ax.Z()));
     angle_deg_out = angle * 180.0 / M_PI;
 }
-
 String SxDocument::add_instance(const String& source_body, const Vector3& translation,
                                 const Vector3& rotation_axis, double rotation_angle_deg,
                                 const String& name) {
@@ -1604,7 +879,6 @@ String SxDocument::add_instance(const String& source_body, const Vector3& transl
                                  to_std(name));
     return id.is_null() ? String() : to_gd(id.str());
 }
-
 Array SxDocument::instance_list() const {
     Array out;
     for (const auto& inst : doc_->instances()) {
@@ -1627,13 +901,11 @@ Array SxDocument::instance_list() const {
     }
     return out;
 }
-
 bool SxDocument::remove_instance(const String& id) {
     auto eid = parse_id(id);
     if (eid.is_null()) return false;
     return doc_->remove_instance(eid);
 }
-
 bool SxDocument::set_instance_transform(const String& id, const Vector3& translation,
                                         const Vector3& rotation_axis,
                                         double rotation_angle_deg) {
@@ -1643,13 +915,11 @@ bool SxDocument::set_instance_transform(const String& id, const Vector3& transla
     return doc_->set_instance_transform(eid, {translation.x, translation.y, translation.z},
                                         quat);
 }
-
 bool SxDocument::set_instance_fixed(const String& id, bool fixed) {
     auto eid = parse_id(id);
     if (eid.is_null()) return false;
     return doc_->set_instance_fixed(eid, fixed);
 }
-
 String SxDocument::add_mate(const String& type, const String& instance_a, const String& face_a,
                             const String& instance_b, const String& face_b, double offset,
                             bool flip, const String& name) {
@@ -1669,7 +939,6 @@ String SxDocument::add_mate(const String& type, const String& instance_a, const 
     auto id = doc_->add_mate(std::move(m));
     return id.is_null() ? String() : to_gd(id.str());
 }
-
 Array SxDocument::mate_list() const {
     Array out;
     for (const auto& m : doc_->mates()) {
@@ -1687,14 +956,11 @@ Array SxDocument::mate_list() const {
     }
     return out;
 }
-
 bool SxDocument::remove_mate(const String& id) {
     auto mid = parse_id(id);
     return !mid.is_null() && doc_->remove_mate(mid);
 }
-
 bool SxDocument::solve_mates() { return sx::solve_mates(*doc_); }
-
 Dictionary SxDocument::implicit_connector(const String& instance, const String& face) const {
     Dictionary out;
     auto c = sx::implicit_connector(*doc_, parse_id(instance), parse_id(face));
@@ -1708,7 +974,6 @@ Dictionary SxDocument::implicit_connector(const String& instance, const String& 
     out["name"] = to_gd(c->name);
     return out;
 }
-
 String SxDocument::add_joint(const String& type, const String& instance_a, const String& face_a,
                              const String& instance_b, const String& face_b, const String& name) {
     sx::Joint j;
@@ -1733,7 +998,6 @@ String SxDocument::add_joint(const String& type, const String& instance_a, const
     if (stored) sx::apply_joint(*doc_, *stored, stored->value);
     return to_gd(id.str());
 }
-
 Array SxDocument::joint_list() const {
     Array out;
     for (const auto& j : doc_->joints()) {
@@ -1753,25 +1017,19 @@ Array SxDocument::joint_list() const {
     }
     return out;
 }
-
 bool SxDocument::remove_joint(const String& id) {
     auto jid = parse_id(id);
     return !jid.is_null() && doc_->remove_joint(jid);
 }
-
 bool SxDocument::set_joint_value(const String& id, double value) {
     auto jid = parse_id(id);
     if (jid.is_null() || !doc_->set_joint_value(jid, value)) return false;
     const sx::Joint* j = doc_->joint(jid);
     return j != nullptr && sx::apply_joint(*doc_, *j, j->value);
 }
-
 int SxDocument::solve_joints() { return sx::solve_joints(*doc_); }
-
 int SxDocument::explode_assembly(double factor) { return sx::explode(*doc_, factor); }
-
 bool SxDocument::is_exploded() const { return sx::is_exploded(*doc_); }
-
 PackedStringArray SxDocument::pattern_instance(const String& instance, int count,
                                                double total_angle) {
     PackedStringArray out;
@@ -1781,7 +1039,6 @@ PackedStringArray SxDocument::pattern_instance(const String& instance, int count
     if (out.is_empty() && !err.empty()) sx::log::warn("pattern_instance: " + err);
     return out;
 }
-
 Array SxDocument::connector_list() const {
     Array out;
     for (const auto& c : doc_->connectors()) {
@@ -1797,7 +1054,6 @@ Array SxDocument::connector_list() const {
     }
     return out;
 }
-
 String SxDocument::graph_add_extrude_end(const String& sketch_fid, double distance,
                                          const String& end, const String& op,
                                          const String& target_fid) {
@@ -1817,7 +1073,6 @@ String SxDocument::graph_add_extrude_end(const String& sketch_fid, double distan
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_fillet_var(const String& target_fid, const PackedStringArray& edge_ids,
                                         double radius, double radius2) {
     String id = graph_add_dressup(true, target_fid, edge_ids, radius);
@@ -1828,7 +1083,6 @@ String SxDocument::graph_add_fillet_var(const String& target_fid, const PackedSt
     apply_graph_edit("fillet radius2", [&] { return true; });
     return id;
 }
-
 String SxDocument::graph_add_direct_edit(const String& target_fid, const String& kind,
                                          const String& face_id, double distance,
                                          const Vector3& direction) {
@@ -1846,7 +1100,6 @@ String SxDocument::graph_add_direct_edit(const String& target_fid, const String&
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_offset(const String& target_fid, double offset) {
     sx::EntityId fid;
     bool ok = apply_graph_edit("offset", [&] {
@@ -1858,7 +1111,6 @@ String SxDocument::graph_add_offset(const String& target_fid, double offset) {
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_push_pull(const String& target_fid, const String& face_id,
                                        double distance) {
     auto ref = doc_->find_subshape(parse_id(face_id));
@@ -1896,7 +1148,6 @@ String SxDocument::graph_add_push_pull(const String& target_fid, const String& f
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_mirror(const String& target_fid, const Vector3& plane_point,
                                     const Vector3& plane_normal,
                                     const PackedStringArray& source_feature_ids,
@@ -1929,7 +1180,6 @@ String SxDocument::graph_add_mirror(const String& target_fid, const Vector3& pla
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_linear_pattern(const String& target_fid, const Vector3& direction,
                                             double spacing, int count) {
     if (count < 2) return {};
@@ -1946,7 +1196,6 @@ String SxDocument::graph_add_linear_pattern(const String& target_fid, const Vect
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_circular_pattern(const String& target_fid, const Vector3& axis_point,
                                               const Vector3& axis_dir, int count,
                                               double total_angle) {
@@ -1965,7 +1214,6 @@ String SxDocument::graph_add_circular_pattern(const String& target_fid, const Ve
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_thread(const String& target_fid, double major_radius, double pitch,
                                     double turns, double depth, double profile_angle_deg,
                                     const Vector3& axis_point, const Vector3& axis_dir) {
@@ -1991,7 +1239,6 @@ String SxDocument::graph_add_thread(const String& target_fid, double major_radiu
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_shell(const String& target_fid, const PackedStringArray& face_ids,
                                    double thickness) {
     nlohmann::json faces = nlohmann::json::array();
@@ -2014,7 +1261,6 @@ String SxDocument::graph_add_shell(const String& target_fid, const PackedStringA
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_draft(const String& target_fid, const PackedStringArray& face_ids,
                                    double angle_deg, const Vector3& pull_dir,
                                    const Vector3& neutral_point, const Vector3& neutral_normal) {
@@ -2045,7 +1291,6 @@ String SxDocument::graph_add_draft(const String& target_fid, const PackedStringA
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_helix(double profile_radius, double helix_radius, double pitch,
                                    double turns, bool left_handed, const Vector3& axis_point,
                                    const Vector3& axis_dir) {
@@ -2068,7 +1313,6 @@ String SxDocument::graph_add_helix(double profile_radius, double helix_radius, d
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_holes(const String& target_fid, const String& type,
                                    const PackedVector3Array& positions, const Vector3& direction,
                                    double diameter, double depth, double cb_diameter, double cb_depth,
@@ -2104,18 +1348,11 @@ String SxDocument::graph_add_holes(const String& target_fid, const String& type,
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
-double SxDocument::interference_volume(const String& body_a, const String& body_b) const {
-    auto v = sx::measure::interference_volume(*doc_, parse_id(body_a), parse_id(body_b));
-    return v ? *v : -1.0;
-}
-
 String SxDocument::import_dxf(const String& path) {
     std::string err;
     auto id = sx::import_dxf_sketch(*doc_, to_std(path), &err);
     return id.is_null() ? String() : to_gd(id.str());
 }
-
 static Dictionary report_to_dict(const sx::PrintReport& r) {
     Dictionary d;
     d["min_wall"] = r.min_wall;
@@ -2140,25 +1377,21 @@ static Dictionary report_to_dict(const sx::PrintReport& r) {
     }
     return d;
 }
-
 Dictionary SxDocument::print_analyze(const String& body_id) {
     sx::EntityId id = parse_id(body_id);
     if (id.is_null() && !doc_->body_ids().empty()) id = doc_->body_ids().front();
     return report_to_dict(sx::print_analyze(*doc_, id));
 }
-
 Dictionary SxDocument::print_orient(const String& body_id) {
     sx::EntityId id = parse_id(body_id);
     if (id.is_null() && !doc_->body_ids().empty()) id = doc_->body_ids().front();
     return report_to_dict(sx::print_orient(*doc_, id));
 }
-
 void SxDocument::set_print_min_wall(double mm) {
     sx::PrintSetup s = doc_->print_setup();
     s.min_wall = mm;
     doc_->set_print_setup(s);
 }
-
 void SxDocument::set_print_setup(const Dictionary& setup) {
     sx::PrintSetup s = doc_->print_setup();
     if (setup.has("bed_x")) s.bed_x = double(setup["bed_x"]);
@@ -2177,7 +1410,6 @@ void SxDocument::set_print_setup(const Dictionary& setup) {
     if (setup.has("mesh_angular")) s.mesh_angular = double(setup["mesh_angular"]);
     doc_->set_print_setup(s);
 }
-
 Dictionary SxDocument::print_setup() const {
     const sx::PrintSetup& s = doc_->print_setup();
     Dictionary d;
@@ -2197,7 +1429,6 @@ Dictionary SxDocument::print_setup() const {
     d["rot"] = rot;
     return d;
 }
-
 Array SxDocument::thread_table() const {
     Array out;
     for (const auto& t : sx::thread_table()) {
@@ -2211,7 +1442,6 @@ Array SxDocument::thread_table() const {
     }
     return out;
 }
-
 Dictionary SxDocument::thread_spec(const String& designation) const {
     Dictionary d;
     auto spec = sx::find_thread(to_std(designation));
@@ -2223,30 +1453,25 @@ Dictionary SxDocument::thread_spec(const String& designation) const {
     d["thread_depth_mm"] = spec->thread_depth_mm();
     return d;
 }
-
 bool SxDocument::export_3mf(const String& path) {
     std::string err;
     const bool ok = sx::interop::export_3mf(*doc_, to_std(path), &err);
     last_export_error_ = ok ? std::string() : err;
     return ok;
 }
-
 bool SxDocument::export_3mf_for_body(const String& body_id, const String& path) {
     std::string err;
     const bool ok = sx::interop::export_3mf_for_body(*doc_, parse_id(body_id), to_std(path), &err);
     last_export_error_ = ok ? std::string() : err;
     return ok;
 }
-
 String SxDocument::last_export_error() const {
     return to_gd(last_export_error_);
 }
-
 bool SxDocument::export_gltf(const String& path) {
     std::string err;
     return sx::interop::export_gltf(*doc_, to_std(path), &err);
 }
-
 String SxDocument::graph_add_rib(const String& target_fid, const String& sketch_fid,
                                  double thickness, double height, bool flip) {
     sx::EntityId fid;
@@ -2263,7 +1488,6 @@ String SxDocument::graph_add_rib(const String& target_fid, const String& sketch_
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_flange(double length, double thickness, double k_factor, double radius,
                                     double width) {
     sx::EntityId fid;
@@ -2281,7 +1505,6 @@ String SxDocument::graph_add_flange(double length, double thickness, double k_fa
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::graph_add_frame(const PackedVector3Array& path, double profile_w,
                                    double profile_h) {
     if (path.size() < 2) return {};
@@ -2298,7 +1521,6 @@ String SxDocument::graph_add_frame(const PackedVector3Array& path, double profil
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 Array SxDocument::run_query(const String& query) const {
     Array out;
     for (const auto& h : sx::run_query(*doc_, to_std(query))) {
@@ -2309,26 +1531,21 @@ Array SxDocument::run_query(const String& query) const {
     }
     return out;
 }
-
 String SxDocument::card_digest(const String& fid) const {
     const sx::Feature* f = doc_->graph().feature(parse_id(fid));
     return f ? to_gd(sx::card_digest(*f)) : String();
 }
-
 int SxDocument::apply_rule(const String& when, const String& then) {
     sx::Rule r{"ui", to_std(when), to_std(then)};
     return sx::apply_rules(doc_->graph(), {r});
 }
-
 double SxDocument::crank_slider_x(double crank, double rod, double theta) const {
     return sx::crank_slider_x(crank, rod, theta);
 }
-
 double SxDocument::sheet_flat_length(double leg1, double leg2, double thickness, double k_factor,
                                      double radius) const {
     return sx::sheet::flat_length(leg1, leg2, thickness, k_factor, radius);
 }
-
 PackedVector3Array SxDocument::cam_pocket(double x0, double y0, double x1, double y1, double depth,
                                           double stepover) const {
     auto tp = sx::cam::pocket_rect(x0, y0, x1, y1, depth, stepover);
@@ -2336,7 +1553,6 @@ PackedVector3Array SxDocument::cam_pocket(double x0, double y0, double x1, doubl
     for (const auto& p : tp.points) out.push_back(Vector3(p[0], p[1], p[2]));
     return out;
 }
-
 String SxDocument::cam_post_gcode(const PackedVector3Array& points, double feed) const {
     sx::cam::Toolpath tp;
     tp.points.reserve(points.size());
@@ -2346,13 +1562,11 @@ String SxDocument::cam_post_gcode(const PackedVector3Array& points, double feed)
     }
     return to_gd(sx::cam::post_gcode(tp, feed));
 }
-
 double SxDocument::fea_cantilever(double force_n, double length_mm, double e_mpa, double width_mm,
                                   double thickness_mm) const {
     return sx::fea::cantilever_deflection(force_n, length_mm, e_mpa,
                                           sx::fea::rect_inertia(width_mm, thickness_mm));
 }
-
 Dictionary SxDocument::catalog_fastener(const String& designation) const {
     Dictionary d;
     auto f = sx::catalog::find_fastener(to_std(designation));
@@ -2363,35 +1577,29 @@ Dictionary SxDocument::catalog_fastener(const String& designation) const {
     d["kind"] = to_gd(f->kind);
     return d;
 }
-
 String SxDocument::heal_report(const String& fid) const {
     const sx::Feature* f = doc_->graph().feature(parse_id(fid));
     if (f == nullptr || !f->params.contains("heal_report")) return {};
     return to_gd(f->params["heal_report"].get<std::string>());
 }
-
 bool SxDocument::export_drawing_svg(const String& path, double scale) {
     return sx::drawings::export_three_view_svg(*doc_, to_std(path), scale);
 }
-
 String SxDocument::capture_context(const String& source_body, const String& name) {
     std::string err;
     auto id = sx::capture_context(*doc_, parse_id(source_body), to_std(name), &err);
     if (id.is_null() && !err.empty()) sx::log::warn("capture_context: " + err);
     return id.is_null() ? String() : to_gd(id.str());
 }
-
 bool SxDocument::is_context_stale(const String& context_id) const {
     return sx::is_context_stale(*doc_, parse_id(context_id));
 }
-
 bool SxDocument::update_context(const String& context_id) {
     std::string err;
     if (!sx::update_context(*doc_, parse_id(context_id), &err)) return false;
     std::string regen_err;
     return doc_->graph().regenerate(*doc_, &regen_err);
 }
-
 String SxDocument::graph_add_in_context(const String& context_id, double a, double b) {
     sx::EntityId fid;
     bool ok = apply_graph_edit("in_context", [&] {
@@ -2404,7 +1612,6 @@ String SxDocument::graph_add_in_context(const String& context_id, double a, doub
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 Array SxDocument::context_list() const {
     Array out;
     for (const auto& c : doc_->contexts()) {
@@ -2418,11 +1625,9 @@ Array SxDocument::context_list() const {
     }
     return out;
 }
-
 String SxDocument::ensure_drawing_sheet() {
     return to_gd(sx::ensure_drawing_sheet(*doc_).str());
 }
-
 String SxDocument::add_drawing_dim(const String& entity_a, const String& entity_b) {
     const sx::EntityId sheet = sx::ensure_drawing_sheet(*doc_);
     sx::EntityId view;
@@ -2431,9 +1636,7 @@ String SxDocument::add_drawing_dim(const String& entity_a, const String& entity_
                                      entity_b.is_empty() ? sx::EntityId{} : parse_id(entity_b))
                      .str());
 }
-
 int SxDocument::refresh_drawing_dims() { return sx::refresh_drawing_dims(*doc_); }
-
 Array SxDocument::bom_rows() const {
     Array out;
     for (const auto& r : sx::bom_from_instances(*doc_)) {
@@ -2446,7 +1649,6 @@ Array SxDocument::bom_rows() const {
     }
     return out;
 }
-
 Dictionary SxDocument::drawing_preview() const {
     Dictionary out;
     if (doc_->drawing_sheets().empty()) {
@@ -2500,12 +1702,10 @@ Dictionary SxDocument::drawing_preview() const {
     out["welds"] = welds;
     return out;
 }
-
 bool SxDocument::export_drawing_dxf(const String& path) {
     std::string err;
     return sx::export_drawing_dxf(*doc_, to_std(path), &err);
 }
-
 bool SxDocument::export_drawing_pdf(const String& path) {
     if (doc_->drawing_sheets().empty()) sx::ensure_drawing_sheet(*doc_);
     std::vector<sx::drawings::PlacedView> views;
@@ -2521,7 +1721,6 @@ bool SxDocument::export_drawing_pdf(const String& path) {
     }
     return sx::write_pdf(views, to_std(path), 1.0, "SOLIDEXPRESS");
 }
-
 String SxDocument::graph_add_convert_sheet(const String& target_fid) {
     sx::EntityId fid;
     bool ok = apply_graph_edit("convert_sheet", [&] {
@@ -2533,7 +1732,6 @@ String SxDocument::graph_add_convert_sheet(const String& target_fid) {
     });
     return ok ? to_gd(fid.str()) : String();
 }
-
 String SxDocument::add_weld(const String& edge, const String& symbol, double size) {
     sx::CosmeticWeld w;
     w.edge = parse_id(edge);
@@ -2541,7 +1739,6 @@ String SxDocument::add_weld(const String& edge, const String& symbol, double siz
     w.size = size;
     return to_gd(doc_->add_weld(std::move(w)).str());
 }
-
 Array SxDocument::weld_list() const {
     Array out;
     for (const auto& w : doc_->welds()) {
@@ -2554,7 +1751,6 @@ Array SxDocument::weld_list() const {
     }
     return out;
 }
-
 Dictionary SxDocument::diagnose_feature(const String& fid) const {
     Dictionary d;
     auto diag = sx::diagnose_failed_feature(*doc_, parse_id(fid), last_graph_error_);
@@ -2569,7 +1765,6 @@ Dictionary SxDocument::diagnose_feature(const String& fid) const {
     d["repairs"] = repairs;
     return d;
 }
-
 int SxDocument::auto_dimension() {
     for (auto it = doc_->graph().timeline().rbegin(); it != doc_->graph().timeline().rend(); ++it) {
         if (it->type == sx::FeatureType::Sketch && it->sketch)
@@ -2577,7 +1772,6 @@ int SxDocument::auto_dimension() {
     }
     return 0;
 }
-
 Array SxDocument::propose_chips() const {
     Array out;
     for (auto it = doc_->graph().timeline().rbegin(); it != doc_->graph().timeline().rend(); ++it) {
@@ -2594,7 +1788,6 @@ Array SxDocument::propose_chips() const {
     }
     return out;
 }
-
 String SxDocument::graph_add_user_csink(const String& target_fid, const Vector3& pos, double diameter,
                                         double depth, double cs_diameter) {
     std::string err;
@@ -2608,7 +1801,6 @@ String SxDocument::graph_add_user_csink(const String& target_fid, const Vector3&
     auto id = sx::instantiate_user_feature(*doc_, sx::user_csink_recipe(), args, &err);
     return id.is_null() ? String() : to_gd(id.str());
 }
-
 String SxDocument::add_sketch3d(const PackedVector3Array& points) {
     sx::Sketch3D s;
     for (int i = 0; i < points.size(); ++i) {
@@ -2617,19 +1809,16 @@ String SxDocument::add_sketch3d(const PackedVector3Array& points) {
     }
     return to_gd(doc_->add_sketch3d(std::move(s)).str());
 }
-
 int SxDocument::convert_edges(const String& sketch_fid, const PackedStringArray& edge_ids) {
     std::vector<sx::EntityId> ids;
     for (int i = 0; i < edge_ids.size(); ++i) ids.push_back(parse_id(edge_ids[i]));
     std::string err;
     return sx::convert_edges_to_sketch(*doc_, parse_id(sketch_fid), ids, &err);
 }
-
 int SxDocument::pdm_commit(const String& message) {
     sx::pdm_commit(*doc_, to_std(message));
     return static_cast<int>(doc_->pdm_entries().size());
 }
-
 Array SxDocument::pdm_log() const {
     Array out;
     for (const auto& e : sx::pdm_log(*doc_)) {
@@ -2640,7 +1829,6 @@ Array SxDocument::pdm_log() const {
     }
     return out;
 }
-
 void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("add_box", "dx", "dy", "dz", "origin"), &SxDocument::add_box);
     ClassDB::bind_method(D_METHOD("add_cylinder", "radius", "height", "origin"), &SxDocument::add_cylinder);
