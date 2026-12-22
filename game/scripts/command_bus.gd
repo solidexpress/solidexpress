@@ -378,9 +378,16 @@ func _normalize(name: String, raw: Variant) -> Dictionary:
 func _emit_status(text: String) -> void:
 	if text == "" or main == null:
 		return
-	if main.has_method("_on_status"):
-		# Host already emits from apply in most paths; skip duplicate.
+	var sm := _sm()
+	if sm != null and sm.active:
+		sm.status.emit(text)
 		return
+	var vi := _vi()
+	if vi != null:
+		vi.status.emit(text)
+		return
+	if main.has_method("_on_status"):
+		main._on_status(text)
 
 
 func _apply_undo(_args: Dictionary) -> Dictionary:
@@ -391,18 +398,15 @@ func _apply_undo(_args: Dictionary) -> Dictionary:
 		if m.has_method("_sync_rail_after_sketch_history"):
 			m._sync_rail_after_sketch_history()
 		var msg := "Undo: " + label if label != "" else "Nothing to undo"
-		m._on_status(msg)
 		return _ok({"status": msg, "value": label})
 	var view = _view()
 	if view == null:
 		return _ok({"status": ""})
 	if view.doc != null and not view.doc.can_undo():
-		m._on_status("Undo")
 		return _ok({"status": "Undo"})
 	view.undo()
 	if m.has_method("_sync_dof_after_part_history"):
 		m._sync_dof_after_part_history()
-	m._on_status("Undo")
 	var vi := _vi()
 	if vi != null:
 		vi._refresh_transform_hud()
@@ -418,7 +422,6 @@ func _apply_redo(_args: Dictionary) -> Dictionary:
 		if m.has_method("_sync_rail_after_sketch_history"):
 			m._sync_rail_after_sketch_history()
 		var msg := "Redo: " + label if label != "" else "Nothing to redo"
-		m._on_status(msg)
 		return _ok({"status": msg, "value": label})
 	var view = _view()
 	if view == null:
@@ -426,7 +429,6 @@ func _apply_redo(_args: Dictionary) -> Dictionary:
 	view.redo()
 	if m.has_method("_sync_dof_after_part_history"):
 		m._sync_dof_after_part_history()
-	m._on_status("Redo")
 	var vi := _vi()
 	if vi != null:
 		vi._refresh_transform_hud()
@@ -440,14 +442,12 @@ func _apply_cut(_args: Dictionary) -> Dictionary:
 	if sm != null and sm.active:
 		var n := sm.cut_selected_entities()
 		var msg := "Cut %d sketch entities" % n if n > 0 else "Nothing to cut"
-		m._on_status(msg)
 		return _ok({"status": msg, "value": n})
 	var view = _view()
 	if view == null:
 		return _ok()
 	var n2: int = view.cut_selection()
 	var msg2 := "Cut %d" % n2 if n2 > 1 else ("Cut" if n2 == 1 else "Nothing to cut")
-	m._on_status(msg2)
 	var vi := _vi()
 	if vi != null:
 		vi._refresh_transform_hud()
@@ -461,14 +461,12 @@ func _apply_copy(_args: Dictionary) -> Dictionary:
 	if sm != null and sm.active:
 		var n := sm.copy_selected_entities()
 		var msg := "Copied %d sketch entities" % n if n > 0 else "Nothing to copy"
-		m._on_status(msg)
 		return _ok({"status": msg, "value": n})
 	var view = _view()
 	if view == null:
 		return _ok()
 	var n2: int = view.copy_selection()
 	var msg2 := "Copied %d" % n2 if n2 > 1 else ("Copied" if n2 == 1 else "Copy needs a selection")
-	m._on_status(msg2)
 	return _ok({"status": msg2, "value": n2})
 
 
@@ -478,7 +476,6 @@ func _apply_paste(_args: Dictionary) -> Dictionary:
 	if sm != null and sm.active:
 		var made: Array = sm.paste_entities()
 		var msg := "Pasted %d sketch entities" % made.size() if not made.is_empty() else "Clipboard empty"
-		m._on_status(msg)
 		return _ok({"status": msg, "value": made})
 	var view = _view()
 	if view == null:
@@ -486,7 +483,6 @@ func _apply_paste(_args: Dictionary) -> Dictionary:
 	var created: Array = view.paste_clipboard()
 	var msg2 := "Clipboard empty" if created.is_empty() else (
 			"Pasted %d" % created.size() if created.size() > 1 else "Pasted")
-	m._on_status(msg2)
 	var vi := _vi()
 	if vi != null:
 		vi._refresh_transform_hud()
@@ -514,10 +510,11 @@ func _apply_delete(_args: Dictionary) -> Dictionary:
 	var sm := _sm()
 	var vi := _vi()
 	if sm != null and sm.active:
-		if not sm.delete_selected_constraint():
-			var n := sm.delete_selected_entities()
-			main._on_status("Deleted %d" % n if n > 0 else "Nothing to delete")
-		return _ok()
+		if sm.delete_selected_constraint():
+			return _ok()
+		var n := sm.delete_selected_entities()
+		var msg := "Deleted %d" % n if n > 0 else "Nothing to delete"
+		return _ok({"status": msg, "value": n})
 	if vi != null:
 		vi._delete_selection()
 	return _ok()

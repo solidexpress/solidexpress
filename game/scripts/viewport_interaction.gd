@@ -4761,13 +4761,11 @@ func _sync_dof_after_part_history() -> void:
 
 
 func _status_sketch_undo() -> void:
-	var label := sketch_mode.undo()
-	status.emit("Nothing to undo" if label == "" else "Undo: " + label)
+	_dispatch_command("undo")
 
 
 func _status_sketch_redo() -> void:
-	var label := sketch_mode.redo()
-	status.emit("Nothing to redo" if label == "" else "Redo: " + label)
+	_dispatch_command("redo")
 
 
 func _gui_key(event: InputEventKey) -> bool:
