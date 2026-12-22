@@ -271,6 +271,36 @@ forwarding accessors: `_picture_node`, `blocks`, `offset_ui`,
 | 5 Critique | **9/10** | named ops library; wrappers |
 | 6 Side-effect snapshots | match | offset/mirror/spline green |
 
+### Step 8j SketchDimensionValues
+
+Moved 17 dimension-record / set_dimension_value functions to
+`game/scripts/sketch_dimension_values.gd` (`class_name SketchDimensionValues`).
+Signals stay on SketchMode. Cross-cluster: `run_solve` (8d) via SketchMode
+wrappers.
+
+- sketch_mode **4460 → 4104** (still over 4000; leftover listed below)
+- helper **463** lines / **19** funcs (17 + bind + session), tutorial **5**
+  (jaw 3, walk 2) — ALLOW_FILES
+- targeted numeric / smartdim-second-pick / typed_values / label-layout **0 failed**
+
+Leftover largest SketchMode functions (do not invent new moves):
+`finish_extrude` 148, `_ready` 91, `_redraw` 81, `selection_actions` 68,
+`derive_face_plane` 65, `_snapshots_equal` 65, `sketch_extents` 64,
+`paste_entities` 63, `set_tool` 51, `exit_sketch` 48.
+
+8k skipped (sketch_mode still > 4000; no time after confirm_all).
+
+### Step 8j gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8i. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 4460→4104 |
+| 4 8-walk confirm | pending | running after full Godot |
+| 5 Critique | **9/10** | named dim-values library; leftover listed |
+| 6 Side-effect snapshots | match | numeric/typed_values green |
+
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
 (step 6 #296). No PR. Andy merges.

@@ -75,6 +75,7 @@ var sketch_contour: SketchContour
 var sketch_smart_dim: SketchSmartDim
 var sketch_snap_infer: SketchSnapInfer
 var sketch_ops: SketchOps
+var sketch_dimension_values: SketchDimensionValues
 var _sketch_view_radius: float:
 	get:
 		return 25.0 if view_framing == null else view_framing._sketch_view_radius
@@ -1051,6 +1052,13 @@ func _ensure_ops() -> SketchOps:
 		sketch_ops = SketchOps.new()
 		sketch_ops.bind(self)
 	return sketch_ops
+
+
+func _ensure_dimension_values() -> SketchDimensionValues:
+	if sketch_dimension_values == null:
+		sketch_dimension_values = SketchDimensionValues.new()
+		sketch_dimension_values.bind(self)
+	return sketch_dimension_values
 
 
 func _ensure_view_framing() -> ViewFraming:
@@ -2490,27 +2498,9 @@ func _append_spline_edit_lines(im: ImmediateMesh, info: Dictionary) -> void:
 			for tooth in sketch.spline_comb(sid, 32, 8.0):
 				im.surface_add_vertex(_to3(tooth["at"]))
 				im.surface_add_vertex(_to3(tooth["tip"]))
-
-
-## Length of a line / radius of a circle/arc / distance between two entities.
-## Uses `ids` when non-empty; otherwise the current selection. 0 when N/A.
 func measured_value(ids: Array = []) -> float:
-	if sketch == null:
-		return 0.0
-	var sel: Array = ids if not ids.is_empty() else selected
-	if sel.size() == 1:
-		var info: Dictionary = sketch.entity_info(str(sel[0]))
-		match info.get("type", ""):
-			"line":
-				return (info["end"] - info["start"]).length()
-			"circle", "arc":
-				return info["radius"]
-	elif sel.size() == 2:
-		var pair := _closest_endpoints(str(sel[0]), str(sel[1]))
-		if pair.size() == 2:
-			return _endpoint_pos(str(sel[0]), pair[0]).distance_to(
-				_endpoint_pos(str(sel[1]), pair[1]))
-	return 0.0
+	return _ensure_dimension_values().measured_value(ids)
+
 func _constraint_relation_name(type_str: String) -> String:
 	return _ensure_constrain()._constraint_relation_name(type_str)
 
@@ -2704,38 +2694,10 @@ func _snapshots_equal(a: String, b: String, tol: float = 1e-9) -> bool:
 		if not _num_close(float(ppa[i]), float(ppb[i]), tol):
 			return false
 	return true
-
-
 func _record_dimension(type: String, ids: Array, value: float, cid: String = "",
 		callout: String = "") -> void:
-	if type == "angle" and callout == "jaw_angle":
-		value = _normalize_jaw_angle_rad(value)
-	var id_list: Array = []
-	for id in ids:
-		id_list.append(str(id))
-	for i in range(dimensions.size()):
-		var d: Dictionary = dimensions[i]
-		if d.get("type", "") != type:
-			continue
-		var existing: Array = d.get("ids", [])
-		if existing.size() == id_list.size():
-			var same := true
-			for j in range(id_list.size()):
-				if str(existing[j]) != id_list[j]:
-					same = false
-					break
-			if same:
-				var kept_callout := callout if callout != "" else str(d.get("callout", ""))
-				var rec := {"type": type, "ids": id_list, "value": value,
-					"cid": cid if cid != "" else d.get("cid", "")}
-				if kept_callout != "":
-					rec["callout"] = kept_callout
-				dimensions[i] = rec
-				return
-	var fresh := {"type": type, "ids": id_list, "value": value, "cid": cid}
-	if callout != "":
-		fresh["callout"] = callout
-	dimensions.append(fresh)
+	return _ensure_dimension_values()._record_dimension(type, ids, value, cid, callout)
+
 func fillet_selected(radius: float) -> String:
 	return _ensure_ops().fillet_selected(radius)
 
@@ -3402,327 +3364,45 @@ func _weld_slot(top: String, bot: String, cap_a: String, cap_b: String,
 
 func _set_arc_ends(id: String, c: Vector2, r: float, sa: float, ea: float) -> void:
 	return _ensure_draw()._set_arc_ends(id, c, r, sa, ea)
-
-
-
-## PlaneGCS stores angles in radians. The label and the edit popup speak degrees,
-## so a typed 45 (larger than π) is degrees. Smaller numbers stay radians.
 func _dimension_value_for_solver(dim: Dictionary, value: float) -> float:
-	if str(dim.get("type", "")) == "angle" and absf(value) > PI:
-		return deg_to_rad(value)
-	# Radius constraints store the radius. A diameter constraint stores the
-	# diameter. The label and the editor both speak that stored value.
-	return value
+	return _ensure_dimension_values()._dimension_value_for_solver(dim, value)
 
-
-## Change the value of a recorded dimensional constraint (by index into
-## `dimensions`) and re-solve. Returns the solve status ("" on bad index).
-## Move a driving dimension in steps of at most 25 % so a wide jaw does not
-## jump onto another solver branch. A failed step restores the snapshot.
 func _commit_dimension_stepwise(index: int, dim: Dictionary, cid: String, target: float) -> bool:
-	if str(dim.get("type", "")) == "radius":
-		var ids: Array = dim.get("ids", [])
-		if ids.size() >= 1:
-			var eid := str(ids[0])
-			var einfo: Dictionary = sketch.entity_info(eid)
-			if str(einfo.get("type", "")) == "arc":
-				if SketchTangentArc.rebuild_keep_ends(sketch, eid, target):
-					if not sketch.set_constraint_value(cid, target):
-						return false
-					dim["value"] = target
-					dim.erase("expr")
-					dimensions[index] = dim
-					# Do not Fix-pin the ends. pin_ends inferred 90° and
-					# stretched walk 6 (A12 80) and walk 7 C. Geometry is
-					# already at `target` through the clicked ends.
-					einfo = sketch.entity_info(eid)
-					if absf(float(einfo.get("radius", target)) - target) > 1e-3:
-						SketchTangentArc.rebuild_keep_ends(sketch, eid, target)
-						sketch.set_constraint_value(cid, target)
-					_redraw()
-					return true
-	var previous := target
-	if sketch.has_method("constraint_info"):
-		previous = float(sketch.constraint_info(cid).get("value", target))
-	var snap := sketch.snapshot() if sketch.has_method("snapshot") else ""
-	var dims_before: Array = dimensions.duplicate(true)
-	var cur := previous
-	var guard := 0
-	while guard < 48:
-		guard += 1
-		var room := 0.25 * maxf(absf(cur), 1.0)
-		var step := target
-		if absf(target - cur) > room + 1e-6:
-			step = clampf(target, cur - room, cur + room)
-		if not sketch.set_constraint_value(cid, step):
-			_reject_dimension_step(snap, dims_before)
-			return false
-		dim["value"] = step
-		dim.erase("expr")
-		dimensions[index] = dim
-		_keep_angle_dims_driving()
-		var res := run_solve()
-		if str(res.get("status", "")) == "failed":
-			_reject_dimension_step(snap, dims_before)
-			return false
-		cur = step
-		if absf(target - cur) <= 1e-4:
-			break
-	if str(dim.get("type", "")) == "distance":
-		_restore_driving_angles()
-	return true
-
+	return _ensure_dimension_values()._commit_dimension_stepwise(index, dim, cid, target)
 
 func _reject_dimension_step(snap: String, dims_before: Array) -> void:
-	if snap != "" and sketch != null and sketch.has_method("restore"):
-		sketch.restore(snap)
-	dimensions = dims_before
-	run_solve()
-	_redraw()
-	_redraw_selected()
-	_rebuild_dimension_labels()
-	status.emit("Dimension rejected — constraints could not be satisfied")
-
+	return _ensure_dimension_values()._reject_dimension_step(snap, dims_before)
 
 func set_dimension_value(index: int, value_or_expr: Variant) -> String:
-	if index < 0 or index >= dimensions.size():
-		return ""
-	var dim: Dictionary = dimensions[index]
-	var cid: String = dim.get("cid", "")
-	if cid == "":
-		return ""
-	if typeof(value_or_expr) == TYPE_STRING:
-		var expr := str(value_or_expr).strip_edges()
-		if expr.begins_with("=") or (not expr.is_valid_float() and expr.length() > 0):
-			if not expr.begins_with("="):
-				expr = "=" + expr
-			sketch.set_constraint_expr(cid, expr)
-			dim["expr"] = expr
-		else:
-			var value := _dimension_value_for_solver(dim, float(expr))
-			if not _commit_dimension_stepwise(index, dim, cid, value):
-				return "failed"
-			dim = dimensions[index]
-	else:
-		var value := _dimension_value_for_solver(dim, float(value_or_expr))
-		if not _commit_dimension_stepwise(index, dim, cid, value):
-			return "failed"
-		dim = dimensions[index]
-	# Resolve expressions from document variables before solve.
-	if view != null and view.doc != null:
-		var env2 := {}
-		for entry in view.doc.list_variables():
-			if typeof(entry) == TYPE_DICTIONARY and entry.has("value"):
-				var vv = entry["value"]
-				if typeof(vv) == TYPE_FLOAT or typeof(vv) == TYPE_INT:
-					env2[str(entry.get("name", ""))] = float(vv)
-		if not env2.is_empty():
-			sketch.resolve_expressions(env2)
-	if dim.has("expr"):
-		dim["value"] = sketch.constraint_info(cid).get("value", dim.get("value", 0.0))
-	dimensions[index] = dim
-	_undo_note("Dimension")
-	# The centre pick cross is not a sketch point. Drop it when the value lands.
-	_snap_marker = null
-	_sync_pick_marker()
-	# A width edit must not drop the centre-rect angle to a reference dim.
-	_keep_angle_dims_driving()
-	var res := run_solve()
-	if str(dim.get("type", "")) == "distance":
-		_restore_driving_angles()
-	# The sketch is already a feature (reopened, or saved by a previous extrude).
-	# Push it back so the cut/extrude downstream rebuilds.
-	if editing_fid != "" and view != null and view.doc != null:
-		if not view.doc.graph_update_sketch(editing_fid, sketch):
-			if _reload_editing_sketch():
-				_redraw()
-				_redraw_selected()
-				_rebuild_dimension_labels()
-				return res["status"]
-			_end_sketch_session()
-			_emit_discard_status()
-			return ""
-		# The graph already has this profile. Exit must not push a second
-		# identical snapshot, or one Undo lands on the edit instead of before it.
-		if sketch.has_method("snapshot"):
-			_edit_baseline = sketch.snapshot()
-	_redraw()
-	_redraw_selected()
-	_rebuild_dimension_labels()
-	return res["status"]
+	return _ensure_dimension_values().set_dimension_value(index, value_or_expr)
 
-
-## Angle-to-horizontal on a centre-3-pt rectangle stays driving when a
-## distance (jaw width) is the value that just changed.
 func _keep_angle_dims_driving() -> void:
-	if sketch == null:
-		return
-	for dim in dimensions:
-		if typeof(dim) != TYPE_DICTIONARY:
-			continue
-		if str(dim.get("type", "")) != "angle":
-			continue
-		var acid := str(dim.get("cid", ""))
-		if acid == "":
-			continue
-		sketch.set_constraint_driving(acid, true)
-
+	return _ensure_dimension_values()._keep_angle_dims_driving()
 
 func _restore_driving_angles() -> void:
-	_keep_angle_dims_driving()
-	if sketch == null:
-		return
-	var need := false
-	for dim in dimensions:
-		if typeof(dim) != TYPE_DICTIONARY:
-			continue
-		if str(dim.get("type", "")) != "angle":
-			continue
-		var acid := str(dim.get("cid", ""))
-		if acid == "":
-			continue
-		var ids: Array = dim.get("ids", [])
-		if ids.size() < 2:
-			continue
-		var want := float(dim.get("value", 0.0))
-		var got := _lines_signed_angle(str(ids[0]), str(ids[1]))
-		var err := absf(got - want)
-		err = minf(err, absf(err - TAU))
-		if err > deg_to_rad(0.05):
-			sketch.set_constraint_value(acid, want)
-			need = true
-	if need:
-		run_solve()
+	return _ensure_dimension_values()._restore_driving_angles()
 
-
-## Driving dims live in the kernel once the sketch is a feature. Reopening a
-## session (begin / begin_edit) rebuilds the label list from those constraints.
 func _restore_dimensions_from_sketch() -> void:
-	if sketch == null:
-		return
-	var prior: Array = dimensions.duplicate(true)
-	dimensions = _merge_dimension_records(_dimension_records_from_sketch(), prior)
-	_rebuild_dimension_labels()
+	return _ensure_dimension_values()._restore_dimensions_from_sketch()
 
-
-## One label record per dimensional constraint, deduped by
-## (type, sorted ids, value rounded to 1e-4). Display text is not a key:
-## two driving lengths that both read "120" are two labels.
 func _dimension_records_from_sketch() -> Array:
-	var out: Array = []
-	if sketch == null:
-		return out
-	var seen_fact := {}
-	for cid in sketch.constraint_ids():
-		var rec := _dimension_record_from_cid(str(cid))
-		if rec.is_empty():
-			continue
-		var key := _dimension_fact_key(rec)
-		if seen_fact.has(key):
-			continue
-		seen_fact[key] = true
-		out.append(rec)
-	return out
-
+	return _ensure_dimension_values()._dimension_records_from_sketch()
 
 func _dimension_record_from_cid(cid: String) -> Dictionary:
-	if sketch == null or cid == "":
-		return {}
-	var info: Dictionary = sketch.constraint_info(cid)
-	var t := str(info.get("type", ""))
-	if t != "distance" and t != "radius" and t != "diameter" and t != "angle":
-		return {}
-	var refs: Array = info.get("refs", [])
-	var ids: Array = []
-	for ref in refs:
-		if typeof(ref) != TYPE_DICTIONARY:
-			continue
-		var eid := str(ref.get("entity", ""))
-		if eid != "" and eid not in ids:
-			ids.append(eid)
-	if ids.is_empty():
-		return {}
-	# Construction projected-circle anchors are not user dimensions.
-	if (t == "radius" or t == "diameter") and sketch.is_construction(str(ids[0])):
-		return {}
-	var value := float(info.get("value", 0.0))
-	var rec := {
-		"type": t,
-		"ids": ids,
-		"value": value,
-		"cid": cid,
-	}
-	if t == "angle" and _ids_are_jaw_angle(ids):
-		rec["callout"] = "jaw_angle"
-		rec["value"] = _normalize_jaw_angle_rad(value)
-	return rec
-
+	return _ensure_dimension_values()._dimension_record_from_cid(cid)
 
 func _dimension_fact_key(dim: Dictionary) -> String:
-	var ids: Array = []
-	for id in dim.get("ids", []):
-		ids.append(str(id))
-	ids.sort()
-	return "%s|%s|%.4f" % [str(dim.get("type", "")), ",".join(ids),
-			snappedf(float(dim.get("value", 0.0)), 0.0001)]
+	return _ensure_dimension_values()._dimension_fact_key(dim)
 
-
-## Keep Smart Dim / Jaw / Trim fields (label_text, cid, drag override) when
-## the same constraint is rebuilt. `kept` wins by cid, then by fact key.
 func _merge_dimension_records(built: Array, kept: Array) -> Array:
-	var by_cid := {}
-	var by_key := {}
-	for dim in kept:
-		if typeof(dim) != TYPE_DICTIONARY:
-			continue
-		var cid := str(dim.get("cid", ""))
-		if cid != "":
-			by_cid[cid] = dim
-		by_key[_dimension_fact_key(dim)] = dim
-	var out: Array = []
-	var used := {}
-	for rec in built:
-		if typeof(rec) != TYPE_DICTIONARY:
-			continue
-		var cid := str(rec.get("cid", ""))
-		var keep: Variant = null
-		if cid != "" and by_cid.has(cid):
-			keep = by_cid[cid]
-		elif by_key.has(_dimension_fact_key(rec)):
-			keep = by_key[_dimension_fact_key(rec)]
-		if keep != null:
-			var merged: Dictionary = (keep as Dictionary).duplicate(true)
-			merged["type"] = rec["type"]
-			merged["ids"] = rec["ids"]
-			merged["value"] = rec["value"]
-			if str(merged.get("callout", "")) == "jaw_angle":
-				merged["value"] = _normalize_jaw_angle_rad(float(rec["value"]))
-			merged["cid"] = cid
-			out.append(merged)
-			if cid != "":
-				used[cid] = true
-		else:
-			out.append(rec)
-			if cid != "":
-				used[cid] = true
-	return out
+	return _ensure_dimension_values()._merge_dimension_records(built, kept)
 
-
-## Re-apply the live label list after Save's exit / begin_edit cycle.
 func reapply_dimension_records(kept: Array) -> void:
-	if sketch == null:
-		return
-	dimensions = _merge_dimension_records(_dimension_records_from_sketch(), kept)
-	_rebuild_dimension_labels()
-	_label_restack_hold = 0
-
+	return _ensure_dimension_values().reapply_dimension_records(kept)
 
 func _sync_missing_radius_records() -> void:
-	if sketch == null:
-		return
-	# Label every dimensional constraint the kernel already has. Do not add
-	# new radius constraints here — that makes Shaft Lines / infer conflict.
-	dimensions = _merge_dimension_records(_dimension_records_from_sketch(), dimensions)
+	return _ensure_dimension_values()._sync_missing_radius_records()
+
 func end_chain() -> void:
 	return _ensure_draw().end_chain()
 
@@ -4278,48 +3958,12 @@ func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
 	return _ensure_click_targets().dimension_hit(pos2, rect_only)
 func _infer_hint_text(p: Vector2) -> String:
 	return _ensure_snap_infer()._infer_hint_text(p)
-
-
-
-## Approximate "%.4g" (GDScript's % operator has no g specifier).
 func _format_dimension(v: float) -> String:
-	if not is_finite(v):
-		return str(v)
-	if absf(v) < 1e-12:
-		return "0"
-	# 2×r=59.9999 is Ø60 on the callout, not six decimals (rung03_offset).
-	if absf(v - snappedf(v, 0.001)) < 5e-4:
-		v = snappedf(v, 0.001)
-	var s := "%.6f" % v
-	if s.contains("."):
-		while s.ends_with("0"):
-			s = s.substr(0, s.length() - 1)
-		if s.ends_with("."):
-			s = s.substr(0, s.length() - 1)
-	return s
+	return _ensure_dimension_values()._format_dimension(v)
 
-
-## Drop dimension annotations whose entity ids no longer exist (e.g. after trim).
 func _prune_orphan_dimensions() -> void:
-	if sketch == null:
-		dimensions.clear()
-		return
-	var alive := {}
-	for id in sketch.entity_ids():
-		alive[str(id)] = true
-	var kept: Array = []
-	for dim in dimensions:
-		if typeof(dim) != TYPE_DICTIONARY:
-			continue
-		var ids: Array = dim.get("ids", [])
-		var ok := not ids.is_empty()
-		for eid in ids:
-			if not alive.has(str(eid)):
-				ok = false
-				break
-		if ok:
-			kept.append(dim)
-	dimensions = kept
+	return _ensure_dimension_values()._prune_orphan_dimensions()
+
 
 
 func _redraw() -> void:
