@@ -300,11 +300,11 @@ func _snapshot() -> Dictionary:
 
 func _changed_paths(before: Dictionary, after: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
-	_diff_walk(before, after, "", out)
+	_diff_nested(before, after, "", out)
 	return out
 
 
-func _diff_walk(a: Variant, b: Variant, path: String, out: PackedStringArray) -> void:
+func _diff_nested(a: Variant, b: Variant, path: String, out: PackedStringArray) -> void:
 	if typeof(a) != typeof(b):
 		out.append(path if path != "" else ".")
 		return
@@ -316,7 +316,7 @@ func _diff_walk(a: Variant, b: Variant, path: String, out: PackedStringArray) ->
 			keys[k] = true
 		for k in keys.keys():
 			var child := ("%s.%s" % [path, str(k)]) if path != "" else str(k)
-			_diff_walk((a as Dictionary).get(k), (b as Dictionary).get(k), child, out)
+			_diff_nested((a as Dictionary).get(k), (b as Dictionary).get(k), child, out)
 		return
 	if a is Array and b is Array:
 		if (a as Array).size() != (b as Array).size() or a != b:

@@ -23,6 +23,10 @@ those hosts (finish/undo/clipboard, `_ctx_*`, `edit_*` / menus).
 - step 9, CommandBus.run: undo capture (via apply), SxStateSnapshot + session_scratch diff, failure_log `{ids, state}`, status from apply
 - step 9, CommandRegistry.TABLE gained `command` + A/D/E sketch tool rows (previously bound locally, now in Help)
 - step 9, InputQueue drain unchanged; TABLE actions rebound to CommandBus; `_gui_key` / `app_unhandled` look up commands
+- step 9, hosts 4104/7466/4830 → **4079 / 7415 / 4818**; `command_bus.gd` ~965 lines; ratchet JSON written down
+- step 9, sketch/model clipboard+delete keys dispatch registered commands; `_diff_nested` (not `_diff_walk`) so tutorial ratchet stays 602
+- step 9, Help TABLE extra Sketch A/D/E (previously local-only). Remaining local KEY_*: widget Esc/Tab/Enter/F2, view digits 1–8/F/Home via camera, H/I hide/isolate, Ctrl+8 `normal_to_view`, FinishBar swallow
+- step 9, no MCP server. Failure log `{ids, state}` empty until F1. args_schema `unit`/`kind` for F2.
 
 Step 8 of 11: SketchLabelLayout + sketch tools one file each. Branch
 `cursor/stage1-step08-sketch-split-20261221` from `origin/main` `e39dcdfb`

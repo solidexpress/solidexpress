@@ -3736,25 +3736,19 @@ func _sketch_input(event: InputEvent) -> void:
 		var ke := event as InputEventKey
 		match ke.keycode:
 			KEY_A:
-				var n := sketch_mode.select_all_entities()
-				_emit_sketch_select_status(n)
-				accept_event()
+				if _dispatch_command("select_all"):
+					accept_event()
 			KEY_C:
-				var nc := sketch_mode.copy_selected_entities()
-				status.emit("Copied %d sketch entities" % nc if nc > 0 else "Nothing to copy")
-				accept_event()
+				if _dispatch_command("copy"):
+					accept_event()
 			KEY_X:
-				var nx := sketch_mode.cut_selected_entities()
-				status.emit("Cut %d sketch entities" % nx if nx > 0 else "Nothing to cut")
-				accept_event()
+				if _dispatch_command("cut"):
+					accept_event()
 			KEY_V:
-				var made: Array = sketch_mode.paste_entities()
-				status.emit("Pasted %d sketch entities" % made.size() if not made.is_empty() else "Clipboard empty")
-				accept_event()
+				if _dispatch_command("paste"):
+					accept_event()
 			KEY_S:
-				var main_n := _find_main()
-				if main_n != null and main_n.has_method("_save_current"):
-					main_n._save_current()
+				if _dispatch_command("file.save"):
 					accept_event()
 			KEY_Z, KEY_Y:
 				if _gui_key(ke):
@@ -3807,12 +3801,8 @@ func _sketch_input(event: InputEvent) -> void:
 			KEY_X:
 				_dispatch_command("sketch.construction")
 			KEY_DELETE, KEY_BACKSPACE:
-				if not sketch_mode.delete_selected_constraint():
-					var n: int = sketch_mode.delete_selected_entities()
-					if n == 0:
-						status.emit("Nothing to delete")
-					else:
-						status.emit("Deleted %d" % n)
+				if _dispatch_command("delete"):
+					accept_event()
 			KEY_ESCAPE:
 				if _sketch_box_active:
 					_sketch_lmb_depth = 0
@@ -4866,44 +4856,24 @@ func _gui_key(event: InputEventKey) -> bool:
 				return true
 			return false
 		KEY_DELETE, KEY_BACKSPACE:
-			return _delete_selection()
+			return _dispatch_command("delete")
 		KEY_C:
 			if event.ctrl_pressed:
-				var n := view.copy_selection()
-				if n > 0:
-					status.emit("Copied %d" % n if n > 1 else "Copied")
-				else:
-					status.emit("Copy needs a selection")
-				return true
+				return _dispatch_command("copy")
 		KEY_X:
 			if event.ctrl_pressed:
-				var n := view.cut_selection()
-				if n > 0:
-					status.emit("Cut %d" % n if n > 1 else "Cut")
-				else:
-					status.emit("Nothing to cut")
-				_refresh_transform_hud()
-				_refresh_selection_strip()
-				return true
+				return _dispatch_command("cut")
 		KEY_A:
 			if event.ctrl_pressed or event.meta_pressed:
 				# A focused spin / line edit owns Ctrl+A (select its text).
 				if SxUi.numeric_field_focused(get_viewport()) or _text_field_has_focus():
 					return false
-				return _select_all()
+				return _dispatch_command("select_all")
 		KEY_V:
 			if event.ctrl_pressed:
 				if event.shift_pressed:
-					paste_special_requested.emit()
-					return true
-				var made: Array = view.paste_clipboard()
-				if made.is_empty():
-					status.emit("Clipboard empty")
-				else:
-					status.emit("Pasted %d" % made.size() if made.size() > 1 else "Pasted")
-				_refresh_transform_hud()
-				_refresh_selection_strip()
-				return true
+					return _dispatch_command("paste_special")
+				return _dispatch_command("paste")
 		KEY_Z:
 			if event.ctrl_pressed:
 				if _shortcut_blocked_by_numeric_edit(event):
