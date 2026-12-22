@@ -2516,12 +2516,12 @@ func _on_file_selected(path: String) -> void:
 
 
 func _export_image_to(path: String) -> void:
-	return _ensure_file_dialogs()._export_image_to(path)
+	await _ensure_file_dialogs()._export_image_to(path)
 
 
 
 func export_image(path: String) -> bool:
-	return _ensure_file_dialogs().export_image(path)
+	return await _ensure_file_dialogs().export_image(path)
 
 
 

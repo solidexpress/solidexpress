@@ -106,6 +106,7 @@ func _start_sketch_on_plane(origin: Vector3, x_dir: Vector3, y_dir: Vector3) -> 
 		_on_sketch_session_started("Sketch on plane")
 
 func _on_sketch_host_picked(kind: String, face_id: String, body_id: String, pad_fid: String) -> void:
+	var main = host
 	if kind == "pad" and pad_fid != "":
 		_on_sketch_pad_clicked(pad_fid, false)
 	elif kind == "face":

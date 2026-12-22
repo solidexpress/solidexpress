@@ -665,7 +665,6 @@ func _wire_post_finish_guard() -> void:
 	return _ensure_pointer_gesture()._wire_post_finish_guard()
 
 
-
 func _on_numeric_canvas_press(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton):
 		return
@@ -760,7 +759,6 @@ func refresh_selection_chrome() -> void:
 	return _ensure_selection_strip().refresh_selection_chrome()
 
 
-
 func _ensure_selection_strip() -> SelectionStrip:
 	if selection_strip == null:
 		selection_strip = SelectionStrip.new()
@@ -818,7 +816,6 @@ func _build_context_menu() -> void:
 
 func _build_selection_strip() -> void:
 	return _ensure_selection_strip()._build()
-
 
 
 func _build_orient_popup() -> void:
@@ -895,6 +892,12 @@ func _build_dim_edit_popup() -> void:
 	return _ensure_selection_strip()._build_dim_edit_popup()
 
 
+func _show_dim_edit(index: int) -> void:
+	return _ensure_selection_strip()._show_dim_edit(index)
+
+
+func _hide_dim_edit_popup() -> void:
+	return _ensure_selection_strip()._hide_dim_edit_popup()
 
 
 func _dim_edit_owns_keys() -> bool:
@@ -983,25 +986,20 @@ func _reassert_dim_edit_text(_expected: String) -> void:
 	return _ensure_selection_strip()._reassert_dim_edit_text(_expected)
 
 
-
 func _focus_dim_edit_line_if_gen(gen: int) -> void:
 	return _ensure_selection_strip()._focus_dim_edit_line_if_gen(gen)
-
 
 
 func _on_dim_edit_line_focus_entered() -> void:
 	return _ensure_selection_strip()._on_dim_edit_line_focus_entered()
 
 
-
 func _on_dim_edit_line_text_changed(_new_text: String) -> void:
 	return _ensure_selection_strip()._on_dim_edit_line_text_changed(_new_text)
 
 
-
 func _select_dim_edit_all_if_gen(gen: int) -> void:
 	return _ensure_selection_strip()._select_dim_edit_all_if_gen(gen)
-
 
 
 func _on_dim_edit_line_gui_input(event: InputEvent) -> void:
@@ -4911,6 +4909,8 @@ func selection_strip_global_rect() -> Rect2:
 	return _ensure_selection_strip().selection_strip_global_rect()
 
 
+func selection_strip_content_bottom() -> float:
+	return _ensure_selection_strip().selection_strip_content_bottom()
 
 
 func _control_visual_end_y(ctrl: Control) -> float:

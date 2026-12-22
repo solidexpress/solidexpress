@@ -745,7 +745,7 @@ func _apply_open_list_name(raw: String) -> void:
 		edit.text = name
 	_sync_open_button()
 
-func _show_file_dialog(action: FileAction, mode: FileDialog.FileMode, filter: String) -> void:
+func _show_file_dialog(action: Main.FileAction, mode: FileDialog.FileMode, filter: String) -> void:
 	var main = host
 	main._file_action = action
 	main.file_dialog.file_mode = mode
