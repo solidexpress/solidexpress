@@ -69,6 +69,7 @@ var sketch_constrain: SketchConstrain
 var tutorial_repairs: SketchTutorialRepairs
 var sketch_contour: SketchContour
 var sketch_smart_dim: SketchSmartDim
+var sketch_snap_infer: SketchSnapInfer
 var _sketch_view_radius: float:
 	get:
 		return 25.0 if view_framing == null else view_framing._sketch_view_radius
@@ -80,7 +81,11 @@ var _camera_reassert_gen := 0
 ## restored zoom before reapply has put the live stacks back.
 var _label_restack_hold := 0
 ## When true, click/hover positions pass through snap_point().
-var snap_enabled := true
+var snap_enabled: bool:
+	get:
+		return _ensure_snap_infer().snap_enabled
+	set(v):
+		_ensure_snap_infer().snap_enabled = v
 ## When true, end_chain / Done / Esc auto-adds a closing segment if ends are near.
 var _auto_close:
 	get:
@@ -1013,6 +1018,13 @@ func _ensure_smart_dim() -> SketchSmartDim:
 	return sketch_smart_dim
 
 
+func _ensure_snap_infer() -> SketchSnapInfer:
+	if sketch_snap_infer == null:
+		sketch_snap_infer = SketchSnapInfer.new()
+		sketch_snap_infer.bind(self)
+	return sketch_snap_infer
+
+
 func _ensure_view_framing() -> ViewFraming:
 	if view_framing == null:
 		view_framing = ViewFraming.new()
@@ -1725,11 +1737,9 @@ signal tool_variant_changed
 signal selection_actions_needed
 ## Live rubber-band distance (mm) while a single-DOF draw step is active.
 signal preview_distance_changed(distance: float)
-
-
 func _hide_infer_hint() -> void:
-	if _infer_label != null:
-		_infer_label.visible = false
+	return _ensure_snap_infer()._hide_infer_hint()
+
 
 
 func set_tool(t: Tool) -> void:
@@ -2056,271 +2066,45 @@ func shaft_lines_selected() -> int:
 
 func _pin_shaft_line_pair(lids: Array[String], geos: Array[Dictionary]) -> void:
 	return _ensure_tutorial_repairs()._pin_shaft_line_pair(lids, geos)
-
-
-
 func set_snap(on: bool) -> void:
-	snap_enabled = on
-	if not on:
-		_snap_marker = null
-
+	return _ensure_snap_infer().set_snap(on)
 
 func set_infer(on: bool) -> void:
-	infer_enabled = on
-	if not on and _infer_label != null:
-		_infer_label.visible = false
+	return _ensure_snap_infer().set_infer(on)
 
-
-## Snap radius grows with the ortho view so a 232 mm part can still hit the
-## origin. Never tighter than SNAP_RADIUS.
 func _snap_radius() -> float:
-	var span := _view_span_mm()
-	return clampf(maxf(SNAP_RADIUS, span * 0.02), SNAP_RADIUS, maxf(SNAP_RADIUS, span * 0.08))
+	return _ensure_snap_infer()._snap_radius()
 
-
-## Snap sketch-plane point to nearby geometry / axis. Priority:
-## (a) entity endpoints, (b) line midpoints, circle/arc centers, sketch (0,0)
-## and projected circular-edge centres, (c) H/V alignment to the last
-## in-progress tool point. When snap_enabled is false, returns p unchanged.
 func snap_point(p: Vector2) -> Vector2:
-	_snap_marker = null
-	if not snap_enabled or sketch == null:
-		return p
-	var rad := _snap_radius()
-	# (a) endpoints
-	var best_d := rad
-	var best_pt := p
-	var found := false
-	for id in sketch.entity_ids():
-		for ep in _snap_endpoints(id):
-			var d := p.distance_to(ep)
-			if d <= best_d:
-				best_d = d
-				best_pt = ep
-				found = true
-	if found:
-		_snap_marker = best_pt
-		return best_pt
-	# (b) midpoints, sketch centres, part origin, projected arc centres
-	best_d = rad
-	found = false
-	var centers: Array[Vector2] = [Vector2.ZERO]
-	centers.append_array(_model_circle_centers())
-	for id in sketch.entity_ids():
-		for mp in _snap_mid_centers(id):
-			centers.append(mp)
-	for ip in intersection_points:
-		centers.append(ip)
-	for mp in centers:
-		var d2 := p.distance_to(mp)
-		# A Ø150 rim click is 75 mm from the origin; a view-scaled snap
-		# must not pull it onto the centre (Smart Dim would wait for a
-		# second pick instead of emitting diameter).
-		if d2 <= best_d and not _snap_blocked_by_curve(p, mp):
-			best_d = d2
-			best_pt = mp
-			found = true
-	if found:
-		_snap_marker = best_pt
-		return best_pt
-	# Other visible sketches (path start when the ellipse is on Right).
-	best_d = rad
-	found = false
-	if view != null and view.doc != null:
-		for op in SketchTempAxes.other_sketch_points(view.doc, editing_fid, plane):
-			var d3 := p.distance_to(op)
-			if d3 <= best_d:
-				best_d = d3
-				best_pt = op
-				found = true
-	if found:
-		_snap_marker = best_pt
-		return best_pt
-	# Revolve axis: x = 0 at any Y (not only the origin).
-	var axis_pt := SketchTempAxes.snap_y_axis(p, rad)
-	if axis_pt != p:
-		_snap_marker = axis_pt
-		return axis_pt
-	# Tangent contact before H/V. A horizontal chord already on the circle
-	# (the wrench blank) must still take the axis snap — projecting onto the
-	# rim first walks that click off y = constant and the blank stops being
-	# three contours.
-	var tang: Variant = _snap_line_tangent(p)
-	if tang != null:
-		_snap_marker = tang
-		return tang
-	# (c) axis alignment from last committed tool point. Skip when the
-	# previous segment already has a typed angle — inferred H/V/90° must
-	# not override 17°.
-	if not _tool_points.is_empty() and not _last_tool_line_has_driving_angle():
-		var last: Vector2 = _tool_points[_tool_points.size() - 1]
-		var out := p
-		var snapped_axis := false
-		if absf(p.x - last.x) <= rad:
-			out.x = last.x
-			snapped_axis = true
-		if absf(p.y - last.y) <= rad:
-			out.y = last.y
-			snapped_axis = true
-		if snapped_axis:
-			_snap_marker = out
-			return out
-	# Near the rim, not a tangent and not on an axis.
-	var circ: Variant = _snap_line_on_circle(p)
-	if circ != null:
-		_snap_marker = circ
-		return circ
-	return p
-
+	return _ensure_snap_infer().snap_point(p)
 
 func _last_tool_line_has_driving_angle() -> bool:
-	if sketch == null or _tool_points.is_empty():
-		return false
-	var last: Vector2 = _tool_points[_tool_points.size() - 1]
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		if str(info.get("type", "")) != "line":
-			continue
-		var a: Vector2 = info["start"]
-		var b: Vector2 = info["end"]
-		if a.distance_to(last) > INFER_TOL and b.distance_to(last) > INFER_TOL:
-			continue
-		if _entity_has_driving_angle(str(id)):
-			return true
-	return false
-
+	return _ensure_snap_infer()._last_tool_line_has_driving_angle()
 
 func _line_snap_armed() -> bool:
-	return (tool == Tool.LINE or tool == Tool.CENTERLINE) and sketch != null
+	return _ensure_snap_infer()._line_snap_armed()
 
-
-## Tangent contact from the anchored end. Empty until the line tool has an
-## anchor, and only when the cursor is within the snap radius of a contact.
 func _snap_line_tangent(p: Vector2) -> Variant:
-	if not _line_snap_armed() or _tool_points.is_empty():
-		return null
-	var anchor: Vector2 = _tool_points[_tool_points.size() - 1]
-	var best_d := _snap_radius()
-	var best: Variant = null
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		var kind := str(info.get("type", ""))
-		if kind != "circle" and kind != "arc":
-			continue
-		var c: Vector2 = info["center"]
-		var r: float = float(info.get("radius", 0.0))
-		for t in _circle_tangent_points(anchor, c, r):
-			var d := p.distance_to(t)
-			if d <= best_d:
-				best_d = d
-				best = t
-	return best
+	return _ensure_snap_infer()._snap_line_tangent(p)
 
-
-## Project onto a circumference when the cursor is within the snap radius of
-## the rim. Used for the first click (no anchor) and for a free end that is
-## not a tangent and not on an axis.
 func _snap_line_on_circle(p: Vector2) -> Variant:
-	if not _line_snap_armed():
-		return null
-	var rad := _snap_radius()
-	var best_d := rad
-	var best: Variant = null
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		var kind := str(info.get("type", ""))
-		if kind != "circle" and kind != "arc":
-			continue
-		var c: Vector2 = info["center"]
-		var r: float = float(info.get("radius", 0.0))
-		if r < 1e-6:
-			continue
-		var dist := p.distance_to(c)
-		if dist < 1e-9 or absf(dist - r) > rad:
-			continue
-		var proj := c + (p - c) * (r / dist)
-		var d := p.distance_to(proj)
-		if d <= best_d:
-			best_d = d
-			best = proj
-	return best
+	return _ensure_snap_infer()._snap_line_on_circle(p)
 
-
-## External tangents from `anchor` to the circle. Empty when the anchor is
-## inside or on the circle (no real tangent).
 func _circle_tangent_points(anchor: Vector2, c: Vector2, r: float) -> Array[Vector2]:
-	var out: Array[Vector2] = []
-	if r < 1e-6:
-		return out
-	var v := anchor - c
-	var dist := v.length()
-	if dist <= r + 1e-4:
-		return out
-	var theta := acos(clampf(r / dist, -1.0, 1.0))
-	var u := v / dist
-	out.append(c + u.rotated(theta) * r)
-	out.append(c + u.rotated(-theta) * r)
-	return out
+	return _ensure_snap_infer()._circle_tangent_points(anchor, c, r)
 
-
-## Circle/arc centres of body edges that lie on this sketch plane (the Ø20
-## and Ø45 rims of a face sketch). refresh_sketch_intersections only stores
-## edge pierces, so snap reads these directly.
 func _model_circle_centers() -> Array[Vector2]:
-	var out: Array[Vector2] = []
-	for row in _kernel_plane_circles():
-		out.append(plane.to_uv(row["center"] as Vector3))
-	return out
-
+	return _ensure_snap_infer()._model_circle_centers()
 
 func _kernel_plane_circles() -> Array:
-	if view == null or view.doc == null or plane == null:
-		return []
-	if not view.doc.has_method("circles_on_plane"):
-		return []
-	return view.doc.circles_on_plane(plane.origin, plane.x, plane.y)
-
+	return _ensure_snap_infer()._kernel_plane_circles()
 
 func _snap_endpoints(id: String) -> Array[Vector2]:
-	var info: Dictionary = sketch.entity_info(id)
-	var out: Array[Vector2] = []
-	match info.get("type", ""):
-		"line":
-			out.append(info["start"])
-			out.append(info["end"])
-		"arc":
-			var c: Vector2 = info["center"]
-			var r: float = info["radius"]
-			out.append(c + Vector2.from_angle(info["start_angle"]) * r)
-			out.append(c + Vector2.from_angle(info["end_angle"]) * r)
-		"ellipse":
-			if info.has("major_start"):
-				out.append(info["major_start"])
-			if info.has("major_end"):
-				out.append(info["major_end"])
-			if info.has("minor_start"):
-				out.append(info["minor_start"])
-			if info.has("minor_end"):
-				out.append(info["minor_end"])
-		"elliptical_arc":
-			if info.has("start"):
-				out.append(info["start"])
-			if info.has("end"):
-				out.append(info["end"])
-		"point":
-			out.append(info["position"])
-	return out
-
+	return _ensure_snap_infer()._snap_endpoints(id)
 
 func _snap_mid_centers(id: String) -> Array[Vector2]:
-	var info: Dictionary = sketch.entity_info(id)
-	var out: Array[Vector2] = []
-	match info.get("type", ""):
-		"line":
-			out.append((info["start"] + info["end"]) * 0.5)
-		"circle", "arc", "ellipse", "elliptical_arc":
-			out.append(info["center"])
-	return out
+	return _ensure_snap_infer()._snap_mid_centers(id)
+
 
 
 # --- selection & constraints ---
@@ -2465,43 +2249,12 @@ func _endpoint_pairs(info: Dictionary) -> Array:
 
 func _endpoint_role_at(id: String, pos2: Vector2) -> String:
 	return _ensure_click_targets()._endpoint_role_at(id, pos2)
-
-## Ellipse centre landed on another sketch's endpoint: pin it there.
 func _coincident_ellipse_to_path(eid: String, centre: Vector2) -> void:
-	if sketch == null or view == null or view.doc == null or eid == "":
-		return
-	var rad := _snap_radius()
-	var best := {}
-	var best_d := rad
-	for hit in SketchTempAxes.other_sketch_hits(view.doc, editing_fid, plane):
-		var d: float = centre.distance_to(hit["uv"])
-		if d < best_d:
-			best_d = d
-			best = hit
-	if best.is_empty():
-		return
-	var uv: Vector2 = best["uv"]
-	var pid: String = sketch.add_point(uv.x, uv.y)
-	if pid == "":
-		return
-	sketch.set_construction(pid, true)
-	sketch.add_constraint("fix", [{"entity": pid, "role": "self"}], 0.0)
-	sketch.add_constraint("coincident", [
-		{"entity": eid, "role": "center"},
-		{"entity": pid, "role": "self"}], 0.0)
+	return _ensure_snap_infer()._coincident_ellipse_to_path(eid, centre)
 
-
-## True when `p` sits on a circle/arc/ellipse curve closer than `centre`.
 func _snap_blocked_by_curve(p: Vector2, centre: Vector2) -> bool:
-	var to_c := p.distance_to(centre)
-	for id in sketch.entity_ids():
-		var info: Dictionary = sketch.entity_info(id)
-		var kind := str(info.get("type", ""))
-		if kind != "circle" and kind != "arc" and kind != "ellipse" and kind != "elliptical_arc":
-			continue
-		if _entity_distance(info, p) + 1.0e-6 < to_c:
-			return true
-	return false
+	return _ensure_snap_infer()._snap_blocked_by_curve(p, centre)
+
 
 
 func _entity_distance(info: Dictionary, p: Vector2) -> float:
@@ -3760,130 +3513,15 @@ func propose_verbs() -> Array:
 
 func _entity_has_driving_angle(eid: String) -> bool:
 	return _ensure_constrain()._entity_has_driving_angle(eid)
-
-
-
 func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false) -> void:
-	if lid == "":
-		return
-	if not infer_enabled:
-		SketchOriginAnchor.pin_line_through_origin(sketch, lid)
-		return
-	# Pin after H/V+solve. Fix-first froze a 0.3 mm off-axis origin line
-	# (run_infer_tests) so Horizontal could not flatten it.
-	var origin_line := a.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL \
-			or b.length() <= SketchOriginAnchor.ORIGIN_PIN_TOL
-	var added := false
-	var d := b - a
-	# A typed/constrained angle owns this line. Inferred H/V (and later
-	# perpendicular chips) must not snap it to 90°.
-	var keep_angle := _entity_has_driving_angle(lid)
-	if d.length() > INFER_TOL and not keep_angle:
-		if absf(d.y) <= INFER_TOL:
-			sketch.add_constraint("horizontal", [{"entity": lid, "role": "self"}], 0.0)
-			added = true
-		elif absf(d.x) <= INFER_TOL:
-			sketch.add_constraint("vertical", [{"entity": lid, "role": "self"}], 0.0)
-			added = true
-	for role_pos in [["start", a], ["end", b]]:
-		var hit := _endpoint_hit(role_pos[1], lid)
-		if hit.size() == 2:
-			sketch.add_constraint("coincident", [
-				{"entity": lid, "role": role_pos[0]},
-				{"entity": hit[0], "role": hit[1]}], 0.0)
-			added = true
-		else:
-			var tang_id := _infer_tangent_at(lid, role_pos[1], d)
-			if tang_id != "":
-				added = true
-				if pin_tangent:
-					_pin_tangent_contact(lid, str(role_pos[0]), tang_id, role_pos[1])
-				elif _infer_on_circle(lid, str(role_pos[0]), role_pos[1]):
-					added = true
-			elif _infer_on_circle(lid, str(role_pos[0]), role_pos[1]):
-				added = true
-	if added:
-		# Snap contacts onto the circles before DogLeg runs — otherwise a
-		# horizontal tangent has two solutions (y=+r and y=-r) and the solver
-		# can jump to the far side of a typed Ø20.
-		_weld_on_circle_endpoints(lid)
-		var info0: Dictionary = sketch.entity_info(lid)
-		run_solve()
-		var flipped := false
-		var info1: Dictionary = sketch.entity_info(lid)
-		if not info0.is_empty() and not info1.is_empty():
-			var mid_click := (a + b) * 0.5
-			var mid1: Vector2 = ((info1["start"] as Vector2) + (info1["end"] as Vector2)) * 0.5
-			if absf(mid_click.y) > 1.0 and mid_click.y * mid1.y < 0.0:
-				flipped = true
-				sketch.set_entity_geometry(lid, {
-					"start": info0["start"],
-					"end": info0["end"],
-				})
-		_weld_on_circle_endpoints(lid)
-		_sync_tangent_pins()
-		# Pin a restored horizontal tangent so a later Extrude solve cannot
-		# jump it to the far side again. Shaft Lines must not: Fix plus the
-		# horizontal is the redundant lock that paints the H badge red, and
-		# the pair pin already puts both lines back on their constructed sides.
-		if flipped and not pin_tangent and not _entity_has_constraint(lid, "fix"):
-			sketch.add_constraint("fix", [{"entity": lid, "role": "self"}], 0.0)
-	if origin_line:
-		SketchOriginAnchor.pin_vertex_at_origin(sketch, lid)
-	SketchOriginAnchor.pin_line_through_origin(sketch, lid)
+	return _ensure_snap_infer()._infer_line(lid, a, b, pin_tangent)
 
-
-## Endpoint lying on a circle, with the segment perpendicular to the radius,
-## is a line–circle tangent (the shaft lines on the Ø20). A secant that merely
-## ends on a larger circle is left alone. Returns the circle id, or "".
 func _infer_tangent_at(lid: String, p: Vector2, seg: Vector2) -> String:
-	if seg.length() <= INFER_TOL:
-		return ""
-	var dir := seg.normalized()
-	for id in sketch.entity_ids():
-		if id == lid:
-			continue
-		var info: Dictionary = sketch.entity_info(id)
-		var kind := str(info.get("type", ""))
-		if kind != "circle" and kind != "arc":
-			continue
-		var c: Vector2 = info["center"]
-		var r: float = float(info.get("radius", 0.0))
-		if absf(p.distance_to(c) - r) > INFER_TOL:
-			continue
-		var radial := p - c
-		if radial.length() <= 1e-6:
-			continue
-		if absf(radial.normalized().dot(dir)) > 0.2:
-			continue
-		# Typed radius already lives on this circle. Lock centre + radius so
-		# the tangent solve may slide contact but must not move the boss.
-		_lock_sized_circle(id)
-		sketch.add_constraint("tangent", [
-			{"entity": lid, "role": "self"},
-			{"entity": id, "role": "self"}], 0.0)
-		return id
-	return ""
-
+	return _ensure_snap_infer()._infer_tangent_at(lid, p, seg)
 
 func _infer_on_circle(lid: String, role: String, p: Vector2) -> bool:
-	for id in sketch.entity_ids():
-		if id == lid:
-			continue
-		var info: Dictionary = sketch.entity_info(id)
-		var kind := str(info.get("type", ""))
-		if kind != "circle" and kind != "arc":
-			continue
-		var c: Vector2 = info["center"]
-		var r: float = float(info.get("radius", 0.0))
-		if absf(p.distance_to(c) - r) > INFER_TOL:
-			continue
-		_lock_sized_circle(id)
-		sketch.add_constraint("distance", [
-			{"entity": lid, "role": role},
-			{"entity": id, "role": "center"}], r)
-		return true
-	return false
+	return _ensure_snap_infer()._infer_on_circle(lid, role, p)
+
 func _pin_tangent_contact(lid: String, role: String, circle_id: String, p: Vector2) -> void:
 	return _ensure_constrain()._pin_tangent_contact(lid, role, circle_id, p)
 func _shaft_has_tangent_pin(lid: String, role: String) -> bool:
@@ -4983,22 +4621,9 @@ func _dimension_text_contains(pos2: Vector2, hit: int) -> bool:
 
 func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
 	return _ensure_click_targets().dimension_hit(pos2, rect_only)
-
-## Live inference hint while drawing: which constraint the LINE tool would add
-## for a segment from the last tool point to `p` ("H", "V", coincident glyph).
 func _infer_hint_text(p: Vector2) -> String:
-	if not infer_enabled or tool != Tool.LINE or _tool_points.is_empty():
-		return ""
-	if not _endpoint_hit(p, "").is_empty():
-		return GLYPH_SYMBOLS["coincident"]
-	var d := p - _tool_points[_tool_points.size() - 1]
-	if d.length() <= INFER_TOL:
-		return ""
-	if absf(d.y) <= INFER_TOL:
-		return "H"
-	if absf(d.x) <= INFER_TOL:
-		return "V"
-	return ""
+	return _ensure_snap_infer()._infer_hint_text(p)
+
 
 
 ## Approximate "%.4g" (GDScript's % operator has no g specifier).

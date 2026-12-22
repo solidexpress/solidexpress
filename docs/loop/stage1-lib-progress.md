@@ -220,6 +220,32 @@ via SketchMode wrappers: `constrain` / `run_solve` (8d), `_record_dimension`
 | 5 Critique | **9/10** | named smart-dim library; wrappers; typed select glue |
 | 6 Side-effect snapshots | match | smartdim suites green |
 
+### Step 8h SketchSnapInfer
+
+Moved 20 snap/infer functions to `game/scripts/sketch_snap_infer.gd`
+(`class_name SketchSnapInfer`). `snap_enabled` moves with a forwarding
+accessor (main toggle + state_snapshot). Cross-cluster: `_infer_line` stays
+callable from draw/tutorial wrappers on SketchMode.
+
+- sketch_mode **5180 → 4805**
+- helper **501** lines / **22** funcs (20 + bind + session), tutorial **1**
+  (wrench) — ALLOW_FILES
+- targeted state_delta / coincident / label-layout **0 failed**
+- first full Godot **276/3**: tests used `var prev_snap := sm.snap_enabled` and
+  the forwarding getter had no type. Typed `snap_enabled: bool`. Re-ran the
+  three suites (savelabels / trim / jawstub) **0 failed**.
+
+### Step 8h gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | pending | targeted snap/infer green |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 5180→4805 |
+| 4 8-walk confirm | pending | after 8j |
+| 5 Critique | **9/10** | named snap/infer library; wrappers |
+| 6 Side-effect snapshots | match | state_delta green |
+
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
 (step 6 #296). No PR. Andy merges.

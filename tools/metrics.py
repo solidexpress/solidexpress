@@ -73,6 +73,7 @@ ALLOW_FILES = {
     'game/scripts/sketch_tutorial_repairs.gd',
     'game/scripts/sketch_contour.gd',
     'game/scripts/sketch_smart_dim.gd',
+    'game/scripts/sketch_snap_infer.gd',
 }
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}
