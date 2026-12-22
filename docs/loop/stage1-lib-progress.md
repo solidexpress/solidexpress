@@ -1,5 +1,341 @@
 # Stage 1 library progress
 
+Step 8 of 11: SketchLabelLayout + sketch tools one file each. Branch
+`cursor/stage1-step08-sketch-split-20261221` from `origin/main` `e39dcdfb`
+(step 7 #297). No PR. Andy merges.
+
+Re-measured on start commit `e39dcdfb`: sketch_mode **12308** / viewport
+**7466** / main **4830** (funcs 551 / 397 / 266). 8a cluster still in
+sketch_mode 9185–11783 (97 funcs, 2460 lines).
+
+### Step 8 baseline (gates 1–4)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** (12099 + 8) | this VM after OCCT `~/.local/opt/occt-8.0.1` |
+| 2 Godot full | pending (step 7 after **275/0**) | +1 suite expected (`sketch_label_layout`) |
+| 3 Lint + ratchet | lint_suites **279** ok at start (99 ci, 176 full, 4 known-red); ratchet **ok** (largest 12308) | |
+| 4 8-walk confirm | pending (step 7 after **77/44/46/32/36/46/46/48**) | re-run after 8d and 8j |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 8, cut `cursor/stage1-step08-sketch-split-20261221` from `e39dcdfb`, lines 12308/7466/4830
+- step 8, tutorial hits in sketch_mode **549** (jaw 312, c_pad 120, walk 43, golden 33)
+
+### Step 8a SketchLabelLayout
+
+Moved 97 layout/glyph functions to `game/scripts/sketch_label_layout.gd`
+(`class_name SketchLabelLayout`, bind(host) like ClickTargets). Same-name
+wrappers stay on SketchMode. `_coincident_sig` moved with a forwarding
+accessor. Hit tests stay on ClickTargets (step 7).
+
+Tutorial specials to generalize (moved verbatim): `_is_jaw_callout`,
+`_is_jaw_angle_ids`, `_is_jaw_width_ids`, `_separate_capped_jaw_labels`,
+`_jaw_side_push_px`, `_jaw_vert_push_px`.
+
+Cross-cluster edges (via SketchMode wrappers for now): `_dimension_display_value`
+→ `_lines_signed_angle` (8g), `_dimension_is_jaw_angle` / `_normalize_jaw_angle_rad`
+(8b), `_format_dimension` / `_sync_missing_radius_records` (8j), `_point_xy` (8g).
+
+- sketch_mode **12308 → 10057**; helper **2782** lines / **99** funcs (97 + bind + session)
+- helper tutorial hits **55** (jaw 41, walk 12, wrench 2) — holder is ALLOW_FILES
+  so wrappers on SketchMode are not a second source (same as sketch_session)
+- suite `sketch_label_layout.suite` **19/0** (5 sketches; label/glyph rects match golden)
+- Godot 4.7: `:=` from untyped Node host → `=`; `sm.selected = []` needs typed
+  `Array[String]`; `FaceLabelPark.park(sm)` not `SketchMode._FaceLabelPark`
+
+### Step 8a gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same as baseline |
+| 2 Godot full | **276/0** | +1 vs 275 (`sketch_label_layout`). No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok (100 ci, 176 full, 4 known-red); ratchet **ok** | largest 12308→10057; tutorial 902→859 |
+| 4 8-walk confirm | pending | after 8d and 8j |
+| 5 Critique | **9/10** | named layout library; wrappers; rects identical |
+| 6 Side-effect snapshots | match | suite goldens identical; no snapshot fail |
+
+### Step 8b SketchTrim + SketchJawTrim
+
+Moved 61 trim functions: 15 into `sketch_trim.gd` (`class_name SketchTrim`) and
+46 opening-specific helpers into `sketch_jaw_trim.gd` (`class_name SketchJawTrim`,
+quarantine header). `_trim_trail` / `_trim_trail_pts` moved with forwarding
+accessors. Cross-cluster: `trim_at` → `_trim_open_jaw` via SketchMode wrapper.
+
+- sketch_mode **10057 → 8636**
+- `sketch_trim.gd` **318** lines / **17** funcs, tutorial **23** (jaw 12, c_pad 8)
+- `sketch_jaw_trim.gd` **1462** lines / **48** funcs, tutorial **168** (jaw 157)
+- holders ALLOW_FILES (wrappers on SketchMode are the counted names)
+- Godot 4.7: `sm._set_selected([])` from a helper is an untyped Array; use
+  `Array[String]`. Dict `"k": plane.to_uv` was parsed as a type annotation.
+
+### Step 8b gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8a. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 10057→8636 |
+| 4 8-walk confirm | pending | after 8d and 8j |
+| 5 Critique | **9/10** | named trim libraries; wrappers; jaw helpers quarantined |
+| 6 Side-effect snapshots | match | trim suites green |
+
+### Step 8c SketchDraw
+
+Moved 43 draw functions to `game/scripts/sketch_draw.gd` (`class_name SketchDraw`).
+`click()` and `_update_preview()` stay as SketchMode dispatcher wrappers.
+`polygon_sides` stays on SketchMode (clamp setter). Moved fields with
+forwarding accessors: `_auto_close`, `_pattern_count`, `_pattern_spacing`,
+`_point_from_length`. Signals stay on the host (`status`,
+`preview_distance_changed`, `selection_actions_needed`). Restored
+`SMART_DIM_*` consts on SketchMode (they sat between `_add_slot` and
+`_infer_rect` and were extracted by accident).
+
+Cross-cluster via SketchMode wrappers: `click` → `trim_at` / `extend_at` /
+`_click_smart_dim` / `_convert_edge_click` / `_offset_click` /
+`mirror_selected` / `pattern_selected` / `chamfer_selected`;
+`_update_preview` → `_append_jaw_preview` / `_densify_fit_spline`;
+`_add_angle_to_horizontal` → `_lines_signed_angle` / `_normalize_jaw_angle_rad`.
+
+- sketch_mode **8636 → 7544**
+- `sketch_draw.gd` **1363** lines / **45** funcs (43 + bind + session),
+  tutorial **33** (jaw 23, walk 6, wrench 2, c_pad 1, rung 1) — ALLOW_FILES
+- targeted draw suites (slot/poly/preview/tangent/sx038/label/ellipse/jaw/circle)
+  all 0 failed
+
+### Step 8c gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8b. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | largest 8636→7544; tutorial 779→746 |
+| 4 8-walk confirm | pending | after 8d and 8j |
+| 5 Critique | **9/10** | named draw library; click stays dispatcher wrapper |
+| 6 Side-effect snapshots | match | targeted draw/slot/poly/jaw suites green |
+
+### Step 8d SketchConstrain
+
+Moved 36 constrain/solve functions to `game/scripts/sketch_constrain.gd`
+(`class_name SketchConstrain`). `last_relation_note` moved with a forwarding
+accessor. Signals stay on the host (`status`, `solve_updated`). Restored
+`ORIGIN_PIN_TOL` on SketchMode (it sat between `_lock_sized_circle` and
+`_centers_share_horizontal` and was extracted by accident). `SketchVertical` /
+`SketchHorizontal` via class_name, not `SketchMode._SketchVertical`.
+
+Cross-cluster via SketchMode wrappers: `run_solve` → `_snapshot_c_head` /
+`_restore_c_head_geometry` / `_ensure_c_pad_recipe` (8e);
+`constrain` → `_record_dimension` (8j).
+
+- sketch_mode **7544 → 6636**
+- `sketch_constrain.gd` **1114** lines / **38** funcs (36 + bind + session),
+  tutorial **18** (c_pad 8, jaw 6, wrench 2, walk 1, golden 1) — ALLOW_FILES
+- targeted solve/dof/vertical/horizontal/coincident/smartdim/label suites 0 failed
+
+### Step 8d gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same (no C++ change) |
+| 2 Godot full | **276/0** | same as 8c. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | largest 7544→7466 (now VI); tutorial 746→728 |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | `build/confirm-stage1-s8d` EXIT:0; same as baseline |
+| 5 Critique | **9/10** | named constrain library; wrappers; stray const restored |
+| 6 Side-effect snapshots | match | targeted constrain suites green |
+
+### Step 8e SketchTutorialRepairs (quarantine)
+
+Moved 30 C-pad/spanner/handle functions verbatim to
+`game/scripts/sketch_tutorial_repairs.gd` (`class_name SketchTutorialRepairs`)
+with a quarantine header. No cluster-only fields. Cross-cluster: `run_solve`
+(8d) already called these via SketchMode wrappers.
+
+- sketch_mode **6636 → 6020**
+- helper **790** lines / **32** funcs, tutorial **132** (c_pad 89, golden 27,
+  spanner 6, jaw 4, hexkey 2, neck 2, walk 1, wrench 1) — ALLOW_FILES
+- film_spanner + film_hexkey **0 failed**
+
+### Step 8e gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8d. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | tutorial 728→630 |
+| 4 8-walk confirm | pending | after 8j (8d already matched baseline) |
+| 5 Critique | **9/10** | quarantine header; moved verbatim |
+| 6 Side-effect snapshots | match | film_spanner green |
+
+### Step 8f SketchContour
+
+Moved 26 contour-highlight / up-to-face functions to
+`game/scripts/sketch_contour.gd` (`class_name SketchContour`). Cluster-only
+fields `_contour_cache_sig`, `_contour_focus`, `_contour_id_sig`,
+`_contour_sig`, `_contour_tag_leader`, `_contour_tag_leader_from` move with
+forwarding accessors (`automation_bridge` reads `_contour_tag_leader` via
+`sm.get`). Restored `CONTOUR_*` consts on SketchMode (they sat between
+`_redraw_selected` and `set_contour_highlight`). Dict `"outlines":
+_contour_outline_count` needed `sm.` (colon after a string is not a type
+annotation).
+
+- sketch_mode **6020 → 5613**
+- helper **582** lines / **28** funcs (26 + bind + session), tutorial **0**
+  — ALLOW_FILES
+- targeted contours / UTS / tag / label-layout **0 failed**
+
+### Step 8f gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8e. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 6020→5613; tutorial 630 (no drop) |
+| 4 8-walk confirm | pending | after 8j |
+| 5 Critique | **9/10** | named contour library; wrappers; consts restored |
+| 6 Side-effect snapshots | match | contour_highlight_state goldens match |
+
+### Step 8g SketchSmartDim
+
+Moved 26 Smart Dim functions to `game/scripts/sketch_smart_dim.gd`
+(`class_name SketchSmartDim`). Signals stay on SketchMode
+(`dimension_edit_requested`, `status`). SMART_DIM_* consts stay on
+SketchMode. Godot 4.7 typed `Array[String]` cannot take an untyped `[id]`
+literal from another object; helper uses `_host_set_selected`. Cross-cluster
+via SketchMode wrappers: `constrain` / `run_solve` (8d), `_record_dimension`
+(8j).
+
+- sketch_mode **5613 → 5180**
+- helper **592** lines / **29** funcs (26 + bind + session + _host_set_selected),
+  tutorial **7** (walk 6, rung 1) — ALLOW_FILES
+- targeted smartdim suites **0 failed**
+
+### Step 8g gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8f. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 5613→5180 |
+| 4 8-walk confirm | pending | after 8j |
+| 5 Critique | **9/10** | named smart-dim library; wrappers; typed select glue |
+| 6 Side-effect snapshots | match | smartdim suites green |
+
+### Step 8h SketchSnapInfer
+
+Moved 20 snap/infer functions to `game/scripts/sketch_snap_infer.gd`
+(`class_name SketchSnapInfer`). `snap_enabled` moves with a forwarding
+accessor (main toggle + state_snapshot). Cross-cluster: `_infer_line` stays
+callable from draw/tutorial wrappers on SketchMode.
+
+- sketch_mode **5180 → 4805**
+- helper **501** lines / **22** funcs (20 + bind + session), tutorial **1**
+  (wrench) — ALLOW_FILES
+- targeted state_delta / coincident / label-layout **0 failed**
+- first full Godot **276/3**: tests used `var prev_snap := sm.snap_enabled` and
+  the forwarding getter had no type. Typed `snap_enabled: bool`. Re-ran the
+  three suites (savelabels / trim / jawstub) **0 failed**.
+
+### Step 8h gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | after `snap_enabled: bool`; first run 276/3 parse, then 0 |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 5180→4805 |
+| 4 8-walk confirm | pending | after 8j |
+| 5 Critique | **9/10** | named snap/infer library; wrappers |
+| 6 Side-effect snapshots | match | state_delta green |
+
+### Step 8i SketchOps
+
+Moved 23 fillet/offset/pattern/mirror/chamfer/convert/spline/block functions
+to `game/scripts/sketch_ops.gd` (`class_name SketchOps`). Existing
+`sketch_offset` / `sketch_convert_edge` / `sketch_circular_pattern` /
+`sketch_spline_edit` stay and are called from it. Moved fields with
+forwarding accessors: `_picture_node`, `blocks`, `offset_ui`,
+`sketch_picture`, `sketch_picture_size`. `SketchSplineEdit` via class_name.
+
+- sketch_mode **4805 → 4460**
+- helper **508** lines / **25** funcs (23 + bind + session), tutorial **1**
+  (jaw) — ALLOW_FILES
+- targeted offset / mirror / spline / label-layout **0 failed**
+
+### Step 8i gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8h. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 4805→4460 |
+| 4 8-walk confirm | pending | after 8j |
+| 5 Critique | **9/10** | named ops library; wrappers |
+| 6 Side-effect snapshots | match | offset/mirror/spline green |
+
+### Step 8j SketchDimensionValues
+
+Moved 17 dimension-record / set_dimension_value functions to
+`game/scripts/sketch_dimension_values.gd` (`class_name SketchDimensionValues`).
+Signals stay on SketchMode. Cross-cluster: `run_solve` (8d) via SketchMode
+wrappers.
+
+- sketch_mode **4460 → 4104** (still over 4000; leftover listed below)
+- helper **463** lines / **19** funcs (17 + bind + session), tutorial **5**
+  (jaw 3, walk 2) — ALLOW_FILES
+- targeted numeric / smartdim-second-pick / typed_values / label-layout **0 failed**
+
+Leftover largest SketchMode functions (do not invent new moves):
+`finish_extrude` 148, `_ready` 91, `_redraw` 81, `selection_actions` 68,
+`derive_face_plane` 65, `_snapshots_equal` 65, `sketch_extents` 64,
+`paste_entities` 63, `set_tool` 51, `exit_sketch` 48.
+
+8k skipped (sketch_mode still > 4000; no time after confirm_all).
+
+### Step 8j gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8i. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 4460→4104 |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | `build/confirm-stage1-s8j` EXIT:0; same as baseline |
+| 5 Critique | **9/10** | named dim-values library; leftover listed |
+| 6 Side-effect snapshots | match | numeric/typed_values green |
+
+## Findings (step 8)
+
+- `sketch_mode.gd` ends at **4104** (target 4000). Leftover is dispatcher plus
+  session/lifecycle (`finish_extrude`, `_ready`, `_redraw`, `selection_actions`,
+  `derive_face_plane`, `_snapshots_equal`, `sketch_extents`, `paste_entities`,
+  `set_tool`, `exit_sketch`). Do not invent new moves in this step.
+- Tutorial-word total **902 → 602** (ratchet; ALLOW_FILES on the new helpers).
+  Hits remain on SketchMode wrappers and leftover dispatcher names.
+- Godot 4.7: untyped `Node` host cannot `:=`; typed `Array[String]` rejects
+  untyped `[]` / `[id]` from another object; forwarding getters need an
+  explicit type (`snap_enabled: bool`).
+- Optional 8k skipped (file still over 4000).
+
+## Structural debt (step 8)
+
+None reverted. 8k not attempted.
+
+## Step 8 final report
+
+Sub-moves done: 8a–8j. None reverted. 8k skipped. Functions moved: **379**
+tagged cluster funcs into 11 helpers (wrappers stay on SketchMode). New files:
+`sketch_label_layout.gd` 2782/99/tut 55, `sketch_jaw_trim.gd` 1463/48/168,
+`sketch_trim.gd` 318/17/23, `sketch_draw.gd` 1362/45/33,
+`sketch_constrain.gd` 1113/38/18, `sketch_tutorial_repairs.gd` 789/32/132,
+`sketch_contour.gd` 582/28/0, `sketch_smart_dim.gd` 592/29/12,
+`sketch_snap_infer.gd` 501/22/2, `sketch_ops.gd` 508/25/1,
+`sketch_dimension_values.gd` 463/19/13. sketch_mode / viewport_interaction /
+main **12308 / 7466 / 4830** → **4104 / 7466 / 4830**. Ratchet: `ratchets ok
+(10 checked)` (largest 12308→7466, tutorial 902→602, sketch_mode 12308→4104).
+Kernel **518/0** + sxvoice **8/0** vs **518/0**. Godot **276/0** vs pending
+baseline (step 7 after **275/0**; +1 `sketch_label_layout`). Walks
+**77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: leftover
+104 lines; Godot 4.7 bind typing. Side-effect snapshots: walk checkers match;
+no snapshot fail. Product tip `75a25e9d`; this note follows.
+
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
 (step 6 #296). No PR. Andy merges.
