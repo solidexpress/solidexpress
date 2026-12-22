@@ -1,5 +1,6 @@
 #include <catch.hpp>
 
+#include "sketch_region_detail.hpp"
 #include "sx/commands_graph.hpp"
 #include "sx/document.hpp"
 #include "sx/features.hpp"
@@ -7,8 +8,19 @@
 #include "sx/shape_utils.hpp"
 #include "sx/sketch_regions.hpp"
 
+#include <BRepBuilderAPI_MakeEdge.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepGProp.hxx>
+#include <BRepTools.hxx>
 #include <GProp_GProps.hxx>
+#include <cmath>
+#include <TopExp_Explorer.hxx>
+#include <TopoDS.hxx>
+#include <gp_Ax2.hxx>
+#include <gp_Circ.hxx>
+#include <gp_Dir.hxx>
+#include <gp_Pln.hxx>
 
 using namespace sx;
 
@@ -210,4 +222,108 @@ TEST_CASE("face sketch stays on the thinner pad, not the thicker head", "[featur
     REQUIRE(graph.regenerate(doc, &err));
     const double vol = shape::volume(doc.body(graph.feature(he)->output_body)->shape);
     CHECK(v0 - vol == Approx(60.0 * 10.0 * 1.0).epsilon(1e-2));
+}
+
+namespace {
+
+int wire_count(const TopoDS_Shape& s) {
+    int n = 0;
+    for (TopExp_Explorer wx(s, TopAbs_WIRE); wx.More(); wx.Next()) ++n;
+    return n;
+}
+
+}  // namespace
+
+TEST_CASE("region nest: outer rect plus inner circle is one face with a hole",
+          "[sketch][regions][nest]") {
+    Sketch sk("Nest");
+    sk.add_line(0, 0, 40, 0);
+    sk.add_line(40, 0, 40, 30);
+    sk.add_line(40, 30, 0, 30);
+    sk.add_line(0, 30, 0, 0);
+    sk.add_circle(20, 15, 5);
+    std::string err;
+    auto faces = sk.contour_faces(&err);
+    INFO(err);
+    REQUIRE(faces.size() == 1);
+    CHECK(wire_count(faces[0]) == 2);
+    CHECK(shape::area(faces[0]) == Approx(1200.0 - 3.141592653589793 * 25.0).epsilon(1e-3));
+
+    gp_Pln pln(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1));
+    gp_Ax2 ax(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1), gp_Dir(1, 0, 0));
+    TopoDS_Wire outer =
+        BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(gp_Pnt(0, 0, 0), gp_Pnt(40, 0, 0)).Edge(),
+                                BRepBuilderAPI_MakeEdge(gp_Pnt(40, 0, 0), gp_Pnt(40, 30, 0)).Edge(),
+                                BRepBuilderAPI_MakeEdge(gp_Pnt(40, 30, 0), gp_Pnt(0, 30, 0)).Edge(),
+                                BRepBuilderAPI_MakeEdge(gp_Pnt(0, 30, 0), gp_Pnt(0, 0, 0)).Edge())
+            .Wire();
+    gp_Circ circ(ax, 5.0);
+    circ.SetLocation(gp_Pnt(20, 15, 0));
+    TopoDS_Wire hole = BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(circ).Edge()).Wire();
+    TopoDS_Face of = BRepBuilderAPI_MakeFace(pln, outer).Face();
+    TopoDS_Face hf = BRepBuilderAPI_MakeFace(pln, hole).Face();
+    std::string nest_err;
+    auto nested = region_detail::nest_solid_contours(pln, {of, hf}, {outer, hole}, &nest_err);
+    INFO(nest_err);
+    REQUIRE(nested.size() == 1);
+    CHECK(wire_count(nested[0]) == 2);
+}
+
+TEST_CASE("region planar split: circle plus chord is two halves",
+          "[sketch][regions][split]") {
+    Sketch sk("Chord");
+    sk.add_circle(0, 0, 10);
+    sk.add_line(-10, 0, 10, 0);
+    std::string err;
+    auto faces = sk.contour_faces(&err);
+    INFO(err);
+    REQUIRE(faces.size() == 2);
+    const double half = 0.5 * 3.141592653589793 * 100.0;
+    for (const auto& f : faces) CHECK(shape::area(f) == Approx(half).epsilon(1e-3));
+
+    gp_Pln pln(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1));
+    gp_Ax2 ax(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1), gp_Dir(1, 0, 0));
+    std::vector<TopoDS_Edge> edges;
+    edges.push_back(BRepBuilderAPI_MakeEdge(gp_Circ(ax, 10.0)).Edge());
+    edges.push_back(BRepBuilderAPI_MakeEdge(gp_Pnt(-10, 0, 0), gp_Pnt(10, 0, 0)).Edge());
+    std::string split_err;
+    auto split = region_detail::contours_by_planar_split(pln, ax, edges, &split_err);
+    INFO(split_err);
+    REQUIRE(split.size() == 2);
+    for (const auto& f : split) CHECK(shape::area(f) == Approx(half).epsilon(1e-3));
+}
+
+TEST_CASE("region hole recovery: concentric hex punches the circle pad",
+          "[sketch][regions][holes]") {
+    gp_Ax2 ax(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1), gp_Dir(1, 0, 0));
+    const double R = 16.5;
+    const double hex_r = 10.0;
+    std::vector<region_detail::PntSeg> segs;
+    std::vector<gp_Pnt> hex;
+    for (int i = 0; i < 6; ++i) {
+        const double a0 = i * 3.14159265358979323846 / 3.0;
+        const double a1 = (i + 1) * 3.14159265358979323846 / 3.0;
+        gp_Pnt a(hex_r * std::cos(a0), hex_r * std::sin(a0), 0);
+        gp_Pnt b(hex_r * std::cos(a1), hex_r * std::sin(a1), 0);
+        segs.push_back({a, b});
+        hex.push_back(a);
+    }
+    std::vector<region_detail::CircPad> circs{{gp_Pnt(0, 0, 0), R}};
+    auto holes = region_detail::recover_concentric_polygon_holes(ax, circs, segs);
+    REQUIRE(holes.size() == 1);
+}
+
+TEST_CASE("region selected-profile: empty indices fuse every contour",
+          "[sketch][regions][selected]") {
+    Sketch sk("TwoPads");
+    sk.add_circle(0, 0, 5);
+    sk.add_circle(20, 0, 5);
+    std::string err;
+    auto all = sk.profile_face_selected({}, &err);
+    INFO(err);
+    REQUIRE_FALSE(all.IsNull());
+    CHECK(shape::area(all) == Approx(2.0 * 3.141592653589793 * 25.0).epsilon(1e-3));
+    auto one = sk.profile_face_selected({0}, &err);
+    REQUIRE_FALSE(one.IsNull());
+    CHECK(shape::area(one) == Approx(3.141592653589793 * 25.0).epsilon(1e-3));
 }

@@ -1,5 +1,56 @@
 # Stage 1 library progress
 
+Step 10K of 12: kernel file splits + named region rules. Branch
+`cursor/stage1-step10k-kernel-splits-20261222` from step 10 tip
+`dfe67a49`. No PR. Do not merge. Behaviour unchanged.
+
+Re-measured on start commit `dfe67a49`:
+
+| File | Lines |
+|---|---:|
+| `sxkernel/src/sketch.cpp` | **2894** |
+| `sxkernel/src/sketch_regions.cpp` | **334** |
+| `sxcore/src/sx_document.cpp` | **2949** |
+
+Reference at rung 8 `9427daaa`: sketch.cpp 2826 / sx_document.cpp 2949 /
+sketch_regions.cpp 293. Largest C++ still sx_document 2949, then sketch 2894.
+
+### Step 10K baseline (gates 1–4)
+
+Gate 3 on this VM before product edits. Gate 1 needs OCCT 8.0.1 (compiling
+to `~/.local/opt/occt-8.0.1`). Gate 2 skipped as a separate full Godot run
+(`confirm_all.sh` is the full tier). Gate 4 walk counts from step 10
+`confirm-stage1-s10` on this product SHA.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** (12099 asserts) + sxvoice **8/0** | start commit this VM |
+| 2 Godot full | skip until confirm_all (step 10 after **278/0**) | +kernel tests this step |
+| 3 Lint + ratchet | lint_suites **282** ok (102 ci, 176 full, 4 known-red); ratchet **ok** | start commit |
+| 4 8-walk confirm | step 10 **77/44/46/32/36/46/46/48** FAIL 0 | `SX_WALK_JOBS=2`; re-run after 10K-e |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 10K, cut `cursor/stage1-step10k-kernel-splits-20261222` from `dfe67a49`, sketch.cpp **2894**, sx_document.cpp **2949**
+- step 10K, Catch2 `[sketch]` **52** cases / `[determinism]` **3** cases (509 asserts) on start; `ctest -R sketch` matches no CTest name (use Catch2 tag). Film: `film_spanner_tests`, `rung01_replan15_contours`, `rung03_offset`, `rung07_offset`, `convert_entities_tests`
+
+### Step 10K-a REGIONS
+
+Moved contour helpers + `contour_faces_impl` into `sketch_region_faces.cpp`
+(`region_detail::nest_solid_contours` / `contours_by_planar_split` /
+`recover_concentric_polygon_holes`). Moved `contour_outlines` and
+`profile_face_selected` with them. `thin_profile_face` /
+`open_cut_profile_face` → `sketch_region_profile.cpp`. `sketch.cpp` keeps
+`profile_face` / `contour_faces` / `arrangement_faces` / `chained_faces`
+wrappers. Named-step Catch2 cases in `test_sketch_regions.cpp`.
+
+- sketch.cpp **2894 → 1256**
+- `sketch_region_faces.cpp` **1342** (under 1500)
+- `sketch_region_profile.cpp` **362**
+- `sketch_region_detail.hpp` **44**
+- `sketch_regions.cpp` **334** (SketchRegions unchanged)
+- Catch2 `[sketch]` **52 → 56**; `[regions]` **8**; `[determinism]` **3** (509). All pass.
+
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
 from `origin/main` `f0d23bf7` (step 9 #299). No C++ splits (those are 10K).
