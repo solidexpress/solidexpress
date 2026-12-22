@@ -58,6 +58,38 @@ kept (jaw_af is the W6.2 print parameter).
 | 5 Critique | **9/10** | named strip; wrappers; host signals |
 | 6 Side-effect snapshots | pending targeted strip/fillet/dim suites | |
 
+### Step 10b PointerGesture
+
+Moved 42 press / drag / release / box / abandon / swallow functions to
+`game/scripts/pointer_gesture.gd` (`class_name PointerGesture`, RefCounted,
+`bind(host)`, `State` IDLE → PRESSED → DRAGGING / BOX → RELEASED | ABANDONED
+| SWALLOWED). Same-name wrappers stay on ViewportInteraction. Cluster-only
+drag / finish-shield fields move with forwarding accessors. `assembly_panel`
+stays on the host (Main assigns it). Signals `click_disposition` / `status`
+still emit on ViewportInteraction. `_on_press` / `_on_drag` / `_on_release`
+and `_swallow_finish_press` set the matching State. Restored a few extractor
+wrapper headers (`_swallow_finish_press`, `_body_uses_jaw_af`, …) and
+`box_colours_override` / `_DIM_EDIT_EXTRA` that the move dropped.
+
+- viewport **6708 → 5854**; helper **1201** lines / **43** funcs (42 + bind)
+- leftover vs 3000: wrappers + remaining `_input` / gizmos / place / snap
+- ALLOW_FILES includes the helper
+- ratchet largest 6708→5854; tutorial 582→577
+- suite `game/run_pointer_gesture.gd` + `pointer_gesture.suite` (ci, dummy)
+
+### Step 10b gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT on this VM | expect **518/0** |
+| 2 Godot | targeted `pointer_gesture` after OCCT; full in confirm_all | +1 suite |
+| 3 Lint + ratchet | lint_suites **282** (102 ci); largest 6708→5854 | |
+| 4 8-walk confirm | after 10c/10d; `SX_WALK_JOBS=2` | `SX_WALK_JOBS=N` cap landed first |
+| 5 Critique | **9/10** | named PointerGesture; wrappers; host signals |
+| 6 Side-effect snapshots | pointer_gesture suite + existing shield/input suites | |
+
+- step 10, `SX_WALK_JOBS=N` job pool in `tools/confirm_all.sh` (serial N=1, default 8)
+
 Step 9 of 11: CommandBus (every user action is a command). Branch
 `cursor/stage1-step09-command-bus-20261222` from `origin/main` `0cfa1253`
 (step 8 #298). No PR. Andy merges.

@@ -1,0 +1,4 @@
+script=run_pointer_gesture.gd
+tier=ci
+timeout=90
+render=dummy
