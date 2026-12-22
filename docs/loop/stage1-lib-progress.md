@@ -90,6 +90,33 @@ wrapper headers (`_swallow_finish_press`, `_body_uses_jaw_af`, …) and
 
 - step 10, `SX_WALK_JOBS=N` job pool in `tools/confirm_all.sh` (serial N=1, default 8)
 
+### Step 10c slim main.gd
+
+Moved FileDialogs / SketchHost / UI+world out of `main.gd`. Same-name wrappers
+stay on Main. Added `class_name Main` so helpers can name `Main.FileAction` /
+`Main._CHROME_PAD`. `_ready` and `_notification` stay on Main.
+
+- `game/scripts/main_file_dialogs.gd` (`MainFileDialogs`, 66 funcs)
+- `game/scripts/main_sketch_host.gd` (`MainSketchHost`, 41 funcs)
+- `game/scripts/world_environment_builder.gd` (`WorldEnvironmentBuilder`, 5 funcs)
+- `game/scripts/main_ui_build.gd` (`MainUiBuild`; `_build_ui` split into
+  `_build_top_menus` / `_build_interaction_layer` / `_build_left_rail` /
+  `_build_card_ops_assembly` / `_build_view_hud_block` / `_build_floating_panels` /
+  `_build_status_bar` / `_build_sketch_chrome`)
+- main **4818 → 2711**; leftover vs 2000: wrappers + remaining chrome/film/command
+- ALLOW_FILES includes the four helpers
+
+### Step 10c gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT | expect **518/0** |
+| 2 Godot | after OCCT / 10d | |
+| 3 Lint + ratchet | largest still VI 5854; main 4818→2711 | |
+| 4 8-walk confirm | after 10d; `SX_WALK_JOBS=2` | |
+| 5 Critique | **9/10** | named helpers; wrappers; `_ready` on Main |
+| 6 Side-effect snapshots | unchanged product behaviour | |
+
 Step 9 of 11: CommandBus (every user action is a command). Branch
 `cursor/stage1-step09-command-bus-20261222` from `origin/main` `0cfa1253`
 (step 8 #298). No PR. Andy merges.
