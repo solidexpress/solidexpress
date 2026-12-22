@@ -34,6 +34,7 @@ var view: DocumentView
 var camera: OrbitCamera
 var view_framing: ViewFraming
 var click_targets: ClickTargets
+var selection_strip: SelectionStrip
 var model_space: Node3D  # kernel Z-up frame
 var sketch_mode: SketchMode  # optional; when active, input goes to sketching
 var sketch_chrome: SketchContextChrome  # finish-bar dim blank while sketching
@@ -148,22 +149,78 @@ var _pp_badge_screen := Vector2.ZERO
 ## Selection-aware chrome.
 var _context_menu: PopupMenu
 var _selection_strip: PanelContainer
-var _layout_strip_busy := false
-var _strip_layout_again := false
-var _last_strip_rect := Rect2()
-var _last_strip_bottom := -1.0
-var _strip_x_floor := 0.0
-var _strip_fillet: Button
-var _strip_chamfer: Button
+var _layout_strip_busy: bool:
+	get:
+		return _ensure_selection_strip()._layout_strip_busy
+	set(v):
+		_ensure_selection_strip()._layout_strip_busy = v
+var _strip_layout_again: bool:
+	get:
+		return _ensure_selection_strip()._strip_layout_again
+	set(v):
+		_ensure_selection_strip()._strip_layout_again = v
+var _last_strip_rect: Rect2:
+	get:
+		return _ensure_selection_strip()._last_strip_rect
+	set(v):
+		_ensure_selection_strip()._last_strip_rect = v
+var _last_strip_bottom: float:
+	get:
+		return _ensure_selection_strip()._last_strip_bottom
+	set(v):
+		_ensure_selection_strip()._last_strip_bottom = v
+var _strip_x_floor: float:
+	get:
+		return _ensure_selection_strip()._strip_x_floor
+	set(v):
+		_ensure_selection_strip()._strip_x_floor = v
+var _strip_fillet: Button:
+	get:
+		return _ensure_selection_strip()._strip_fillet
+	set(v):
+		_ensure_selection_strip()._strip_fillet = v
+var _strip_chamfer: Button:
+	get:
+		return _ensure_selection_strip()._strip_chamfer
+	set(v):
+		_ensure_selection_strip()._strip_chamfer = v
 var _shell_chrome: ShellChrome
-var _strip_radius_box: HBoxContainer
+var _strip_radius_box: HBoxContainer:
+	get:
+		return _ensure_selection_strip()._strip_radius_box
+	set(v):
+		_ensure_selection_strip()._strip_radius_box = v
 var _strip_radius: SpinBox
-var _dressup_radius_connected := false
-var _strip_radius_editing := false
-var _strip_focus_text := ""
-var _panel_changed_while_strip_focused := false
-var _strip_radius_syncing := false
-var _strip_jaw_box: HBoxContainer
+var _dressup_radius_connected: bool:
+	get:
+		return _ensure_selection_strip()._dressup_radius_connected
+	set(v):
+		_ensure_selection_strip()._dressup_radius_connected = v
+var _strip_radius_editing: bool:
+	get:
+		return _ensure_selection_strip()._strip_radius_editing
+	set(v):
+		_ensure_selection_strip()._strip_radius_editing = v
+var _strip_focus_text: String:
+	get:
+		return _ensure_selection_strip()._strip_focus_text
+	set(v):
+		_ensure_selection_strip()._strip_focus_text = v
+var _panel_changed_while_strip_focused: bool:
+	get:
+		return _ensure_selection_strip()._panel_changed_while_strip_focused
+	set(v):
+		_ensure_selection_strip()._panel_changed_while_strip_focused = v
+var _strip_radius_syncing: bool:
+	get:
+		return _ensure_selection_strip()._strip_radius_syncing
+	set(v):
+		_ensure_selection_strip()._strip_radius_syncing = v
+var _strip_jaw_box: HBoxContainer:
+	get:
+		return _ensure_selection_strip()._strip_jaw_box
+	set(v):
+		_ensure_selection_strip()._strip_jaw_box = v
 const POST_FINISH_CHIP_GUARD_MSEC := 600
 ## Left presses on the part chip row are ignored for this long after a
 ## sketch→part transition, and until the button is up and the pointer has
@@ -187,20 +244,76 @@ var _finish_click_global := Vector2.ZERO
 var _finish_click_shield_armed := false
 var _finish_click_shield: Control
 var _extrude_button: Control
-var _strip_hide: Button
-var _strip_delete: Button
-var _strip_sketch: Button
-var _strip_look: Button
-var _strip_plane: Button
-var _strip_fuse: Button
-var _strip_cut: Button
-var _strip_common: Button
-var _strip_group: Button
-var _strip_similar: Button
-var _strip_hole: Button
-var _strip_hole_wizard: Button
-var _strip_clash: Button
-var _strip_triball: Button
+var _strip_hide: Button:
+	get:
+		return _ensure_selection_strip()._strip_hide
+	set(v):
+		_ensure_selection_strip()._strip_hide = v
+var _strip_delete: Button:
+	get:
+		return _ensure_selection_strip()._strip_delete
+	set(v):
+		_ensure_selection_strip()._strip_delete = v
+var _strip_sketch: Button:
+	get:
+		return _ensure_selection_strip()._strip_sketch
+	set(v):
+		_ensure_selection_strip()._strip_sketch = v
+var _strip_look: Button:
+	get:
+		return _ensure_selection_strip()._strip_look
+	set(v):
+		_ensure_selection_strip()._strip_look = v
+var _strip_plane: Button:
+	get:
+		return _ensure_selection_strip()._strip_plane
+	set(v):
+		_ensure_selection_strip()._strip_plane = v
+var _strip_fuse: Button:
+	get:
+		return _ensure_selection_strip()._strip_fuse
+	set(v):
+		_ensure_selection_strip()._strip_fuse = v
+var _strip_cut: Button:
+	get:
+		return _ensure_selection_strip()._strip_cut
+	set(v):
+		_ensure_selection_strip()._strip_cut = v
+var _strip_common: Button:
+	get:
+		return _ensure_selection_strip()._strip_common
+	set(v):
+		_ensure_selection_strip()._strip_common = v
+var _strip_group: Button:
+	get:
+		return _ensure_selection_strip()._strip_group
+	set(v):
+		_ensure_selection_strip()._strip_group = v
+var _strip_similar: Button:
+	get:
+		return _ensure_selection_strip()._strip_similar
+	set(v):
+		_ensure_selection_strip()._strip_similar = v
+var _strip_hole: Button:
+	get:
+		return _ensure_selection_strip()._strip_hole
+	set(v):
+		_ensure_selection_strip()._strip_hole = v
+var _strip_hole_wizard: Button:
+	get:
+		return _ensure_selection_strip()._strip_hole_wizard
+	set(v):
+		_ensure_selection_strip()._strip_hole_wizard = v
+var _strip_clash: Button:
+	get:
+		return _ensure_selection_strip()._strip_clash
+	set(v):
+		_ensure_selection_strip()._strip_clash = v
+var _strip_triball: Button:
+	get:
+		return _ensure_selection_strip()._strip_triball
+	set(v):
+		_ensure_selection_strip()._strip_triball = v
 var connector_overlay: ConnectorOverlay
 var triball: TriBallGizmo
 var marking_menu: MarkingMenu
@@ -240,7 +353,11 @@ var _orient_popup: PopupPanel
 ## Click-a-dimension in-viewport editor (sketch SELECT tool).
 var _dim_edit_popup: PopupPanel
 var _dim_edit_line: LineEdit
-var _dim_edit_index := -1
+var _dim_edit_index: int:
+	get:
+		return _ensure_selection_strip()._dim_edit_index
+	set(v):
+		_ensure_selection_strip()._dim_edit_index = v
 ## Next digit / '.' in the dim popup replaces the current number (WP1 first-key
 ## rule). Armed on focus and on every left click so a same-burst caret cannot
 ## leave the old distance selected-off for append.
@@ -249,7 +366,11 @@ var _dim_edit_replace := false
 ## LineEdit caret is not reliable until focus_entered has finished.
 var _dim_edit_typed := ""
 var _dim_edit_seed_gen := 0
-var _dim_edit_seed_seen := 0
+var _dim_edit_seed_seen: int:
+	get:
+		return _ensure_selection_strip()._dim_edit_seed_seen
+	set(v):
+		_ensure_selection_strip()._dim_edit_seed_seen = v
 ## The same InputEvent can reach the popup LineEdit and `_input`. A second
 ## different key in the same millisecond must still count ("45", "00").
 var _dim_edit_event_id := 0
@@ -548,12 +669,16 @@ func _emit_view_key_status(event: InputEvent) -> void:
 		KEY_8: status.emit("Bottom view")
 
 
-## Re-evaluate the selection strip (call after entering sketch mode, which
-## has no start signal of its own).
 func refresh_selection_chrome() -> void:
-	_refresh_selection_strip()
-	_refresh_transform_hud()
+	return _ensure_selection_strip().refresh_selection_chrome()
 
+
+
+func _ensure_selection_strip() -> SelectionStrip:
+	if selection_strip == null:
+		selection_strip = SelectionStrip.new()
+		selection_strip.bind(self)
+	return selection_strip
 
 func _ensure_click_targets() -> ClickTargets:
 	if click_targets == null:
@@ -599,279 +724,8 @@ func _build_context_menu() -> void:
 
 
 func _build_selection_strip() -> void:
-	_selection_strip = PanelContainer.new()
-	_selection_strip.name = "SelectionStrip"
-	_selection_strip.visible = false
-	_selection_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_selection_strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	add_child(_selection_strip)
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 6)
-	row.add_theme_constant_override("v_separation", 4)
-	_selection_strip.add_child(row)
-	_strip_fuse = UIIcons.button("fuse", "Join", "Fuse selected bodies (primary receives the result)")
-	_strip_fuse.pressed.connect(func() -> void: _ctx_boolean("fuse"))
-	row.add_child(_strip_fuse)
-	_strip_cut = UIIcons.button("cut", "Subtract", "Cut tool bodies from the primary selection")
-	_strip_cut.pressed.connect(func() -> void: _ctx_boolean("cut"))
-	row.add_child(_strip_cut)
-	_strip_common = UIIcons.button("common", "Intersect", "Keep only the common volume of the selection")
-	_strip_common.pressed.connect(func() -> void: _ctx_boolean("common"))
-	row.add_child(_strip_common)
-	_strip_group = Button.new()
-	_strip_group.name = "StripGroup"
-	_strip_group.text = "Group"
-	_strip_group.tooltip_text = "Isolate the selection (hide everything else)"
-	_strip_group.pressed.connect(_ctx_group)
-	row.add_child(_strip_group)
-	_strip_similar = Button.new()
-	_strip_similar.name = "StripSimilar"
-	_strip_similar.text = "Similar"
-	_strip_similar.tooltip_text = "Add bodies with the same feature kind to the selection"
-	_strip_similar.pressed.connect(_ctx_similar)
-	row.add_child(_strip_similar)
-	_strip_hole = Button.new()
-	_strip_hole.name = "StripHole"
-	_strip_hole.text = "Hole"
-	_strip_hole.tooltip_text = "Hole… size / depth / through-all on the selected body"
-	_strip_hole.pressed.connect(_ctx_hole)
-	row.add_child(_strip_hole)
-	_strip_hole_wizard = Button.new()
-	_strip_hole_wizard.name = "StripHoleWizard"
-	_strip_hole_wizard.text = "Hole Wizard…"
-	_strip_hole_wizard.tooltip_text = "Arm Hole Wizard to multi-place holes on a face"
-	_strip_hole_wizard.pressed.connect(func() -> void:
-		if ops_panel != null:
-			ops_panel._arm_hole_wizard())
-	row.add_child(_strip_hole_wizard)
-	_strip_clash = Button.new()
-	_strip_clash.name = "StripClash"
-	_strip_clash.text = "Clash"
-	_strip_clash.tooltip_text = "Interference volume of two selected bodies"
-	_strip_clash.pressed.connect(_ctx_clash)
-	row.add_child(_strip_clash)
-	_strip_triball = Button.new()
-	_strip_triball.name = "StripTriBall"
-	_strip_triball.text = "TriBall"
-	_strip_triball.tooltip_text = "Rotate-copy about a ring (primary handle)"
-	_strip_triball.pressed.connect(_ctx_triball)
-	row.add_child(_strip_triball)
-	_strip_fillet = Button.new()
-	_strip_fillet.name = "StripFillet"
-	_strip_fillet.text = "Fillet"
-	_strip_fillet.tooltip_text = "Round edges — click edges, then Enter"
-	_strip_fillet.pressed.connect(func() -> void: _ctx_fillet())
-	row.add_child(_strip_fillet)
-	_strip_chamfer = Button.new()
-	_strip_chamfer.name = "StripChamfer"
-	_strip_chamfer.text = "Chamfer"
-	_strip_chamfer.tooltip_text = "Break edges — click edges, then Enter (Radius box sets the distance)"
-	_strip_chamfer.pressed.connect(func() -> void: _ctx_chamfer())
-	row.add_child(_strip_chamfer)
-	_shell_chrome = ShellChrome.new()
-	_shell_chrome.name = "ShellChrome"
-	add_child(_shell_chrome)
-	_shell_chrome.build(row, self)
-	_shell_chrome.bind(
-		func() -> DocumentView: return view,
-		func() -> bool: return sketch_mode != null and sketch_mode.active)
-	_shell_chrome.status.connect(func(t: String) -> void: status.emit(t))
-	# Configurable fillet/chamfer size — visible while edge pick is armed.
-	_strip_radius_box = HBoxContainer.new()
-	_strip_radius_box.name = "StripDressupRadius"
-	_strip_radius_box.visible = false
-	_strip_radius_box.add_theme_constant_override("separation", 4)
-	row.add_child(_strip_radius_box)
-	var r_lbl := Label.new()
-	r_lbl.text = "R"
-	r_lbl.add_theme_font_size_override("font_size", UiScale.body())
-	_strip_radius_box.add_child(r_lbl)
-	_strip_radius = SpinBox.new()
-	_strip_radius.name = "StripRadius"
-	SxUi.configure_spin(_strip_radius, 0.05, 100.0, 0.5, 0.5)
-	_strip_radius.suffix = "mm"
-	# true so a trailing "." is kept (Godot only preserves it in that mode).
-	# Keys are applied by compose_typed_char so the caret is not parked at 0.
-	_strip_radius.update_on_text_changed = true
-	# 88 px clipped "10.0 mm" to a tail that read "0.0 mm" (sx-035 L3).
-	# Floor matches the finish-bar LineEdit so "10 mm" / "100 mm" stay whole.
-	_strip_radius.custom_minimum_size = Vector2(UiScale.px(140), 0)
-	_strip_radius.tooltip_text = "Fillet radius / Chamfer distance — edit, then Tab or Enter"
-	var strip_le_fit := _strip_radius.get_line_edit()
-	if strip_le_fit != null:
-		strip_le_fit.custom_minimum_size = Vector2(UiScale.px(110), 0)
-	_strip_radius.value_changed.connect(func(v: float) -> void:
-		if _strip_radius_syncing:
-			return
-		# Arrow clicks focus the line before the value moves. A partial typed
-		# string must not be overwritten; an arrow step must reach the panel
-		# or focus-exit writes the old panel value back over the step.
-		# A partial or finished type owns the characters. Push the parsed line,
-		# not the spin's snapped value, and do not rewrite the line.
-		if _strip_radius_editing and _strip_user_typed():
-			var typing := _strip_radius.get_line_edit()
-			if typing != null and SxUi.mid_entry(typing):
-				_push_parsed_strip_radius()
-				return
-		if ops_panel != null and ops_panel.has_method("set_dressup_radius"):
-			ops_panel.set_dressup_radius(v)
-		# Godot's deferred editing toggle reformats the line after reveal.
-		SxUi.defer_reveal_committed_spin(_strip_radius, v))
-	var strip_le := _strip_radius.get_line_edit()
-	SxUi.use_armed_replace_select(strip_le)
-	strip_le.focus_entered.connect(func() -> void:
-		if _strip_radius_syncing:
-			return
-		_strip_radius_editing = true
-		_panel_changed_while_strip_focused = false
-		# Tab onto a latched partial ("0.0" from typing 10 in the panel) must
-		# not become the model. The panel value is source of truth until the
-		# user types here.
-		# A same-frame burst already changed the type counter. Do not put the
-		# model number back over those characters.
-		if not SxUi.typed_since_intent(strip_le) \
-				and ops_panel != null and ops_panel.has_method("dressup_radius"):
-			var model: float = ops_panel.dressup_radius()
-			var parsed := _parse_strip_radius_text(strip_le.text)
-			if is_nan(parsed) or not is_equal_approx(parsed, model):
-				_write_strip_radius(model, true)
-		if SxUi.typed_since_intent(strip_le):
-			_strip_focus_text = ""
-		else:
-			_strip_focus_text = strip_le.text
-		SxUi.arm_replace_on_focus(strip_le))
-	strip_le.focus_exited.connect(func() -> void:
-		SxUi.disarm_replace(strip_le)
-		if _strip_radius_syncing:
-			return
-		_strip_radius_editing = false
-		if _panel_changed_while_strip_focused:
-			_sync_strip_dressup_radius()
-		else:
-			_commit_strip_radius()
-			_sync_strip_dressup_radius()
-		_panel_changed_while_strip_focused = false
-		# Tab defaulted onto AF 10 / other strip chips before the gui_input
-		# handler ran; pull the keys back so 3/4/6/8 still orbit.
-		if _strip_focus_landed_on_chip():
-			return_viewport_keys.call_deferred()
-		var shown := _strip_radius.value
-		SxUi.defer_reveal_committed_spin(_strip_radius, shown))
-	strip_le.text_submitted.connect(func(_t: String) -> void:
-		_commit_strip_radius()
-		_sync_strip_dressup_radius()
-		if ops_panel != null:
-			ops_panel.commit_radius_field_enter()
-		return_viewport_keys()
-		var shown := _strip_radius.value
-		SxUi.defer_reveal_committed_spin(_strip_radius, shown))
-	# Tab commits the number and keeps the keys on the viewport. Default
-	# focus-next lands on the AF 10 chip, which eats Enter (sets jaw_af) and
-	# looks like a stray digit when the walker types again.
-	strip_le.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-				SxUi.claim_keyboard_focus(strip_le)
-			return
-		if SxUi.swallow_rejected_echo(event):
-			strip_le.accept_event()
-			return
-		if not SxUi.press_accepted(event):
-			return
-		var key := event as InputEventKey
-		if key.keycode == KEY_TAB:
-			_commit_strip_radius()
-			_sync_strip_dressup_radius()
-			return_viewport_keys()
-			strip_le.accept_event()
-			return
-		if (key.ctrl_pressed or key.meta_pressed) and not key.alt_pressed \
-				and key.keycode == KEY_A:
-			SxUi.claim_keyboard_focus(strip_le)
-			strip_le.select_all()
-			strip_le.accept_event()
-			return
-		var ch := SxUi.numeric_key_char(key)
-		if ch == "":
-			return
-		if not strip_le.has_focus() or not strip_le.is_editing():
-			SxUi.claim_keyboard_focus(strip_le)
-		# Walk failure-shots send isometric "7" while StripR still holds "10"
-		# from the previous row (N5 type_into, no Tab). "10"+"7" clamps to
-		# 100 and A9 applies r=100. A complete committed number plus a digit
-		# that would exceed max is a view key, not a radius edit (1+"7"=17
-		# still types).
-		if _strip_digit_is_view_overflow(strip_le, ch):
-			return_viewport_keys()
-			strip_le.accept_event()
-			if camera != null:
-				camera.handle_input(event, true)
-			_emit_view_key_status(event)
-			return
-		SxUi.write_typed_text(strip_le, SxUi.compose_typed_char(strip_le, ch))
-		strip_le.accept_event())
-	_strip_radius_box.add_child(_strip_radius)
-	SxUi.pin_fmt_mm(_strip_radius)
-	SxUi.reveal_committed_spin(_strip_radius, _strip_radius.value)
-	# Jaw AF quick configs — wrench path without opening Variables dock.
-	_strip_jaw_box = HBoxContainer.new()
-	_strip_jaw_box.name = "StripJawAF"
-	_strip_jaw_box.visible = false
-	_strip_jaw_box.add_theme_constant_override("separation", 2)
-	row.add_child(_strip_jaw_box)
-	var jaw_lbl := Label.new()
-	jaw_lbl.text = "AF"
-	jaw_lbl.add_theme_font_size_override("font_size", UiScale.body())
-	_strip_jaw_box.add_child(jaw_lbl)
-	for af_size in [10, 12, 14]:
-		var jb := Button.new()
-		jb.name = "StripJaw%d" % af_size
-		jb.text = str(af_size)
-		jb.custom_minimum_size = Vector2(32, 0)
-		jb.tooltip_text = "Set jaw_af = %d (config %d)" % [af_size, af_size]
-		jb.focus_mode = Control.FOCUS_CLICK
-		jb.pressed.connect(_ctx_jaw_af.bind(af_size))
-		_strip_jaw_box.add_child(jb)
-	_strip_sketch = Button.new()
-	_strip_sketch.text = "Sketch"
-	_strip_sketch.tooltip_text = "Sketch on the selected face (then Extrude from the sketch bar)"
-	_strip_sketch.pressed.connect(func() -> void: sketch_requested.emit())
-	row.add_child(_strip_sketch)
-	_strip_look = Button.new()
-	_strip_look.text = "Look at"
-	_strip_look.tooltip_text = "Orient the camera normal to the selected face"
-	_strip_look.pressed.connect(func() -> void: _ctx_look_at())
-	row.add_child(_strip_look)
-	_strip_plane = Button.new()
-	_strip_plane.text = "Active plane"
-	_strip_plane.tooltip_text = "Use the selected flat face as the body-move plane"
-	_strip_plane.pressed.connect(func() -> void: _ctx_set_active_plane())
-	row.add_child(_strip_plane)
-	_strip_hide = Button.new()
-	_strip_hide.text = "Hide"
-	_strip_hide.pressed.connect(func() -> void: _ctx_hide())
-	row.add_child(_strip_hide)
-	_strip_delete = Button.new()
-	_strip_delete.text = "Delete"
-	_strip_delete.pressed.connect(func() -> void: _ctx_delete())
-	row.add_child(_strip_delete)
-	_strip_click_focus(row)
-	_selection_strip.visibility_changed.connect(_layout_selection_strip)
-	if not resized.is_connected(_layout_selection_strip):
-		resized.connect(_layout_selection_strip)
-	if is_inside_tree():
-		var vp := get_viewport()
-		if vp != null and not vp.size_changed.is_connected(_layout_selection_strip):
-			vp.size_changed.connect(_layout_selection_strip)
-	for child in row.get_children():
-		var c := child as Control
-		if c == null:
-			continue
-		if not c.visibility_changed.is_connected(_layout_selection_strip):
-			c.visibility_changed.connect(_layout_selection_strip)
-		if not c.item_rect_changed.is_connected(_layout_selection_strip):
-			c.item_rect_changed.connect(_layout_selection_strip)
+	return _ensure_selection_strip()._build()
+
 
 
 func _build_orient_popup() -> void:
@@ -945,56 +799,9 @@ func _rebuild_orient_popup() -> void:
 
 
 func _build_dim_edit_popup() -> void:
-	_dim_edit_popup = PopupPanel.new()
-	_dim_edit_popup.name = "DimEditPopup"
-	add_child(_dim_edit_popup)
-	var row := HBoxContainer.new()
-	_dim_edit_popup.add_child(row)
-	var lbl := Label.new()
-	lbl.text = "Dim:"
-	row.add_child(lbl)
-	_dim_edit_line = LineEdit.new()
-	# Wide enough for "45.0" (and a short suffix) without scrolling the tail.
-	_dim_edit_line.name = "DimEditLine"
-	_dim_edit_line.custom_minimum_size = Vector2(160, 0)
-	_dim_edit_line.select_all_on_focus = false
-	SxUi.use_armed_replace_select(_dim_edit_line)
-	_dim_edit_line.focus_entered.connect(_on_dim_edit_line_focus_entered)
-	_dim_edit_line.gui_input.connect(_on_dim_edit_line_gui_input)
-	_dim_edit_line.text_changed.connect(_on_dim_edit_line_text_changed)
-	_dim_edit_line.text_submitted.connect(_apply_dim_edit)
-	row.add_child(_dim_edit_line)
-	_dim_edit_popup.popup_hide.connect(_on_dim_edit_popup_hide)
+	return _ensure_selection_strip()._build_dim_edit_popup()
 
 
-## Open the in-viewport dimension editor for dimensions[index] (SELECT click
-## on the label). Enter commits + re-solves; Esc / clicking away cancels.
-func _show_dim_edit(index: int) -> void:
-	if sketch_mode == null or _dim_edit_popup == null:
-		return
-	if index < 0 or index >= sketch_mode.dimensions.size():
-		return
-	# A deferred re-open must not wipe digits the user already typed.
-	if _dim_edit_popup.visible and _dim_edit_index == index and _dim_edit_typed != "":
-		return
-	_dim_edit_index = index
-	_dim_edit_replace = true
-	_dim_edit_typed = ""
-	# The click that opens the editor hovered the label and planted an ✕.
-	# Block further plants until the popup closes.
-	if measure_overlay != null:
-		measure_overlay.set_sketch_measure_blocked(true)
-	var dim: Dictionary = sketch_mode.dimensions[index]
-	_dim_edit_line.text = String.num(sketch_mode._dimension_display_value(dim), 3)
-	var at := Vector2i(get_viewport().get_mouse_position()) + Vector2i(8, 8)
-	var win := get_window()
-	if win != null:
-		at += win.position
-	_dim_edit_popup.popup(Rect2i(at, Vector2i(240, 40)))
-	# Focus after popup() returns so Window focus_entered / tree_exited are
-	# not re-entered while the popup is still wiring those connections.
-	_dim_edit_select_gen += 1
-	_focus_dim_edit_line_if_gen.call_deferred(_dim_edit_select_gen)
 
 
 func _dim_edit_owns_keys() -> bool:
@@ -1080,63 +887,28 @@ func _apply_dim_edit_backspace(event: InputEvent = null) -> void:
 
 
 func _reassert_dim_edit_text(_expected: String) -> void:
-	if _dim_edit_line == null or not is_instance_valid(_dim_edit_line):
-		return
-	# The call was scheduled with the first key of a burst. Later keys in
-	# that same frame already extended `_dim_edit_typed`; putting the old
-	# snapshot back is how "45" becomes "4".
-	var text := _dim_edit_typed
-	if str(_dim_edit_line.text) == text:
-		_dim_edit_line.caret_column = text.length()
-		_dim_edit_line.deselect()
-		return
-	_dim_edit_line.text = text
-	_dim_edit_line.caret_column = text.length()
-	_dim_edit_line.deselect()
+	return _ensure_selection_strip()._reassert_dim_edit_text(_expected)
+
 
 
 func _focus_dim_edit_line_if_gen(gen: int) -> void:
-	if gen != _dim_edit_select_gen:
-		return
-	if _dim_edit_line == null:
-		return
-	if not _dim_edit_line.has_focus():
-		_dim_edit_line.grab_focus()
-	_select_dim_edit_all_if_gen(gen)
+	return _ensure_selection_strip()._focus_dim_edit_line_if_gen(gen)
+
 
 
 func _on_dim_edit_line_focus_entered() -> void:
-	# Seed writes bump the generation before grab_focus. A late focus_entered
-	# must not re-arm replace or select_all the first digit.
-	if _dim_edit_seed_seen != _dim_edit_seed_gen:
-		_dim_edit_seed_seen = _dim_edit_seed_gen
-		_dim_edit_replace = false
-		return
-	_dim_edit_replace = true
-	_dim_edit_typed = ""
-	if _dim_edit_line == null:
-		return
-	# Do not arm_replace_on_focus: its deferred select calls edit(), and the
-	# next key is then inserted by LineEdit before this handler runs.
-	_dim_edit_select_gen += 1
-	_select_dim_edit_all_if_gen.call_deferred(_dim_edit_select_gen)
+	return _ensure_selection_strip()._on_dim_edit_line_focus_entered()
+
 
 
 func _on_dim_edit_line_text_changed(_new_text: String) -> void:
-	# A pending deferred select_all from the focusing click must not re-select
-	# the first typed digit.
-	_dim_edit_select_gen += 1
+	return _ensure_selection_strip()._on_dim_edit_line_text_changed(_new_text)
+
 
 
 func _select_dim_edit_all_if_gen(gen: int) -> void:
-	if gen != _dim_edit_select_gen:
-		return
-	if _dim_edit_line == null:
-		return
-	# Skip once a digit has replaced the value, or the next key deletes it.
-	if not _dim_edit_replace and not SxUi.replace_armed(_dim_edit_line):
-		return
-	_dim_edit_line.select_all()
+	return _ensure_selection_strip()._select_dim_edit_all_if_gen(gen)
+
 
 
 func _on_dim_edit_line_gui_input(event: InputEvent) -> void:
@@ -1186,37 +958,9 @@ func _on_dim_edit_line_gui_input(event: InputEvent) -> void:
 
 
 func _on_dim_edit_popup_hide() -> void:
-	if measure_overlay == null:
-		return
-	measure_overlay.clear_pair()
-	measure_overlay.set_sketch_measure_blocked(false)
+	return _ensure_selection_strip()._on_dim_edit_popup_hide()
 
 
-## Close the label editor without the Godot 4.7 double disconnect of the
-## parent window's focus_entered / tree_exited (embedded FLAG_POPUP hide).
-func _hide_dim_edit_popup() -> void:
-	_dim_edit_replace = false
-	_dim_edit_typed = ""
-	_dim_edit_select_gen += 1
-	_dim_edit_seed_gen += 1
-	if _dim_edit_line != null and is_instance_valid(_dim_edit_line):
-		SxUi.release_line_now(_dim_edit_line)
-	if _dim_edit_popup != null and is_instance_valid(_dim_edit_popup):
-		var was_popup := _dim_edit_popup.get_flag(Window.FLAG_POPUP)
-		if was_popup:
-			_dim_edit_popup.set_flag(Window.FLAG_POPUP, false)
-		if _dim_edit_popup.visible:
-			_dim_edit_popup.hide()
-		if was_popup:
-			_dim_edit_popup.set_flag(Window.FLAG_POPUP, true)
-	if measure_overlay != null:
-		measure_overlay.clear_pair()
-		measure_overlay.set_sketch_measure_blocked(false)
-	return_viewport_keys()
-
-
-## Undo / redo / tool keys while the label editor is open but the user has
-## not typed. The popup eats the key, so main `_unhandled_input` never sees it.
 func _forward_dim_edit_shortcut(ke: InputEventKey) -> bool:
 	if ke == null or _dim_edit_line == null:
 		return false
@@ -1262,38 +1006,8 @@ func _forward_dim_edit_shortcut(ke: InputEventKey) -> bool:
 
 
 func _apply_dim_edit(text: String) -> void:
-	_dim_edit_replace = false
-	_dim_edit_typed = ""
-	if measure_overlay != null:
-		measure_overlay.clear_pair()
-	_hide_dim_edit_popup()
-	if sketch_mode == null or _dim_edit_index < 0:
-		return
-	var v := text.to_float()
-	if v <= 0.0:
-		status.emit("Dimension must be a positive number")
-		return
-	var dim_index := _dim_edit_index
-	# Capture the record first. set_dimension_value rebuilds labels (#154)
-	# and the index may no longer be this slot's centre-to-centre dim.
-	var edited: Dictionary = {}
-	if dim_index < sketch_mode.dimensions.size():
-		edited = (sketch_mode.dimensions[dim_index] as Dictionary).duplicate(true)
-	var result: String = sketch_mode.set_dimension_value(dim_index, v)
-	_dim_edit_index = -1
-	if result == "failed":
-		status.emit("Dimension rejected — constraints could not be satisfied")
-	elif result != "":
-		var slot_text := ""
-		if sketch_mode.has_method("slot_cc_status_for_dim"):
-			slot_text = str(sketch_mode.slot_cc_status_for_dim(dim_index))
-		if slot_text == "" and sketch_mode.has_method("slot_cc_status_for_record"):
-			edited["value"] = v
-			slot_text = str(sketch_mode.slot_cc_status_for_record(edited))
-		if slot_text != "":
-			status.emit(slot_text)
-		else:
-			status.emit("Dimension updated")
+	return _ensure_selection_strip()._apply_dim_edit(text)
+
 
 
 func _build_place_snap_ui() -> void:
@@ -5899,73 +5613,14 @@ func _delete_selection() -> bool:
 # --- selection chrome (strip + RMB) ---
 
 func _refresh_selection_strip() -> void:
-	if _selection_strip == null:
-		return
-	var has_instance := view != null and view.selected_instance != ""
-	var has := (view != null and view.selected_body != "") or has_instance
-	# Sketch mode is modal: its toolbar takes the top-center slot, and the
-	# strip's body verbs don't apply while sketching.
-	var sketching := sketch_mode != null and sketch_mode.active
-	# The shield sits on the old Extrude button. A new sketch puts that button
-	# back; drop the shield so the finish bar can be clicked.
-	if sketching:
-		_disarm_finish_click_shield()
-	_selection_strip.visible = has and _place_kind == "" and not sketching
-	_selection_strip.mouse_filter = Control.MOUSE_FILTER_STOP if _selection_strip.visible \
-			else Control.MOUSE_FILTER_IGNORE
-	if _shell_chrome != null:
-		_shell_chrome.sync()
-	if not has:
-		return
-	# Instances get a slim strip: Delete only (modeling ops act on bodies).
-	var multi_body := not has_instance and view.selected_bodies.size() >= 2 \
-			and view.selected_face == ""
-	_strip_fuse.visible = multi_body
-	_strip_cut.visible = multi_body
-	_strip_common.visible = multi_body
-	_strip_group.visible = not has_instance and view.selection_size() > 0
-	_strip_similar.visible = not has_instance and view.selected_body != ""
-	_strip_fillet.visible = not has_instance
-	_strip_chamfer.visible = not has_instance
-	_sync_strip_dressup_radius()
-	_sync_strip_jaw_af()
-	_strip_hole.visible = not has_instance
-	_strip_hole_wizard.visible = not has_instance
-	_strip_clash.visible = multi_body
-	_strip_triball.visible = not has_instance
-	_strip_sketch.visible = not has_instance and view.selected_face != ""
-	_strip_look.visible = not has_instance and view.selected_face != ""
-	_strip_plane.visible = not has_instance and view.selected_face != ""
-	_strip_hide.visible = not has_instance
-	_strip_delete.visible = true
-	_layout_selection_strip()
-	call_deferred("_layout_selection_strip")
+	return _ensure_selection_strip()._refresh_selection_strip()
+
 
 
 func selection_strip_global_rect() -> Rect2:
-	if _selection_strip == null or not _selection_strip.visible:
-		return Rect2()
-	return _selection_strip.get_global_rect()
+	return _ensure_selection_strip().selection_strip_global_rect()
 
 
-## Bottom of the part chip row in viewport pixels, including a wrapped second
-## line and any panel shadow drawn outside the control rect. -1 when hidden.
-func selection_strip_content_bottom() -> float:
-	if _selection_strip == null or not _selection_strip.visible:
-		return -1.0
-	var bottom := _control_visual_end_y(_selection_strip)
-	var row := _selection_strip_row()
-	if row == null:
-		return bottom
-	for child in row.get_children():
-		var c := child as Control
-		if c == null or not c.visible:
-			continue
-		var r := c.get_global_rect()
-		if r.size.x < 1.0 or r.size.y < 1.0:
-			continue
-		bottom = maxf(bottom, r.end.y)
-	return bottom
 
 
 func _control_visual_end_y(ctrl: Control) -> float:
@@ -5975,112 +5630,20 @@ func _control_visual_end_y(ctrl: Control) -> float:
 	return layout.control_visual_end_y(ctrl)
 
 
-## Left-anchor SelectionStrip below the menu row and wrap it inside the window.
 func _layout_selection_strip() -> void:
-	if _selection_strip == null:
-		return
-	if _layout_strip_busy:
-		_strip_layout_again = true
-		return
-	if not _selection_strip.visible:
-		if _last_strip_rect != Rect2() or _last_strip_bottom >= 0.0:
-			_last_strip_rect = Rect2()
-			_last_strip_bottom = -1.0
-			selection_strip_laid_out.emit()
-		return
-	_layout_strip_busy = true
-	_strip_layout_again = false
-	var x_fixed := _selection_strip_x_fixed()
-	var y_fixed := _finish_click_strip_y(_selection_strip_y_fixed())
-	var vp_w := size.x
-	if get_viewport() != null:
-		vp_w = get_viewport().get_visible_rect().size.x
-	var max_w := maxf(32.0, vp_w - x_fixed - 8.0)
-	var content_w := _selection_strip_content_width()
-	var w := minf(content_w, max_w)
-	_selection_strip.position = Vector2(x_fixed, y_fixed)
-	_selection_strip.custom_minimum_size = Vector2(w, 0.0)
-	_selection_strip.size.x = w
-	var row := _selection_strip_row()
-	if row != null:
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.custom_minimum_size.x = 0.0
-	_selection_strip.reset_size()
-	if _selection_strip.size.x > w + 0.5:
-		_selection_strip.size.x = w
-	var pad_v := _selection_strip_panel_pad_v()
-	var inner_w := maxf(8.0, w - _selection_strip_panel_pad_h())
-	var wrapped_h := _selection_strip_wrapped_height(inner_w) + pad_v
-	var h := maxf(_selection_strip.size.y, wrapped_h)
-	_selection_strip.size = Vector2(w, h)
-	_fit_selection_strip_to_chips()
-	_layout_strip_busy = false
-	if _strip_layout_again:
-		_layout_selection_strip()
-	_sync_chip_mouse_under_extrude()
-	var r := selection_strip_global_rect()
-	var bottom := selection_strip_content_bottom()
-	if r != _last_strip_rect or not is_equal_approx(bottom, _last_strip_bottom):
-		_last_strip_rect = r
-		_last_strip_bottom = bottom
-		selection_strip_laid_out.emit()
+	return _ensure_selection_strip()._layout_selection_strip()
 
 
-## Grow the strip so a wrapped HFlow line is inside the panel, not drawn
-## past the rect the Timeline uses as the chip-row bottom.
-func _fit_selection_strip_to_chips() -> void:
-	if _selection_strip == null:
-		return
-	var row := _selection_strip_row()
-	if row == null:
-		return
-	_selection_strip.notification(Container.NOTIFICATION_SORT_CHILDREN)
-	row.notification(Container.NOTIFICATION_SORT_CHILDREN)
-	var pad_bottom := 0.0
-	var sb := _selection_strip.get_theme_stylebox("panel")
-	if sb != null:
-		pad_bottom = sb.get_margin(SIDE_BOTTOM)
-	var origin_y := _selection_strip.get_global_rect().position.y
-	var chips_bottom := origin_y
-	for child in row.get_children():
-		var c := child as Control
-		if c == null or not c.visible:
-			continue
-		var cr := c.get_global_rect()
-		if cr.size.y < 1.0:
-			continue
-		chips_bottom = maxf(chips_bottom, cr.end.y)
-	var inner_w := maxf(8.0, _selection_strip.size.x - _selection_strip_panel_pad_h())
-	var wrapped := _selection_strip_wrapped_height(inner_w) + _selection_strip_panel_pad_v()
-	var want := maxf(wrapped, chips_bottom - origin_y + pad_bottom)
-	if want > _selection_strip.size.y + 0.5:
-		_selection_strip.size.y = want
-		_selection_strip.notification(Container.NOTIFICATION_SORT_CHILDREN)
-		row.notification(Container.NOTIFICATION_SORT_CHILDREN)
 
 
 func _selection_strip_row() -> Container:
-	if _selection_strip == null:
-		return null
-	for child in _selection_strip.get_children():
-		if child is Container:
-			return child as Container
-	return null
+	return _ensure_selection_strip()._selection_strip_row()
+
 
 
 func _selection_strip_x_fixed() -> float:
-	_ensure_left_stack_layout_wire()
-	var x_fixed := ChromeDock.rail_right
-	var left_stack := _named_chrome_control("LeftStack")
-	if left_stack != null:
-		var lr := _rect_in_this(left_stack)
-		# Largest column width any selection state yields (Modify min 230,
-		# plus hidden CardPanel / face-ops rows). Never a function of the
-		# strip's own content, so Fillet/Chamfer stay put across states.
-		var stack_w := _left_stack_column_width(left_stack)
-		x_fixed = maxf(x_fixed, lr.position.x + stack_w + 8.0)
-	_strip_x_floor = maxf(_strip_x_floor, x_fixed)
-	return _strip_x_floor
+	return _ensure_selection_strip()._selection_strip_x_fixed()
+
 
 
 func _left_stack_column_width(left_stack: Control) -> float:
@@ -6105,12 +5668,8 @@ func _ensure_left_stack_layout_wire() -> void:
 
 
 func _selection_strip_y_fixed() -> float:
-	var y_fixed := ChromeDock.top_inset
-	var tc := _cached_top_chrome_node()
-	if tc != null and tc.visible:
-		var tr := _rect_in_this(tc)
-		y_fixed = maxf(y_fixed, tr.end.y + 4.0)
-	return y_fixed
+	return _ensure_selection_strip()._selection_strip_y_fixed()
+
 
 
 func _cached_top_chrome_node() -> Control:
@@ -6142,85 +5701,23 @@ func _panel_layout():
 
 
 func _selection_strip_content_width() -> float:
-	var row := _selection_strip_row()
-	if row == null:
-		return 1.0
-	var h_sep := float(row.get_theme_constant("h_separation"))
-	if h_sep <= 0.0:
-		h_sep = 6.0
-	var sum := 0.0
-	var n := 0
-	for child in row.get_children():
-		var c := child as Control
-		if c == null or not c.visible:
-			continue
-		var cw := c.get_combined_minimum_size().x
-		if cw <= 0.0:
-			cw = maxf(c.size.x, c.custom_minimum_size.x)
-		if n > 0:
-			sum += h_sep
-		sum += cw
-		n += 1
-	return maxf(1.0, sum + _selection_strip_panel_pad_h())
+	return _ensure_selection_strip()._selection_strip_content_width()
+
 
 
 func _selection_strip_wrapped_height(inner_w: float) -> float:
-	var row := _selection_strip_row()
-	if row == null:
-		return 0.0
-	var h_sep := float(row.get_theme_constant("h_separation"))
-	var v_sep := float(row.get_theme_constant("v_separation"))
-	if h_sep <= 0.0:
-		h_sep = 6.0
-	if v_sep <= 0.0:
-		v_sep = 4.0
-	var x := 0.0
-	var row_h := 0.0
-	var total := 0.0
-	var rows := 0
-	for child in row.get_children():
-		var c := child as Control
-		if c == null or not c.visible:
-			continue
-		var cs := c.get_combined_minimum_size()
-		if cs.x <= 0.0:
-			cs.x = maxf(c.size.x, 1.0)
-		if cs.y <= 0.0:
-			cs.y = maxf(c.size.y, 1.0)
-		if x > 0.0 and x + h_sep + cs.x > inner_w + 0.5:
-			if rows > 0:
-				total += v_sep
-			total += row_h
-			rows += 1
-			x = 0.0
-			row_h = 0.0
-		if x > 0.0:
-			x += h_sep
-		x += cs.x
-		row_h = maxf(row_h, cs.y)
-	if row_h > 0.0:
-		if rows > 0:
-			total += v_sep
-		total += row_h
-	return total
+	return _ensure_selection_strip()._selection_strip_wrapped_height(inner_w)
+
 
 
 func _selection_strip_panel_pad_h() -> float:
-	if _selection_strip == null:
-		return 0.0
-	var sb := _selection_strip.get_theme_stylebox("panel")
-	if sb == null:
-		return 0.0
-	return sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
+	return _ensure_selection_strip()._selection_strip_panel_pad_h()
+
 
 
 func _selection_strip_panel_pad_v() -> float:
-	if _selection_strip == null:
-		return 0.0
-	var sb := _selection_strip.get_theme_stylebox("panel")
-	if sb == null:
-		return 0.0
-	return sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM)
+	return _ensure_selection_strip()._selection_strip_panel_pad_v()
+
 
 
 func _open_context_menu(screen_pos: Vector2) -> void:
@@ -6399,250 +5896,70 @@ func _commit_enter_on_focused_numeric(ke: InputEventKey) -> bool:
 
 
 func _strip_focus_landed_on_chip() -> bool:
-	var vp := get_viewport()
-	if vp == null or _selection_strip == null:
-		return false
-	var f := vp.gui_get_focus_owner()
-	if f == null or f == self:
-		return false
-	if not _selection_strip.is_ancestor_of(f):
-		return false
-	return f is Button
+	return _ensure_selection_strip()._strip_focus_landed_on_chip()
 
+	return _ensure_selection_strip()._strip_click_focus(n)
 
-## Strip chips are clicked, not tab-stops. FOCUS_ALL on AF 10 stole Tab from R.
-func _strip_click_focus(n: Node) -> void:
-	if n is Button:
-		(n as Button).focus_mode = Control.FOCUS_CLICK
-	for c in n.get_children():
-		_strip_click_focus(c)
 
 
 func _on_dressup_armed_changed(armed: bool, _is_fillet: bool) -> void:
-	_ensure_dressup_radius_connected()
-	_sync_strip_dressup_radius()
-	# Do not grab the R field. N2 / rule 39: after arming, view keys 3/4/6/8
-	# must still work; the walker clicks the field when they want to type.
-	if armed:
-		return_viewport_keys()
+	return _ensure_selection_strip()._on_dressup_armed_changed(armed, _is_fillet)
+
 
 
 func _ensure_dressup_radius_connected() -> void:
-	if _dressup_radius_connected or ops_panel == null:
-		return
-	if ops_panel.has_signal("dressup_radius_changed"):
-		ops_panel.dressup_radius_changed.connect(_on_dressup_radius_changed)
-		_dressup_radius_connected = true
+	return _ensure_selection_strip()._ensure_dressup_radius_connected()
+
 
 
 func _on_dressup_radius_changed(v: float) -> void:
-	if _strip_radius == null:
-		return
-	# Only skip when the user is mid-typing in the strip. A latched partial
-	# ("0.0" vs panel 10) is not a user edit — overwrite it.
-	# An echo of the number just parsed from this line is the same edit.
-	if _strip_line_focused() and _strip_user_typed():
-		if _typed_strip_disagrees(v):
-			_panel_changed_while_strip_focused = true
-		return
-	_write_strip_radius(v)
+	return _ensure_selection_strip()._on_dressup_radius_changed(v)
 
 
-## True when `v` is not the number currently typed in the strip.
-## A matching echo must not make commit throw the line away.
-func _typed_strip_disagrees(v: float) -> bool:
-	var typed := _parsed_strip_radius()
-	if is_nan(typed) or _strip_radius == null:
-		return true
-	var clamped := clampf(typed, _strip_radius.min_value, _strip_radius.max_value)
-	return not is_equal_approx(clamped, v)
 
 
 func _parsed_strip_radius() -> float:
-	if _strip_radius == null:
-		return NAN
-	var le := _strip_radius.get_line_edit()
-	if le == null:
-		return NAN
-	return _parse_strip_radius_text(le.text)
+	return _ensure_selection_strip()._parsed_strip_radius()
 
 
-## The typed line is the radius. The spin's `.value` can be a step snap
-## (1.5 → 1.53 was a later digit, but a snap must not land either).
-func _push_parsed_strip_radius() -> void:
-	if ops_panel == null or not ops_panel.has_method("set_dressup_radius"):
-		return
-	var parsed := _parsed_strip_radius()
-	if is_nan(parsed) or _strip_radius == null:
-		return
-	var clamped := clampf(parsed, _strip_radius.min_value, _strip_radius.max_value)
-	if ops_panel.has_method("dressup_radius") \
-			and is_equal_approx(ops_panel.dressup_radius(), clamped):
-		return
-	ops_panel.set_dressup_radius(clamped)
 
 
 func _parse_strip_radius_text(text: String) -> float:
-	var t := text.strip_edges().replace("mm", "").replace("MM", "").strip_edges()
-	if t.is_empty() or t == "." or t == "-" or not t.is_valid_float():
-		return NAN
-	return float(t)
+	return _ensure_selection_strip()._parse_strip_radius_text(text)
 
 
-## True when appending `ch` would clamp past max while the line already
-## equals the committed dressup radius (view-key leftover, not typing 17).
-func _strip_digit_is_view_overflow(le: LineEdit, ch: String) -> bool:
-	if le == null or ch.is_empty() or _strip_radius == null:
-		return false
-	# Only camera digits (1–4, 6–8). 0/5/9 still type so echo "200" can
-	# reach the line (replan19_keys); 7 from failure-shot iso does not.
-	if not "1234678".contains(ch):
-		return false
-	# A replace-on-focus / selection is a new number (7 → 7), not 107.
-	if SxUi.replace_armed(le) or le.has_selection():
-		return false
-	var next_val := _parse_strip_radius_text(str(le.text) + ch)
-	if is_nan(next_val) or next_val <= _strip_radius.max_value + 1e-6:
-		return false
-	var current := _parsed_strip_radius()
-	if is_nan(current):
-		return false
-	if ops_panel == null or not ops_panel.has_method("dressup_radius"):
-		return false
-	return is_equal_approx(current, ops_panel.dressup_radius())
 
 
 func _strip_line_focused() -> bool:
-	if _strip_radius == null:
-		return false
-	var le := _strip_radius.get_line_edit()
-	return le != null and le.has_focus()
+	return _ensure_selection_strip()._strip_line_focused()
+
 
 
 func _strip_user_typed() -> bool:
-	if _strip_radius == null:
-		return false
-	var le := _strip_radius.get_line_edit()
-	if le == null:
-		return false
-	return le.text != _strip_focus_text
+	return _ensure_selection_strip()._strip_user_typed()
+
 
 
 func _write_strip_radius(v: float, force := false) -> void:
-	if _strip_radius == null:
-		return
-	var le := _strip_radius.get_line_edit()
-	if not force and le != null and le.has_focus() and _strip_user_typed():
-		return
-	_strip_radius_syncing = true
-	SxUi.reveal_committed_spin(_strip_radius, v)
-	if le != null:
-		_strip_focus_text = le.text
-	_strip_radius_syncing = false
+	return _ensure_selection_strip()._write_strip_radius(v, force)
+
 
 
 func _commit_strip_radius() -> void:
-	if _strip_radius == null or ops_panel == null:
-		return
-	var armed := ops_panel._pending == OpsPanel.Pending.FILLET_EDGES \
-			or ops_panel._pending == OpsPanel.Pending.CHAMFER_EDGES
-	if not armed:
-		return
-	# Unfocused leftover LineEdit (box dim 100, or view-key 107 clamped)
-	# must not overwrite the panel value the walker already typed (N5=10).
-	if not _strip_line_focused() or _panel_changed_while_strip_focused \
-			or not _strip_user_typed():
-		if ops_panel.has_method("dressup_radius"):
-			_write_strip_radius(ops_panel.dressup_radius())
-		return
-	var le := _strip_radius.get_line_edit()
-	var parsed := NAN
-	if le != null:
-		parsed = _parse_strip_radius_text(le.text)
-	if is_nan(parsed):
-		if ops_panel.has_method("dressup_radius"):
-			_write_strip_radius(ops_panel.dressup_radius())
-		return
-	var was_editing := _strip_radius_editing
-	_strip_radius_editing = false
-	var clamped := clampf(parsed, _strip_radius.min_value, _strip_radius.max_value)
-	SxUi.reveal_committed_spin(_strip_radius, clamped)
-	if ops_panel.has_method("set_dressup_radius"):
-		ops_panel.set_dressup_radius(clamped)
-	_strip_radius_editing = was_editing
-	if le != null:
-		_strip_focus_text = le.text
+	return _ensure_selection_strip()._commit_strip_radius()
+
 
 
 func _sync_strip_dressup_radius() -> void:
-	_ensure_dressup_radius_connected()
-	if _strip_radius_box == null:
-		return
-	var armed := false
-	if ops_panel != null:
-		armed = ops_panel._pending == OpsPanel.Pending.FILLET_EDGES \
-				or ops_panel._pending == OpsPanel.Pending.CHAMFER_EDGES
-	_strip_radius_box.visible = armed
-	if _strip_radius == null:
-		return
-	if armed:
-		# Typed 1 / 1.5 / 10 must not snap to the arrow step.
-		_strip_radius.min_value = 0.05
-		_strip_radius.max_value = 100.0
-		_strip_radius.custom_arrow_step = 0.5
-		_strip_radius.step = 0.001
-	if not armed:
-		return
-	if _strip_line_focused() and _strip_user_typed():
-		if ops_panel != null and ops_panel.has_method("dressup_radius") \
-				and _typed_strip_disagrees(ops_panel.dressup_radius()):
-			_panel_changed_while_strip_focused = true
-		return
-	if ops_panel != null and ops_panel.has_method("dressup_radius"):
-		_write_strip_radius(ops_panel.dressup_radius())
-		var le := _strip_radius.get_line_edit()
-		if le != null:
-			_strip_focus_text = le.text
-			SxUi.pin_line_start(le)
+	return _ensure_selection_strip()._sync_strip_dressup_radius()
+
 
 
 func _sync_strip_jaw_af() -> void:
-	if _strip_jaw_box == null:
-		return
-	# AF 10/12/14 only when this body actually drives jaw_af (a hex opening).
-	# A plain extrude has the seeded variable and no jaw, so the chips stay hidden.
-	_strip_jaw_box.visible = view != null and view.selected_instance == "" \
-			and _body_uses_jaw_af(view.selected_body)
+	return _ensure_selection_strip()._sync_strip_jaw_af()
 
+	return _ensure_selection_strip()._body_uses_jaw_af(body_id)
 
-## True when a feature of `body_id` stores a `jaw_af` expression (hex diameter).
-func _body_uses_jaw_af(body_id: String) -> bool:
-	if view == null or view.doc == null or body_id == "" \
-			or not view.doc.has_method("graph_features"):
-		return false
-	var own := {}
-	var feats: Array = view.doc.graph_features()
-	for f in feats:
-		if str(f.get("output_body", "")) == body_id:
-			var fid := str(f.get("id", ""))
-			if fid != "":
-				own[fid] = true
-	for f in feats:
-		var params := str(f.get("params", ""))
-		if not params.contains("jaw_af"):
-			continue
-		if own.has(str(f.get("id", ""))):
-			return true
-		if str(f.get("output_body", "")) == body_id:
-			return true
-		var parsed = JSON.parse_string(params)
-		if typeof(parsed) != TYPE_DICTIONARY:
-			continue
-		for key in ["target", "blank", "tool", "a", "b", "body"]:
-			var id := str(parsed.get(key, ""))
-			if id != "" and own.has(id):
-				return true
-	return false
 
 
 func _ensure_finish_click_shield() -> Control:
@@ -6864,30 +6181,8 @@ func _set_chip_mouse_under_extrude(node: Node, block: bool) -> void:
 
 
 func _ctx_jaw_af(size: int) -> void:
-	if Time.get_ticks_msec() < _post_finish_chip_guard_until_msec:
-		return
-	if view == null or view.doc == null:
-		status.emit("Failed to set jaw_af")
-		return
-	if not view.doc.set_variable("jaw_af", str(size)):
-		status.emit("Failed to set jaw_af")
-		return
-	var fitted := true
-	if ops_panel != null and ops_panel.has_method("reclamp_hex_openings"):
-		fitted = ops_panel.reclamp_hex_openings()
-	if fitted:
-		view.doc.save_configuration(str(size))
-		view.doc.activate_configuration(str(size))
-	view.graph_changed()
-	view.refresh()
-	view.document_changed.emit()
-	var err := ""
-	if view.doc.has_method("last_graph_error"):
-		err = str(view.doc.last_graph_error())
-	if err != "":
-		status.emit("jaw_af = %d (config %d) — regenerate: %s" % [size, size, err])
-	else:
-		status.emit("jaw_af = %d (config %d)" % [size, size])
+	return _ensure_selection_strip()._ctx_jaw_af(size)
+
 
 
 func _press_hits_triball_ring(pt: Vector3) -> bool:

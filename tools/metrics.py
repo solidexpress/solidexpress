@@ -76,6 +76,7 @@ ALLOW_FILES = {
     'game/scripts/sketch_snap_infer.gd',
     'game/scripts/sketch_ops.gd',
     'game/scripts/sketch_dimension_values.gd',
+    'game/scripts/selection_strip.gd',
 }
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}

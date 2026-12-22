@@ -1,5 +1,63 @@
 # Stage 1 library progress
 
+Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
+bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
+from `origin/main` `f0d23bf7` (step 9 #299). No C++ splits (those are 10K).
+
+Re-measured on start commit `f0d23bf7`: sketch_mode **4079** / viewport
+**7413** / main **4818** (funcs 564 / 399 / 268). SelectionStrip still in
+viewport_interaction (42 funcs / 939 lines); PointerGesture 42 / 1083.
+
+### Step 10 baseline (gates 1–4)
+
+Skipped a second `confirm_all` / full Godot run: step 9 just landed with
+those gates green (`f9b7c655` / merge `f0d23bf7`). Same product SHA.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | step 9 after |
+| 2 Godot full | **277/0** | step 9 after (`command_bus`) |
+| 3 Lint + ratchet | lint_suites **281** (101 ci, 176 full, 4 known-red); ratchet **ok** (largest 7413) | start commit |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | step 9 `confirm-stage1-s9` EXIT:0 |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+PR CI vs this gate: required PR jobs are kernel + lint/ratchet + macos-kernel
++ godot-smoke (`tier=ci`). `godot-suites` (full) is continue-on-error.
+`walks.yml` runs on push to `main` / `cursor/rung-*`, not on PRs. This step
+is GDScript-only, so macos-kernel cannot catch it. After local confirm_all,
+CI does not test anything new; hand off and continue.
+
+- step 10, cut `cursor/stage1-step10-strip-gesture-main-bridge-20261222` from `f0d23bf7`, lines 4079/7413/4818
+- step 10, tutorial hits **602** at start (VI 46, main 36, automation_bridge 45)
+
+### Step 10a SelectionStrip
+
+Moved 42 strip / dim-edit functions to `game/scripts/selection_strip.gd`
+(`class_name SelectionStrip`, extends Control, bind(host) like ClickTargets).
+`_build_selection_strip` is `SelectionStrip._build()`. Same-name wrappers stay
+on ViewportInteraction. Cluster-only `_strip_*` / dim-edit index fields move
+with forwarding accessors. Shared `_selection_strip`, `_strip_radius`,
+`_shell_chrome`, dim-edit line/popup stay on the host. Signals
+`selection_strip_laid_out`, `sketch_requested`, `status` still emit on
+ViewportInteraction. `_sync_strip_jaw_af` / `_body_uses_jaw_af` / `_ctx_jaw_af`
+kept (jaw_af is the W6.2 print parameter).
+
+- viewport **7413 → 6708**; helper **1053** lines / **43** funcs (42 + bind)
+- ALLOW_FILES includes the helper (wrappers on VI are the counted names)
+- ratchet largest 7413→6708; tutorial 602→582
+
+### Step 10a gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending (OCCT compile on this VM) | expect **518/0** |
+| 2 Godot | targeted after OCCT; full after 10b | |
+| 3 Lint + ratchet | ratchet down | largest 7413→6708; tutorial 602→582 |
+| 4 8-walk confirm | after 10b | |
+| 5 Critique | **9/10** | named strip; wrappers; host signals |
+| 6 Side-effect snapshots | pending targeted strip/fillet/dim suites | |
+
 Step 9 of 11: CommandBus (every user action is a command). Branch
 `cursor/stage1-step09-command-bus-20261222` from `origin/main` `0cfa1253`
 (step 8 #298). No PR. Andy merges.
