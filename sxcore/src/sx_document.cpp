@@ -102,56 +102,6 @@ PackedStringArray SxDocument::import_stl(const String& path) {
     for (const auto& id : ids) out.push_back(to_gd(id.str()));
     return out;
 }
-namespace {
-Array outlines_to_array(const std::vector<sx::Sketch::ContourOutline>& regions) {
-    Array out;
-    for (const auto& region : regions) {
-        Dictionary d;
-        PackedVector2Array outer;
-        outer.resize(static_cast<int>(region.outer.size()));
-        for (int i = 0; i < outer.size(); ++i) {
-            const auto& p = region.outer[static_cast<size_t>(i)];
-            outer[i] = Vector2(p[0], p[1]);
-        }
-        Array holes;
-        for (const auto& hole : region.holes) {
-            PackedVector2Array hp;
-            hp.resize(static_cast<int>(hole.size()));
-            for (int i = 0; i < hp.size(); ++i) {
-                const auto& p = hole[static_cast<size_t>(i)];
-                hp[i] = Vector2(p[0], p[1]);
-            }
-            holes.push_back(hp);
-        }
-        d["outer"] = outer;
-        d["holes"] = holes;
-        d["area"] = region.area;
-        d["min"] = Vector2(region.min[0], region.min[1]);
-        d["size"] = Vector2(region.size[0], region.size[1]);
-        d["center"] = Vector2(region.center[0], region.center[1]);
-        out.push_back(d);
-    }
-    return out;
-}
-
-TopoDS_Shape host_face_of(const sx::Document& doc, const String& face_id) {
-    if (face_id.is_empty()) return {};
-    TopoDS_Shape host = doc.resolve(parse_id(face_id));
-    if (host.IsNull() || host.ShapeType() != TopAbs_FACE) return {};
-    return host;
-}
-}  // namespace
-int SxDocument::sketch_region_at(const Ref<SxSketch>& sketch, const String& face_id, double u,
-                                 double v) const {
-    if (sketch.is_null() || !sketch->sketch()) return -1;
-    auto arranged = sx::SketchRegions::arrange(*sketch->sketch(), host_face_of(*doc_, face_id));
-    return arranged.containing_uv(*sketch->sketch(), u, v);
-}
-Array SxDocument::sketch_region_outlines(const Ref<SxSketch>& sketch, const String& face_id) const {
-    if (sketch.is_null() || !sketch->sketch()) return Array();
-    auto arranged = sx::SketchRegions::arrange(*sketch->sketch(), host_face_of(*doc_, face_id));
-    return outlines_to_array(arranged.outlines(*sketch->sketch()));
-}
 String SxDocument::card_markdown(const String& entity_id) const {
     const sx::Card* c = doc_->cards().find(parse_id(entity_id));
     if (!c) return String();
@@ -254,49 +204,6 @@ String SxDocument::graph_add_primitive(const String& kind, double a, double b, d
         return true;
     });
     return ok ? to_gd(fid.str()) : String();
-}
-String SxDocument::graph_add_sketch(const Ref<SxSketch>& sketch) {
-    if (sketch.is_null()) return {};
-    sx::EntityId fid;
-    bool ok = apply_graph_edit("add sketch", [&] {
-        sx::Feature f;
-        f.type = sx::FeatureType::Sketch;
-        f.sketch = sketch->sketch();
-        fid = doc_->graph().add(std::move(f));
-        return true;
-    });
-    return ok ? to_gd(fid.str()) : String();
-}
-Ref<SxSketch> SxDocument::graph_get_sketch(const String& fid) const {
-    const sx::Feature* f = doc_->graph().feature(parse_id(fid));
-    if (f == nullptr || f->type != sx::FeatureType::Sketch || !f->sketch) {
-        return {};
-    }
-    // Deep copy so edits don't mutate the graph until graph_update_sketch.
-    auto copy = sx::sketch_from_json(sx::sketch_to_json(*f->sketch));
-    Ref<SxSketch> out;
-    out.instantiate();
-    out->adopt(std::move(copy));
-    return out;
-}
-bool SxDocument::graph_update_sketch(const String& fid, const Ref<SxSketch>& sketch) {
-    if (sketch.is_null()) return false;
-    return apply_graph_edit("edit sketch", [&] {
-        sx::Feature* f = doc_->graph().feature(parse_id(fid));
-        if (f == nullptr || f->type != sx::FeatureType::Sketch) return false;
-        f->sketch = sketch->sketch();
-        return true;
-    });
-}
-String SxDocument::sketch_add_external_edge(const String& sketch_id, const String& edge_id) {
-    const sx::EntityId fid = parse_id(sketch_id);
-    const sx::EntityId eid = parse_id(edge_id);
-    sx::EntityId added;
-    const bool ok = apply_graph_edit("convert edge", [&] {
-        added = sx::add_external_edge(*doc_, fid, eid);
-        return !added.is_null();
-    });
-    return ok ? to_gd(added.str()) : String();
 }
 String SxDocument::graph_add_extrude(const String& sketch_fid, double distance,
                                      bool symmetric, const String& op,
@@ -1348,11 +1255,6 @@ String SxDocument::graph_add_holes(const String& target_fid, const String& type,
     });
     return ok ? to_gd(fid.str()) : String();
 }
-String SxDocument::import_dxf(const String& path) {
-    std::string err;
-    auto id = sx::import_dxf_sketch(*doc_, to_std(path), &err);
-    return id.is_null() ? String() : to_gd(id.str());
-}
 static Dictionary report_to_dict(const sx::PrintReport& r) {
     Dictionary d;
     d["min_wall"] = r.min_wall;
@@ -1800,20 +1702,6 @@ String SxDocument::graph_add_user_csink(const String& target_fid, const Vector3&
                            {"cs_diameter", cs_diameter}};
     auto id = sx::instantiate_user_feature(*doc_, sx::user_csink_recipe(), args, &err);
     return id.is_null() ? String() : to_gd(id.str());
-}
-String SxDocument::add_sketch3d(const PackedVector3Array& points) {
-    sx::Sketch3D s;
-    for (int i = 0; i < points.size(); ++i) {
-        const Vector3 p = points[i];
-        s.points.push_back({p.x, p.y, p.z});
-    }
-    return to_gd(doc_->add_sketch3d(std::move(s)).str());
-}
-int SxDocument::convert_edges(const String& sketch_fid, const PackedStringArray& edge_ids) {
-    std::vector<sx::EntityId> ids;
-    for (int i = 0; i < edge_ids.size(); ++i) ids.push_back(parse_id(edge_ids[i]));
-    std::string err;
-    return sx::convert_edges_to_sketch(*doc_, parse_id(sketch_fid), ids, &err);
 }
 int SxDocument::pdm_commit(const String& message) {
     sx::pdm_commit(*doc_, to_std(message));

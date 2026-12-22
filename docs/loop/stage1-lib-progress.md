@@ -64,6 +64,7 @@ CMake globs `src/*.cpp`. sketch.cpp keeps ctor, plane, contour wrappers.
 `_bind_methods` stays in `sx_document.cpp`. Helpers `to_std` / `to_gd` / `parse_id` / `parse_ids` live in `sx_document_internal.hpp` (inline). One sibling file per commit.
 
 - 10K-c1: `sx_document_bodies.cpp` **664**. sx_document.cpp **2949 → 2137**. Objects compile.
+- 10K-c2: `sx_document_sketch.cpp` **196**. sx_document.cpp **2137 → 2025**. Objects compile.
 
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
