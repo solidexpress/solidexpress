@@ -99,11 +99,11 @@ struct SketchIssue {
     std::vector<EntityId> entities;
 };
 
-// Named contour-region rules. Defaults match existing walks/films; callers
-// opt out by zeroing a threshold or clearing a flag.
+// Named contour-region rules. Defaults match existing product contours;
+// callers opt out by zeroing a threshold or clearing a flag.
 struct SketchRegionRules {
     // Drop faces smaller than this (mm²) when some face is at least as large.
-    // 0 disables. Default 50: elliptical-arc slivers must not hide the C pad.
+    // 0 disables. Default 50: elliptical-arc slivers must not hide a larger face.
     double drop_smaller_than_mm2 = 50.0;
     // Drop leftover cells whose centroid sits inside a larger circle pad.
     bool drop_slivers_inside_circle_pads = true;
