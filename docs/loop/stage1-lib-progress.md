@@ -131,14 +131,20 @@ the add-on still parses. Export Image capture stays on Main.
 
 ### Step 10d gate (after)
 
+Parse follow-up `57439707`: dim-edit / chip-bottom wrappers on VI;
+`Main.FileAction` on the dialog helper; `await` on `export_image` wrappers;
+`var main = host` in `_on_sketch_host_picked`.
+
 | Gate | Count | Notes |
 |---|---|---|
-| 1 Kernel | pending OCCT | expect **518/0** |
-| 2 Godot | `SX_WALK_JOBS=2` confirm_all (default SX_JOBS) | +0 suites |
-| 3 Lint + ratchet | down | |
-| 4 8-walk confirm | `SX_WALK_JOBS=2` | flake → rerun that walk at 1 |
+| 1 Kernel | **518/0** + sxvoice **8/0** | `confirm-stage1-s10` |
+| 2 Godot full | **278/0** | +1 vs 277 (`pointer_gesture`); default `SX_JOBS=$(nproc)` |
+| 3 Lint + ratchet | lint_suites **282** (102 ci); ratchet **ok** | largest 5854; tutorial 505 |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | `SX_WALK_JOBS=2`; no flake; EXIT:0 |
 | 5 Critique | **9/10** | add-on + SxQuery |
 | 6 Side-effect snapshots | SxQuery.state_snapshot same capture | |
+
+- step 10 after: `SX_WALK_JOBS=2 tools/confirm_all.sh` (no `SX_JOBS=1`); two live walks at a time (1+4, then 7+8); PR #300
 
 Step 9 of 11: CommandBus (every user action is a command). Branch
 `cursor/stage1-step09-command-bus-20261222` from `origin/main` `0cfa1253`
