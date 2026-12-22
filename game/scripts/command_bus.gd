@@ -109,16 +109,21 @@ func run_handled(name: String, args: Dictionary = {}) -> bool:
 func run_batch(cmds: Array) -> Dictionary:
 	var n_ok := 0
 	var failed := ""
+	var undo_n := 0
 	for item in cmds:
 		var c: Dictionary = item if item is Dictionary else {"name": str(item)}
-		var r := run(str(c.get("name", "")), c.get("args", {}))
+		var name := str(c.get("name", ""))
+		var r := run(name, c.get("args", {}))
 		if not bool(r.get("ok", false)):
-			failed = str(c.get("name", ""))
+			failed = name
 			break
 		n_ok += 1
+		var spec: Dictionary = _handlers.get(name, {})
+		if str(spec.get("undo", "none")) != "none":
+			undo_n += 1
 	if failed == "":
 		return {"ok": true, "count": n_ok, "rolled_back": false}
-	for _i in n_ok:
+	for _i in undo_n:
 		run("undo", {})
 	return {"ok": false, "count": n_ok, "rolled_back": true, "failed": failed}
 

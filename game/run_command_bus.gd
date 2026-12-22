@@ -93,30 +93,32 @@ func _check_commands(ctx: FilmContext, bus: CommandBus) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm.begin_on_plane(Vector3.ZERO, Vector3.RIGHT, Vector3.UP), "begin sketch")
 	await process_frame
-	sm.set_tool(SketchMode.Tool.LINE)
-	sm.click(Vector2(0, 0))
-	sm.click(Vector2(20, 0))
+	if sm.sketch != null:
+		sm.sketch.add_line(0, 0, 20, 0)
+		sm.run_solve()
+		sm._redraw()
 	await process_frame
-	var before: Dictionary = SxStateSnapshot.capture(ctx.main)
+	sm.select_all_entities()
 	var copy_r := bus.run("copy")
 	check(bool(copy_r.get("ok", false)), "copy ok")
 	_assert_prefixes(bus.last_diff.get("paths", PackedStringArray()), [
 		"state.status", "scratch", "state.scratch", "state.undo",
 	], "copy")
 	var del_before := SxStateSnapshot.capture(ctx.main)
+	var n0 := int(del_before.get("sketch_live", {}).get("entity_count", 0))
+	check(n0 > 0, "fixture has entities")
+	sm.select_all_entities()
 	var del_r := bus.run("delete")
 	check(bool(del_r.get("ok", false)), "delete ok")
 	var after_del := SxStateSnapshot.capture(ctx.main)
-	check(int(after_del.get("sketch_live", {}).get("entity_count", 0)) \
-			<= int(del_before.get("sketch_live", {}).get("entity_count", 1)), "delete reduced entities")
+	var n1 := int(after_del.get("sketch_live", {}).get("entity_count", n0))
+	check(n1 < n0, "delete reduced entities")
 	var undo_r := bus.run("undo")
 	check(bool(undo_r.get("ok", false)), "undo ok")
 	await process_frame
 	var restored := SxStateSnapshot.capture(ctx.main)
-	check(int(restored.get("sketch_live", {}).get("entity_count", -1)) \
-			== int(del_before.get("sketch_live", {}).get("entity_count", -2)),
+	check(int(restored.get("sketch_live", {}).get("entity_count", -1)) == n0,
 			"undo restores entity_count")
-	var _keep := before
 
 
 func _assert_prefixes(paths: PackedStringArray, allowed: Array, label: String) -> void:
@@ -142,14 +144,15 @@ func _check_batch_rollback(ctx: FilmContext, bus: CommandBus) -> void:
 		check(sm.begin_on_plane(Vector3.ZERO, Vector3.RIGHT, Vector3.UP), "begin for batch")
 		await process_frame
 	if sm.sketch != null and sm.sketch.entity_ids().is_empty():
-		sm.set_tool(SketchMode.Tool.LINE)
-		sm.click(Vector2(0, 0))
-		sm.click(Vector2(12, 0))
+		sm.sketch.add_line(0, 0, 12, 0)
+		sm.run_solve()
+		sm._redraw()
 		await process_frame
+	sm.select_all_entities()
 	var before := SxStateSnapshot.capture(ctx.main)
 	var n0 := int(before.get("sketch_live", {}).get("entity_count", 0))
 	var batch := bus.run_batch([
-		{"name": "copy", "args": {}},
+		{"name": "delete", "args": {}},
 		{"name": "not_a_command", "args": {}},
 	])
 	check(not bool(batch.get("ok", true)), "batch fails")
