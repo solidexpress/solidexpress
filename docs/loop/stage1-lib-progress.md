@@ -297,9 +297,44 @@ Leftover largest SketchMode functions (do not invent new moves):
 | 1 Kernel | **518/0** + sxvoice **8/0** | same |
 | 2 Godot full | **276/0** | same as 8i. No new red. |
 | 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 4460→4104 |
-| 4 8-walk confirm | pending | running after full Godot |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | `build/confirm-stage1-s8j` EXIT:0; same as baseline |
 | 5 Critique | **9/10** | named dim-values library; leftover listed |
 | 6 Side-effect snapshots | match | numeric/typed_values green |
+
+## Findings (step 8)
+
+- `sketch_mode.gd` ends at **4104** (target 4000). Leftover is dispatcher plus
+  session/lifecycle (`finish_extrude`, `_ready`, `_redraw`, `selection_actions`,
+  `derive_face_plane`, `_snapshots_equal`, `sketch_extents`, `paste_entities`,
+  `set_tool`, `exit_sketch`). Do not invent new moves in this step.
+- Tutorial-word total **902 → 602** (ratchet; ALLOW_FILES on the new helpers).
+  Hits remain on SketchMode wrappers and leftover dispatcher names.
+- Godot 4.7: untyped `Node` host cannot `:=`; typed `Array[String]` rejects
+  untyped `[]` / `[id]` from another object; forwarding getters need an
+  explicit type (`snap_enabled: bool`).
+- Optional 8k skipped (file still over 4000).
+
+## Structural debt (step 8)
+
+None reverted. 8k not attempted.
+
+## Step 8 final report
+
+Sub-moves done: 8a–8j. None reverted. 8k skipped. Functions moved: **379**
+tagged cluster funcs into 11 helpers (wrappers stay on SketchMode). New files:
+`sketch_label_layout.gd` 2782/99/tut 55, `sketch_jaw_trim.gd` 1463/48/168,
+`sketch_trim.gd` 318/17/23, `sketch_draw.gd` 1362/45/33,
+`sketch_constrain.gd` 1113/38/18, `sketch_tutorial_repairs.gd` 789/32/132,
+`sketch_contour.gd` 582/28/0, `sketch_smart_dim.gd` 592/29/12,
+`sketch_snap_infer.gd` 501/22/2, `sketch_ops.gd` 508/25/1,
+`sketch_dimension_values.gd` 463/19/13. sketch_mode / viewport_interaction /
+main **12308 / 7466 / 4830** → **4104 / 7466 / 4830**. Ratchet: `ratchets ok
+(10 checked)` (largest 12308→7466, tutorial 902→602, sketch_mode 12308→4104).
+Kernel **518/0** + sxvoice **8/0** vs **518/0**. Godot **276/0** vs pending
+baseline (step 7 after **275/0**; +1 `sketch_label_layout`). Walks
+**77/44/46/32/36/46/46/48** vs same. Critique **9/10**. Findings: leftover
+104 lines; Godot 4.7 bind typing. Side-effect snapshots: walk checkers match;
+no snapshot fail. Product tip `75a25e9d`; this note follows.
 
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`
