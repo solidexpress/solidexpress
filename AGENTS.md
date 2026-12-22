@@ -69,6 +69,10 @@ chmod +x tools/godot/godot
 - First run of `make import`/`make run`/`make test-godot` bakes the `game/.godot`
   cache headlessly; this is normal.
 
+### Kernel / OCCT iteration (D1)
+Never iterate an unordered map/set into the solver or into OCCT without
+sorting by a stable id first. Solver and booleans run single-threaded in CI.
+
 ### Running the GUI
 - A display is available at `DISPLAY=:1`. `make run` launches on it, or run
   `DISPLAY=:1 tools/godot/godot --path game` directly.

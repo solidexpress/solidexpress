@@ -83,6 +83,10 @@ D7 rules:
 
 Catch2 `[rules]` **4** new cases + existing regions. `[sketch]` **60**.
 
+### Step 10K-e RULE IN AGENTS.md (D1)
+
+Added: never iterate an unordered map/set into the solver or OCCT without sorting by a stable id first. Solver and booleans run single-threaded in CI.
+
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
 from `origin/main` `f0d23bf7` (step 9 #299). No C++ splits (those are 10K).
