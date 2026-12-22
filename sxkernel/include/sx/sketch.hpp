@@ -99,6 +99,25 @@ struct SketchIssue {
     std::vector<EntityId> entities;
 };
 
+// Named contour-region rules. Defaults match existing walks/films; callers
+// opt out by zeroing a threshold or clearing a flag.
+struct SketchRegionRules {
+    // Drop faces smaller than this (mm²) when some face is at least as large.
+    // 0 disables. Default 50: elliptical-arc slivers must not hide the C pad.
+    double drop_smaller_than_mm2 = 50.0;
+    // Drop leftover cells whose centroid sits inside a larger circle pad.
+    bool drop_slivers_inside_circle_pads = true;
+    // Grow a selected contour by absorbing adjacent faces smaller than this.
+    // 0 disables. Default 20 mm² (handle-overflow crumbs).
+    double grow_adjacent_sliver_mm2 = 20.0;
+    // Empty/stale selected-contour indices fuse every contour (Convert regen).
+    bool fallback_all_if_empty_selection = true;
+};
+
+struct SketchRegionRuleReport {
+    std::vector<std::string> applied;  // e.g. "drop_faces_smaller_than 50 mm2"
+};
+
 class Sketch {
 public:
     explicit Sketch(std::string name = "Sketch", SketchPlane plane = {});
@@ -217,6 +236,9 @@ public:
     // chain that does not meet those wires is ignored so it cannot erase
     // the closed regions. Whole-sketch profile_face still refuses that sketch.
     std::vector<TopoDS_Shape> contour_faces(std::string* err = nullptr) const;
+    std::vector<TopoDS_Shape> contour_faces(const SketchRegionRules& rules,
+                                            SketchRegionRuleReport* report,
+                                            std::string* err = nullptr) const;
     // Planar-split regions. A chained wire of the same area can still be a
     // complement that MakeRevol rejects; the arrangement cell does not.
     std::vector<TopoDS_Shape> arrangement_faces(std::string* err = nullptr) const;
@@ -242,6 +264,11 @@ public:
                                        std::string* err = nullptr) const;
     TopoDS_Shape profile_face_selected(const std::vector<int>& indices,
                                        const TopoDS_Shape& host_face,
+                                       std::string* err) const;
+    TopoDS_Shape profile_face_selected(const std::vector<int>& indices,
+                                       const TopoDS_Shape& host_face,
+                                       const SketchRegionRules& rules,
+                                       SketchRegionRuleReport* report,
                                        std::string* err) const;
 
     // Builds a planar face by in-plane offsetting an open (or closed)
@@ -314,7 +341,9 @@ private:
     // could still be returned. Whole-sketch extrude treats that as open.
     std::vector<TopoDS_Shape> contour_faces_impl(std::string* err, bool* stray_open,
                                                  bool prefer_split = false,
-                                                 bool allow_split = true) const;
+                                                 bool allow_split = true,
+                                                 const SketchRegionRules& rules = {},
+                                                 SketchRegionRuleReport* report = nullptr) const;
 
     EntityId id_;
     std::string name_;

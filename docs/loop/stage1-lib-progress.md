@@ -70,6 +70,19 @@ CMake globs `src/*.cpp`. sketch.cpp keeps ctor, plane, contour wrappers.
 - 10K-c5: `sx_document_print.cpp` **199**. sx_document.cpp **677 → 562**. Objects compile.
 - 10K-c6: `sx_document_files.cpp` **264**. sx_document.cpp **562 → 382** (ctor + `_bind_methods` only). bind_methods byte-identical to `dfe67a49`.
 
+### Step 10K-d NAMED REGION RULES (D7)
+
+Replaced kPadArea=50 and tutorial C-pad / film_spanner comments with named
+`SketchRegionRules` (defaults preserve walks/films). Callers opt out.
+
+D7 rules:
+- `drop_faces_smaller_than` (default 50 mm² when a larger face exists)
+- `drop_slivers_inside_circle_pads`
+- `grow_adjacent_slivers_smaller_than` (default 20 mm²)
+- `fallback_all_if_empty_selection`
+
+Catch2 `[rules]` **4** new cases + existing regions. `[sketch]` **60**.
+
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
 from `origin/main` `f0d23bf7` (step 9 #299). No C++ splits (those are 10K).

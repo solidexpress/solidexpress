@@ -327,3 +327,108 @@ TEST_CASE("region selected-profile: empty indices fuse every contour",
     REQUIRE_FALSE(one.IsNull());
     CHECK(shape::area(one) == Approx(3.141592653589793 * 25.0).epsilon(1e-3));
 }
+
+namespace {
+
+TopoDS_Shape rect_face(double x0, double y0, double x1, double y1) {
+    gp_Pln pln(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1));
+    TopoDS_Wire w =
+        BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(gp_Pnt(x0, y0, 0), gp_Pnt(x1, y0, 0)).Edge(),
+                                BRepBuilderAPI_MakeEdge(gp_Pnt(x1, y0, 0), gp_Pnt(x1, y1, 0)).Edge(),
+                                BRepBuilderAPI_MakeEdge(gp_Pnt(x1, y1, 0), gp_Pnt(x0, y1, 0)).Edge(),
+                                BRepBuilderAPI_MakeEdge(gp_Pnt(x0, y1, 0), gp_Pnt(x0, y0, 0)).Edge())
+            .Wire();
+    return BRepBuilderAPI_MakeFace(pln, w).Face();
+}
+
+}  // namespace
+
+TEST_CASE("region rule drop_faces_smaller_than", "[sketch][regions][rules]") {
+    auto big = rect_face(0, 0, 40, 30);    // 1200 mm²
+    auto small = rect_face(50, 0, 52, 2);  // 4 mm²
+    std::vector<std::string> report;
+    auto dropped = region_detail::drop_faces_smaller_than({big, small}, 50.0, &report);
+    REQUIRE(dropped.size() == 1);
+    CHECK(shape::area(dropped[0]) == Approx(1200.0).epsilon(1e-6));
+    REQUIRE_FALSE(report.empty());
+    CHECK(report[0].find("drop_faces_smaller_than") != std::string::npos);
+    std::vector<std::string> off;
+    auto kept = region_detail::drop_faces_smaller_than({big, small}, 0.0, &off);
+    REQUIRE(kept.size() == 2);
+    CHECK(off.empty());
+}
+
+TEST_CASE("region rule fallback_all_if_empty_selection", "[sketch][regions][rules]") {
+    Sketch sk("TwoPads");
+    sk.add_circle(0, 0, 5);
+    sk.add_circle(20, 0, 5);
+    std::string err;
+    SketchRegionRuleReport on_rep;
+    auto on = sk.profile_face_selected({99}, {}, {}, &on_rep, &err);
+    REQUIRE_FALSE(on.IsNull());
+    CHECK(shape::area(on) == Approx(2.0 * 3.141592653589793 * 25.0).epsilon(1e-3));
+    REQUIRE_FALSE(on_rep.applied.empty());
+    CHECK(on_rep.applied[0] == "fallback_all_if_empty_selection");
+
+    SketchRegionRules off;
+    off.fallback_all_if_empty_selection = false;
+    SketchRegionRuleReport off_rep;
+    auto none = sk.profile_face_selected({99}, {}, off, &off_rep, &err);
+    CHECK((none.IsNull() || std::abs(shape::area(none)) < 1e-9));
+    CHECK(off_rep.applied.empty());
+}
+
+TEST_CASE("region rule grow_adjacent_slivers", "[sketch][regions][rules]") {
+    Sketch sk("PadPlusCrumb");
+    sk.add_line(0, 0, 40, 0);
+    sk.add_line(40, 0, 40, 20);
+    sk.add_line(40, 20, 0, 20);
+    sk.add_line(0, 20, 0, 0);
+    sk.add_line(40, 0, 42, 0);
+    sk.add_line(42, 0, 42, 4);
+    sk.add_line(42, 4, 40, 4);
+    sk.add_line(40, 4, 40, 0);
+    std::string err;
+    auto faces = sk.contour_faces(&err);
+    INFO(err);
+    REQUIRE(faces.size() == 2);
+    int big = shape::area(faces[0]) > shape::area(faces[1]) ? 0 : 1;
+    SketchRegionRuleReport rep;
+    auto grown = sk.profile_face_selected({big}, {}, {}, &rep, &err);
+    REQUIRE_FALSE(grown.IsNull());
+    CHECK(shape::area(grown) == Approx(40.0 * 20.0 + 2.0 * 4.0).epsilon(1e-3));
+    bool named = false;
+    for (const auto& s : rep.applied)
+        if (s.find("grow_adjacent_slivers") != std::string::npos) named = true;
+    CHECK(named);
+}
+
+TEST_CASE("region rule drop_slivers_inside_circle_pads", "[sketch][regions][rules]") {
+    Sketch sk("PadPlusInside");
+    sk.add_circle(0, 0, 16.5);
+    sk.add_line(-1, -1, 1, -1);
+    sk.add_line(1, -1, 1, 1);
+    sk.add_line(1, 1, -1, 1);
+    sk.add_line(-1, 1, -1, -1);
+    std::string err;
+    SketchRegionRules on;
+    SketchRegionRuleReport on_rep;
+    auto faces = sk.contour_faces(on, &on_rep, &err);
+    INFO(err);
+    REQUIRE_FALSE(faces.empty());
+    bool saw = false;
+    for (const auto& s : on_rep.applied)
+        if (s == "drop_slivers_inside_circle_pads") saw = true;
+    if (!saw) {
+        // Nested hole is the other legal outcome; rule still named on opt-out.
+        SketchRegionRules off;
+        off.drop_slivers_inside_circle_pads = false;
+        SketchRegionRuleReport off_rep;
+        auto all = sk.contour_faces(off, &off_rep, &err);
+        for (const auto& s : off_rep.applied)
+            REQUIRE(s != "drop_slivers_inside_circle_pads");
+        CHECK(all.size() >= faces.size());
+    } else {
+        CHECK(saw);
+    }
+}

@@ -38,6 +38,12 @@ std::vector<TopoDS_Shape> Sketch::contour_faces(std::string* err) const {
     return contour_faces_impl(err, nullptr, false);
 }
 
+std::vector<TopoDS_Shape> Sketch::contour_faces(const SketchRegionRules& rules,
+                                                SketchRegionRuleReport* report,
+                                                std::string* err) const {
+    return contour_faces_impl(err, nullptr, false, true, rules, report);
+}
+
 std::vector<TopoDS_Shape> Sketch::arrangement_faces(std::string* err) const {
     return contour_faces_impl(err, nullptr, true);
 }

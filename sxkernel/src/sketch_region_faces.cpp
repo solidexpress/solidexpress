@@ -409,7 +409,32 @@ bool any_face_has_inner_wire(const std::vector<TopoDS_Shape>& faces) {
     return false;
 }
 
-constexpr double kPadArea = 50.0;
+void note_rule(std::vector<std::string>* report, const std::string& id) {
+    if (report) report->push_back(id);
+}
+
+std::vector<TopoDS_Shape> drop_faces_smaller_than(std::vector<TopoDS_Shape> faces, double min_mm2,
+                                                 std::vector<std::string>* report) {
+    if (!(min_mm2 > 0.0) || faces.size() < 2) return faces;
+    double max_a = 0.0;
+    for (const auto& f : faces) max_a = std::max(max_a, std::abs(shape::area(f)));
+    if (max_a < min_mm2) return faces;
+    std::vector<TopoDS_Shape> out;
+    out.reserve(faces.size());
+    bool dropped = false;
+    for (const auto& f : faces) {
+        if (std::abs(shape::area(f)) < min_mm2) {
+            dropped = true;
+            continue;
+        }
+        out.push_back(f);
+    }
+    if (dropped) {
+        note_rule(report, "drop_faces_smaller_than " + std::to_string(static_cast<int>(min_mm2)) +
+                              " mm2");
+    }
+    return out;
+}
 
 bool com_inside_circle(const gp_Pnt& p, const std::vector<CircPad>& circs) {
     for (const auto& c : circs) {
@@ -421,8 +446,8 @@ bool com_inside_circle(const gp_Pnt& p, const std::vector<CircPad>& circs) {
 // Hex leftover cells (~6.5 mm²) sit inside Ø33. A disjoint r=3 disk
 // (area ~28) is itself a CircPad, not a sliver of a larger one.
 bool sliver_inside_larger_pad(const gp_Pnt& com, double area,
-                              const std::vector<CircPad>& circs) {
-    if (area >= kPadArea) return false;
+                              const std::vector<CircPad>& circs, double min_mm2) {
+    if (!(min_mm2 > 0.0) || area >= min_mm2) return false;
     for (const auto& c : circs) {
         if (!(c.r > 0.5) || com.Distance(c.c) >= c.r - 0.2) continue;
         const double pad = kPi * c.r * c.r;
@@ -432,18 +457,25 @@ bool sliver_inside_larger_pad(const gp_Pnt& com, double area,
 }
 
 
-// Power Trim of overlapping hexes leaves ~6.5 mm² star-tip cells inside Ø33.
-// They are not Selected Contours (film/boss show C + ring + handle).
+// Named rule drop_slivers_inside_circle_pads: leftover cells inside a
+// larger circle pad are not Selected Contours.
 std::vector<TopoDS_Shape> drop_circle_slivers(std::vector<TopoDS_Shape> faces,
-                                              const std::vector<CircPad>& circs) {
-    if (circs.empty() || faces.size() < 2) return faces;
+                                              const std::vector<CircPad>& circs,
+                                              bool enable, double min_mm2,
+                                              std::vector<std::string>* report) {
+    if (!enable || circs.empty() || faces.size() < 2) return faces;
     std::vector<TopoDS_Shape> out;
     out.reserve(faces.size());
+    bool dropped = false;
     for (const auto& f : faces) {
         const double a = std::abs(shape::area(f));
-        if (sliver_inside_larger_pad(face_com(f), a, circs)) continue;
+        if (sliver_inside_larger_pad(face_com(f), a, circs, min_mm2)) {
+            dropped = true;
+            continue;
+        }
         out.push_back(f);
     }
+    if (dropped) note_rule(report, "drop_slivers_inside_circle_pads");
     sort_faces_by_area(out);
     return out;
 }
@@ -670,7 +702,9 @@ bool param_on_arc_span(double t, double sa, double ea) {
 std::vector<TopoDS_Shape> nest_plus_split_outers(const gp_Pln& pln,
                                                  const std::vector<TopoDS_Shape>& nested,
                                                  const std::vector<TopoDS_Shape>& split,
-                                                 const std::vector<CircPad>& circs) {
+                                                 const std::vector<CircPad>& circs,
+                                                 const SketchRegionRules& rules,
+                                                 SketchRegionRuleReport* report) {
     std::vector<TopoDS_Face> outers;
     for (const auto& n : nested) {
         if (!face_has_inner_wire(n)) continue;
@@ -681,23 +715,26 @@ std::vector<TopoDS_Shape> nest_plus_split_outers(const gp_Pln& pln,
         if (s.IsNull() || s.ShapeType() != TopAbs_FACE) return false;
         return point_inside_face(TopoDS::Face(s), p);
     };
-    // Chain can close a ~21 mm² elliptical-arc sliver whose UV bbox is the
-    // C pad (walk 7 A18 / film_spanner). That sliver's face then classifies
-    // the real 1495 mm² split pad as "inside nested" and the C is dropped.
-    // Keep nested pads; never let a smaller face hide a larger split pad.
-    // Do not apply the 50 mm² floor when every face is small — a R=2 spline
-    // sweep profile is ~12 mm² and is the intended contour (sweep_loft).
+    // Named rule drop_faces_smaller_than: a small closed chain must not hide
+    // a larger split pad. Disabled when every face is below the threshold
+    // (R=2 spline sweep ~12 mm² is the intended contour).
+    const double min_a = rules.drop_smaller_than_mm2;
     double max_a = 0.0;
     for (const auto& n : nested) max_a = std::max(max_a, std::abs(shape::area(n)));
     for (const auto& f : split) max_a = std::max(max_a, std::abs(shape::area(f)));
-    const bool drop_slivers = max_a >= kPadArea;
+    const bool drop_small = min_a > 0.0 && max_a >= min_a;
     std::vector<TopoDS_Shape> out;
+    bool dropped_small = false;
     for (const auto& n : nested) {
-        if (!drop_slivers || std::abs(shape::area(n)) >= kPadArea) out.push_back(n);
+        if (!drop_small || std::abs(shape::area(n)) >= min_a) out.push_back(n);
+        else dropped_small = true;
     }
     for (const auto& f : split) {
         const double a = std::abs(shape::area(f));
-        if (drop_slivers && a < kPadArea) continue;
+        if (drop_small && a < min_a) {
+            dropped_small = true;
+            continue;
+        }
         const gp_Pnt c = face_com(f);
         if (com_inside_circle(c, circs)) continue;
         bool skip = false;
@@ -719,6 +756,10 @@ std::vector<TopoDS_Shape> nest_plus_split_outers(const gp_Pln& pln,
         if (skip) continue;
         out.push_back(f);
     }
+    if (dropped_small) {
+        note_rule(report ? &report->applied : nullptr,
+                  "drop_faces_smaller_than " + std::to_string(static_cast<int>(min_a)) + " mm2");
+    }
     sort_faces_by_area(out);
     return out;
 }
@@ -730,7 +771,9 @@ std::vector<TopoDS_Shape> nest_plus_split_outers(const gp_Pln& pln,
 using namespace region_detail;
 
 std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* stray_open,
-                                                     bool prefer_split, bool allow_split) const {
+                                                     bool prefer_split, bool allow_split,
+                                                     const SketchRegionRules& rules,
+                                                     SketchRegionRuleReport* report) const {
     if (stray_open) *stray_open = false;
     // Build closed wires (same chaining as profile_face), then classify
     // nesting: nested → holes; disjoint → separate Selected Contours solids.
@@ -1040,7 +1083,9 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
     auto finish_contours = [&](std::vector<TopoDS_Shape> fs) {
         fs = punch_recovered_into_circles(std::move(fs), pln, circs, recovered);
         fs = drop_contained_duplicates(std::move(fs));
-        return drop_circle_slivers(std::move(fs), circs);
+        return drop_circle_slivers(std::move(fs), circs, rules.drop_slivers_inside_circle_pads,
+                                   rules.drop_smaller_than_mm2,
+                                   report ? &report->applied : nullptr);
     };
 
     bool shared_opens = false;
@@ -1106,9 +1151,11 @@ std::vector<TopoDS_Shape> Sketch::contour_faces_impl(std::string* err, bool* str
     };
     const double split_a = max_area(split);
     const double chain_a = max_area(contours);
-    auto sliverless = drop_circle_slivers(split, circs);
+    auto sliverless = drop_circle_slivers(split, circs, rules.drop_slivers_inside_circle_pads,
+                                          rules.drop_smaller_than_mm2,
+                                          report ? &report->applied : nullptr);
     if (any_face_has_inner_wire(contours) && !contours.empty())
-        return finish_contours(nest_plus_split_outers(pln, contours, split, circs));
+        return finish_contours(nest_plus_split_outers(pln, contours, split, circs, rules, report));
     if (shared_opens && !sliverless.empty())
         return finish_contours(std::move(sliverless));
     if (prefer_split && split_a >= chain_a * 0.8 && !sliverless.empty())
@@ -1259,6 +1306,14 @@ TopoDS_Shape Sketch::profile_face_selected(const std::vector<int>& indices,
 TopoDS_Shape Sketch::profile_face_selected(const std::vector<int>& indices,
                                            const TopoDS_Shape& host_face,
                                            std::string* err) const {
+    return profile_face_selected(indices, host_face, {}, nullptr, err);
+}
+
+TopoDS_Shape Sketch::profile_face_selected(const std::vector<int>& indices,
+                                           const TopoDS_Shape& host_face,
+                                           const SketchRegionRules& rules,
+                                           SketchRegionRuleReport* report,
+                                           std::string* err) const {
     auto arranged = SketchRegions::arrange(*this, host_face);
     auto contours = arranged.faces;
     if (contours.empty()) {
@@ -1266,8 +1321,8 @@ TopoDS_Shape Sketch::profile_face_selected(const std::vector<int>& indices,
         return {};
     }
     std::vector<int> grown = indices;
-    if (!grown.empty()) {
-        constexpr double kSliver = 20.0;
+    if (!grown.empty() && rules.grow_adjacent_sliver_mm2 > 0.0) {
+        const double kSliver = rules.grow_adjacent_sliver_mm2;
         std::set<int> want(grown.begin(), grown.end());
         auto aabb_touch = [](const TopoDS_Shape& a, const TopoDS_Shape& b) {
             Bnd_Box ba, bb;
@@ -1312,6 +1367,11 @@ TopoDS_Shape Sketch::profile_face_selected(const std::vector<int>& indices,
             }
         }
         grown.assign(want.begin(), want.end());
+        if (want.size() > indices.size()) {
+            note_rule(report ? &report->applied : nullptr,
+                      "grow_adjacent_slivers_smaller_than " +
+                          std::to_string(static_cast<int>(kSliver)) + " mm2");
+        }
     }
     std::vector<TopoDS_Shape> picked;
     std::vector<int> valid;
@@ -1321,11 +1381,13 @@ TopoDS_Shape Sketch::profile_face_selected(const std::vector<int>& indices,
             valid.push_back(idx);
         }
     }
-    // Convert / edit-sketch after a later solve can reshuffle regions so a
-    // stored index is stale. Returning empty used to delete the body
-    // (in-suite film_spanner Convert → extrude 2 OOR, bodies=0).
+    // Named rule fallback_all_if_empty_selection: a stale Convert index
+    // must not delete the body.
     if (valid.empty()) {
-        picked = contours;
+        if (rules.fallback_all_if_empty_selection) {
+            note_rule(report ? &report->applied : nullptr, "fallback_all_if_empty_selection");
+            picked = contours;
+        }
     } else {
         for (int idx : valid) {
             picked.push_back(contours[static_cast<size_t>(idx)]);
