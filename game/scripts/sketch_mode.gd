@@ -977,6 +977,24 @@ func _activate_session() -> void:
 	_undo_drag_open = false
 
 
+func _ensure_command_bus() -> CommandBus:
+	var tree := get_tree()
+	if tree == null:
+		return null
+	var m = tree.get_first_node_in_group("sx_main")
+	if m != null and m.has_method("_ensure_command_bus"):
+		return m._ensure_command_bus()
+	return null
+
+
+func _dispatch_command(name: String, args: Dictionary = {}) -> bool:
+	var bus := _ensure_command_bus()
+	if bus == null or bus.applying:
+		return false
+	bus.run(name, args)
+	return true
+
+
 func _ensure_click_targets() -> ClickTargets:
 	if click_targets == null:
 		click_targets = ClickTargets.new()
@@ -1191,6 +1209,10 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		thin_thickness: float = 0.0, thin_type: String = "one_side",
 		flip_side: bool = false, selected_contours: Array = [],
 		draft_deg: float = 0.0, draft_inward: bool = true) -> void:
+	if _dispatch_command("extrude", {"distance": distance, "op": op, "end": end,
+			"thin_thickness": thin_thickness, "thin_type": thin_type, "flip_side": flip_side,
+			"selected_contours": selected_contours, "draft_deg": draft_deg, "draft_inward": draft_inward}):
+		return
 	if not active:
 		return
 	var distance_refusal := _extrude_distance_refusal(distance, end)
@@ -1333,79 +1355,35 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	_finish_feature(sk_fid, ex_fid, op, fail_msg)
 
 
-## Blind and mid-plane read the typed distance. Zero never reaches the kernel.
 const _EXTRUDE_DISTANCE_ENDS := ["blind", "midplane"]
-
-
-func _extrude_distance_refusal(distance: float, end: String) -> String:
-	if not _EXTRUDE_DISTANCE_ENDS.has(end):
-		return ""
-	if is_zero_approx(distance):
-		return "Distance must be a positive number"
-	return ""
-
-
-## Refusal kept the sketch open. Say why, and make the next Esc the exit ladder.
-func _refuse_extrude(msg: String) -> void:
-	if msg != "":
-		status.emit(msg)
-	arm_refusal_exit_ladder()
-	_reassert_camera()
-
-
 const CUT_MAX_REMOVED_FRACTION := 0.5
 const CUT_MIN_REMOVED_MM3 := 1e-3
 
 
+func _extrude_distance_refusal(distance: float, end: String) -> String:
+	return _ensure_command_bus().extrude_distance_refusal(distance, end)
+
+func _refuse_extrude(msg: String) -> void:
+	_ensure_command_bus().refuse_extrude(self, msg)
+
 func _body_volume(body_id: String) -> float:
-	if body_id == "" or view == null or view.doc == null:
-		return -1.0
-	return float(view.doc.measure_mass(body_id).get("volume", -1.0))
+	return _ensure_command_bus().body_volume(self, body_id)
 
-
-## "" when the body exports as a closed mesh, else the kernel's own
-## "3MF mesh is open (bad/total edges not shared twice)" sentence. Uses the
-## exporter's check so the refusal and a later File > Export agree.
 func _open_shell_reason(body_id: String) -> String:
-	if body_id == "" or view == null or view.doc == null:
-		return ""
-	if not view.doc.has_method("export_3mf_for_body"):
-		return ""
-	var dir := OS.get_cache_dir()
-	DirAccess.make_dir_recursive_absolute(dir)
-	var path := dir.path_join("sx-open-shell-probe.3mf")
-	var ok: bool = view.doc.export_3mf_for_body(body_id, path)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
-	if ok:
-		return ""
-	var err := str(view.doc.last_export_error())
-	return err if err.contains("mesh is open") else ""
-
+	return _ensure_command_bus().open_shell_reason(self, body_id)
 
 func _open_shell_refusal(op: String, reason: String) -> String:
-	var counts := reason.substr(reason.find("(")) if reason.contains("(") else ""
-	var verb := "cut" if op == "cut" else "fused"
-	return "%s left an open shell %s. Nothing was %s — the contour overlaps or sits on the body's own edge. Fix the contour and try again." % [
-			"Cut" if op == "cut" else "Fuse", counts, verb]
+	return _ensure_command_bus().open_shell_refusal(op, reason)
 
-
-## Named refusal for a cut that boolean-succeeded but wrecked the body.
-## Empty string = accept.
 func _cut_refusal(before: float, after: float) -> String:
-	if after < 0.0:
-		return "Cut removed the whole body — the sketch contour is not inside the face. Fix the contour or pick Selected Contours."
-	var removed := before - after
-	if removed <= CUT_MIN_REMOVED_MM3:
-		return "Cut removed nothing — the contour does not reach the body. Check the contour and the Up To Surface face."
-	if removed > before * CUT_MAX_REMOVED_FRACTION:
-		return "Cut would remove %d%% of the body — the contour covers most of it. Nothing was cut." % int(round(100.0 * removed / before))
-	return ""
+	return _ensure_command_bus().cut_refusal(before, after)
 
 
 ## Finish the sketch and revolve. The axis is the selected line when one is
 ## selected (select tool), otherwise the sketch Y axis through the origin.
 func finish_revolve(angle: float = TAU, op: String = "new") -> void:
+	if _dispatch_command("revolve", {"angle": angle, "op": op}):
+		return
 	if not active:
 		return
 	var cut_tgt := _boolean_target_fid()
@@ -3467,25 +3445,18 @@ func delete_selected_entities() -> int:
 	return n
 
 
-## Sketch entity clipboard (dicts from entity_info).
 var _entity_clipboard: Array = []
 var _entity_clipboard_cut := false
 
 
 func has_entity_clipboard() -> bool:
-	return not _entity_clipboard.is_empty()
+	var bus := _ensure_command_bus()
+	return bus != null and bus.has_entity_clipboard()
 
 
 func copy_selected_entities() -> int:
-	_entity_clipboard.clear()
-	_entity_clipboard_cut = false
-	if sketch == null:
-		return 0
-	for id in selected:
-		var info: Dictionary = sketch.entity_info(id)
-		if not info.is_empty():
-			_entity_clipboard.append(info.duplicate(true))
-	return _entity_clipboard.size()
+	var bus := _ensure_command_bus()
+	return 0 if bus == null else bus.copy_selected_entities()
 
 
 func cut_selected_entities() -> int:
@@ -3499,6 +3470,10 @@ func cut_selected_entities() -> int:
 
 ## Paste clipboard entities offset in sketch UV. Default +10,+10 mm.
 func paste_entities(offset := Vector2(10, 10)) -> Array:
+	var bus := _ensure_command_bus()
+	if bus != null:
+		_entity_clipboard = bus._entity_clipboard
+		_entity_clipboard_cut = bus._entity_clipboard_cut
 	if _entity_clipboard.is_empty() or sketch == null:
 		return []
 	var out: Array = []

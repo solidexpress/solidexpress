@@ -15,6 +15,21 @@ signal sketch_requested
 ## Open Paste Special dialog (main owns the offset UI).
 signal paste_special_requested
 
+func _ensure_command_bus() -> CommandBus:
+	var m := _find_main()
+	if m != null and m.has_method("_ensure_command_bus"):
+		return m._ensure_command_bus()
+	return null
+
+
+func _dispatch_command(name: String, args: Dictionary = {}) -> bool:
+	var bus := _ensure_command_bus()
+	if bus == null or bus.applying:
+		return false
+	bus.run(name, args)
+	return true
+
+
 var view: DocumentView
 var camera: OrbitCamera
 var view_framing: ViewFraming
@@ -1700,13 +1715,12 @@ func clear_hole_markers() -> void:
 
 
 func _ctx_hole() -> void:
-	if ops_panel != null:
-		ops_panel._prompt_hole()
-		return
-	status.emit("Hole: select a body")
+	_ensure_command_bus().run("ctx.hole")
 
 
 func _ctx_clash() -> void:
+	if _dispatch_command("ctx.clash"):
+		return
 	if view == null or view.selected_bodies.size() < 2:
 		status.emit("Clash: select two bodies")
 		return
@@ -1718,6 +1732,8 @@ func _ctx_clash() -> void:
 
 
 func _ctx_triball() -> void:
+	if _dispatch_command("ctx.triball"):
+		return
 	if view == null or view.selected_body == "" or triball == null:
 		status.emit("TriBall: select a body")
 		return
@@ -1751,6 +1767,8 @@ func _plane_hit(origin: Vector3, direction: Vector3, point: Vector3, normal: Vec
 ## A rib follows a sketch profile, so it needs one: the most recent sketch on
 ## the timeline, which is the sketch the user just drew and left.
 func _ctx_rib() -> void:
+	if _dispatch_command("ctx.rib"):
+		return
 	if view == null or view.selected_body == "":
 		status.emit("Rib: select a body")
 		return
@@ -1772,6 +1790,8 @@ func _ctx_rib() -> void:
 
 
 func _ctx_in_context() -> void:
+	if _dispatch_command("ctx.in_context"):
+		return
 	if view == null or view.selected_body == "":
 		status.emit("In-context: select the neighbor body")
 		return
@@ -1785,6 +1805,8 @@ func _ctx_in_context() -> void:
 
 
 func _ctx_convert_sheet() -> void:
+	if _dispatch_command("ctx.convert_sheet"):
+		return
 	if view == null or view.selected_body == "":
 		status.emit("Convert sheet: select a thin solid")
 		return
@@ -1799,6 +1821,8 @@ func _ctx_convert_sheet() -> void:
 
 
 func _ctx_weld() -> void:
+	if _dispatch_command("ctx.weld"):
+		return
 	if view == null or view.selected_edge == "":
 		status.emit("Weld: select an edge")
 		return
@@ -1859,6 +1883,8 @@ func _on_marking_pick(entity_id: String) -> void:
 
 
 func _open_marking_menu(screen_pos: Vector2) -> void:
+	if _dispatch_command("marking", {"pos": screen_pos}):
+		return
 	if marking_menu == null:
 		return
 	var verbs := PackedStringArray(["Fillet", "Hole", "TriBall", "Rib", "In-context pad", "Convert sheet", "Weld", "Print check", "Look at"])
@@ -3762,15 +3788,24 @@ func _sketch_input(event: InputEvent) -> void:
 					return
 				return_viewport_keys()
 		match ke.keycode:
-			KEY_S: sketch_mode.set_tool(SketchMode.Tool.SELECT)
-			KEY_L: sketch_mode.set_tool(SketchMode.Tool.LINE)
-			KEY_R: sketch_mode.set_tool(SketchMode.Tool.RECT)
-			KEY_C: sketch_mode.set_tool(SketchMode.Tool.CIRCLE)
-			KEY_A: sketch_mode.set_tool(SketchMode.Tool.ARC)
-			KEY_T: sketch_mode.set_tool(SketchMode.Tool.TRIM)
-			KEY_D: sketch_mode.set_tool(SketchMode.Tool.SMART_DIM)
-			KEY_E: sketch_mode.set_tool(SketchMode.Tool.EXTEND)
-			KEY_X: sketch_mode.toggle_construction_selected()
+			KEY_S:
+				_dispatch_command("sketch.tool.select")
+			KEY_L:
+				_dispatch_command("sketch.tool.line")
+			KEY_R:
+				_dispatch_command("sketch.tool.rect")
+			KEY_C:
+				_dispatch_command("sketch.tool.circle")
+			KEY_A:
+				_dispatch_command("sketch.tool.arc")
+			KEY_T:
+				_dispatch_command("sketch.tool.trim")
+			KEY_D:
+				_dispatch_command("sketch.tool.smart_dim")
+			KEY_E:
+				_dispatch_command("sketch.tool.extend")
+			KEY_X:
+				_dispatch_command("sketch.construction")
 			KEY_DELETE, KEY_BACKSPACE:
 				if not sketch_mode.delete_selected_constraint():
 					var n: int = sketch_mode.delete_selected_entities()
@@ -4873,46 +4908,21 @@ func _gui_key(event: InputEventKey) -> bool:
 			if event.ctrl_pressed:
 				if _shortcut_blocked_by_numeric_edit(event):
 					return false
-				if sketch_mode != null and sketch_mode.active:
-					if event.shift_pressed:
-						_status_sketch_redo()
-					else:
-						_status_sketch_undo()
-					return true
-				if event.shift_pressed:
-					view.redo()
-					_sync_dof_after_part_history()
-					status.emit("Redo")
-				else:
-					view.undo()
-					_sync_dof_after_part_history()
-					status.emit("Undo")
-				return true
+				return _dispatch_command("redo" if event.shift_pressed else "undo")
 		KEY_Y:
 			if event.ctrl_pressed:
 				if _shortcut_blocked_by_numeric_edit():
 					return false
-				if sketch_mode != null and sketch_mode.active:
-					_status_sketch_redo()
-					return true
-				view.redo()
-				_sync_dof_after_part_history()
-				status.emit("Redo")
-				return true
+				return _dispatch_command("redo")
 		KEY_W:
 			if not event.ctrl_pressed:
-				var mode: int = view.cycle_display_mode()
-				status.emit("Display: " + ["Shaded", "Shaded + Edges", "Wireframe"][mode])
-				return true
+				return _dispatch_command("view.display")
 		KEY_K:
 			if not event.ctrl_pressed:
-				toggle_section()
-				return true
+				return _dispatch_command("section")
 		KEY_G:
 			if not event.ctrl_pressed and world_gizmos != null:
-				world_gizmos.set_grid_visible(not world_gizmos.grid_visible)
-				status.emit("Grid " + ("on" if world_gizmos.grid_visible else "off"))
-				return true
+				return _dispatch_command("view.grid")
 		KEY_H:
 			if not event.ctrl_pressed:
 				if event.shift_pressed:
@@ -4933,14 +4943,12 @@ func _gui_key(event: InputEventKey) -> bool:
 		KEY_S:
 			if not event.ctrl_pressed and _place_kind == "" \
 					and (sketch_mode == null or not sketch_mode.active):
-				_open_marking_menu(get_global_mouse_position())
-				return true
+				return _dispatch_command("marking", {"pos": get_global_mouse_position()})
 		KEY_SPACE:
 			# SolidWorks Spacebar / Onshape S-lite: orientation + named views.
 			if not event.ctrl_pressed and _place_kind == "" \
 					and (sketch_mode == null or not sketch_mode.active):
-				_show_orient_popup()
-				return true
+				return _dispatch_command("view.orient")
 		KEY_O:
 			# Hole shortcuts (command_registry). Ctrl+O is File→Open on main;
 			# Ctrl+Shift+O arms Hole Wizard.
@@ -4949,14 +4957,12 @@ func _gui_key(event: InputEventKey) -> bool:
 			if ops_panel == null:
 				return false
 			if event.ctrl_pressed and event.shift_pressed:
-				ops_panel._arm_hole_wizard()
-				return true
+				return _dispatch_command("hole.wizard")
 			if event.ctrl_pressed:
 				return false
 			if event.shift_pressed:
-				ops_panel._arm_hole()
-				return true
-			return ops_panel._apply_hole()
+				return _dispatch_command("hole.place")
+			return _dispatch_command("hole")
 	return false
 
 
@@ -5405,6 +5411,8 @@ func _bodies_aabb_center() -> Vector3:
 ## Toggle section-view. With a last named plane, restore it; otherwise the
 ## default +X cut through the AABB centre (K with no plane chosen).
 func toggle_section() -> void:
+	if _dispatch_command("section"):
+		return
 	if view.section_enabled:
 		view.clear_section_plane()
 		status.emit("Section view off")
@@ -5421,6 +5429,8 @@ func toggle_section() -> void:
 
 ## Named preset from the HUD popup (Front / Top / Right).
 func apply_section_plane(plane_name: String) -> void:
+	if _dispatch_command("section.plane", {"plane": plane_name}):
+		return
 	if view.doc != null and view.doc.body_ids().is_empty():
 		status.emit("Section: no bodies")
 		return
@@ -6333,24 +6343,18 @@ func _ctx_set_active_plane() -> void:
 
 
 func apply_shell_thickness(mm: float) -> void:
+	if _dispatch_command("shell", {"mm": mm}):
+		return
 	if _shell_chrome != null:
 		_shell_chrome.apply_mm(mm)
 
 
 func _ctx_fillet() -> void:
-	if ops_panel != null:
-		ops_panel.arm_or_apply_fillet()
-		_sync_strip_dressup_radius()
-	else:
-		status.emit("Fillet: open Modify panel")
+	_ensure_command_bus().run("fillet")
 
 
 func _ctx_chamfer() -> void:
-	if ops_panel != null:
-		ops_panel.arm_or_apply_chamfer()
-		_sync_strip_dressup_radius()
-	else:
-		status.emit("Chamfer: open Modify panel")
+	_ensure_command_bus().run("chamfer")
 
 
 ## After a strip/panel radius commit, the viewport owns 3/4/6/8. Tab must not
@@ -6931,6 +6935,8 @@ func _find_main() -> Node:
 
 
 func _ctx_group() -> void:
+	if _dispatch_command("ctx.group"):
+		return
 	var ids := _selected_body_ids()
 	if ids.is_empty():
 		status.emit("Group: select one or more bodies")
@@ -6941,6 +6947,8 @@ func _ctx_group() -> void:
 
 
 func _ctx_similar() -> void:
+	if _dispatch_command("ctx.similar"):
+		return
 	var n: int = view.select_similar()
 	status.emit("Similar: %d body(s) selected" % n if n > 0 else "Similar: nothing matched")
 	_refresh_transform_hud()
@@ -6950,6 +6958,8 @@ func _ctx_similar() -> void:
 ## Instant pairwise boolean: primary keeps the result; other selected bodies
 ## are tools (consumed). Chains left→right when more than two are selected.
 func _ctx_boolean(op: String) -> void:
+	if _dispatch_command("boolean", {"op": op}):
+		return
 	if view == null or view.selected_bodies.size() < 2:
 		status.emit("%s needs two or more bodies selected" % op.capitalize())
 		return
@@ -6974,46 +6984,19 @@ func _ctx_boolean(op: String) -> void:
 
 
 func _ctx_hide() -> void:
-	var ids := _selected_body_ids()
-	if ids.is_empty():
-		# After a hide the selection is cleared — second Hide restores.
-		if view != null and not view.hidden_bodies.is_empty():
-			view.unhide_all()
-			status.emit("All shown")
-		else:
-			status.emit("Hide: select a body")
-		return
-	# Toggle: if every selected body is already hidden, unhide them.
-	var all_hidden := true
-	for id in ids:
-		if not view.hidden_bodies.has(id):
-			all_hidden = false
-			break
-	if all_hidden:
-		for id in ids:
-			view.set_body_hidden(id, false)
-		status.emit("%d shown" % ids.size())
-	else:
-		for id in ids:
-			view.set_body_hidden(id, true)
-		status.emit("%d hidden — Hide again or View ▸ Unhide all to restore" % ids.size())
+	_ensure_command_bus().run("ctx.hide")
 
 
 func _ctx_isolate() -> void:
-	view.isolate(_selected_body_ids())
-	status.emit("Isolated")
+	_ensure_command_bus().run("ctx.isolate")
 
 
 func _ctx_delete() -> void:
-	_delete_selection()
+	_ensure_command_bus().run("ctx.delete")
 
 
 func _ctx_print_check() -> void:
-	if view == null or view.doc == null:
-		status.emit("Print check: no document")
-		return
-	var r: Dictionary = view.doc.print_analyze(view.selected_body)
-	status.emit(str(r.get("digest", "Print check")))
+	_ensure_command_bus().run("ctx.print_check")
 
 
 func _ctx_look_at() -> void:
@@ -7021,11 +7004,7 @@ func _ctx_look_at() -> void:
 
 
 func _show_orient_popup() -> void:
-	if _orient_popup == null:
-		return
-	_rebuild_orient_popup()
-	var center := get_viewport().get_visible_rect().get_center()
-	_orient_popup.popup(Rect2i(Vector2i(center) - Vector2i(80, 120), Vector2i(180, 320)))
+	_ensure_command_bus().run("view.orient")
 
 
 func _on_orient_id(id: int) -> void:

@@ -531,51 +531,32 @@ static func app_unhandled(main: Node, item: Dictionary) -> bool:
 		if event.ctrl_pressed:
 			match event.keycode:
 				KEY_S:
-					main._save_current()
+					if main.has_method("_dispatch_command"):
+						main._dispatch_command("file.save")
+					else:
+						main._save_current()
 					main.get_viewport().set_input_as_handled()
 					return true
 				KEY_O:
-					main._confirm_discard(Callable(main, "_do_open_dialog"))
+					if main.has_method("_dispatch_command"):
+						main._dispatch_command("file.open")
+					else:
+						main._confirm_discard(Callable(main, "_do_open_dialog"))
 					main.get_viewport().set_input_as_handled()
 					return true
 				KEY_Z:
 					if SxUi.focus_owner_mid_entry(main.get_viewport()):
 						return true
-					if main.sketch_mode != null and main.sketch_mode.active:
-						if event.shift_pressed:
-							var rl: String = str(main.sketch_mode.redo())
-							main._sync_rail_after_sketch_history()
-							main._on_status("Redo: " + rl if rl != "" else "Nothing to redo")
-						else:
-							var ul: String = str(main.sketch_mode.undo())
-							main._sync_rail_after_sketch_history()
-							main._on_status("Undo: " + ul if ul != "" else "Nothing to undo")
-						main.get_viewport().set_input_as_handled()
-					elif main.view != null:
-						# Ctrl+Shift+Z is Redo in part mode. Ctrl+Z stays Undo.
-						if event.shift_pressed:
-							main.view.redo()
-							main._sync_dof_after_part_history()
-							main._on_status("Redo")
-						elif main.view.doc.can_undo():
-							main.view.undo()
-							main._sync_dof_after_part_history()
-							main._on_status("Undo")
-						main.get_viewport().set_input_as_handled()
+					if main.has_method("_dispatch_command"):
+						main._dispatch_command("redo" if event.shift_pressed else "undo")
+					main.get_viewport().set_input_as_handled()
 					return true
 				KEY_Y:
 					if SxUi.focus_owner_mid_entry(main.get_viewport()):
 						return true
-					if main.sketch_mode != null and main.sketch_mode.active:
-						var ry: String = str(main.sketch_mode.redo())
-						main._sync_rail_after_sketch_history()
-						main._on_status("Redo: " + ry if ry != "" else "Nothing to redo")
-						main.get_viewport().set_input_as_handled()
-					elif main.view != null:
-						main.view.redo()
-						main._sync_dof_after_part_history()
-						main._on_status("Redo")
-						main.get_viewport().set_input_as_handled()
+					if main.has_method("_dispatch_command"):
+						main._dispatch_command("redo")
+					main.get_viewport().set_input_as_handled()
 					return true
 		elif event.keycode == KEY_F1:
 			main.help_overlay.toggle()

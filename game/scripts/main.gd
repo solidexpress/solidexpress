@@ -16,6 +16,7 @@ var view: DocumentView
 var camera: OrbitCamera
 var view_framing: ViewFraming
 var interaction: ViewportInteraction
+var command_bus: CommandBus
 ## Canyon HDRI world env; section mode swaps to a flat clear color.
 var _world_env: WorldEnvironment
 var bed_ghost: PrintBedGhost
@@ -260,7 +261,25 @@ func _ready() -> void:
 			voice_executor.handle_wav(path))
 	_fit_window_to_screen()
 	SessionState.bind_app(self)
+	_ensure_command_bus()
 	_start_automation_bridge()
+
+
+func _ensure_command_bus() -> CommandBus:
+	if command_bus == null:
+		command_bus = CommandBus.new()
+		command_bus.bind(self)
+	elif command_bus.main != self:
+		command_bus.bind(self)
+	return command_bus
+
+
+func _dispatch_command(name: String, args: Dictionary = {}) -> bool:
+	var bus := _ensure_command_bus()
+	if bus.applying:
+		return false
+	bus.run(name, args)
+	return true
 
 
 ## Test-only. Listens on 127.0.0.1 when SX_AUTOMATION=1. Release builds
@@ -709,6 +728,7 @@ func _build_ui() -> void:
 	ui.add_child(interaction)
 	interaction._ensure_input_queue()
 	interaction.input_queue.bind_app_host(self)
+	_ensure_command_bus()
 	ui.add_child(top_chrome)
 
 	# Tall-block temp / context menus stack here so they never share File's Y band.
@@ -1830,6 +1850,8 @@ func _merge_selected_sketches(mode: String) -> void:
 
 
 func _on_sketch_action(action: String) -> void:
+	if _dispatch_command("sketch.action", {"action": action}):
+		return
 	match action:
 		"use_as_path":
 			_merge_selected_sketches("join_endpoints")
@@ -2321,6 +2343,8 @@ func _sync_bottom_docks() -> void:
 
 
 func _on_mode_menu(id: int) -> void:
+	if _dispatch_command("mode.menu", {"id": id}):
+		return
 	if id < 0 or id >= WORK_MODE_BY_MENU.size():
 		return
 	_work_mode = WORK_MODE_BY_MENU[id]
@@ -2340,6 +2364,8 @@ func _print_target() -> String:
 
 
 func _on_print_analyze() -> void:
+	if _dispatch_command("print.analyze"):
+		return
 	if view == null or view.doc == null:
 		return
 	var r: Dictionary = view.doc.print_analyze(_print_target())
@@ -2360,6 +2386,8 @@ func _on_print_analyze() -> void:
 
 
 func _on_print_orient() -> void:
+	if _dispatch_command("print.orient"):
+		return
 	if view == null or view.doc == null:
 		return
 	var r: Dictionary = view.doc.print_orient(_print_target())
@@ -2534,6 +2562,8 @@ func _sync_view_menu_checks() -> void:
 
 
 func _on_view_backdrop_menu(kind: String) -> void:
+	if _dispatch_command("view.backdrop", {"kind": kind}):
+		return
 	if presentation_lock:
 		_on_status("Background locked (presentation)")
 		return
@@ -2592,6 +2622,8 @@ func _open_solid_backdrop_picker() -> void:
 	_solid_color_dialog.popup_centered()
 
 func _toggle_temp_axes() -> void:
+	if _dispatch_command("view.temp_axes"):
+		return
 	show_temp_axes = not show_temp_axes
 	if sketch_mode != null:
 		sketch_mode.temp_axes_visible = show_temp_axes
@@ -2622,6 +2654,8 @@ func cancel_property_panel() -> bool:
 
 
 func _rail_finish_extrude() -> void:
+	if _dispatch_command("rail.extrude"):
+		return
 	# Do not send a stale 20. WP1's distance_line_parses is the suffix-aware
 	# gate; extrude_distance() is only called when that line is one float.
 	if sketch_chrome != null and sketch_chrome.has_method("distance_line_parses"):
@@ -2645,6 +2679,8 @@ func _rail_finish_extrude() -> void:
 
 
 func _rail_finish_revolve() -> void:
+	if _dispatch_command("rail.revolve"):
+		return
 	if selected_sketch_pads.size() == 1:
 		if sketch_mode.begin_edit(selected_sketch_pads[0]):
 			_on_sketch_session_started("Revolve sketch")
@@ -2657,6 +2693,8 @@ func _rail_finish_revolve() -> void:
 
 
 func _rail_finish_sweep() -> void:
+	if _dispatch_command("rail.sweep"):
+		return
 	if sweep_boss != null and sweep_boss.one_shot_ready(selected_sketch_pads, _sketch_pad_role):
 		_sweep_profile_along_path()
 		return
@@ -2667,6 +2705,8 @@ func _rail_finish_sweep() -> void:
 
 
 func _rail_finish_loft() -> void:
+	if _dispatch_command("rail.loft"):
+		return
 	_loft_selected_sketches(false)
 
 
@@ -3120,6 +3160,8 @@ func _refresh_edit_menu() -> void:
 
 
 func _on_edit_menu(id: int) -> void:
+	if _dispatch_command("edit.menu", {"id": id}):
+		return
 	match id:
 		0: edit_undo()
 		1: edit_redo()
@@ -3132,35 +3174,11 @@ func _on_edit_menu(id: int) -> void:
 
 
 func edit_undo() -> void:
-	if sketch_mode != null and sketch_mode.active:
-		var label := sketch_mode.undo()
-		_sync_rail_after_sketch_history()
-		_on_status("Undo: " + label if label != "" else "Nothing to undo")
-		return
-	if view == null:
-		return
-	view.undo()
-	_sync_dof_after_part_history()
-	_on_status("Undo")
-	if interaction != null:
-		interaction._refresh_transform_hud()
-		interaction._refresh_selection_strip()
+	_ensure_command_bus().run("undo")
 
 
 func edit_redo() -> void:
-	if sketch_mode != null and sketch_mode.active:
-		var label := sketch_mode.redo()
-		_sync_rail_after_sketch_history()
-		_on_status("Redo: " + label if label != "" else "Nothing to redo")
-		return
-	if view == null:
-		return
-	view.redo()
-	_sync_dof_after_part_history()
-	_on_status("Redo")
-	if interaction != null:
-		interaction._refresh_transform_hud()
-		interaction._refresh_selection_strip()
+	_ensure_command_bus().run("redo")
 
 
 ## Part-level undo/redo can delete and restore a sketch feature. An editor that
@@ -3187,48 +3205,20 @@ func _sync_dof_after_part_history() -> void:
 
 
 func edit_cut() -> void:
-	if sketch_mode != null and sketch_mode.active:
-		var n := sketch_mode.cut_selected_entities()
-		_on_status("Cut %d sketch entities" % n if n > 0 else "Nothing to cut")
-		return
-	if view == null:
-		return
-	var n2 := view.cut_selection()
-	_on_status("Cut %d" % n2 if n2 > 1 else ("Cut" if n2 == 1 else "Nothing to cut"))
-	if interaction != null:
-		interaction._refresh_transform_hud()
-		interaction._refresh_selection_strip()
+	_ensure_command_bus().run("cut")
 
 
 func edit_copy() -> void:
-	if sketch_mode != null and sketch_mode.active:
-		var n := sketch_mode.copy_selected_entities()
-		_on_status("Copied %d sketch entities" % n if n > 0 else "Nothing to copy")
-		return
-	if view == null:
-		return
-	var n2 := view.copy_selection()
-	_on_status("Copied %d" % n2 if n2 > 1 else ("Copied" if n2 == 1 else "Copy needs a selection"))
+	_ensure_command_bus().run("copy")
 
 
 func edit_paste() -> void:
-	if sketch_mode != null and sketch_mode.active:
-		var made: Array = sketch_mode.paste_entities()
-		_on_status("Pasted %d sketch entities" % made.size() if not made.is_empty() else "Clipboard empty")
-		return
-	if view == null:
-		return
-	var created: Array = view.paste_clipboard()
-	if created.is_empty():
-		_on_status("Clipboard empty")
-	else:
-		_on_status("Pasted %d" % created.size() if created.size() > 1 else "Pasted")
-	if interaction != null:
-		interaction._refresh_transform_hud()
-		interaction._refresh_selection_strip()
+	_ensure_command_bus().run("paste")
 
 
 func edit_paste_special() -> void:
+	if _dispatch_command("paste_special"):
+		return
 	if sketch_mode != null and sketch_mode.active:
 		_on_status("Paste Special is for model bodies")
 		return
@@ -3267,21 +3257,11 @@ func _on_paste_special_confirmed() -> void:
 
 
 func edit_select_all() -> void:
-	if interaction != null:
-		interaction._select_all()
-	elif sketch_mode != null and sketch_mode.active:
-		var n := sketch_mode.select_all_entities()
-		_on_status("Selected %d sketch entities" % n if n > 0 else "No sketch entities")
+	_ensure_command_bus().run("select_all")
 
 
 func edit_delete() -> void:
-	if sketch_mode != null and sketch_mode.active:
-		if not sketch_mode.delete_selected_constraint():
-			var n := sketch_mode.delete_selected_entities()
-			_on_status("Deleted %d" % n if n > 0 else "Nothing to delete")
-		return
-	if interaction != null:
-		interaction._delete_selection()
+	_ensure_command_bus().run("delete")
 
 
 func _file_menu_rows() -> Array:
@@ -3327,6 +3307,8 @@ func file_menu_id_labels() -> Dictionary:
 
 
 func _on_file_menu(id: int) -> void:
+	if _dispatch_command("file.menu", {"id": id}):
+		return
 	for row in _file_menu_rows():
 		if int(row.get("menu_id", -1)) != id:
 			continue
@@ -3544,6 +3526,8 @@ func _rebuild_recent_menu() -> void:
 
 
 func _on_recent_menu(id: int) -> void:
+	if _dispatch_command("file.recent", {"id": id}):
+		return
 	if id == _RECENT_CLEAR_ID:
 		_recent.clear()
 		_save_recent()
@@ -3612,6 +3596,8 @@ func session_scratch() -> Dictionary:
 
 
 func _on_insert_menu(id: int) -> void:
+	if _dispatch_command("insert.menu", {"id": id}):
+		return
 	if id == 10:
 		_show_file_dialog(FileAction.INSERT_SXP, FileDialog.FILE_MODE_OPEN_FILES,
 			"*.sxp ; SolidExpress")
@@ -3722,6 +3708,8 @@ func _adopt_new_part_body(body_id: String) -> void:
 
 
 func _toggle_edit_component() -> void:
+	if _dispatch_command("edit.component"):
+		return
 	if edit_component == null:
 		return
 	edit_component.toggle()

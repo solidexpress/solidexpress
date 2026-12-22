@@ -1,5 +1,29 @@
 # Stage 1 library progress
 
+Step 9 of 11: CommandBus (every user action is a command). Branch
+`cursor/stage1-step09-command-bus-20261222` from `origin/main` `0cfa1253`
+(step 8 #298). No PR. Andy merges.
+
+Re-measured on start commit `0cfa1253`: sketch_mode **4104** / viewport
+**7466** / main **4830** (funcs 562 / 397 / 266). Command cluster still in
+those hosts (finish/undo/clipboard, `_ctx_*`, `edit_*` / menus).
+
+### Step 9 baseline (gates 1–4)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT on this VM (step 8 after **518/0** + sxvoice **8/0**) | `make occt` in flight |
+| 2 Godot full | pending (step 8 after **276/0**) | +1 suite expected (`command_bus`) |
+| 3 Lint + ratchet | lint_suites **280** ok at start (100 ci, 176 full, 4 known-red); ratchet **ok** (largest 7466) | after suite: **281** (101 ci) |
+| 4 8-walk confirm | pending (step 8 after **77/44/46/32/36/46/46/48**) | re-run after CommandBus |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 9, cut `cursor/stage1-step09-command-bus-20261222` from `0cfa1253`, lines 4104/7466/4830
+- step 9, CommandBus.run: undo capture (via apply), SxStateSnapshot + session_scratch diff, failure_log `{ids, state}`, status from apply
+- step 9, CommandRegistry.TABLE gained `command` + A/D/E sketch tool rows (previously bound locally, now in Help)
+- step 9, InputQueue drain unchanged; TABLE actions rebound to CommandBus; `_gui_key` / `app_unhandled` look up commands
+
 Step 8 of 11: SketchLabelLayout + sketch tools one file each. Branch
 `cursor/stage1-step08-sketch-split-20261221` from `origin/main` `e39dcdfb`
 (step 7 #297). No PR. Andy merges.
