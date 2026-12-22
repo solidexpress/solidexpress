@@ -240,11 +240,36 @@ callable from draw/tutorial wrappers on SketchMode.
 | Gate | Count | Notes |
 |---|---|---|
 | 1 Kernel | **518/0** + sxvoice **8/0** | same |
-| 2 Godot full | pending | targeted snap/infer green |
+| 2 Godot full | **276/0** | after `snap_enabled: bool`; first run 276/3 parse, then 0 |
 | 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 5180→4805 |
 | 4 8-walk confirm | pending | after 8j |
 | 5 Critique | **9/10** | named snap/infer library; wrappers |
 | 6 Side-effect snapshots | match | state_delta green |
+
+### Step 8i SketchOps
+
+Moved 23 fillet/offset/pattern/mirror/chamfer/convert/spline/block functions
+to `game/scripts/sketch_ops.gd` (`class_name SketchOps`). Existing
+`sketch_offset` / `sketch_convert_edge` / `sketch_circular_pattern` /
+`sketch_spline_edit` stay and are called from it. Moved fields with
+forwarding accessors: `_picture_node`, `blocks`, `offset_ui`,
+`sketch_picture`, `sketch_picture_size`. `SketchSplineEdit` via class_name.
+
+- sketch_mode **4805 → 4460**
+- helper **508** lines / **25** funcs (23 + bind + session), tutorial **1**
+  (jaw) — ALLOW_FILES
+- targeted offset / mirror / spline / label-layout **0 failed**
+
+### Step 8i gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | same |
+| 2 Godot full | **276/0** | same as 8h. No new red. |
+| 3 Lint + ratchet | lint_suites **280** ok; ratchet down | sketch_mode 4805→4460 |
+| 4 8-walk confirm | pending | after 8j |
+| 5 Critique | **9/10** | named ops library; wrappers |
+| 6 Side-effect snapshots | match | offset/mirror/spline green |
 
 Step 7 of 11: ClickTargets (one pick service + label-click rule). Branch
 `cursor/stage1-step07-click-targets-20261220` from `origin/main` `5a829fa6`

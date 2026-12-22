@@ -20,7 +20,11 @@ var session: SketchSession = SketchSession.new()
 signal selection_changed(ids: Array)
 
 ## Set by main from SketchContextChrome; owns the Offset panel and click path.
-var offset_ui: SketchOffset
+var offset_ui: SketchOffset:
+	get:
+		return _ensure_ops().offset_ui
+	set(v):
+		_ensure_ops().offset_ui = v
 ## Circular Sketch Pattern panel (Count / Angle / Ok). Linear still uses click.
 var pattern_ui: SketchCircularPattern
 const _SketchVertical := preload("res://scripts/sketch_vertical.gd")
@@ -70,6 +74,7 @@ var tutorial_repairs: SketchTutorialRepairs
 var sketch_contour: SketchContour
 var sketch_smart_dim: SketchSmartDim
 var sketch_snap_infer: SketchSnapInfer
+var sketch_ops: SketchOps
 var _sketch_view_radius: float:
 	get:
 		return 25.0 if view_framing == null else view_framing._sketch_view_radius
@@ -173,11 +178,27 @@ var _pattern_spacing:
 	set(v):
 		_ensure_draw()._pattern_spacing = v
 ## Sketch blocks: name -> PackedStringArray of entity ids.
-var blocks: Dictionary = {}
+var blocks: Dictionary:
+	get:
+		return _ensure_ops().blocks
+	set(v):
+		_ensure_ops().blocks = v
 ## Sketch picture underlay (Texture2D on plane); null when none.
-var sketch_picture: Texture2D
-var sketch_picture_size := Vector2(100, 100)
-var _picture_node: MeshInstance3D
+var sketch_picture: Texture2D:
+	get:
+		return _ensure_ops().sketch_picture
+	set(v):
+		_ensure_ops().sketch_picture = v
+var sketch_picture_size: Vector2:
+	get:
+		return _ensure_ops().sketch_picture_size
+	set(v):
+		_ensure_ops().sketch_picture_size = v
+var _picture_node: MeshInstance3D:
+	get:
+		return _ensure_ops()._picture_node
+	set(v):
+		_ensure_ops()._picture_node = v
 ## Fit-spline control points while drawing.
 var _spline_pts: Array[Vector2] = []
 ## Fit vs control-polygon handles, comb, tangent pins (WP-S2).
@@ -1023,6 +1044,13 @@ func _ensure_snap_infer() -> SketchSnapInfer:
 		sketch_snap_infer = SketchSnapInfer.new()
 		sketch_snap_infer.bind(self)
 	return sketch_snap_infer
+
+
+func _ensure_ops() -> SketchOps:
+	if sketch_ops == null:
+		sketch_ops = SketchOps.new()
+		sketch_ops.bind(self)
+	return sketch_ops
 
 
 func _ensure_view_framing() -> ViewFraming:
@@ -2708,318 +2736,56 @@ func _record_dimension(type: String, ids: Array, value: float, cid: String = "",
 	if callout != "":
 		fresh["callout"] = callout
 	dimensions.append(fresh)
-
-
-## Fillet the corner shared by two selected lines. Requires exactly two selected
-## line entities. Returns the new arc id, or "" on failure (emits status).
 func fillet_selected(radius: float) -> String:
-	if not active or selected.size() != 2:
-		status.emit("Fillet needs exactly 2 selected lines")
-		return ""
-	for id in selected:
-		if sketch.entity_info(id).get("type", "") != "line":
-			status.emit("Fillet needs exactly 2 selected lines")
-			return ""
-	var arc_id: String = sketch.fillet_corner(selected[0], selected[1], radius)
-	if arc_id == "":
-		status.emit("Fillet failed")
-		return ""
-	_undo_note("Fillet")
-	run_solve()
-	_redraw()
-	_redraw_selected()
-	return arc_id
+	return _ensure_ops().fillet_selected(radius)
 
-
-## Offset all selected entities by signed distance. Returns new entity ids.
-## Same kernel OFFSETTERS table as rail:Offset (chip:Offset path).
 func offset_selected(distance: float) -> Array:
-	if not active or selected.is_empty():
-		status.emit("Offset needs a selection")
-		return []
-	var ids := PackedStringArray()
-	for id in selected:
-		ids.append(id)
-	var new_ids: PackedStringArray = sketch.offset_entities(ids, distance)
-	if new_ids.is_empty():
-		status.emit("Offset failed")
-		return []
-	_undo_note("Offset")
-	run_solve()
-	_redraw()
-	_redraw_selected()
-	var out: Array = []
-	for id in new_ids:
-		out.append(id)
-	return out
+	return _ensure_ops().offset_selected(distance)
+
 func extend_at(pos2: Vector2) -> bool:
 	return _ensure_trim().extend_at(pos2)
-
-
-
-## Linear or circular pattern of the selection.
 func pattern_selected(dx: float, dy: float, count: int) -> Array:
-	if tool_variant == "circular":
-		return apply_circular_pattern()
-	if not active or selected.is_empty():
-		status.emit("Pattern needs a selection")
-		return []
-	var ids := PackedStringArray()
-	for id in selected:
-		ids.append(id)
-	var new_ids: PackedStringArray = sketch.pattern_entities(ids, dx, dy, count)
-	if new_ids.is_empty():
-		status.emit("Pattern failed")
-		return []
-	_undo_note("Pattern")
-	_redraw()
-	var out: Array = []
-	for id2 in new_ids:
-		out.append(id2)
-	return out
+	return _ensure_ops().pattern_selected(dx, dy, count)
 
-
-## 8-about-origin (SPEC) circular pattern. Count includes the seed.
 func apply_circular_pattern() -> Array:
-	if not active:
-		return []
-	if pattern_ui != null:
-		pattern_ui.pull_fields()
-	var n := int(pattern_ui.count) if pattern_ui != null else 8
-	var ang_deg := float(pattern_ui.angle_deg) if pattern_ui != null else 360.0
-	var c: Vector2 = pattern_ui.centre if pattern_ui != null else Vector2.ZERO
-	if selected.is_empty():
-		status.emit(SketchCircularPattern.REFUSALS["empty"])
-		return []
-	if n < 2:
-		status.emit(SketchCircularPattern.REFUSALS["count"])
-		if pattern_ui != null:
-			pattern_ui.restore_count_default()
-		return []
-	if is_zero_approx(ang_deg):
-		status.emit(SketchCircularPattern.REFUSALS["angle"])
-		return []
-	var ids := PackedStringArray()
-	var kinds: Array = pattern_ui.kinds() if pattern_ui != null else ["circle"]
-	for id in selected:
-		var kind := str(sketch.entity_info(id).get("type", ""))
-		if kind in kinds:
-			ids.append(id)
-	if ids.is_empty():
-		status.emit(SketchCircularPattern.REFUSALS["empty"])
-		return []
-	if not sketch.has_method("circular_pattern_entities"):
-		status.emit(SketchCircularPattern.REFUSALS["failed"])
-		return []
-	var new_ids: PackedStringArray = sketch.circular_pattern_entities(
-			ids, c.x, c.y, n, deg_to_rad(ang_deg))
-	if new_ids.is_empty():
-		status.emit(SketchCircularPattern.REFUSALS["failed"])
-		return []
-	_undo_note("Pattern")
-	run_solve()
-	_redraw()
-	status.emit(SketchCircularPattern.APPLIED % n)
-	var out: Array = []
-	for id2 in new_ids:
-		out.append(id2)
-	return out
+	return _ensure_ops().apply_circular_pattern()
 
-
-## Mirror selected entities about a selected line axis (or sketch Y if none).
-## A construction line in the set is the axis — the 17° jaw copy and the
-## handle copy about the CL both pick that way, and an ellipse under the
-## axis click must not steal the axis role.
 func mirror_selected() -> Array:
-	if selected.is_empty():
-		status.emit("Mirror needs a selection")
-		return []
-	var axis_id := _axis_line_in_selection()
-	var geo_ids: Array[String] = []
-	for id in selected:
-		if id != axis_id:
-			geo_ids.append(id)
-	if axis_id == "" or geo_ids.is_empty():
-		status.emit("Mirror: select geometry plus one axis line")
-		return []
-	var packed := PackedStringArray()
-	for id in geo_ids:
-		packed.append(id)
-	var copied: PackedStringArray = sketch.mirror_entities(packed, axis_id)
-	var out: Array = []
-	for i in range(copied.size()):
-		out.append(copied[i])
-	if not out.is_empty():
-		_undo_note("Mirror")
-		run_solve()
-	elif geo_ids.size() > 0:
-		status.emit("Mirror: select geometry plus one axis line")
-	_redraw()
-	return out
-
+	return _ensure_ops().mirror_selected()
 
 func _axis_line_in_selection() -> String:
-	var construction := ""
-	var first_line := ""
-	for id in selected:
-		if str(sketch.entity_info(id).get("type", "")) != "line":
-			continue
-		if first_line == "":
-			first_line = id
-		if sketch.is_construction(id) and construction == "":
-			construction = id
-	return construction if construction != "" else first_line
+	return _ensure_ops()._axis_line_in_selection()
 
-
-## Convert pierce / edge intersection points into sketch points (and optional lines).
 func convert_pierce_points() -> int:
-	var n := 0
-	for ip in intersection_points:
-		sketch.add_point(ip.x, ip.y)
-		n += 1
-	if n == 0:
-		status.emit("Convert: no pierce points on this plane")
-	else:
-		_undo_note("Convert")
-		status.emit("Converted %d pierce points" % n)
-		_redraw()
-	return n
+	return _ensure_ops().convert_pierce_points()
 
-
-## Sketch chamfer: trim two lines and add a connecting segment.
 func chamfer_selected(distance: float) -> String:
-	if selected.size() != 2:
-		status.emit("Chamfer needs 2 lines")
-		return ""
-	# Approximate: fillet with tiny radius then replace arc with line — simpler:
-	# offset endpoints along each line by distance and connect.
-	var ia: Dictionary = sketch.entity_info(selected[0])
-	var ib: Dictionary = sketch.entity_info(selected[1])
-	if ia.get("type") != "line" or ib.get("type") != "line":
-		status.emit("Chamfer needs 2 lines")
-		return ""
-	# Find shared corner.
-	var pts_a := [ia["start"], ia["end"]]
-	var pts_b := [ib["start"], ib["end"]]
-	var corner: Variant = null
-	var a_other: Vector2
-	var b_other: Vector2
-	for pa in pts_a:
-		for pb in pts_b:
-			if pa.distance_to(pb) < 1e-3:
-				corner = pa
-				a_other = pts_a[1] if pa.distance_to(pts_a[0]) < 1e-3 else pts_a[0]
-				b_other = pts_b[1] if pb.distance_to(pts_b[0]) < 1e-3 else pts_b[0]
-	if corner == null:
-		status.emit("Chamfer: lines must share a corner")
-		return ""
-	var c: Vector2 = corner
-	var da := (a_other - c).normalized() * distance
-	var db := (b_other - c).normalized() * distance
-	var p1 := c + da
-	var p2 := c + db
-	# Shorten both lines to the chamfer points.
-	sketch.set_entity_geometry(selected[0], {"start": p1, "end": a_other})
-	sketch.set_entity_geometry(selected[1], {"start": p2, "end": b_other})
-	var cid: String = sketch.add_line(p1.x, p1.y, p2.x, p2.y)
-	_undo_note("Chamfer")
-	run_solve()
-	_redraw()
-	return cid
+	return _ensure_ops().chamfer_selected(distance)
 
-
-## Group selection into a named sketch block.
 func create_block(block_name: String) -> bool:
-	if selected.is_empty() or block_name == "":
-		return false
-	var ids := PackedStringArray()
-	for id in selected:
-		ids.append(id)
-	blocks[block_name] = ids
-	status.emit("Block “%s” (%d entities)" % [block_name, ids.size()])
-	return true
+	return _ensure_ops().create_block(block_name)
 
-
-## Place a fit polyline spline through successive clicks (commit with end_chain).
 func _commit_spline() -> void:
-	if _spline_pts.size() < 2:
-		_spline_pts.clear()
-		return
-	# Commit as a kernel spline entity (fit points). Preview samples the same
-	# GeomAPI_Interpolate curve.
-	var fit: PackedVector2Array = []
-	for p in _spline_pts:
-		fit.push_back(p)
-	if fit.size() >= 2:
-		sketch.add_spline(fit)
-	_spline_pts.clear()
-	_redraw()
-
+	return _ensure_ops()._commit_spline()
 
 func spline_handle_mode() -> String:
-	return spline_edit.mode
-
+	return _ensure_ops().spline_handle_mode()
 
 func set_spline_handle_mode(mode: String) -> void:
-	spline_edit.set_mode(mode)
-	_redraw()
-	_update_preview()
-	if selected.size() == 1:
-		var info: Dictionary = sketch.entity_info(selected[0])
-		if info.get("type", "") == "spline":
-			status.emit(_SketchSplineEdit.property_label(info) + " — " + spline_edit.mode)
-
+	return _ensure_ops().set_spline_handle_mode(mode)
 
 func toggle_spline_comb() -> bool:
-	var on := spline_edit.toggle_comb()
-	_redraw()
-	_update_preview()
-	status.emit("Curvature comb " + ("on" if on else "off"))
-	return on
-
+	return _ensure_ops().toggle_spline_comb()
 
 func spline_property_label() -> String:
-	if sketch == null or selected.size() != 1:
-		return ""
-	var info: Dictionary = sketch.entity_info(selected[0])
-	if info.get("type", "") != "spline":
-		return ""
-	return _SketchSplineEdit.property_label(info)
-
+	return _ensure_ops().spline_property_label()
 
 func _spline_handle_pos(info: Dictionary, part: String) -> Vector2:
-	if part.begins_with("fit:"):
-		var fits: Array = info.get("fit_points", [])
-		var i := int(part.substr(4))
-		if i >= 0 and i < fits.size():
-			return fits[i]
-	elif part.begins_with("pole:"):
-		var poles: Array = info.get("poles", [])
-		var j := int(part.substr(5))
-		if j >= 0 and j < poles.size():
-			return poles[j]
-	elif part == "tan_start":
-		return (info.get("start", Vector2.ZERO) as Vector2) + (info.get("start_tangent", Vector2.ZERO) as Vector2)
-	elif part == "tan_end":
-		return (info.get("end", Vector2.ZERO) as Vector2) + (info.get("end_tangent", Vector2.ZERO) as Vector2)
-	return Vector2.ZERO
+	return _ensure_ops()._spline_handle_pos(info, part)
 
-
-## Dense polyline of the kernel interpolating spline (same curve as the solid).
 func _densify_fit_spline(pts: Array[Vector2]) -> Array[Vector2]:
-	var densified: Array[Vector2] = []
-	if pts.size() < 2:
-		return densified
-	var fit := PackedVector2Array()
-	for p in pts:
-		fit.append(p)
-	if sketch != null and sketch.has_method("interpolate_spline"):
-		var sampled: PackedVector2Array = sketch.interpolate_spline(fit, maxi(16, pts.size() * 8))
-		for i in range(sampled.size()):
-			densified.append(sampled[i])
-		if densified.size() >= 2:
-			return densified
-	return pts.duplicate()
+	return _ensure_ops()._densify_fit_spline(pts)
+
 func trim_at(pos2: Vector2) -> bool:
 	return _ensure_trim().trim_at(pos2)
 
@@ -3356,72 +3122,18 @@ func esc_keep_sketch() -> String:
 	return ""
 func cancel_pending_dim_pick() -> void:
 	return _ensure_smart_dim().cancel_pending_dim_pick()
-
-
-
 func _convert_edge_click(uv: Vector2) -> void:
-	_convert_silhouette_at(uv)
+	return _ensure_ops()._convert_edge_click(uv)
 
-
-## Project a silhouette / pierce edge at `uv`. Returns the new entity id.
 func _convert_silhouette_at(uv: Vector2) -> String:
-	if sketch == null or view == null or view.doc == null:
-		return ""
-	var ctx := SketchConvertEdge.Context.new()
-	ctx.doc = view.doc
-	ctx.view = view
-	ctx.plane = plane
-	ctx.sketch = sketch
-	ctx.host_face_id = host_face_id
-	ctx.support_host = support_host
-	ctx.support_normal = support_normal
-	ctx.ensure_feature = _ensure_sketch_feature
-	ctx.adopt = _adopt_converted_sketch
-	ctx.commit = func(label: String) -> void:
-		_undo_note(label)
-		run_solve()
-		_redraw()
-	ctx.status = func(text: String) -> void:
-		status.emit(text)
-	ctx.fallback = convert_pierce_points
-	var id := SketchConvertEdge.new(ctx).click(uv)
-	host_face_id = ctx.host_face_id
-	return id
-
+	return _ensure_ops()._convert_silhouette_at(uv)
 
 func _offset_click(uv: Vector2) -> void:
-	if offset_ui == null or sketch == null or view == null or view.doc == null:
-		return
-	var ctx := SketchOffset.Context.new()
-	ctx.doc = view.doc
-	ctx.view = view
-	ctx.plane = plane
-	ctx.sketch = sketch
-	ctx.host_face_id = host_face_id
-	ctx.support_host = support_host
-	ctx.support_normal = support_normal
-	ctx.ensure_feature = _ensure_sketch_feature
-	ctx.adopt = _adopt_converted_sketch
-	ctx.nearest_entity = _nearest_entity_at
-	ctx.pick_tol = _pick_tolerance()
-	ctx.selected = selected.duplicate()
-	ctx.commit = func(label: String) -> void:
-		_undo_note(label)
-		run_solve()
-		_redraw()
-	ctx.status = func(text: String) -> void:
-		status.emit(text)
-	offset_ui.click(ctx, uv)
-	host_face_id = ctx.host_face_id
-
+	return _ensure_ops()._offset_click(uv)
 
 func _pattern_centre_click(uv: Vector2) -> void:
-	if pattern_ui == null or sketch == null:
-		return
-	if pattern_ui.pick_centre(sketch, uv, _pick_tolerance()):
-		status.emit("Pattern centre at (%.4f, %.4f)" % [pattern_ui.centre.x, pattern_ui.centre.y])
-	else:
-		status.emit("Pattern centre is the origin")
+	return _ensure_ops()._pattern_centre_click(uv)
+
 func _smart_dim_kind(ref: Dictionary) -> SmartDimTable.End:
 	return _ensure_smart_dim()._smart_dim_kind(ref)
 
@@ -4047,72 +3759,15 @@ func _free_trim_trail() -> void:
 
 func split_at(pos2: Vector2) -> bool:
 	return _ensure_trim().split_at(pos2)
-
-
-
-## Load an underlay image onto the sketch plane (trace with existing tools).
 func set_sketch_picture(tex: Texture2D, size: Vector2 = Vector2(100, 100)) -> void:
-	sketch_picture = tex
-	sketch_picture_size = size
-	_rebuild_picture()
+	return _ensure_ops().set_sketch_picture(tex, size)
 
 func _rebuild_picture() -> void:
-	if _picture_node != null:
-		_picture_node.queue_free()
-		_picture_node = null
-	if sketch_picture == null or not active:
-		return
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hx := sketch_picture_size.x * 0.5
-	var hy := sketch_picture_size.y * 0.5
-	var corners := [
-		_to3(Vector2(-hx, -hy)),
-		_to3(Vector2(hx, -hy)),
-		_to3(Vector2(hx, hy)),
-		_to3(Vector2(-hx, hy)),
-	]
-	var uvs := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-	st.set_uv(uvs[0]); st.add_vertex(corners[0])
-	st.set_uv(uvs[1]); st.add_vertex(corners[1])
-	st.set_uv(uvs[2]); st.add_vertex(corners[2])
-	st.set_uv(uvs[0]); st.add_vertex(corners[0])
-	st.set_uv(uvs[2]); st.add_vertex(corners[2])
-	st.set_uv(uvs[3]); st.add_vertex(corners[3])
-	_picture_node = MeshInstance3D.new()
-	_picture_node.mesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_texture = sketch_picture
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1, 1, 1, 0.55)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_picture_node.material_override = mat
-	add_child(_picture_node)
+	return _ensure_ops()._rebuild_picture()
 
-
-## Instantiate a named block by translating a copy of its entities.
 func place_block(block_name: String, offset: Vector2) -> Array:
-	if not blocks.has(block_name):
-		status.emit("Unknown block: %s" % block_name)
-		return []
-	var out: Array = []
-	var ids: PackedStringArray = blocks[block_name]
-	for id in ids:
-		var info: Dictionary = sketch.entity_info(id)
-		match str(info.get("type", "")):
-			"line":
-				var a: Vector2 = info["start"] + offset
-				var b: Vector2 = info["end"] + offset
-				out.append(sketch.add_line(a.x, a.y, b.x, b.y))
-			"circle":
-				var c: Vector2 = info["center"] + offset
-				out.append(sketch.add_circle(c.x, c.y, float(info["radius"])))
-			"point":
-				var p: Vector2 = info.get("position", Vector2.ZERO) + offset
-				out.append(sketch.add_point(p.x, p.y))
-	_redraw()
-	return out
+	return _ensure_ops().place_block(block_name, offset)
+
 
 
 ## Delete selected sketch entities (geometry).
