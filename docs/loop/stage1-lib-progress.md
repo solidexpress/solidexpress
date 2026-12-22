@@ -68,6 +68,7 @@ CMake globs `src/*.cpp`. sketch.cpp keeps ctor, plane, contour wrappers.
 - 10K-c3: `sx_document_features.cpp` **1206**. sx_document.cpp **2025 → 903**. Objects compile.
 - 10K-c4: `sx_document_assembly.cpp` **310**. sx_document.cpp **903 → 677**. Objects compile.
 - 10K-c5: `sx_document_print.cpp` **199**. sx_document.cpp **677 → 562**. Objects compile.
+- 10K-c6: `sx_document_files.cpp` **264**. sx_document.cpp **562 → 382** (ctor + `_bind_methods` only). bind_methods byte-identical to `dfe67a49`.
 
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
