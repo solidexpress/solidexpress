@@ -61,8 +61,7 @@ func _stub(ctx: FilmContext) -> void:
 	_rect(sm, Rect2(0.0, -PLATE_HALF_Y, SpannerFixture.mm("CENTER"), PLATE_HALF_Y * 2.0))
 	var thick := SpannerFixture.mm("HANDLE_T")
 	sm.finish_extrude(thick, "new", "midplane")
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return not sm.active, 60)
 	check(not sm.active, "plate extruded")
 	check(ctx.view.doc.body_ids().size() == 1, "one body after plate")
 	var body := SpannerFixture.only_body(ctx)
@@ -76,8 +75,7 @@ func _stub(ctx: FilmContext) -> void:
 	check(sm.active, "face sketch is active")
 	_rect(sm, POCKET)
 	sm.finish_extrude(SpannerFixture.mm("CUT_D"), "cut", "blind")
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return not sm.active, 60)
 	check(not sm.active, "cut closed the sketch")
 	check(ctx.view.doc.body_ids().size() == 1, "one body after cut")
 	var plus := _hit_z(ctx, Vector3(PROBE.x, PROBE.y, 20.0), Vector3(0, 0, -1))
@@ -135,8 +133,7 @@ func _mirror_cut(ctx: FilmContext) -> void:
 	if ok == null:
 		return
 	await FilmUI.click_control(ctx, ok, FilmUICues.alert("OK", "Mirror OK cut"))
-	for _i in 16:
-		await process_frame
+	await eventually(func(): return str(ctx.main.status_label.text).contains("Mirrored"), 60)
 	var status_text := str(ctx.main.status_label.text)
 	check(status_text.contains("Mirrored"), "status names Mirror (got '%s')" % status_text)
 

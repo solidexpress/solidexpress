@@ -315,8 +315,13 @@ func _click_screen_jitter(vp: Viewport, pos: Vector2, jitter: Vector2) -> void:
 
 func _frame_key(vp: Viewport, shift: bool) -> void:
 	await _push_key_local(vp, KEY_F, shift)
-	await create_timer(0.45).timeout
-	await process_frame
+	var cam := vp.get_camera_3d()
+	await eventually(func():
+		if cam == null:
+			return true
+		var tw = cam.get("_view_tween")
+		return tw == null or not tw.is_valid()
+	, 90)
 
 
 func _click_frame(ctx: FilmContext) -> void:
@@ -325,8 +330,10 @@ func _click_frame(ctx: FilmContext) -> void:
 	if frame == null:
 		return
 	await FilmUI.click_control(ctx, frame, FilmUICues.alert("Frame", "HUD Frame"))
-	await create_timer(0.45).timeout
-	await process_frame
+	var cam = ctx.main.camera
+	await eventually(func():
+		return cam._view_tween == null or not cam._view_tween.is_valid()
+	, 90)
 
 
 func _push_key_local(vp: Viewport, keycode: Key, shift: bool) -> void:

@@ -47,8 +47,7 @@ func _write_fixtures(ctx: FilmContext) -> Dictionary:
 	var pipe := PipeFixture.build_final(ctx.view.doc)
 	check(pipe != "", "pipe body (%s)" % ctx.view.doc.last_graph_error())
 	ctx.view.graph_changed()
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return ctx.view.doc.body_ids().size() > 0, 60)
 	var pipe_sxp := OUT.path_join("pipe.sxp")
 	var pipe_mf := OUT.path_join("pipe.3mf")
 	var pipe_body := str(ctx.view.doc.body_ids()[0]) if ctx.view.doc.body_ids().size() > 0 else pipe

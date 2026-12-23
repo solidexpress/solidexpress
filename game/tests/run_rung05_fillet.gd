@@ -35,8 +35,7 @@ func _run() -> void:
 		ctx.main.queue_free()
 		return
 	ctx.view.graph_changed()
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return ctx.view.doc.body_ids().size() == 1, 60)
 	check(ctx.view.doc.body_ids().size() == 1, "one body after reshell")
 	await _fillet_rims(ctx)
 	ctx.main.queue_free()
@@ -69,8 +68,7 @@ func _fillet_rims(ctx: FilmContext) -> void:
 		return
 	await _type_radius(ctx, 5.0)
 	await SxInput.push_key(ctx.main.get_viewport(), KEY_ENTER)
-	for _i in 16:
-		await process_frame
+	await eventually(func(): return _fillet_count(ctx) == fillets0 + 1, 60)
 	check(_fillet_count(ctx) == fillets0 + 1, "one fillet feature")
 	check(_feature_count(ctx) == before + 1, "one new feature")
 	var applied := "" if ctx.main.status_label == null else str(ctx.main.status_label.text)

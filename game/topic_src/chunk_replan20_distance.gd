@@ -140,6 +140,9 @@ func _case_prefix(ctx: FilmContext, ex: String) -> void:
 	var err_before := str(ctx.view.doc.last_graph_error())
 	_log.clear()
 	_type_text(ctx.main.get_viewport(), "1")
+	# Prefix debounce is wall-clock: keep pumping frames so a delayed write
+	# would still show up. Do not convert to eventually (would return on the
+	# first quiet frame and weaken the assertion).
 	for _i in 300:
 		await suite.process_frame
 	var blob := _blob(ctx)
@@ -281,6 +284,7 @@ func _case_tight_fillet(ctx: FilmContext) -> void:
 	var err_before := str(ctx.view.doc.last_graph_error())
 	_log.clear()
 	_type_text(ctx.main.get_viewport(), "1")
+	# Same prefix debounce as the 300-frame case; keep the elapsed wait.
 	for _i in 60:
 		await suite.process_frame
 	var blob := _blob(ctx)

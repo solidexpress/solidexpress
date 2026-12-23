@@ -617,14 +617,19 @@ func _connect() -> bool:
 	var err := _peer.connect_to_host("127.0.0.1", PORT)
 	if err != OK:
 		return false
-	for _i in 40:
+	var done := [false, false]
+	await eventually(func():
 		_peer.poll()
-		if _peer.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+		var st := _peer.get_status()
+		if st == StreamPeerTCP.STATUS_CONNECTED:
+			done[0] = true
 			return true
-		if _peer.get_status() == StreamPeerTCP.STATUS_ERROR:
-			return false
-		await process_frame
-	return false
+		if st == StreamPeerTCP.STATUS_ERROR:
+			done[1] = true
+			return true
+		return false
+	, 60)
+	return bool(done[0])
 
 
 func _rpc(req: Dictionary) -> Dictionary:

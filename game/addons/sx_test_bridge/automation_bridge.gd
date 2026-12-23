@@ -782,7 +782,14 @@ func _run(req: Dictionary) -> Dictionary:
 		if ix != null:
 			res["disposition"] = str(ix.last_click_disposition)
 		res["focus"] = _focus_path()
-		res["status"] = _status_text()
+		# Hover is the one command that asserts the live hint. Every other
+		# action reports the last `kind=result` sentence so a slow-frame
+		# `_hint_tick` cannot replace "Sketch saved" with "Face — click…".
+		if cmd == "hover":
+			res["status"] = _live_status_text()
+		else:
+			res["status"] = _result_status_text()
+		res["hover_hint"] = _hover_hint_text()
 	if cmd == "dialog_dir":
 		_reselect_file_dialog_name()
 	return res
@@ -2317,7 +2324,9 @@ func _state_full() -> Dictionary:
 	var cam = main.get("camera")
 	var ix = main.get("interaction")
 	return {
-		"status": _status_text(),
+		"status": _result_status_text(),
+		"status_label": _live_status_text(),
+		"hover_hint": _hover_hint_text(),
 		"focus": _focus_path(),
 		"focus_text": _focus_text(),
 		"tool": _tool_state(sm),
@@ -2461,10 +2470,37 @@ func _section_state(view) -> Dictionary:
 
 
 func _status_text() -> String:
+	return _live_status_text()
+
+
+func _live_status_text() -> String:
 	var label = _main().get("status_label")
 	if label == null:
 		return ""
 	return str(label.text)
+
+
+func _result_status_text() -> String:
+	var ui := _ui_build()
+	if ui != null and ui.last_result_status != "":
+		return ui.last_result_status
+	return _live_status_text()
+
+
+func _hover_hint_text() -> String:
+	var ui := _ui_build()
+	if ui == null:
+		return ""
+	return ui._current_hint
+
+
+func _ui_build() -> MainUiBuild:
+	var main := _main()
+	if main == null:
+		return null
+	if main.has_method("_ensure_ui_build"):
+		return main._ensure_ui_build() as MainUiBuild
+	return main.get("ui_build") as MainUiBuild
 
 
 func _dof_text(main: Node) -> String:

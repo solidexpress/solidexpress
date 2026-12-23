@@ -30,8 +30,7 @@ func _run() -> void:
 		ctx.main.queue_free()
 		return
 	ctx.view.graph_changed()
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return ctx.view.doc.body_ids().size() == 1, 60)
 	check(ctx.view.doc.body_ids().size() == 1, "one body after mirror")
 	check(_shell_count(ctx) == 1, "one Shell feature before re-shell")
 	await _reshell_chip(ctx)
@@ -69,8 +68,7 @@ func _reshell_chip(ctx: FilmContext) -> void:
 	field.select_all()
 	await _type_text(ctx.main.get_viewport(), "10")
 	await FilmUI.click_control(ctx, ok_btn, FilmUICues.alert("OK", "Shell 10"))
-	for _i in 16:
-		await process_frame
+	await eventually(func(): return str(ctx.main.status_label.text) == APPLIED, 60)
 	check(str(ctx.main.status_label.text) == APPLIED,
 			"status Shell 10 (got '%s')" % ctx.main.status_label.text)
 	check(ctx.view.doc.body_ids().size() == 1, "one body after re-shell")

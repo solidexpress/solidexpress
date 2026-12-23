@@ -92,6 +92,7 @@ func test_blind_then_second_click() -> void:
 			"A2 last_graph_error empty (got '%s')" % str(doc.last_graph_error()))
 	# A plain body does not use jaw_af. The 10/12/14 chips stay hidden, and a
 	# click at the Extrude pixel after the 600 ms window still must not set it.
+	# Real hold-timer: keep wall time so the guard can expire.
 	await suite.create_timer(0.7).timeout
 	var jaw_box := ctx.main.interaction.find_child("StripJawAF", true, false) as Control
 	var jaw := ctx.main.interaction.find_child("StripJaw12", true, false) as Button

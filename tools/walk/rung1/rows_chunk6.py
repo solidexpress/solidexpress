@@ -4,7 +4,6 @@ from __future__ import annotations
 import math
 import re
 import sys
-import time
 from pathlib import Path
 
 from sxdrive import SxError
@@ -12,6 +11,7 @@ from walk import proc
 from walk.click_budget import check_log
 from walk.gates import parse_suites, parse_tier, run_tier, suite_check_counts, take
 from walk.harness import RowAbort
+from walk.poll import eventually, mtime_can_advance
 from walk.registry import row
 
 class RowsChunk6:
@@ -111,11 +111,25 @@ class RowsChunk6:
         before = self.S()
         mark = self.mark()
         self.d.key("1")
-        time.sleep(0.4)
+        # Prefix "1" must not write a preview. Poll the debounce window and
+        # fail immediately if a write appears.
+        def prefix_wrote() -> bool:
+            self.refresh("status")
+            lines = self.trace_from(mark)
+            return (
+                self.S() != before
+                or "Preview: distance = 1.0" in self.S()
+                or any("[ERROR]" in ln for ln in lines)
+            )
+        wrote = eventually(prefix_wrote, timeout_s=1.5)
         self.refresh("status")
         lines = self.trace_from(mark)
         errors = [ln for ln in lines if "[ERROR]" in ln]
-        self.clause("prefix writes nothing", self.S() == before and "Preview: distance = 1.0" not in self.S() and not errors, f"{before!r} -> {self.S()!r} {errors}")
+        self.clause(
+            "prefix writes nothing",
+            not wrote and self.S() == before and "Preview: distance = 1.0" not in self.S() and not errors,
+            f"{before!r} -> {self.S()!r} {errors}",
+        )
         self.esc()
         self.refresh("status")
         self.clause("cancelled", "cancelled" in self.S().lower() or self.S().startswith("Edits"), self.S())
@@ -169,7 +183,7 @@ class RowsChunk6:
     def row_L7(self) -> None:
         path = Path(self.save_as("wrench-t14.sxp"))
         first = path.stat().st_mtime if path.exists() else 0
-        time.sleep(1.1)
+        mtime_can_advance(first)
         self.d.key("ctrl+s")
         self.refresh("status")
         second = path.stat().st_mtime if path.exists() else 0

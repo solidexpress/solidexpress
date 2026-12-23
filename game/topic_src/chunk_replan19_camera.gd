@@ -42,7 +42,10 @@ func _case_wheel() -> void:
 		check(delta <= 2.0, "same-frame notch %d moves the point %.2f px" % [notch + 1, delta])
 	check(cam.distance < dist_before - 0.01,
 			"three notches zoom in (%.2f -> %.2f)" % [dist_before, cam.distance])
-	await suite.create_timer(2.0).timeout
+	# Was a fixed 2.0 s wait; poll until the Top-view tween has finished.
+	await eventually(func():
+		return cam._view_tween == null or not cam._view_tween.is_valid()
+	, 180)
 	for notch in 3:
 		var before: Vector2 = cam.unproject_position(world)
 		_wheel(ctx.main.get_viewport(), before, true)

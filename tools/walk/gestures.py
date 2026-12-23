@@ -177,6 +177,8 @@ class WalkGestures(Walk):
                 if reply.get("visible"):
                     last_err = f"Export dialog stayed open status={self.S()!r}"
                     self.dismiss_modals()
+                    # Retry backoff after a failed File ▸ Export gesture, not a
+                    # wait for app state — the next attempt opens the dialog again.
                     time.sleep(0.4)
                     continue
                 deadline = time.monotonic() + 20.0
@@ -199,6 +201,7 @@ class WalkGestures(Walk):
                     self.dismiss_modals()
                 except SxError:
                     pass
+            # Retry backoff after a failed export gesture (dialog / tessellate).
             time.sleep(0.5 * (attempt + 1))
         raise SxError(f"export_3mf {name} failed after retries: {last_err}")
 
@@ -228,6 +231,7 @@ class WalkGestures(Walk):
                     self.dismiss_modals()
                 except SxError:
                     pass
+            # Retry backoff after a failed File ▸ Open gesture.
             time.sleep(0.4 * (attempt + 1))
         raise SxError(f"open_file {name} failed after retries: {last_err}")
 

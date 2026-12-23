@@ -39,9 +39,13 @@ func _run() -> void:
 		check(vis, "top view neck y=%.1f sample is visible (near.z=%.3f first.z=%.3f)" % [neck["y"], near["point"].z, first_z])
 	for key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_6, KEY_7]:
 		_push_key_local(ctx.main.get_viewport(), key, false)
-		await suite.create_timer(0.4).timeout
+		await eventually(func():
+			return cam._view_tween == null or not cam._view_tween.is_valid()
+		, 90)
 		_push_key_local(ctx.main.get_viewport(), KEY_F, false)
-		await suite.create_timer(0.4).timeout
+		await eventually(func():
+			return cam._view_tween == null or not cam._view_tween.is_valid()
+		, 90)
 		for neck in necks:
 			var lines: Dictionary = ctx.view.doc.get_edge_lines(body)
 			var pts: PackedVector3Array = lines[neck["id"]]

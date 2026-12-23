@@ -8,6 +8,9 @@ var suite: SceneTree
 func check(cond: bool, what: String) -> void:
 	suite.check(cond, what)
 
+func eventually(predicate: Callable, max_frames: int = 120) -> bool:
+	return await Eventually.until(suite, predicate, max_frames)
+
 func listen_status(main) -> void:
 	suite.listen_status(main)
 
