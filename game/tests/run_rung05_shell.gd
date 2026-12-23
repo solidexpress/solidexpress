@@ -71,8 +71,7 @@ func _cylinder(ctx: FilmContext) -> void:
 	check(ex != null and ex.is_visible_in_tree(), "finish:Extrude is visible")
 	if ex != null:
 		await FilmUI.click_control(ctx, ex, FilmUICues.alert("OK", "Extrude Blind 250"))
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return ctx.view.doc.body_ids().size() == 1, 60)
 	var bodies: PackedStringArray = ctx.view.doc.body_ids()
 	check(bodies.size() == 1, "one body after Blind 250 (got %d)" % bodies.size())
 	check(str(ctx.main.status_label.text).contains("250"),
@@ -143,8 +142,7 @@ func _shell_chip(ctx: FilmContext) -> void:
 	check(field.text == "5", "field returns to 5 after refusal (got '%s')" % field.text)
 	await _type_thickness(ctx, field, "10")
 	await FilmUI.click_control(ctx, ok_btn, FilmUICues.alert("OK", "Shell 10"))
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return str(ctx.main.status_label.text) == APPLIED, 60)
 	check(str(ctx.main.status_label.text) == APPLIED,
 			"status Shell 10 (got '%s')" % ctx.main.status_label.text)
 	check(ctx.view.doc.body_ids().size() == 1, "one body after shell")

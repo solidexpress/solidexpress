@@ -9,6 +9,10 @@ var status_log := PackedStringArray()
 var status_echo := false
 
 
+func eventually(predicate: Callable, max_frames: int = 120) -> bool:
+	return await Eventually.until(self, predicate, max_frames)
+
+
 func check(cond: bool, what: String) -> void:
 	checks += 1
 	if cond:

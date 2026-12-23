@@ -694,6 +694,7 @@ func _stage_s7(ctx: FilmContext) -> void:
 	check(_grab().begins_with("Opened ") and _grab().contains("blank.sxp"), "Open blank (`%s`)" % _grab())
 	var opened_at := Time.get_ticks_msec()
 	var hover := FilmUI.model_to_screen(ctx, Vector3(100, 0, 5))
+	# 1.5 s hold-timer for Opened vs hover hint (STATUS_HOLD_MS).
 	for i in 40:
 		await _motion(ctx.main.get_viewport(), hover + Vector2(float(i % 5) - 2.0, float(i % 3)))
 		var slot := opened_at + int(float(i + 1) / 40.0 * 1500.0)

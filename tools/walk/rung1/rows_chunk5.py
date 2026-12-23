@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 
 from sxdrive import SxError
+from walk.poll import eventually
 from walk.registry import row
 
 class RowsChunk5:
@@ -102,7 +103,10 @@ class RowsChunk5:
         self.refresh("status")
         self.clause("tab releases", "Top view" in self.S(), f"{got} {self.S()}")
         self.click("finish:PanelRadius")
-        time.sleep(0.3)
+        eventually(
+            lambda: "Radius" in str(self.refresh("focus").get("focus", "")),
+            timeout_s=2.0,
+        )
         self.click("finish:PanelRadius")
         self.refresh("status", "focus")
         self.clause("second click stays", "Selected face" not in self.S() and "Radius" in str(self.st.get("focus", "")), f"{self.S()} {self.st.get('focus')}")

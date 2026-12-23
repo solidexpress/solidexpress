@@ -50,8 +50,7 @@ func _case(ctx: FilmContext) -> void:
 	print("  heads contours: %s" % dumped)
 	sm.finish_extrude(SpannerFixture.mm("HEAD_T"), "new", "midplane", 0.0, "one_side", false,
 			[c_idx, ring_idx])
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return not sm.active, 60)
 	check(not sm.active, "heads extrude closed the sketch")
 	check(ctx.view.doc.body_ids().size() >= 1, "body after heads (got %d)" % ctx.view.doc.body_ids().size())
 	var heads_vol := -1.0
@@ -73,8 +72,7 @@ func _case(ctx: FilmContext) -> void:
 		return
 	sm.finish_extrude(SpannerFixture.mm("HANDLE_T"), "fuse", "midplane", 0.0, "one_side", false,
 			[handle_idx])
-	for _i in 16:
-		await process_frame
+	await eventually(func(): return not sm.active, 60)
 	check(not sm.active, "handle extrude closed the sketch")
 	check(ctx.view.doc.body_ids().size() == 1, "one body after merge (got %d)" % ctx.view.doc.body_ids().size())
 	print("  fused last=%s" % _last_status())

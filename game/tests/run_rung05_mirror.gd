@@ -109,8 +109,7 @@ func _cylinder(ctx: FilmContext) -> void:
 	check(ex != null and ex.is_visible_in_tree(), "finish:Extrude is visible")
 	if ex != null:
 		await FilmUI.click_control(ctx, ex, FilmUICues.alert("OK", "Extrude Blind 250"))
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return ctx.view.doc.body_ids().size() == 1, 60)
 	check(ctx.view.doc.body_ids().size() == 1, "one body after Blind 250")
 
 
@@ -153,8 +152,7 @@ func _shell_ends(ctx: FilmContext) -> void:
 	field.select_all()
 	await _type_text(ctx.main.get_viewport(), "10")
 	await FilmUI.click_control(ctx, ok_btn, FilmUICues.alert("OK", "Shell 10"))
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return ctx.view.doc.body_ids().size() == 1, 60)
 	check(ctx.view.doc.body_ids().size() == 1, "one body after shell")
 
 
@@ -175,8 +173,7 @@ func _flange(ctx: FilmContext) -> void:
 	check(ex != null and ex.is_visible_in_tree(), "finish:Extrude Fuse")
 	if ex != null:
 		await FilmUI.click_control(ctx, ex, FilmUICues.alert("OK", "Fuse Blind 10"))
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return ctx.view.doc.body_ids().size() == 1, 60)
 	check(ctx.view.doc.body_ids().size() == 1, "one body after flange")
 
 
@@ -205,8 +202,7 @@ func _cut(ctx: FilmContext) -> void:
 	check(ex != null and ex.is_visible_in_tree(), "finish:Extrude Cut")
 	if ex != null:
 		await FilmUI.click_control(ctx, ex, FilmUICues.alert("OK", "Cut Blind 10"))
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return not ctx.main.sketch_mode.active, 60)
 
 
 func _pattern_eight(ctx: FilmContext) -> void:
@@ -280,8 +276,7 @@ func _a17_four_features(ctx: FilmContext) -> void:
 	if ok == null:
 		return
 	await FilmUI.click_control(ctx, ok, FilmUICues.alert("OK", "Mirror OK four features"))
-	for _i in 16:
-		await process_frame
+	await eventually(func(): return str(ctx.main.status_label.text).contains("Mirrored"), 60)
 	check(ctx.view.doc.body_ids().size() == 1, "one body after feature mirror")
 	var status_text := str(ctx.main.status_label.text)
 	check(status_text.contains("Mirrored"),

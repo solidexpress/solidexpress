@@ -246,9 +246,18 @@ class RowsChunk2:
                 break
             self.click(sketch=[300, 80], no_frame=True)
         self.clause("wall", hit, got)
-        s1 = self.esc()
-        s2 = self.esc()
-        self.clause("esc", "Selection cleared" in s1 and "Sketch saved" in s2, s1 + " | " + s2)
+        mark = self.mark()
+        self.esc()
+        self.esc()
+        texts = self.result_texts(mark)
+        joined = " | ".join(texts)
+        self.clause(
+            "esc",
+            any("Selection cleared" in t for t in texts)
+            and any(t.strip() == "Sketch saved" or t.startswith("Sketch saved") for t in texts),
+            joined or self.S(),
+        )
+        self.clause("sketch closed", not self._sketch_active(), str(self.st.get("sketch") or {}))
         self.menu("View", "Timeline")
         self.d.key("ctrl+z")
         undone = self.refresh("status", "timeline")

@@ -5,6 +5,9 @@ extends RefCounted
 var host: Node
 
 var _current_hint := ""
+## Last `kind == "result"` sentence. Hover hints (`hint` / `restore`) write the
+## live label after the hold, but tests that assert a command result read this.
+var last_result_status := ""
 var _draw_bom: CheckBox
 var _draw_front: CheckBox
 var _draw_iso: CheckBox
@@ -966,6 +969,8 @@ func _set_status_label(text: String, kind: String) -> void:
 	var main = host
 	if status_label == null:
 		return
+	if kind == "result":
+		last_result_status = text
 	status_label.text = text
 	var trace =  OS.get_environment("SX_INPUT_TRACE") == "1"
 	if not trace and SxUi.trace_enabled():
