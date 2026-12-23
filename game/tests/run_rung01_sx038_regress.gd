@@ -97,7 +97,7 @@ func _n14_host_face(ctx: FilmContext) -> void:
 	await _save_shortcut(ctx)
 	_grab()
 	check(_grab().begins_with("Saved"), "wrench saved before opening blank (`%s`)" % _grab())
-	var path := _blank_sxp if _blank_sxp != "" else OUT.path_join("blank.sxp")
+	var path: String = _blank_sxp if _blank_sxp != "" else OUT.path_join("blank.sxp")
 	await _open_sxp(ctx, path)
 	_grab()
 	check(_grab().begins_with("Opened ") and _grab().contains("blank.sxp"),

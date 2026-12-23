@@ -36,9 +36,9 @@ var _status_log:
 	set(v):
 		_walk()._status_log = v
 
-var _blank_sxp:
+var _blank_sxp: String:
 	get:
-		return _walk()._blank_sxp
+		return str(_walk()._blank_sxp)
 	set(v):
 		_walk()._blank_sxp = v
 
