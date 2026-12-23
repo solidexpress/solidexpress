@@ -119,7 +119,7 @@ func _add_keep_side_arc(center: Vector2, radius: float, p0: Vector2, p1: Vector2
 		a0 = a1
 		a1 = swap
 	var arc_id: String = sm.sketch.add_arc(center.x, center.y, radius, a0, a1)
-	sm._set_arc_ends(arc_id, center, radius, a0, a1)
+	sm._ensure_draw()._set_arc_ends(arc_id, center, radius, a0, a1)
 	return arc_id
 
 
@@ -365,7 +365,7 @@ func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
 		side_ids[str(s["id"])] = true
 	if sides.size() == 2:
 		for id in sm.sketch.entity_ids():
-			if sm._is_angle_datum_line(id) or side_ids.has(str(id)):
+			if sm._ensure_draw()._is_angle_datum_line(id) or side_ids.has(str(id)):
 				continue
 			var info: Dictionary = sm.sketch.entity_info(id)
 			if str(info.get("type", "")) != "line":
@@ -637,7 +637,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 			for id in dids:
 				if wall_ids.has(str(id)):
 					names_wall = true
-				if sm._is_angle_datum_line(str(id)):
+				if sm._ensure_draw()._is_angle_datum_line(str(id)):
 					names_datum = true
 			if names_wall or names_datum:
 				jaw_angle = float(dim.get("value", 0.0))
@@ -1305,7 +1305,7 @@ func _seal_tangent_bosses() -> void:
 			h0 = h1
 			h1 = sh
 		var arc_id: String = sm.sketch.add_arc(c.x, c.y, rad, a0, a1)
-		sm._set_arc_ends(arc_id, c, rad, a0, a1)
+		sm._ensure_draw()._set_arc_ends(arc_id, c, rad, a0, a1)
 		var ainfo: Dictionary = sm.sketch.entity_info(arc_id)
 		var as_: Vector2 = ainfo["start"]
 		var ae: Vector2 = ainfo["end"]
@@ -1445,7 +1445,7 @@ func _append_jaw_preview(im: ImmediateMesh, tip: Vector2) -> void:
 	else:
 		along = sm._tool_points[1] - ctr
 		if along.length() <= 1e-6:
-			sm._append_preview_seg(im, ctr, tip)
+			sm._ensure_draw()._append_preview_seg(im, ctr, tip)
 			return
 		var n0 = Vector2(-along.y, along.x).normalized()
 		half_w = maxf(absf((tip - ctr).dot(n0)), SketchMode.JAW_PREVIEW_MIN_HALF_W_MM)
@@ -1457,7 +1457,7 @@ func _append_jaw_preview(im: ImmediateMesh, tip: Vector2) -> void:
 	var rb = ctr + u - v
 	var rc = ctr + u + v
 	var rd = ctr - u + v
-	sm._append_preview_seg(im, ra, rb)
-	sm._append_preview_seg(im, rb, rc)
-	sm._append_preview_seg(im, rc, rd)
-	sm._append_preview_seg(im, rd, ra)
+	sm._ensure_draw()._append_preview_seg(im, ra, rb)
+	sm._ensure_draw()._append_preview_seg(im, rb, rc)
+	sm._ensure_draw()._append_preview_seg(im, rc, rd)
+	sm._ensure_draw()._append_preview_seg(im, rd, ra)

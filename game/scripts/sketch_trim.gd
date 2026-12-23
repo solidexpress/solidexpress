@@ -108,7 +108,7 @@ func _nearest_construction_line(p: Vector2, max_dist: float) -> Dictionary:
 	for id in sm.sketch.entity_ids():
 		if not sm.sketch.is_construction(id):
 			continue
-		if sm._is_angle_datum_line(id):
+		if sm._ensure_draw()._is_angle_datum_line(id):
 			continue
 		var info: Dictionary = sm.sketch.entity_info(id)
 		if str(info.get("type", "")) != "line":
@@ -230,7 +230,7 @@ func update_trim_drag(pos2: Vector2) -> void:
 		if trim_at(pos2):
 			sm._trim_drag_ids.append(id)
 	sm._trim_hover_id = id
-	sm._update_preview()
+	sm._ensure_draw()._update_preview()
 
 
 
@@ -243,7 +243,7 @@ func end_trim_drag() -> void:
 	_free_trim_trail()
 	if sm._preview_material != null:
 		sm._preview_material.albedo_color = Color(0.5, 0.8, 1.0, 0.8)
-	sm._update_preview()
+	sm._ensure_draw()._update_preview()
 
 
 

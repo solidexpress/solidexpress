@@ -103,7 +103,7 @@ func _sk_spanner_open_end(sm: SketchMode) -> void:
 
 
 func _sk_slot(sm: SketchMode) -> void:
-	sm._add_slot(Vector2(0.0, 0.0), Vector2(40.0, 0.0), 5.0)
+	sm._ensure_draw()._add_slot(Vector2(0.0, 0.0), Vector2(40.0, 0.0), 5.0)
 
 
 func _sk_circle_radius(sm: SketchMode) -> void:

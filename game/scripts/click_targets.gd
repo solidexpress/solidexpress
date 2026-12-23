@@ -57,10 +57,10 @@ func effective_hover() -> Vector2:
 	var sm = host
 	if sm._length_override < 0.0 or not sm.has_single_dof_preview():
 		if sm.tool == SketchMode.Tool.POLYGON and sm._tool_points.size() == 1:
-			return sm._polygon_pointer_tip(sm._tool_points[0], sm._hover)
+			return sm._ensure_draw()._polygon_pointer_tip(sm._tool_points[0], sm._hover)
 		return sm._hover
 	if sm.tool == SketchMode.Tool.ARC and sm.tool_variant == "three_point" and sm._tool_points.size() == 2:
-		return sm._three_point_end_at_radius(sm._tool_points[0], sm._tool_points[1], sm._hover, sm._length_override)
+		return sm._ensure_draw()._three_point_end_at_radius(sm._tool_points[0], sm._tool_points[1], sm._hover, sm._length_override)
 	var last: Vector2 = sm._tool_points[sm._tool_points.size() - 1]
 	var d = sm._hover - last
 	if d.length_squared() < 1e-12:
@@ -714,7 +714,7 @@ func hover(pos2: Vector2) -> void:
 		sm._trim_hover_id = _nearest_trim_entity_at(pos2)
 		sm._hover = pos2
 		sm._hide_infer_hint()
-		sm._update_preview()
+		sm._ensure_draw()._update_preview()
 		sm._ensure_label_layout()._sync_coincident_glyphs()
 		return
 	sm._hover = sm.snap_point(pos2)
@@ -726,7 +726,7 @@ func hover(pos2: Vector2) -> void:
 		if hint != "":
 			sm._infer_label.text = hint
 			sm._infer_label.position = sm._to3(tip + Vector2(2.0, 2.0))
-	sm._update_preview()
+	sm._ensure_draw()._update_preview()
 	sm._ensure_label_layout()._sync_coincident_glyphs()
 	if sm.has_single_dof_preview():
 		sm.preview_distance_changed.emit(sm.preview_distance())

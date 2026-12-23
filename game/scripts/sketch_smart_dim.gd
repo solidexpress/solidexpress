@@ -384,10 +384,10 @@ func _apply_line_length_dim(ref: Dictionary, intent: Dictionary) -> void:
 	# leftover next to a typed 17° (walk 7) or eat the 80 height (walk 6).
 	var span: Vector2 = (info["end"] as Vector2) - (info["start"] as Vector2)
 	var axis_aligned = absf(span.x) <= SketchMode.INFER_TOL or absf(span.y) <= SketchMode.INFER_TOL
-	if str(intent.get("also", "")) == "angle_to_horizontal" and not sm._line_locked_axis(hit) \
+	if str(intent.get("also", "")) == "angle_to_horizontal" and not sm._ensure_draw()._line_locked_axis(hit) \
 			and not axis_aligned and not sm._entity_has_driving_angle(hit):
 		var mid: Vector2 = (info["start"] + info["end"]) * 0.5
-		sm._add_angle_to_horizontal(hit, mid)
+		sm._ensure_draw()._add_angle_to_horizontal(hit, mid)
 		sm.run_solve()
 		sm._redraw()
 

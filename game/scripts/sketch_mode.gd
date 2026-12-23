@@ -1229,7 +1229,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	# scaled tip onto projected model points and steer the arm the wrong way.
 	if has_pending_draw_point():
 		click(_hover)
-	_try_close_open_chain()
+	_ensure_draw()._try_close_open_chain()
 	# Two circles plus tangents split into a holed face. Replace each boss
 	# the lines land on with its outer arc so the blank extrudes solid.
 	# Selecting every contour means "all regions". Seal rewrites the bosses,
@@ -1395,7 +1395,7 @@ func finish_revolve(angle: float = TAU, op: String = "new") -> void:
 	# Close a dangling line chain. Do not weld arc ends onto neighbours —
 	# that pulls them off the circle and GC_MakeArcOfCircle then skips the
 	# rim (candlestick R12.5), which is the open-loop refuse.
-	_try_close_open_chain()
+	_ensure_draw()._try_close_open_chain()
 	var axis_point := Vector2.ZERO
 	var axis_dir := Vector2(0, 1)
 	if selected.size() == 1:
@@ -1794,7 +1794,7 @@ func set_tool(t: Tool) -> void:
 	# Do not clear selection on tool switch — completed geometry must stay
 	# visible/selectable (polygon/circle vanishing after another tool was a bug).
 	_snap_marker = null
-	_update_preview()
+	_ensure_draw()._update_preview()
 	tool_changed.emit(int(t))
 	var hint := tool_arm_hint(t)
 	if hint != "":
@@ -1840,7 +1840,7 @@ func set_tool_variant(v: String) -> void:
 		tool_changed.emit(int(tool))
 	_tool_points.clear()
 	_length_override = -1.0
-	_update_preview()
+	_ensure_draw()._update_preview()
 	status.emit(_variant_arm_hint(v))
 	tool_variant_changed.emit()
 
@@ -1874,8 +1874,6 @@ func cancel_pending_draw() -> void:
 func reject_tiny_draw(pos2: Vector2) -> void:
 	return _ensure_draw().reject_tiny_draw(pos2)
 
-func _try_close_open_chain(tol: float = 0.5, force: bool = false) -> void:
-	return _ensure_draw()._try_close_open_chain(tol, force)
 
 func has_single_dof_preview() -> bool:
 	return _ensure_draw().has_single_dof_preview()
@@ -1897,7 +1895,7 @@ func set_length_override(v: float) -> void:
 		slot_radius = _length_override
 	else:
 		remember_numeric(_length_override)
-	_update_preview()
+	_ensure_draw()._update_preview()
 	preview_distance_changed.emit(_length_override)
 
 
@@ -1956,7 +1954,7 @@ func clear_length_override() -> void:
 	if _length_override < 0.0:
 		return
 	_length_override = -1.0
-	_update_preview()
+	_ensure_draw()._update_preview()
 	if has_single_dof_preview():
 		preview_distance_changed.emit(preview_distance())
 
@@ -2254,7 +2252,7 @@ func begin_drag(pos2: Vector2) -> void:
 		"preview_info": info.duplicate(true),
 		"orig_snap": sketch.snapshot(),
 	}
-	_update_preview()
+	_ensure_draw()._update_preview()
 
 
 ## Update an active drag: write the new geometry into the kernel and re-solve
@@ -2269,7 +2267,7 @@ func update_drag(pos2: Vector2) -> void:
 	run_solve()
 	_redraw()
 	_ensure_label_layout()._rebuild_dimension_labels()
-	_update_preview()
+	_ensure_draw()._update_preview()
 
 
 ## Drop a drag that was only pointer jitter and put the entity back.
@@ -2283,7 +2281,7 @@ func cancel_drag() -> void:
 	_drag.clear()
 	_redraw()
 	_ensure_label_layout()._rebuild_dimension_labels()
-	_update_preview()
+	_ensure_draw()._update_preview()
 
 
 ## End the active drag. A failed solve reverts to the pre-drag geometry.
@@ -2297,7 +2295,7 @@ func end_drag() -> void:
 	_drag.clear()
 	_redraw()
 	_ensure_label_layout()._rebuild_dimension_labels()
-	_update_preview()
+	_ensure_draw()._update_preview()
 
 
 func _restore_drag_snapshot() -> void:
@@ -2778,35 +2776,7 @@ func _loop_area(poly: PackedVector2Array) -> float:
 func click(pos2: Vector2) -> void:
 	return _ensure_draw().click(pos2)
 
-func _click_rect(pos2: Vector2) -> void:
-	return _ensure_draw()._click_rect(pos2)
 
-func _add_rect_lines(a: Vector2, b: Vector2) -> void:
-	return _ensure_draw()._add_rect_lines(a, b)
-
-func _click_circle(pos2: Vector2) -> void:
-	return _ensure_draw()._click_circle(pos2)
-
-func _place_tangent_circle(p1: Vector2, p2: Vector2, side: Vector2) -> void:
-	return _ensure_draw()._place_tangent_circle(p1, p2, side)
-
-func _circumcenter(a: Vector2, b: Vector2, c: Vector2) -> Variant:
-	return _ensure_draw()._circumcenter(a, b, c)
-
-func _three_point_end_at_radius(p1: Vector2, p2: Vector2, hover: Vector2, radius: float) -> Vector2:
-	return _ensure_draw()._three_point_end_at_radius(p1, p2, hover, radius)
-
-func _drive_three_point_radius(aid: String, typed: bool) -> void:
-	return _ensure_draw()._drive_three_point_radius(aid, typed)
-
-func _is_angle_datum_line(id: String) -> bool:
-	return _ensure_draw()._is_angle_datum_line(id)
-
-func _click_arc(pos2: Vector2) -> void:
-	return _ensure_draw()._click_arc(pos2)
-
-func _add_slot(a: Vector2, b: Vector2, half_w: float) -> void:
-	return _ensure_draw()._add_slot(a, b, half_w)
 func has_pending_dim_pick() -> bool:
 	return _ensure_smart_dim().has_pending_dim_pick()
 
@@ -3059,38 +3029,6 @@ static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: flo
 ## as [entity_id, role]; [] when none.
 
 
-func _infer_rect(l1: String, l2: String, l3: String, l4: String) -> void:
-	return _ensure_draw()._infer_rect(l1, l2, l3, l4)
-
-func _pin_rect_corner_at_origin(line_ids: Array) -> void:
-	return _ensure_draw()._pin_rect_corner_at_origin(line_ids)
-
-func _add_centre_rect_dimensions(long_id: String, short_id: String, opp_long_id: String,
-		ctr: Vector2, pt_id: String) -> void:
-	return _ensure_draw()._add_centre_rect_dimensions(long_id, short_id, opp_long_id, ctr, pt_id)
-
-func _add_angle_to_horizontal(line_id: String, through: Vector2, pt_id: String = "",
-		callout: String = "") -> void:
-	return _ensure_draw()._add_angle_to_horizontal(line_id, through, pt_id, callout)
-
-func _line_locked_axis(line_id: String) -> bool:
-	return _ensure_draw()._line_locked_axis(line_id)
-
-func _line_has_angle_dim(line_id: String) -> bool:
-	return _ensure_draw()._line_has_angle_dim(line_id)
-
-func _constrain_quad(l1: String, l2: String, l3: String, l4: String, axis_aligned: bool) -> void:
-	return _ensure_draw()._constrain_quad(l1, l2, l3, l4, axis_aligned)
-
-func _weld_loop(ids: Array) -> void:
-	return _ensure_draw()._weld_loop(ids)
-
-func _weld_slot(top: String, bot: String, cap_a: String, cap_b: String,
-		a: Vector2, b: Vector2, r: float) -> void:
-	return _ensure_draw()._weld_slot(top, bot, cap_a, cap_b, a, b, r)
-
-func _set_arc_ends(id: String, c: Vector2, r: float, sa: float, ea: float) -> void:
-	return _ensure_draw()._set_arc_ends(id, c, r, sa, ea)
 func _dimension_value_for_solver(dim: Dictionary, value: float) -> float:
 	return _ensure_dimension_values()._dimension_value_for_solver(dim, value)
 
@@ -3461,26 +3399,8 @@ func _redraw() -> void:
 	_capture_undo_if_changed()
 
 
-func _append_preview_seg(im: ImmediateMesh, a: Vector2, b: Vector2) -> void:
-	return _ensure_draw()._append_preview_seg(im, a, b)
-
-
-
-func _append_slot_preview(im: ImmediateMesh, a: Vector2, b: Vector2, r: float) -> void:
-	return _ensure_draw()._append_slot_preview(im, a, b, r)
-
-func _polygon_pointer_tip(c: Vector2, p: Vector2) -> Vector2:
-	return _ensure_draw()._polygon_pointer_tip(c, p)
-
-func _polygon_ring_vertices(c: Vector2, tip: Vector2) -> Array[Vector2]:
-	return _ensure_draw()._polygon_ring_vertices(c, tip)
-
 func polygon_preview_vertices() -> Array[Vector2]:
 	return _ensure_draw().polygon_preview_vertices()
-
-func _update_preview() -> void:
-	return _ensure_draw()._update_preview()
-
 
 
 ## Cross at the snap point. Smart Dim never shows it: a centre pick is not a

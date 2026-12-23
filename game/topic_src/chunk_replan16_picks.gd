@@ -351,7 +351,7 @@ func _setup_shaft_slot(ctx: FilmContext) -> bool:
 	if sm == null or not sm.active:
 		check(false, "setup: slot sketch is active")
 		return false
-	sm._add_slot(Vector2(18.5, 0.0), Vector2(168.5, 0.0), 5.0)
+	sm._ensure_draw()._add_slot(Vector2(18.5, 0.0), Vector2(168.5, 0.0), 5.0)
 	sm.finish_extrude(2.5, "cut", "blind")
 	await host.process_frame
 	await host.process_frame

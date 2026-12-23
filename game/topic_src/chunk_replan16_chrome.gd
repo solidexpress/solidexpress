@@ -68,7 +68,7 @@ func _test_c1_camera() -> void:
 	print("  C1 after F label=`%s` locked=%s log_tail=%s" % [
 		_label(main), str(cam.sketch_orientation_locked), str(status_log.slice(maxi(status_log.size() - 4, 0)))])
 	check(saw_fit, "C1 F prints Sketch view fit")
-	sm._add_slot(Vector2(-40.0, 0.0), Vector2(40.0, 0.0), 5.0)
+	sm._ensure_draw()._add_slot(Vector2(-40.0, 0.0), Vector2(40.0, 0.0), 5.0)
 	await host.process_frame
 	var chrome: SketchContextChrome = main.sketch_chrome
 	if chrome != null:

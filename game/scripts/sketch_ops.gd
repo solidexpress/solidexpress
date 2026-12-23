@@ -295,7 +295,7 @@ func set_spline_handle_mode(mode: String) -> void:
 	var sm = host
 	sm.spline_edit.set_mode(mode)
 	sm._redraw()
-	sm._update_preview()
+	sm._ensure_draw()._update_preview()
 	if sm.selected.size() == 1:
 		var info: Dictionary = sm.sketch.entity_info(sm.selected[0])
 		if info.get("type", "") == "spline":
@@ -307,7 +307,7 @@ func toggle_spline_comb() -> bool:
 	var sm = host
 	var on = sm.spline_edit.toggle_comb()
 	sm._redraw()
-	sm._update_preview()
+	sm._ensure_draw()._update_preview()
 	sm.status.emit("Curvature comb " + ("on" if on else "off"))
 	return on
 
