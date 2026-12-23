@@ -1,413 +1,413 @@
-game/tests/topic/src/chunk_replan10_cut.gd:6:# Part 2: an overlapping contour is allowed to be refused, but each attempt asserts the invariant:
-game/tests/topic/src/chunk_replan10_esc.gd:35:func test_jaw_esc_ladder() -> void:
-game/tests/topic/src/chunk_replan10_esc.gd:89:func test_empty_sketch_esc_exits() -> void:
-game/tests/topic/src/chunk_replan10_new.gd:16:func test_new_resets_finish_bar() -> void:
-game/tests/topic/src/chunk_replan10_trim.gd:133:func test_offset_cutter_then_second_click() -> void:
-game/tests/topic/src/chunk_replan10_trim.gd:158:func test_drag_after_success_keeps_jaw() -> void:
-game/tests/topic/src/chunk_replan10_trim.gd:172:func test_cutter_too_far_is_named() -> void:
-game/tests/topic/src/chunk_replan10_trim.gd:185:func test_hole_at_head_still_caps_on_head() -> void:
-game/tests/topic/src/chunk_replan10_trim.gd:197:func test_nothing_under_pointer_is_named() -> void:
-game/tests/topic/src/chunk_replan11_chrome.gd:15:func test_centerline_clears_contours() -> void:
-game/tests/topic/src/chunk_replan11_dim.gd:84:func test_one_click_angle_and_perp_floor() -> void:
-game/tests/topic/src/chunk_replan11_poly.gd:18:func test_typed_and_dragged_hex() -> void:
-game/tests/topic/src/chunk_replan11_poly.gd:107:func test_second_hex_at_ring() -> void:
-game/tests/topic/src/chunk_replan11_trim.gd:85:func test_prefers_cross_jaw_cutter() -> void:
-game/tests/topic/src/chunk_replan11_trim.gd:103:func test_along_jaw_refusal() -> void:
-game/tests/topic/src/chunk_replan11_trim.gd:119:func test_profile_line_cutter_stale_datum() -> void:
-game/tests/topic/src/chunk_replan11_trim.gd:139:func test_toggle_replaces_jaw_cutters() -> void:
-game/tests/topic/src/chunk_replan11_trim.gd:162:func test_toggle_outside_jaw() -> void:
-game/tests/topic/src/chunk_replan12_chiprow.gd:47:	_assert_chip_order(main.sketch_chrome, sm.selection_actions(), "two circles selected")
-game/tests/topic/src/chunk_replan12_chiprow.gd:48:	_assert_chip_row(ctx, "two circles selected")
-game/tests/topic/src/chunk_replan12_chiprow.gd:59:	_assert_chip_row(ctx, "two circles, rail scrolled")
-game/tests/topic/src/chunk_replan12_chiprow.gd:66:	_assert_chip_order(chrome, SIXTEEN_CHIPS, "16-chip case")
-game/tests/topic/src/chunk_replan12_chiprow.gd:67:	_assert_chip_row(ctx, "16-chip case")
-game/tests/topic/src/chunk_replan12_chiprow.gd:78:	_assert_chip_row(ctx, "Smart Dim armed, two circles selected")
-game/tests/topic/src/chunk_replan12_chiprow.gd:82:	_assert_chip_row(ctx, "Smart Dim second-pick")
-game/tests/topic/src/chunk_replan12_chiprow.gd:90:	_assert_chip_row(ctx, "pointer over the rail")
-game/tests/topic/src/chunk_replan12_chiprow.gd:152:func _assert_chip_order(chrome: SketchContextChrome, verbs: Array, why: String) -> void:
-game/tests/topic/src/chunk_replan12_chiprow.gd:173:func _assert_chip_row(ctx: FilmContext, why: String) -> void:
-game/tests/topic/src/chunk_replan12_jaw.gd:5:# sub-threshold half-width floor (formats as width 0.0000) is asserted via
-game/tests/topic/src/chunk_replan12_slotarm.gd:214:func _assert_tool_from_click(main, label: String, want_tool: int, hint_prefix: String) -> void:
-game/tests/topic/src/chunk_replan12_slotarm.gd:299:	await _assert_tool_from_click(main, "Rect", SketchMode.Tool.RECT, "Rect —")
-game/tests/topic/src/chunk_replan12_slotarm.gd:373:		await _assert_tool_from_click(main, str(row[0]), int(row[1]), str(row[2]))
-game/tests/topic/src/chunk_replan12_slotarm.gd:391:		await _assert_tool_from_click(main, "Slot", SketchMode.Tool.SLOT, "Slot —")
-game/tests/topic/src/chunk_replan12_slotarm.gd:392:		await _assert_tool_from_click(main, "Ellipse", SketchMode.Tool.ELLIPSE, "Ellipse —")
-game/tests/topic/src/chunk_replan12_slotarm.gd:393:		await _assert_tool_from_click(main, "Spline", SketchMode.Tool.SPLINE, "Spline —")
-game/tests/topic/src/chunk_replan13_arm.gd:180:func _assert_defaults(chrome: SketchContextChrome, what: String) -> void:
-game/tests/topic/src/chunk_replan13_arm.gd:187:func _assert_dirty(chrome: SketchContextChrome, what: String) -> void:
-game/tests/topic/src/chunk_replan13_arm.gd:194:func _assert_named(main, word: String, prev: String, what: String) -> void:
-game/tests/topic/src/chunk_replan13_arm.gd:253:		await _assert_named(main, word, prev, "rail `%s`" % word)
-game/tests/topic/src/chunk_replan13_arm.gd:264:		await _assert_named(main, "Centerline", prev_line, "chip Centerline")
-game/tests/topic/src/chunk_replan13_arm.gd:281:		await _assert_named(main, str(row[2]), prev_k, "key `%s`" % str(row[0]))
-game/tests/topic/src/chunk_replan13_arm.gd:327:	_assert_dirty(chrome, "sketch A after setting Cut / Up To Surface / 7")
-game/tests/topic/src/chunk_replan13_arm.gd:334:	_assert_defaults(chrome, "new sketch B")
-game/tests/topic/src/chunk_replan13_arm.gd:345:	_assert_defaults(chrome, "re-open A (not owner after B)")
-game/tests/topic/src/chunk_replan13_arm.gd:349:	_assert_dirty(chrome, "sketch A dirtied again")
-game/tests/topic/src/chunk_replan13_arm.gd:358:	_assert_defaults(chrome, "re-open B after a different owner")
-game/tests/topic/src/chunk_replan13_arm.gd:369:	_assert_dirty(chrome, "A before Save As")
-game/tests/topic/src/chunk_replan13_arm.gd:378:	_assert_dirty(chrome, "Save As keeps Cut / Up To Surface / 7")
-game/tests/topic/src/chunk_replan13_chrome.gd:105:	_assert_opaque_popup(hud._views_popup, "PopupPanel", "view_hud._views_popup")
-game/tests/topic/src/chunk_replan13_chrome.gd:106:	_assert_opaque_popup(hud._rename_popup, "PopupPanel", "view_hud._rename_popup")
-game/tests/topic/src/chunk_replan13_chrome.gd:107:	_assert_opaque_popup(ix._orient_popup, "PopupPanel", "viewport_interaction._orient_popup")
-game/tests/topic/src/chunk_replan13_chrome.gd:108:	_assert_opaque_popup(ix._dim_edit_popup, "PopupPanel", "viewport_interaction._dim_edit_popup")
-game/tests/topic/src/chunk_replan13_chrome.gd:109:	_assert_opaque_popup(main._view_popup, "PopupMenu", "main._view_popup")
-game/tests/topic/src/chunk_replan13_chrome.gd:125:		_assert_opaque_popup(pop as Window, "PopupPanel", "timeline %s" % (pop as Node).name)
-game/tests/topic/src/chunk_replan13_chrome.gd:128:func _assert_opaque_popup(win: Window, theme_type: String, label: String) -> void:
-game/tests/topic/src/chunk_replan13_frame.gd:28:func test_blank_sketch_f_fits_both_circles() -> void:
-game/tests/topic/src/chunk_replan13_frame.gd:46:	_assert_both_circles_framed(ctx, "F")
-game/tests/topic/src/chunk_replan13_frame.gd:47:	_assert_sketch_plane(ctx, locked0)
-game/tests/topic/src/chunk_replan13_frame.gd:52:	_assert_both_circles_framed(ctx, "Shift+F")
-game/tests/topic/src/chunk_replan13_frame.gd:53:	_assert_sketch_plane(ctx, locked0)
-game/tests/topic/src/chunk_replan13_frame.gd:65:	_assert_both_circles_framed(ctx, "View HUD Frame")
-game/tests/topic/src/chunk_replan13_frame.gd:66:	_assert_sketch_plane(ctx, locked0)
-game/tests/topic/src/chunk_replan13_frame.gd:72:	_assert_both_circles_framed(ctx, "marking-menu item 20")
-game/tests/topic/src/chunk_replan13_frame.gd:73:	_assert_sketch_plane(ctx, locked0)
-game/tests/topic/src/chunk_replan13_frame.gd:79:	_assert_both_circles_framed(ctx, "marking-menu item 21")
-game/tests/topic/src/chunk_replan13_frame.gd:80:	_assert_sketch_plane(ctx, locked0)
-game/tests/topic/src/chunk_replan13_frame.gd:92:	_assert_both_circles_framed(ctx, "F after Smart Dim 200")
-game/tests/topic/src/chunk_replan13_frame.gd:93:	_assert_sketch_plane(ctx, locked0)
-game/tests/topic/src/chunk_replan13_frame.gd:97:func test_face_sketch_and_exit_3d() -> void:
-game/tests/topic/src/chunk_replan13_frame.gd:118:	_assert_sketch_plane(ctx, locked0)
-game/tests/topic/src/chunk_replan13_frame.gd:136:	_assert_both_circles_framed(ctx, "face-sketch F with entities", 5.0, HEAD_R)
-game/tests/topic/src/chunk_replan13_frame.gd:137:	_assert_sketch_plane(ctx, locked0)
-game/tests/topic/src/chunk_replan13_frame.gd:157:func test_face_sketch_origin_clears_rail() -> void:
-game/tests/topic/src/chunk_replan13_frame.gd:208:func _assert_both_circles_framed(ctx: FilmContext, via: String,
-game/tests/topic/src/chunk_replan13_frame.gd:225:func _assert_sketch_plane(ctx: FilmContext, locked_before: bool) -> void:
-game/tests/topic/src/chunk_replan13_measure.gd:23:func test_circle_must_not_plant() -> void:
-game/tests/topic/src/chunk_replan13_measure.gd:37:	await _assert_sketch_exit_clears(ctx, vp, mo)
-game/tests/topic/src/chunk_replan13_measure.gd:41:func test_select_plants_and_shaft_clears() -> void:
-game/tests/topic/src/chunk_replan13_measure.gd:78:	await _assert_sketch_exit_clears(ctx, vp, mo)
-game/tests/topic/src/chunk_replan13_measure.gd:82:func test_delete_clears_on_next_motion() -> void:
-game/tests/topic/src/chunk_replan13_measure.gd:108:func test_jaw_circle_leaves_no_marks() -> void:
-game/tests/topic/src/chunk_replan13_measure.gd:156:func test_esc_ladder() -> void:
-game/tests/topic/src/chunk_replan13_measure.gd:251:func _assert_sketch_exit_clears(ctx: FilmContext, vp: Viewport, mo: MeasureOverlay) -> void:
-game/tests/topic/src/chunk_replan13_radius.gd:231:	# Do not re-arm before this assert: arm/refresh already copies the panel
-game/tests/topic/src/chunk_replan13_trim.gd:167:func _assert_trim_dims(main, sm: SketchMode, width: float, angle_deg: float, tag: String) -> void:
-game/tests/topic/src/chunk_replan13_trim.gd:203:func test_typed_20_45() -> void:
-game/tests/topic/src/chunk_replan13_trim.gd:214:	_assert_trim_dims(main, sm, 20.0, 45.0, "20/45")
-game/tests/topic/src/chunk_replan13_trim.gd:236:func test_typed_15_30_with_hole() -> void:
-game/tests/topic/src/chunk_replan13_trim.gd:247:	_assert_trim_dims(main, sm, 15.0, 30.0, "15/30")
-game/tests/topic/src/chunk_replan13_typed.gd:42:func test_part_a_polygon_preview(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan13_typed.gd:154:func test_part_b_distance_flash(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan13_typed.gd:182:	_assert_no_old_value(focused_samples, "20", "focused 1/4/Enter")
-game/tests/topic/src/chunk_replan13_typed.gd:185:	_assert_readout_matches_field(focused_samples, "focused 1/4/Enter")
-game/tests/topic/src/chunk_replan13_typed.gd:203:	_assert_no_old_value(after_burst, "20", "unfocused burst")
-game/tests/topic/src/chunk_replan13_typed.gd:206:	_assert_readout_matches_field(after_burst, "unfocused burst")
-game/tests/topic/src/chunk_replan13_typed.gd:237:func _assert_no_old_value(samples: Array[Dictionary], old: String, label: String) -> void:
-game/tests/topic/src/chunk_replan13_typed.gd:247:func _assert_readout_matches_field(samples: Array[Dictionary], label: String) -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:31:func test_part_mode_f_and_hud() -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:62:	_assert_body_in_free_rect(ctx, body, "F all")
-game/tests/topic/src/chunk_replan14_camera.gd:118:	_assert_body_in_free_rect(ctx, body, "F selection")
-game/tests/topic/src/chunk_replan14_camera.gd:126:	_assert_body_in_free_rect(ctx, body, "Shift+F")
-game/tests/topic/src/chunk_replan14_camera.gd:195:func test_hud_frame_with_timeline() -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:216:	_assert_body_in_free_rect(ctx, body, "N6 F")
-game/tests/topic/src/chunk_replan14_camera.gd:239:func test_iso_f_fill() -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:250:	_assert_body_in_free_rect(ctx, body, "Iso persp F")
-game/tests/topic/src/chunk_replan14_camera.gd:254:	_assert_body_in_free_rect(ctx, body, "Iso ortho F")
-game/tests/topic/src/chunk_replan14_camera.gd:258:func test_sketch_session_end_f() -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:288:	_assert_body_in_free_rect(ctx, body, "F after Exit Sketch")
-game/tests/topic/src/chunk_replan14_camera.gd:341:func test_zoom_anchor_matrix() -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:368:	await _assert_anchor_roundtrip(ctx, cam, vp, p, tag)
-game/tests/topic/src/chunk_replan14_camera.gd:369:	await _assert_zoom_out_cap(ctx, cam, vp, body, p, tag)
-game/tests/topic/src/chunk_replan14_camera.gd:370:	await _assert_offscreen_safety_net(ctx, cam, vp, body, tag)
-game/tests/topic/src/chunk_replan14_camera.gd:392:	await _assert_anchor_roundtrip(ctx, cam, vp, p, tag)
-game/tests/topic/src/chunk_replan14_camera.gd:394:	await _assert_zoom_out_from_here(ctx, cam, vp, p, fit_d, tag)
-game/tests/topic/src/chunk_replan14_camera.gd:398:func _assert_anchor_roundtrip(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, p: Vector2, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:430:func _assert_zoom_out_cap(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, body: String, p: Vector2, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:434:	await _assert_zoom_out_from_here(ctx, cam, vp, p, cam.distance, tag)
-game/tests/topic/src/chunk_replan14_camera.gd:437:func _assert_zoom_out_from_here(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, p: Vector2, fit_d: float, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:459:func _assert_offscreen_safety_net(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, body: String, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_camera.gd:484:func _assert_body_in_free_rect(ctx: FilmContext, body: String, via: String) -> void:
-game/tests/topic/src/chunk_replan14_ctxbar.gd:5:# Layout assertions at 1280×800. Run:
-game/tests/topic/src/chunk_replan14_ctxbar.gd:107:		_assert_rect_stable(name, r_body, r_face, r_armed)
-game/tests/topic/src/chunk_replan14_ctxbar.gd:110:	_assert_bar_clear_of_chrome(ctx, bar_body, "body")
-game/tests/topic/src/chunk_replan14_ctxbar.gd:111:	_assert_bar_clear_of_chrome(ctx, bar_face, "face")
-game/tests/topic/src/chunk_replan14_ctxbar.gd:112:	_assert_bar_clear_of_chrome(ctx, bar_armed, "armed")
-game/tests/topic/src/chunk_replan14_ctxbar.gd:113:	_assert_children_inside(strip, bar_armed, ROOT_SIZE, "armed")
-game/tests/topic/src/chunk_replan14_ctxbar.gd:116:	_assert_order(r_body, "body")
-game/tests/topic/src/chunk_replan14_ctxbar.gd:117:	_assert_order(r_face, "face")
-game/tests/topic/src/chunk_replan14_ctxbar.gd:118:	_assert_order(r_armed, "armed")
-game/tests/topic/src/chunk_replan14_ctxbar.gd:163:	_assert_bar_clear_of_chrome(ctx, bar_small, "1024x768")
-game/tests/topic/src/chunk_replan14_ctxbar.gd:164:	_assert_children_inside(strip, bar_small, SMALL_SIZE, "1024x768")
-game/tests/topic/src/chunk_replan14_ctxbar.gd:195:func _assert_rect_stable(name: String, a: Dictionary, b: Dictionary, c: Dictionary) -> void:
-game/tests/topic/src/chunk_replan14_ctxbar.gd:217:func _assert_order(rec: Dictionary, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_ctxbar.gd:231:func _assert_bar_clear_of_chrome(ctx: FilmContext, bar: Rect2, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_ctxbar.gd:273:func _assert_children_inside(strip: Control, bar: Rect2, win: Vector2i, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_ctxbar.gd:288:				_assert_rect_inside(bar, win_r, g.get_global_rect(), tag, g.name)
-game/tests/topic/src/chunk_replan14_ctxbar.gd:290:			_assert_rect_inside(bar, win_r, c.get_global_rect(), tag, c.name)
-game/tests/topic/src/chunk_replan14_ctxbar.gd:293:func _assert_rect_inside(bar: Rect2, win: Rect2, r: Rect2, tag: String, name: String) -> void:
-game/tests/topic/src/chunk_replan14_focuskeys.gd:233:func _assert_top(cam: OrbitCamera, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_focuskeys.gd:241:func _assert_back(cam: OrbitCamera, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_focuskeys.gd:248:func _assert_iso(cam: OrbitCamera, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_focuskeys.gd:325:	_assert_top(cam, "1b after arm")
-game/tests/topic/src/chunk_replan14_focuskeys.gd:350:	_assert_top(cam, "2 strip arrows")
-game/tests/topic/src/chunk_replan14_focuskeys.gd:378:	_assert_back(cam, "3 strip typed 10 Enter")
-game/tests/topic/src/chunk_replan14_focuskeys.gd:418:	_assert_back(cam, "3b strip typed 10 Tab")
-game/tests/topic/src/chunk_replan14_focuskeys.gd:433:	_assert_top(cam, "4 KEY_3")
-game/tests/topic/src/chunk_replan14_focuskeys.gd:471:	_assert_iso(cam, "6 KEY_7")
-game/tests/topic/src/chunk_replan14_focuskeys.gd:501:		_assert_top(cam, "7 panel arrows")
-game/tests/topic/src/chunk_replan14_focuskeys.gd:519:		_assert_back(cam, "7 panel typed 10 Enter")
-game/tests/topic/src/chunk_replan14_focuskeys.gd:532:		_assert_top(cam, "7 KEY_3 after panel")
-game/tests/topic/src/chunk_replan14_polish.gd:375:	await _assert_foreign_dialog_stays_disabled(ctx, "Insert", 10, "nope.sxp",
-game/tests/topic/src/chunk_replan14_polish.gd:377:	await _assert_foreign_dialog_stays_disabled(ctx, "File", 4, "nope.step",
-game/tests/topic/src/chunk_replan14_polish.gd:381:func _assert_foreign_dialog_stays_disabled(ctx: FilmContext, menu: String, id: int, typed: String, desc: String) -> void:
-game/tests/topic/src/chunk_replan14_savelabels.gd:27:func test_save_does_not_change_labels() -> void:
-game/tests/topic/src/chunk_replan14_savelabels.gd:78:	_assert_required_texts(before, "before save")
-game/tests/topic/src/chunk_replan14_savelabels.gd:79:	_assert_no_overlaps(before, glyphs, "before save")
-game/tests/topic/src/chunk_replan14_savelabels.gd:80:	await _assert_jaw_armed_first_glyph(ctx, sm)
-game/tests/topic/src/chunk_replan14_savelabels.gd:103:	_assert_same_layout(before, after_s, "after Ctrl+S")
-game/tests/topic/src/chunk_replan14_savelabels.gd:104:	_assert_required_texts(after_s, "after Ctrl+S")
-game/tests/topic/src/chunk_replan14_savelabels.gd:105:	_assert_no_overlaps(after_s, _glyph_rects(sm), "after Ctrl+S")
-game/tests/topic/src/chunk_replan14_savelabels.gd:121:	_assert_same_layout(before, after, "after Save As")
-game/tests/topic/src/chunk_replan14_savelabels.gd:122:	_assert_required_texts(after, "after Save As")
-game/tests/topic/src/chunk_replan14_savelabels.gd:123:	_assert_no_overlaps(after, _glyph_rects(sm), "after Save As")
-game/tests/topic/src/chunk_replan14_savelabels.gd:161:	_assert_same_texts(before, reopened, "after File → Open")
-game/tests/topic/src/chunk_replan14_savelabels.gd:162:	_assert_required_texts(reopened, "after File → Open")
-game/tests/topic/src/chunk_replan14_savelabels.gd:419:func _assert_jaw_armed_first_glyph(ctx: FilmContext, sm: SketchMode) -> void:
-game/tests/topic/src/chunk_replan14_savelabels.gd:520:func _assert_required_texts(rects: Array, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_savelabels.gd:528:func _assert_no_overlaps(labels: Array, glyphs: Array, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_savelabels.gd:545:func _assert_same_layout(before: Array, after: Array, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_savelabels.gd:546:	_assert_same_texts(before, after, tag)
-game/tests/topic/src/chunk_replan14_savelabels.gd:560:func _assert_same_texts(before: Array, after: Array, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_trim.gd:31:func test_drag_outer_short_opens_jaw() -> void:
-game/tests/topic/src/chunk_replan14_trim.gd:37:	_assert_opened(sm, "outer-short drag")
-game/tests/topic/src/chunk_replan14_trim.gd:41:func test_drag_long_side_opens_jaw() -> void:
-game/tests/topic/src/chunk_replan14_trim.gd:48:	_assert_opened(sm, "long-side drag")
-game/tests/topic/src/chunk_replan14_trim.gd:54:func test_drag_across_cutter_opens_jaw() -> void:
-game/tests/topic/src/chunk_replan14_trim.gd:60:	_assert_opened(sm, "cutter-line drag")
-game/tests/topic/src/chunk_replan14_trim.gd:64:func test_horizontal_line_through_head() -> void:
-game/tests/topic/src/chunk_replan14_trim.gd:75:	_assert_opened(sm, "horizontal-cutter drag")
-game/tests/topic/src/chunk_replan14_trim.gd:79:func test_second_stroke_already_open() -> void:
-game/tests/topic/src/chunk_replan14_trim.gd:95:func test_rectangle_without_circle_is_not_jaw_trim() -> void:
-game/tests/topic/src/chunk_replan14_trim.gd:115:func _assert_opened(sm: SketchMode, tag: String) -> void:
-game/tests/topic/src/chunk_replan14_undo.gd:31:func test_binding_round_trip() -> void:
-game/tests/topic/src/chunk_replan14_undo.gd:69:func test_jaw_undo_redo_line_save() -> void:
-game/tests/topic/src/chunk_replan14_undo.gd:200:func test_coalesce_circle_hover_drag() -> void:
-game/tests/topic/src/chunk_replan14_undo.gd:265:func test_trim_and_dimension() -> void:
-game/tests/topic/src/chunk_replan14_undo.gd:324:func test_exit_clears_history() -> void:
-game/tests/topic/src/chunk_replan14_undo.gd:355:func test_document_undo_outside_sketch() -> void:
-game/tests/topic/src/chunk_replan14_undo.gd:374:func test_radius_field_owns_ctrl_z() -> void:
-game/tests/topic/src/chunk_replan15_armedkeys.gd:200:func _assert_view(cam: OrbitCamera, pitch: float, status_needle: String, tag: String) -> void:
-game/tests/topic/src/chunk_replan15_armedkeys.gd:274:	_assert_view(main.camera, TOP_PITCH, "Top view", "A1")
-game/tests/topic/src/chunk_replan15_armedkeys.gd:301:	_assert_view(main.camera, TOP_PITCH, "Top view", "A2")
-game/tests/topic/src/chunk_replan15_armedkeys.gd:343:	_assert_view(main.camera, BACK_PITCH, "Back view", "A3")
-game/tests/topic/src/chunk_replan15_armedkeys.gd:369:	_assert_view(main.camera, BACK_PITCH, "Back view", "A4")
-game/tests/topic/src/chunk_replan15_armedkeys.gd:400:	_assert_view(main.camera, TOP_PITCH, "Top view", "B1")
-game/tests/topic/src/chunk_replan15_armedkeys.gd:442:	_assert_view(main.camera, BACK_PITCH, "Back view", "B2")
-game/tests/topic/src/chunk_replan15_armedkeys.gd:447:	_assert_view(main.camera, BOTTOM_PITCH, "Bottom view", "B2")
-game/tests/topic/src/chunk_replan15_armedkeys.gd:452:	_assert_view(main.camera, TOP_PITCH, "Top view", "B2")
-game/tests/topic/src/chunk_replan15_armedkeys.gd:470:	_assert_view(main.camera, TOP_PITCH, "Top view", "C1")
-game/tests/topic/src/chunk_replan15_armedkeys.gd:565:	_assert_view(main.camera, TOP_PITCH, "Top view", "C3")
-game/tests/topic/src/chunk_replan15_export.gd:82:func _assert_files(tag: String, expected_name: String, forbidden: Array) -> void:
-game/tests/topic/src/chunk_replan15_export.gd:166:		_assert_files(tag, expected_name, forbidden)
-game/tests/topic/src/chunk_replan15_export.gd:173:	_assert_files(tag, expected_name, forbidden)
-game/tests/topic/src/chunk_replan15_export.gd:186:		_assert_files(tag, expected_name, forbidden)
-game/tests/topic/src/chunk_replan15_export.gd:197:	_assert_files(tag, expected_name, forbidden)
-game/tests/topic/src/chunk_replan15_export.gd:333:	# The walk asserts current_dir is not the typed folder because that dialog
-game/tests/topic/src/chunk_replan15_extrude.gd:26:func test_blind_then_second_click() -> void:
-game/tests/topic/src/chunk_replan15_extrude.gd:121:func test_focused_button() -> void:
-game/tests/topic/src/chunk_replan15_extrude.gd:163:func test_cut_blind() -> void:
-game/tests/topic/src/chunk_replan15_extrude.gd:187:func test_cut_up_to_surface() -> void:
-game/tests/topic/src/chunk_replan15_extrude.gd:218:func test_invalid_distance() -> void:
-game/tests/topic/src/chunk_replan15_extrude.gd:245:func test_overlap_at_1024() -> void:
-game/tests/topic/src/chunk_replan15_jawstub.gd:234:	_assert_minor_mouth(sm)
-game/tests/topic/src/chunk_replan15_jawstub.gd:244:func _assert_minor_mouth(sm: SketchMode) -> void:
-game/tests/topic/src/chunk_replan15_jawstub.gd:344:	_assert_jaw(mesh, 20.0)
-game/tests/topic/src/chunk_replan15_jawstub.gd:345:	_assert_pivot(mesh)
-game/tests/topic/src/chunk_replan15_jawstub.gd:1374:		_assert_strip_equals_panel(ctx, applied, _radius_digits(applied))
-game/tests/topic/src/chunk_replan15_jawstub.gd:1427:func _assert_strip_equals_panel(ctx: FilmContext, want: float, tag: String) -> void:
-game/tests/topic/src/chunk_replan15_jawstub.gd:1657:func _assert_pivot(mesh: Array) -> void:
-game/tests/topic/src/chunk_replan15_jawstub.gd:1665:func _assert_jaw(mesh: Array, af: float) -> void:
-game/tests/topic/src/chunk_replan15_shaftbadges.gd:42:	_assert_clean(sm, "immediately after Shaft Lines")
-game/tests/topic/src/chunk_replan15_shaftbadges.gd:47:	_assert_clean(sm, "after Shaft Lines")
-game/tests/topic/src/chunk_replan15_shaftbadges.gd:48:	_assert_geometry(sm)
-game/tests/topic/src/chunk_replan15_shaftbadges.gd:62:func _assert_clean(sm: SketchMode, when: String) -> void:
-game/tests/topic/src/chunk_replan15_shaftbadges.gd:102:func _assert_geometry(sm: SketchMode) -> void:
-game/tests/topic/src/chunk_replan15_strings.gd:558:	await _assert_label_edit(ctx, sm, ix, "20", 20.0, n_ent)
-game/tests/topic/src/chunk_replan15_strings.gd:563:	await _assert_label_edit(ctx, sm, ix, "45°", 45.0, n_ent)
-game/tests/topic/src/chunk_replan15_strings.gd:581:func _assert_label_edit(ctx: FilmContext, sm: SketchMode, ix: ViewportInteraction,
-game/tests/topic/src/chunk_replan16_chrome.gd:222:	await _assert_accent_columns(jaw, rect, "C3 jaw armed")
-game/tests/topic/src/chunk_replan16_chrome.gd:236:		await _assert_accent_columns(circle, jaw, "C3 circle armed")
-game/tests/topic/src/chunk_replan16_chrome.gd:343:	_assert_framed(ctx, opened_body, "C6")
-game/tests/topic/src/chunk_replan16_chrome.gd:389:func _assert_framed(ctx: FilmContext, body: String, tag: String) -> void:
-game/tests/topic/src/chunk_replan16_chrome.gd:573:func _assert_accent_columns(armed: Button, other: Button, tag: String) -> void:
-game/tests/topic/src/chunk_replan16_chrome.gd:618:	await _assert_viewport_columns(armed, other, tag)
-game/tests/topic/src/chunk_replan16_chrome.gd:631:func _assert_viewport_columns(armed: Button, other: Button, tag: String) -> void:
-game/tests/topic/src/chunk_replan17_chrome.gd:143:	_assert_chips_clear(main, tr)
-game/tests/topic/src/chunk_replan17_chrome.gd:222:func _assert_chips_clear(main, timeline_rect: Rect2) -> void:
-game/tests/topic/src/chunk_replan17_input.gd:25:func test_k1_ledger() -> void:
-game/tests/topic/src/chunk_replan17_input.gd:70:func test_k2_trials() -> void:
-game/tests/topic/src/chunk_replan17_input.gd:179:func test_k3_dim_halo() -> void:
-game/tests/topic/src/chunk_replan17_input.gd:216:func test_marquee() -> void:
-game/tests/topic/src/chunk_replan17_input.gd:367:func test_w1_wording() -> void:
-game/tests/topic/src/chunk_replan17_input.gd:413:func test_s1_smart_dim_points() -> void:
-game/tests/topic/src/chunk_replan17_selectbox.gd:21:func test_first_drag_and_nearest() -> void:
-game/tests/topic/src/chunk_replan17_selectbox.gd:174:func test_chips_clear_on_delete() -> void:
-game/tests/topic/src/chunk_replan17_walk.gd:3:# Copy of the replan16 walk plus the sx-038 assertions (N22–N26, A2, A5–A9,
-game/tests/topic/src/chunk_replan17_walk.gd:246:	_assert_framed(ctx, _only_body(ctx))
-game/tests/topic/src/chunk_replan17_walk.gd:705:	_assert_framed(ctx, _only_body(ctx))
-game/tests/topic/src/chunk_replan17_walk.gd:1934:func _assert_framed(ctx: FilmContext, body: String) -> void:
-game/tests/topic/src/chunk_replan18_polyaf.gd:404:func _assert_bearing(ctx: FilmContext, sm: SketchMode, centre: Vector2, tag: String, deg: float, px: float) -> float:
-game/tests/topic/src/chunk_replan18_polyaf.gd:453:		var got := await _assert_bearing(ctx, sm, centre, tag, deg, HOVER_PX)
-game/tests/topic/src/chunk_replan18_polyaf.gd:466:	var af100 := await _assert_bearing(ctx, sm, centre, tag, 70.0, 100.0)
-game/tests/topic/src/chunk_replan18_polyaf.gd:467:	var af200 := await _assert_bearing(ctx, sm, centre, tag, 70.0, 200.0)
-game/tests/topic/src/chunk_replan20_glyphs.gd:280:	_assert_hidden(ctx, "trim begin")
-game/tests/topic/src/chunk_replan20_glyphs.gd:285:	_assert_hidden(ctx, "trim result")
-game/tests/topic/src/chunk_replan20_glyphs.gd:292:	_assert_hidden(ctx, "already open")
-game/tests/topic/src/chunk_replan20_glyphs.gd:310:	_assert_hidden(ctx, tag)
-game/tests/topic/src/chunk_replan20_glyphs.gd:316:func _assert_hidden(ctx: FilmContext, tag: String) -> void:
-game/tests/topic/src/chunk_replan20_glyphs.gd:352:	var errs := FilmJaw.assert_all_dimensions_drawn(sm, ctx.main.sketch_toolbar)
-game/tests/topic/src/chunk_replan20_glyphs.gd:353:	check(errs.is_empty(), "assert_all_dimensions_drawn (%s)" % "; ".join(errs))
-game/tests/topic/src/chunk_replan20_jaw.gd:117:	_assert_angle_pair(ctx, h, "J1")
-game/tests/topic/src/chunk_replan20_jaw.gd:128:	_assert_guard(ctx, "J2 after width")
-game/tests/topic/src/chunk_replan20_jaw.gd:134:	_assert_guard(ctx, "J2 after angle")
-game/tests/topic/src/chunk_replan20_jaw.gd:188:	_assert_angle_pair(ctx, h, "J3")
-game/tests/topic/src/chunk_replan20_jaw.gd:196:	_assert_guard(ctx, "J3")
-game/tests/topic/src/chunk_replan20_jaw.gd:340:func _assert_angle_pair(ctx: FilmContext, h: Vector2, tag: String) -> void:
-game/tests/topic/src/chunk_replan20_jaw.gd:370:	_assert_guard(ctx, tag)
-game/tests/topic/src/chunk_replan20_jaw.gd:373:func _assert_guard(ctx: FilmContext, tag: String) -> void:
-game/tests/topic/src/chunk_replan20_jaw.gd:374:	var errs := FilmJaw.assert_all_dimensions_drawn(ctx.main.sketch_mode, ctx.main.sketch_toolbar)
-game/tests/topic/src/chunk_replan20_jaw.gd:375:	check(errs.is_empty(), "%s assert_all_dimensions_drawn (%s)" % [tag, "; ".join(errs)])
-game/tests/topic/src/chunk_replan20_tag.gd:64:		await _assert_every_tag(ctx, "disjoint %.3f" % ppm)
-game/tests/topic/src/chunk_replan20_tag.gd:79:	await _assert_every_tag(ctx, "concentric")
-game/tests/topic/src/chunk_replan20_tag.gd:83:		_assert_tag_rule(ctx, holed, "concentric 6px hole")
-game/tests/topic/src/chunk_replan20_tag.gd:100:	await _assert_every_tag(ctx, "hole")
-game/tests/topic/src/chunk_replan20_tag.gd:114:		_assert_outside_leader(ctx, thin, "thin 2×40")
-game/tests/topic/src/chunk_replan20_tag.gd:118:		_assert_tag_rule(ctx, other, "thin neighbour")
-game/tests/topic/src/chunk_replan20_tag.gd:128:		_assert_outside_leader(ctx, small, "smaller than the tag")
-game/tests/topic/src/chunk_replan20_tag.gd:174:func _assert_every_tag(ctx: FilmContext, label: String) -> void:
-game/tests/topic/src/chunk_replan20_tag.gd:180:		_assert_tag_rule(ctx, i, "%s region %d" % [label, i + 1])
-game/tests/topic/src/chunk_replan20_tag.gd:183:func _assert_tag_rule(ctx: FilmContext, index: int, label: String) -> void:
-game/tests/topic/src/chunk_replan20_tag.gd:201:func _assert_outside_leader(ctx: FilmContext, index: int, label: String) -> void:
-game/tests/topic/src/chunk_replan21_angle.gd:22:		await _assert_angle(ctx, "side %s" % side)
-game/tests/topic/src/chunk_replan21_angle.gd:31:		await _assert_angle(ctx, "reopen %d" % cycles)
-game/tests/topic/src/chunk_replan21_angle.gd:47:				await _assert_angle(ctx, "undo %d redo %d" % [undos, redos])
-game/tests/topic/src/chunk_replan21_angle.gd:61:		await _assert_angle(ctx, "sketch undo redo")
-game/tests/topic/src/chunk_replan21_angle.gd:81:func _assert_angle(ctx: FilmContext, tag: String) -> void:
-game/tests/topic/src/chunk_replan21_angle.gd:198:	await _assert_angle(ctx, "delete redraw")
-game/tests/topic/src/chunk_replan21_angle.gd:216:	await _assert_angle(ctx, "trim %s" % ("outer" if outer else "inner"))
-game/tests/topic/src/chunk_replan2_camera.gd:43:func test_sketch_view_keys_not_nav(main, ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_camera.gd:82:func test_outside_sketch_key_1_frames_front(main, ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_commit.gd:37:func test_empty_new_sketch(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_commit.gd:55:func test_typed_20_beats_cursor_4(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_commit.gd:92:	_assert_hex_af(sm, 20.0, 0.15)
-game/tests/topic/src/chunk_replan2_commit.gd:102:func test_typed_circle_radius_5(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_commit.gd:132:func test_pointer_af_control(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_commit.gd:147:	_assert_hex_af(sm, POINTER_AF * sqrt(3.0), 0.05)
-game/tests/topic/src/chunk_replan2_commit.gd:150:func test_typed_too_short(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_commit.gd:172:func _assert_hex_af(sm: SketchMode, af: float, tol: float) -> void:
-game/tests/topic/src/chunk_replan2_distance.gd:37:func test_typed_distance_without_enter(main) -> void:
-game/tests/topic/src/chunk_replan2_distance.gd:84:func test_append_distance_rejected(main) -> void:
-game/tests/topic/src/chunk_replan2_distance.gd:115:func test_typed_dim_override(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_distance.gd:149:func test_circle_has_no_diameter_prefix(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_distance.gd:168:func test_cut_does_not_clear_up_to_surface(main) -> void:
-game/tests/topic/src/chunk_replan2_layout.gd:26:	await _assert_polygon_stack(ctx, Vector2i(1280, 800))
-game/tests/topic/src/chunk_replan2_layout.gd:27:	await _assert_polygon_stack(ctx, Vector2i(1366, 768))
-game/tests/topic/src/chunk_replan2_layout.gd:30:func _assert_polygon_stack(ctx: FilmContext, size: Vector2i) -> void:
-game/tests/topic/src/chunk_replan2_pointer.gd:30:func test_polygon_mouseup_does_not_commit(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_pointer.gd:65:func test_typed_canvas_click_af20(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_pointer.gd:98:	_assert_hex_flats(sm)
-game/tests/topic/src/chunk_replan2_pointer.gd:101:func test_esc_from_hud_w(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_pointer.gd:141:func test_digits_before_camera(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan2_pointer.gd:205:func _assert_hex_flats(sm: SketchMode) -> void:
-game/tests/topic/src/chunk_replan2_shell.gd:149:func test_palette_order() -> void:
-game/tests/topic/src/chunk_replan2_shell.gd:188:func test_file_new_stays_empty() -> void:
-game/tests/topic/src/chunk_replan2_shell.gd:233:func test_esc_closes_file_menu_and_selection() -> void:
-game/tests/topic/src/chunk_replan2_shell.gd:284:func test_last_commit_text_status() -> void:
-game/tests/topic/src/chunk_replan2_shell.gd:333:func test_exit_sketch_empty_confirm() -> void:
-game/tests/topic/src/chunk_replan2_shell.gd:386:func test_exit_sketch_with_geometry() -> void:
-game/tests/topic/src/chunk_replan2_shell.gd:426:func test_export_3mf_typed_path() -> void:
-game/tests/topic/src/chunk_replan3_blank.gd:58:func test_tangent_blank_and_open_vertex() -> void:
-game/tests/topic/src/chunk_replan3_blank.gd:112:	await _assert_thin_off(ctx)
-game/tests/topic/src/chunk_replan3_blank.gd:143:func test_jaw_angle_held() -> void:
-game/tests/topic/src/chunk_replan3_blank.gd:237:func _assert_thin_off(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_distance.gd:39:func test_published_api(main) -> void:
-game/tests/topic/src/chunk_replan3_distance.gd:68:func test_readout_layout(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_distance.gd:106:func test_unparseable_stays_20(main) -> void:
-game/tests/topic/src/chunk_replan3_distance.gd:161:func test_typed_distance_without_enter(main) -> void:
-game/tests/topic/src/chunk_replan3_distance.gd:221:func test_enter_commits_7_5(main) -> void:
-game/tests/topic/src/chunk_replan3_fillet.gd:34:func test_plate_slot_fillets(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_input.gd:12:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan3_input.gd:33:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan3_input.gd:45:func test_unfocused_distance_75(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_input.gd:90:func test_preview_digits_go_to_dim(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_input.gd:121:func test_key1_frames_front_outside_sketch(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_input.gd:136:func test_up_to_surface_face_pick(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_shell.gd:149:func test_rail_extrude() -> void:
-game/tests/topic/src/chunk_replan3_shell.gd:236:func test_export_absolute_path() -> void:
-game/tests/topic/src/chunk_replan3_timeline.gd:14:	_assert_no_cheats()
-game/tests/topic/src/chunk_replan3_timeline.gd:33:func _assert_no_cheats() -> void:
-game/tests/topic/src/chunk_replan3_timeline.gd:49:func test_enter_commits_distance_14(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_timeline.gd:74:func test_click_away_then_export_thick(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_timeline.gd:106:func test_junk_does_not_write_14(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan3_timeline.gd:143:func test_cancel_rolls_back_preview(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan4_numeric.gd:17:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan4_numeric.gd:23:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan4_numeric.gd:102:func test_circles_replace_and_layout() -> void:
-game/tests/topic/src/chunk_replan4_numeric.gd:122:	_assert_readout_layout(chrome)
-game/tests/topic/src/chunk_replan4_numeric.gd:178:func test_distance_75_extrude() -> void:
-game/tests/topic/src/chunk_replan4_numeric.gd:227:func test_junk_distance_does_not_extrude() -> void:
-game/tests/topic/src/chunk_replan4_numeric.gd:268:func _assert_readout_layout(chrome: SketchContextChrome) -> void:
-game/tests/topic/src/chunk_replan4_smartdim.gd:15:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan4_smartdim.gd:19:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan4_smartdim.gd:35:func test_smart_dim_first_key_replace() -> void:
-game/tests/topic/src/chunk_replan5_face.gd:16:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan5_face.gd:22:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan5_face.gd:95:func test_opposite_face_cut() -> void:
-game/tests/topic/src/chunk_replan5_face.gd:156:func test_orbit_then_front_click_and_right_cancel() -> void:
-game/tests/topic/src/chunk_replan5_face.gd:211:func test_dim_and_smartdim_focus() -> void:
-game/tests/topic/src/chunk_replan5_session.gd:15:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan5_session.gd:19:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan5_session.gd:43:func test_discard_open_profile_then_circle() -> void:
-game/tests/topic/src/chunk_replan5_smartdim.gd:15:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan5_smartdim.gd:19:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan5_smartdim.gd:43:func test_nut_smart_dim_and_failed_coincident() -> void:
-game/tests/topic/src/chunk_replan5_trim.gd:17:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan5_trim.gd:21:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan5_trim.gd:60:func test_perpendicular_then_parallel_trim() -> void:
-game/tests/topic/src/chunk_replan6_chrome.gd:19:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan6_chrome.gd:24:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan6_chrome.gd:110:func test_exit_sketch_and_radius_blank() -> void:
-game/tests/topic/src/chunk_replan6_chrome.gd:124:	_assert_finish_bar_layout(ctx, chrome)
-game/tests/topic/src/chunk_replan6_chrome.gd:160:func test_extrude_blank_75() -> void:
-game/tests/topic/src/chunk_replan6_chrome.gd:199:func _assert_finish_bar_layout(ctx: FilmContext, chrome: SketchContextChrome) -> void:
-game/tests/topic/src/chunk_replan6_cut.gd:19:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan6_cut.gd:23:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan6_cut.gd:67:func test_offset_cutter_jaw_cut() -> void:
-game/tests/topic/src/chunk_replan6_export.gd:16:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan6_export.gd:27:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan6_smartdim.gd:16:	_assert_source_hygiene()
-game/tests/topic/src/chunk_replan6_smartdim.gd:21:func _assert_source_hygiene() -> void:
-game/tests/topic/src/chunk_replan6_smartdim.gd:65:func test_second_centre_opens_popup() -> void:
-game/tests/topic/src/chunk_replan6_smartdim.gd:117:func test_right_half_head_stays_plus_x() -> void:
-game/tests/topic/src/chunk_replan7_facepick.gd:33:func test_face_click_beats_hidden_pad() -> void:
-game/tests/topic/src/chunk_replan8_cut.gd:35:func test_cut_guard() -> void:
-game/tests/topic/src/chunk_replan8_esc.gd:18:func test_esc_ladder() -> void:
-game/tests/topic/src/chunk_replan8_esc.gd:52:func test_one_click_face() -> void:
-game/tests/topic/src/chunk_replan8_rail.gd:21:func test_rail() -> void:
-game/tests/topic/src/chunk_replan8_shaft.gd:19:func test_shaft_web() -> void:
-game/tests/topic/src/chunk_replan8_shaft.gd:88:func test_refuses_non_circles() -> void:
-game/tests/topic/src/chunk_replan8_shaft.gd:113:func test_mouse_select_then_chip() -> void:
-game/tests/topic/src/chunk_replan9_chip.gd:16:func test_chip_highlight() -> void:
-game/tests/topic/src/chunk_replan9_dim.gd:27:func test_centre_then_centre() -> void:
-game/tests/topic/src/chunk_replan9_dim.gd:66:func test_centre_then_edge() -> void:
-game/tests/topic/src/chunk_replan9_dim.gd:83:func test_esc_drops_pick() -> void:
-game/tests/topic/src/chunk_replan9_dirty.gd:16:func test_autosave_dirty() -> void:
-game/tests/topic/src/chunk_replan_finishbar.gd:53:func test_distance_and_thin(main) -> void:
-game/tests/topic/src/chunk_replan_finishbar.gd:118:func test_up_to_surface(main) -> void:
-game/tests/topic/src/chunk_replan_finishbar.gd:160:func test_dim_typing(main) -> void:
-game/tests/topic/src/chunk_replan_finishbar.gd:208:func test_across_flats_suffix(main) -> void:
-game/tests/topic/src/chunk_replan_input.gd:80:func test_esc_focus_and_ctrl_a(main) -> void:
-game/tests/topic/src/chunk_replan_input.gd:149:func test_face_pick_and_dim_focus(main) -> void:
-game/tests/topic/src/chunk_replan_input.gd:209:func test_dim_popup_fits_angle(main) -> void:
-game/tests/topic/src/chunk_replan_shell.gd:70:func test_export_dialog() -> void:
-game/tests/topic/src/chunk_replan_shell.gd:201:func test_unhandled_esc() -> void:
-game/tests/topic/src/chunk_replan_shell.gd:244:func test_dim_rejected_status() -> void:
-game/tests/topic/src/chunk_replan_sketch.gd:38:func test_polygon_af_and_circle(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan_sketch.gd:52:	_assert_hex_flats(sm)
-game/tests/topic/src/chunk_replan_sketch.gd:83:func test_tangent_blank(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan_sketch.gd:142:func test_centre_rect_dims(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan_sketch.gd:196:func test_single_line_angle(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan_sketch.gd:229:func test_to_face_needs_a_face(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan_sketch.gd:254:func test_thin_wall_status(ctx: FilmContext) -> void:
-game/tests/topic/src/chunk_replan_sketch.gd:300:func _assert_hex_flats(sm: SketchMode) -> void:
+game/topic_src/chunk_replan10_cut.gd:6:# Part 2: an overlapping contour is allowed to be refused, but each attempt asserts the invariant:
+game/topic_src/chunk_replan10_esc.gd:35:func test_jaw_esc_ladder() -> void:
+game/topic_src/chunk_replan10_esc.gd:89:func test_empty_sketch_esc_exits() -> void:
+game/topic_src/chunk_replan10_new.gd:16:func test_new_resets_finish_bar() -> void:
+game/topic_src/chunk_replan10_trim.gd:133:func test_offset_cutter_then_second_click() -> void:
+game/topic_src/chunk_replan10_trim.gd:158:func test_drag_after_success_keeps_jaw() -> void:
+game/topic_src/chunk_replan10_trim.gd:172:func test_cutter_too_far_is_named() -> void:
+game/topic_src/chunk_replan10_trim.gd:185:func test_hole_at_head_still_caps_on_head() -> void:
+game/topic_src/chunk_replan10_trim.gd:197:func test_nothing_under_pointer_is_named() -> void:
+game/topic_src/chunk_replan11_chrome.gd:15:func test_centerline_clears_contours() -> void:
+game/topic_src/chunk_replan11_dim.gd:84:func test_one_click_angle_and_perp_floor() -> void:
+game/topic_src/chunk_replan11_poly.gd:18:func test_typed_and_dragged_hex() -> void:
+game/topic_src/chunk_replan11_poly.gd:107:func test_second_hex_at_ring() -> void:
+game/topic_src/chunk_replan11_trim.gd:85:func test_prefers_cross_jaw_cutter() -> void:
+game/topic_src/chunk_replan11_trim.gd:103:func test_along_jaw_refusal() -> void:
+game/topic_src/chunk_replan11_trim.gd:119:func test_profile_line_cutter_stale_datum() -> void:
+game/topic_src/chunk_replan11_trim.gd:139:func test_toggle_replaces_jaw_cutters() -> void:
+game/topic_src/chunk_replan11_trim.gd:162:func test_toggle_outside_jaw() -> void:
+game/topic_src/chunk_replan12_chiprow.gd:47:	_assert_chip_order(main.sketch_chrome, sm.selection_actions(), "two circles selected")
+game/topic_src/chunk_replan12_chiprow.gd:48:	_assert_chip_row(ctx, "two circles selected")
+game/topic_src/chunk_replan12_chiprow.gd:59:	_assert_chip_row(ctx, "two circles, rail scrolled")
+game/topic_src/chunk_replan12_chiprow.gd:66:	_assert_chip_order(chrome, SIXTEEN_CHIPS, "16-chip case")
+game/topic_src/chunk_replan12_chiprow.gd:67:	_assert_chip_row(ctx, "16-chip case")
+game/topic_src/chunk_replan12_chiprow.gd:78:	_assert_chip_row(ctx, "Smart Dim armed, two circles selected")
+game/topic_src/chunk_replan12_chiprow.gd:82:	_assert_chip_row(ctx, "Smart Dim second-pick")
+game/topic_src/chunk_replan12_chiprow.gd:90:	_assert_chip_row(ctx, "pointer over the rail")
+game/topic_src/chunk_replan12_chiprow.gd:152:func _assert_chip_order(chrome: SketchContextChrome, verbs: Array, why: String) -> void:
+game/topic_src/chunk_replan12_chiprow.gd:173:func _assert_chip_row(ctx: FilmContext, why: String) -> void:
+game/topic_src/chunk_replan12_jaw.gd:5:# sub-threshold half-width floor (formats as width 0.0000) is asserted via
+game/topic_src/chunk_replan12_slotarm.gd:214:func _assert_tool_from_click(main, label: String, want_tool: int, hint_prefix: String) -> void:
+game/topic_src/chunk_replan12_slotarm.gd:299:	await _assert_tool_from_click(main, "Rect", SketchMode.Tool.RECT, "Rect —")
+game/topic_src/chunk_replan12_slotarm.gd:373:		await _assert_tool_from_click(main, str(row[0]), int(row[1]), str(row[2]))
+game/topic_src/chunk_replan12_slotarm.gd:391:		await _assert_tool_from_click(main, "Slot", SketchMode.Tool.SLOT, "Slot —")
+game/topic_src/chunk_replan12_slotarm.gd:392:		await _assert_tool_from_click(main, "Ellipse", SketchMode.Tool.ELLIPSE, "Ellipse —")
+game/topic_src/chunk_replan12_slotarm.gd:393:		await _assert_tool_from_click(main, "Spline", SketchMode.Tool.SPLINE, "Spline —")
+game/topic_src/chunk_replan13_arm.gd:180:func _assert_defaults(chrome: SketchContextChrome, what: String) -> void:
+game/topic_src/chunk_replan13_arm.gd:187:func _assert_dirty(chrome: SketchContextChrome, what: String) -> void:
+game/topic_src/chunk_replan13_arm.gd:194:func _assert_named(main, word: String, prev: String, what: String) -> void:
+game/topic_src/chunk_replan13_arm.gd:253:		await _assert_named(main, word, prev, "rail `%s`" % word)
+game/topic_src/chunk_replan13_arm.gd:264:		await _assert_named(main, "Centerline", prev_line, "chip Centerline")
+game/topic_src/chunk_replan13_arm.gd:281:		await _assert_named(main, str(row[2]), prev_k, "key `%s`" % str(row[0]))
+game/topic_src/chunk_replan13_arm.gd:327:	_assert_dirty(chrome, "sketch A after setting Cut / Up To Surface / 7")
+game/topic_src/chunk_replan13_arm.gd:334:	_assert_defaults(chrome, "new sketch B")
+game/topic_src/chunk_replan13_arm.gd:345:	_assert_defaults(chrome, "re-open A (not owner after B)")
+game/topic_src/chunk_replan13_arm.gd:349:	_assert_dirty(chrome, "sketch A dirtied again")
+game/topic_src/chunk_replan13_arm.gd:358:	_assert_defaults(chrome, "re-open B after a different owner")
+game/topic_src/chunk_replan13_arm.gd:369:	_assert_dirty(chrome, "A before Save As")
+game/topic_src/chunk_replan13_arm.gd:378:	_assert_dirty(chrome, "Save As keeps Cut / Up To Surface / 7")
+game/topic_src/chunk_replan13_chrome.gd:105:	_assert_opaque_popup(hud._views_popup, "PopupPanel", "view_hud._views_popup")
+game/topic_src/chunk_replan13_chrome.gd:106:	_assert_opaque_popup(hud._rename_popup, "PopupPanel", "view_hud._rename_popup")
+game/topic_src/chunk_replan13_chrome.gd:107:	_assert_opaque_popup(ix._orient_popup, "PopupPanel", "viewport_interaction._orient_popup")
+game/topic_src/chunk_replan13_chrome.gd:108:	_assert_opaque_popup(ix._dim_edit_popup, "PopupPanel", "viewport_interaction._dim_edit_popup")
+game/topic_src/chunk_replan13_chrome.gd:109:	_assert_opaque_popup(main._view_popup, "PopupMenu", "main._view_popup")
+game/topic_src/chunk_replan13_chrome.gd:125:		_assert_opaque_popup(pop as Window, "PopupPanel", "timeline %s" % (pop as Node).name)
+game/topic_src/chunk_replan13_chrome.gd:128:func _assert_opaque_popup(win: Window, theme_type: String, label: String) -> void:
+game/topic_src/chunk_replan13_frame.gd:28:func test_blank_sketch_f_fits_both_circles() -> void:
+game/topic_src/chunk_replan13_frame.gd:46:	_assert_both_circles_framed(ctx, "F")
+game/topic_src/chunk_replan13_frame.gd:47:	_assert_sketch_plane(ctx, locked0)
+game/topic_src/chunk_replan13_frame.gd:52:	_assert_both_circles_framed(ctx, "Shift+F")
+game/topic_src/chunk_replan13_frame.gd:53:	_assert_sketch_plane(ctx, locked0)
+game/topic_src/chunk_replan13_frame.gd:65:	_assert_both_circles_framed(ctx, "View HUD Frame")
+game/topic_src/chunk_replan13_frame.gd:66:	_assert_sketch_plane(ctx, locked0)
+game/topic_src/chunk_replan13_frame.gd:72:	_assert_both_circles_framed(ctx, "marking-menu item 20")
+game/topic_src/chunk_replan13_frame.gd:73:	_assert_sketch_plane(ctx, locked0)
+game/topic_src/chunk_replan13_frame.gd:79:	_assert_both_circles_framed(ctx, "marking-menu item 21")
+game/topic_src/chunk_replan13_frame.gd:80:	_assert_sketch_plane(ctx, locked0)
+game/topic_src/chunk_replan13_frame.gd:92:	_assert_both_circles_framed(ctx, "F after Smart Dim 200")
+game/topic_src/chunk_replan13_frame.gd:93:	_assert_sketch_plane(ctx, locked0)
+game/topic_src/chunk_replan13_frame.gd:97:func test_face_sketch_and_exit_3d() -> void:
+game/topic_src/chunk_replan13_frame.gd:118:	_assert_sketch_plane(ctx, locked0)
+game/topic_src/chunk_replan13_frame.gd:136:	_assert_both_circles_framed(ctx, "face-sketch F with entities", 5.0, HEAD_R)
+game/topic_src/chunk_replan13_frame.gd:137:	_assert_sketch_plane(ctx, locked0)
+game/topic_src/chunk_replan13_frame.gd:157:func test_face_sketch_origin_clears_rail() -> void:
+game/topic_src/chunk_replan13_frame.gd:208:func _assert_both_circles_framed(ctx: FilmContext, via: String,
+game/topic_src/chunk_replan13_frame.gd:225:func _assert_sketch_plane(ctx: FilmContext, locked_before: bool) -> void:
+game/topic_src/chunk_replan13_measure.gd:23:func test_circle_must_not_plant() -> void:
+game/topic_src/chunk_replan13_measure.gd:37:	await _assert_sketch_exit_clears(ctx, vp, mo)
+game/topic_src/chunk_replan13_measure.gd:41:func test_select_plants_and_shaft_clears() -> void:
+game/topic_src/chunk_replan13_measure.gd:78:	await _assert_sketch_exit_clears(ctx, vp, mo)
+game/topic_src/chunk_replan13_measure.gd:82:func test_delete_clears_on_next_motion() -> void:
+game/topic_src/chunk_replan13_measure.gd:108:func test_jaw_circle_leaves_no_marks() -> void:
+game/topic_src/chunk_replan13_measure.gd:156:func test_esc_ladder() -> void:
+game/topic_src/chunk_replan13_measure.gd:251:func _assert_sketch_exit_clears(ctx: FilmContext, vp: Viewport, mo: MeasureOverlay) -> void:
+game/topic_src/chunk_replan13_radius.gd:231:	# Do not re-arm before this assert: arm/refresh already copies the panel
+game/topic_src/chunk_replan13_trim.gd:167:func _assert_trim_dims(main, sm: SketchMode, width: float, angle_deg: float, tag: String) -> void:
+game/topic_src/chunk_replan13_trim.gd:203:func test_typed_20_45() -> void:
+game/topic_src/chunk_replan13_trim.gd:214:	_assert_trim_dims(main, sm, 20.0, 45.0, "20/45")
+game/topic_src/chunk_replan13_trim.gd:236:func test_typed_15_30_with_hole() -> void:
+game/topic_src/chunk_replan13_trim.gd:247:	_assert_trim_dims(main, sm, 15.0, 30.0, "15/30")
+game/topic_src/chunk_replan13_typed.gd:42:func test_part_a_polygon_preview(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan13_typed.gd:154:func test_part_b_distance_flash(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan13_typed.gd:182:	_assert_no_old_value(focused_samples, "20", "focused 1/4/Enter")
+game/topic_src/chunk_replan13_typed.gd:185:	_assert_readout_matches_field(focused_samples, "focused 1/4/Enter")
+game/topic_src/chunk_replan13_typed.gd:203:	_assert_no_old_value(after_burst, "20", "unfocused burst")
+game/topic_src/chunk_replan13_typed.gd:206:	_assert_readout_matches_field(after_burst, "unfocused burst")
+game/topic_src/chunk_replan13_typed.gd:237:func _assert_no_old_value(samples: Array[Dictionary], old: String, label: String) -> void:
+game/topic_src/chunk_replan13_typed.gd:247:func _assert_readout_matches_field(samples: Array[Dictionary], label: String) -> void:
+game/topic_src/chunk_replan14_camera.gd:31:func test_part_mode_f_and_hud() -> void:
+game/topic_src/chunk_replan14_camera.gd:62:	_assert_body_in_free_rect(ctx, body, "F all")
+game/topic_src/chunk_replan14_camera.gd:118:	_assert_body_in_free_rect(ctx, body, "F selection")
+game/topic_src/chunk_replan14_camera.gd:126:	_assert_body_in_free_rect(ctx, body, "Shift+F")
+game/topic_src/chunk_replan14_camera.gd:195:func test_hud_frame_with_timeline() -> void:
+game/topic_src/chunk_replan14_camera.gd:216:	_assert_body_in_free_rect(ctx, body, "N6 F")
+game/topic_src/chunk_replan14_camera.gd:239:func test_iso_f_fill() -> void:
+game/topic_src/chunk_replan14_camera.gd:250:	_assert_body_in_free_rect(ctx, body, "Iso persp F")
+game/topic_src/chunk_replan14_camera.gd:254:	_assert_body_in_free_rect(ctx, body, "Iso ortho F")
+game/topic_src/chunk_replan14_camera.gd:258:func test_sketch_session_end_f() -> void:
+game/topic_src/chunk_replan14_camera.gd:288:	_assert_body_in_free_rect(ctx, body, "F after Exit Sketch")
+game/topic_src/chunk_replan14_camera.gd:341:func test_zoom_anchor_matrix() -> void:
+game/topic_src/chunk_replan14_camera.gd:368:	await _assert_anchor_roundtrip(ctx, cam, vp, p, tag)
+game/topic_src/chunk_replan14_camera.gd:369:	await _assert_zoom_out_cap(ctx, cam, vp, body, p, tag)
+game/topic_src/chunk_replan14_camera.gd:370:	await _assert_offscreen_safety_net(ctx, cam, vp, body, tag)
+game/topic_src/chunk_replan14_camera.gd:392:	await _assert_anchor_roundtrip(ctx, cam, vp, p, tag)
+game/topic_src/chunk_replan14_camera.gd:394:	await _assert_zoom_out_from_here(ctx, cam, vp, p, fit_d, tag)
+game/topic_src/chunk_replan14_camera.gd:398:func _assert_anchor_roundtrip(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, p: Vector2, tag: String) -> void:
+game/topic_src/chunk_replan14_camera.gd:430:func _assert_zoom_out_cap(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, body: String, p: Vector2, tag: String) -> void:
+game/topic_src/chunk_replan14_camera.gd:434:	await _assert_zoom_out_from_here(ctx, cam, vp, p, cam.distance, tag)
+game/topic_src/chunk_replan14_camera.gd:437:func _assert_zoom_out_from_here(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, p: Vector2, fit_d: float, tag: String) -> void:
+game/topic_src/chunk_replan14_camera.gd:459:func _assert_offscreen_safety_net(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, body: String, tag: String) -> void:
+game/topic_src/chunk_replan14_camera.gd:484:func _assert_body_in_free_rect(ctx: FilmContext, body: String, via: String) -> void:
+game/topic_src/chunk_replan14_ctxbar.gd:5:# Layout assertions at 1280×800. Run:
+game/topic_src/chunk_replan14_ctxbar.gd:107:		_assert_rect_stable(name, r_body, r_face, r_armed)
+game/topic_src/chunk_replan14_ctxbar.gd:110:	_assert_bar_clear_of_chrome(ctx, bar_body, "body")
+game/topic_src/chunk_replan14_ctxbar.gd:111:	_assert_bar_clear_of_chrome(ctx, bar_face, "face")
+game/topic_src/chunk_replan14_ctxbar.gd:112:	_assert_bar_clear_of_chrome(ctx, bar_armed, "armed")
+game/topic_src/chunk_replan14_ctxbar.gd:113:	_assert_children_inside(strip, bar_armed, ROOT_SIZE, "armed")
+game/topic_src/chunk_replan14_ctxbar.gd:116:	_assert_order(r_body, "body")
+game/topic_src/chunk_replan14_ctxbar.gd:117:	_assert_order(r_face, "face")
+game/topic_src/chunk_replan14_ctxbar.gd:118:	_assert_order(r_armed, "armed")
+game/topic_src/chunk_replan14_ctxbar.gd:163:	_assert_bar_clear_of_chrome(ctx, bar_small, "1024x768")
+game/topic_src/chunk_replan14_ctxbar.gd:164:	_assert_children_inside(strip, bar_small, SMALL_SIZE, "1024x768")
+game/topic_src/chunk_replan14_ctxbar.gd:195:func _assert_rect_stable(name: String, a: Dictionary, b: Dictionary, c: Dictionary) -> void:
+game/topic_src/chunk_replan14_ctxbar.gd:217:func _assert_order(rec: Dictionary, tag: String) -> void:
+game/topic_src/chunk_replan14_ctxbar.gd:231:func _assert_bar_clear_of_chrome(ctx: FilmContext, bar: Rect2, tag: String) -> void:
+game/topic_src/chunk_replan14_ctxbar.gd:273:func _assert_children_inside(strip: Control, bar: Rect2, win: Vector2i, tag: String) -> void:
+game/topic_src/chunk_replan14_ctxbar.gd:288:				_assert_rect_inside(bar, win_r, g.get_global_rect(), tag, g.name)
+game/topic_src/chunk_replan14_ctxbar.gd:290:			_assert_rect_inside(bar, win_r, c.get_global_rect(), tag, c.name)
+game/topic_src/chunk_replan14_ctxbar.gd:293:func _assert_rect_inside(bar: Rect2, win: Rect2, r: Rect2, tag: String, name: String) -> void:
+game/topic_src/chunk_replan14_focuskeys.gd:233:func _assert_top(cam: OrbitCamera, tag: String) -> void:
+game/topic_src/chunk_replan14_focuskeys.gd:241:func _assert_back(cam: OrbitCamera, tag: String) -> void:
+game/topic_src/chunk_replan14_focuskeys.gd:248:func _assert_iso(cam: OrbitCamera, tag: String) -> void:
+game/topic_src/chunk_replan14_focuskeys.gd:325:	_assert_top(cam, "1b after arm")
+game/topic_src/chunk_replan14_focuskeys.gd:350:	_assert_top(cam, "2 strip arrows")
+game/topic_src/chunk_replan14_focuskeys.gd:378:	_assert_back(cam, "3 strip typed 10 Enter")
+game/topic_src/chunk_replan14_focuskeys.gd:418:	_assert_back(cam, "3b strip typed 10 Tab")
+game/topic_src/chunk_replan14_focuskeys.gd:433:	_assert_top(cam, "4 KEY_3")
+game/topic_src/chunk_replan14_focuskeys.gd:471:	_assert_iso(cam, "6 KEY_7")
+game/topic_src/chunk_replan14_focuskeys.gd:501:		_assert_top(cam, "7 panel arrows")
+game/topic_src/chunk_replan14_focuskeys.gd:519:		_assert_back(cam, "7 panel typed 10 Enter")
+game/topic_src/chunk_replan14_focuskeys.gd:532:		_assert_top(cam, "7 KEY_3 after panel")
+game/topic_src/chunk_replan14_polish.gd:375:	await _assert_foreign_dialog_stays_disabled(ctx, "Insert", 10, "nope.sxp",
+game/topic_src/chunk_replan14_polish.gd:377:	await _assert_foreign_dialog_stays_disabled(ctx, "File", 4, "nope.step",
+game/topic_src/chunk_replan14_polish.gd:381:func _assert_foreign_dialog_stays_disabled(ctx: FilmContext, menu: String, id: int, typed: String, desc: String) -> void:
+game/topic_src/chunk_replan14_savelabels.gd:27:func test_save_does_not_change_labels() -> void:
+game/topic_src/chunk_replan14_savelabels.gd:78:	_assert_required_texts(before, "before save")
+game/topic_src/chunk_replan14_savelabels.gd:79:	_assert_no_overlaps(before, glyphs, "before save")
+game/topic_src/chunk_replan14_savelabels.gd:80:	await _assert_jaw_armed_first_glyph(ctx, sm)
+game/topic_src/chunk_replan14_savelabels.gd:103:	_assert_same_layout(before, after_s, "after Ctrl+S")
+game/topic_src/chunk_replan14_savelabels.gd:104:	_assert_required_texts(after_s, "after Ctrl+S")
+game/topic_src/chunk_replan14_savelabels.gd:105:	_assert_no_overlaps(after_s, _glyph_rects(sm), "after Ctrl+S")
+game/topic_src/chunk_replan14_savelabels.gd:121:	_assert_same_layout(before, after, "after Save As")
+game/topic_src/chunk_replan14_savelabels.gd:122:	_assert_required_texts(after, "after Save As")
+game/topic_src/chunk_replan14_savelabels.gd:123:	_assert_no_overlaps(after, _glyph_rects(sm), "after Save As")
+game/topic_src/chunk_replan14_savelabels.gd:161:	_assert_same_texts(before, reopened, "after File → Open")
+game/topic_src/chunk_replan14_savelabels.gd:162:	_assert_required_texts(reopened, "after File → Open")
+game/topic_src/chunk_replan14_savelabels.gd:419:func _assert_jaw_armed_first_glyph(ctx: FilmContext, sm: SketchMode) -> void:
+game/topic_src/chunk_replan14_savelabels.gd:520:func _assert_required_texts(rects: Array, tag: String) -> void:
+game/topic_src/chunk_replan14_savelabels.gd:528:func _assert_no_overlaps(labels: Array, glyphs: Array, tag: String) -> void:
+game/topic_src/chunk_replan14_savelabels.gd:545:func _assert_same_layout(before: Array, after: Array, tag: String) -> void:
+game/topic_src/chunk_replan14_savelabels.gd:546:	_assert_same_texts(before, after, tag)
+game/topic_src/chunk_replan14_savelabels.gd:560:func _assert_same_texts(before: Array, after: Array, tag: String) -> void:
+game/topic_src/chunk_replan14_trim.gd:31:func test_drag_outer_short_opens_jaw() -> void:
+game/topic_src/chunk_replan14_trim.gd:37:	_assert_opened(sm, "outer-short drag")
+game/topic_src/chunk_replan14_trim.gd:41:func test_drag_long_side_opens_jaw() -> void:
+game/topic_src/chunk_replan14_trim.gd:48:	_assert_opened(sm, "long-side drag")
+game/topic_src/chunk_replan14_trim.gd:54:func test_drag_across_cutter_opens_jaw() -> void:
+game/topic_src/chunk_replan14_trim.gd:60:	_assert_opened(sm, "cutter-line drag")
+game/topic_src/chunk_replan14_trim.gd:64:func test_horizontal_line_through_head() -> void:
+game/topic_src/chunk_replan14_trim.gd:75:	_assert_opened(sm, "horizontal-cutter drag")
+game/topic_src/chunk_replan14_trim.gd:79:func test_second_stroke_already_open() -> void:
+game/topic_src/chunk_replan14_trim.gd:95:func test_rectangle_without_circle_is_not_jaw_trim() -> void:
+game/topic_src/chunk_replan14_trim.gd:115:func _assert_opened(sm: SketchMode, tag: String) -> void:
+game/topic_src/chunk_replan14_undo.gd:31:func test_binding_round_trip() -> void:
+game/topic_src/chunk_replan14_undo.gd:69:func test_jaw_undo_redo_line_save() -> void:
+game/topic_src/chunk_replan14_undo.gd:200:func test_coalesce_circle_hover_drag() -> void:
+game/topic_src/chunk_replan14_undo.gd:265:func test_trim_and_dimension() -> void:
+game/topic_src/chunk_replan14_undo.gd:324:func test_exit_clears_history() -> void:
+game/topic_src/chunk_replan14_undo.gd:355:func test_document_undo_outside_sketch() -> void:
+game/topic_src/chunk_replan14_undo.gd:374:func test_radius_field_owns_ctrl_z() -> void:
+game/topic_src/chunk_replan15_armedkeys.gd:200:func _assert_view(cam: OrbitCamera, pitch: float, status_needle: String, tag: String) -> void:
+game/topic_src/chunk_replan15_armedkeys.gd:274:	_assert_view(main.camera, TOP_PITCH, "Top view", "A1")
+game/topic_src/chunk_replan15_armedkeys.gd:301:	_assert_view(main.camera, TOP_PITCH, "Top view", "A2")
+game/topic_src/chunk_replan15_armedkeys.gd:343:	_assert_view(main.camera, BACK_PITCH, "Back view", "A3")
+game/topic_src/chunk_replan15_armedkeys.gd:369:	_assert_view(main.camera, BACK_PITCH, "Back view", "A4")
+game/topic_src/chunk_replan15_armedkeys.gd:400:	_assert_view(main.camera, TOP_PITCH, "Top view", "B1")
+game/topic_src/chunk_replan15_armedkeys.gd:442:	_assert_view(main.camera, BACK_PITCH, "Back view", "B2")
+game/topic_src/chunk_replan15_armedkeys.gd:447:	_assert_view(main.camera, BOTTOM_PITCH, "Bottom view", "B2")
+game/topic_src/chunk_replan15_armedkeys.gd:452:	_assert_view(main.camera, TOP_PITCH, "Top view", "B2")
+game/topic_src/chunk_replan15_armedkeys.gd:470:	_assert_view(main.camera, TOP_PITCH, "Top view", "C1")
+game/topic_src/chunk_replan15_armedkeys.gd:565:	_assert_view(main.camera, TOP_PITCH, "Top view", "C3")
+game/topic_src/chunk_replan15_export.gd:82:func _assert_files(tag: String, expected_name: String, forbidden: Array) -> void:
+game/topic_src/chunk_replan15_export.gd:166:		_assert_files(tag, expected_name, forbidden)
+game/topic_src/chunk_replan15_export.gd:173:	_assert_files(tag, expected_name, forbidden)
+game/topic_src/chunk_replan15_export.gd:186:		_assert_files(tag, expected_name, forbidden)
+game/topic_src/chunk_replan15_export.gd:197:	_assert_files(tag, expected_name, forbidden)
+game/topic_src/chunk_replan15_export.gd:333:	# The walk asserts current_dir is not the typed folder because that dialog
+game/topic_src/chunk_replan15_extrude.gd:26:func test_blind_then_second_click() -> void:
+game/topic_src/chunk_replan15_extrude.gd:121:func test_focused_button() -> void:
+game/topic_src/chunk_replan15_extrude.gd:163:func test_cut_blind() -> void:
+game/topic_src/chunk_replan15_extrude.gd:187:func test_cut_up_to_surface() -> void:
+game/topic_src/chunk_replan15_extrude.gd:218:func test_invalid_distance() -> void:
+game/topic_src/chunk_replan15_extrude.gd:245:func test_overlap_at_1024() -> void:
+game/topic_src/chunk_replan15_jawstub.gd:234:	_assert_minor_mouth(sm)
+game/topic_src/chunk_replan15_jawstub.gd:244:func _assert_minor_mouth(sm: SketchMode) -> void:
+game/topic_src/chunk_replan15_jawstub.gd:344:	_assert_jaw(mesh, 20.0)
+game/topic_src/chunk_replan15_jawstub.gd:345:	_assert_pivot(mesh)
+game/topic_src/chunk_replan15_jawstub.gd:1374:		_assert_strip_equals_panel(ctx, applied, _radius_digits(applied))
+game/topic_src/chunk_replan15_jawstub.gd:1427:func _assert_strip_equals_panel(ctx: FilmContext, want: float, tag: String) -> void:
+game/topic_src/chunk_replan15_jawstub.gd:1657:func _assert_pivot(mesh: Array) -> void:
+game/topic_src/chunk_replan15_jawstub.gd:1665:func _assert_jaw(mesh: Array, af: float) -> void:
+game/topic_src/chunk_replan15_shaftbadges.gd:42:	_assert_clean(sm, "immediately after Shaft Lines")
+game/topic_src/chunk_replan15_shaftbadges.gd:47:	_assert_clean(sm, "after Shaft Lines")
+game/topic_src/chunk_replan15_shaftbadges.gd:48:	_assert_geometry(sm)
+game/topic_src/chunk_replan15_shaftbadges.gd:62:func _assert_clean(sm: SketchMode, when: String) -> void:
+game/topic_src/chunk_replan15_shaftbadges.gd:102:func _assert_geometry(sm: SketchMode) -> void:
+game/topic_src/chunk_replan15_strings.gd:558:	await _assert_label_edit(ctx, sm, ix, "20", 20.0, n_ent)
+game/topic_src/chunk_replan15_strings.gd:563:	await _assert_label_edit(ctx, sm, ix, "45°", 45.0, n_ent)
+game/topic_src/chunk_replan15_strings.gd:581:func _assert_label_edit(ctx: FilmContext, sm: SketchMode, ix: ViewportInteraction,
+game/topic_src/chunk_replan16_chrome.gd:222:	await _assert_accent_columns(jaw, rect, "C3 jaw armed")
+game/topic_src/chunk_replan16_chrome.gd:236:		await _assert_accent_columns(circle, jaw, "C3 circle armed")
+game/topic_src/chunk_replan16_chrome.gd:343:	_assert_framed(ctx, opened_body, "C6")
+game/topic_src/chunk_replan16_chrome.gd:389:func _assert_framed(ctx: FilmContext, body: String, tag: String) -> void:
+game/topic_src/chunk_replan16_chrome.gd:573:func _assert_accent_columns(armed: Button, other: Button, tag: String) -> void:
+game/topic_src/chunk_replan16_chrome.gd:618:	await _assert_viewport_columns(armed, other, tag)
+game/topic_src/chunk_replan16_chrome.gd:631:func _assert_viewport_columns(armed: Button, other: Button, tag: String) -> void:
+game/topic_src/chunk_replan17_chrome.gd:143:	_assert_chips_clear(main, tr)
+game/topic_src/chunk_replan17_chrome.gd:222:func _assert_chips_clear(main, timeline_rect: Rect2) -> void:
+game/topic_src/chunk_replan17_input.gd:25:func test_k1_ledger() -> void:
+game/topic_src/chunk_replan17_input.gd:70:func test_k2_trials() -> void:
+game/topic_src/chunk_replan17_input.gd:179:func test_k3_dim_halo() -> void:
+game/topic_src/chunk_replan17_input.gd:216:func test_marquee() -> void:
+game/topic_src/chunk_replan17_input.gd:367:func test_w1_wording() -> void:
+game/topic_src/chunk_replan17_input.gd:413:func test_s1_smart_dim_points() -> void:
+game/topic_src/chunk_replan17_selectbox.gd:21:func test_first_drag_and_nearest() -> void:
+game/topic_src/chunk_replan17_selectbox.gd:174:func test_chips_clear_on_delete() -> void:
+game/topic_src/chunk_replan17_walk.gd:3:# Copy of the replan16 walk plus the sx-038 assertions (N22–N26, A2, A5–A9,
+game/topic_src/chunk_replan17_walk.gd:246:	_assert_framed(ctx, _only_body(ctx))
+game/topic_src/chunk_replan17_walk.gd:705:	_assert_framed(ctx, _only_body(ctx))
+game/topic_src/chunk_replan17_walk.gd:1934:func _assert_framed(ctx: FilmContext, body: String) -> void:
+game/topic_src/chunk_replan18_polyaf.gd:404:func _assert_bearing(ctx: FilmContext, sm: SketchMode, centre: Vector2, tag: String, deg: float, px: float) -> float:
+game/topic_src/chunk_replan18_polyaf.gd:453:		var got := await _assert_bearing(ctx, sm, centre, tag, deg, HOVER_PX)
+game/topic_src/chunk_replan18_polyaf.gd:466:	var af100 := await _assert_bearing(ctx, sm, centre, tag, 70.0, 100.0)
+game/topic_src/chunk_replan18_polyaf.gd:467:	var af200 := await _assert_bearing(ctx, sm, centre, tag, 70.0, 200.0)
+game/topic_src/chunk_replan20_glyphs.gd:280:	_assert_hidden(ctx, "trim begin")
+game/topic_src/chunk_replan20_glyphs.gd:285:	_assert_hidden(ctx, "trim result")
+game/topic_src/chunk_replan20_glyphs.gd:292:	_assert_hidden(ctx, "already open")
+game/topic_src/chunk_replan20_glyphs.gd:310:	_assert_hidden(ctx, tag)
+game/topic_src/chunk_replan20_glyphs.gd:316:func _assert_hidden(ctx: FilmContext, tag: String) -> void:
+game/topic_src/chunk_replan20_glyphs.gd:352:	var errs := FilmJaw.assert_all_dimensions_drawn(sm, ctx.main.sketch_toolbar)
+game/topic_src/chunk_replan20_glyphs.gd:353:	check(errs.is_empty(), "assert_all_dimensions_drawn (%s)" % "; ".join(errs))
+game/topic_src/chunk_replan20_jaw.gd:117:	_assert_angle_pair(ctx, h, "J1")
+game/topic_src/chunk_replan20_jaw.gd:128:	_assert_guard(ctx, "J2 after width")
+game/topic_src/chunk_replan20_jaw.gd:134:	_assert_guard(ctx, "J2 after angle")
+game/topic_src/chunk_replan20_jaw.gd:188:	_assert_angle_pair(ctx, h, "J3")
+game/topic_src/chunk_replan20_jaw.gd:196:	_assert_guard(ctx, "J3")
+game/topic_src/chunk_replan20_jaw.gd:340:func _assert_angle_pair(ctx: FilmContext, h: Vector2, tag: String) -> void:
+game/topic_src/chunk_replan20_jaw.gd:370:	_assert_guard(ctx, tag)
+game/topic_src/chunk_replan20_jaw.gd:373:func _assert_guard(ctx: FilmContext, tag: String) -> void:
+game/topic_src/chunk_replan20_jaw.gd:374:	var errs := FilmJaw.assert_all_dimensions_drawn(ctx.main.sketch_mode, ctx.main.sketch_toolbar)
+game/topic_src/chunk_replan20_jaw.gd:375:	check(errs.is_empty(), "%s assert_all_dimensions_drawn (%s)" % [tag, "; ".join(errs)])
+game/topic_src/chunk_replan20_tag.gd:64:		await _assert_every_tag(ctx, "disjoint %.3f" % ppm)
+game/topic_src/chunk_replan20_tag.gd:79:	await _assert_every_tag(ctx, "concentric")
+game/topic_src/chunk_replan20_tag.gd:83:		_assert_tag_rule(ctx, holed, "concentric 6px hole")
+game/topic_src/chunk_replan20_tag.gd:100:	await _assert_every_tag(ctx, "hole")
+game/topic_src/chunk_replan20_tag.gd:114:		_assert_outside_leader(ctx, thin, "thin 2×40")
+game/topic_src/chunk_replan20_tag.gd:118:		_assert_tag_rule(ctx, other, "thin neighbour")
+game/topic_src/chunk_replan20_tag.gd:128:		_assert_outside_leader(ctx, small, "smaller than the tag")
+game/topic_src/chunk_replan20_tag.gd:174:func _assert_every_tag(ctx: FilmContext, label: String) -> void:
+game/topic_src/chunk_replan20_tag.gd:180:		_assert_tag_rule(ctx, i, "%s region %d" % [label, i + 1])
+game/topic_src/chunk_replan20_tag.gd:183:func _assert_tag_rule(ctx: FilmContext, index: int, label: String) -> void:
+game/topic_src/chunk_replan20_tag.gd:201:func _assert_outside_leader(ctx: FilmContext, index: int, label: String) -> void:
+game/topic_src/chunk_replan21_angle.gd:22:		await _assert_angle(ctx, "side %s" % side)
+game/topic_src/chunk_replan21_angle.gd:31:		await _assert_angle(ctx, "reopen %d" % cycles)
+game/topic_src/chunk_replan21_angle.gd:47:				await _assert_angle(ctx, "undo %d redo %d" % [undos, redos])
+game/topic_src/chunk_replan21_angle.gd:61:		await _assert_angle(ctx, "sketch undo redo")
+game/topic_src/chunk_replan21_angle.gd:81:func _assert_angle(ctx: FilmContext, tag: String) -> void:
+game/topic_src/chunk_replan21_angle.gd:198:	await _assert_angle(ctx, "delete redraw")
+game/topic_src/chunk_replan21_angle.gd:216:	await _assert_angle(ctx, "trim %s" % ("outer" if outer else "inner"))
+game/topic_src/chunk_replan2_camera.gd:43:func test_sketch_view_keys_not_nav(main, ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_camera.gd:82:func test_outside_sketch_key_1_frames_front(main, ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_commit.gd:37:func test_empty_new_sketch(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_commit.gd:55:func test_typed_20_beats_cursor_4(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_commit.gd:92:	_assert_hex_af(sm, 20.0, 0.15)
+game/topic_src/chunk_replan2_commit.gd:102:func test_typed_circle_radius_5(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_commit.gd:132:func test_pointer_af_control(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_commit.gd:147:	_assert_hex_af(sm, POINTER_AF * sqrt(3.0), 0.05)
+game/topic_src/chunk_replan2_commit.gd:150:func test_typed_too_short(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_commit.gd:172:func _assert_hex_af(sm: SketchMode, af: float, tol: float) -> void:
+game/topic_src/chunk_replan2_distance.gd:37:func test_typed_distance_without_enter(main) -> void:
+game/topic_src/chunk_replan2_distance.gd:84:func test_append_distance_rejected(main) -> void:
+game/topic_src/chunk_replan2_distance.gd:115:func test_typed_dim_override(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_distance.gd:149:func test_circle_has_no_diameter_prefix(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_distance.gd:168:func test_cut_does_not_clear_up_to_surface(main) -> void:
+game/topic_src/chunk_replan2_layout.gd:26:	await _assert_polygon_stack(ctx, Vector2i(1280, 800))
+game/topic_src/chunk_replan2_layout.gd:27:	await _assert_polygon_stack(ctx, Vector2i(1366, 768))
+game/topic_src/chunk_replan2_layout.gd:30:func _assert_polygon_stack(ctx: FilmContext, size: Vector2i) -> void:
+game/topic_src/chunk_replan2_pointer.gd:30:func test_polygon_mouseup_does_not_commit(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_pointer.gd:65:func test_typed_canvas_click_af20(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_pointer.gd:98:	_assert_hex_flats(sm)
+game/topic_src/chunk_replan2_pointer.gd:101:func test_esc_from_hud_w(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_pointer.gd:141:func test_digits_before_camera(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan2_pointer.gd:205:func _assert_hex_flats(sm: SketchMode) -> void:
+game/topic_src/chunk_replan2_shell.gd:149:func test_palette_order() -> void:
+game/topic_src/chunk_replan2_shell.gd:188:func test_file_new_stays_empty() -> void:
+game/topic_src/chunk_replan2_shell.gd:233:func test_esc_closes_file_menu_and_selection() -> void:
+game/topic_src/chunk_replan2_shell.gd:284:func test_last_commit_text_status() -> void:
+game/topic_src/chunk_replan2_shell.gd:333:func test_exit_sketch_empty_confirm() -> void:
+game/topic_src/chunk_replan2_shell.gd:386:func test_exit_sketch_with_geometry() -> void:
+game/topic_src/chunk_replan2_shell.gd:426:func test_export_3mf_typed_path() -> void:
+game/topic_src/chunk_replan3_blank.gd:58:func test_tangent_blank_and_open_vertex() -> void:
+game/topic_src/chunk_replan3_blank.gd:112:	await _assert_thin_off(ctx)
+game/topic_src/chunk_replan3_blank.gd:143:func test_jaw_angle_held() -> void:
+game/topic_src/chunk_replan3_blank.gd:237:func _assert_thin_off(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_distance.gd:39:func test_published_api(main) -> void:
+game/topic_src/chunk_replan3_distance.gd:68:func test_readout_layout(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_distance.gd:106:func test_unparseable_stays_20(main) -> void:
+game/topic_src/chunk_replan3_distance.gd:161:func test_typed_distance_without_enter(main) -> void:
+game/topic_src/chunk_replan3_distance.gd:221:func test_enter_commits_7_5(main) -> void:
+game/topic_src/chunk_replan3_fillet.gd:34:func test_plate_slot_fillets(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_input.gd:12:	_assert_source_hygiene()
+game/topic_src/chunk_replan3_input.gd:33:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan3_input.gd:45:func test_unfocused_distance_75(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_input.gd:90:func test_preview_digits_go_to_dim(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_input.gd:121:func test_key1_frames_front_outside_sketch(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_input.gd:136:func test_up_to_surface_face_pick(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_shell.gd:149:func test_rail_extrude() -> void:
+game/topic_src/chunk_replan3_shell.gd:236:func test_export_absolute_path() -> void:
+game/topic_src/chunk_replan3_timeline.gd:14:	_assert_no_cheats()
+game/topic_src/chunk_replan3_timeline.gd:33:func _assert_no_cheats() -> void:
+game/topic_src/chunk_replan3_timeline.gd:49:func test_enter_commits_distance_14(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_timeline.gd:74:func test_click_away_then_export_thick(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_timeline.gd:106:func test_junk_does_not_write_14(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan3_timeline.gd:143:func test_cancel_rolls_back_preview(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan4_numeric.gd:17:	_assert_source_hygiene()
+game/topic_src/chunk_replan4_numeric.gd:23:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan4_numeric.gd:103:func test_circles_replace_and_layout() -> void:
+game/topic_src/chunk_replan4_numeric.gd:123:	_assert_readout_layout(chrome)
+game/topic_src/chunk_replan4_numeric.gd:179:func test_distance_75_extrude() -> void:
+game/topic_src/chunk_replan4_numeric.gd:228:func test_junk_distance_does_not_extrude() -> void:
+game/topic_src/chunk_replan4_numeric.gd:269:func _assert_readout_layout(chrome: SketchContextChrome) -> void:
+game/topic_src/chunk_replan4_smartdim.gd:15:	_assert_source_hygiene()
+game/topic_src/chunk_replan4_smartdim.gd:19:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan4_smartdim.gd:35:func test_smart_dim_first_key_replace() -> void:
+game/topic_src/chunk_replan5_face.gd:16:	_assert_source_hygiene()
+game/topic_src/chunk_replan5_face.gd:22:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan5_face.gd:98:func test_opposite_face_cut() -> void:
+game/topic_src/chunk_replan5_face.gd:159:func test_orbit_then_front_click_and_right_cancel() -> void:
+game/topic_src/chunk_replan5_face.gd:214:func test_dim_and_smartdim_focus() -> void:
+game/topic_src/chunk_replan5_session.gd:15:	_assert_source_hygiene()
+game/topic_src/chunk_replan5_session.gd:19:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan5_session.gd:44:func test_discard_open_profile_then_circle() -> void:
+game/topic_src/chunk_replan5_smartdim.gd:15:	_assert_source_hygiene()
+game/topic_src/chunk_replan5_smartdim.gd:19:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan5_smartdim.gd:44:func test_nut_smart_dim_and_failed_coincident() -> void:
+game/topic_src/chunk_replan5_trim.gd:17:	_assert_source_hygiene()
+game/topic_src/chunk_replan5_trim.gd:21:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan5_trim.gd:63:func test_perpendicular_then_parallel_trim() -> void:
+game/topic_src/chunk_replan6_chrome.gd:19:	_assert_source_hygiene()
+game/topic_src/chunk_replan6_chrome.gd:24:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan6_chrome.gd:111:func test_exit_sketch_and_radius_blank() -> void:
+game/topic_src/chunk_replan6_chrome.gd:125:	_assert_finish_bar_layout(ctx, chrome)
+game/topic_src/chunk_replan6_chrome.gd:161:func test_extrude_blank_75() -> void:
+game/topic_src/chunk_replan6_chrome.gd:200:func _assert_finish_bar_layout(ctx: FilmContext, chrome: SketchContextChrome) -> void:
+game/topic_src/chunk_replan6_cut.gd:19:	_assert_source_hygiene()
+game/topic_src/chunk_replan6_cut.gd:23:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan6_cut.gd:70:func test_offset_cutter_jaw_cut() -> void:
+game/topic_src/chunk_replan6_export.gd:16:	_assert_source_hygiene()
+game/topic_src/chunk_replan6_export.gd:27:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan6_smartdim.gd:16:	_assert_source_hygiene()
+game/topic_src/chunk_replan6_smartdim.gd:21:func _assert_source_hygiene() -> void:
+game/topic_src/chunk_replan6_smartdim.gd:68:func test_second_centre_opens_popup() -> void:
+game/topic_src/chunk_replan6_smartdim.gd:120:func test_right_half_head_stays_plus_x() -> void:
+game/topic_src/chunk_replan7_facepick.gd:33:func test_face_click_beats_hidden_pad() -> void:
+game/topic_src/chunk_replan8_cut.gd:35:func test_cut_guard() -> void:
+game/topic_src/chunk_replan8_esc.gd:18:func test_esc_ladder() -> void:
+game/topic_src/chunk_replan8_esc.gd:52:func test_one_click_face() -> void:
+game/topic_src/chunk_replan8_rail.gd:21:func test_rail() -> void:
+game/topic_src/chunk_replan8_shaft.gd:19:func test_shaft_web() -> void:
+game/topic_src/chunk_replan8_shaft.gd:88:func test_refuses_non_circles() -> void:
+game/topic_src/chunk_replan8_shaft.gd:113:func test_mouse_select_then_chip() -> void:
+game/topic_src/chunk_replan9_chip.gd:16:func test_chip_highlight() -> void:
+game/topic_src/chunk_replan9_dim.gd:27:func test_centre_then_centre() -> void:
+game/topic_src/chunk_replan9_dim.gd:66:func test_centre_then_edge() -> void:
+game/topic_src/chunk_replan9_dim.gd:83:func test_esc_drops_pick() -> void:
+game/topic_src/chunk_replan9_dirty.gd:16:func test_autosave_dirty() -> void:
+game/topic_src/chunk_replan_finishbar.gd:53:func test_distance_and_thin(main) -> void:
+game/topic_src/chunk_replan_finishbar.gd:118:func test_up_to_surface(main) -> void:
+game/topic_src/chunk_replan_finishbar.gd:160:func test_dim_typing(main) -> void:
+game/topic_src/chunk_replan_finishbar.gd:208:func test_across_flats_suffix(main) -> void:
+game/topic_src/chunk_replan_input.gd:80:func test_esc_focus_and_ctrl_a(main) -> void:
+game/topic_src/chunk_replan_input.gd:149:func test_face_pick_and_dim_focus(main) -> void:
+game/topic_src/chunk_replan_input.gd:209:func test_dim_popup_fits_angle(main) -> void:
+game/topic_src/chunk_replan_shell.gd:70:func test_export_dialog() -> void:
+game/topic_src/chunk_replan_shell.gd:201:func test_unhandled_esc() -> void:
+game/topic_src/chunk_replan_shell.gd:244:func test_dim_rejected_status() -> void:
+game/topic_src/chunk_replan_sketch.gd:38:func test_polygon_af_and_circle(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan_sketch.gd:52:	_assert_hex_flats(sm)
+game/topic_src/chunk_replan_sketch.gd:83:func test_tangent_blank(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan_sketch.gd:142:func test_centre_rect_dims(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan_sketch.gd:196:func test_single_line_angle(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan_sketch.gd:229:func test_to_face_needs_a_face(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan_sketch.gd:254:func test_thin_wall_status(ctx: FilmContext) -> void:
+game/topic_src/chunk_replan_sketch.gd:300:func _assert_hex_flats(sm: SketchMode) -> void:
