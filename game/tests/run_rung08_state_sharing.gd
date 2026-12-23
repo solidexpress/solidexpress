@@ -94,7 +94,7 @@ func _enter_mode(ctx: FilmContext, name: String) -> void:
 							deg_to_rad(153.0))
 				else:
 					sm.sketch.add_ellipse(0.0, 0.0, 27.5, 25.0, 0.0)
-			sm.call("_rearm_c_head_from_sketch")
+			sm._ensure_tutorial_repairs()._rearm_c_head_from_sketch()
 			await process_frame
 		"place":
 			ctx.main.interaction.insert_at_center("box")

@@ -112,8 +112,16 @@ func _run() -> void:
 			missing.append(line)
 	check(base_n == 155, "baseline has 155 names (got %d)" % base_n)
 	check(missing.is_empty(), "baseline basenames ⊆ manifest scripts, missing %s" % str(missing))
+	var old_ci_now := {
+		"tests/run_rung01_replan15_shaftbadges.gd": "tests/topic/run_topic_labels.gd",
+		"tests/run_rung01_replan6_cut.gd": "tests/topic/run_topic_cut_extrude.gd",
+		"tests/run_rung01_replan12_status.gd": "tests/topic/run_topic_chrome.gd",
+		"tests/run_rung01_replan15_jawstub.gd": "tests/topic/run_topic_trim_jaw.gd",
+		"tests/run_rung01_replan15_thick.gd": "tests/topic/run_topic_cut_extrude.gd",
+	}
 	for script in OLD_CI:
-		check(str(tiers.get(script, "")) == "ci", "old CI tier=ci " + script)
+		var key := str(old_ci_now.get(script, script))
+		check(str(tiers.get(key, "")) == "ci", "old CI tier=ci " + script)
 	# Godot's --path sets the process cwd to game/, so the tools are addressed
 	# from the repo suite.root. The argv is still python3 + lint_suites.py and
 	# bash + run_suites.sh --tier ci --list.
