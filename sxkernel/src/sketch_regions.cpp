@@ -32,6 +32,7 @@
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Vec.hxx>
+#include "sx/bounded_fuzzy.hpp"
 #include "sx/occt_types.hpp"
 
 #include <algorithm>
@@ -188,21 +189,40 @@ std::vector<TopoDS_Shape> split_host(const TopoDS_Shape& host, const std::vector
         return {};
     }
     if (edges.empty()) return {host};
-    BRepAlgoAPI_Splitter splitter;
     sx::occt::ShapeList args, tools;
     args.Append(host);
-    splitter.SetArguments(args);
     for (const auto& e : edges) tools.Append(e);
-    splitter.SetTools(tools);
-    splitter.SetFuzzyValue(1e-6);
-    splitter.Build();
-    if (!splitter.IsDone()) {
+    TopoDS_Shape split_shape;
+    int best_n = -1;
+    double best_f = 1e300;
+    {
+        double diag = shape_bbox_diag(host);
+        for (const auto& e : edges) diag = std::max(diag, shape_bbox_diag(e));
+        for (double f : fuzzy_ladder(diag)) {
+            BRepAlgoAPI_Splitter retry;
+            retry.SetArguments(args);
+            retry.SetTools(tools);
+            if (f > 0.0) retry.SetFuzzyValue(f);
+            retry.Build();
+            if (!retry.IsDone()) continue;
+            int n = 0;
+            for (TopExp_Explorer ex(retry.Shape(), TopAbs_FACE); ex.More(); ex.Next()) {
+                if (std::abs(shape::area(TopoDS::Face(ex.Current()))) >= 1e-8) ++n;
+            }
+            if (n > best_n || (n == best_n && f < best_f)) {
+                split_shape = retry.Shape();
+                best_n = n;
+                best_f = f;
+            }
+        }
+    }
+    if (best_n <= 0) {
         if (err) *err = "host region split failed";
         return {};
     }
     std::vector<TopoDS_Shape> faces;
     std::vector<TopoDS_Shape> raw;
-    for (TopExp_Explorer ex(splitter.Shape(), TopAbs_FACE); ex.More(); ex.Next())
+    for (TopExp_Explorer ex(split_shape, TopAbs_FACE); ex.More(); ex.Next())
         raw.push_back(ex.Current());
     sort_faces(raw);
     for (const auto& sh : raw) {

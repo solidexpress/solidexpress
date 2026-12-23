@@ -10,6 +10,7 @@
 #include "sx/document.hpp"
 #include "sx/exactness.hpp"
 #include "sx/features.hpp"
+#include "sx/result.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sketch.hpp"
 
@@ -204,7 +205,7 @@ TEST_CASE("honest fuse: disjoint boxes keep both solids in one body",
     REQUIRE(std::abs(vol - sum) / sum < 1e-9);
 }
 
-TEST_CASE("honest fuse: 0.05 gap writes fuzz warning", "[exactness][boolean]") {
+TEST_CASE("honest fuse: 0.01 mm gap writes relative fuzz warning", "[exactness][boolean]") {
     Document doc;
     FeatureGraph& g = doc.graph();
     auto a = add_box(g, 10, 10, 10);
@@ -221,5 +222,35 @@ TEST_CASE("honest fuse: 0.05 gap writes fuzz warning", "[exactness][boolean]") {
     const Body* body = doc.body(g.feature(a)->output_body);
     const double vol = body ? shape::volume(body->shape) : 0.0;
     CAPTURE(allw, vol, g.warnings().size());
-    REQUIRE(warning_has(g, "0.05"));
+    REQUIRE(warning_has(g, "boolean fuzz"));
+    CHECK_FALSE(warning_has(g, "boolean fuzz 0.05"));
+}
+
+TEST_CASE("honest fuse: 0.05 mm gap does not merge silently", "[exactness][boolean][f1]") {
+    Document doc;
+    FeatureGraph& g = doc.graph();
+    auto a = add_box(g, 10, 10, 10);
+    auto b = add_box(g, 10, 10, 10, {10.05, 0, 0});
+    Feature fuse;
+    fuse.type = FeatureType::Boolean;
+    fuse.params = {{"op", "fuse"}, {"target", a.str()}, {"tool", b.str()}};
+    g.add(std::move(fuse));
+    std::string err;
+    const bool ok = g.regenerate(doc, &err);
+    INFO(err);
+    const Body* body = doc.body(g.feature(a)->output_body);
+    const int solids = body ? shape::count(body->shape).solids : 0;
+    const OpResult& r = g.last_result();
+    CAPTURE(ok, solids, to_string(r.state), r.message, r.ids.size());
+    if (ok) {
+        const bool named = warning_has(g, "boolean fuzz") || solids != 1;
+        REQUIRE(named);
+        CHECK((solids != 1 || warning_has(g, "boolean fuzz")));
+    } else {
+        REQUIRE(r.state == ResultState::DidntConverge);
+        REQUIRE(std::string(to_string(r.state)) == "Didn't converge");
+        REQUIRE_FALSE(r.ids.empty());
+        REQUIRE(r.to_json()["ids"].is_array());
+        REQUIRE(r.to_json()["ids"].size() >= 1);
+    }
 }

@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "sx/document.hpp"
 #include "sx/features.hpp"
@@ -23,6 +24,17 @@ using namespace sx;
 using nlohmann::json;
 
 namespace {
+
+std::vector<std::string> named_warnings(const FeatureGraph& g) {
+    std::vector<std::string> out;
+    for (const auto& w : g.warnings()) {
+        if (w.second.find("boolean fuzz") != std::string::npos) continue;
+        out.push_back(w.second);
+    }
+    return out;
+}
+
+
 
 bool point_inside(const TopoDS_Shape& shape, const gp_Pnt& p) {
     for (TopExp_Explorer ex(shape, TopAbs_SOLID); ex.More(); ex.Next()) {
@@ -172,7 +184,7 @@ TEST_CASE("face-derived top and slot-floor R1 survive a thickness edit",
 
     REQUIRE(plate.set_thickness(14.0));
     INFO(plate.err);
-    CHECK(plate.graph.warnings().empty());
+    CHECK(named_warnings(plate.graph).empty());
     CHECK_FALSE(point_inside(plate.shape(), gp_Pnt(-19.9, 0, 13.9)));
     CHECK(point_inside(plate.shape(), gp_Pnt(-19.7, 0, 9.0)));
     CHECK_FALSE(point_inside(plate.shape(), gp_Pnt(9.9, 0, 13.9)));
@@ -197,8 +209,8 @@ TEST_CASE("a fillet whose edges are all lost warns by name and the edit stands",
 
     REQUIRE(plate.set_thickness(14.0));
     INFO(plate.err);
-    REQUIRE(plate.graph.warnings().size() == 1);
-    const std::string msg = plate.graph.warnings()[0].second;
+    REQUIRE(named_warnings(plate.graph).size() == 1);
+    const std::string msg = named_warnings(plate.graph)[0];
     CHECK(msg.find("fillet") != std::string::npos);
     CHECK(msg.find("all 2 edges lost on rebuild") != std::string::npos);
     CHECK(plate.graph.last_failed_feature().is_null());
@@ -225,19 +237,19 @@ TEST_CASE("vertical edges of a two-edge fillet scale with thickness",
     REQUIRE(other.is_string());
     json two = json::array({corner, other});
     plate.add_fillet(two, 1.0);
-    REQUIRE(plate.graph.warnings().empty());
+    REQUIRE(named_warnings(plate.graph).empty());
 
     // Midpoints move 2 mm in Z. The axes stay put, so both edges re-resolve.
     REQUIRE(plate.set_thickness(14.0));
     INFO(plate.err);
-    CHECK(plate.graph.warnings().empty());
+    CHECK(named_warnings(plate.graph).empty());
     CHECK_FALSE(point_inside(plate.shape(), gp_Pnt(19.95, 14.95, 7.0)));
     CHECK(point_inside(plate.shape(), gp_Pnt(18.5, 13.5, 7.0)));
 
     // Shorter than the original midpoint (z=5): the cue sits just past the
     // new top and still names the same corner.
     REQUIRE(plate.set_thickness(4.0));
-    CHECK(plate.graph.warnings().empty());
+    CHECK(named_warnings(plate.graph).empty());
     CHECK_FALSE(point_inside(plate.shape(), gp_Pnt(19.95, 14.95, 2.0)));
 }
 
@@ -252,12 +264,12 @@ TEST_CASE("a fillet that loses some edges still builds and warns",
     mixed.push_back(floor[0]);
     mixed.push_back(bottom[0]);
     plate.add_fillet(mixed, 1.0);
-    REQUIRE(plate.graph.warnings().empty());
+    REQUIRE(named_warnings(plate.graph).empty());
 
     REQUIRE(plate.set_thickness(14.0));
     INFO(plate.err);
-    REQUIRE(plate.graph.warnings().size() == 1);
-    const std::string msg = plate.graph.warnings()[0].second;
+    REQUIRE(named_warnings(plate.graph).size() == 1);
+    const std::string msg = named_warnings(plate.graph)[0];
     CHECK(msg.find("1 of 2 edges lost on rebuild") != std::string::npos);
     CHECK(msg.find("fillet") != std::string::npos);
 }

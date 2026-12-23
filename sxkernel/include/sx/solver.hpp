@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "sx/ids.hpp"
+#include "sx/result.hpp"
 
 namespace sx {
 
@@ -16,13 +17,14 @@ class Sketch;
 
 enum class SolveStatus { Success, Converged, Failed };
 
-struct SolveResult {
+struct SolveResult : OpResult {
     SolveStatus status = SolveStatus::Failed;
     int dofs = -1;  // remaining degrees of freedom (-1 = unknown)
     std::vector<EntityId> conflicting;  // constraints that conflict
     std::vector<EntityId> redundant;    // constraints that are redundant
     double residual = 0.0;              // max |constraint error| after solve
     bool ok() const { return status != SolveStatus::Failed; }
+    nlohmann::json to_json() const;
 };
 
 class SolverBackend {

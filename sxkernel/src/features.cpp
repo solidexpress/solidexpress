@@ -1228,6 +1228,7 @@ bool FeatureGraph::regenerate(Document& doc, std::string* err) {
     std::map<std::string, double> env;
     last_failed_ = {};
     last_error_.clear();
+    last_result_ = {};
     warnings_.clear();
     try {
         env = variables_.evaluate();
@@ -1274,6 +1275,10 @@ bool FeatureGraph::regenerate(Document& doc, std::string* err) {
         if (!apply(doc, f, env, err)) {
             last_failed_ = f.id;
             last_error_ = err ? *err : (f.name + ": regeneration failed");
+            if (last_result_.ids.empty()) last_result_.ids.push_back(f.id);
+            if (last_result_.state == ResultState::Okay)
+                last_result_.state = ResultState::DidntConverge;
+            if (last_result_.message.empty()) last_result_.message = last_error_;
             log::error("regenerate stopped at feature " + f.name);
             // Stale bodies of features after the failure point would show the
             // previous generation's geometry; drop them.

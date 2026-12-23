@@ -17,10 +17,12 @@
 #include <gp_Pnt.hxx>
 #include <gp_Vec.hxx>
 
+#include "sx/bounded_fuzzy.hpp"
 #include "sx/document.hpp"
 #include "sx/entity.hpp"
 #include "sx/features.hpp"
 #include "sx/ids.hpp"
+#include "sx/result.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sketch.hpp"
 
@@ -50,8 +52,15 @@ struct ApplyCtx {
         return ref == nullptr || ref->suppressed;
     }
 
-    bool fail(const std::string& msg) const {
+    bool fail(const std::string& msg,
+              ResultState state = ResultState::DidntConverge,
+              std::vector<EntityId> ids = {}) const {
         if (err) *err = feature.name + ": " + msg;
+        OpResult r;
+        r.state = state;
+        r.ids = std::move(ids);
+        r.message = msg;
+        graph.set_last_result(std::move(r));
         return false;
     }
 };
@@ -129,6 +138,7 @@ struct HonestBoolean {
     bool healed = false;
     std::string warning;
     TopoDS_Shape shape;
+    OpResult result;
 
     static double bbox_diag(const TopoDS_Shape& s);
     static double silent_limit(const TopoDS_Shape& a, const TopoDS_Shape& b);
