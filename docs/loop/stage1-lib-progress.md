@@ -1,5 +1,125 @@
 # Stage 1 library progress
 
+Step 10K of 12: kernel file splits + named region rules. Branch
+`cursor/stage1-step10k-kernel-splits-20261222` from step 10 tip
+`dfe67a49`. No PR. Do not merge. Behaviour unchanged.
+
+Re-measured on start commit `dfe67a49`:
+
+| File | Lines |
+|---|---:|
+| `sxkernel/src/sketch.cpp` | **2894** |
+| `sxkernel/src/sketch_regions.cpp` | **334** |
+| `sxcore/src/sx_document.cpp` | **2949** |
+
+Reference at rung 8 `9427daaa`: sketch.cpp 2826 / sx_document.cpp 2949 /
+sketch_regions.cpp 293. Largest C++ still sx_document 2949, then sketch 2894.
+
+### Step 10K baseline (gates 1–4)
+
+Gate 3 on this VM before product edits. Gate 1 needs OCCT 8.0.1 (compiling
+to `~/.local/opt/occt-8.0.1`). Gate 2 skipped as a separate full Godot run
+(`confirm_all.sh` is the full tier). Gate 4 walk counts from step 10
+`confirm-stage1-s10` on this product SHA.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** (12099 asserts) + sxvoice **8/0** | start commit this VM |
+| 2 Godot full | skip until confirm_all (step 10 after **278/0**) | +kernel tests this step |
+| 3 Lint + ratchet | lint_suites **282** ok (102 ci, 176 full, 4 known-red); ratchet **ok** | start commit |
+| 4 8-walk confirm | step 10 **77/44/46/32/36/46/46/48** FAIL 0 | `SX_WALK_JOBS=2`; re-run after 10K-e |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+- step 10K, cut `cursor/stage1-step10k-kernel-splits-20261222` from `dfe67a49`, sketch.cpp **2894**, sx_document.cpp **2949**
+- step 10K, Catch2 `[sketch]` **52** cases / `[determinism]` **3** cases (509 asserts) on start; `ctest -R sketch` matches no CTest name (use Catch2 tag). Film: `film_spanner_tests`, `rung01_replan15_contours`, `rung03_offset`, `rung07_offset`, `convert_entities_tests`
+
+### Step 10K-a REGIONS
+
+Moved contour helpers + `contour_faces_impl` into `sketch_region_faces.cpp`
+(`region_detail::nest_solid_contours` / `contours_by_planar_split` /
+`recover_concentric_polygon_holes`). Moved `contour_outlines` and
+`profile_face_selected` with them. `thin_profile_face` /
+`open_cut_profile_face` → `sketch_region_profile.cpp`. `sketch.cpp` keeps
+`profile_face` / `contour_faces` / `arrangement_faces` / `chained_faces`
+wrappers. Named-step Catch2 cases in `test_sketch_regions.cpp`.
+
+- sketch.cpp **2894 → 1256**
+- `sketch_region_faces.cpp` **1342** (under 1500)
+- `sketch_region_profile.cpp` **362**
+- `sketch_region_detail.hpp` **44**
+- `sketch_regions.cpp` **334** (SketchRegions unchanged)
+- Catch2 `[sketch]` **52 → 56**; `[regions]` **8**; `[determinism]` **3** (509). All pass.
+- 10K-a film (sxcore from this split): convert_entities **4/0** (pre-existing SCRIPT ERROR on SketchMode.project_edge_line / convert_selected_edges, exit 0); rung01_replan15_contours **53/0**; film_spanner still running at commit time.
+
+### Step 10K-b SKETCH ENTITIES / CONSTRAINTS / PROJECTION
+
+CMake globs `src/*.cpp`. sketch.cpp keeps ctor, plane, contour wrappers.
+
+- 10K-b1: `sketch_entities.cpp` **651** (points/lines/circles/arcs/ellipses/splines, params, spline_*, ellipse_axes); `sketch_constraints.cpp` **337** (to_string, add/remove/set, expressions, analyze, fully_define). sketch.cpp **1256 → 294** (wrappers + projection). `[sketch]` 56 / `[determinism]` 3 pass.
+- 10K-b2: `sketch_project.cpp` **253** (to_sketch_uv, project_*_edge, update_projected_*, mark_dangling_external). sketch.cpp **294 → 49**. `[sketch]` 56 / `[determinism]` 3 pass.
+
+### Step 10K-c DOCUMENT BINDINGS
+
+`_bind_methods` stays in `sx_document.cpp`. Helpers `to_std` / `to_gd` / `parse_id` / `parse_ids` live in `sx_document_internal.hpp` (inline). One sibling file per commit.
+
+- 10K-c1: `sx_document_bodies.cpp` **664**. sx_document.cpp **2949 → 2137**. Objects compile.
+- 10K-c2: `sx_document_sketch.cpp` **196**. sx_document.cpp **2137 → 2025**. Objects compile.
+- 10K-c3: `sx_document_features.cpp` **1206**. sx_document.cpp **2025 → 903**. Objects compile.
+- 10K-c4: `sx_document_assembly.cpp` **310**. sx_document.cpp **903 → 677**. Objects compile.
+- 10K-c5: `sx_document_print.cpp` **199**. sx_document.cpp **677 → 562**. Objects compile.
+- 10K-c6: `sx_document_files.cpp` **264**. sx_document.cpp **562 → 382** (ctor + `_bind_methods` only). bind_methods byte-identical to `dfe67a49`.
+
+### Step 10K-d NAMED REGION RULES (D7)
+
+Replaced kPadArea=50 and tutorial C-pad / film_spanner comments with named
+`SketchRegionRules` (defaults preserve walks/films). Callers opt out.
+
+D7 rules:
+- `drop_faces_smaller_than` (default 50 mm² when a larger face exists)
+- `drop_slivers_inside_circle_pads`
+- `grow_adjacent_slivers_smaller_than` (default 20 mm²)
+- `fallback_all_if_empty_selection`
+
+Catch2 `[rules]` **4** new cases + existing regions. `[sketch]` **60**.
+
+### Step 10K-e RULE IN AGENTS.md (D1)
+
+Added: never iterate an unordered map/set into the solver or OCCT without sorting by a stable id first. Solver and booleans run single-threaded in CI.
+
+### Step 10K full gate
+
+`SX_CONFIRM_DIR=build/confirm-stage1-s10k SX_WALK_JOBS=2 tools/confirm_all.sh` EXIT **0** (00:01–01:37 UTC). Checkpoint off, 1280×800.
+
+| Gate | Baseline (`dfe67a49`) | After 10K | Notes |
+|---|---|---|---|
+| 1 Kernel | **518/0** (12099) | **526/0** (12133) | +8 region tests |
+| 2 Godot | **278/0** | **278/0** | confirm_all, no extra `make test-godot` |
+| 3 Lint + ratchet | 282 ok; tutorial 505 | 282 ok; tutorial **502** | ratchets only down |
+| 4 8-walk | **77/44/46/32/36/46/46/48** | **77/44/46/32/36/46/46/48** FAIL 0 | same list |
+| 5 Critique | 9/10 | **9/10** | bind_methods identical; A21 C 1495.8; film bbox 281.437×54.606×10 |
+| 6 Side-effect snapshots | match | match except intended splits | `unit_state_snapshot` 0; D7 defaults keep contours |
+
+Largest C++ **2949 → 1554** (`sketch_tools.cpp`, pre-existing). New files all ≤1404 (`sketch_region_faces.cpp` 1404). `_bind_methods` byte-identical (304 lines vs `dfe67a49`). Catch2 `[sketch],[determinism],[rules],[regions]` **63/0**. Walk 7 A21 C **1495.8** ring **275.2** handle **4000.0**. film_spanner confirm 12/0 vol **38975.879** 8/8.
+
+film_spanner **5/5** identical answers hash **da83d845** (bbox 281.4374×54.60635×10.0, vol 38975.879, 12/0, 8/8). Walk 7 A21 **5/5** 26/26 PASS; contour geom hash **5827821e** (areas 4000.0/1495.8/275.2/120.7, vol 17709.6302730179); only body UUIDs differ.
+
+### Step 10K FINAL REPORT
+
+Sub-moves: 10K-a, 10K-b1, 10K-b2, 10K-c1..c6, 10K-d, 10K-e. None reverted. Comment hygiene after 10K-d (tutorial words).
+
+New files (lines): `sketch_entities.cpp` 651, `sketch_constraints.cpp` 337, `sketch_project.cpp` 253, `sketch_region_faces.cpp` 1404, `sketch_region_profile.cpp` 362, `sketch_region_detail.hpp` 49, `sx_document_bodies.cpp` 664, `sx_document_sketch.cpp` 196, `sx_document_features.cpp` 1206, `sx_document_assembly.cpp` 310, `sx_document_print.cpp` 199, `sx_document_files.cpp` 264, `sx_document_internal.hpp` 37.
+
+Before/after: `sketch.cpp` **2894 → 55**; `sx_document.cpp` **2949 → 382**.
+
+D7 rules: `drop_faces_smaller_than` (50 mm²), `drop_slivers_inside_circle_pads`, `grow_adjacent_slivers_smaller_than` (20 mm²), `fallback_all_if_empty_selection`.
+
+Ratchet: `ratchets ok (10 checked)`; tutorial_hits **505 → 502**. Largest C++ 2949→1554. No new C++ file over 1500.
+
+Kernel **526/0** vs **518/0**. Godot **278/0** vs **278/0**. Walks **77/44/46/32/36/46/46/48** vs same. Catch2 `[sketch]/[determinism]/[rules]/[regions]` **63/0**. film_spanner **5/5** da83d845. A21 **5/5** 5827821e. Critique **9/10** (bind_methods identical 304 lines; A21 C 1495.8; film TRACE n=3 3999.4/1495.7/275.2). Findings: none. Tip sha: after this commit.
+
+- step 10K, FINAL: 10K-a..e done; sketch.cpp 2894→55; sx_document.cpp 2949→382; kernel 526/0; Godot 278/0; walks 77/44/46/32/36/46/46/48; film 5/5 da83d845; A21 5/5 5827821e; critique 9/10; ratchet tutorial 505→502
+
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
 from `origin/main` `f0d23bf7` (step 9 #299). No C++ splits (those are 10K).
