@@ -1,5 +1,8 @@
 # Loop docs
 
+Priority order: [`docs/plan/ROADMAP.md`](../plan/ROADMAP.md). F1 kernel honesty:
+[`foundation-f1-progress.md`](foundation-f1-progress.md).
+
 What remains here is the live contract, not the per-round plans:
 
 - `automation-bridge.md` — test-only localhost JSON bridge (`SX_AUTOMATION=1`)
