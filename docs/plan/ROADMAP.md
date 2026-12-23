@@ -1,7 +1,7 @@
 # SolidExpress Roadmap
 
 **Status:** in-repo after rung 8 (`2ce9118c`, 2026-12-18, #286) and Stage 1.
-Replaces `docs/plan/ROADMAP.md` and `docs/plan/ROADMAP.md`, and pulls the
+Replaces the two former plan files (`ROADMAP.md` + `roadmap.md`) and pulls the
 training ladder in as `docs/plan/ladder.md`. Written Thu Dec 17, 2026 (ET);
 rung 8 status updated to the merge sha.
 
@@ -17,7 +17,7 @@ rung 8 status updated to the merge sha.
 | `docs/survey/` | Feature universe + workflow studies |
 | `docs/loop/` | Per-rung plans, findings, side-effects, state-sharing |
 
-`docs/plan/ROADMAP.md` is deleted in this commit (Stage 1 step 11). Keep a
+`docs/plan/roadmap.md` is deleted in this commit (Stage 1 step 11). Keep a
 one-line redirect at the top of any external link that still points at it.
 
 ---
