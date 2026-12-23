@@ -94,7 +94,7 @@ func _assert_clean(sm: SketchMode, when: String) -> void:
 		if sm.sketch.is_construction(id):
 			continue
 		var info: Dictionary = sm.sketch.entity_info(id)
-		var col: Color = sm._entity_draw_color(info, str(id))
+		var col: Color = sm._ensure_label_layout()._entity_draw_color(info, str(id))
 		check(not col.is_equal_approx(SketchMode.COLOR_CONFLICT),
 				"%s: %s is not drawn as a conflict" % [when, str(info.get("type", ""))])
 

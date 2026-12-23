@@ -152,7 +152,7 @@ func _reject_dimension_step(snap: String, dims_before: Array) -> void:
 	sm.run_solve()
 	sm._redraw()
 	sm._redraw_selected()
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	sm.status.emit("Dimension rejected — constraints could not be satisfied")
 
 
@@ -211,7 +211,7 @@ func set_dimension_value(index: int, value_or_expr: Variant) -> String:
 			if sm._reload_editing_sketch():
 				sm._redraw()
 				sm._redraw_selected()
-				sm._rebuild_dimension_labels()
+				sm._ensure_label_layout()._rebuild_dimension_labels()
 				return res["status"]
 			sm._end_sketch_session()
 			sm._emit_discard_status()
@@ -222,7 +222,7 @@ func set_dimension_value(index: int, value_or_expr: Variant) -> String:
 			sm._edit_baseline = sm.sketch.snapshot()
 	sm._redraw()
 	sm._redraw_selected()
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	return res["status"]
 
 
@@ -282,7 +282,7 @@ func _restore_dimensions_from_sketch() -> void:
 		return
 	var prior: Array = sm.dimensions.duplicate(true)
 	sm.dimensions = _merge_dimension_records(_dimension_records_from_sketch(), prior)
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 
 
 
@@ -403,7 +403,7 @@ func reapply_dimension_records(kept: Array) -> void:
 	if sm.sketch == null:
 		return
 	sm.dimensions = _merge_dimension_records(_dimension_records_from_sketch(), kept)
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	sm._label_restack_hold = 0
 
 

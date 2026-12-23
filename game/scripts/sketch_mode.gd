@@ -847,7 +847,7 @@ func _apply_cancel() -> void:
 	session = SketchSession.new()
 	reset_tool_numerics()
 	if was:
-		_clear_meshes()
+		_ensure_label_layout()._clear_meshes()
 		_leave_camera()
 		cancelled.emit()
 
@@ -953,7 +953,7 @@ func _activate_session() -> void:
 	_rearm_c_head_from_sketch()
 	dimensions.clear()
 	intersection_points.clear()
-	_clear_dimension_labels()
+	_ensure_label_layout()._clear_dimension_labels()
 	_restore_dimensions_from_sketch()
 	var adopted := _try_adopt_parked_undo()
 	_undo_restoring = true
@@ -1144,7 +1144,7 @@ func cancel() -> void:
 		_redo_stack.clear()
 	SessionState.reset(SessionState.Reason.ESC)
 	if was_active:
-		_clear_meshes()
+		_ensure_label_layout()._clear_meshes()
 		_leave_camera()
 		cancelled.emit()
 
@@ -1473,7 +1473,7 @@ func _reload_editing_sketch() -> bool:
 func _end_sketch_session() -> void:
 	_park_undo_history()
 	SessionState.reset(SessionState.Reason.LEAVE_SKETCH)
-	_clear_meshes()
+	_ensure_label_layout()._clear_meshes()
 	_leave_camera()
 	if view != null:
 		view.refresh()
@@ -1713,7 +1713,7 @@ func _finish_feature(sk_fid: String, feat_fid: String, op: String, fail_msg: Str
 	active = false
 	editing_fid = ""
 	_tool_points.clear()
-	_clear_meshes()
+	_ensure_label_layout()._clear_meshes()
 	_leave_camera()
 	view.refresh()
 	view.document_changed.emit()
@@ -2325,7 +2325,7 @@ func update_drag(pos2: Vector2) -> void:
 	sketch.set_entity_geometry(_drag["id"], target)
 	run_solve()
 	_redraw()
-	_rebuild_dimension_labels()
+	_ensure_label_layout()._rebuild_dimension_labels()
 	_update_preview()
 
 
@@ -2339,7 +2339,7 @@ func cancel_drag() -> void:
 		run_solve()
 	_drag.clear()
 	_redraw()
-	_rebuild_dimension_labels()
+	_ensure_label_layout()._rebuild_dimension_labels()
 	_update_preview()
 
 
@@ -2353,7 +2353,7 @@ func end_drag() -> void:
 		status.emit("Drag reverted: constraints could not be satisfied")
 	_drag.clear()
 	_redraw()
-	_rebuild_dimension_labels()
+	_ensure_label_layout()._rebuild_dimension_labels()
 	_update_preview()
 
 
@@ -3540,54 +3540,6 @@ func paste_entities(offset := Vector2(10, 10)) -> Array:
 
 func _to3(p: Vector2) -> Vector3:
 	return plane.to_world(p)
-func _clear_meshes() -> void:
-	return _ensure_label_layout()._clear_meshes()
-
-func _clear_dimension_labels() -> void:
-	return _ensure_label_layout()._clear_dimension_labels()
-
-func _free_direct_child(node_name: String) -> void:
-	return _ensure_label_layout()._free_direct_child(node_name)
-
-func _entity_draw_color(info: Dictionary, id: String = "") -> Color:
-	return _ensure_label_layout()._entity_draw_color(info, id)
-
-func _point_line_label_value(ids: Array) -> float:
-	return _ensure_label_layout()._point_line_label_value(ids)
-
-func _dimension_display_value(dim: Dictionary) -> float:
-	return _ensure_label_layout()._dimension_display_value(dim)
-
-func _slot_sibling_center(info: Dictionary) -> Variant:
-	return _ensure_label_layout()._slot_sibling_center(info)
-
-func _slot_cap_radius_pos(info: Dictionary) -> Variant:
-	return _ensure_label_layout()._slot_cap_radius_pos(info)
-
-func _is_slot_cap_radius(dim: Dictionary) -> bool:
-	return _ensure_label_layout()._is_slot_cap_radius(dim)
-
-func _dimension_label_pos2(dim: Dictionary) -> Variant:
-	return _ensure_label_layout()._dimension_label_pos2(dim)
-
-func _dimension_label_text(dim: Dictionary) -> String:
-	return _ensure_label_layout()._dimension_label_text(dim)
-
-func _label_px_scale(cam: Camera3D) -> float:
-	return _ensure_label_layout()._label_px_scale(cam)
-
-func _dimension_label_size_px(text: String) -> Vector2:
-	return _ensure_label_layout()._dimension_label_size_px(text)
-
-func _dimension_label_offset_px(dim: Dictionary) -> Vector2:
-	return _ensure_label_layout()._dimension_label_offset_px(dim)
-
-func _dimension_label_world(pos: Vector2) -> Vector3:
-	return _ensure_label_layout()._dimension_label_world(pos)
-
-func _dimension_label_rect(dim: Dictionary, anchor: Vector2, k: float) -> Rect2:
-	return _ensure_label_layout()._dimension_label_rect(dim, anchor, k)
-
 
 
 ## Hit rectangle of dimension `hit` (text box, no pad, independent of hover).
@@ -3599,233 +3551,28 @@ func hovered_dimension_index() -> int:
 
 func _set_hovered_dimension(pos2: Vector2) -> void:
 	return _ensure_click_targets()._set_hovered_dimension(pos2)
-func _apply_dimension_hover_style() -> void:
-	return _ensure_label_layout()._apply_dimension_hover_style()
 
-func _dimension_pad_px(hit: int) -> float:
-	return _ensure_label_layout()._dimension_pad_px(hit)
 
 static func _rect_gap(a: Rect2, b: Rect2) -> float:
 	return SketchLabelLayout._rect_gap(a, b)
 
-func _rebuild_dimension_labels() -> void:
-	return _ensure_label_layout()._rebuild_dimension_labels()
-
-func _rebuild_dimension_geometry() -> void:
-	return _ensure_label_layout()._rebuild_dimension_geometry()
-
-func _dim_witness_a(dim: Dictionary) -> Variant:
-	return _ensure_label_layout()._dim_witness_a(dim)
-
-func _dim_witness_b(dim: Dictionary) -> Variant:
-	return _ensure_label_layout()._dim_witness_b(dim)
-
-func _append_dim_arrow(im: ImmediateMesh, cam: Camera3D, tip: Vector2, from_pt: Vector2, col: Color) -> void:
-	return _ensure_label_layout()._append_dim_arrow(im, cam, tip, from_pt, col)
-
-func _full_circle_dimension(dim: Dictionary) -> bool:
-	return _ensure_label_layout()._full_circle_dimension(dim)
-
-func _is_jaw_callout(dim: Dictionary) -> bool:
-	return _ensure_label_layout()._is_jaw_callout(dim)
-
-func _is_jaw_angle_ids(ids: Array) -> bool:
-	return _ensure_label_layout()._is_jaw_angle_ids(ids)
-
-func _is_jaw_width_ids(ids: Array) -> bool:
-	return _ensure_label_layout()._is_jaw_width_ids(ids)
-
-func _segments_share_endpoint(a: Dictionary, b: Dictionary) -> bool:
-	return _ensure_label_layout()._segments_share_endpoint(a, b)
-
-func _radius_label_on_own_rim(index: int, pos2: Vector2) -> bool:
-	return _ensure_label_layout()._radius_label_on_own_rim(index, pos2)
-
-func _resolve_label_overlaps() -> void:
-	return _ensure_label_layout()._resolve_label_overlaps()
-
-func _label_rect_hits(dim: Dictionary, index: int, cam: Camera3D, k: float,
-		glyphs: Array[Rect2]) -> bool:
-	return _ensure_label_layout()._label_rect_hits(dim, index, cam, k, glyphs)
-
-func _nudge_labels_off_leaders(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._nudge_labels_off_leaders(cam, k)
-
-func _separate_capped_jaw_labels(cam: Camera3D, k: float, glyphs: Array[Rect2]) -> void:
-	return _ensure_label_layout()._separate_capped_jaw_labels(cam, k, glyphs)
-
-func _jaw_side_push_px(rect: Rect2, index: int, cam: Camera3D, k: float,
-		glyphs: Array[Rect2]) -> float:
-	return _ensure_label_layout()._jaw_side_push_px(rect, index, cam, k, glyphs)
-
-func _jaw_vert_push_px(rect: Rect2, index: int, cam: Camera3D, k: float,
-		glyphs: Array[Rect2]) -> float:
-	return _ensure_label_layout()._jaw_vert_push_px(rect, index, cam, k, glyphs)
-
-func _projected_label_anchor(dim: Dictionary, cam: Camera3D) -> Vector2:
-	return _ensure_label_layout()._projected_label_anchor(dim, cam)
-
-func _label_safe_screen_rect() -> Rect2:
-	return _ensure_label_layout()._label_safe_screen_rect()
-
-func _clamp_dimension_labels_into_view(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._clamp_dimension_labels_into_view(cam, k)
-
-func _seated_curve_dimension(dim: Dictionary) -> bool:
-	return _ensure_label_layout()._seated_curve_dimension(dim)
-
-func _curve_center_radius(dim: Dictionary) -> Variant:
-	return _ensure_label_layout()._curve_center_radius(dim)
-
-func _park_labels_outside_host_face(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._park_labels_outside_host_face(cam, k)
-
-func _host_face_screen_rect(cam: Camera3D) -> Rect2:
-	return _ensure_label_layout()._host_face_screen_rect(cam)
-
-func _seat_full_circle_labels(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._seat_full_circle_labels(cam, k)
-
-func _label_glyph_separation(rect: Rect2, glyphs: Array[Rect2]) -> float:
-	return _ensure_label_layout()._label_glyph_separation(rect, glyphs)
-
-func _rect_separation(a: Rect2, b: Rect2) -> float:
-	return _ensure_label_layout()._rect_separation(a, b)
-
-func _open_label_glyph_gap(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._open_label_glyph_gap(cam, k)
-
-func _circle_label_trial_hits(trial: Rect2, index: int, cam: Camera3D, k: float,
-		glyphs: Array[Rect2], shaft_y: float) -> bool:
-	return _ensure_label_layout()._circle_label_trial_hits(trial, index, cam, k, glyphs, shaft_y)
-
-func _rebuild_circle_label_leaders(cam: Camera3D) -> void:
-	return _ensure_label_layout()._rebuild_circle_label_leaders(cam)
-
-func _projected_label_rect(dim: Dictionary, cam: Camera3D, k: float) -> Rect2:
-	return _ensure_label_layout()._projected_label_rect(dim, cam, k)
 
 func dimension_label_screen_rects() -> Array:
 	return _ensure_label_layout().dimension_label_screen_rects()
 
-func _glyph_symbol_size_px(type: String, k: float) -> Vector2:
-	return _ensure_label_layout()._glyph_symbol_size_px(type, k)
-
-func _glyph_screen_rect(pos: Vector2, type: String, cam: Camera3D, k: float) -> Rect2:
-	return _ensure_label_layout()._glyph_screen_rect(pos, type, cam, k)
-
-func _sketch_at_screen(cam: Camera3D, screen: Vector2) -> Variant:
-	return _ensure_label_layout()._sketch_at_screen(cam, screen)
-
-func _sketch_from_screen(cam: Camera3D, screen: Vector2, anchor_sketch: Vector2) -> Vector2:
-	return _ensure_label_layout()._sketch_from_screen(cam, screen, anchor_sketch)
-
-func _shaft_lower_screen_y(cam: Camera3D) -> float:
-	return _ensure_label_layout()._shaft_lower_screen_y(cam)
-
-func _glyph_below_part(rect: Rect2, shaft_y: float) -> bool:
-	return _ensure_label_layout()._glyph_below_part(rect, shaft_y)
-
-func _label_rects_for_glyphs(cam: Camera3D) -> Array[Rect2]:
-	return _ensure_label_layout()._label_rects_for_glyphs(cam)
-
-func _glyph_overlap_fraction(a: Rect2, b: Rect2) -> float:
-	return _ensure_label_layout()._glyph_overlap_fraction(a, b)
-
-func _leader_clear_start(anchor: Vector2, centre: Vector2, others: Array[Rect2]) -> Vector2:
-	return _ensure_label_layout()._leader_clear_start(anchor, centre, others)
-
-func _leader_crosses_rect(anchor: Vector2, centre: Vector2, rect: Rect2) -> bool:
-	return _ensure_label_layout()._leader_crosses_rect(anchor, centre, rect)
-
-func _glyph_block_score(rect: Rect2, centre: Vector2, placed: Array[Rect2],
-		labels: Array[Rect2], cam: Camera3D, shaft_y: float = INF,
-		anchor_screen: Vector2 = Vector2.INF, penalize_curves: bool = true) -> float:
-	return _ensure_label_layout()._glyph_block_score(rect, centre, placed, labels, cam, shaft_y, anchor_screen, penalize_curves)
-
-func _separate_glyph_screen(natural: Vector2, size: Vector2, placed: Array[Rect2],
-		labels: Array[Rect2], cam: Camera3D, shaft_y: float = INF,
-		penalize_curves: bool = true) -> Vector2:
-	return _ensure_label_layout()._separate_glyph_screen(natural, size, placed, labels, cam, shaft_y, penalize_curves)
 
 func constraint_glyph_screen_rects() -> Array:
 	return _ensure_label_layout().constraint_glyph_screen_rects()
 
-func _ref_pos(ref: Dictionary) -> Variant:
-	return _ensure_label_layout()._ref_pos(ref)
-
-func _constraint_anchor(cinfo: Dictionary) -> Variant:
-	return _ensure_label_layout()._constraint_anchor(cinfo)
-
-func _line_ref_info(refs: Array) -> Dictionary:
-	return _ensure_label_layout()._line_ref_info(refs)
-
-func _sketch_centroid() -> Vector2:
-	return _ensure_label_layout()._sketch_centroid()
-
-func _nudge_off_line(info: Dictionary) -> Vector2:
-	return _ensure_label_layout()._nudge_off_line(info)
-
-func _badge_below_shaft(sketch_pos: Vector2) -> bool:
-	return _ensure_label_layout()._badge_below_shaft(sketch_pos)
-
-func _tangent_contact(line: Dictionary, circ: Dictionary) -> Variant:
-	return _ensure_label_layout()._tangent_contact(line, circ)
-
-func _constraint_refs_a_line(cinfo: Dictionary) -> bool:
-	return _ensure_label_layout()._constraint_refs_a_line(cinfo)
-
-func _constraint_refs_endpoints(cinfo: Dictionary) -> bool:
-	return _ensure_label_layout()._constraint_refs_endpoints(cinfo)
-
-func _place_one_glyph(cid: String, cam: Camera3D, k: float, label_rects: Array[Rect2],
-		shaft_y: float, placed: Array[Rect2], taken: Array[Vector2], pending: Array,
-		batch_pending: Array) -> void:
-	return _ensure_label_layout()._place_one_glyph(cid, cam, k, label_rects, shaft_y, placed, taken, pending, batch_pending)
-
-func _cap_glyph_leader_span(items: Array, cam: Camera3D) -> void:
-	return _ensure_label_layout()._cap_glyph_leader_span(items, cam)
-
-func _rebuild_constraint_glyphs() -> void:
-	return _ensure_label_layout()._rebuild_constraint_glyphs()
-
-func _sync_coincident_glyphs() -> void:
-	return _ensure_label_layout()._sync_coincident_glyphs()
-
-func _coincident_visibility_sig() -> String:
-	return _ensure_label_layout()._coincident_visibility_sig()
-
-func _pinned_coincident_centres() -> Dictionary:
-	return _ensure_label_layout()._pinned_coincident_centres()
-
-func _restore_pinned_coincident(items: Array, pinned: Dictionary, cam: Camera3D) -> void:
-	return _ensure_label_layout()._restore_pinned_coincident(items, pinned, cam)
-
-func _clamp_coincident_leaders(items: Array, cam: Camera3D) -> void:
-	return _ensure_label_layout()._clamp_coincident_leaders(items, cam)
-
-
 
 func _pointer_on_glyph(cid: String) -> bool:
 	return _ensure_click_targets()._pointer_on_glyph(cid)
-func _refresh_coincident_keep() -> void:
-	return _ensure_label_layout()._refresh_coincident_keep()
-
-func _coincident_glyph_visible(cid: String, cinfo: Dictionary) -> bool:
-	return _ensure_label_layout()._coincident_glyph_visible(cid, cinfo)
-
 
 
 func _point_on_selected_vertex(p: Vector2) -> bool:
 	return _ensure_click_targets()._point_on_selected_vertex(p)
-func _glyph_curve_penalty(rect: Rect2, anchor_screen: Vector2, cam: Camera3D) -> float:
-	return _ensure_label_layout()._glyph_curve_penalty(rect, anchor_screen, cam)
 
-func _badge_clear_mm() -> float:
-	return _ensure_label_layout()._badge_clear_mm()
 
-func _curve_screen_samples(info: Dictionary, cam: Camera3D) -> PackedVector2Array:
-	return _ensure_label_layout()._curve_screen_samples(info, cam)
 
 func glyph_debug() -> Array:
 	return _ensure_label_layout().glyph_debug()
@@ -3842,47 +3589,11 @@ func _endpoint_nearer_than_glyph(pos2: Vector2, glyph_id: String) -> bool:
 ## still selects the curve. Without a camera, fall back to GLYPH_PICK_RADIUS.
 func constraint_hit(pos2: Vector2) -> String:
 	return _ensure_click_targets().constraint_hit(pos2)
-func _repair_coincident_glyphs(items: Array, labels: Array[Rect2], cam: Camera3D,
-		shaft_y: float) -> void:
-	return _ensure_label_layout()._repair_coincident_glyphs(items, labels, cam, shaft_y)
-
-func _coincident_place_cost(items: Array, index: int, natural: Vector2, centre: Vector2,
-		size: Vector2, labels: Array[Rect2], shaft_y: float) -> float:
-	return _ensure_label_layout()._coincident_place_cost(items, index, natural, centre, size, labels, shaft_y)
-
-func _coincident_line_penalty(rect: Rect2) -> float:
-	return _ensure_label_layout()._coincident_line_penalty(rect)
-
-func _relax_glyph_layout(items: Array, labels: Array[Rect2], cam: Camera3D,
-		shaft_y: float) -> void:
-	return _ensure_label_layout()._relax_glyph_layout(items, labels, cam, shaft_y)
-
-func _uncross_glyph_leaders(items: Array, labels: Array[Rect2], cam: Camera3D,
-		shaft_y: float) -> void:
-	return _ensure_label_layout()._uncross_glyph_leaders(items, labels, cam, shaft_y)
-
-func _nudge_crossed_badges(items: Array, leader_i: int, cam: Camera3D,
-		shaft_y: float) -> bool:
-	return _ensure_label_layout()._nudge_crossed_badges(items, leader_i, cam, shaft_y)
-
-func _leader_crosses_any(anchor: Vector2, centre: Vector2, obstacles: Array[Rect2]) -> bool:
-	return _ensure_label_layout()._leader_crosses_any(anchor, centre, obstacles)
-
-func _repel_glyph_items(items: Array, cam: Camera3D, shaft_y: float) -> void:
-	return _ensure_label_layout()._repel_glyph_items(items, cam, shaft_y)
-
-func _clamp_glyph_centre(centre: Vector2, natural: Vector2, size: Vector2, shaft_y: float) -> Vector2:
-	return _ensure_label_layout()._clamp_glyph_centre(centre, natural, size, shaft_y)
-
-func _append_leader_ribbon(im: ImmediateMesh, cam: Camera3D, a_sketch: Vector2,
-		b_sketch: Vector2, width_px: float, col: Color) -> void:
-	return _ensure_label_layout()._append_leader_ribbon(im, cam, a_sketch, b_sketch, width_px, col)
-
 
 
 func select_constraint(cid: String) -> void:
 	selected_constraint = cid
-	_rebuild_constraint_glyphs()
+	_ensure_label_layout()._rebuild_constraint_glyphs()
 	if cid != "":
 		var type := str(sketch.constraint_info(cid).get("type", ""))
 		status.emit("Constraint selected: %s — Del removes it" % type)
@@ -3945,7 +3656,7 @@ func _redraw() -> void:
 	# A commit that ends the session has already dropped the strokes. A late
 	# redraw must not put the construction overlay back on the solid.
 	if not active:
-		_clear_meshes()
+		_ensure_label_layout()._clear_meshes()
 		return
 	if sketch == null:
 		return
@@ -3955,7 +3666,7 @@ func _redraw() -> void:
 	var has := false
 	for id in sketch.entity_ids():
 		var info: Dictionary = sketch.entity_info(id)
-		var col := _entity_draw_color(info, str(id))
+		var col := _ensure_label_layout()._entity_draw_color(info, str(id))
 		match info.get("type", ""):
 			"line":
 				if not has:
@@ -4019,8 +3730,8 @@ func _redraw() -> void:
 		_draw_node.mesh = im
 	else:
 		_draw_node.mesh = null
-	_rebuild_dimension_labels()
-	_rebuild_constraint_glyphs()
+	_ensure_label_layout()._rebuild_dimension_labels()
+	_ensure_label_layout()._rebuild_constraint_glyphs()
 	_capture_undo_if_changed()
 
 

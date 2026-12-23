@@ -702,13 +702,13 @@ func _non_datum_construction_ids(sm: SketchMode) -> Array[String]:
 
 func _labels_are_stacked(ctx: FilmContext, sm: SketchMode) -> bool:
 	var cam: Camera3D = ctx.main.camera
-	var k := sm._label_px_scale(cam)
+	var k := sm._ensure_label_layout()._label_px_scale(cam)
 	var rects: Array[Rect2] = []
 	for dim in sm.dimensions:
 		if typeof(dim) != TYPE_DICTIONARY or dim.get("label_pos", null) == null:
 			continue
 		var anchor: Vector2 = FilmUI.model_to_screen(ctx, sm.to_model(dim["label_pos"] as Vector2))
-		rects.append(sm._dimension_label_rect(dim, anchor, k))
+		rects.append(sm._ensure_label_layout()._dimension_label_rect(dim, anchor, k))
 	for i in range(rects.size()):
 		for j in range(i + 1, rects.size()):
 			if rects[i].intersects(rects[j]):

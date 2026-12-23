@@ -49,7 +49,7 @@ func _centre_rect_origin(ctx: FilmContext) -> void:
 		var dim: Dictionary = sm.dimensions[i]
 		print("  dim %d type=%s ids=%s label_pos=%s text=%s" % [
 			i, str(dim.get("type", "")), str(dim.get("ids", [])),
-			str(dim.get("label_pos", null)), sm._dimension_label_text(dim)])
+			str(dim.get("label_pos", null)), sm._ensure_label_layout()._dimension_label_text(dim)])
 	var label_rects: Array = sm.dimension_label_screen_rects()
 	print("  dimension records %d screen rects %d" % [sm.dimensions.size(), label_rects.size()])
 	check(sm.dimensions.size() == 2, "two dimension records (got %d)" % sm.dimensions.size())
@@ -363,7 +363,7 @@ func _dim_diameter(ctx: FilmContext, rim: Vector2, text: String) -> bool:
 
 func _type_label(ctx: FilmContext, index: int, text: String) -> bool:
 	var sm: SketchMode = ctx.main.sketch_mode
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[index])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[index])
 	check(lp != null, "label %d has a position" % index)
 	if lp == null:
 		return false
@@ -484,7 +484,7 @@ func _last_dim_index(sm: SketchMode, type: String) -> int:
 func _label_texts(sm: SketchMode) -> String:
 	var parts: PackedStringArray = []
 	for dim in sm.dimensions:
-		parts.append(sm._dimension_label_text(dim))
+		parts.append(sm._ensure_label_layout()._dimension_label_text(dim))
 	return ", ".join(parts)
 
 
@@ -511,7 +511,7 @@ func _driving_sides(sm: SketchMode) -> int:
 func _label_count(sm: SketchMode, text: String) -> int:
 	var n := 0
 	for dim in sm.dimensions:
-		if sm._dimension_label_text(dim) == text:
+		if sm._ensure_label_layout()._dimension_label_text(dim) == text:
 			n += 1
 	return n
 

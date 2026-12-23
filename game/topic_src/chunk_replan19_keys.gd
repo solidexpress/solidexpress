@@ -461,7 +461,7 @@ func _open_angle_editor(ctx: FilmContext) -> bool:
 	sm._set_selected([h, v])
 	sm.constrain("angle", PI * 0.5)
 	sm.run_solve()
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	sm._redraw()
 	sm.fit_view()
 	await host.process_frame

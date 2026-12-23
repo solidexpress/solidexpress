@@ -121,7 +121,7 @@ func _test_v1_v2(ctx: FilmContext) -> void:
 			if lr.intersects(g["rect"]):
 				glyph_hit = true
 	check(not glyph_hit, "V1 no label rect intersects a constraint glyph (%d glyphs)" % glyphs.size())
-	var safe: Rect2 = sm._label_safe_screen_rect()
+	var safe: Rect2 = sm._ensure_label_layout()._label_safe_screen_rect()
 	var outside := false
 	for lr in label_rects:
 		if not safe.encloses(lr):

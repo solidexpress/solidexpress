@@ -2823,7 +2823,7 @@ func _label3d_rect(lab: Label3D) -> Rect2:
 	var k := 1.0
 	var sm = _main().get("sketch_mode")
 	if sm != null and sm.has_method("_label_px_scale"):
-		k = float(sm._label_px_scale(cam))
+		k = float(sm._ensure_label_layout()._label_px_scale(cam))
 	# Label3D offset is font pixels, Y up. The hit rect uses the same shift.
 	var off := lab.offset
 	centre += Vector2(off.x * k, -off.y * k)

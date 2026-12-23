@@ -176,9 +176,9 @@ func test_jaw_angle_held() -> void:
 	var width_shown := -1.0
 	var ang_shown := -1.0
 	if width_i >= 0:
-		width_shown = float(sm._dimension_display_value(sm.dimensions[width_i]))
+		width_shown = float(sm._ensure_label_layout()._dimension_display_value(sm.dimensions[width_i]))
 	if ang_i >= 0:
-		ang_shown = absf(float(sm._dimension_display_value(sm.dimensions[ang_i])))
+		ang_shown = absf(float(sm._ensure_label_layout()._dimension_display_value(sm.dimensions[ang_i])))
 	check(absf(width_shown - 21.0) <= TOL, "width is 21 (got %.3f)" % width_shown)
 	check(absf(ang_shown - 45.0) <= TOL, "angle label stays 45° (got %.3f)" % ang_shown)
 	var short_len := _shortest_real_line(sm)
@@ -244,7 +244,7 @@ func _assert_thin_off(ctx: FilmContext) -> void:
 
 func _edit_label(ctx: FilmContext, index: int, text: String) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[index])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[index])
 	check(lp != null, "dimension label has a position")
 	if lp == null:
 		return
@@ -422,7 +422,7 @@ func _dim_index_near(sm: SketchMode, type_name: String, value: float) -> int:
 		var dim: Dictionary = sm.dimensions[i]
 		if str(dim.get("type", "")) != type_name:
 			continue
-		var d := absf(sm._dimension_display_value(dim) - value)
+		var d := absf(sm._ensure_label_layout()._dimension_display_value(dim) - value)
 		if d < best_d:
 			best_d = d
 			best = i

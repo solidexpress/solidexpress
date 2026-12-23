@@ -122,7 +122,7 @@ func _floor_length(sm: SketchMode) -> float:
 func _labels_overlap(main, sm: SketchMode) -> bool:
 	# Drawn labels are offset by label_stack / label_clamp. The on-screen
 	# rect (not the raw anchor) is what a person sees.
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	if main.camera == null:
 		return false
 	var rects: Array = sm.dimension_label_screen_rects()
@@ -173,13 +173,13 @@ func _assert_trim_dims(main, sm: SketchMode, width: float, angle_deg: float, tag
 			tag, angs.size(), _dim_texts(sm)])
 	if not dists.is_empty():
 		var dv := _user_value(sm, dists[0])
-		var dt := sm._dimension_label_text(dists[0])
+		var dt := sm._ensure_label_layout()._dimension_label_text(dists[0])
 		var want_w := sm._format_dimension(width)
 		check(absf(dv - width) <= 1e-6, "%s floor distance value is %s within 1e-6 (got %.6f)" % [tag, str(width), dv])
 		check(dt == want_w, "%s floor label text is exactly `%s` (got `%s`)" % [tag, want_w, dt])
 	if not angs.is_empty():
 		var av := _user_value(sm, angs[0])
-		var at := sm._dimension_label_text(angs[0])
+		var at := sm._ensure_label_layout()._dimension_label_text(angs[0])
 		var want_a := sm._format_dimension(angle_deg) + "°"
 		check(absf(av - angle_deg) <= 1e-6, "%s wall angle value is %s within 1e-6 (got %.6f)" % [tag, str(angle_deg), av])
 		check(at == want_a, "%s wall label text is exactly `%s` (got `%s`)" % [tag, want_a, at])
@@ -196,7 +196,7 @@ func _dim_texts(sm: SketchMode) -> String:
 	for dim in sm.dimensions:
 		if typeof(dim) != TYPE_DICTIONARY:
 			continue
-		parts.append("%s=%s" % [str(dim.get("type", "")), sm._dimension_label_text(dim)])
+		parts.append("%s=%s" % [str(dim.get("type", "")), sm._ensure_label_layout()._dimension_label_text(dim)])
 	return ", ".join(parts)
 
 

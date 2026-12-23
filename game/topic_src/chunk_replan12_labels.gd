@@ -129,7 +129,7 @@ func _run() -> void:
 	_build_jaw(sm, 12.0)
 	sm.trim_at(HEAD + _jaw_dir() * 3.0 + _jaw_across() * 8.0)
 	sm.set_tool(SketchMode.Tool.SELECT)
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	await _frame_head(ctx, sm)
 
 	var wi := _dim_index(sm, "distance")

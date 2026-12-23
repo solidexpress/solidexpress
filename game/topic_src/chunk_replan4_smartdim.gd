@@ -85,7 +85,7 @@ func test_smart_dim_first_key_replace() -> void:
 	if di < 0:
 		await _shutdown(ctx)
 		return
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 	check(lp != null, "dimension label has a position")
 	if lp == null:
 		await _shutdown(ctx)
@@ -138,7 +138,7 @@ func test_smart_dim_first_key_replace() -> void:
 	di = _distance_dim_index(sm)
 	var shown := -1.0
 	if di >= 0:
-		shown = float(sm._dimension_display_value(sm.dimensions[di]))
+		shown = float(sm._ensure_label_layout()._dimension_display_value(sm.dimensions[di]))
 	check(absf(shown - 200.0) <= TOL, "constraint value is 200 ± 0.2 (got %.3f)" % shown)
 	circs = _circles(sm)
 	circs.sort_custom(func(a, b): return float(a["center"].x) < float(b["center"].x))

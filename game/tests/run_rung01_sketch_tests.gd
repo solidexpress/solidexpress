@@ -321,7 +321,7 @@ func test_wrench(ctx: FilmContext) -> void:
 	check(di >= 0, "jaw width dimension restored")
 	if di < 0:
 		return
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 	check(lp != null, "jaw width label has a position")
 	if lp == null:
 		return
@@ -637,7 +637,7 @@ func _dim_index_near(sm: SketchMode, type_name: String, value: float) -> int:
 		var dim: Dictionary = sm.dimensions[i]
 		if str(dim.get("type", "")) != type_name:
 			continue
-		var shown := sm._dimension_display_value(dim)
+		var shown := sm._ensure_label_layout()._dimension_display_value(dim)
 		var d := absf(shown - value)
 		if d < best_d:
 			best_d = d

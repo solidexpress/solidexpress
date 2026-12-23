@@ -101,7 +101,7 @@ func _dim_flats(ctx: FilmContext, value: float) -> void:
 	check(di >= 0, "flat-to-flat dimension exists")
 	if di < 0:
 		return
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 	if lp != null:
 		await FilmUI.click_sketch(ctx, sm, lp as Vector2, "Edit 7.65")
 		await process_frame

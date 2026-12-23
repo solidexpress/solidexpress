@@ -238,7 +238,7 @@ func test_dim_and_smartdim_focus() -> void:
 	var di := _distance_dim_index(sm)
 	check(di >= 0, "distance dimension exists for popup")
 	if di >= 0:
-		var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+		var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 		check(lp != null, "dimension label has a position")
 		if lp != null:
 			await _zoom_uv(ctx, lp as Vector2, 50.0)

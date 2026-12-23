@@ -91,7 +91,7 @@ func _set_picks(picks: Array) -> void:
 		sm.selected_roles.append(role)
 	sm.selected = ids
 	sm._redraw_selected()
-	sm._rebuild_constraint_glyphs()
+	sm._ensure_label_layout()._rebuild_constraint_glyphs()
 	sm.selection_changed.emit(sm.selected)
 	sm.selection_actions_needed.emit()
 
@@ -704,7 +704,7 @@ func _endpoint_hit(p: Vector2, exclude_id: String) -> Array:
 func note_pointer_screen(screen: Vector2) -> void:
 	var sm = host
 	sm._pointer_screen = screen
-	sm._sync_coincident_glyphs()
+	sm._ensure_label_layout()._sync_coincident_glyphs()
 
 func hover(pos2: Vector2) -> void:
 	var sm = host
@@ -715,7 +715,7 @@ func hover(pos2: Vector2) -> void:
 		sm._hover = pos2
 		sm._hide_infer_hint()
 		sm._update_preview()
-		sm._sync_coincident_glyphs()
+		sm._ensure_label_layout()._sync_coincident_glyphs()
 		return
 	sm._hover = sm.snap_point(pos2)
 	_set_hovered_dimension(pos2)
@@ -727,7 +727,7 @@ func hover(pos2: Vector2) -> void:
 			sm._infer_label.text = hint
 			sm._infer_label.position = sm._to3(tip + Vector2(2.0, 2.0))
 	sm._update_preview()
-	sm._sync_coincident_glyphs()
+	sm._ensure_label_layout()._sync_coincident_glyphs()
 	if sm.has_single_dof_preview():
 		sm.preview_distance_changed.emit(sm.preview_distance())
 	if sm.tool == SketchMode.Tool.POLYGON and sm.tool_variant == "across_flats" and sm._tool_points.size() == 1:
@@ -745,11 +745,11 @@ func dimension_label_hit_rect(hit: int) -> Rect2:
 	var dim: Dictionary = sm.dimensions[hit]
 	var lp: Variant = dim.get("label_pos", null)
 	if lp == null:
-		lp = sm._dimension_label_pos2(dim)
+		lp = sm._ensure_label_layout()._dimension_label_pos2(dim)
 	if lp == null:
 		return Rect2()
-	var sp: Vector2 = cam.unproject_position(sm._dimension_label_world(lp as Vector2))
-	return sm._dimension_label_rect(dim, sp, sm._label_px_scale(cam))
+	var sp: Vector2 = cam.unproject_position(sm._ensure_label_layout()._dimension_label_world(lp as Vector2))
+	return sm._ensure_label_layout()._dimension_label_rect(dim, sp, sm._ensure_label_layout()._label_px_scale(cam))
 
 func hovered_dimension_index() -> int:
 	var sm = host
@@ -760,7 +760,7 @@ func _set_hovered_dimension(pos2: Vector2) -> void:
 	var hit = dimension_hit(pos2, true)
 	if hit != sm._hovered_dim_index:
 		sm._hovered_dim_index = hit
-		sm._apply_dimension_hover_style()
+		sm._ensure_label_layout()._apply_dimension_hover_style()
 
 func _pointer_on_glyph(cid: String) -> bool:
 	var sm = host
@@ -769,11 +769,11 @@ func _pointer_on_glyph(cid: String) -> bool:
 	var cam = sm.get_viewport().get_camera_3d()
 	if cam == null:
 		return false
-	var k = sm._label_px_scale(cam)
+	var k = sm._ensure_label_layout()._label_px_scale(cam)
 	for a in sm._glyph_anchors:
 		if str(a.get("cid", "")) != cid:
 			continue
-		var rect = sm._glyph_screen_rect(a["pos"], str(a.get("type", "")), cam, k)
+		var rect = sm._ensure_label_layout()._glyph_screen_rect(a["pos"], str(a.get("type", "")), cam, k)
 		if rect.has_point(sm._pointer_screen):
 			return true
 	return false
@@ -837,10 +837,10 @@ func constraint_hit(pos2: Vector2) -> String:
 		var screen = cam.unproject_position(sm.to_global(sm.to_model(pos2)))
 		var best = ""
 		var best_d = INF
-		var k = sm._label_px_scale(cam)
+		var k = sm._ensure_label_layout()._label_px_scale(cam)
 		for a in sm._glyph_anchors:
 			var type = str(a.get("type", ""))
-			var rect = sm._glyph_screen_rect(a["pos"], type, cam, k)
+			var rect = sm._ensure_label_layout()._glyph_screen_rect(a["pos"], type, cam, k)
 			if not rect.has_point(screen):
 				continue
 			var d = screen.distance_to(rect.get_center())
@@ -863,7 +863,7 @@ func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
 		return false
 	if sm.tool == SketchMode.Tool.SMART_DIM and not sm._center_ref_near(pos2).is_empty():
 		return false
-	if sm._radius_label_on_own_rim(hit, pos2):
+	if sm._ensure_label_layout()._radius_label_on_own_rim(hit, pos2):
 		return false
 	if _dimension_text_contains(pos2, hit) or _dimension_anchor_contains(pos2, hit):
 		return true
@@ -886,15 +886,15 @@ func _dimension_anchor_contains(pos2: Vector2, hit: int) -> bool:
 		var dim0: Dictionary = sm.dimensions[hit]
 		var lp0: Variant = dim0.get("label_pos", null)
 		if lp0 == null:
-			lp0 = sm._dimension_label_pos2(dim0)
+			lp0 = sm._ensure_label_layout()._dimension_label_pos2(dim0)
 		return lp0 is Vector2 and pos2.distance_to(lp0) <= 0.5
 	var dim: Dictionary = sm.dimensions[hit]
 	var lp: Variant = dim.get("label_pos", null)
 	if lp == null:
-		lp = sm._dimension_label_pos2(dim)
+		lp = sm._ensure_label_layout()._dimension_label_pos2(dim)
 	if not (lp is Vector2):
 		return false
-	var sp: Vector2 = cam.unproject_position(sm._dimension_label_world(lp as Vector2))
+	var sp: Vector2 = cam.unproject_position(sm._ensure_label_layout()._dimension_label_world(lp as Vector2))
 	var screen = cam.unproject_position(sm.to_global(sm.to_model(pos2)))
 	return screen.distance_to(sp) <= DIM_ANCHOR_SLOP_PX
 
@@ -908,13 +908,13 @@ func _dimension_pad_contains(pos2: Vector2, hit: int) -> bool:
 	var dim: Dictionary = sm.dimensions[hit]
 	var lp: Variant = dim.get("label_pos", null)
 	if lp == null:
-		lp = sm._dimension_label_pos2(dim)
+		lp = sm._ensure_label_layout()._dimension_label_pos2(dim)
 	if lp == null:
 		return false
-	var sp: Vector2 = cam.unproject_position(sm._dimension_label_world(lp as Vector2))
-	var rect = sm._dimension_label_rect(dim, sp, sm._label_px_scale(cam))
+	var sp: Vector2 = cam.unproject_position(sm._ensure_label_layout()._dimension_label_world(lp as Vector2))
+	var rect = sm._ensure_label_layout()._dimension_label_rect(dim, sp, sm._ensure_label_layout()._label_px_scale(cam))
 	var screen = cam.unproject_position(sm.to_global(sm.to_model(pos2)))
-	return SketchGeom.point_rect_distance(screen, rect) <= sm._dimension_pad_px(hit)
+	return SketchGeom.point_rect_distance(screen, rect) <= sm._ensure_label_layout()._dimension_pad_px(hit)
 
 func _dimension_text_contains(pos2: Vector2, hit: int) -> bool:
 	var sm = host
@@ -926,11 +926,11 @@ func _dimension_text_contains(pos2: Vector2, hit: int) -> bool:
 	var dim: Dictionary = sm.dimensions[hit]
 	var lp: Variant = dim.get("label_pos", null)
 	if lp == null:
-		lp = sm._dimension_label_pos2(dim)
+		lp = sm._ensure_label_layout()._dimension_label_pos2(dim)
 	if lp == null:
 		return false
-	var sp: Vector2 = cam.unproject_position(sm._dimension_label_world(lp as Vector2))
-	var rect = sm._dimension_label_rect(dim, sp, sm._label_px_scale(cam))
+	var sp: Vector2 = cam.unproject_position(sm._ensure_label_layout()._dimension_label_world(lp as Vector2))
+	var rect = sm._ensure_label_layout()._dimension_label_rect(dim, sp, sm._ensure_label_layout()._label_px_scale(cam))
 	var screen = cam.unproject_position(sm.to_global(sm.to_model(pos2)))
 	return rect.has_point(screen)
 
@@ -941,7 +941,7 @@ func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
 	var k = 0.0
 	if cam != null:
 		screen = cam.unproject_position(sm.to_global(sm.to_model(pos2)))
-		k = sm._label_px_scale(cam)
+		k = sm._ensure_label_layout()._label_px_scale(cam)
 	var rect_hit = -1
 	var rect_gap = INF
 	var rect_centre_d = INF
@@ -953,16 +953,16 @@ func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
 		var dim: Dictionary = sm.dimensions[i]
 		var lp: Variant = dim.get("label_pos", null)
 		if lp == null:
-			lp = sm._dimension_label_pos2(dim)
+			lp = sm._ensure_label_layout()._dimension_label_pos2(dim)
 		if lp == null:
 			continue
 		var p: Vector2 = lp
 		if cam != null:
-			var sp = cam.unproject_position(sm._dimension_label_world(p))
-			var rect = sm._dimension_label_rect(dim, sp, k)
+			var sp = cam.unproject_position(sm._ensure_label_layout()._dimension_label_world(p))
+			var rect = sm._ensure_label_layout()._dimension_label_rect(dim, sp, k)
 			var gap = SketchGeom.point_rect_distance(screen, rect)
 			var centre_d = screen.distance_to(rect.get_center())
-			var pad = sm._dimension_pad_px(i)
+			var pad = sm._ensure_label_layout()._dimension_pad_px(i)
 			if gap <= pad and (gap < rect_gap - 0.01
 					or (absf(gap - rect_gap) <= 0.01 and centre_d < rect_centre_d)):
 				rect_hit = i

@@ -477,7 +477,7 @@ func _curve_gap(ctx: FilmContext, sm: SketchMode, rect: Rect2) -> float:
 		var kind := str(info.get("type", ""))
 		if kind != "line" and kind != "circle" and kind != "arc":
 			continue
-		var samples: PackedVector2Array = sm._curve_screen_samples(info, cam)
+		var samples: PackedVector2Array = sm._ensure_label_layout()._curve_screen_samples(info, cam)
 		for s in samples:
 			best = minf(best, _point_rect_gap(s, rect))
 	return best

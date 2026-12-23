@@ -483,7 +483,7 @@ func _centre_to_flat_value(sm: SketchMode) -> float:
 		if str(dim.get("type", "")) != "distance":
 			continue
 		var stored := float(dim.get("value", -1.0))
-		var shown := float(sm._dimension_display_value(dim))
+		var shown := float(sm._ensure_label_layout()._dimension_display_value(dim))
 		for candidate in [stored, shown]:
 			var d := absf(float(candidate) - 10.0)
 			if d < best_d:
@@ -495,7 +495,7 @@ func _centre_to_flat_value(sm: SketchMode) -> float:
 func _diameter_dim_value(sm: SketchMode) -> float:
 	for dim in sm.dimensions:
 		if str(dim.get("type", "")) == "diameter":
-			return float(sm._dimension_display_value(dim))
+			return float(sm._ensure_label_layout()._dimension_display_value(dim))
 	return -1.0
 
 

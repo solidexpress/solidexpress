@@ -136,7 +136,7 @@ func _measure(ctx: FilmContext) -> void:
 		if off > SketchMode.GLYPH_MAX_OFFSET_PX + 0.5:
 			far += 1
 	check(far == 0, "every glyph offset is ≤ 40 px")
-	var shaft_y := sm._shaft_lower_screen_y(sm.get_viewport().get_camera_3d())
+	var shaft_y := sm._ensure_label_layout()._shaft_lower_screen_y(sm.get_viewport().get_camera_3d())
 	check(shaft_y < 1.0e8, "shaft lower edge is measurable (%.1f)" % shaft_y)
 	var below := 0
 	if shaft_y < 1.0e8:

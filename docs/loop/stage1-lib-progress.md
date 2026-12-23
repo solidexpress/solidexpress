@@ -38,6 +38,12 @@ Merged `docs/plan/ROADMAP.md` (attachment A, rung 8 **Done** `2ce9118c`).
 Added `docs/plan/ladder.md` (attachment B + Done table + Status). Deleted
 `docs/plan/roadmap.md`. Links retargeted except `STATUS.md` (do not edit).
 
+### Step 11-c SketchLabelLayout wrappers
+
+Tests and product now call `sm._ensure_label_layout()._foo()`. Removed
+91 unused host wrappers. Kept public `dimension_label_screen_rects`,
+`constraint_glyph_screen_rects`, `glyph_debug`. sketch_mode **3791** lines.
+
 Step 10K of 12: kernel file splits + named region rules. Branch
 `cursor/stage1-step10k-kernel-splits-20261222` from step 10 tip
 `dfe67a49`. No PR. Do not merge. Behaviour unchanged.

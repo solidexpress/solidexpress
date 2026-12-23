@@ -466,12 +466,12 @@ func _halo_outside_text(ctx: FilmContext, sm: SketchMode) -> Vector2:
 		var dim: Dictionary = sm.dimensions[i]
 		var lp: Variant = dim.get("label_pos", null)
 		if not (lp is Vector2) and sm.has_method("_dimension_label_pos2"):
-			lp = sm._dimension_label_pos2(dim)
+			lp = sm._ensure_label_layout()._dimension_label_pos2(dim)
 		if lp == null or not (lp is Vector2):
 			continue
 		var world: Vector3 = sm.to_global(sm.to_model(lp))
 		if sm.has_method("_dimension_label_world"):
-			world = sm._dimension_label_world(lp)
+			world = sm._ensure_label_layout()._dimension_label_world(lp)
 		var anchor := cam.unproject_position(world)
 		# 22 px is the screen halo; 6 mm is the sketch halo. A zoomed label's
 		# padded text rect can swallow the 22 px ring, so keep walking out.

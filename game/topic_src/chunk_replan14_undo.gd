@@ -449,7 +449,7 @@ func _dim_index(sm: SketchMode, type: String) -> int:
 
 
 func _width_label_screen(ctx: FilmContext, sm: SketchMode) -> Vector2:
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	for dim in sm.dimensions:
 		if typeof(dim) != TYPE_DICTIONARY:
 			continue

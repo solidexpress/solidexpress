@@ -90,7 +90,7 @@ func _test_g1(ctx: FilmContext) -> void:
 	var centre: Vector2 = ainfo["center"]
 	var line_pt: Vector2 = sm.sketch.entity_info(line_id)["start"]
 	var old_mean: Vector2 = (centre + line_pt) * 0.5
-	var anchor: Variant = sm._constraint_anchor(sm.sketch.constraint_info(cid))
+	var anchor: Variant = sm._ensure_label_layout()._constraint_anchor(sm.sketch.constraint_info(cid))
 	var dist := INF
 	if anchor is Vector2:
 		dist = (anchor as Vector2).distance_to(arc_pt)
@@ -123,7 +123,7 @@ func _test_g2(ctx: FilmContext) -> void:
 			continue
 		tangents += 1
 		var parts := _tangent_refs(sm, cinfo)
-		var anchor: Variant = sm._constraint_anchor(cinfo)
+		var anchor: Variant = sm._ensure_label_layout()._constraint_anchor(cinfo)
 		if not (anchor is Vector2) or parts.is_empty():
 			print("  G2 tangent %s anchor=%s parts=%s" % [cid, str(anchor), str(parts)])
 			continue

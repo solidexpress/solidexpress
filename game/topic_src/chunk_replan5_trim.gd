@@ -463,7 +463,7 @@ func _edit_rect_labels(ctx: FilmContext) -> void:
 
 func _edit_label(ctx: FilmContext, index: int, text: String) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[index])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[index])
 	check(lp != null, "dimension label has a position")
 	if lp == null:
 		return
@@ -663,7 +663,7 @@ func _dim_index_near(sm: SketchMode, type_name: String, value: float) -> int:
 		var dim: Dictionary = sm.dimensions[i]
 		if str(dim.get("type", "")) != type_name:
 			continue
-		var shown := sm._dimension_display_value(dim)
+		var shown := sm._ensure_label_layout()._dimension_display_value(dim)
 		var d := absf(shown - value)
 		if d < best_d:
 			best_d = d

@@ -1125,7 +1125,7 @@ func _edit_label_near(ctx: FilmContext, kind: String, near: float, text: String)
 	check(index >= 0, "found a %s label near %s" % [kind, str(near)])
 	if index < 0:
 		return
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[index])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[index])
 	if lp == null:
 		return
 	await _zoom_model(ctx, sm.to_model(lp as Vector2), 60.0)
@@ -1561,7 +1561,7 @@ func _zoom_head_px(ctx: FilmContext, sm: SketchMode, want_px: float) -> void:
 			return
 		var at := FilmUI.model_to_screen(ctx, sm.to_model(HEAD))
 		await _wheel(ctx, at, px < want_px)
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 
 
 func _head_diameter_px(ctx: FilmContext, sm: SketchMode) -> float:
@@ -1765,12 +1765,12 @@ func _label_glyph_screen(ctx: FilmContext, index: int) -> Vector2:
 	var dim: Dictionary = sm.dimensions[index]
 	var lp: Variant = dim.get("label_pos", null)
 	if lp == null:
-		lp = sm._dimension_label_pos2(dim)
+		lp = sm._ensure_label_layout()._dimension_label_pos2(dim)
 	var anchor := FilmUI.model_to_screen(ctx, sm.to_model(lp as Vector2))
-	var k: float = sm._label_px_scale(cam)
-	var rect: Rect2 = sm._dimension_label_rect(dim, anchor, k)
-	var text: String = sm._dimension_label_text(dim)
-	var one: Vector2 = sm._dimension_label_size_px(text.substr(0, 1)) * k
+	var k: float = sm._ensure_label_layout()._label_px_scale(cam)
+	var rect: Rect2 = sm._ensure_label_layout()._dimension_label_rect(dim, anchor, k)
+	var text: String = sm._ensure_label_layout()._dimension_label_text(dim)
+	var one: Vector2 = sm._ensure_label_layout()._dimension_label_size_px(text.substr(0, 1)) * k
 	return Vector2(rect.position.x + one.x * 0.5, rect.get_center().y)
 
 
@@ -1779,14 +1779,14 @@ func _label_texts(sm: SketchMode) -> Array[String]:
 	for dim in sm.dimensions:
 		if typeof(dim) != TYPE_DICTIONARY:
 			continue
-		out.append(sm._dimension_label_text(dim))
+		out.append(sm._ensure_label_layout()._dimension_label_text(dim))
 	return out
 
 
 func _labels_overlap(ctx: FilmContext, sm: SketchMode) -> bool:
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	var cam: Camera3D = ctx.main.camera
-	var k: float = sm._label_px_scale(cam)
+	var k: float = sm._ensure_label_layout()._label_px_scale(cam)
 	var rects: Array[Rect2] = []
 	for dim in sm.dimensions:
 		if typeof(dim) != TYPE_DICTIONARY:
@@ -1795,7 +1795,7 @@ func _labels_overlap(ctx: FilmContext, sm: SketchMode) -> bool:
 		if pos_v == null:
 			continue
 		var anchor := FilmUI.model_to_screen(ctx, sm.to_model(pos_v as Vector2))
-		rects.append(sm._dimension_label_rect(dim, anchor, k))
+		rects.append(sm._ensure_label_layout()._dimension_label_rect(dim, anchor, k))
 	for i in range(rects.size()):
 		for j in range(i + 1, rects.size()):
 			if rects[i].intersects(rects[j]):

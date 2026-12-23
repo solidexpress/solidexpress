@@ -301,7 +301,7 @@ func _j5(ctx: FilmContext, h: Vector2, _s: float) -> void:
 	await host.process_frame
 	ctx.main._publish_sketch_rail_right()
 	check(ChromeDock.sketch_rail_right >= 100.0, "J5 sketch_rail_right %.1f ≥ 100" % ChromeDock.sketch_rail_right)
-	var safe: Rect2 = sm._label_safe_screen_rect()
+	var safe: Rect2 = sm._ensure_label_layout()._label_safe_screen_rect()
 	var rail := _rail_rect(ctx)
 	check(safe.position.x >= rail.end.x - 0.5, "J5 safe rect x %.1f ≥ rail end %.1f" % [safe.position.x, rail.end.x])
 	var centre := _jaw_centre_screen(ctx)
@@ -1135,7 +1135,7 @@ func _dim_value(sm: SketchMode, kind: String) -> float:
 			continue
 		if kind == "distance" and str(dim.get("callout", "")) != "" and str(dim.get("callout", "")) != "jaw_width":
 			continue
-		return float(sm._dimension_display_value(dim))
+		return float(sm._ensure_label_layout()._dimension_display_value(dim))
 	return -1.0
 
 

@@ -56,8 +56,8 @@ func _capture(ctx: FilmContext, builder: Callable) -> Dictionary:
 	builder.call(sm)
 	if sm.sketch != null:
 		sm.sketch.solve()
-	sm._rebuild_dimension_labels()
-	sm._rebuild_constraint_glyphs()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_constraint_glyphs()
 	for _f in 3:
 		await process_frame
 	var snap := _dump_rects(sm)

@@ -173,7 +173,7 @@ func _dim_diameter(ctx: FilmContext, rim: Vector2, text: String) -> void:
 	check(di >= 0, "diameter dimension exists")
 	if di < 0:
 		return
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 	if lp == null:
 		return
 	await FilmSteps.click_uv(ctx, lp as Vector2, "Ø label", 280.0)

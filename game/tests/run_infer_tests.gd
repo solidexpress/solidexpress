@@ -96,7 +96,7 @@ func test_conflict_coloring(sk: SketchMode) -> void:
 		% [sk.last_solve_status, sk.last_conflicting.size()])
 	if sk.last_conflicting.size() > 0:
 		check(sk._conflict_entities.has(eid), "conflict maps to entity")
-		check(sk._entity_draw_color(sk.sketch.entity_info(eid), eid) == sk.COLOR_CONFLICT,
+		check(sk._ensure_label_layout()._entity_draw_color(sk.sketch.entity_info(eid), eid) == sk.COLOR_CONFLICT,
 			"conflicting entity draws red")
 	else:
 		check(true, "conflict list empty (solver failed outright) — entity tint skipped")
@@ -174,7 +174,7 @@ func test_dim_click_edit(main) -> void:
 	sk._set_selected([sk.sketch.entity_ids()[0]])
 	sk.constrain("radius", 8.0)
 	# The label anchors at 45° on the circle rim.
-	var label_pos: Variant = sk._dimension_label_pos2(sk.dimensions[0])
+	var label_pos: Variant = sk._ensure_label_layout()._dimension_label_pos2(sk.dimensions[0])
 	check(label_pos != null, "dimension label has a position")
 	check(sk.dimension_hit(label_pos) == 0, "dimension_hit at label")
 	check(sk.dimension_hit(Vector2(500, 500)) == -1, "dimension_hit misses far away")
@@ -293,7 +293,7 @@ func test_dof_coloring(sk: SketchMode) -> void:
 	sk.set_tool(SketchMode.Tool.CIRCLE)
 	sk.click(Vector2(0, 0))
 	sk.click(Vector2(10, 0))
-	check(sk._entity_draw_color({}) == sk.COLOR_ENTITY, "unconstrained draws default")
+	check(sk._ensure_label_layout()._entity_draw_color({}) == sk.COLOR_ENTITY, "unconstrained draws default")
 	# Fully constrain the circle: radius + center pinned by two distance dims
 	# is overkill; PlaneGCS reports dofs after any solve — pin radius and check
 	# dofs drop.
@@ -303,9 +303,9 @@ func test_dof_coloring(sk: SketchMode) -> void:
 	sk.constrain("radius", 10.0)
 	check(sk.last_dofs >= 0, "dofs tracked after solve (got %d)" % sk.last_dofs)
 	if sk.last_dofs == 0:
-		check(sk._entity_draw_color({}) == sk.COLOR_CONSTRAINED, "fully constrained draws COLOR_CONSTRAINED")
+		check(sk._ensure_label_layout()._entity_draw_color({}) == sk.COLOR_CONSTRAINED, "fully constrained draws COLOR_CONSTRAINED")
 	else:
-		check(sk._entity_draw_color({}) == sk.COLOR_ENTITY, "partially constrained stays default")
+		check(sk._ensure_label_layout()._entity_draw_color({}) == sk.COLOR_ENTITY, "partially constrained stays default")
 	sk.cancel()
 
 

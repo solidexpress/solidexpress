@@ -49,8 +49,8 @@ func _check_five_sketches(ctx: FilmContext) -> void:
 		var sm := await _open_sketch(ctx)
 		builders[i].call(sm)
 		sm.sketch.solve()
-		sm._rebuild_dimension_labels()
-		sm._rebuild_constraint_glyphs()
+		sm._ensure_label_layout()._rebuild_dimension_labels()
+		sm._ensure_label_layout()._rebuild_constraint_glyphs()
 		for _f in 3:
 			await process_frame
 		var cold := _dump_hits(sm)
@@ -77,10 +77,10 @@ func _check_tight_space(ctx: FilmContext) -> void:
 	var sm := await _open_sketch(ctx)
 	_sk_rect(sm)
 	sm.sketch.solve()
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	await process_frame
 	if sm.dimensions.size() >= 2:
-		var p0 := sm._dimension_pad_px(0)
+		var p0 := sm._ensure_label_layout()._dimension_pad_px(0)
 		check(p0 >= 1.0 and p0 <= 8.0, "live pad in [1,8] (%.3f)" % p0)
 	sm.cancel()
 	await process_frame
@@ -115,7 +115,7 @@ func _check_fps_pick(ctx: FilmContext) -> void:
 	var sm := await _open_sketch(ctx)
 	_sk_rect(sm)
 	sm.sketch.solve()
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	await process_frame
 	var ix: ViewportInteraction = ctx.main.interaction
 	var pts: Array[Vector2] = [Vector2(0, 0), Vector2(20, 0), Vector2(40, 10), Vector2(10, 20)]

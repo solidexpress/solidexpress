@@ -46,7 +46,7 @@ func _run() -> void:
 			dim_i = i
 			lp = sm.dimensions[i].get("label_pos", null)
 			if lp == null:
-				lp = sm._dimension_label_pos2(sm.dimensions[i])
+				lp = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[i])
 			break
 	check(dim_i >= 0 and lp != null, "sketch has a distance label (i=%d lp=%s)" % [
 			dim_i, str(lp)])

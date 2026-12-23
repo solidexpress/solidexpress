@@ -119,7 +119,7 @@ func test_one_click_angle_and_perp_floor() -> void:
 	check(ix._dim_edit_popup != null and ix._dim_edit_popup.visible,
 			"one _emit_dimension_edit makes DimEditPopup visible")
 
-	var shown := 0.0 if ang_i < 0 else sm._dimension_display_value(sm.dimensions[ang_i])
+	var shown := 0.0 if ang_i < 0 else sm._ensure_label_layout()._dimension_display_value(sm.dimensions[ang_i])
 	var line_text := "" if ix._dim_edit_line == null else ix._dim_edit_line.text.strip_edges()
 	var shown_txt := String.num(shown, 3)
 	check(line_text != "" and line_text != "0" and line_text.begins_with(shown_txt),
@@ -155,7 +155,7 @@ func test_one_click_angle_and_perp_floor() -> void:
 	status_log.clear()
 	var width_txt := "1"
 	if dist_i >= 0:
-		width_txt = String.num(sm._dimension_display_value(sm.dimensions[dist_i]), 3)
+		width_txt = String.num(sm._ensure_label_layout()._dimension_display_value(sm.dimensions[dist_i]), 3)
 		ix._show_dim_edit(dist_i)
 	ix._apply_dim_edit(width_txt)
 	check(_status_has("Dimension updated"),

@@ -177,9 +177,9 @@ func test_centre_rect_dims(ctx: FilmContext) -> void:
 	var width_shown := -1.0
 	var ang_shown := -1.0
 	if width_i >= 0:
-		width_shown = float(sm._dimension_display_value(sm.dimensions[width_i]))
+		width_shown = float(sm._ensure_label_layout()._dimension_display_value(sm.dimensions[width_i]))
 	if ang_i >= 0:
-		ang_shown = float(sm._dimension_display_value(sm.dimensions[ang_i]))
+		ang_shown = float(sm._ensure_label_layout()._dimension_display_value(sm.dimensions[ang_i]))
 	check(absf(width_shown - 20.0) <= TOL, "width label value %.3f" % width_shown)
 	check(absf(absf(ang_shown) - 45.0) <= TOL, "angle label %.3f degrees" % ang_shown)
 	var wtext := _label_text_for(sm, width_i)
@@ -221,7 +221,7 @@ func test_single_line_angle(ctx: FilmContext) -> void:
 	var shown := -1.0
 	var ai := _dim_index(sm, "angle")
 	if ai >= 0:
-		shown = sm._dimension_display_value(sm.dimensions[ai])
+		shown = sm._ensure_label_layout()._dimension_display_value(sm.dimensions[ai])
 	check(absf(absf(shown) - rad_to_deg(atan2(10.0, 20.0))) < 1.0,
 			"angle label is degrees (got %.3f)" % shown)
 
@@ -423,7 +423,7 @@ func _type_into_spin(spin: SpinBox, text: String) -> void:
 
 func _edit_dim_label(ctx: FilmContext, index: int, text: String) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[index])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[index])
 	check(lp != null, "dimension label has a position")
 	if lp == null:
 		return
@@ -525,7 +525,7 @@ func _dim_index_near(sm: SketchMode, type_name: String, value: float) -> int:
 		var dim: Dictionary = sm.dimensions[i]
 		if str(dim.get("type", "")) != type_name:
 			continue
-		var d := absf(sm._dimension_display_value(dim) - value)
+		var d := absf(sm._ensure_label_layout()._dimension_display_value(dim) - value)
 		if d < best_d:
 			best_d = d
 			best = i
@@ -535,7 +535,7 @@ func _dim_index_near(sm: SketchMode, type_name: String, value: float) -> int:
 func _label_text_for(sm: SketchMode, index: int) -> String:
 	if index < 0 or sm._dimension_labels == null:
 		return ""
-	var want: Variant = sm._dimension_label_pos2(sm.dimensions[index])
+	var want: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[index])
 	if want == null:
 		return ""
 	var target: Vector3 = sm._to3(want)

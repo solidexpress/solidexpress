@@ -49,7 +49,7 @@ func _axis_and_silhouette(ctx: FilmContext) -> void:
 	var di := _silhouette_dim_index(sm)
 	check(di >= 0, "line-to-silhouette distance exists")
 	if di >= 0:
-		var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+		var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 		if lp != null:
 			await FilmSteps.click_uv(ctx, lp as Vector2, "Edit 10", SPAN)
 			await process_frame

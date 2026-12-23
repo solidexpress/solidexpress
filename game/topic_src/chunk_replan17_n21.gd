@@ -92,11 +92,11 @@ func _test_n21(ctx: FilmContext) -> void:
 		print("  dim type=%s text=%s stack=%s clamp=%s entity=%s full=%s" % [
 				str(dim.get("type", "")), str(dim.get("label_text", "")),
 				str(dim.get("label_stack", "")), str(dim.get("label_clamp", "")),
-				et, str(sm._full_circle_dimension(dim))])
+				et, str(sm._ensure_label_layout()._full_circle_dimension(dim))])
 	var glyphs: Array = sm.constraint_glyph_screen_rects()
 	var entries: Array = sm.glyph_debug() if sm.has_method("glyph_debug") else []
 	print("  glyphs=%d debug=%d engine-shaft=%.1f" % [
-			glyphs.size(), entries.size(), sm._shaft_lower_screen_y(sm.get_viewport().get_camera_3d())])
+			glyphs.size(), entries.size(), sm._ensure_label_layout()._shaft_lower_screen_y(sm.get_viewport().get_camera_3d())])
 	for g in glyphs:
 		print("  glyph %s %s" % [str(g.get("type", "")), str(g["rect"])])
 	check(glyphs.size() >= 4, "at least four constraint glyphs are drawn (got %d)" % glyphs.size())

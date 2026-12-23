@@ -302,7 +302,7 @@ func _type_label(ctx: FilmContext, needle: String, keys: String) -> void:
 		idx = _dim_index_for_near(sm, float(keys), needle)
 	if idx >= 0:
 		sm.set_dimension_value(idx, float(keys))
-		sm._rebuild_dimension_labels()
+		sm._ensure_label_layout()._rebuild_dimension_labels()
 
 
 func _add_jaw_cutter(sm: SketchMode) -> void:
@@ -464,7 +464,7 @@ func _label_rects_fallback(sm: SketchMode) -> Array:
 	var cam := _label_cam(sm)
 	if cam == null:
 		return []
-	var k := sm._label_px_scale(cam)
+	var k := sm._ensure_label_layout()._label_px_scale(cam)
 	var out: Array = []
 	for i in range(sm.dimensions.size()):
 		var dim: Dictionary = sm.dimensions[i]
@@ -472,17 +472,17 @@ func _label_rects_fallback(sm: SketchMode) -> Array:
 			continue
 		var lp: Variant = dim.get("label_pos", null)
 		if lp == null:
-			lp = sm._dimension_label_pos2(dim)
+			lp = sm._ensure_label_layout()._dimension_label_pos2(dim)
 		if lp == null:
 			continue
 		var world: Vector3 = sm.to_global(sm.to_model(lp as Vector2))
 		var anchor: Vector2 = cam.unproject_position(world)
 		var text := str(dim.get("label_text", ""))
 		if text == "":
-			text = sm._dimension_label_text(dim)
+			text = sm._ensure_label_layout()._dimension_label_text(dim)
 		out.append({
 			"text": text,
-			"rect": sm._dimension_label_rect(dim, anchor, k),
+			"rect": sm._ensure_label_layout()._dimension_label_rect(dim, anchor, k),
 			"index": i,
 		})
 	out.sort_custom(func(a, b): return str(a.get("text", "")) < str(b.get("text", "")))
@@ -493,7 +493,7 @@ func _glyph_rects_fallback(sm: SketchMode) -> Array:
 	var cam := _label_cam(sm)
 	if cam == null:
 		return []
-	var k := sm._label_px_scale(cam)
+	var k := sm._ensure_label_layout()._label_px_scale(cam)
 	var font: Font = ThemeDB.fallback_font
 	var out: Array = []
 	for a in sm._glyph_anchors:
@@ -598,7 +598,7 @@ func _dim_index_for_near(sm: SketchMode, value: float, needle: String) -> int:
 		var dim: Dictionary = sm.dimensions[i]
 		var text := str(dim.get("label_text", ""))
 		if text == "":
-			text = sm._dimension_label_text(dim)
+			text = sm._ensure_label_layout()._dimension_label_text(dim)
 		if text == needle:
 			return i
 		var raw := text.trim_suffix("°")
@@ -637,7 +637,7 @@ func _label_anchor_screen(ctx: FilmContext, sm: SketchMode, needle: String) -> V
 			continue
 		var text := str(dim.get("label_text", ""))
 		if text == "":
-			text = sm._dimension_label_text(dim)
+			text = sm._ensure_label_layout()._dimension_label_text(dim)
 		if text != needle:
 			continue
 		var lp: Variant = dim.get("label_pos", null)
@@ -652,7 +652,7 @@ func _dim_index_for_text(sm: SketchMode, needle: String) -> int:
 		var dim: Dictionary = sm.dimensions[i]
 		var text := str(dim.get("label_text", ""))
 		if text == "":
-			text = sm._dimension_label_text(dim)
+			text = sm._ensure_label_layout()._dimension_label_text(dim)
 		if text == needle:
 			return i
 	return -1
@@ -684,7 +684,7 @@ func _dump_live_dims(sm: SketchMode, tag: String) -> void:
 			continue
 		print("    type=%s value=%s text=%s cid=%s ids=%s" % [
 				str(dim.get("type", "")), str(dim.get("value", "")),
-				sm._dimension_label_text(dim), str(dim.get("cid", "")),
+				sm._ensure_label_layout()._dimension_label_text(dim), str(dim.get("cid", "")),
 				str(dim.get("ids", []))])
 
 
