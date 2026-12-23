@@ -11,10 +11,10 @@ def _num_diff(a, b) -> float:
     except (TypeError, ValueError):
         return 0.0 if a == b else float("inf")
 
-import time
 from pathlib import Path
 
 from sxdrive import SxError
+from walk.poll import mtime_can_advance
 from walk.registry import row
 
 class RowsChunk3:
@@ -556,7 +556,7 @@ class RowsChunk3:
     def row_N20(self) -> None:
         path = self.out / "pre-cut.sxp"
         before = path.stat().st_mtime if path.exists() else 0
-        time.sleep(1.1)
+        mtime_can_advance(before)
         self.save_as("pre-cut.sxp")
         after = path.stat().st_mtime if path.exists() else 0
         self.clause("overwritten", after > before, f"{before} -> {after} {self.S()}")
