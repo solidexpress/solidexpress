@@ -14,6 +14,14 @@ func listen_status(main) -> void:
 	host.listen_status(main)
 
 
+func _attach_status(node) -> void:
+	host._attach_status(node)
+
+
+func _on_status(text: String) -> void:
+	host._on_status(text)
+
+
 var status_log: PackedStringArray:
 	get:
 		return host.status_log
