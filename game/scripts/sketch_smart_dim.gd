@@ -17,7 +17,7 @@ func _host_set_selected(ids: Array) -> void:
 	var typed: Array[String] = []
 	for x in ids:
 		typed.append(str(x))
-	host._set_selected(typed)
+	host._ensure_click_targets()._set_selected(typed)
 
 
 
@@ -92,9 +92,9 @@ func _click_smart_dim(pos2: Vector2) -> void:
 		var t0 = str(sm.sketch.entity_info(sm.selected[0]).get("type", ""))
 		var t1 = str(sm.sketch.entity_info(sm.selected[1]).get("type", ""))
 		if t0 == "line" and t1 == "line":
-			var hit_sel = sm._nearest_profile_entity_at(pos2)
+			var hit_sel = sm._ensure_click_targets()._nearest_profile_entity_at(pos2)
 			if hit_sel == "":
-				hit_sel = sm._nearest_entity_at(pos2)
+				hit_sel = sm._ensure_click_targets()._nearest_entity_at(pos2)
 			# Confirm the leftover pair only by re-clicking one of them.
 			# Empty space used to mint an angle (walk 6 80 → 90° then deleted;
 			# walk 7 stray 90° next to 17°) when the intended pick missed.
@@ -126,15 +126,15 @@ func _click_smart_dim(pos2: Vector2) -> void:
 		return
 	# Construction (the incircle) shares the flat's tangent point. The profile
 	# line is the dimension the click asked for.
-	var hit = sm._nearest_profile_entity_at(pos2)
+	var hit = sm._ensure_click_targets()._nearest_profile_entity_at(pos2)
 	if hit == "":
-		hit = sm._nearest_entity_at(pos2)
+		hit = sm._ensure_click_targets()._nearest_entity_at(pos2)
 	if hit == "":
 		var first = sm._smart_dim_pending
 		if first.is_empty() and sm.selected.size() == 1:
 			first = {"entity": sm.selected[0], "role": "self"}
 		if not first.is_empty():
-			var sid = sm._convert_silhouette_at(pos2)
+			var sid = sm._ensure_ops()._convert_silhouette_at(pos2)
 			if sid != "":
 				var second = {"entity": sid, "role": "self"}
 				if _dispatch_smart_dim(SmartDimTable.Channel.BETWEEN, first, second):
@@ -148,7 +148,7 @@ func _click_smart_dim(pos2: Vector2) -> void:
 		return
 	var hit_role = "self"
 	if str(sm.sketch.entity_info(hit).get("type", "")) == "arc":
-		var ep = sm._endpoint_role_at(hit, pos2)
+		var ep = sm._ensure_click_targets()._endpoint_role_at(hit, pos2)
 		if ep == "start" or ep == "end":
 			hit_role = ep
 	var hit_ref = {"entity": hit, "role": hit_role}
@@ -217,7 +217,7 @@ func _center_ref_near(pos2: Vector2) -> Dictionary:
 		var c: Vector2 = info["center"]
 		var r = float(info.get("radius", 0.0))
 		var d = pos2.distance_to(c)
-		var curve = sm._entity_distance(info, pos2)
+		var curve = sm._ensure_click_targets()._entity_distance(info, pos2)
 		var cap = minf(r * 0.35, 12.0)
 		if d < curve and d <= cap and d < best_d:
 			best_d = d
@@ -348,7 +348,7 @@ func _apply_parallel_distance_dim(ida: String, idb: String, intent: Dictionary) 
 		{"entity": ida, "role": "start"},
 		{"entity": idb, "role": "self"}], dist)
 	var ids = [ida, idb]
-	sm._record_dimension("distance", ids, dist, cid, "parallel_distance")
+	sm._ensure_dimension_values()._record_dimension("distance", ids, dist, cid, "parallel_distance")
 	_tag_label_anchor(intent, ids)
 	sm._last_commit_text = "flat-to-flat %.4f" % dist
 	sm.status.emit(sm._last_commit_text)
@@ -384,10 +384,10 @@ func _apply_line_length_dim(ref: Dictionary, intent: Dictionary) -> void:
 	# leftover next to a typed 17° (walk 7) or eat the 80 height (walk 6).
 	var span: Vector2 = (info["end"] as Vector2) - (info["start"] as Vector2)
 	var axis_aligned = absf(span.x) <= SketchMode.INFER_TOL or absf(span.y) <= SketchMode.INFER_TOL
-	if str(intent.get("also", "")) == "angle_to_horizontal" and not sm._line_locked_axis(hit) \
-			and not axis_aligned and not sm._entity_has_driving_angle(hit):
+	if str(intent.get("also", "")) == "angle_to_horizontal" and not sm._ensure_draw()._line_locked_axis(hit) \
+			and not axis_aligned and not sm._ensure_constrain()._entity_has_driving_angle(hit):
 		var mid: Vector2 = (info["start"] + info["end"]) * 0.5
-		sm._add_angle_to_horizontal(hit, mid)
+		sm._ensure_draw()._add_angle_to_horizontal(hit, mid)
 		sm.run_solve()
 		sm._redraw()
 
@@ -407,7 +407,7 @@ func _apply_diameter_dim(ref: Dictionary, intent: Dictionary) -> void:
 			{"entity": hit, "role": a_role},
 			{"entity": hit, "role": b_role}], a.distance_to(b)))
 		if cid != "":
-			sm._record_dimension("distance", [hit], a.distance_to(b), cid)
+			sm._ensure_dimension_values()._record_dimension("distance", [hit], a.distance_to(b), cid)
 		sm.run_solve()
 		sm._redraw()
 		_tag_label_anchor(intent, [hit])
@@ -472,7 +472,7 @@ func _apply_point_line_dim(a: Dictionary, b: Dictionary, intent: Dictionary) -> 
 		{"entity": str(point["entity"]), "role": str(point.get("role", "center"))},
 		{"entity": line_id, "role": "self"}], dist)
 	var ids = [str(point["entity"]), line_id]
-	sm._record_dimension("distance", ids, dist, cid, "point_line")
+	sm._ensure_dimension_values()._record_dimension("distance", ids, dist, cid, "point_line")
 	_tag_label_anchor(intent, ids)
 	sm._last_commit_text = "centre-to-flat %.4f" % dist
 	sm.status.emit(sm._last_commit_text)
@@ -486,13 +486,13 @@ func _apply_centre_distance_dim(ida: String, idb: String, intent: Dictionary) ->
 	var sm = host
 	var ca: Vector2 = sm.sketch.entity_info(ida)["center"]
 	var cb: Vector2 = sm.sketch.entity_info(idb)["center"]
-	sm._pin_circle_at_sketch_origin(ida, ca)
-	sm._pin_circle_at_sketch_origin(idb, cb)
+	sm._ensure_constrain()._pin_circle_at_sketch_origin(ida, ca)
+	sm._ensure_constrain()._pin_circle_at_sketch_origin(idb, cb)
 	var dxy: Vector2 = cb - ca
 	# Nearly level centres stay level when the distance is driven, without
 	# a construction line or a coincident dot inside either circle (T14).
 	if absf(dxy.x) > 1e-9 and absf(dxy.y) <= tan(deg_to_rad(2.0)) * absf(dxy.x) \
-			and not sm._centers_share_horizontal(ida, idb):
+			and not sm._ensure_constrain()._centers_share_horizontal(ida, idb):
 		sm.sketch.add_constraint("horizontal", [
 			{"entity": ida, "role": "center"},
 			{"entity": idb, "role": "center"}], 0.0)

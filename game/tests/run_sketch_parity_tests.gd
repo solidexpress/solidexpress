@@ -86,13 +86,13 @@ func test_pattern_and_mirror(main) -> void:
 	await process_frame
 	var sm: SketchMode = main.sketch_mode
 	var lid: String = sm.sketch.add_line(0, 0, 5, 0)
-	sm._set_selected([lid])
+	sm._ensure_click_targets()._set_selected([lid])
 	sm.tool_variant = "linear"
 	var ids: Array = sm.pattern_selected(8.0, 0.0, 3)
 	check(ids.size() >= 2, "linear pattern copies")
 	var axis: String = sm.sketch.add_line(0, -10, 0, 10)
 	var geo: String = sm.sketch.add_line(5, 0, 10, 0)
-	sm._set_selected([axis, geo])
+	sm._ensure_click_targets()._set_selected([axis, geo])
 	var mir: Array = sm.mirror_selected()
 	check(mir.size() >= 1, "mirror produced copy")
 	sm.exit_sketch()
@@ -108,7 +108,7 @@ func test_split_chamfer_smart_dim(main) -> void:
 	check(sm.sketch.entity_ids().size() >= 2, "split added segment")
 	var a: String = sm.sketch.add_line(0, 10, 10, 10)
 	var b: String = sm.sketch.add_line(10, 10, 10, 0)
-	sm._set_selected([a, b])
+	sm._ensure_click_targets()._set_selected([a, b])
 	var ch: String = sm.chamfer_selected(2.0)
 	check(ch != "", "chamfer created")
 	sm.set_tool(SketchMode.Tool.SMART_DIM)
@@ -122,7 +122,7 @@ func test_blocks_and_spline(main) -> void:
 	await process_frame
 	var sm: SketchMode = main.sketch_mode
 	var a: String = sm.sketch.add_line(0, 0, 5, 0)
-	sm._set_selected([a])
+	sm._ensure_click_targets()._set_selected([a])
 	check(sm.create_block("Blk1"), "create block")
 	var placed: Array = sm.place_block("Blk1", Vector2(0, 10))
 	check(placed.size() >= 1, "place block")

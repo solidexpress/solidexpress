@@ -103,7 +103,7 @@ func _snap_jaw_hits_through_centre(walls: Array, cc: Vector2, cutter_dir: Vector
 			wd = keep - cc
 		if wd.length_squared() < 1e-12:
 			continue
-		w["hit"] = sm._line_line_intersect(hit, wd, cc, cd)
+		w["hit"] = sm._ensure_trim()._line_line_intersect(hit, wd, cc, cd)
 
 
 
@@ -119,7 +119,7 @@ func _add_keep_side_arc(center: Vector2, radius: float, p0: Vector2, p1: Vector2
 		a0 = a1
 		a1 = swap
 	var arc_id: String = sm.sketch.add_arc(center.x, center.y, radius, a0, a1)
-	sm._set_arc_ends(arc_id, center, radius, a0, a1)
+	sm._ensure_draw()._set_arc_ends(arc_id, center, radius, a0, a1)
 	return arc_id
 
 
@@ -169,7 +169,7 @@ func _jaw_cap_circle(a: Vector2, b: Vector2) -> Dictionary:
 			best_r = r
 	if not best.is_empty():
 		return best
-	for mc in sm._model_circles():
+	for mc in sm._ensure_trim()._model_circles():
 		var c2: Vector2 = mc["center"]
 		var r2 = float(mc["radius"])
 		if _jaw_cutter_crosses_disc(c2, r2, a, b) and r2 > best_r:
@@ -206,7 +206,7 @@ func _jaw_no_cap_status(a: Vector2, b: Vector2) -> String:
 		if r > best_r:
 			best_r = r
 			best_d = SketchGeom.point_line_distance(info["center"], a, b)
-	for mc in sm._model_circles():
+	for mc in sm._ensure_trim()._model_circles():
 		var r2 = float(mc["radius"])
 		if r2 > best_r:
 			best_r = r2
@@ -239,7 +239,7 @@ func _jaw_long_sides() -> Array:
 			continue
 		# Shaft Lines carry a tangent pin and are ~200 mm. A 20 mm jaw wall
 		# may also pick up Tangent to the head circle; those stay walls.
-		if sm._entity_has_constraint(id, "tangent") and L > 80.0:
+		if sm._ensure_constrain()._entity_has_constraint(id, "tangent") and L > 80.0:
 			continue
 		lines.append({"id": id, "a": a, "b": b, "len": L, "dir": d})
 	var best: Array = []
@@ -365,7 +365,7 @@ func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
 		side_ids[str(s["id"])] = true
 	if sides.size() == 2:
 		for id in sm.sketch.entity_ids():
-			if sm._is_angle_datum_line(id) or side_ids.has(str(id)):
+			if sm._ensure_draw()._is_angle_datum_line(id) or side_ids.has(str(id)):
 				continue
 			var info: Dictionary = sm.sketch.entity_info(id)
 			if str(info.get("type", "")) != "line":
@@ -392,7 +392,7 @@ func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
 	if not best.is_empty() and _jaw_click_reaches_cutter(pos2, best_d, sides):
 		return best
 	# Include along-jaw construction so _trim_open_jaw can name the leftover.
-	return sm._nearest_construction_line(pos2, 40.0)
+	return sm._ensure_trim()._nearest_construction_line(pos2, 40.0)
 
 
 
@@ -450,7 +450,7 @@ func _ellipse_under_trim(pos2: Vector2) -> bool:
 	var sm = host
 	if sm.sketch == null:
 		return false
-	var hit = sm._nearest_entity_at(pos2)
+	var hit = sm._ensure_click_targets()._nearest_entity_at(pos2)
 	if hit == "":
 		return false
 	var kind = str(sm.sketch.entity_info(hit).get("type", ""))
@@ -503,7 +503,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	# After the mouth is open the cutter is gone. A later Trim on the walls
 	# must not fall through to kernel trim (that reports a plain "Trimmed").
 	if _jaw_ids_alive():
-		sm._hide_infer_hint()
+		sm._ensure_snap_infer()._hide_infer_hint()
 		sm.status.emit("Jaw is already open — nothing left to trim here")
 		return true
 	var cutter = _jaw_cutter_for_click(pos2)
@@ -592,7 +592,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		if not ((s_disc and e_keep) or (e_disc and s_keep) or (absf(ss) <= EPS and e_keep) \
 				or (absf(es) <= EPS and s_keep)):
 			continue
-		var hit = sm._line_cross_cutter(s, e, a, normal)
+		var hit = sm._ensure_trim()._line_cross_cutter(s, e, a, normal)
 		var keep_pt: Vector2 = s if ss * discard < es * discard else e
 		walls.append({"id": id, "hit": hit, "keep": keep_pt})
 	if walls.size() != 2:
@@ -637,7 +637,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 			for id in dids:
 				if wall_ids.has(str(id)):
 					names_wall = true
-				if sm._is_angle_datum_line(str(id)):
+				if sm._ensure_draw()._is_angle_datum_line(str(id)):
 					names_datum = true
 			if names_wall or names_datum:
 				jaw_angle = float(dim.get("value", 0.0))
@@ -662,7 +662,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	_snap_jaw_hits_through_centre(walls, cc, dir)
 	for w in walls:
 		var hit: Vector2 = w["hit"]
-		var keep: Vector2 = sm._ray_circle_point(hit, wall_along, cc, cr)
+		var keep: Vector2 = sm._ensure_trim()._ray_circle_point(hit, wall_along, cc, cr)
 		w["keep"] = keep
 		sm.sketch.set_entity_geometry(str(w["id"]), {"start": hit, "end": keep})
 	for id in to_delete:
@@ -686,7 +686,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		walls[1]["hit"] = h1
 		for w in walls:
 			var hit2: Vector2 = w["hit"]
-			var keep2: Vector2 = sm._ray_circle_point(hit2, wall_along, cc, cr)
+			var keep2: Vector2 = sm._ensure_trim()._ray_circle_point(hit2, wall_along, cc, cr)
 			w["keep"] = keep2
 			sm.sketch.set_entity_geometry(str(w["id"]), {"start": hit2, "end": keep2})
 		k0 = walls[0]["keep"]
@@ -701,19 +701,19 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		sm._jaw_wall_ids.append(str(w["id"]))
 	if circ_id != "":
 		sm.sketch.remove_entity(circ_id)
-	var anchor = sm._lock_projected_circle(cc, cr)
+	var anchor = sm._ensure_trim()._lock_projected_circle(cc, cr)
 	if anchor != "":
 		sm.sketch.add_constraint("concentric", [
 			{"entity": arc_id, "role": "center"},
 			{"entity": anchor, "role": "center"}], 0.0)
 	var arc_rad_cid: String = sm.sketch.add_constraint(
 			"radius", [{"entity": arc_id, "role": "self"}], cr)
-	sm._record_dimension("radius", [arc_id], cr, arc_rad_cid)
+	sm._ensure_dimension_values()._record_dimension("radius", [arc_id], cr, arc_rad_cid)
 	var width = jaw_width
 	var dist_cid: String = sm.sketch.add_constraint("distance", [
 		{"entity": floor_id, "role": "start"},
 		{"entity": floor_id, "role": "end"}], width)
-	sm._record_dimension("distance", [floor_id], width, dist_cid, "jaw_width")
+	sm._ensure_dimension_values()._record_dimension("distance", [floor_id], width, dist_cid, "jaw_width")
 	sm.sketch.add_constraint("midpoint", [
 		{"entity": arc_id, "role": "center"},
 		{"entity": floor_id, "role": "self"}], 0.0)
@@ -736,7 +736,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	sm.sketch.add_constraint("perpendicular", [
 		{"entity": str(walls[0]["id"]), "role": "self"},
 		{"entity": floor_id, "role": "self"}], 0.0)
-	if not sm._entity_has_constraint(str(walls[0]["id"]), "parallel"):
+	if not sm._ensure_constrain()._entity_has_constraint(str(walls[0]["id"]), "parallel"):
 		sm.sketch.add_constraint("parallel", [
 			{"entity": str(walls[0]["id"]), "role": "self"},
 			{"entity": str(walls[1]["id"]), "role": "self"}], 0.0)
@@ -763,7 +763,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		ang_cid = sm.sketch.add_constraint("angle", [
 			{"entity": hx, "role": "self"},
 			{"entity": str(walls[0]["id"]), "role": "self"}], ang)
-		sm._record_dimension("angle", [hx, str(walls[0]["id"])], _normalize_jaw_angle_rad(ang), ang_cid, "jaw_angle")
+		sm._ensure_dimension_values()._record_dimension("angle", [hx, str(walls[0]["id"])], _normalize_jaw_angle_rad(ang), ang_cid, "jaw_angle")
 	for id in sm.sketch.entity_ids():
 		var info: Dictionary = sm.sketch.entity_info(id)
 		if str(info.get("type", "")) != "circle" or sm.sketch.is_construction(id):
@@ -771,11 +771,11 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		if (info["center"] as Vector2).distance_to(Vector2.ZERO) > 1.0:
 			continue
 		var hole_r = float(info.get("radius", 1.0))
-		if not sm._entity_has_constraint(id, "radius"):
+		if not sm._ensure_constrain()._entity_has_constraint(id, "radius"):
 			var hole_cid: String = sm.sketch.add_constraint(
 					"radius", [{"entity": id, "role": "self"}], hole_r)
-			sm._record_dimension("radius", [id], hole_r, hole_cid)
-		var oanchor = sm._lock_projected_circle(Vector2.ZERO, maxf(hole_r, 1.0))
+			sm._ensure_dimension_values()._record_dimension("radius", [id], hole_r, hole_cid)
+		var oanchor = sm._ensure_trim()._lock_projected_circle(Vector2.ZERO, maxf(hole_r, 1.0))
 		if oanchor != "":
 			sm.sketch.add_constraint("concentric", [
 				{"entity": id, "role": "center"},
@@ -826,11 +826,11 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	_drop_stale_dimensions()
 	sm._coincident_keep.clear()
 	var empty_ids: Array[String] = []
-	sm._set_selected(empty_ids)
+	sm._ensure_click_targets()._set_selected(empty_ids)
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	sm._trim_jaw_done_in_drag = true
-	sm._hide_infer_hint()
+	sm._ensure_snap_infer()._hide_infer_hint()
 	# Pre-trim region picks ([0,1] on the face) skip seal at Extrude and
 	# leave the Ø45 head uncut (AF 40.3). Empty = all closed regions.
 	var chrome = sm._sketch_chrome()
@@ -1188,7 +1188,7 @@ func _find_floor_for_walls(walls: Array[String]) -> String:
 ## `breaks the chain` so a refused cut is inspectable.
 func _chain_breaker_status() -> String:
 	var sm = host
-	var p: Variant = sm._open_profile_point()
+	var p: Variant = sm._ensure_constrain()._open_profile_point()
 	var breaker_id = ""
 	var breaker_type = "entity"
 	if p is Vector2:
@@ -1305,7 +1305,7 @@ func _seal_tangent_bosses() -> void:
 			h0 = h1
 			h1 = sh
 		var arc_id: String = sm.sketch.add_arc(c.x, c.y, rad, a0, a1)
-		sm._set_arc_ends(arc_id, c, rad, a0, a1)
+		sm._ensure_draw()._set_arc_ends(arc_id, c, rad, a0, a1)
 		var ainfo: Dictionary = sm.sketch.entity_info(arc_id)
 		var as_: Vector2 = ainfo["start"]
 		var ae: Vector2 = ainfo["end"]
@@ -1445,7 +1445,7 @@ func _append_jaw_preview(im: ImmediateMesh, tip: Vector2) -> void:
 	else:
 		along = sm._tool_points[1] - ctr
 		if along.length() <= 1e-6:
-			sm._append_preview_seg(im, ctr, tip)
+			sm._ensure_draw()._append_preview_seg(im, ctr, tip)
 			return
 		var n0 = Vector2(-along.y, along.x).normalized()
 		half_w = maxf(absf((tip - ctr).dot(n0)), SketchMode.JAW_PREVIEW_MIN_HALF_W_MM)
@@ -1457,7 +1457,7 @@ func _append_jaw_preview(im: ImmediateMesh, tip: Vector2) -> void:
 	var rb = ctr + u - v
 	var rc = ctr + u + v
 	var rd = ctr - u + v
-	sm._append_preview_seg(im, ra, rb)
-	sm._append_preview_seg(im, rb, rc)
-	sm._append_preview_seg(im, rc, rd)
-	sm._append_preview_seg(im, rd, ra)
+	sm._ensure_draw()._append_preview_seg(im, ra, rb)
+	sm._ensure_draw()._append_preview_seg(im, rb, rc)
+	sm._ensure_draw()._append_preview_seg(im, rc, rd)
+	sm._ensure_draw()._append_preview_seg(im, rd, ra)

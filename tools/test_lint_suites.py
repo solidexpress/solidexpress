@@ -24,13 +24,12 @@ OLD_CI = [
     "run_rung01_sx036_esc.gd",
     "run_rung01_sx036_fields.gd",
     "run_rung01_jaw_label_hit.gd",
-    "run_rung01_replan15_shaftbadges.gd",
-    "run_rung01_replan6_cut.gd",
-    "run_rung01_replan12_status.gd",
+    "run_topic_labels.gd",
+    "run_topic_cut_extrude.gd",
+    "run_topic_chrome.gd",
     "run_rung01_n12_extrude.gd",
     "run_rung01_sx036_rail.gd",
-    "run_rung01_replan15_jawstub.gd",
-    "run_rung01_replan15_thick.gd",
+    "run_topic_trim_jaw.gd",
 ]
 KNOWN_RED = [
     "run_camera_tests.gd",
@@ -82,7 +81,7 @@ class LintSuitesTests(unittest.TestCase):
         by_base = {Path(s["script"]).name: s["tier"] for s in suites}
         for name in OLD_CI:
             self.assertEqual(by_base.get(name), "ci", name)
-        self.assertEqual(by_base.get("run_rung01_replan16_suites.gd"), "ci")
+        self.assertEqual(by_base.get("run_topic_chrome.gd"), "ci")
         for name in KNOWN_RED:
             self.assertIn(by_base.get(name), {"ci", "full", "known-red"}, name)
         for name in UNREGISTERED:
@@ -128,7 +127,7 @@ class LintSuitesTests(unittest.TestCase):
         lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
         self.assertGreaterEqual(len(lines), 29)
         got = {Path(ln).name for ln in lines}
-        for name in list(OLD_CI) + ["run_rung01_replan16_suites.gd"]:
+        for name in list(OLD_CI) + ["run_topic_walk.gd"]:
             self.assertIn(name, got, name)
 
     def test_runner_full_list_covers_baseline(self):
@@ -157,7 +156,7 @@ class LintSuitesTests(unittest.TestCase):
             for ln in (ROOT / "packaging" / "ci" / "suites.baseline").read_text().splitlines()
             if ln.strip()
         ]
-        self.assertGreaterEqual(len(baseline), 153)
+        self.assertGreaterEqual(len(baseline), 70)
         self.assertTrue(set(baseline) <= got)
 
     def test_bad_manifest_exits_2(self):

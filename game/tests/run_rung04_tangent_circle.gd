@@ -131,7 +131,7 @@ func _diameter(ctx: FilmContext, on_rim: Vector2, value: float) -> void:
 	var di := _diameter_index(sm)
 	if di < 0:
 		return
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 	if lp == null:
 		return
 	await FilmUI.click_sketch(ctx, sm, lp as Vector2, "Edit diameter")

@@ -27,9 +27,9 @@ func test_ellipse_arc_underdefined(main) -> void:
 	var ainfo: Dictionary = sm.sketch.entity_info(aid)
 	check(str(einfo.get("type", "")) == "ellipse", "ellipse entity type")
 	check(str(ainfo.get("type", "")) == "arc", "arc entity type")
-	check(sm._entity_draw_color(einfo, eid) == sm.COLOR_ENTITY,
+	check(sm._ensure_label_layout()._entity_draw_color(einfo, eid) == sm.COLOR_ENTITY,
 			"under-defined ellipse is COLOR_ENTITY blue")
-	check(sm._entity_draw_color(ainfo, aid) == sm.COLOR_ENTITY,
+	check(sm._ensure_label_layout()._entity_draw_color(ainfo, aid) == sm.COLOR_ENTITY,
 			"under-defined arc is COLOR_ENTITY blue")
 	sm.exit_sketch()
 
@@ -54,20 +54,20 @@ func test_twelve_point_star_blue_to_black(main) -> void:
 	var arc_id: String = sm.sketch.add_arc(0.0, 0.0, inner, 0.0, TAU)
 	sm.run_solve()
 	check(sm.last_dofs != 0, "star starts under-defined (dofs=%d)" % sm.last_dofs)
-	check(sm._entity_draw_color(sm.sketch.entity_info(ids[0]), ids[0]) == sm.COLOR_ENTITY,
+	check(sm._ensure_label_layout()._entity_draw_color(sm.sketch.entity_info(ids[0]), ids[0]) == sm.COLOR_ENTITY,
 			"under-defined star edge is blue")
-	check(sm._entity_draw_color(sm.sketch.entity_info(ellipse_id), ellipse_id) == sm.COLOR_ENTITY,
+	check(sm._ensure_label_layout()._entity_draw_color(sm.sketch.entity_info(ellipse_id), ellipse_id) == sm.COLOR_ENTITY,
 			"under-defined ellipse on the star sketch is blue")
-	check(sm._entity_draw_color(sm.sketch.entity_info(arc_id), arc_id) == sm.COLOR_ENTITY,
+	check(sm._ensure_label_layout()._entity_draw_color(sm.sketch.entity_info(arc_id), arc_id) == sm.COLOR_ENTITY,
 			"under-defined arc on the star sketch is blue")
 	# Whole-sketch grammar: DOF 0 flips every entity type, including the star.
 	sm.last_dofs = 0
 	sm.last_solve_status = "success"
-	check(sm._entity_draw_color(sm.sketch.entity_info(ids[0]), ids[0]) == sm.COLOR_CONSTRAINED,
+	check(sm._ensure_label_layout()._entity_draw_color(sm.sketch.entity_info(ids[0]), ids[0]) == sm.COLOR_CONSTRAINED,
 			"fully defined star edge is COLOR_CONSTRAINED (near-white black)")
-	check(sm._entity_draw_color(sm.sketch.entity_info(ellipse_id), ellipse_id) == sm.COLOR_CONSTRAINED,
+	check(sm._ensure_label_layout()._entity_draw_color(sm.sketch.entity_info(ellipse_id), ellipse_id) == sm.COLOR_CONSTRAINED,
 			"fully defined ellipse is COLOR_CONSTRAINED")
-	check(sm._entity_draw_color(sm.sketch.entity_info(arc_id), arc_id) == sm.COLOR_CONSTRAINED,
+	check(sm._ensure_label_layout()._entity_draw_color(sm.sketch.entity_info(arc_id), arc_id) == sm.COLOR_CONSTRAINED,
 			"fully defined arc is COLOR_CONSTRAINED")
 	sm.exit_sketch()
 	_test_box_end_fully_defined(main)
@@ -105,6 +105,6 @@ func _test_box_end_fully_defined(main) -> void:
 	sm.run_solve()
 	check(sm.last_dofs == 0, "box-end square DOF=0 (got %d %s)" % [
 			sm.last_dofs, sm.last_solve_status])
-	check(sm._entity_draw_color(sm.sketch.entity_info(pb), pb) == sm.COLOR_CONSTRAINED,
+	check(sm._ensure_label_layout()._entity_draw_color(sm.sketch.entity_info(pb), pb) == sm.COLOR_CONSTRAINED,
 			"fully defined box-end edge is near-white black")
 	sm.exit_sketch()

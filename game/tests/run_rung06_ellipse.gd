@@ -88,7 +88,7 @@ func _dim_axis(ctx: FilmContext, at: Vector2, value: float) -> void:
 	var di := sm.dimensions.size() - 1
 	if di < 0:
 		return
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 	if lp == null:
 		return
 	await FilmSteps.click_uv(ctx, lp as Vector2, "Edit axis", SPAN)

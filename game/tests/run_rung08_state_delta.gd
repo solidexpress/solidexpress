@@ -122,7 +122,7 @@ func _typed_17_on_angle_pair_does_not_mint_mm_distance(ctx: FilmContext) -> void
 		"type": "angle", "ids": [x_id, slant_id], "value": ang, "cid": cid,
 	})
 	sm.run_solve()
-	sm._set_selected([x_id, slant_id])
+	sm._ensure_click_targets()._set_selected([x_id, slant_id])
 	var before: Dictionary = ctx.main.state_snapshot()
 	check(_has_angle(before, 17.0), "17° before chrome dim")
 	check(not _has_distance(before, 17.0), "no 17 mm before chrome dim")
@@ -177,7 +177,7 @@ func _leftover_offset_pair_smartdim_is_line_length(ctx: FilmContext) -> void:
 		"type": "distance", "ids": [x_id, jaw], "value": 12.5, "cid": off,
 	})
 	sm.run_solve()
-	sm._set_selected([x_id, jaw])
+	sm._ensure_click_targets()._set_selected([x_id, jaw])
 	var before: Dictionary = ctx.main.state_snapshot()
 	sm.set_tool(SketchMode.Tool.SMART_DIM)
 	var jinfo: Dictionary = sm.sketch.entity_info(jaw)
@@ -283,7 +283,7 @@ func _leftover_pair_empty_click_no_angle(ctx: FilmContext) -> void:
 			ids.append(str(id))
 	check(ids.size() >= 2, "two lines")
 	var pair: Array[String] = [str(ids[0]), str(ids[1])]
-	sm._set_selected(pair)
+	sm._ensure_click_targets()._set_selected(pair)
 	var before: Dictionary = ctx.main.state_snapshot()
 	sm.set_tool(SketchMode.Tool.SMART_DIM)
 	sm.click(Vector2(200, 200))
@@ -307,7 +307,7 @@ func _vertical_smartdim_no_90(ctx: FilmContext) -> void:
 	var vid := _line_near(sm, Vector2(0, 40))
 	check(vid != "", "vertical line")
 	var none: Array[String] = []
-	sm._set_selected(none)
+	sm._ensure_click_targets()._set_selected(none)
 	sm.set_tool(SketchMode.Tool.SMART_DIM)
 	sm.click(Vector2(0, 40))
 	var snap: Dictionary = ctx.main.state_snapshot()
@@ -341,7 +341,7 @@ func _center_to_baseline_height_dim(ctx: FilmContext) -> void:
 		"label_pos": Vector2(90, 60),
 	})
 	var none: Array[String] = []
-	sm._set_selected(none)
+	sm._ensure_click_targets()._set_selected(none)
 	sm.set_tool(SketchMode.Tool.SMART_DIM)
 	var before: Dictionary = ctx.main.state_snapshot()
 	sm.click(Vector2(90, 60))
@@ -798,7 +798,7 @@ func _tangent_clears_selection(ctx: FilmContext) -> void:
 			circles.append(str(id))
 	check(circles.size() >= 2, "two circles")
 	var pair: Array[String] = [str(circles[0]), str(circles[1])]
-	sm._set_selected(pair)
+	sm._ensure_click_targets()._set_selected(pair)
 	var st := sm.constrain("tangent")
 	check(st != "failed", "tangent applied (%s)" % st)
 	check(sm.selected.is_empty(), "selection empty after tangent")
@@ -827,7 +827,7 @@ func _two_endpoints_plus_extra_still_offer_vertical(ctx: FilmContext) -> void:
 	sm.sketch.add_constraint("horizontal", [{"entity": lines[1], "role": "self"}], 0.0)
 	sm.sketch.add_constraint("horizontal", [{"entity": lines[4], "role": "self"}], 0.0)
 	sm.run_solve()
-	sm._set_picks([
+	sm._ensure_click_targets()._set_picks([
 		{"id": lines[0], "role": "start"},
 		{"id": lines[3], "role": "start"},
 		{"id": circle, "role": "self"},
@@ -867,7 +867,7 @@ func _two_circles_plus_extra_still_offer_vertical(ctx: FilmContext) -> void:
 	var b: String = sm.sketch.add_circle(0.0, 94.0, 5.0)
 	var extra: String = sm.sketch.add_line(-10.0, 0.0, 10.0, 0.0)
 	check(a != "" and b != "" and extra != "", "Ø130 + Ø10 + line")
-	sm._set_picks([
+	sm._ensure_click_targets()._set_picks([
 		{"id": a, "role": "self"},
 		{"id": b, "role": "self"},
 		{"id": extra, "role": "self"},
@@ -892,7 +892,7 @@ func _two_circles_keep_shaft_lines_on_chip_row(ctx: FilmContext) -> void:
 	var a: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
 	var b: String = sm.sketch.add_circle(200.0, 0.0, 22.5)
 	check(a != "" and b != "", "two blank circles")
-	sm._set_selected([a, b])
+	sm._ensure_click_targets()._set_selected([a, b])
 	var acts: Array = sm.selection_actions()
 	check(acts.has("shaft_lines"), "two circles offer Shaft Lines (got %s)" % str(acts))
 	check(acts.has("vertical"), "two circles still offer Vertical (got %s)" % str(acts))

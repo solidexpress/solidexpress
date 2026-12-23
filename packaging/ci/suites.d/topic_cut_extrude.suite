@@ -1,0 +1,3 @@
+script=tests/topic/run_topic_cut_extrude.gd
+tier=ci
+timeout=2340

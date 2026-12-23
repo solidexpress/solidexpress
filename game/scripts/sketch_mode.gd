@@ -847,7 +847,7 @@ func _apply_cancel() -> void:
 	session = SketchSession.new()
 	reset_tool_numerics()
 	if was:
-		_clear_meshes()
+		_ensure_label_layout()._clear_meshes()
 		_leave_camera()
 		cancelled.emit()
 
@@ -950,11 +950,11 @@ func _activate_session() -> void:
 	# Pencil re-entry of Sketch1 still has the Front C. Wiping the hold
 	# here let the activation solve drop the pad (n=2 at contour keep).
 	# A new empty sketch / recess sketch has no ring circle, so clear.
-	_rearm_c_head_from_sketch()
+	_ensure_tutorial_repairs()._rearm_c_head_from_sketch()
 	dimensions.clear()
 	intersection_points.clear()
-	_clear_dimension_labels()
-	_restore_dimensions_from_sketch()
+	_ensure_label_layout()._clear_dimension_labels()
+	_ensure_dimension_values()._restore_dimensions_from_sketch()
 	var adopted := _try_adopt_parked_undo()
 	_undo_restoring = true
 	_enter_camera()
@@ -1118,8 +1118,6 @@ func fit_view() -> void:
 
 
 ## Approximate model-space width of the sketch view (mm) for status text.
-func _view_span_mm() -> float:
-	return _ensure_view_framing()._view_span_mm()
 
 
 func _leave_camera() -> void:
@@ -1144,7 +1142,7 @@ func cancel() -> void:
 		_redo_stack.clear()
 	SessionState.reset(SessionState.Reason.ESC)
 	if was_active:
-		_clear_meshes()
+		_ensure_label_layout()._clear_meshes()
 		_leave_camera()
 		cancelled.emit()
 
@@ -1215,7 +1213,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		return
 	if not active:
 		return
-	var distance_refusal := _extrude_distance_refusal(distance, end)
+	var distance_refusal := _ensure_command_bus().extrude_distance_refusal(distance, end)
 	if distance_refusal != "":
 		_refuse_extrude(distance_refusal)
 		return
@@ -1229,7 +1227,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	# scaled tip onto projected model points and steer the arm the wrong way.
 	if has_pending_draw_point():
 		click(_hover)
-	_try_close_open_chain()
+	_ensure_draw()._try_close_open_chain()
 	# Two circles plus tangents split into a holed face. Replace each boss
 	# the lines land on with its outer arc so the blank extrudes solid.
 	# Selecting every contour means "all regions". Seal rewrites the bosses,
@@ -1243,23 +1241,23 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		var before_seal := int(sketch.contour_count())
 		if before_seal > 0 and selected_contours.size() >= before_seal:
 			wanted_all = true
-	var seal_open_jaw := host_face_id != "" and _jaw_loop_present()
+	var seal_open_jaw := host_face_id != "" and _ensure_jaw_trim()._jaw_loop_present()
 	# Solve first so tangent / on-circle constraints pull endpoints onto the
 	# circles. Lock sized circles so that solve cannot translate a typed Ø20
 	# off the origin or change radii. DogLeg may still jump a horizontal
 	# tangent to the far side of a locked Ø20 — put that line back, weld,
 	# then seal. The 1e-6 profile check then sees a closed wire.
 	if sketch != null:
-		_lock_sized_circles()
-		_weld_on_circle_endpoints()
-		var pre_solve := _snapshot_line_geometry()
+		_ensure_constrain()._lock_sized_circles()
+		_ensure_constrain()._weld_on_circle_endpoints()
+		var pre_solve := _ensure_tutorial_repairs()._snapshot_line_geometry()
 		run_solve()
-		_restore_flipped_shaft_lines(pre_solve)
-		_weld_on_circle_endpoints()
-		_sync_tangent_pins()
-		_reweld_jaw_profile()
-		if _c_head_armed or _front_c_ring_present():
-			_seat_handle_on_c_pad()
+		_ensure_tutorial_repairs()._restore_flipped_shaft_lines(pre_solve)
+		_ensure_constrain()._weld_on_circle_endpoints()
+		_ensure_constrain()._sync_tangent_pins()
+		_ensure_jaw_trim()._reweld_jaw_profile()
+		if _c_head_armed or _ensure_tutorial_repairs()._front_c_ring_present():
+			_ensure_tutorial_repairs()._seat_handle_on_c_pad()
 	# Drop the leftover redrawn Ø45 before seal. Trim that missed the 15%
 	# gate left that full circle; seal would turn it into a second cap and
 	# the 1e-6 jaw joints would then fail.
@@ -1272,22 +1270,22 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	# second tangent splits a third island, so the stale [0,1] pick would
 	# skip seal and extrude the short chord (min X = −0.625 instead of −10).
 	if wanted_all or selected_contours.is_empty() or host_face_id == "" or seal_open_jaw:
-		_drop_circles_concentric_with_jaw_arcs()
-		_seal_tangent_bosses()
+		_ensure_jaw_trim()._drop_circles_concentric_with_jaw_arcs()
+		_ensure_jaw_trim()._seal_tangent_bosses()
 		if sketch != null and sketch.has_method("contour_count"):
 			if int(sketch.contour_count()) <= selected_contours.size():
 				wanted_all = true
 				selected_contours = []
-	_reweld_jaw_profile()
-	_weld_nearby_curve_joints()
+	_ensure_jaw_trim()._reweld_jaw_profile()
+	_ensure_jaw_trim()._weld_nearby_curve_joints()
 	if wanted_all or seal_open_jaw:
 		selected_contours = []
 	var open_prof := not profile_is_closed(sketch)
 	if thin_thickness <= 0.0 and open_prof and selected_contours.is_empty():
 		if op == "cut" or op == "fuse":
-			_refuse_extrude(_chain_breaker_status())
+			_refuse_extrude(_ensure_jaw_trim()._chain_breaker_status())
 		else:
-			_refuse_extrude(_open_profile_status())
+			_refuse_extrude(_ensure_constrain()._open_profile_status())
 		return
 	var cut_tgt := _boolean_target_fid()
 	if op != "new" and cut_tgt == "":
@@ -1299,7 +1297,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		distance = -absf(distance)
 	# Up To Surface with nothing picked must not extrude the host face.
 	# Do not read view.selected_face — that face is the sketch itself.
-	if end == "to_face" and _up_to_face_id() == "":
+	if end == "to_face" and _ensure_contour()._up_to_face_id() == "":
 		_refuse_extrude("Up To Surface needs a face")
 		return
 	var symmetric := end == "midplane"
@@ -1308,8 +1306,8 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		arm_refusal_exit_ladder()
 		_reassert_camera()
 		return
-	var vol_before := _body_volume(view.body_of_feature(target_fid)) if op == "cut" else -1.0
-	var to_face_id := _up_to_face_id() if end == "to_face" else ""
+	var vol_before := _ensure_command_bus().body_volume(self, view.body_of_feature(target_fid)) if op == "cut" else -1.0
+	var to_face_id := _ensure_contour()._up_to_face_id() if end == "to_face" else ""
 	var ex_fid: String = view.doc.graph_add_extrude(
 		sk_fid, distance, symmetric, op, target_fid if op != "new" else "", end,
 		thin_thickness, thin_type, flip_side, selected_contours, to_face_id,
@@ -1321,10 +1319,10 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	# instead of committing it. Name that the same as the rollback path so
 	# an off-body contour is inspectable.
 	if ex_fid == "" and op == "cut" and _graph_error_text().contains("boolean failed"):
-		_refuse_extrude(_cut_refusal(vol_before, vol_before))
+		_refuse_extrude(_ensure_command_bus().cut_refusal(vol_before, vol_before))
 		return
 	if ex_fid != "" and op == "cut" and vol_before > 0.0:
-		var vol_after := _body_volume(view.body_of_feature(target_fid))
+		var vol_after := _ensure_command_bus().body_volume(self, view.body_of_feature(target_fid))
 		# Host-face Blind in the air (wrong ±Z handle face) pokes ~25 mm³ and
 		# leaves the recess. Flip the travel and retry before refusing. Stay
 		# under a real pocket (8×4×2.5 = 80) so rung-1 slot/fillet cuts stand.
@@ -1336,8 +1334,8 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 				thin_thickness, thin_type, not flip_side, selected_contours, to_face_id,
 				draft_deg, draft_inward)
 			if ex_fid != "":
-				vol_after = _body_volume(view.body_of_feature(target_fid))
-		var refuse := _cut_refusal(vol_before, vol_after)
+				vol_after = _ensure_command_bus().body_volume(self, view.body_of_feature(target_fid))
+		var refuse := _ensure_command_bus().cut_refusal(vol_before, vol_after)
 		if refuse != "":
 			if ex_fid != "":
 				view.doc.graph_remove(ex_fid)
@@ -1345,11 +1343,11 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 			_refuse_extrude(refuse)
 			return
 	if ex_fid != "" and op != "new":
-		var open_reason := _open_shell_reason(view.body_of_feature(target_fid))
+		var open_reason := _ensure_command_bus().open_shell_reason(self, view.body_of_feature(target_fid))
 		if open_reason != "":
 			view.doc.graph_remove(ex_fid)
 			view.refresh()
-			_refuse_extrude(_open_shell_refusal(op, open_reason))
+			_refuse_extrude(_ensure_command_bus().open_shell_refusal(op, open_reason))
 			return
 	var fail_msg := "Extrude failed — is the profile closed?"
 	_finish_feature(sk_fid, ex_fid, op, fail_msg)
@@ -1360,23 +1358,8 @@ const CUT_MAX_REMOVED_FRACTION := 0.5
 const CUT_MIN_REMOVED_MM3 := 1e-3
 
 
-func _extrude_distance_refusal(distance: float, end: String) -> String:
-	return _ensure_command_bus().extrude_distance_refusal(distance, end)
-
 func _refuse_extrude(msg: String) -> void:
 	_ensure_command_bus().refuse_extrude(self, msg)
-
-func _body_volume(body_id: String) -> float:
-	return _ensure_command_bus().body_volume(self, body_id)
-
-func _open_shell_reason(body_id: String) -> String:
-	return _ensure_command_bus().open_shell_reason(self, body_id)
-
-func _open_shell_refusal(op: String, reason: String) -> String:
-	return _ensure_command_bus().open_shell_refusal(op, reason)
-
-func _cut_refusal(before: float, after: float) -> String:
-	return _ensure_command_bus().cut_refusal(before, after)
 
 
 ## Finish the sketch and revolve. The axis is the selected line when one is
@@ -1395,7 +1378,7 @@ func finish_revolve(angle: float = TAU, op: String = "new") -> void:
 	# Close a dangling line chain. Do not weld arc ends onto neighbours —
 	# that pulls them off the circle and GC_MakeArcOfCircle then skips the
 	# rim (candlestick R12.5), which is the open-loop refuse.
-	_try_close_open_chain()
+	_ensure_draw()._try_close_open_chain()
 	var axis_point := Vector2.ZERO
 	var axis_dir := Vector2(0, 1)
 	if selected.size() == 1:
@@ -1465,7 +1448,7 @@ func _reload_editing_sketch() -> bool:
 	if loaded == null:
 		return false
 	sketch = loaded
-	_restore_dimensions_from_sketch()
+	_ensure_dimension_values()._restore_dimensions_from_sketch()
 	return true
 
 
@@ -1473,7 +1456,7 @@ func _reload_editing_sketch() -> bool:
 func _end_sketch_session() -> void:
 	_park_undo_history()
 	SessionState.reset(SessionState.Reason.LEAVE_SKETCH)
-	_clear_meshes()
+	_ensure_label_layout()._clear_meshes()
 	_leave_camera()
 	if view != null:
 		view.refresh()
@@ -1524,7 +1507,7 @@ func _undo_current_entry(label: String) -> Dictionary:
 
 
 func _restore_undo_entry(entry: Dictionary) -> String:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	var json := str(entry.get("json", ""))
 	var dims: Array = entry.get("dimensions", [])
 	_undo_restoring = true
@@ -1532,12 +1515,12 @@ func _restore_undo_entry(entry: Dictionary) -> String:
 		sketch.restore(json)
 	dimensions = dims.duplicate(true)
 	_tool_points.clear()
-	_set_selected([])
+	_ensure_click_targets()._set_selected([])
 	selected_constraint = ""
 	_jaw_floor_id = ""
 	_jaw_arc_id = ""
 	_jaw_wall_ids.clear()
-	_rearm_c_head_from_sketch()
+	_ensure_tutorial_repairs()._rearm_c_head_from_sketch()
 	_drag.clear()
 	_trim_dragging = false
 	if sketch.entity_ids().is_empty():
@@ -1603,8 +1586,8 @@ func _try_adopt_parked_undo() -> bool:
 	_undo_stack = parked.get("undo", []).duplicate(true)
 	_redo_stack = parked.get("redo", []).duplicate(true)
 	var parked_dims: Array = parked.get("head_dims", [])
-	dimensions = _merge_dimension_records(
-			_dimension_records_from_sketch(), parked_dims)
+	dimensions = _ensure_dimension_values()._merge_dimension_records(
+			_ensure_dimension_values()._dimension_records_from_sketch(), parked_dims)
 	_set_undo_head_from_live()
 	_undo_label = ""
 	return true
@@ -1674,18 +1657,9 @@ func _graph_error_suffix() -> String:
 	if err == "":
 		return ""
 	return " — " + err
-func _up_to_face_id() -> String:
-	return _ensure_contour()._up_to_face_id()
 
 func up_to_surface_depth() -> float:
 	return _ensure_contour().up_to_surface_depth()
-
-func _sync_contour_bar() -> void:
-	return _ensure_contour()._sync_contour_bar()
-
-func _contour_geom_sig() -> String:
-	return _ensure_contour()._contour_geom_sig()
-
 
 
 func _sketch_chrome() -> SketchContextChrome:
@@ -1693,8 +1667,6 @@ func _sketch_chrome() -> SketchContextChrome:
 	if tree == null:
 		return null
 	return tree.root.find_child("SketchContextChrome", true, false) as SketchContextChrome
-func _store_up_to_face(ex_fid: String) -> void:
-	return _ensure_contour()._store_up_to_face(ex_fid)
 
 
 
@@ -1704,7 +1676,7 @@ func _finish_feature(sk_fid: String, feat_fid: String, op: String, fail_msg: Str
 		# so the next attempt does not start over, and surface last_graph_error.
 		_refuse_extrude(fail_msg + _graph_error_suffix())
 		return
-	_store_up_to_face(feat_fid)
+	_ensure_contour()._store_up_to_face(feat_fid)
 	var body_id: String
 	if op == "new":
 		body_id = view.body_of_feature(feat_fid)
@@ -1713,7 +1685,7 @@ func _finish_feature(sk_fid: String, feat_fid: String, op: String, fail_msg: Str
 	active = false
 	editing_fid = ""
 	_tool_points.clear()
-	_clear_meshes()
+	_ensure_label_layout()._clear_meshes()
 	_leave_camera()
 	view.refresh()
 	view.document_changed.emit()
@@ -1751,15 +1723,13 @@ signal tool_variant_changed
 signal selection_actions_needed
 ## Live rubber-band distance (mm) while a single-DOF draw step is active.
 signal preview_distance_changed(distance: float)
-func _hide_infer_hint() -> void:
-	return _ensure_snap_infer()._hide_infer_hint()
 
 
 
 func set_tool(t: Tool) -> void:
 	# Re-arming a tool spends the "next Esc leaves" promise. The tool-drop
 	# rung applies again until a new pending point is dropped.
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	_esc_exit_promised = false
 	if not _drag.is_empty():
 		end_drag()
@@ -1774,7 +1744,7 @@ func set_tool(t: Tool) -> void:
 	_trim_hover_id = ""
 	_trim_dragging = false
 	_trim_drag_ids.clear()
-	_free_trim_trail()
+	_ensure_trim()._free_trim_trail()
 	draw_construction = (t == Tool.CENTERLINE)
 	# Convert / Offset Esc drops the tool. A leftover Smart Dim selection
 	# would spend that key on "selection cleared" and leave the tool armed.
@@ -1794,7 +1764,7 @@ func set_tool(t: Tool) -> void:
 	# Do not clear selection on tool switch — completed geometry must stay
 	# visible/selectable (polygon/circle vanishing after another tool was a bug).
 	_snap_marker = null
-	_update_preview()
+	_ensure_draw()._update_preview()
 	tool_changed.emit(int(t))
 	var hint := tool_arm_hint(t)
 	if hint != "":
@@ -1813,7 +1783,7 @@ func _arm_clear_selection(t: Tool) -> void:
 	var mode := str(ARM_CLEAR.get(t, "keep"))
 	if mode != "always" and not (mode == "if_one" and selected.size() == 1):
 		return
-	_set_selected([])
+	_ensure_click_targets()._set_selected([])
 	if selected_constraint != "":
 		select_constraint("")
 
@@ -1831,7 +1801,7 @@ func start_jaw_tool() -> void:
 
 
 func set_tool_variant(v: String) -> void:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	tool_variant = v
 	if tool == Tool.POLYGON and (v == "across_flats" or v == "vertex"):
 		_polygon_variant = v
@@ -1840,7 +1810,7 @@ func set_tool_variant(v: String) -> void:
 		tool_changed.emit(int(tool))
 	_tool_points.clear()
 	_length_override = -1.0
-	_update_preview()
+	_ensure_draw()._update_preview()
 	status.emit(_variant_arm_hint(v))
 	tool_variant_changed.emit()
 
@@ -1874,8 +1844,6 @@ func cancel_pending_draw() -> void:
 func reject_tiny_draw(pos2: Vector2) -> void:
 	return _ensure_draw().reject_tiny_draw(pos2)
 
-func _try_close_open_chain(tol: float = 0.5, force: bool = false) -> void:
-	return _ensure_draw()._try_close_open_chain(tol, force)
 
 func has_single_dof_preview() -> bool:
 	return _ensure_draw().has_single_dof_preview()
@@ -1897,7 +1865,7 @@ func set_length_override(v: float) -> void:
 		slot_radius = _length_override
 	else:
 		remember_numeric(_length_override)
-	_update_preview()
+	_ensure_draw()._update_preview()
 	preview_distance_changed.emit(_length_override)
 
 
@@ -1956,7 +1924,7 @@ func clear_length_override() -> void:
 	if _length_override < 0.0:
 		return
 	_length_override = -1.0
-	_update_preview()
+	_ensure_draw()._update_preview()
 	if has_single_dof_preview():
 		preview_distance_changed.emit(preview_distance())
 
@@ -2017,7 +1985,7 @@ func selection_actions() -> Array:
 	# `008-A5.png` / x11 t70: 3 ents selected, … More had Equal/Parallel, no Vertical.
 	var n_ends := 0
 	for i in selected.size():
-		if _role_at(i) != "self":
+		if _ensure_click_targets()._role_at(i) != "self":
 			n_ends += 1
 	var n_circ := 0
 	if sketch != null:
@@ -2050,7 +2018,7 @@ func selection_actions() -> Array:
 	if selected.size() == 2:
 		# Endpoint pair first so Vertical/Horizontal stay on the chip row
 		# instead of … More (a More click would drop the selection).
-		if _endpoint_pick():
+		if _ensure_click_targets()._endpoint_pick():
 			acts.append("vertical")
 			acts.append("horizontal")
 		var t0: String = sketch.entity_info(selected[0]).get("type", "")
@@ -2078,62 +2046,19 @@ func selection_actions() -> Array:
 func shaft_lines_selected() -> int:
 	return _ensure_tutorial_repairs().shaft_lines_selected()
 
-func _pin_shaft_line_pair(lids: Array[String], geos: Array[Dictionary]) -> void:
-	return _ensure_tutorial_repairs()._pin_shaft_line_pair(lids, geos)
 func set_snap(on: bool) -> void:
 	return _ensure_snap_infer().set_snap(on)
 
 func set_infer(on: bool) -> void:
 	return _ensure_snap_infer().set_infer(on)
 
-func _snap_radius() -> float:
-	return _ensure_snap_infer()._snap_radius()
 
 func snap_point(p: Vector2) -> Vector2:
 	return _ensure_snap_infer().snap_point(p)
 
-func _last_tool_line_has_driving_angle() -> bool:
-	return _ensure_snap_infer()._last_tool_line_has_driving_angle()
-
-func _line_snap_armed() -> bool:
-	return _ensure_snap_infer()._line_snap_armed()
-
-func _snap_line_tangent(p: Vector2) -> Variant:
-	return _ensure_snap_infer()._snap_line_tangent(p)
-
-func _snap_line_on_circle(p: Vector2) -> Variant:
-	return _ensure_snap_infer()._snap_line_on_circle(p)
-
-func _circle_tangent_points(anchor: Vector2, c: Vector2, r: float) -> Array[Vector2]:
-	return _ensure_snap_infer()._circle_tangent_points(anchor, c, r)
-
-func _model_circle_centers() -> Array[Vector2]:
-	return _ensure_snap_infer()._model_circle_centers()
-
-func _kernel_plane_circles() -> Array:
-	return _ensure_snap_infer()._kernel_plane_circles()
-
-func _snap_endpoints(id: String) -> Array[Vector2]:
-	return _ensure_snap_infer()._snap_endpoints(id)
-
-func _snap_mid_centers(id: String) -> Array[Vector2]:
-	return _ensure_snap_infer()._snap_mid_centers(id)
-
-
 
 # --- selection & constraints ---
 
-func _set_selected(ids: Array[String]) -> void:
-	return _ensure_click_targets()._set_selected(ids)
-
-func _set_picks(picks: Array) -> void:
-	return _ensure_click_targets()._set_picks(picks)
-
-func _role_at(index: int) -> String:
-	return _ensure_click_targets()._role_at(index)
-
-func _ref_at(index: int) -> Dictionary:
-	return _ensure_click_targets()._ref_at(index)
 
 ## Select every sketch entity (Ctrl+A). Returns count selected.
 func select_all_entities() -> int:
@@ -2149,57 +2074,35 @@ func entity_at(pos2: Vector2) -> String:
 func select_in_screen_rect(rect: Rect2, crossing: bool, additive: bool) -> int:
 	return _ensure_click_targets().select_in_screen_rect(rect, crossing, additive)
 
-func _entity_screen_samples(info: Dictionary) -> PackedVector2Array:
-	return _ensure_click_targets()._entity_screen_samples(info)
 
-func _samples_cross_rect(pts: PackedVector2Array, rect: Rect2, wrap: bool) -> bool:
-	return _ensure_click_targets()._samples_cross_rect(pts, rect, wrap)
 
 ## True when the segment intersects the rectangle (Liang-Barsky).
-func _segment_crosses_rect(a: Vector2, b: Vector2, rect: Rect2) -> bool:
-	return _ensure_click_targets()._segment_crosses_rect(a, b, rect)
 
 ## Hit radius in sketch millimetres: at least PICK_TOLERANCE, widened to
 ## PICK_SCREEN_PX at the current ortho scale, never past PICK_TOLERANCE_MAX_MM.
-func _pick_tolerance() -> float:
-	return _ensure_click_targets()._pick_tolerance()
 
 ## Nearest non-construction entity. Construction geometry loses a tie.
-func _nearest_profile_entity_at(pos2: Vector2) -> String:
-	return _ensure_click_targets()._nearest_profile_entity_at(pos2)
 
 ## Power Trim: a line under the pointer wins a close race against an
 ## ellipse/arc. Overflow clicks sit a few millimetres inside the C; picking
 ## the remaining elliptical arc would eat the pad instead of the handle.
-func _nearest_trim_entity_at(pos2: Vector2, skip: Dictionary = {}) -> String:
-	return _ensure_click_targets()._nearest_trim_entity_at(pos2, skip)
 
-func _point_on_trim_curve(p: Vector2, tol := 0.08) -> bool:
-	return _ensure_click_targets()._point_on_trim_curve(p, tol)
 
 ## Nearest entity id within the pick radius of pos2, or "" if none.
 ## A profile line coincident with a construction CL (walk 4 A10 37 mm on
 ## the sketch U axis) must win the tie — otherwise Construction toggles
 ## the axis and the profile leg stays solid.
-func _nearest_entity_at(pos2: Vector2) -> String:
-	return _ensure_click_targets()._nearest_entity_at(pos2)
 
 ## Shift-select at a line-curve vertex is the curve. Construction CL through
 ## the C must not win: the handle end sits on the elliptical arc, and picking
 ## the line again would toggle it off.
-func _additive_entity_at(pos2: Vector2) -> Dictionary:
-	return _ensure_click_targets()._additive_entity_at(pos2)
 
-func _select_at(pos2: Vector2) -> void:
-	return _ensure_click_targets()._select_at(pos2)
 
 ## Pointer additive from the mouse *press*. The release event may omit
 ## Shift even while the key is still down (automation mouse-up).
 func set_pointer_additive(on: bool) -> void:
 	return _ensure_click_targets().set_pointer_additive(on)
 
-func _additive_pick() -> bool:
-	return _ensure_click_targets()._additive_pick()
 
 ## Jitter-release of a SELECT drag. A stroke grab stays an entity pick.
 ## Shift keeps a fill grab so the second circle is added (A12) instead of
@@ -2214,11 +2117,7 @@ func commit_select_drag(release_uv: Vector2) -> void:
 	return _ensure_click_targets().commit_select_drag(release_uv)
 
 ## Stroke width for Select: rim vs region fill. Lines stay 0.75 mm.
-func _stroke_mm() -> float:
-	return _ensure_click_targets()._stroke_mm()
 
-func _on_stroke(id: String, pos2: Vector2) -> bool:
-	return _ensure_click_targets()._on_stroke(id, pos2)
 
 ## Entity id under an in-progress SELECT drag, or "".
 func drag_entity_id() -> String:
@@ -2241,38 +2140,11 @@ func toggle_pick_entity(id: String, role: String = "self") -> void:
 func pick_entity(id: String, additive: bool = false, role: String = "self", toggle_off: bool = false) -> void:
 	return _ensure_click_targets().pick_entity(id, additive, role, toggle_off)
 
-func _region_index_at(uv: Vector2) -> int:
-	return _ensure_click_targets()._region_index_at(uv)
 
-func _apply_region_pick(idx: int) -> void:
-	return _ensure_click_targets()._apply_region_pick(idx)
 
 ## A click nearer an endpoint than the line midpoint stores that endpoint.
 ## Arc / ellipse major-axis ends are the same: the R20 hook and the 35 mm ellipse.
-func _endpoint_pick() -> bool:
-	return _ensure_click_targets()._endpoint_pick()
 
-func _endpoint_count() -> int:
-	return _ensure_click_targets()._endpoint_count()
-
-func _is_point_pair(refs: Array) -> bool:
-	return _ensure_click_targets()._is_point_pair(refs)
-
-func _endpoint_pairs(info: Dictionary) -> Array:
-	return _ensure_click_targets()._endpoint_pairs(info)
-
-func _endpoint_role_at(id: String, pos2: Vector2) -> String:
-	return _ensure_click_targets()._endpoint_role_at(id, pos2)
-func _coincident_ellipse_to_path(eid: String, centre: Vector2) -> void:
-	return _ensure_snap_infer()._coincident_ellipse_to_path(eid, centre)
-
-func _snap_blocked_by_curve(p: Vector2, centre: Vector2) -> bool:
-	return _ensure_snap_infer()._snap_blocked_by_curve(p, centre)
-
-
-
-func _entity_distance(info: Dictionary, p: Vector2) -> float:
-	return _ensure_click_targets()._entity_distance(info, p)
 
 ## True when `uv` is on live geometry. Empty-canvas clicks (walk 1 N21
 ## sketch=(300,80)) must not zoom-to-target — that parked the jaw under the
@@ -2311,7 +2183,7 @@ func begin_drag(pos2: Vector2) -> void:
 		"preview_info": info.duplicate(true),
 		"orig_snap": sketch.snapshot(),
 	}
-	_update_preview()
+	_ensure_draw()._update_preview()
 
 
 ## Update an active drag: write the new geometry into the kernel and re-solve
@@ -2325,8 +2197,8 @@ func update_drag(pos2: Vector2) -> void:
 	sketch.set_entity_geometry(_drag["id"], target)
 	run_solve()
 	_redraw()
-	_rebuild_dimension_labels()
-	_update_preview()
+	_ensure_label_layout()._rebuild_dimension_labels()
+	_ensure_draw()._update_preview()
 
 
 ## Drop a drag that was only pointer jitter and put the entity back.
@@ -2339,8 +2211,8 @@ func cancel_drag() -> void:
 		run_solve()
 	_drag.clear()
 	_redraw()
-	_rebuild_dimension_labels()
-	_update_preview()
+	_ensure_label_layout()._rebuild_dimension_labels()
+	_ensure_draw()._update_preview()
 
 
 ## End the active drag. A failed solve reverts to the pre-drag geometry.
@@ -2353,8 +2225,8 @@ func end_drag() -> void:
 		status.emit("Drag reverted: constraints could not be satisfied")
 	_drag.clear()
 	_redraw()
-	_rebuild_dimension_labels()
-	_update_preview()
+	_ensure_label_layout()._rebuild_dimension_labels()
+	_ensure_draw()._update_preview()
 
 
 func _restore_drag_snapshot() -> void:
@@ -2479,22 +2351,6 @@ func _append_spline_edit_lines(im: ImmediateMesh, info: Dictionary) -> void:
 func measured_value(ids: Array = []) -> float:
 	return _ensure_dimension_values().measured_value(ids)
 
-func _constraint_relation_name(type_str: String) -> String:
-	return _ensure_constrain()._constraint_relation_name(type_str)
-
-func _join_relation_names(names: PackedStringArray) -> String:
-	return _ensure_constrain()._join_relation_names(names)
-
-func _named_relations(ids: Array) -> PackedStringArray:
-	return _ensure_constrain()._named_relations(ids)
-
-func _relation_conflict_message() -> String:
-	return _ensure_constrain()._relation_conflict_message()
-
-func _relation_redundant_message() -> String:
-	return _ensure_constrain()._relation_redundant_message()
-
-
 
 ## DimSpin millimetres with two non-parallel lines: the number is degrees.
 ## Returns true when the angle was applied (caller must not also mint a length).
@@ -2505,7 +2361,7 @@ func apply_chrome_dimension(mm_or_deg: float) -> bool:
 	if selected.size() == 2:
 		var t0 := str(sketch.entity_info(selected[0]).get("type", ""))
 		var t1 := str(sketch.entity_info(selected[1]).get("type", ""))
-		if t0 == "line" and t1 == "line" and not _lines_parallel(selected[0], selected[1]):
+		if t0 == "line" and t1 == "line" and not _ensure_smart_dim()._lines_parallel(selected[0], selected[1]):
 			var cid := _angle_cid_between(selected[0], selected[1])
 			if cid != "":
 				return _set_angle_cid(cid, rad)
@@ -2589,21 +2445,6 @@ func _angle_cid_between(ida: String, idb: String) -> String:
 func constrain(type: String, value: float = 0.0) -> String:
 	return _ensure_constrain().constrain(type, value)
 
-func _normalize_jaw_angle_rad(rad: float) -> float:
-	return _ensure_jaw_trim()._normalize_jaw_angle_rad(rad)
-
-func _jaw_angle_from_direction(dir: Vector2) -> float:
-	return _ensure_jaw_trim()._jaw_angle_from_direction(dir)
-
-func _ids_are_jaw_angle(ids: Array) -> bool:
-	return _ensure_jaw_trim()._ids_are_jaw_angle(ids)
-
-func _dimension_is_jaw_angle(dim: Dictionary) -> bool:
-	return _ensure_jaw_trim()._dimension_is_jaw_angle(dim)
-func _num_close(a: float, b: float, tol: float) -> bool:
-	return _ensure_constrain()._num_close(a, b, tol)
-
-
 
 ## True when two sketch snapshots are the same feature: same entities and
 ## constraints in order, parameters and values within `tol` (absolute or relative).
@@ -2653,7 +2494,7 @@ func _snapshots_equal(a: String, b: String, tol: float = 1e-9) -> bool:
 			return false
 		if bool(ac.get("driving", true)) != bool(bc.get("driving", true)):
 			return false
-		if not _num_close(float(ac.get("value", 0.0)), float(bc.get("value", 0.0)), tol):
+		if not _ensure_constrain()._num_close(float(ac.get("value", 0.0)), float(bc.get("value", 0.0)), tol):
 			return false
 		var ra: Array = ac.get("refs", [])
 		var rb: Array = bc.get("refs", [])
@@ -2669,12 +2510,9 @@ func _snapshots_equal(a: String, b: String, tol: float = 1e-9) -> bool:
 	if ppa.size() != ppb.size():
 		return false
 	for i in ppa.size():
-		if not _num_close(float(ppa[i]), float(ppb[i]), tol):
+		if not _ensure_constrain()._num_close(float(ppa[i]), float(ppb[i]), tol):
 			return false
 	return true
-func _record_dimension(type: String, ids: Array, value: float, cid: String = "",
-		callout: String = "") -> void:
-	return _ensure_dimension_values()._record_dimension(type, ids, value, cid, callout)
 
 func fillet_selected(radius: float) -> String:
 	return _ensure_ops().fillet_selected(radius)
@@ -2693,8 +2531,6 @@ func apply_circular_pattern() -> Array:
 func mirror_selected() -> Array:
 	return _ensure_ops().mirror_selected()
 
-func _axis_line_in_selection() -> String:
-	return _ensure_ops()._axis_line_in_selection()
 
 func convert_pierce_points() -> int:
 	return _ensure_ops().convert_pierce_points()
@@ -2705,8 +2541,6 @@ func chamfer_selected(distance: float) -> String:
 func create_block(block_name: String) -> bool:
 	return _ensure_ops().create_block(block_name)
 
-func _commit_spline() -> void:
-	return _ensure_ops()._commit_spline()
 
 func spline_handle_mode() -> String:
 	return _ensure_ops().spline_handle_mode()
@@ -2720,167 +2554,16 @@ func toggle_spline_comb() -> bool:
 func spline_property_label() -> String:
 	return _ensure_ops().spline_property_label()
 
-func _spline_handle_pos(info: Dictionary, part: String) -> Vector2:
-	return _ensure_ops()._spline_handle_pos(info, part)
 
-func _densify_fit_spline(pts: Array[Vector2]) -> Array[Vector2]:
-	return _ensure_ops()._densify_fit_spline(pts)
 
 func trim_at(pos2: Vector2) -> bool:
 	return _ensure_trim().trim_at(pos2)
 
-func _nearest_construction_line(p: Vector2, max_dist: float) -> Dictionary:
-	return _ensure_trim()._nearest_construction_line(p, max_dist)
 
-func _model_circles() -> Array:
-	return _ensure_trim()._model_circles()
-
-func _lock_projected_circle(center2: Vector2, radius: float) -> String:
-	return _ensure_trim()._lock_projected_circle(center2, radius)
-
-func _line_cross_cutter(s: Vector2, e: Vector2, origin_a: Vector2, normal: Vector2) -> Vector2:
-	return _ensure_trim()._line_cross_cutter(s, e, origin_a, normal)
-
-func _line_line_intersect(p0: Vector2, d0: Vector2, p1: Vector2, d1: Vector2) -> Vector2:
-	return _ensure_trim()._line_line_intersect(p0, d0, p1, d1)
-
-func _snap_jaw_hits_through_centre(walls: Array, cc: Vector2, cutter_dir: Vector2) -> void:
-	return _ensure_jaw_trim()._snap_jaw_hits_through_centre(walls, cc, cutter_dir)
-func _ray_circle_point(origin: Vector2, direction: Vector2, center: Vector2, radius: float) -> Vector2:
-	return _ensure_trim()._ray_circle_point(origin, direction, center, radius)
-
-func _add_keep_side_arc(center: Vector2, radius: float, p0: Vector2, p1: Vector2, keep_dir: Vector2) -> String:
-	return _ensure_jaw_trim()._add_keep_side_arc(center, radius, p0, p1, keep_dir)
-
-func _dirs_within_deg(a: Vector2, b: Vector2, deg: float) -> bool:
-	return _ensure_jaw_trim()._dirs_within_deg(a, b, deg)
-
-func _longest_profile_dir() -> Vector2:
-	return _ensure_jaw_trim()._longest_profile_dir()
-
-func _jaw_cap_circle(a: Vector2, b: Vector2) -> Dictionary:
-	return _ensure_jaw_trim()._jaw_cap_circle(a, b)
-
-func _jaw_cutter_crosses_disc(c: Vector2, r: float, a: Vector2, b: Vector2) -> bool:
-	return _ensure_jaw_trim()._jaw_cutter_crosses_disc(c, r, a, b)
-
-func _jaw_no_cap_status(a: Vector2, b: Vector2) -> String:
-	return _ensure_jaw_trim()._jaw_no_cap_status(a, b)
-
-func _jaw_long_sides() -> Array:
-	return _ensure_jaw_trim()._jaw_long_sides()
-
-func _jaw_profile_dir() -> Vector2:
-	return _ensure_jaw_trim()._jaw_profile_dir()
-
-func _segment_intersect(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> Variant:
-	return _ensure_jaw_trim()._segment_intersect(a, b, c, d)
-
-func _cutter_crosses_both_sides(a: Vector2, b: Vector2, sides: Array) -> bool:
-	return _ensure_jaw_trim()._cutter_crosses_both_sides(a, b, sides)
-
-func _cutter_crosses_both_side_interiors(a: Vector2, b: Vector2, sides: Array) -> bool:
-	return _ensure_jaw_trim()._cutter_crosses_both_side_interiors(a, b, sides)
-
-func _side_interior_hit(cut_a: Vector2, cut_b: Vector2, side_a: Vector2, side_b: Vector2) -> bool:
-	return _ensure_jaw_trim()._side_interior_hit(cut_a, cut_b, side_a, side_b)
-
-func _jaw_aabb_expanded(sides: Array, pad: float) -> Rect2:
-	return _ensure_jaw_trim()._jaw_aabb_expanded(sides, pad)
-
-func _line_is_jaw_cutter_candidate(a: Vector2, b: Vector2, sides: Array) -> bool:
-	return _ensure_jaw_trim()._line_is_jaw_cutter_candidate(a, b, sides)
-
-func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
-	return _ensure_jaw_trim()._jaw_cutter_for_click(pos2)
-
-func _jaw_click_reaches_cutter(pos2: Vector2, cutter_d: float, sides: Array) -> bool:
-	return _ensure_jaw_trim()._jaw_click_reaches_cutter(pos2, cutter_d, sides)
-
-func _jaw_discard_side_on_cutter(origin_a: Vector2, normal: Vector2) -> float:
-	return _ensure_jaw_trim()._jaw_discard_side_on_cutter(origin_a, normal)
-
-func _ellipse_under_trim(pos2: Vector2) -> bool:
-	return _ensure_jaw_trim()._ellipse_under_trim(pos2)
-
-func _profile_has_type(kind: String) -> bool:
-	return _ensure_jaw_trim()._profile_has_type(kind)
-
-func _trim_open_jaw(pos2: Vector2) -> bool:
-	return _ensure_jaw_trim()._trim_open_jaw(pos2)
-
-func _jaw_ccw_angles(center: Vector2, p_start: Vector2, p_end: Vector2) -> Vector2:
-	return _ensure_jaw_trim()._jaw_ccw_angles(center, p_start, p_end)
-
-func _weld_jaw_profile(floor_id: String, walls: Array, arc_id: String) -> void:
-	return _ensure_jaw_trim()._weld_jaw_profile(floor_id, walls, arc_id)
-
-func _rebind_arc_wall_ends(arc_id: String, walls: Array) -> void:
-	return _ensure_jaw_trim()._rebind_arc_wall_ends(arc_id, walls)
-
-func _drop_circles_concentric_with_jaw_arcs() -> void:
-	return _ensure_jaw_trim()._drop_circles_concentric_with_jaw_arcs()
-
-func _weld_nearby_curve_joints(tol: float = 0.05) -> void:
-	return _ensure_jaw_trim()._weld_nearby_curve_joints(tol)
-
-func _jaw_loop_present() -> bool:
-	return _ensure_jaw_trim()._jaw_loop_present()
-
-func _reweld_jaw_profile() -> void:
-	return _ensure_jaw_trim()._reweld_jaw_profile()
-
-func _discover_jaw_entities() -> void:
-	return _ensure_jaw_trim()._discover_jaw_entities()
-
-func _jaw_ids_alive() -> bool:
-	return _ensure_jaw_trim()._jaw_ids_alive()
-
-func _line_joins_walls(floor_id: String, walls: Array[String]) -> bool:
-	return _ensure_jaw_trim()._line_joins_walls(floor_id, walls)
-
-func _find_floor_for_walls(walls: Array[String]) -> String:
-	return _ensure_jaw_trim()._find_floor_for_walls(walls)
-
-func _chain_breaker_status() -> String:
-	return _ensure_jaw_trim()._chain_breaker_status()
-
-func _seal_tangent_bosses() -> void:
-	return _ensure_jaw_trim()._seal_tangent_bosses()
-
-func _far_end_on_other_circle(other: Vector2, self_c: Vector2, circles: Array, tol: float) -> bool:
-	return _ensure_jaw_trim()._far_end_on_other_circle(other, self_c, circles, tol)
-
-func _angle_in_sweep(start: float, end_a: float, target: float) -> bool:
-	return _ensure_jaw_trim()._angle_in_sweep(start, end_a, target)
-
-func _drop_stale_dimensions() -> void:
-	return _ensure_jaw_trim()._drop_stale_dimensions()
-
-func _delete_other_non_datum_construction_lines() -> void:
-	return _ensure_jaw_trim()._delete_other_non_datum_construction_lines()
-
-func _drop_replaced_jaw_cutter_construction(keep_id: String) -> void:
-	return _ensure_jaw_trim()._drop_replaced_jaw_cutter_construction(keep_id)
 func toggle_construction_selected() -> void:
 	return _ensure_constrain().toggle_construction_selected()
 
-func _endpoint_pos(id: String, role: String) -> Vector2:
-	return _ensure_constrain()._endpoint_pos(id, role)
 
-func _is_curve_kind(kind: String) -> bool:
-	return _ensure_constrain()._is_curve_kind(kind)
-
-func _point_roles_for(id: String) -> Array[String]:
-	return _ensure_constrain()._point_roles_for(id)
-
-func _closest_endpoints(id_a: String, id_b: String) -> Array[String]:
-	return _ensure_constrain()._closest_endpoints(id_a, id_b)
-
-func _coincident_line_to_curve() -> String:
-	return _ensure_constrain()._coincident_line_to_curve()
-func _redraw_selected() -> void:
-	return _ensure_contour()._redraw_selected()
 
 const CONTOUR_COLORS := [
 	Color(0.20, 0.65, 1.00),
@@ -2903,91 +2586,11 @@ func contour_label(index: int) -> String:
 func contour_highlight_state() -> Dictionary:
 	return _ensure_contour().contour_highlight_state()
 
-func _contour_tag_anchor(region: Dictionary, text: String) -> Vector2:
-	return _ensure_contour()._contour_tag_anchor(region, text)
-
-func _all_contour_loops() -> Array:
-	return _ensure_contour()._all_contour_loops()
-
-func _contour_tag_outside(outer: PackedVector2Array, text: String, loops: Array,
-		centre: Vector2) -> Vector2:
-	return _ensure_contour()._contour_tag_outside(outer, text, loops, centre)
-
-func _contour_tag_screen_rect(anchor: Vector2, text: String) -> Rect2:
-	return _ensure_contour()._contour_tag_screen_rect(anchor, text)
-
-func _loops_screen_clearance(loops: Array, rect: Rect2) -> float:
-	return _ensure_contour()._loops_screen_clearance(loops, rect)
-
-func _sketch_point_screen(p: Vector2) -> Vector2:
-	return _ensure_contour()._sketch_point_screen(p)
-
-func _contour_regions() -> Array:
-	return _ensure_contour()._contour_regions()
-
-func _contour_bar_visible() -> bool:
-	return _ensure_contour()._contour_bar_visible()
-
-func _contour_is_on(index: int) -> bool:
-	return _ensure_contour()._contour_is_on(index)
-
-func _redraw_contour_highlight() -> void:
-	return _ensure_contour()._redraw_contour_highlight()
-
-func _append_outline(lines: PackedVector2Array, cols: PackedColorArray,
-		loop: PackedVector2Array, col: Color) -> bool:
-	return _ensure_contour()._append_outline(lines, cols, loop, col)
-
-func _inset_loop(loop: PackedVector2Array, dist: float) -> PackedVector2Array:
-	return _ensure_contour()._inset_loop(loop, dist)
-
-func _contour_fill_triangles(outer: PackedVector2Array, holes: Array) -> PackedVector2Array:
-	return _ensure_contour()._contour_fill_triangles(outer, holes)
-
-func _contour_polygons(outer: PackedVector2Array, holes: Array) -> Array:
-	return _ensure_contour()._contour_polygons(outer, holes)
-
-func _bridge_hole(outer: PackedVector2Array, hole: PackedVector2Array) -> PackedVector2Array:
-	return _ensure_contour()._bridge_hole(outer, hole)
-
-func _triangulate_loop(poly: PackedVector2Array) -> PackedVector2Array:
-	return _ensure_contour()._triangulate_loop(poly)
-
-func _loop_area(poly: PackedVector2Array) -> float:
-	return _ensure_contour()._loop_area(poly)
 
 func click(pos2: Vector2) -> void:
 	return _ensure_draw().click(pos2)
 
-func _click_rect(pos2: Vector2) -> void:
-	return _ensure_draw()._click_rect(pos2)
 
-func _add_rect_lines(a: Vector2, b: Vector2) -> void:
-	return _ensure_draw()._add_rect_lines(a, b)
-
-func _click_circle(pos2: Vector2) -> void:
-	return _ensure_draw()._click_circle(pos2)
-
-func _place_tangent_circle(p1: Vector2, p2: Vector2, side: Vector2) -> void:
-	return _ensure_draw()._place_tangent_circle(p1, p2, side)
-
-func _circumcenter(a: Vector2, b: Vector2, c: Vector2) -> Variant:
-	return _ensure_draw()._circumcenter(a, b, c)
-
-func _three_point_end_at_radius(p1: Vector2, p2: Vector2, hover: Vector2, radius: float) -> Vector2:
-	return _ensure_draw()._three_point_end_at_radius(p1, p2, hover, radius)
-
-func _drive_three_point_radius(aid: String, typed: bool) -> void:
-	return _ensure_draw()._drive_three_point_radius(aid, typed)
-
-func _is_angle_datum_line(id: String) -> bool:
-	return _ensure_draw()._is_angle_datum_line(id)
-
-func _click_arc(pos2: Vector2) -> void:
-	return _ensure_draw()._click_arc(pos2)
-
-func _add_slot(a: Vector2, b: Vector2, half_w: float) -> void:
-	return _ensure_draw()._add_slot(a, b, half_w)
 func has_pending_dim_pick() -> bool:
 	return _ensure_smart_dim().has_pending_dim_pick()
 
@@ -3015,7 +2618,7 @@ func arm_refusal_exit_ladder() -> void:
 
 ## One status for the Esc that follows a refusal, or "" when not armed.
 func take_refusal_exit_ladder() -> String:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	if not _refusal_esc_ladder or not active:
 		return ""
 	_refusal_esc_ladder = false
@@ -3028,7 +2631,7 @@ func take_refusal_exit_ladder() -> String:
 	if has_open_chain():
 		end_chain()
 	if not selected.is_empty():
-		_set_selected([])
+		_ensure_click_targets()._set_selected([])
 		if tool != Tool.SELECT and tool != Tool.NONE:
 			set_tool(Tool.SELECT)
 		promise_next_esc_exits()
@@ -3041,7 +2644,7 @@ func take_refusal_exit_ladder() -> String:
 
 ## Esc rungs before leaving the sketch: clear selection, then drop the tool.
 func esc_keep_sketch() -> String:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	if not active or sketch == null:
 		return ""
 	if tool == Tool.CONVERT or tool == Tool.OFFSET or tool == Tool.PATTERN:
@@ -3049,7 +2652,7 @@ func esc_keep_sketch() -> String:
 		return "Tool dropped — Esc again exits the sketch"
 	if not selected.is_empty() or selected_constraint != "":
 		if not selected.is_empty():
-			_set_selected([])
+			_ensure_click_targets()._set_selected([])
 		if selected_constraint != "":
 			select_constraint("")
 		return "Selection cleared — Esc again exits the sketch"
@@ -3062,91 +2665,12 @@ func esc_keep_sketch() -> String:
 	return ""
 func cancel_pending_dim_pick() -> void:
 	return _ensure_smart_dim().cancel_pending_dim_pick()
-func _convert_edge_click(uv: Vector2) -> void:
-	return _ensure_ops()._convert_edge_click(uv)
-
-func _convert_silhouette_at(uv: Vector2) -> String:
-	return _ensure_ops()._convert_silhouette_at(uv)
-
-func _offset_click(uv: Vector2) -> void:
-	return _ensure_ops()._offset_click(uv)
-
-func _pattern_centre_click(uv: Vector2) -> void:
-	return _ensure_ops()._pattern_centre_click(uv)
-
-func _smart_dim_kind(ref: Dictionary) -> SmartDimTable.End:
-	return _ensure_smart_dim()._smart_dim_kind(ref)
-
 
 
 const SMART_DIM_PICK_HINT := "Smart Dim: first pick set — click the second circle's centre or edge (Esc drops it)"
 const SMART_DIM_MISS_HINT := "Smart Dim: nothing there — first pick kept, click the second circle's centre or edge (Esc drops it)"
 const SMART_DIM_SAME_HINT := "Smart Dim: pick a different circle — first pick kept"
-func _click_smart_dim(pos2: Vector2) -> void:
-	return _ensure_smart_dim()._click_smart_dim(pos2)
 
-func _center_ref_near(pos2: Vector2) -> Dictionary:
-	return _ensure_smart_dim()._center_ref_near(pos2)
-
-func _lines_signed_angle(id_a: String, id_b: String) -> float:
-	return _ensure_smart_dim()._lines_signed_angle(id_a, id_b)
-
-func _smart_dim_between(a: Dictionary, b: Dictionary) -> void:
-	return _ensure_smart_dim()._smart_dim_between(a, b)
-
-func _dispatch_smart_dim(channel: SmartDimTable.Channel, a: Dictionary, b: Dictionary) -> bool:
-	return _ensure_smart_dim()._dispatch_smart_dim(channel, a, b)
-
-func _drop_solo_line_length(entity_id: String) -> void:
-	return _ensure_smart_dim()._drop_solo_line_length(entity_id)
-
-func _lines_parallel(ida: String, idb: String) -> bool:
-	return _ensure_smart_dim()._lines_parallel(ida, idb)
-
-func _constraint_joins(kind: String, ida: String, idb: String) -> bool:
-	return _ensure_smart_dim()._constraint_joins(kind, ida, idb)
-
-func _apply_parallel_distance_dim(ida: String, idb: String, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_parallel_distance_dim(ida, idb, intent)
-
-func _apply_smart_dim_single(ref: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_smart_dim_single(ref, intent)
-
-func _apply_line_length_dim(ref: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_line_length_dim(ref, intent)
-
-func _apply_diameter_dim(ref: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_diameter_dim(ref, intent)
-
-func _apply_radius_dim(ref: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_radius_dim(ref, intent)
-
-func _drop_size_constraints(entity_id: String, type: String) -> void:
-	return _ensure_smart_dim()._drop_size_constraints(entity_id, type)
-
-func _apply_point_line_dim(a: Dictionary, b: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_point_line_dim(a, b, intent)
-
-func _apply_centre_distance_dim(ida: String, idb: String, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_centre_distance_dim(ida, idb, intent)
-
-func _apply_angle_dim(ida: String, idb: String, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_angle_dim(ida, idb, intent)
-
-func _tag_label_anchor(intent: Dictionary, ids: Array) -> void:
-	return _ensure_smart_dim()._tag_label_anchor(intent, ids)
-
-func _emit_dimension_edit(index: int) -> void:
-	return _ensure_smart_dim()._emit_dimension_edit(index)
-
-func _reemit_dimension_edit(index: int) -> void:
-	return _ensure_smart_dim()._reemit_dimension_edit(index)
-
-func _distance_dim_index_for(ida: String, idb: String) -> int:
-	return _ensure_smart_dim()._distance_dim_index_for(ida, idb)
-
-func _point_xy(ref: Dictionary) -> Vector2:
-	return _ensure_smart_dim()._point_xy(ref)
 
 func refresh_dof_state() -> void:
 	return _ensure_constrain().refresh_dof_state()
@@ -3163,140 +2687,18 @@ func promote_propose(verb: String = "parallel") -> String:
 func propose_verbs() -> Array:
 	return _ensure_constrain().propose_verbs()
 
-func _entity_has_driving_angle(eid: String) -> bool:
-	return _ensure_constrain()._entity_has_driving_angle(eid)
-func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false) -> void:
-	return _ensure_snap_infer()._infer_line(lid, a, b, pin_tangent)
-
-func _infer_tangent_at(lid: String, p: Vector2, seg: Vector2) -> String:
-	return _ensure_snap_infer()._infer_tangent_at(lid, p, seg)
-
-func _infer_on_circle(lid: String, role: String, p: Vector2) -> bool:
-	return _ensure_snap_infer()._infer_on_circle(lid, role, p)
-
-func _pin_tangent_contact(lid: String, role: String, circle_id: String, p: Vector2) -> void:
-	return _ensure_constrain()._pin_tangent_contact(lid, role, circle_id, p)
-func _shaft_has_tangent_pin(lid: String, role: String) -> bool:
-	return _ensure_tutorial_repairs()._shaft_has_tangent_pin(lid, role)
-
-func _sync_tangent_pins() -> void:
-	return _ensure_constrain()._sync_tangent_pins()
-
-func _tangent_pin_binding(helper_id: String) -> Dictionary:
-	return _ensure_constrain()._tangent_pin_binding(helper_id)
-
-func _entity_has_constraint(entity_id: String, type_name: String) -> bool:
-	return _ensure_constrain()._entity_has_constraint(entity_id, type_name)
-
-func _lock_sized_circle(id: String) -> void:
-	return _ensure_constrain()._lock_sized_circle(id)
-
-func _centers_share_horizontal(ida: String, idb: String) -> bool:
-	return _ensure_constrain()._centers_share_horizontal(ida, idb)
-
-func _pin_circle_at_sketch_origin(id: String, center: Vector2) -> void:
-	return _ensure_constrain()._pin_circle_at_sketch_origin(id, center)
-
-func _lock_sized_circles() -> void:
-	return _ensure_constrain()._lock_sized_circles()
-
-func _weld_on_circle_endpoints(line_id: String = "") -> void:
-	return _ensure_constrain()._weld_on_circle_endpoints(line_id)
-
-func _weld_coincident_line_ends() -> void:
-	return _ensure_constrain()._weld_coincident_line_ends()
-
-func _weld_line_role_to_circle(lid: String, role: String, circ: String) -> void:
-	return _ensure_constrain()._weld_line_role_to_circle(lid, role, circ)
-func _snapshot_line_geometry() -> Dictionary:
-	return _ensure_tutorial_repairs()._snapshot_line_geometry()
-
-func _c_head_ready() -> bool:
-	return _ensure_tutorial_repairs()._c_head_ready()
-
-func _front_c_ring_present() -> bool:
-	return _ensure_tutorial_repairs()._front_c_ring_present()
-
-func _capture_c_pad_golden() -> void:
-	return _ensure_tutorial_repairs()._capture_c_pad_golden()
-
-func _c_pad_belongs_here() -> bool:
-	return _ensure_tutorial_repairs()._c_pad_belongs_here()
-
-func _rearm_c_head_from_sketch() -> void:
-	return _ensure_tutorial_repairs()._rearm_c_head_from_sketch()
-
-func _c_pad_only() -> Dictionary:
-	return _ensure_tutorial_repairs()._c_pad_only()
-
-func _c_head_entities() -> Dictionary:
-	return _ensure_tutorial_repairs()._c_head_entities()
-
-func _c_head_row_is_west(row: Dictionary) -> bool:
-	return _ensure_tutorial_repairs()._c_head_row_is_west(row)
-
-func _snapshot_c_head() -> Dictionary:
-	return _ensure_tutorial_repairs()._snapshot_c_head()
-
-func _restore_c_head_geometry(held: Dictionary) -> void:
-	return _ensure_tutorial_repairs()._restore_c_head_geometry(held)
-
-func _restore_untrimmed_line_drift(before: Dictionary, trimmed_id: String, min_mm: float = 0.5) -> void:
-	return _ensure_tutorial_repairs()._restore_untrimmed_line_drift(before, trimmed_id, min_mm)
-
-func _recreate_missing_c_head(held: Dictionary) -> void:
-	return _ensure_tutorial_repairs()._recreate_missing_c_head(held)
-
-func _recreate_c_ellipse(prev: Dictionary) -> void:
-	return _ensure_tutorial_repairs()._recreate_c_ellipse(prev)
-
-func _c_pad_contour_area() -> float:
-	return _ensure_tutorial_repairs()._c_pad_contour_area()
-
-func _spanner_c_axes() -> Dictionary:
-	return _ensure_tutorial_repairs()._spanner_c_axes()
 
 func repair_c_mouth() -> void:
 	return _ensure_tutorial_repairs().repair_c_mouth()
 
-func _ensure_c_pad_recipe() -> void:
-	return _ensure_tutorial_repairs()._ensure_c_pad_recipe()
 
 func seat_handle_on_c_pad() -> Dictionary:
 	return _ensure_tutorial_repairs().seat_handle_on_c_pad()
 
-func _handle_strip_line_ids() -> PackedStringArray:
-	return _ensure_tutorial_repairs()._handle_strip_line_ids()
-
-func _drop_handle_west_symmetric(line_ids: PackedStringArray) -> void:
-	return _ensure_tutorial_repairs()._drop_handle_west_symmetric(line_ids)
-
-func _seat_handle_on_c_pad() -> void:
-	return _ensure_tutorial_repairs()._seat_handle_on_c_pad()
-
-func _drop_handle_c_interior_chords() -> void:
-	return _ensure_tutorial_repairs()._drop_handle_c_interior_chords()
-
-func _drop_c_handle_west_cap() -> void:
-	return _ensure_tutorial_repairs()._drop_c_handle_west_cap()
-
-func _ellipse_plus_x_at_y(info: Dictionary, y: float) -> Vector2:
-	return _ensure_tutorial_repairs()._ellipse_plus_x_at_y(info, y)
 
 func seal_box_end_hexes(cx: float, cy: float, af: float) -> Dictionary:
 	return _ensure_tutorial_repairs().seal_box_end_hexes(cx, cy, af)
 
-func _restore_flipped_shaft_lines(before: Dictionary) -> void:
-	return _ensure_tutorial_repairs()._restore_flipped_shaft_lines(before)
-
-func _endpoint_on_a_circle(p: Vector2, circs: Array, tol: float) -> bool:
-	return _ensure_constrain()._endpoint_on_a_circle(p, circs, tol)
-
-func _open_profile_status() -> String:
-	return _ensure_constrain()._open_profile_status()
-
-func _open_profile_point() -> Variant:
-	return _ensure_constrain()._open_profile_point()
 
 
 static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: float) -> int:
@@ -3306,80 +2708,15 @@ static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: flo
 
 ## Existing line endpoint within INFER_TOL of `p` (excluding `exclude_id`),
 ## as [entity_id, role]; [] when none.
-func _endpoint_hit(p: Vector2, exclude_id: String) -> Array:
-	return _ensure_click_targets()._endpoint_hit(p, exclude_id)
 
-
-func _infer_rect(l1: String, l2: String, l3: String, l4: String) -> void:
-	return _ensure_draw()._infer_rect(l1, l2, l3, l4)
-
-func _pin_rect_corner_at_origin(line_ids: Array) -> void:
-	return _ensure_draw()._pin_rect_corner_at_origin(line_ids)
-
-func _add_centre_rect_dimensions(long_id: String, short_id: String, opp_long_id: String,
-		ctr: Vector2, pt_id: String) -> void:
-	return _ensure_draw()._add_centre_rect_dimensions(long_id, short_id, opp_long_id, ctr, pt_id)
-
-func _add_angle_to_horizontal(line_id: String, through: Vector2, pt_id: String = "",
-		callout: String = "") -> void:
-	return _ensure_draw()._add_angle_to_horizontal(line_id, through, pt_id, callout)
-
-func _line_locked_axis(line_id: String) -> bool:
-	return _ensure_draw()._line_locked_axis(line_id)
-
-func _line_has_angle_dim(line_id: String) -> bool:
-	return _ensure_draw()._line_has_angle_dim(line_id)
-
-func _constrain_quad(l1: String, l2: String, l3: String, l4: String, axis_aligned: bool) -> void:
-	return _ensure_draw()._constrain_quad(l1, l2, l3, l4, axis_aligned)
-
-func _weld_loop(ids: Array) -> void:
-	return _ensure_draw()._weld_loop(ids)
-
-func _weld_slot(top: String, bot: String, cap_a: String, cap_b: String,
-		a: Vector2, b: Vector2, r: float) -> void:
-	return _ensure_draw()._weld_slot(top, bot, cap_a, cap_b, a, b, r)
-
-func _set_arc_ends(id: String, c: Vector2, r: float, sa: float, ea: float) -> void:
-	return _ensure_draw()._set_arc_ends(id, c, r, sa, ea)
-func _dimension_value_for_solver(dim: Dictionary, value: float) -> float:
-	return _ensure_dimension_values()._dimension_value_for_solver(dim, value)
-
-func _commit_dimension_stepwise(index: int, dim: Dictionary, cid: String, target: float) -> bool:
-	return _ensure_dimension_values()._commit_dimension_stepwise(index, dim, cid, target)
-
-func _reject_dimension_step(snap: String, dims_before: Array) -> void:
-	return _ensure_dimension_values()._reject_dimension_step(snap, dims_before)
 
 func set_dimension_value(index: int, value_or_expr: Variant) -> String:
 	return _ensure_dimension_values().set_dimension_value(index, value_or_expr)
 
-func _keep_angle_dims_driving() -> void:
-	return _ensure_dimension_values()._keep_angle_dims_driving()
-
-func _restore_driving_angles() -> void:
-	return _ensure_dimension_values()._restore_driving_angles()
-
-func _restore_dimensions_from_sketch() -> void:
-	return _ensure_dimension_values()._restore_dimensions_from_sketch()
-
-func _dimension_records_from_sketch() -> Array:
-	return _ensure_dimension_values()._dimension_records_from_sketch()
-
-func _dimension_record_from_cid(cid: String) -> Dictionary:
-	return _ensure_dimension_values()._dimension_record_from_cid(cid)
-
-func _dimension_fact_key(dim: Dictionary) -> String:
-	return _ensure_dimension_values()._dimension_fact_key(dim)
-
-func _merge_dimension_records(built: Array, kept: Array) -> Array:
-	return _ensure_dimension_values()._merge_dimension_records(built, kept)
 
 func reapply_dimension_records(kept: Array) -> void:
 	return _ensure_dimension_values().reapply_dimension_records(kept)
 
-func _sync_missing_radius_records() -> void:
-	return _ensure_dimension_values()._sync_missing_radius_records()
 
 func end_chain() -> void:
 	return _ensure_draw().end_chain()
@@ -3406,22 +2743,12 @@ func update_trim_drag(pos2: Vector2) -> void:
 func end_trim_drag() -> void:
 	return _ensure_trim().end_trim_drag()
 
-func _rebuild_trim_trail() -> void:
-	return _ensure_trim()._rebuild_trim_trail()
-
-func _trim_trail_node() -> MeshInstance3D:
-	return _ensure_trim()._trim_trail_node()
-
-func _free_trim_trail() -> void:
-	return _ensure_trim()._free_trim_trail()
 
 func split_at(pos2: Vector2) -> bool:
 	return _ensure_trim().split_at(pos2)
 func set_sketch_picture(tex: Texture2D, size: Vector2 = Vector2(100, 100)) -> void:
 	return _ensure_ops().set_sketch_picture(tex, size)
 
-func _rebuild_picture() -> void:
-	return _ensure_ops()._rebuild_picture()
 
 func place_block(block_name: String, offset: Vector2) -> Array:
 	return _ensure_ops().place_block(block_name, offset)
@@ -3430,7 +2757,7 @@ func place_block(block_name: String, offset: Vector2) -> Array:
 
 ## Delete selected sketch entities (geometry).
 func delete_selected_entities() -> int:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	if selected.is_empty():
 		return 0
 	var n := 0
@@ -3439,7 +2766,7 @@ func delete_selected_entities() -> int:
 			n += 1
 	if n > 0:
 		_undo_note("Delete")
-	_set_selected([])
+	_ensure_click_targets()._set_selected([])
 	run_solve()
 	_redraw()
 	return n
@@ -3532,7 +2859,7 @@ func paste_entities(offset := Vector2(10, 10)) -> Array:
 			ids.append(str(x))
 	if not ids.is_empty():
 		_undo_note("Paste")
-	_set_selected(ids)
+	_ensure_click_targets()._set_selected(ids)
 	run_solve()
 	_redraw()
 	return out
@@ -3540,54 +2867,6 @@ func paste_entities(offset := Vector2(10, 10)) -> Array:
 
 func _to3(p: Vector2) -> Vector3:
 	return plane.to_world(p)
-func _clear_meshes() -> void:
-	return _ensure_label_layout()._clear_meshes()
-
-func _clear_dimension_labels() -> void:
-	return _ensure_label_layout()._clear_dimension_labels()
-
-func _free_direct_child(node_name: String) -> void:
-	return _ensure_label_layout()._free_direct_child(node_name)
-
-func _entity_draw_color(info: Dictionary, id: String = "") -> Color:
-	return _ensure_label_layout()._entity_draw_color(info, id)
-
-func _point_line_label_value(ids: Array) -> float:
-	return _ensure_label_layout()._point_line_label_value(ids)
-
-func _dimension_display_value(dim: Dictionary) -> float:
-	return _ensure_label_layout()._dimension_display_value(dim)
-
-func _slot_sibling_center(info: Dictionary) -> Variant:
-	return _ensure_label_layout()._slot_sibling_center(info)
-
-func _slot_cap_radius_pos(info: Dictionary) -> Variant:
-	return _ensure_label_layout()._slot_cap_radius_pos(info)
-
-func _is_slot_cap_radius(dim: Dictionary) -> bool:
-	return _ensure_label_layout()._is_slot_cap_radius(dim)
-
-func _dimension_label_pos2(dim: Dictionary) -> Variant:
-	return _ensure_label_layout()._dimension_label_pos2(dim)
-
-func _dimension_label_text(dim: Dictionary) -> String:
-	return _ensure_label_layout()._dimension_label_text(dim)
-
-func _label_px_scale(cam: Camera3D) -> float:
-	return _ensure_label_layout()._label_px_scale(cam)
-
-func _dimension_label_size_px(text: String) -> Vector2:
-	return _ensure_label_layout()._dimension_label_size_px(text)
-
-func _dimension_label_offset_px(dim: Dictionary) -> Vector2:
-	return _ensure_label_layout()._dimension_label_offset_px(dim)
-
-func _dimension_label_world(pos: Vector2) -> Vector3:
-	return _ensure_label_layout()._dimension_label_world(pos)
-
-func _dimension_label_rect(dim: Dictionary, anchor: Vector2, k: float) -> Rect2:
-	return _ensure_label_layout()._dimension_label_rect(dim, anchor, k)
-
 
 
 ## Hit rectangle of dimension `hit` (text box, no pad, independent of hover).
@@ -3597,235 +2876,19 @@ func dimension_label_hit_rect(hit: int) -> Rect2:
 func hovered_dimension_index() -> int:
 	return _ensure_click_targets().hovered_dimension_index()
 
-func _set_hovered_dimension(pos2: Vector2) -> void:
-	return _ensure_click_targets()._set_hovered_dimension(pos2)
-func _apply_dimension_hover_style() -> void:
-	return _ensure_label_layout()._apply_dimension_hover_style()
 
-func _dimension_pad_px(hit: int) -> float:
-	return _ensure_label_layout()._dimension_pad_px(hit)
 
 static func _rect_gap(a: Rect2, b: Rect2) -> float:
 	return SketchLabelLayout._rect_gap(a, b)
 
-func _rebuild_dimension_labels() -> void:
-	return _ensure_label_layout()._rebuild_dimension_labels()
-
-func _rebuild_dimension_geometry() -> void:
-	return _ensure_label_layout()._rebuild_dimension_geometry()
-
-func _dim_witness_a(dim: Dictionary) -> Variant:
-	return _ensure_label_layout()._dim_witness_a(dim)
-
-func _dim_witness_b(dim: Dictionary) -> Variant:
-	return _ensure_label_layout()._dim_witness_b(dim)
-
-func _append_dim_arrow(im: ImmediateMesh, cam: Camera3D, tip: Vector2, from_pt: Vector2, col: Color) -> void:
-	return _ensure_label_layout()._append_dim_arrow(im, cam, tip, from_pt, col)
-
-func _full_circle_dimension(dim: Dictionary) -> bool:
-	return _ensure_label_layout()._full_circle_dimension(dim)
-
-func _is_jaw_callout(dim: Dictionary) -> bool:
-	return _ensure_label_layout()._is_jaw_callout(dim)
-
-func _is_jaw_angle_ids(ids: Array) -> bool:
-	return _ensure_label_layout()._is_jaw_angle_ids(ids)
-
-func _is_jaw_width_ids(ids: Array) -> bool:
-	return _ensure_label_layout()._is_jaw_width_ids(ids)
-
-func _segments_share_endpoint(a: Dictionary, b: Dictionary) -> bool:
-	return _ensure_label_layout()._segments_share_endpoint(a, b)
-
-func _radius_label_on_own_rim(index: int, pos2: Vector2) -> bool:
-	return _ensure_label_layout()._radius_label_on_own_rim(index, pos2)
-
-func _resolve_label_overlaps() -> void:
-	return _ensure_label_layout()._resolve_label_overlaps()
-
-func _label_rect_hits(dim: Dictionary, index: int, cam: Camera3D, k: float,
-		glyphs: Array[Rect2]) -> bool:
-	return _ensure_label_layout()._label_rect_hits(dim, index, cam, k, glyphs)
-
-func _nudge_labels_off_leaders(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._nudge_labels_off_leaders(cam, k)
-
-func _separate_capped_jaw_labels(cam: Camera3D, k: float, glyphs: Array[Rect2]) -> void:
-	return _ensure_label_layout()._separate_capped_jaw_labels(cam, k, glyphs)
-
-func _jaw_side_push_px(rect: Rect2, index: int, cam: Camera3D, k: float,
-		glyphs: Array[Rect2]) -> float:
-	return _ensure_label_layout()._jaw_side_push_px(rect, index, cam, k, glyphs)
-
-func _jaw_vert_push_px(rect: Rect2, index: int, cam: Camera3D, k: float,
-		glyphs: Array[Rect2]) -> float:
-	return _ensure_label_layout()._jaw_vert_push_px(rect, index, cam, k, glyphs)
-
-func _projected_label_anchor(dim: Dictionary, cam: Camera3D) -> Vector2:
-	return _ensure_label_layout()._projected_label_anchor(dim, cam)
-
-func _label_safe_screen_rect() -> Rect2:
-	return _ensure_label_layout()._label_safe_screen_rect()
-
-func _clamp_dimension_labels_into_view(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._clamp_dimension_labels_into_view(cam, k)
-
-func _seated_curve_dimension(dim: Dictionary) -> bool:
-	return _ensure_label_layout()._seated_curve_dimension(dim)
-
-func _curve_center_radius(dim: Dictionary) -> Variant:
-	return _ensure_label_layout()._curve_center_radius(dim)
-
-func _park_labels_outside_host_face(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._park_labels_outside_host_face(cam, k)
-
-func _host_face_screen_rect(cam: Camera3D) -> Rect2:
-	return _ensure_label_layout()._host_face_screen_rect(cam)
-
-func _seat_full_circle_labels(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._seat_full_circle_labels(cam, k)
-
-func _label_glyph_separation(rect: Rect2, glyphs: Array[Rect2]) -> float:
-	return _ensure_label_layout()._label_glyph_separation(rect, glyphs)
-
-func _rect_separation(a: Rect2, b: Rect2) -> float:
-	return _ensure_label_layout()._rect_separation(a, b)
-
-func _open_label_glyph_gap(cam: Camera3D, k: float) -> void:
-	return _ensure_label_layout()._open_label_glyph_gap(cam, k)
-
-func _circle_label_trial_hits(trial: Rect2, index: int, cam: Camera3D, k: float,
-		glyphs: Array[Rect2], shaft_y: float) -> bool:
-	return _ensure_label_layout()._circle_label_trial_hits(trial, index, cam, k, glyphs, shaft_y)
-
-func _rebuild_circle_label_leaders(cam: Camera3D) -> void:
-	return _ensure_label_layout()._rebuild_circle_label_leaders(cam)
-
-func _projected_label_rect(dim: Dictionary, cam: Camera3D, k: float) -> Rect2:
-	return _ensure_label_layout()._projected_label_rect(dim, cam, k)
 
 func dimension_label_screen_rects() -> Array:
 	return _ensure_label_layout().dimension_label_screen_rects()
 
-func _glyph_symbol_size_px(type: String, k: float) -> Vector2:
-	return _ensure_label_layout()._glyph_symbol_size_px(type, k)
-
-func _glyph_screen_rect(pos: Vector2, type: String, cam: Camera3D, k: float) -> Rect2:
-	return _ensure_label_layout()._glyph_screen_rect(pos, type, cam, k)
-
-func _sketch_at_screen(cam: Camera3D, screen: Vector2) -> Variant:
-	return _ensure_label_layout()._sketch_at_screen(cam, screen)
-
-func _sketch_from_screen(cam: Camera3D, screen: Vector2, anchor_sketch: Vector2) -> Vector2:
-	return _ensure_label_layout()._sketch_from_screen(cam, screen, anchor_sketch)
-
-func _shaft_lower_screen_y(cam: Camera3D) -> float:
-	return _ensure_label_layout()._shaft_lower_screen_y(cam)
-
-func _glyph_below_part(rect: Rect2, shaft_y: float) -> bool:
-	return _ensure_label_layout()._glyph_below_part(rect, shaft_y)
-
-func _label_rects_for_glyphs(cam: Camera3D) -> Array[Rect2]:
-	return _ensure_label_layout()._label_rects_for_glyphs(cam)
-
-func _glyph_overlap_fraction(a: Rect2, b: Rect2) -> float:
-	return _ensure_label_layout()._glyph_overlap_fraction(a, b)
-
-func _leader_clear_start(anchor: Vector2, centre: Vector2, others: Array[Rect2]) -> Vector2:
-	return _ensure_label_layout()._leader_clear_start(anchor, centre, others)
-
-func _leader_crosses_rect(anchor: Vector2, centre: Vector2, rect: Rect2) -> bool:
-	return _ensure_label_layout()._leader_crosses_rect(anchor, centre, rect)
-
-func _glyph_block_score(rect: Rect2, centre: Vector2, placed: Array[Rect2],
-		labels: Array[Rect2], cam: Camera3D, shaft_y: float = INF,
-		anchor_screen: Vector2 = Vector2.INF, penalize_curves: bool = true) -> float:
-	return _ensure_label_layout()._glyph_block_score(rect, centre, placed, labels, cam, shaft_y, anchor_screen, penalize_curves)
-
-func _separate_glyph_screen(natural: Vector2, size: Vector2, placed: Array[Rect2],
-		labels: Array[Rect2], cam: Camera3D, shaft_y: float = INF,
-		penalize_curves: bool = true) -> Vector2:
-	return _ensure_label_layout()._separate_glyph_screen(natural, size, placed, labels, cam, shaft_y, penalize_curves)
 
 func constraint_glyph_screen_rects() -> Array:
 	return _ensure_label_layout().constraint_glyph_screen_rects()
 
-func _ref_pos(ref: Dictionary) -> Variant:
-	return _ensure_label_layout()._ref_pos(ref)
-
-func _constraint_anchor(cinfo: Dictionary) -> Variant:
-	return _ensure_label_layout()._constraint_anchor(cinfo)
-
-func _line_ref_info(refs: Array) -> Dictionary:
-	return _ensure_label_layout()._line_ref_info(refs)
-
-func _sketch_centroid() -> Vector2:
-	return _ensure_label_layout()._sketch_centroid()
-
-func _nudge_off_line(info: Dictionary) -> Vector2:
-	return _ensure_label_layout()._nudge_off_line(info)
-
-func _badge_below_shaft(sketch_pos: Vector2) -> bool:
-	return _ensure_label_layout()._badge_below_shaft(sketch_pos)
-
-func _tangent_contact(line: Dictionary, circ: Dictionary) -> Variant:
-	return _ensure_label_layout()._tangent_contact(line, circ)
-
-func _constraint_refs_a_line(cinfo: Dictionary) -> bool:
-	return _ensure_label_layout()._constraint_refs_a_line(cinfo)
-
-func _constraint_refs_endpoints(cinfo: Dictionary) -> bool:
-	return _ensure_label_layout()._constraint_refs_endpoints(cinfo)
-
-func _place_one_glyph(cid: String, cam: Camera3D, k: float, label_rects: Array[Rect2],
-		shaft_y: float, placed: Array[Rect2], taken: Array[Vector2], pending: Array,
-		batch_pending: Array) -> void:
-	return _ensure_label_layout()._place_one_glyph(cid, cam, k, label_rects, shaft_y, placed, taken, pending, batch_pending)
-
-func _cap_glyph_leader_span(items: Array, cam: Camera3D) -> void:
-	return _ensure_label_layout()._cap_glyph_leader_span(items, cam)
-
-func _rebuild_constraint_glyphs() -> void:
-	return _ensure_label_layout()._rebuild_constraint_glyphs()
-
-func _sync_coincident_glyphs() -> void:
-	return _ensure_label_layout()._sync_coincident_glyphs()
-
-func _coincident_visibility_sig() -> String:
-	return _ensure_label_layout()._coincident_visibility_sig()
-
-func _pinned_coincident_centres() -> Dictionary:
-	return _ensure_label_layout()._pinned_coincident_centres()
-
-func _restore_pinned_coincident(items: Array, pinned: Dictionary, cam: Camera3D) -> void:
-	return _ensure_label_layout()._restore_pinned_coincident(items, pinned, cam)
-
-func _clamp_coincident_leaders(items: Array, cam: Camera3D) -> void:
-	return _ensure_label_layout()._clamp_coincident_leaders(items, cam)
-
-
-
-func _pointer_on_glyph(cid: String) -> bool:
-	return _ensure_click_targets()._pointer_on_glyph(cid)
-func _refresh_coincident_keep() -> void:
-	return _ensure_label_layout()._refresh_coincident_keep()
-
-func _coincident_glyph_visible(cid: String, cinfo: Dictionary) -> bool:
-	return _ensure_label_layout()._coincident_glyph_visible(cid, cinfo)
-
-
-
-func _point_on_selected_vertex(p: Vector2) -> bool:
-	return _ensure_click_targets()._point_on_selected_vertex(p)
-func _glyph_curve_penalty(rect: Rect2, anchor_screen: Vector2, cam: Camera3D) -> float:
-	return _ensure_label_layout()._glyph_curve_penalty(rect, anchor_screen, cam)
-
-func _badge_clear_mm() -> float:
-	return _ensure_label_layout()._badge_clear_mm()
-
-func _curve_screen_samples(info: Dictionary, cam: Camera3D) -> PackedVector2Array:
-	return _ensure_label_layout()._curve_screen_samples(info, cam)
 
 func glyph_debug() -> Array:
 	return _ensure_label_layout().glyph_debug()
@@ -3834,55 +2897,17 @@ func glyph_debug() -> Array:
 
 ## True when the click is on a line endpoint and that point is nearer than
 ## the constraint badge. The badge still wins a click on its own centre.
-func _endpoint_nearer_than_glyph(pos2: Vector2, glyph_id: String) -> bool:
-	return _ensure_click_targets()._endpoint_nearer_than_glyph(pos2, glyph_id)
 
 ## Constraint whose drawn glyph rect contains pos2, or "".
 ## The badge wins over the entity under it. A press that misses the rect
 ## still selects the curve. Without a camera, fall back to GLYPH_PICK_RADIUS.
 func constraint_hit(pos2: Vector2) -> String:
 	return _ensure_click_targets().constraint_hit(pos2)
-func _repair_coincident_glyphs(items: Array, labels: Array[Rect2], cam: Camera3D,
-		shaft_y: float) -> void:
-	return _ensure_label_layout()._repair_coincident_glyphs(items, labels, cam, shaft_y)
-
-func _coincident_place_cost(items: Array, index: int, natural: Vector2, centre: Vector2,
-		size: Vector2, labels: Array[Rect2], shaft_y: float) -> float:
-	return _ensure_label_layout()._coincident_place_cost(items, index, natural, centre, size, labels, shaft_y)
-
-func _coincident_line_penalty(rect: Rect2) -> float:
-	return _ensure_label_layout()._coincident_line_penalty(rect)
-
-func _relax_glyph_layout(items: Array, labels: Array[Rect2], cam: Camera3D,
-		shaft_y: float) -> void:
-	return _ensure_label_layout()._relax_glyph_layout(items, labels, cam, shaft_y)
-
-func _uncross_glyph_leaders(items: Array, labels: Array[Rect2], cam: Camera3D,
-		shaft_y: float) -> void:
-	return _ensure_label_layout()._uncross_glyph_leaders(items, labels, cam, shaft_y)
-
-func _nudge_crossed_badges(items: Array, leader_i: int, cam: Camera3D,
-		shaft_y: float) -> bool:
-	return _ensure_label_layout()._nudge_crossed_badges(items, leader_i, cam, shaft_y)
-
-func _leader_crosses_any(anchor: Vector2, centre: Vector2, obstacles: Array[Rect2]) -> bool:
-	return _ensure_label_layout()._leader_crosses_any(anchor, centre, obstacles)
-
-func _repel_glyph_items(items: Array, cam: Camera3D, shaft_y: float) -> void:
-	return _ensure_label_layout()._repel_glyph_items(items, cam, shaft_y)
-
-func _clamp_glyph_centre(centre: Vector2, natural: Vector2, size: Vector2, shaft_y: float) -> Vector2:
-	return _ensure_label_layout()._clamp_glyph_centre(centre, natural, size, shaft_y)
-
-func _append_leader_ribbon(im: ImmediateMesh, cam: Camera3D, a_sketch: Vector2,
-		b_sketch: Vector2, width_px: float, col: Color) -> void:
-	return _ensure_label_layout()._append_leader_ribbon(im, cam, a_sketch, b_sketch, width_px, col)
-
 
 
 func select_constraint(cid: String) -> void:
 	selected_constraint = cid
-	_rebuild_constraint_glyphs()
+	_ensure_label_layout()._rebuild_constraint_glyphs()
 	if cid != "":
 		var type := str(sketch.constraint_info(cid).get("type", ""))
 		status.emit("Constraint selected: %s — Del removes it" % type)
@@ -3903,7 +2928,7 @@ func delete_selected_constraint() -> bool:
 			dimensions.remove_at(i)
 	run_solve()
 	_redraw()
-	_redraw_selected()
+	_ensure_contour()._redraw_selected()
 	status.emit("Constraint removed")
 	return true
 
@@ -3917,45 +2942,27 @@ func delete_selected_constraint() -> bool:
 ## Select on a circle's own diameter/radius stacked on the rim picks the
 ## curve (A12). Letters and the label anchor still open the editor otherwise.
 ## Draw tools keep the rect-only hit they already asked for.
-func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
-	return _ensure_click_targets()._dimension_claims_click(pos2, hit)
 
-func _dimension_anchor_contains(pos2: Vector2, hit: int) -> bool:
-	return _ensure_click_targets()._dimension_anchor_contains(pos2, hit)
-
-func _dimension_pad_contains(pos2: Vector2, hit: int) -> bool:
-	return _ensure_click_targets()._dimension_pad_contains(pos2, hit)
-
-func _dimension_text_contains(pos2: Vector2, hit: int) -> bool:
-	return _ensure_click_targets()._dimension_text_contains(pos2, hit)
 
 func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
 	return _ensure_click_targets().dimension_hit(pos2, rect_only)
-func _infer_hint_text(p: Vector2) -> String:
-	return _ensure_snap_infer()._infer_hint_text(p)
-func _format_dimension(v: float) -> String:
-	return _ensure_dimension_values()._format_dimension(v)
-
-func _prune_orphan_dimensions() -> void:
-	return _ensure_dimension_values()._prune_orphan_dimensions()
-
 
 
 func _redraw() -> void:
 	# A commit that ends the session has already dropped the strokes. A late
 	# redraw must not put the construction overlay back on the solid.
 	if not active:
-		_clear_meshes()
+		_ensure_label_layout()._clear_meshes()
 		return
 	if sketch == null:
 		return
-	_sync_contour_bar()
-	_prune_orphan_dimensions()
+	_ensure_contour()._sync_contour_bar()
+	_ensure_dimension_values()._prune_orphan_dimensions()
 	var im := ImmediateMesh.new()
 	var has := false
 	for id in sketch.entity_ids():
 		var info: Dictionary = sketch.entity_info(id)
-		var col := _entity_draw_color(info, str(id))
+		var col := _ensure_label_layout()._entity_draw_color(info, str(id))
 		match info.get("type", ""):
 			"line":
 				if not has:
@@ -4019,33 +3026,13 @@ func _redraw() -> void:
 		_draw_node.mesh = im
 	else:
 		_draw_node.mesh = null
-	_rebuild_dimension_labels()
-	_rebuild_constraint_glyphs()
+	_ensure_label_layout()._rebuild_dimension_labels()
+	_ensure_label_layout()._rebuild_constraint_glyphs()
 	_capture_undo_if_changed()
 
 
-func _append_preview_seg(im: ImmediateMesh, a: Vector2, b: Vector2) -> void:
-	return _ensure_draw()._append_preview_seg(im, a, b)
-
-func _append_jaw_preview(im: ImmediateMesh, tip: Vector2) -> void:
-	return _ensure_jaw_trim()._append_jaw_preview(im, tip)
-
-
-func _append_slot_preview(im: ImmediateMesh, a: Vector2, b: Vector2, r: float) -> void:
-	return _ensure_draw()._append_slot_preview(im, a, b, r)
-
-func _polygon_pointer_tip(c: Vector2, p: Vector2) -> Vector2:
-	return _ensure_draw()._polygon_pointer_tip(c, p)
-
-func _polygon_ring_vertices(c: Vector2, tip: Vector2) -> Array[Vector2]:
-	return _ensure_draw()._polygon_ring_vertices(c, tip)
-
 func polygon_preview_vertices() -> Array[Vector2]:
 	return _ensure_draw().polygon_preview_vertices()
-
-func _update_preview() -> void:
-	return _ensure_draw()._update_preview()
-
 
 
 ## Cross at the snap point. Smart Dim never shows it: a centre pick is not a

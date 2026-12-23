@@ -1,0 +1,4 @@
+script=tests/topic/run_topic_pick_red.gd
+tier=known-red
+timeout=180
+reason=product: a top-view click arms an edge that is neither 50 mm top edge, and the re-click adds that twin instead of removing the armed edge. Ruled out the other-50mm-edge hypothesis.

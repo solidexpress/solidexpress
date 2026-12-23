@@ -1,0 +1,413 @@
+game/tests/run_rung01_replan10_cut.gd:5:# Part 2: an overlapping contour is allowed to be refused, but each attempt asserts the invariant:
+game/tests/run_rung01_replan10_esc.gd:36:func test_jaw_esc_ladder() -> void:
+game/tests/run_rung01_replan10_esc.gd:90:func test_empty_sketch_esc_exits() -> void:
+game/tests/run_rung01_replan10_new.gd:17:func test_new_resets_finish_bar() -> void:
+game/tests/run_rung01_replan10_trim.gd:134:func test_offset_cutter_then_second_click() -> void:
+game/tests/run_rung01_replan10_trim.gd:159:func test_drag_after_success_keeps_jaw() -> void:
+game/tests/run_rung01_replan10_trim.gd:173:func test_cutter_too_far_is_named() -> void:
+game/tests/run_rung01_replan10_trim.gd:186:func test_hole_at_head_still_caps_on_head() -> void:
+game/tests/run_rung01_replan10_trim.gd:198:func test_nothing_under_pointer_is_named() -> void:
+game/tests/run_rung01_replan11_chrome.gd:16:func test_centerline_clears_contours() -> void:
+game/tests/run_rung01_replan11_dim.gd:85:func test_one_click_angle_and_perp_floor() -> void:
+game/tests/run_rung01_replan11_poly.gd:19:func test_typed_and_dragged_hex() -> void:
+game/tests/run_rung01_replan11_poly.gd:108:func test_second_hex_at_ring() -> void:
+game/tests/run_rung01_replan11_trim.gd:86:func test_prefers_cross_jaw_cutter() -> void:
+game/tests/run_rung01_replan11_trim.gd:104:func test_along_jaw_refusal() -> void:
+game/tests/run_rung01_replan11_trim.gd:120:func test_profile_line_cutter_stale_datum() -> void:
+game/tests/run_rung01_replan11_trim.gd:140:func test_toggle_replaces_jaw_cutters() -> void:
+game/tests/run_rung01_replan11_trim.gd:163:func test_toggle_outside_jaw() -> void:
+game/tests/run_rung01_replan12_chiprow.gd:48:	_assert_chip_order(main.sketch_chrome, sm.selection_actions(), "two circles selected")
+game/tests/run_rung01_replan12_chiprow.gd:49:	_assert_chip_row(ctx, "two circles selected")
+game/tests/run_rung01_replan12_chiprow.gd:60:	_assert_chip_row(ctx, "two circles, rail scrolled")
+game/tests/run_rung01_replan12_chiprow.gd:67:	_assert_chip_order(chrome, SIXTEEN_CHIPS, "16-chip case")
+game/tests/run_rung01_replan12_chiprow.gd:68:	_assert_chip_row(ctx, "16-chip case")
+game/tests/run_rung01_replan12_chiprow.gd:79:	_assert_chip_row(ctx, "Smart Dim armed, two circles selected")
+game/tests/run_rung01_replan12_chiprow.gd:83:	_assert_chip_row(ctx, "Smart Dim second-pick")
+game/tests/run_rung01_replan12_chiprow.gd:91:	_assert_chip_row(ctx, "pointer over the rail")
+game/tests/run_rung01_replan12_chiprow.gd:153:func _assert_chip_order(chrome: SketchContextChrome, verbs: Array, why: String) -> void:
+game/tests/run_rung01_replan12_chiprow.gd:174:func _assert_chip_row(ctx: FilmContext, why: String) -> void:
+game/tests/run_rung01_replan12_jaw.gd:4:# sub-threshold half-width floor (formats as width 0.0000) is asserted via
+game/tests/run_rung01_replan12_slotarm.gd:215:func _assert_tool_from_click(main, label: String, want_tool: int, hint_prefix: String) -> void:
+game/tests/run_rung01_replan12_slotarm.gd:300:	await _assert_tool_from_click(main, "Rect", SketchMode.Tool.RECT, "Rect —")
+game/tests/run_rung01_replan12_slotarm.gd:374:		await _assert_tool_from_click(main, str(row[0]), int(row[1]), str(row[2]))
+game/tests/run_rung01_replan12_slotarm.gd:392:		await _assert_tool_from_click(main, "Slot", SketchMode.Tool.SLOT, "Slot —")
+game/tests/run_rung01_replan12_slotarm.gd:393:		await _assert_tool_from_click(main, "Ellipse", SketchMode.Tool.ELLIPSE, "Ellipse —")
+game/tests/run_rung01_replan12_slotarm.gd:394:		await _assert_tool_from_click(main, "Spline", SketchMode.Tool.SPLINE, "Spline —")
+game/tests/run_rung01_replan13_arm.gd:181:func _assert_defaults(chrome: SketchContextChrome, what: String) -> void:
+game/tests/run_rung01_replan13_arm.gd:188:func _assert_dirty(chrome: SketchContextChrome, what: String) -> void:
+game/tests/run_rung01_replan13_arm.gd:195:func _assert_named(main, word: String, prev: String, what: String) -> void:
+game/tests/run_rung01_replan13_arm.gd:254:		await _assert_named(main, word, prev, "rail `%s`" % word)
+game/tests/run_rung01_replan13_arm.gd:265:		await _assert_named(main, "Centerline", prev_line, "chip Centerline")
+game/tests/run_rung01_replan13_arm.gd:282:		await _assert_named(main, str(row[2]), prev_k, "key `%s`" % str(row[0]))
+game/tests/run_rung01_replan13_arm.gd:328:	_assert_dirty(chrome, "sketch A after setting Cut / Up To Surface / 7")
+game/tests/run_rung01_replan13_arm.gd:335:	_assert_defaults(chrome, "new sketch B")
+game/tests/run_rung01_replan13_arm.gd:346:	_assert_defaults(chrome, "re-open A (not owner after B)")
+game/tests/run_rung01_replan13_arm.gd:350:	_assert_dirty(chrome, "sketch A dirtied again")
+game/tests/run_rung01_replan13_arm.gd:359:	_assert_defaults(chrome, "re-open B after a different owner")
+game/tests/run_rung01_replan13_arm.gd:370:	_assert_dirty(chrome, "A before Save As")
+game/tests/run_rung01_replan13_arm.gd:379:	_assert_dirty(chrome, "Save As keeps Cut / Up To Surface / 7")
+game/tests/run_rung01_replan13_chrome.gd:106:	_assert_opaque_popup(hud._views_popup, "PopupPanel", "view_hud._views_popup")
+game/tests/run_rung01_replan13_chrome.gd:107:	_assert_opaque_popup(hud._rename_popup, "PopupPanel", "view_hud._rename_popup")
+game/tests/run_rung01_replan13_chrome.gd:108:	_assert_opaque_popup(ix._orient_popup, "PopupPanel", "viewport_interaction._orient_popup")
+game/tests/run_rung01_replan13_chrome.gd:109:	_assert_opaque_popup(ix._dim_edit_popup, "PopupPanel", "viewport_interaction._dim_edit_popup")
+game/tests/run_rung01_replan13_chrome.gd:110:	_assert_opaque_popup(main._view_popup, "PopupMenu", "main._view_popup")
+game/tests/run_rung01_replan13_chrome.gd:126:		_assert_opaque_popup(pop as Window, "PopupPanel", "timeline %s" % (pop as Node).name)
+game/tests/run_rung01_replan13_chrome.gd:129:func _assert_opaque_popup(win: Window, theme_type: String, label: String) -> void:
+game/tests/run_rung01_replan13_frame.gd:29:func test_blank_sketch_f_fits_both_circles() -> void:
+game/tests/run_rung01_replan13_frame.gd:47:	_assert_both_circles_framed(ctx, "F")
+game/tests/run_rung01_replan13_frame.gd:48:	_assert_sketch_plane(ctx, locked0)
+game/tests/run_rung01_replan13_frame.gd:53:	_assert_both_circles_framed(ctx, "Shift+F")
+game/tests/run_rung01_replan13_frame.gd:54:	_assert_sketch_plane(ctx, locked0)
+game/tests/run_rung01_replan13_frame.gd:66:	_assert_both_circles_framed(ctx, "View HUD Frame")
+game/tests/run_rung01_replan13_frame.gd:67:	_assert_sketch_plane(ctx, locked0)
+game/tests/run_rung01_replan13_frame.gd:73:	_assert_both_circles_framed(ctx, "marking-menu item 20")
+game/tests/run_rung01_replan13_frame.gd:74:	_assert_sketch_plane(ctx, locked0)
+game/tests/run_rung01_replan13_frame.gd:80:	_assert_both_circles_framed(ctx, "marking-menu item 21")
+game/tests/run_rung01_replan13_frame.gd:81:	_assert_sketch_plane(ctx, locked0)
+game/tests/run_rung01_replan13_frame.gd:93:	_assert_both_circles_framed(ctx, "F after Smart Dim 200")
+game/tests/run_rung01_replan13_frame.gd:94:	_assert_sketch_plane(ctx, locked0)
+game/tests/run_rung01_replan13_frame.gd:98:func test_face_sketch_and_exit_3d() -> void:
+game/tests/run_rung01_replan13_frame.gd:119:	_assert_sketch_plane(ctx, locked0)
+game/tests/run_rung01_replan13_frame.gd:137:	_assert_both_circles_framed(ctx, "face-sketch F with entities", 5.0, HEAD_R)
+game/tests/run_rung01_replan13_frame.gd:138:	_assert_sketch_plane(ctx, locked0)
+game/tests/run_rung01_replan13_frame.gd:158:func test_face_sketch_origin_clears_rail() -> void:
+game/tests/run_rung01_replan13_frame.gd:209:func _assert_both_circles_framed(ctx: FilmContext, via: String,
+game/tests/run_rung01_replan13_frame.gd:226:func _assert_sketch_plane(ctx: FilmContext, locked_before: bool) -> void:
+game/tests/run_rung01_replan13_measure.gd:24:func test_circle_must_not_plant() -> void:
+game/tests/run_rung01_replan13_measure.gd:38:	await _assert_sketch_exit_clears(ctx, vp, mo)
+game/tests/run_rung01_replan13_measure.gd:42:func test_select_plants_and_shaft_clears() -> void:
+game/tests/run_rung01_replan13_measure.gd:79:	await _assert_sketch_exit_clears(ctx, vp, mo)
+game/tests/run_rung01_replan13_measure.gd:83:func test_delete_clears_on_next_motion() -> void:
+game/tests/run_rung01_replan13_measure.gd:109:func test_jaw_circle_leaves_no_marks() -> void:
+game/tests/run_rung01_replan13_measure.gd:157:func test_esc_ladder() -> void:
+game/tests/run_rung01_replan13_measure.gd:252:func _assert_sketch_exit_clears(ctx: FilmContext, vp: Viewport, mo: MeasureOverlay) -> void:
+game/tests/run_rung01_replan13_radius.gd:232:	# Do not re-arm before this assert: arm/refresh already copies the panel
+game/tests/run_rung01_replan13_trim.gd:168:func _assert_trim_dims(main, sm: SketchMode, width: float, angle_deg: float, tag: String) -> void:
+game/tests/run_rung01_replan13_trim.gd:204:func test_typed_20_45() -> void:
+game/tests/run_rung01_replan13_trim.gd:215:	_assert_trim_dims(main, sm, 20.0, 45.0, "20/45")
+game/tests/run_rung01_replan13_trim.gd:237:func test_typed_15_30_with_hole() -> void:
+game/tests/run_rung01_replan13_trim.gd:248:	_assert_trim_dims(main, sm, 15.0, 30.0, "15/30")
+game/tests/run_rung01_replan13_typed.gd:43:func test_part_a_polygon_preview(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan13_typed.gd:155:func test_part_b_distance_flash(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan13_typed.gd:183:	_assert_no_old_value(focused_samples, "20", "focused 1/4/Enter")
+game/tests/run_rung01_replan13_typed.gd:186:	_assert_readout_matches_field(focused_samples, "focused 1/4/Enter")
+game/tests/run_rung01_replan13_typed.gd:204:	_assert_no_old_value(after_burst, "20", "unfocused burst")
+game/tests/run_rung01_replan13_typed.gd:207:	_assert_readout_matches_field(after_burst, "unfocused burst")
+game/tests/run_rung01_replan13_typed.gd:238:func _assert_no_old_value(samples: Array[Dictionary], old: String, label: String) -> void:
+game/tests/run_rung01_replan13_typed.gd:248:func _assert_readout_matches_field(samples: Array[Dictionary], label: String) -> void:
+game/tests/run_rung01_replan14_camera.gd:32:func test_part_mode_f_and_hud() -> void:
+game/tests/run_rung01_replan14_camera.gd:63:	_assert_body_in_free_rect(ctx, body, "F all")
+game/tests/run_rung01_replan14_camera.gd:119:	_assert_body_in_free_rect(ctx, body, "F selection")
+game/tests/run_rung01_replan14_camera.gd:127:	_assert_body_in_free_rect(ctx, body, "Shift+F")
+game/tests/run_rung01_replan14_camera.gd:196:func test_hud_frame_with_timeline() -> void:
+game/tests/run_rung01_replan14_camera.gd:217:	_assert_body_in_free_rect(ctx, body, "N6 F")
+game/tests/run_rung01_replan14_camera.gd:240:func test_iso_f_fill() -> void:
+game/tests/run_rung01_replan14_camera.gd:251:	_assert_body_in_free_rect(ctx, body, "Iso persp F")
+game/tests/run_rung01_replan14_camera.gd:255:	_assert_body_in_free_rect(ctx, body, "Iso ortho F")
+game/tests/run_rung01_replan14_camera.gd:259:func test_sketch_session_end_f() -> void:
+game/tests/run_rung01_replan14_camera.gd:289:	_assert_body_in_free_rect(ctx, body, "F after Exit Sketch")
+game/tests/run_rung01_replan14_camera.gd:342:func test_zoom_anchor_matrix() -> void:
+game/tests/run_rung01_replan14_camera.gd:369:	await _assert_anchor_roundtrip(ctx, cam, vp, p, tag)
+game/tests/run_rung01_replan14_camera.gd:370:	await _assert_zoom_out_cap(ctx, cam, vp, body, p, tag)
+game/tests/run_rung01_replan14_camera.gd:371:	await _assert_offscreen_safety_net(ctx, cam, vp, body, tag)
+game/tests/run_rung01_replan14_camera.gd:393:	await _assert_anchor_roundtrip(ctx, cam, vp, p, tag)
+game/tests/run_rung01_replan14_camera.gd:395:	await _assert_zoom_out_from_here(ctx, cam, vp, p, fit_d, tag)
+game/tests/run_rung01_replan14_camera.gd:399:func _assert_anchor_roundtrip(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, p: Vector2, tag: String) -> void:
+game/tests/run_rung01_replan14_camera.gd:431:func _assert_zoom_out_cap(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, body: String, p: Vector2, tag: String) -> void:
+game/tests/run_rung01_replan14_camera.gd:435:	await _assert_zoom_out_from_here(ctx, cam, vp, p, cam.distance, tag)
+game/tests/run_rung01_replan14_camera.gd:438:func _assert_zoom_out_from_here(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, p: Vector2, fit_d: float, tag: String) -> void:
+game/tests/run_rung01_replan14_camera.gd:460:func _assert_offscreen_safety_net(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, body: String, tag: String) -> void:
+game/tests/run_rung01_replan14_camera.gd:485:func _assert_body_in_free_rect(ctx: FilmContext, body: String, via: String) -> void:
+game/tests/run_rung01_replan14_ctxbar.gd:4:# Layout assertions at 1280×800. Run:
+game/tests/run_rung01_replan14_ctxbar.gd:108:		_assert_rect_stable(name, r_body, r_face, r_armed)
+game/tests/run_rung01_replan14_ctxbar.gd:111:	_assert_bar_clear_of_chrome(ctx, bar_body, "body")
+game/tests/run_rung01_replan14_ctxbar.gd:112:	_assert_bar_clear_of_chrome(ctx, bar_face, "face")
+game/tests/run_rung01_replan14_ctxbar.gd:113:	_assert_bar_clear_of_chrome(ctx, bar_armed, "armed")
+game/tests/run_rung01_replan14_ctxbar.gd:114:	_assert_children_inside(strip, bar_armed, ROOT_SIZE, "armed")
+game/tests/run_rung01_replan14_ctxbar.gd:117:	_assert_order(r_body, "body")
+game/tests/run_rung01_replan14_ctxbar.gd:118:	_assert_order(r_face, "face")
+game/tests/run_rung01_replan14_ctxbar.gd:119:	_assert_order(r_armed, "armed")
+game/tests/run_rung01_replan14_ctxbar.gd:164:	_assert_bar_clear_of_chrome(ctx, bar_small, "1024x768")
+game/tests/run_rung01_replan14_ctxbar.gd:165:	_assert_children_inside(strip, bar_small, SMALL_SIZE, "1024x768")
+game/tests/run_rung01_replan14_ctxbar.gd:196:func _assert_rect_stable(name: String, a: Dictionary, b: Dictionary, c: Dictionary) -> void:
+game/tests/run_rung01_replan14_ctxbar.gd:218:func _assert_order(rec: Dictionary, tag: String) -> void:
+game/tests/run_rung01_replan14_ctxbar.gd:232:func _assert_bar_clear_of_chrome(ctx: FilmContext, bar: Rect2, tag: String) -> void:
+game/tests/run_rung01_replan14_ctxbar.gd:274:func _assert_children_inside(strip: Control, bar: Rect2, win: Vector2i, tag: String) -> void:
+game/tests/run_rung01_replan14_ctxbar.gd:289:				_assert_rect_inside(bar, win_r, g.get_global_rect(), tag, g.name)
+game/tests/run_rung01_replan14_ctxbar.gd:291:			_assert_rect_inside(bar, win_r, c.get_global_rect(), tag, c.name)
+game/tests/run_rung01_replan14_ctxbar.gd:294:func _assert_rect_inside(bar: Rect2, win: Rect2, r: Rect2, tag: String, name: String) -> void:
+game/tests/run_rung01_replan14_focuskeys.gd:234:func _assert_top(cam: OrbitCamera, tag: String) -> void:
+game/tests/run_rung01_replan14_focuskeys.gd:242:func _assert_back(cam: OrbitCamera, tag: String) -> void:
+game/tests/run_rung01_replan14_focuskeys.gd:249:func _assert_iso(cam: OrbitCamera, tag: String) -> void:
+game/tests/run_rung01_replan14_focuskeys.gd:326:	_assert_top(cam, "1b after arm")
+game/tests/run_rung01_replan14_focuskeys.gd:351:	_assert_top(cam, "2 strip arrows")
+game/tests/run_rung01_replan14_focuskeys.gd:379:	_assert_back(cam, "3 strip typed 10 Enter")
+game/tests/run_rung01_replan14_focuskeys.gd:419:	_assert_back(cam, "3b strip typed 10 Tab")
+game/tests/run_rung01_replan14_focuskeys.gd:434:	_assert_top(cam, "4 KEY_3")
+game/tests/run_rung01_replan14_focuskeys.gd:472:	_assert_iso(cam, "6 KEY_7")
+game/tests/run_rung01_replan14_focuskeys.gd:502:		_assert_top(cam, "7 panel arrows")
+game/tests/run_rung01_replan14_focuskeys.gd:520:		_assert_back(cam, "7 panel typed 10 Enter")
+game/tests/run_rung01_replan14_focuskeys.gd:533:		_assert_top(cam, "7 KEY_3 after panel")
+game/tests/run_rung01_replan14_polish.gd:376:	await _assert_foreign_dialog_stays_disabled(ctx, "Insert", 10, "nope.sxp",
+game/tests/run_rung01_replan14_polish.gd:378:	await _assert_foreign_dialog_stays_disabled(ctx, "File", 4, "nope.step",
+game/tests/run_rung01_replan14_polish.gd:382:func _assert_foreign_dialog_stays_disabled(ctx: FilmContext, menu: String, id: int, typed: String, desc: String) -> void:
+game/tests/run_rung01_replan14_savelabels.gd:28:func test_save_does_not_change_labels() -> void:
+game/tests/run_rung01_replan14_savelabels.gd:79:	_assert_required_texts(before, "before save")
+game/tests/run_rung01_replan14_savelabels.gd:80:	_assert_no_overlaps(before, glyphs, "before save")
+game/tests/run_rung01_replan14_savelabels.gd:81:	await _assert_jaw_armed_first_glyph(ctx, sm)
+game/tests/run_rung01_replan14_savelabels.gd:104:	_assert_same_layout(before, after_s, "after Ctrl+S")
+game/tests/run_rung01_replan14_savelabels.gd:105:	_assert_required_texts(after_s, "after Ctrl+S")
+game/tests/run_rung01_replan14_savelabels.gd:106:	_assert_no_overlaps(after_s, _glyph_rects(sm), "after Ctrl+S")
+game/tests/run_rung01_replan14_savelabels.gd:122:	_assert_same_layout(before, after, "after Save As")
+game/tests/run_rung01_replan14_savelabels.gd:123:	_assert_required_texts(after, "after Save As")
+game/tests/run_rung01_replan14_savelabels.gd:124:	_assert_no_overlaps(after, _glyph_rects(sm), "after Save As")
+game/tests/run_rung01_replan14_savelabels.gd:162:	_assert_same_texts(before, reopened, "after File → Open")
+game/tests/run_rung01_replan14_savelabels.gd:163:	_assert_required_texts(reopened, "after File → Open")
+game/tests/run_rung01_replan14_savelabels.gd:420:func _assert_jaw_armed_first_glyph(ctx: FilmContext, sm: SketchMode) -> void:
+game/tests/run_rung01_replan14_savelabels.gd:521:func _assert_required_texts(rects: Array, tag: String) -> void:
+game/tests/run_rung01_replan14_savelabels.gd:529:func _assert_no_overlaps(labels: Array, glyphs: Array, tag: String) -> void:
+game/tests/run_rung01_replan14_savelabels.gd:546:func _assert_same_layout(before: Array, after: Array, tag: String) -> void:
+game/tests/run_rung01_replan14_savelabels.gd:547:	_assert_same_texts(before, after, tag)
+game/tests/run_rung01_replan14_savelabels.gd:561:func _assert_same_texts(before: Array, after: Array, tag: String) -> void:
+game/tests/run_rung01_replan14_trim.gd:32:func test_drag_outer_short_opens_jaw() -> void:
+game/tests/run_rung01_replan14_trim.gd:38:	_assert_opened(sm, "outer-short drag")
+game/tests/run_rung01_replan14_trim.gd:42:func test_drag_long_side_opens_jaw() -> void:
+game/tests/run_rung01_replan14_trim.gd:49:	_assert_opened(sm, "long-side drag")
+game/tests/run_rung01_replan14_trim.gd:55:func test_drag_across_cutter_opens_jaw() -> void:
+game/tests/run_rung01_replan14_trim.gd:61:	_assert_opened(sm, "cutter-line drag")
+game/tests/run_rung01_replan14_trim.gd:65:func test_horizontal_line_through_head() -> void:
+game/tests/run_rung01_replan14_trim.gd:76:	_assert_opened(sm, "horizontal-cutter drag")
+game/tests/run_rung01_replan14_trim.gd:80:func test_second_stroke_already_open() -> void:
+game/tests/run_rung01_replan14_trim.gd:96:func test_rectangle_without_circle_is_not_jaw_trim() -> void:
+game/tests/run_rung01_replan14_trim.gd:116:func _assert_opened(sm: SketchMode, tag: String) -> void:
+game/tests/run_rung01_replan14_undo.gd:32:func test_binding_round_trip() -> void:
+game/tests/run_rung01_replan14_undo.gd:70:func test_jaw_undo_redo_line_save() -> void:
+game/tests/run_rung01_replan14_undo.gd:201:func test_coalesce_circle_hover_drag() -> void:
+game/tests/run_rung01_replan14_undo.gd:266:func test_trim_and_dimension() -> void:
+game/tests/run_rung01_replan14_undo.gd:325:func test_exit_clears_history() -> void:
+game/tests/run_rung01_replan14_undo.gd:356:func test_document_undo_outside_sketch() -> void:
+game/tests/run_rung01_replan14_undo.gd:375:func test_radius_field_owns_ctrl_z() -> void:
+game/tests/run_rung01_replan15_armedkeys.gd:201:func _assert_view(cam: OrbitCamera, pitch: float, status_needle: String, tag: String) -> void:
+game/tests/run_rung01_replan15_armedkeys.gd:275:	_assert_view(main.camera, TOP_PITCH, "Top view", "A1")
+game/tests/run_rung01_replan15_armedkeys.gd:302:	_assert_view(main.camera, TOP_PITCH, "Top view", "A2")
+game/tests/run_rung01_replan15_armedkeys.gd:344:	_assert_view(main.camera, BACK_PITCH, "Back view", "A3")
+game/tests/run_rung01_replan15_armedkeys.gd:370:	_assert_view(main.camera, BACK_PITCH, "Back view", "A4")
+game/tests/run_rung01_replan15_armedkeys.gd:401:	_assert_view(main.camera, TOP_PITCH, "Top view", "B1")
+game/tests/run_rung01_replan15_armedkeys.gd:443:	_assert_view(main.camera, BACK_PITCH, "Back view", "B2")
+game/tests/run_rung01_replan15_armedkeys.gd:448:	_assert_view(main.camera, BOTTOM_PITCH, "Bottom view", "B2")
+game/tests/run_rung01_replan15_armedkeys.gd:453:	_assert_view(main.camera, TOP_PITCH, "Top view", "B2")
+game/tests/run_rung01_replan15_armedkeys.gd:471:	_assert_view(main.camera, TOP_PITCH, "Top view", "C1")
+game/tests/run_rung01_replan15_armedkeys.gd:566:	_assert_view(main.camera, TOP_PITCH, "Top view", "C3")
+game/tests/run_rung01_replan15_export.gd:83:func _assert_files(tag: String, expected_name: String, forbidden: Array) -> void:
+game/tests/run_rung01_replan15_export.gd:167:		_assert_files(tag, expected_name, forbidden)
+game/tests/run_rung01_replan15_export.gd:174:	_assert_files(tag, expected_name, forbidden)
+game/tests/run_rung01_replan15_export.gd:187:		_assert_files(tag, expected_name, forbidden)
+game/tests/run_rung01_replan15_export.gd:198:	_assert_files(tag, expected_name, forbidden)
+game/tests/run_rung01_replan15_export.gd:334:	# The walk asserts current_dir is not the typed folder because that dialog
+game/tests/run_rung01_replan15_extrude.gd:27:func test_blind_then_second_click() -> void:
+game/tests/run_rung01_replan15_extrude.gd:122:func test_focused_button() -> void:
+game/tests/run_rung01_replan15_extrude.gd:164:func test_cut_blind() -> void:
+game/tests/run_rung01_replan15_extrude.gd:188:func test_cut_up_to_surface() -> void:
+game/tests/run_rung01_replan15_extrude.gd:219:func test_invalid_distance() -> void:
+game/tests/run_rung01_replan15_extrude.gd:246:func test_overlap_at_1024() -> void:
+game/tests/run_rung01_replan15_jawstub.gd:235:	_assert_minor_mouth(sm)
+game/tests/run_rung01_replan15_jawstub.gd:245:func _assert_minor_mouth(sm: SketchMode) -> void:
+game/tests/run_rung01_replan15_jawstub.gd:345:	_assert_jaw(mesh, 20.0)
+game/tests/run_rung01_replan15_jawstub.gd:346:	_assert_pivot(mesh)
+game/tests/run_rung01_replan15_jawstub.gd:1375:		_assert_strip_equals_panel(ctx, applied, _radius_digits(applied))
+game/tests/run_rung01_replan15_jawstub.gd:1428:func _assert_strip_equals_panel(ctx: FilmContext, want: float, tag: String) -> void:
+game/tests/run_rung01_replan15_jawstub.gd:1658:func _assert_pivot(mesh: Array) -> void:
+game/tests/run_rung01_replan15_jawstub.gd:1666:func _assert_jaw(mesh: Array, af: float) -> void:
+game/tests/run_rung01_replan15_shaftbadges.gd:43:	_assert_clean(sm, "immediately after Shaft Lines")
+game/tests/run_rung01_replan15_shaftbadges.gd:48:	_assert_clean(sm, "after Shaft Lines")
+game/tests/run_rung01_replan15_shaftbadges.gd:49:	_assert_geometry(sm)
+game/tests/run_rung01_replan15_shaftbadges.gd:63:func _assert_clean(sm: SketchMode, when: String) -> void:
+game/tests/run_rung01_replan15_shaftbadges.gd:103:func _assert_geometry(sm: SketchMode) -> void:
+game/tests/run_rung01_replan15_strings.gd:559:	await _assert_label_edit(ctx, sm, ix, "20", 20.0, n_ent)
+game/tests/run_rung01_replan15_strings.gd:564:	await _assert_label_edit(ctx, sm, ix, "45°", 45.0, n_ent)
+game/tests/run_rung01_replan15_strings.gd:582:func _assert_label_edit(ctx: FilmContext, sm: SketchMode, ix: ViewportInteraction,
+game/tests/run_rung01_replan16_chrome.gd:223:	await _assert_accent_columns(jaw, rect, "C3 jaw armed")
+game/tests/run_rung01_replan16_chrome.gd:237:		await _assert_accent_columns(circle, jaw, "C3 circle armed")
+game/tests/run_rung01_replan16_chrome.gd:344:	_assert_framed(ctx, opened_body, "C6")
+game/tests/run_rung01_replan16_chrome.gd:390:func _assert_framed(ctx: FilmContext, body: String, tag: String) -> void:
+game/tests/run_rung01_replan16_chrome.gd:574:func _assert_accent_columns(armed: Button, other: Button, tag: String) -> void:
+game/tests/run_rung01_replan16_chrome.gd:619:	await _assert_viewport_columns(armed, other, tag)
+game/tests/run_rung01_replan16_chrome.gd:632:func _assert_viewport_columns(armed: Button, other: Button, tag: String) -> void:
+game/tests/run_rung01_replan17_chrome.gd:144:	_assert_chips_clear(main, tr)
+game/tests/run_rung01_replan17_chrome.gd:223:func _assert_chips_clear(main, timeline_rect: Rect2) -> void:
+game/tests/run_rung01_replan17_input.gd:26:func test_k1_ledger() -> void:
+game/tests/run_rung01_replan17_input.gd:71:func test_k2_trials() -> void:
+game/tests/run_rung01_replan17_input.gd:180:func test_k3_dim_halo() -> void:
+game/tests/run_rung01_replan17_input.gd:217:func test_marquee() -> void:
+game/tests/run_rung01_replan17_input.gd:368:func test_w1_wording() -> void:
+game/tests/run_rung01_replan17_input.gd:414:func test_s1_smart_dim_points() -> void:
+game/tests/run_rung01_replan17_selectbox.gd:22:func test_first_drag_and_nearest() -> void:
+game/tests/run_rung01_replan17_selectbox.gd:175:func test_chips_clear_on_delete() -> void:
+game/tests/run_rung01_replan17_walk.gd:2:# Copy of the replan16 walk plus the sx-038 assertions (N22–N26, A2, A5–A9,
+game/tests/run_rung01_replan17_walk.gd:247:	_assert_framed(ctx, _only_body(ctx))
+game/tests/run_rung01_replan17_walk.gd:706:	_assert_framed(ctx, _only_body(ctx))
+game/tests/run_rung01_replan17_walk.gd:1935:func _assert_framed(ctx: FilmContext, body: String) -> void:
+game/tests/run_rung01_replan18_polyaf.gd:405:func _assert_bearing(ctx: FilmContext, sm: SketchMode, centre: Vector2, tag: String, deg: float, px: float) -> float:
+game/tests/run_rung01_replan18_polyaf.gd:454:		var got := await _assert_bearing(ctx, sm, centre, tag, deg, HOVER_PX)
+game/tests/run_rung01_replan18_polyaf.gd:467:	var af100 := await _assert_bearing(ctx, sm, centre, tag, 70.0, 100.0)
+game/tests/run_rung01_replan18_polyaf.gd:468:	var af200 := await _assert_bearing(ctx, sm, centre, tag, 70.0, 200.0)
+game/tests/run_rung01_replan20_glyphs.gd:281:	_assert_hidden(ctx, "trim begin")
+game/tests/run_rung01_replan20_glyphs.gd:286:	_assert_hidden(ctx, "trim result")
+game/tests/run_rung01_replan20_glyphs.gd:293:	_assert_hidden(ctx, "already open")
+game/tests/run_rung01_replan20_glyphs.gd:311:	_assert_hidden(ctx, tag)
+game/tests/run_rung01_replan20_glyphs.gd:317:func _assert_hidden(ctx: FilmContext, tag: String) -> void:
+game/tests/run_rung01_replan20_glyphs.gd:353:	var errs := FilmJaw.assert_all_dimensions_drawn(sm, ctx.main.sketch_toolbar)
+game/tests/run_rung01_replan20_glyphs.gd:354:	check(errs.is_empty(), "assert_all_dimensions_drawn (%s)" % "; ".join(errs))
+game/tests/run_rung01_replan20_jaw.gd:118:	_assert_angle_pair(ctx, h, "J1")
+game/tests/run_rung01_replan20_jaw.gd:129:	_assert_guard(ctx, "J2 after width")
+game/tests/run_rung01_replan20_jaw.gd:135:	_assert_guard(ctx, "J2 after angle")
+game/tests/run_rung01_replan20_jaw.gd:189:	_assert_angle_pair(ctx, h, "J3")
+game/tests/run_rung01_replan20_jaw.gd:197:	_assert_guard(ctx, "J3")
+game/tests/run_rung01_replan20_jaw.gd:341:func _assert_angle_pair(ctx: FilmContext, h: Vector2, tag: String) -> void:
+game/tests/run_rung01_replan20_jaw.gd:371:	_assert_guard(ctx, tag)
+game/tests/run_rung01_replan20_jaw.gd:374:func _assert_guard(ctx: FilmContext, tag: String) -> void:
+game/tests/run_rung01_replan20_jaw.gd:375:	var errs := FilmJaw.assert_all_dimensions_drawn(ctx.main.sketch_mode, ctx.main.sketch_toolbar)
+game/tests/run_rung01_replan20_jaw.gd:376:	check(errs.is_empty(), "%s assert_all_dimensions_drawn (%s)" % [tag, "; ".join(errs)])
+game/tests/run_rung01_replan20_tag.gd:65:		await _assert_every_tag(ctx, "disjoint %.3f" % ppm)
+game/tests/run_rung01_replan20_tag.gd:80:	await _assert_every_tag(ctx, "concentric")
+game/tests/run_rung01_replan20_tag.gd:84:		_assert_tag_rule(ctx, holed, "concentric 6px hole")
+game/tests/run_rung01_replan20_tag.gd:101:	await _assert_every_tag(ctx, "hole")
+game/tests/run_rung01_replan20_tag.gd:115:		_assert_outside_leader(ctx, thin, "thin 2×40")
+game/tests/run_rung01_replan20_tag.gd:119:		_assert_tag_rule(ctx, other, "thin neighbour")
+game/tests/run_rung01_replan20_tag.gd:129:		_assert_outside_leader(ctx, small, "smaller than the tag")
+game/tests/run_rung01_replan20_tag.gd:175:func _assert_every_tag(ctx: FilmContext, label: String) -> void:
+game/tests/run_rung01_replan20_tag.gd:181:		_assert_tag_rule(ctx, i, "%s region %d" % [label, i + 1])
+game/tests/run_rung01_replan20_tag.gd:184:func _assert_tag_rule(ctx: FilmContext, index: int, label: String) -> void:
+game/tests/run_rung01_replan20_tag.gd:202:func _assert_outside_leader(ctx: FilmContext, index: int, label: String) -> void:
+game/tests/run_rung01_replan21_angle.gd:23:		await _assert_angle(ctx, "side %s" % side)
+game/tests/run_rung01_replan21_angle.gd:32:		await _assert_angle(ctx, "reopen %d" % cycles)
+game/tests/run_rung01_replan21_angle.gd:48:				await _assert_angle(ctx, "undo %d redo %d" % [undos, redos])
+game/tests/run_rung01_replan21_angle.gd:62:		await _assert_angle(ctx, "sketch undo redo")
+game/tests/run_rung01_replan21_angle.gd:82:func _assert_angle(ctx: FilmContext, tag: String) -> void:
+game/tests/run_rung01_replan21_angle.gd:199:	await _assert_angle(ctx, "delete redraw")
+game/tests/run_rung01_replan21_angle.gd:217:	await _assert_angle(ctx, "trim %s" % ("outer" if outer else "inner"))
+game/tests/run_rung01_replan2_camera.gd:44:func test_sketch_view_keys_not_nav(main, ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_camera.gd:83:func test_outside_sketch_key_1_frames_front(main, ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_commit.gd:38:func test_empty_new_sketch(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_commit.gd:56:func test_typed_20_beats_cursor_4(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_commit.gd:93:	_assert_hex_af(sm, 20.0, 0.15)
+game/tests/run_rung01_replan2_commit.gd:103:func test_typed_circle_radius_5(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_commit.gd:133:func test_pointer_af_control(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_commit.gd:148:	_assert_hex_af(sm, POINTER_AF * sqrt(3.0), 0.05)
+game/tests/run_rung01_replan2_commit.gd:151:func test_typed_too_short(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_commit.gd:173:func _assert_hex_af(sm: SketchMode, af: float, tol: float) -> void:
+game/tests/run_rung01_replan2_distance.gd:38:func test_typed_distance_without_enter(main) -> void:
+game/tests/run_rung01_replan2_distance.gd:85:func test_append_distance_rejected(main) -> void:
+game/tests/run_rung01_replan2_distance.gd:116:func test_typed_dim_override(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_distance.gd:150:func test_circle_has_no_diameter_prefix(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_distance.gd:169:func test_cut_does_not_clear_up_to_surface(main) -> void:
+game/tests/run_rung01_replan2_layout.gd:25:	await _assert_polygon_stack(ctx, Vector2i(1280, 800))
+game/tests/run_rung01_replan2_layout.gd:26:	await _assert_polygon_stack(ctx, Vector2i(1366, 768))
+game/tests/run_rung01_replan2_layout.gd:31:func _assert_polygon_stack(ctx: FilmContext, size: Vector2i) -> void:
+game/tests/run_rung01_replan2_pointer.gd:31:func test_polygon_mouseup_does_not_commit(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_pointer.gd:66:func test_typed_canvas_click_af20(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_pointer.gd:99:	_assert_hex_flats(sm)
+game/tests/run_rung01_replan2_pointer.gd:102:func test_esc_from_hud_w(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_pointer.gd:142:func test_digits_before_camera(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan2_pointer.gd:206:func _assert_hex_flats(sm: SketchMode) -> void:
+game/tests/run_rung01_replan2_shell.gd:150:func test_palette_order() -> void:
+game/tests/run_rung01_replan2_shell.gd:189:func test_file_new_stays_empty() -> void:
+game/tests/run_rung01_replan2_shell.gd:234:func test_esc_closes_file_menu_and_selection() -> void:
+game/tests/run_rung01_replan2_shell.gd:285:func test_last_commit_text_status() -> void:
+game/tests/run_rung01_replan2_shell.gd:334:func test_exit_sketch_empty_confirm() -> void:
+game/tests/run_rung01_replan2_shell.gd:387:func test_exit_sketch_with_geometry() -> void:
+game/tests/run_rung01_replan2_shell.gd:427:func test_export_3mf_typed_path() -> void:
+game/tests/run_rung01_replan3_blank.gd:59:func test_tangent_blank_and_open_vertex() -> void:
+game/tests/run_rung01_replan3_blank.gd:113:	await _assert_thin_off(ctx)
+game/tests/run_rung01_replan3_blank.gd:144:func test_jaw_angle_held() -> void:
+game/tests/run_rung01_replan3_blank.gd:238:func _assert_thin_off(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_distance.gd:40:func test_published_api(main) -> void:
+game/tests/run_rung01_replan3_distance.gd:69:func test_readout_layout(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_distance.gd:107:func test_unparseable_stays_20(main) -> void:
+game/tests/run_rung01_replan3_distance.gd:162:func test_typed_distance_without_enter(main) -> void:
+game/tests/run_rung01_replan3_distance.gd:222:func test_enter_commits_7_5(main) -> void:
+game/tests/run_rung01_replan3_fillet.gd:35:func test_plate_slot_fillets(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_input.gd:11:	_assert_source_hygiene()
+game/tests/run_rung01_replan3_input.gd:34:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan3_input.gd:46:func test_unfocused_distance_75(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_input.gd:91:func test_preview_digits_go_to_dim(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_input.gd:122:func test_key1_frames_front_outside_sketch(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_input.gd:137:func test_up_to_surface_face_pick(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_shell.gd:150:func test_rail_extrude() -> void:
+game/tests/run_rung01_replan3_shell.gd:237:func test_export_absolute_path() -> void:
+game/tests/run_rung01_replan3_timeline.gd:13:	_assert_no_cheats()
+game/tests/run_rung01_replan3_timeline.gd:34:func _assert_no_cheats() -> void:
+game/tests/run_rung01_replan3_timeline.gd:50:func test_enter_commits_distance_14(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_timeline.gd:75:func test_click_away_then_export_thick(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_timeline.gd:107:func test_junk_does_not_write_14(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan3_timeline.gd:144:func test_cancel_rolls_back_preview(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan4_numeric.gd:16:	_assert_source_hygiene()
+game/tests/run_rung01_replan4_numeric.gd:24:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan4_numeric.gd:103:func test_circles_replace_and_layout() -> void:
+game/tests/run_rung01_replan4_numeric.gd:123:	_assert_readout_layout(chrome)
+game/tests/run_rung01_replan4_numeric.gd:179:func test_distance_75_extrude() -> void:
+game/tests/run_rung01_replan4_numeric.gd:228:func test_junk_distance_does_not_extrude() -> void:
+game/tests/run_rung01_replan4_numeric.gd:269:func _assert_readout_layout(chrome: SketchContextChrome) -> void:
+game/tests/run_rung01_replan4_smartdim.gd:14:	_assert_source_hygiene()
+game/tests/run_rung01_replan4_smartdim.gd:20:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan4_smartdim.gd:36:func test_smart_dim_first_key_replace() -> void:
+game/tests/run_rung01_replan5_face.gd:15:	_assert_source_hygiene()
+game/tests/run_rung01_replan5_face.gd:23:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan5_face.gd:96:func test_opposite_face_cut() -> void:
+game/tests/run_rung01_replan5_face.gd:157:func test_orbit_then_front_click_and_right_cancel() -> void:
+game/tests/run_rung01_replan5_face.gd:212:func test_dim_and_smartdim_focus() -> void:
+game/tests/run_rung01_replan5_session.gd:14:	_assert_source_hygiene()
+game/tests/run_rung01_replan5_session.gd:20:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan5_session.gd:44:func test_discard_open_profile_then_circle() -> void:
+game/tests/run_rung01_replan5_smartdim.gd:14:	_assert_source_hygiene()
+game/tests/run_rung01_replan5_smartdim.gd:20:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan5_smartdim.gd:44:func test_nut_smart_dim_and_failed_coincident() -> void:
+game/tests/run_rung01_replan5_trim.gd:16:	_assert_source_hygiene()
+game/tests/run_rung01_replan5_trim.gd:22:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan5_trim.gd:61:func test_perpendicular_then_parallel_trim() -> void:
+game/tests/run_rung01_replan6_chrome.gd:18:	_assert_source_hygiene()
+game/tests/run_rung01_replan6_chrome.gd:25:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan6_chrome.gd:111:func test_exit_sketch_and_radius_blank() -> void:
+game/tests/run_rung01_replan6_chrome.gd:125:	_assert_finish_bar_layout(ctx, chrome)
+game/tests/run_rung01_replan6_chrome.gd:161:func test_extrude_blank_75() -> void:
+game/tests/run_rung01_replan6_chrome.gd:200:func _assert_finish_bar_layout(ctx: FilmContext, chrome: SketchContextChrome) -> void:
+game/tests/run_rung01_replan6_cut.gd:18:	_assert_source_hygiene()
+game/tests/run_rung01_replan6_cut.gd:24:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan6_cut.gd:68:func test_offset_cutter_jaw_cut() -> void:
+game/tests/run_rung01_replan6_export.gd:15:	_assert_source_hygiene()
+game/tests/run_rung01_replan6_export.gd:28:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan6_smartdim.gd:15:	_assert_source_hygiene()
+game/tests/run_rung01_replan6_smartdim.gd:22:func _assert_source_hygiene() -> void:
+game/tests/run_rung01_replan6_smartdim.gd:66:func test_second_centre_opens_popup() -> void:
+game/tests/run_rung01_replan6_smartdim.gd:118:func test_right_half_head_stays_plus_x() -> void:
+game/tests/run_rung01_replan7_facepick.gd:34:func test_face_click_beats_hidden_pad() -> void:
+game/tests/run_rung01_replan8_cut.gd:36:func test_cut_guard() -> void:
+game/tests/run_rung01_replan8_esc.gd:19:func test_esc_ladder() -> void:
+game/tests/run_rung01_replan8_esc.gd:53:func test_one_click_face() -> void:
+game/tests/run_rung01_replan8_rail.gd:22:func test_rail() -> void:
+game/tests/run_rung01_replan8_shaft.gd:20:func test_shaft_web() -> void:
+game/tests/run_rung01_replan8_shaft.gd:89:func test_refuses_non_circles() -> void:
+game/tests/run_rung01_replan8_shaft.gd:114:func test_mouse_select_then_chip() -> void:
+game/tests/run_rung01_replan9_chip.gd:17:func test_chip_highlight() -> void:
+game/tests/run_rung01_replan9_dim.gd:28:func test_centre_then_centre() -> void:
+game/tests/run_rung01_replan9_dim.gd:67:func test_centre_then_edge() -> void:
+game/tests/run_rung01_replan9_dim.gd:84:func test_esc_drops_pick() -> void:
+game/tests/run_rung01_replan9_dirty.gd:17:func test_autosave_dirty() -> void:
+game/tests/run_rung01_replan_finishbar.gd:54:func test_distance_and_thin(main) -> void:
+game/tests/run_rung01_replan_finishbar.gd:119:func test_up_to_surface(main) -> void:
+game/tests/run_rung01_replan_finishbar.gd:161:func test_dim_typing(main) -> void:
+game/tests/run_rung01_replan_finishbar.gd:209:func test_across_flats_suffix(main) -> void:
+game/tests/run_rung01_replan_input.gd:81:func test_esc_focus_and_ctrl_a(main) -> void:
+game/tests/run_rung01_replan_input.gd:150:func test_face_pick_and_dim_focus(main) -> void:
+game/tests/run_rung01_replan_input.gd:210:func test_dim_popup_fits_angle(main) -> void:
+game/tests/run_rung01_replan_shell.gd:71:func test_export_dialog() -> void:
+game/tests/run_rung01_replan_shell.gd:202:func test_unhandled_esc() -> void:
+game/tests/run_rung01_replan_shell.gd:245:func test_dim_rejected_status() -> void:
+game/tests/run_rung01_replan_sketch.gd:39:func test_polygon_af_and_circle(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan_sketch.gd:53:	_assert_hex_flats(sm)
+game/tests/run_rung01_replan_sketch.gd:84:func test_tangent_blank(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan_sketch.gd:143:func test_centre_rect_dims(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan_sketch.gd:197:func test_single_line_angle(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan_sketch.gd:230:func test_to_face_needs_a_face(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan_sketch.gd:255:func test_thin_wall_status(ctx: FilmContext) -> void:
+game/tests/run_rung01_replan_sketch.gd:301:func _assert_hex_flats(sm: SketchMode) -> void:

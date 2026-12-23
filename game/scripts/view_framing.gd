@@ -112,8 +112,8 @@ func _on_sketch_camera_moved() -> void:
 		return
 	var hold: bool = sm._label_restack_hold != 0 and sm._label_restack_hold == sm._camera_reassert_gen
 	if not hold and not sm.dimensions.is_empty() and sm._dimension_labels != null:
-		sm._rebuild_constraint_glyphs()
-		sm._resolve_label_overlaps()
+		sm._ensure_label_layout()._rebuild_constraint_glyphs()
+		sm._ensure_label_layout()._resolve_label_overlaps()
 		var li := 0
 		for dim in sm.dimensions:
 			if typeof(dim) != TYPE_DICTIONARY or dim.get("label_pos", null) == null:
@@ -122,10 +122,10 @@ func _on_sketch_camera_moved() -> void:
 				break
 			var lab := sm._dimension_labels.get_child(li) as Label3D
 			if lab != null:
-				lab.offset = sm._dimension_label_offset_px(dim)
+				lab.offset = sm._ensure_label_layout()._dimension_label_offset_px(dim)
 				lab.position = sm._to3(dim["label_pos"] as Vector2) + sm.plane_normal() * 0.2
 			li += 1
-	sm._rebuild_constraint_glyphs()
+	sm._ensure_label_layout()._rebuild_constraint_glyphs()
 
 
 func _frame_new_body() -> void:

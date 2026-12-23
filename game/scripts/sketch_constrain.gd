@@ -93,7 +93,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 				cid = SketchVertical.apply(sm.sketch, sm.selected, sm.selected_roles)
 				added = cid != ""
 				if not added:
-					if sm._endpoint_pick() and sm._endpoint_count() < 2:
+					if sm._ensure_click_targets()._endpoint_pick() and sm._ensure_click_targets()._endpoint_count() < 2:
 						last_relation_note = "Vertical needs two endpoints"
 						sm.status.emit(last_relation_note)
 					return ""
@@ -101,7 +101,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 				cid = SketchHorizontal.apply(sm.sketch, sm.selected, sm.selected_roles)
 				added = cid != ""
 				if not added:
-					if sm._endpoint_pick() and sm._endpoint_count() < 2:
+					if sm._ensure_click_targets()._endpoint_pick() and sm._ensure_click_targets()._endpoint_count() < 2:
 						last_relation_note = "Horizontal needs two endpoints"
 						sm.status.emit(last_relation_note)
 					return ""
@@ -203,7 +203,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 		sm._undo_note("Dimension")
 	# Record dimensional constraints (distance/radius, or any with a numeric value).
 	if type == "distance" or type == "radius" or type == "diameter" or type == "angle" or absf(value) > 0.0:
-		sm._record_dimension(type, sm.selected.duplicate(), value, cid)
+		sm._ensure_dimension_values()._record_dimension(type, sm.selected.duplicate(), value, cid)
 	var res: Dictionary = run_solve()
 	if str(res.get("status", "")) == "failed" and cid != "":
 		# Same as a failed drag: drop the relation that did not stick and
@@ -218,7 +218,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 		res = run_solve()
 		sm.status.emit(last_relation_note)
 		sm._redraw()
-		sm._redraw_selected()
+		sm._ensure_contour()._redraw_selected()
 		return "failed"
 	# Only name a leftover as redundant when the constraint just added is in
 	# that set. A prior Tangent leftover must not overwrite "Vertical".
@@ -230,9 +230,9 @@ func constrain(type: String, value: float = 0.0) -> String:
 	if type in ["tangent", "parallel", "perpendicular", "equal", "coincident",
 			"concentric", "midpoint", "collinear"]:
 		var empty_ids: Array[String] = []
-		sm._set_selected(empty_ids)
+		sm._ensure_click_targets()._set_selected(empty_ids)
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	return res["status"]
 
 
@@ -262,7 +262,7 @@ func toggle_construction_selected() -> void:
 			any_on = true
 	var removed = 0
 	if any_on:
-		var sides = sm._jaw_long_sides()
+		var sides = sm._ensure_jaw_trim()._jaw_long_sides()
 		if sides.size() == 2:
 			var drop: Array[String] = []
 			for id in sm.sketch.entity_ids():
@@ -273,7 +273,7 @@ func toggle_construction_selected() -> void:
 				var info: Dictionary = sm.sketch.entity_info(id)
 				if str(info.get("type", "")) != "line":
 					continue
-				if sm._line_is_jaw_cutter_candidate(info["start"], info["end"], sides):
+				if sm._ensure_jaw_trim()._line_is_jaw_cutter_candidate(info["start"], info["end"], sides):
 					# Only drop when the line we just turned on is itself a jaw candidate.
 					var turned_on_is_candidate = false
 					for sel in sm.selected:
@@ -282,7 +282,7 @@ func toggle_construction_selected() -> void:
 						var si: Dictionary = sm.sketch.entity_info(sel)
 						if str(si.get("type", "")) != "line":
 							continue
-						if sm._line_is_jaw_cutter_candidate(si["start"], si["end"], sides):
+						if sm._ensure_jaw_trim()._line_is_jaw_cutter_candidate(si["start"], si["end"], sides):
 							turned_on_is_candidate = true
 					if turned_on_is_candidate:
 						drop.append(id)
@@ -294,7 +294,7 @@ func toggle_construction_selected() -> void:
 	else:
 		sm.status.emit("Construction " + ("on" if any_on else "off"))
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 
 
 
@@ -424,7 +424,7 @@ func _coincident_line_to_curve() -> String:
 				var info: Dictionary = sm.sketch.entity_info(oid)
 				if not _is_curve_kind(str(info.get("type", ""))):
 					continue
-				var d = sm._entity_distance(info, p)
+				var d = sm._ensure_click_targets()._entity_distance(info, p)
 				if d < best_d:
 					best_d = d
 					curve_id = str(oid)
@@ -474,7 +474,7 @@ func run_solve() -> Dictionary:
 	# geometry exists — not only while a live Ø33 circle is still in the
 	# profile (hex trim can drop it), and not while the C is still a
 	# closed ellipse (that froze walk-7 R15 at the unconstrained 3-point).
-	var c_head = sm._snapshot_c_head()
+	var c_head = sm._ensure_tutorial_repairs()._snapshot_c_head()
 	var res: Dictionary = sm.sketch.solve()
 	sm.last_dofs = res["dofs"]
 	sm.last_solve_status = res["status"]
@@ -491,9 +491,9 @@ func run_solve() -> Dictionary:
 	if sm.last_solve_status == "failed":
 		_weld_coincident_line_ends()
 	if not c_head.is_empty():
-		sm._restore_c_head_geometry(c_head)
-	elif sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._front_c_ring_present():
-		sm._ensure_c_pad_recipe()
+		sm._ensure_tutorial_repairs()._restore_c_head_geometry(c_head)
+	elif sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._ensure_tutorial_repairs()._front_c_ring_present():
+		sm._ensure_tutorial_repairs()._ensure_c_pad_recipe()
 	return res
 
 
@@ -636,7 +636,7 @@ func _entity_has_driving_angle(eid: String) -> bool:
 ## `_infer_on_circle`.
 func _pin_tangent_contact(lid: String, role: String, circle_id: String, p: Vector2) -> void:
 	var sm = host
-	if sm.sketch == null or lid == "" or circle_id == "" or sm._shaft_has_tangent_pin(lid, role):
+	if sm.sketch == null or lid == "" or circle_id == "" or sm._ensure_tutorial_repairs()._shaft_has_tangent_pin(lid, role):
 		return
 	var info: Dictionary = sm.sketch.entity_info(circle_id)
 	if info.is_empty():

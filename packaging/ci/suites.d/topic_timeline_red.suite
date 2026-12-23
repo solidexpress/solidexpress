@@ -1,0 +1,4 @@
+script=tests/topic/run_topic_timeline_red.gd
+tier=known-red
+timeout=180
+reason=product: check_rung01.py thick says the grip slot is not open from the top on an exported 14 mm mesh that passes bbox Z and both fillets. Ruled out the export path and the distance commit.

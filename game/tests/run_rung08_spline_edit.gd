@@ -17,7 +17,7 @@ func _init() -> void:
 	var fit := PackedVector2Array([
 		Vector2(0, 0), Vector2(10, 8), Vector2(20, -4), Vector2(30, 6), Vector2(40, 0)])
 	var sid: String = sm.sketch.add_spline(fit)
-	sm._set_selected([sid])
+	sm._ensure_click_targets()._set_selected([sid])
 	sm._redraw()
 	await process_frame
 	var info: Dictionary = sm.sketch.entity_info(sid)

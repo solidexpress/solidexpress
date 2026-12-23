@@ -30,8 +30,8 @@ static func rect_of(sm: SketchMode, lab: Label3D, cam: Camera3D = null) -> Rect2
 	if cam == null:
 		cam = sm.get_viewport().get_camera_3d()
 	var anchor := cam.unproject_position(lab.global_position)
-	var k: float = sm._label_px_scale(cam)
-	var size := sm._dimension_label_size_px(str(lab.text)) * k
+	var k: float = sm._ensure_label_layout()._label_px_scale(cam)
+	var size := sm._ensure_label_layout()._dimension_label_size_px(str(lab.text)) * k
 	var off := lab.offset
 	var centre := anchor + Vector2(off.x * k, -off.y * k)
 	return Rect2(centre - size * 0.5, size)
@@ -41,9 +41,9 @@ static func first_glyph(sm: SketchMode, lab: Label3D) -> Vector2:
 	var rect := rect_of(sm, lab)
 	var text := str(lab.text)
 	var cam := sm.get_viewport().get_camera_3d()
-	var k: float = sm._label_px_scale(cam)
+	var k: float = sm._ensure_label_layout()._label_px_scale(cam)
 	var glyph := text.substr(0, 1) if text.length() > 0 else "0"
-	var one: Vector2 = sm._dimension_label_size_px(glyph) * k
+	var one: Vector2 = sm._ensure_label_layout()._dimension_label_size_px(glyph) * k
 	return Vector2(rect.position.x + one.x * 0.5, rect.get_center().y)
 
 

@@ -1,0 +1,4 @@
+script=tests/topic/run_topic_input_red.gd
+tier=known-red
+timeout=180
+reason=product: a canvas click at the viewport center leaves the dim LineEdit focused after return_viewport_keys. Ruled out a press on the field itself.

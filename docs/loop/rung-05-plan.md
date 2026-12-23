@@ -134,7 +134,7 @@ Do not edit `docs/plan/STATUS.md`. Do not commit `.webm`, `.mp4`, `.avi`, `.mov`
 ## BUILD agent rules
 
 - One commit per WP: `Rung 5 WP<n>: <title>`. Push after each commit. Do not open a PR.
-- **Revert.** If that WP's cheap check is still red after two honest attempts, `git revert` the commit, write one line in `docs/plan/roadmap.md` §9 naming the check, and continue. Do not loosen a tolerance, drop a `--only`, or edit the tier to get green.
+- **Revert.** If that WP's cheap check is still red after two honest attempts, `git revert` the commit, write one line in `docs/plan/ROADMAP.md` §9 naming the check, and continue. Do not loosen a tolerance, drop a `--only`, or edit the tier to get green.
 - No new third-party dependency.
 
 Cheap checks (not the full pass):

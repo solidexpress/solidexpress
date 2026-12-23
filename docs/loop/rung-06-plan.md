@@ -224,7 +224,7 @@ Visual WPs **keep rungs 1–5 green** by updating the tests that pin the old `Co
 ## BUILD agent rules
 
 - One commit per WP: `Rung 6 WP<n>: <title>`. Push after each commit. Do not open a PR.
-- **Revert.** If that WP's cheap check is still red after two honest attempts, `git revert` the commit, write one line in `docs/plan/roadmap.md` §9 naming the check, and continue. Do not loosen a tolerance, drop a `--only`, or edit the tier to get green. WP7 is the exception in its own section: skip it when the checker already passes; revert it when the arc spine is worse than the polyline.
+- **Revert.** If that WP's cheap check is still red after two honest attempts, `git revert` the commit, write one line in `docs/plan/ROADMAP.md` §9 naming the check, and continue. Do not loosen a tolerance, drop a `--only`, or edit the tier to get green. WP7 is the exception in its own section: skip it when the checker already passes; revert it when the arc spine is worse than the polyline.
 - **★** Only WP7. Do not start it unless WP6's exported solid fails `check_rung06.py sweep` (or `final` if sweep is not yet exported).
 - No new third-party dependency. PlaneGCS Ellipse in `thirdparty/planegcs` is already in-tree.
 

@@ -383,7 +383,7 @@ func _walk(ctx: FilmContext) -> Dictionary:
 	check(err == "", "second trim click status clean" if err == "" else err)
 	check(SketchMode.profile_is_closed(sm.sketch), "jaw profile still closed after the second trim click")
 	print("  B15.3 trim chain")
-	check(FileAccess.file_exists("res://tests/run_rung01_replan15_jawstub.gd"),
+	check(FileAccess.file_exists("res://topic_src/chunk_replan15_jawstub.gd"),
 			"B15.3 the Line-cutter chain suite exists")
 	chrome = ctx.main.sketch_chrome
 	await _pick_op(_finish_op(ctx), 1)
@@ -608,7 +608,7 @@ func _edit_jaw_to_21(ctx: FilmContext, jaw_sketch: String) -> void:
 	check(di >= 0, "jaw width dimension restored")
 	if di < 0:
 		return
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 	check(lp != null, "jaw width label has a position")
 	if lp == null:
 		return
@@ -626,7 +626,7 @@ func _edit_jaw_to_21(ctx: FilmContext, jaw_sketch: String) -> void:
 	var ang_i := _dim_index(sm, "angle")
 	var ang_shown := -1.0
 	if ang_i >= 0:
-		ang_shown = absf(float(sm._dimension_display_value(sm.dimensions[ang_i])))
+		ang_shown = absf(float(sm._ensure_label_layout()._dimension_display_value(sm.dimensions[ang_i])))
 	check(absf(ang_shown - 45.0) <= TOL, "jaw angle stays 45° after the width edit (got %.3f)" % ang_shown)
 	var orient := _long_side_angle_deg(sm)
 	check(absf(orient - 45.0) <= TOL, "jaw long side is still 45° (got %.3f)" % orient)
@@ -3027,7 +3027,7 @@ func _assert_trim_typed_labels(ctx: FilmContext) -> void:
 					if str(id) == floor_id:
 						hit = true
 						break
-			if hit or (floor_id == "" and sm._dimension_label_text(dim) == sm._format_dimension(20.0)):
+			if hit or (floor_id == "" and sm._ensure_label_layout()._dimension_label_text(dim) == sm._ensure_dimension_values()._format_dimension(20.0)):
 				widths.append(dim)
 		elif t == "angle":
 			var hit_a := false
@@ -3038,17 +3038,17 @@ func _assert_trim_typed_labels(ctx: FilmContext) -> void:
 			if hit_a:
 				angles.append(dim)
 			elif walls.is_empty():
-				var at := sm._dimension_label_text(dim)
+				var at := sm._ensure_label_layout()._dimension_label_text(dim)
 				if at == "45°" or at.begins_with("45"):
 					angles.append(dim)
 	check(widths.size() == 1, "B13.7 exactly one width label (got %d)" % widths.size())
 	check(angles.size() == 1, "B13.7 exactly one angle label (got %d)" % angles.size())
 	if not widths.is_empty():
-		var wt := sm._dimension_label_text(widths[0])
-		check(wt == "20" or wt == sm._format_dimension(20.0),
+		var wt := sm._ensure_label_layout()._dimension_label_text(widths[0])
+		check(wt == "20" or wt == sm._ensure_dimension_values()._format_dimension(20.0),
 				"B13.7 width label reads 20 (got `%s`)" % wt)
 	if not angles.is_empty():
-		var at := sm._dimension_label_text(angles[0])
+		var at := sm._ensure_label_layout()._dimension_label_text(angles[0])
 		check(at == "45°" or at.begins_with("45"),
 				"B13.7 angle label reads 45° (got `%s`)" % at)
 	var wall := _long_side_angle_deg(sm)
@@ -3151,9 +3151,9 @@ func _edit_rect_labels(ctx: FilmContext) -> void:
 	var width_shown := -1.0
 	var ang_shown := -1.0
 	if width_i >= 0:
-		width_shown = float(sm._dimension_display_value(sm.dimensions[width_i]))
+		width_shown = float(sm._ensure_label_layout()._dimension_display_value(sm.dimensions[width_i]))
 	if ang_i >= 0:
-		ang_shown = absf(float(sm._dimension_display_value(sm.dimensions[ang_i])))
+		ang_shown = absf(float(sm._ensure_label_layout()._dimension_display_value(sm.dimensions[ang_i])))
 	check(absf(width_shown - 20.0) <= TOL, "jaw width label is 20 (got %.3f)" % width_shown)
 	check(absf(ang_shown - 45.0) <= 0.05, "edited angle is 45 ± 0.05 (got %.3f)" % ang_shown)
 	var orient := _long_side_angle_deg(sm)
@@ -3208,7 +3208,7 @@ func _edit_drawn_jaw_label(ctx: FilmContext, degree: bool, text: String) -> void
 
 func _edit_label(ctx: FilmContext, index: int, text: String, glyph: String = "first") -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[index])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[index])
 	check(lp != null, "dimension label has a position")
 	if lp == null:
 		return
@@ -3235,12 +3235,12 @@ func _label_glyph_screen(ctx: FilmContext, index: int, glyph: String) -> Vector2
 	var dim: Dictionary = sm.dimensions[index]
 	var lp: Variant = dim.get("label_pos", null)
 	if lp == null:
-		lp = sm._dimension_label_pos2(dim)
+		lp = sm._ensure_label_layout()._dimension_label_pos2(dim)
 	var anchor := FilmUI.model_to_screen(ctx, sm.to_model(lp as Vector2))
-	var k: float = sm._label_px_scale(cam)
-	var rect: Rect2 = sm._dimension_label_rect(dim, anchor, k)
-	var text := str(dim.get("label_text", sm._dimension_label_text(dim)))
-	var one: Vector2 = sm._dimension_label_size_px(text.substr(0, 1) if glyph == "first" else text.substr(text.length() - 1)) * k
+	var k: float = sm._ensure_label_layout()._label_px_scale(cam)
+	var rect: Rect2 = sm._ensure_label_layout()._dimension_label_rect(dim, anchor, k)
+	var text := str(dim.get("label_text", sm._ensure_label_layout()._dimension_label_text(dim)))
+	var one: Vector2 = sm._ensure_label_layout()._dimension_label_size_px(text.substr(0, 1) if glyph == "first" else text.substr(text.length() - 1)) * k
 	var x := rect.position.x + one.x * 0.5 if glyph == "first" else rect.end.x - one.x * 0.5
 	return Vector2(x, rect.get_center().y)
 
@@ -3452,7 +3452,7 @@ func _dim_index_near(sm: SketchMode, type_name: String, value: float) -> int:
 		var dim: Dictionary = sm.dimensions[i]
 		if str(dim.get("type", "")) != type_name:
 			continue
-		var shown := sm._dimension_display_value(dim)
+		var shown := sm._ensure_label_layout()._dimension_display_value(dim)
 		var d := absf(shown - value)
 		if d < best_d:
 			best_d = d
@@ -4561,7 +4561,7 @@ func _b15_contour_row(ctx: FilmContext) -> void:
 		idx = int(sm.sketch.region_at(uv.x, uv.y))
 	check(idx >= 0, "B15.2 region_at inside fallback circle (got %d)" % idx)
 	if idx >= 0:
-		sm._apply_region_pick(idx)
+		sm._ensure_click_targets()._apply_region_pick(idx)
 	await process_frame
 	await process_frame
 	var st: Dictionary = sm.contour_highlight_state()

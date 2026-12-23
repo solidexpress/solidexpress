@@ -97,7 +97,7 @@ func test_drag_cancel() -> void:
 	var id: String = sm.sketch.add_line(x1, y1, x2, y2)
 	var before: PackedFloat64Array = sm.sketch.entity_info(id).get("params")
 	sm.set_tool(SketchMode.Tool.SELECT)
-	sm._set_selected([id])
+	sm._ensure_click_targets()._set_selected([id])
 	sm.begin_drag(Vector2(x1, y1))
 	if sm._drag.is_empty():
 		sm._drag = {

@@ -87,7 +87,7 @@ func _radius_dim(ctx: FilmContext, arc_id: String, value: float) -> void:
 	var di := _radius_index(sm)
 	if di < 0:
 		return
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 	if lp == null:
 		return
 	await FilmSteps.click_uv(ctx, lp as Vector2, "Edit radius", SPAN)

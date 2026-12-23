@@ -29,7 +29,7 @@ func test_expr_dim_via_sketch_mode(main) -> void:
 	sm.sketch.add_constraint("fix", [{"entity": o, "role": "self"}], 0.0)
 	sm.sketch.add_constraint("coincident", [
 		{"entity": o, "role": "self"}, {"entity": ln, "role": "start"}], 0.0)
-	sm._set_selected([ln])
+	sm._ensure_click_targets()._set_selected([ln])
 	sm.constrain("distance", 10.0)
 	check(sm.dimensions.size() >= 1, "dimension recorded")
 	var st: String = sm.set_dimension_value(sm.dimensions.size() - 1, "=w/2")

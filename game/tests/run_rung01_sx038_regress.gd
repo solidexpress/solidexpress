@@ -6,7 +6,7 @@
 # the sketch clears the host face and its frozen hover.
 # Run: LD_LIBRARY_PATH=/opt/occt-8.0.1/lib DISPLAY=:1 \
 #   tools/godot/godot --headless --path game --script tests/run_rung01_sx038_regress.gd
-extends "res://tests/run_rung01_replan17_walk.gd"
+extends "res://topic_src/replan17_walk_shim.gd"
 
 const LIMIT := "Fillet r=1.50 exceeds the 1.250 mm limit set by the 150.000 mm line edge — click it again to remove it, or reduce Radius"
 
@@ -97,7 +97,7 @@ func _n14_host_face(ctx: FilmContext) -> void:
 	await _save_shortcut(ctx)
 	_grab()
 	check(_grab().begins_with("Saved"), "wrench saved before opening blank (`%s`)" % _grab())
-	var path := _blank_sxp if _blank_sxp != "" else OUT.path_join("blank.sxp")
+	var path: String = _blank_sxp if _blank_sxp != "" else OUT.path_join("blank.sxp")
 	await _open_sxp(ctx, path)
 	_grab()
 	check(_grab().begins_with("Opened ") and _grab().contains("blank.sxp"),

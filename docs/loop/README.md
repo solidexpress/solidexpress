@@ -1,5 +1,7 @@
 # Loop docs
 
+Priority order: [`docs/plan/ROADMAP.md`](../plan/ROADMAP.md). Training ladder: [`docs/plan/ladder.md`](../plan/ladder.md). Stage 1: [`stage1-callgraph.md`](stage1-callgraph.md), [`stage1-lib-progress.md`](stage1-lib-progress.md).
+
 What remains here is the live contract, not the per-round plans:
 
 - `automation-bridge.md` — test-only localhost JSON bridge (`SX_AUTOMATION=1`)

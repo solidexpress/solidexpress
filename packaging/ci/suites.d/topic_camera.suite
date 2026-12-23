@@ -1,0 +1,3 @@
+script=tests/topic/run_topic_camera.gd
+tier=full
+timeout=1560

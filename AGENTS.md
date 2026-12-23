@@ -8,7 +8,7 @@ repeating it. Index: [`docs/plan/README.md`](docs/plan/README.md).
 
 | Question | File |
 |----------|------|
-| What / order / whose tool | `docs/plan/roadmap.md`, `docs/survey/tool-approaches.md` |
+| What / order / whose tool | `docs/plan/ROADMAP.md`, `docs/plan/ladder.md`, `docs/survey/tool-approaches.md` |
 | How it must land (chrome, film) | `docs/plan/landing-protocol.md` |
 | What has shipped | `docs/plan/STATUS.md` |
 | Architecture / licenses | `docs/plan/implementation-plan.md` |

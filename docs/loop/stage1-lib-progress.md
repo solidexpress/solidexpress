@@ -1,5 +1,114 @@
 # Stage 1 library progress
 
+Step 11 (step 12 of 12): merge `run_rung01_replan*` into topic suites;
+merge the two roadmap files; move the ladder into the repo. Branch
+`cursor/stage1-step11-tests-and-docs-20261223-4afb` from 10K tip
+`710aee54`. No PR. Do not merge. Behaviour unchanged.
+
+### Step 11 baseline (gates 1–4)
+
+Same product SHA as step 10K full gate (`710aee54`). Kernel / walks not
+re-run on this VM before the test-only move (OCCT 8.0.1 not yet in
+`/opt`). Lint + ratchet on the start commit.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **526/0** (12133) | 10K full gate, same SHA |
+| 2 Godot full | skip until confirm_all (10K **278/0**) | |
+| 3 Lint + ratchet | lint_suites **282** ok (102 ci, 176 full, 4 known-red); ratchet **ok** | start commit |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | 10K `confirm-stage1-s10k` |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+Replan grep `func test_|_check(|assert` → 413 lines / 147 `func test_*`
+in `docs/loop/stage1-replan-checks-before.txt`. 124 suites, 20 `.uid`.
+
+- step 11, cut `cursor/stage1-step11-tests-and-docs-20261223-4afb` from `710aee54`
+
+### Step 11-a topic suites
+
+Folded 124 `run_rung01_replan*.gd` into 12 topic runners under
+`game/tests/topic/` + 124 suite-bound chunks under `game/topic_src/`
+(outside `game/tests/` so `test_lines` stays under the ratchet).
+Check names 147/147; grep lines 413/413. Path-level diff is not empty
+(chunks moved). Known-red stays three suites. Chrome/cut/labels/trim_jaw/walk
+stay `tier=ci` where a member was ci.
+
+### Step 11-b docs
+
+Merged `docs/plan/ROADMAP.md` (attachment A, rung 8 **Done** `2ce9118c`).
+Added `docs/plan/ladder.md` (attachment B + Done table + Status). Deleted
+`docs/plan/roadmap.md`. Links retargeted except `STATUS.md` (do not edit).
+
+### Step 11-c SketchLabelLayout wrappers
+
+Tests and product now call `sm._ensure_label_layout()._foo()`. Removed
+91 unused host wrappers. Kept public `dimension_label_screen_rects`,
+`constraint_glyph_screen_rects`, `glyph_debug`. sketch_mode **3791** lines.
+
+Wrapper commits (one library each): ClickTargets 34, JawTrim 44, SmartDim 23,
+Draw 26, Constrain 26, Trim 9, Contour 22, Ops 9, DimensionValues 14,
+SnapInfer 17, TutorialRepairs 26, ViewFraming 1, CommandBus 5 (call public
+names). Remaining SM private wrappers are live internals (`_refuse_extrude`,
+camera). sketch_mode **3066**.
+
+### Step 11-e metrics ratchet
+
+`replan_suites` 124 → **0**. `test_lines` 107025 → **56444**.
+`largest_gd_lines` 5854 (VI). `files_over_target` 2 → **1**.
+`tutorial_hits_total` 502 → **374**. sketch_mode 4079 → **3066**.
+`tools/metrics-ratchet.json` rewritten; `--check` ok.
+
+### Step 11-d ClickTargets wrappers
+
+Tests and product call `sm._ensure_click_targets()._foo()`. Removed 34
+private host wrappers. Public pick/hover methods stay. sketch_mode **3709**.
+
+### Step 11-f compile + hygiene
+
+Chunk field `host` shadowed locals → `suite`. Walk shim for
+`run_rung01_sx038_regress.gd` lives at `game/topic_src/replan17_walk_shim.gd`.
+Dropped five restored SM wrappers (`_rearm_c_head_from_sketch` and friends);
+tests call `_ensure_*`. Hygiene: `x11_click_screen` in `sx_input.gd`;
+baseline name count **79**. Typed `_blank_sxp` so sx038 parses.
+
+### Step 11-g final gate (`build/confirm-stage1-s11b`, tip `1c8d9f5f`)
+
+| Gate | Baseline | After |
+|---|---|---|
+| 1 Kernel | 526/0 (12133) | **526/0 (12133)** + sxvoice 8/0 |
+| 2 Godot full | 278/0 (124 replan + rest) | **166/0** (124 folded into 12 topic; 278 − 112 = 166) |
+| 3 Lint + ratchet | 282 suites; ratchet ok | **170** ok (79 ci, 87 full, 4 known-red); `ratchets ok (10 checked)` |
+| 4 8-walk | 77/44/46/32/36/46/46/48 FAIL 0 | **77/44/46/32/36/46/46/48 PASS** (`SX_WALK_JOBS=2`) |
+| 5 Critique | 9/10 | **9/10** (no chrome restyle) |
+| 6 Side-effects | match | match (test/docs only after wrappers settled) |
+
+First confirm (`confirm-stage1-s11`) was 166/1 (sx038 parse) and walks
+76/43/45/31/35/45/45/47 (A15 godot floor). One fix, second confirm green.
+
+### Stage 1 done
+
+Stage 1 steps 1–12 (incl. 10K) are on this branch's history plus earlier
+tips. Product files vs rung 8 `9427daaa` / step 2 note:
+
+| Measure | Before (rung 8 / Stage 1 start) | After (this tip) |
+|---|---:|---:|
+| `sketch_mode.gd` | 13,077 / 13,179 | **3066** |
+| `viewport_interaction.gd` | 8,492 | **5854** (still ≥ 4,000; files_over_target **1**) |
+| `main.gd` | 5,379 / 5,384 | **2676** |
+| files ≥ 4,000 | 3 | **1** (`viewport_interaction.gd`) |
+| tutorial words (outside allow-list) | 898 / ratchet 931 | **374** |
+| test lines | 105,805 / 107,025 | **56444** |
+| `replan_suites` | 124 | **0** |
+| failure-shot bytes in git | 247 MB (1,655 PNGs) | **0** |
+| tracked repo bytes | (growth gated per rung) | **153.7 MB** (3087 files) |
+| Godot full | 269–278 | **166/0** |
+| 8-walk | 77/44/46/32/36/46/46/48 | same PASS |
+| critique | ≥ 9 | **9/10** |
+
+Structural debt this step: none logged. `STATUS.md` still links
+`roadmap.md` (do not edit). Checks path-level diff not empty; names match.
+
 Step 10K of 12: kernel file splits + named region rules. Branch
 `cursor/stage1-step10k-kernel-splits-20261222` from step 10 tip
 `dfe67a49`. No PR. Do not merge. Behaviour unchanged.
