@@ -1118,8 +1118,6 @@ func fit_view() -> void:
 
 
 ## Approximate model-space width of the sketch view (mm) for status text.
-func _view_span_mm() -> float:
-	return _ensure_view_framing()._view_span_mm()
 
 
 func _leave_camera() -> void:

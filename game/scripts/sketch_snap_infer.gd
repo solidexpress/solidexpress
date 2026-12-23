@@ -43,7 +43,7 @@ func set_infer(on: bool) -> void:
 ## origin. Never tighter than SNAP_RADIUS.
 func _snap_radius() -> float:
 	var sm = host
-	var span = sm._view_span_mm()
+	var span = sm._ensure_view_framing()._view_span_mm()
 	return clampf(maxf(SketchMode.SNAP_RADIUS, span * 0.02), SketchMode.SNAP_RADIUS, maxf(SketchMode.SNAP_RADIUS, span * 0.08))
 
 

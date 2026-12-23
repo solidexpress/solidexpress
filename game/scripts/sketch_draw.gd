@@ -85,7 +85,7 @@ func reject_tiny_draw(pos2: Vector2) -> void:
 	if dist < 1e-4:
 		return
 	if dist < SketchMode.MIN_SEGMENT_MM:
-		sm.status.emit("Too short — drag further (view is %.0f mm across)" % sm._view_span_mm())
+		sm.status.emit("Too short — drag further (view is %.0f mm across)" % sm._ensure_view_framing()._view_span_mm())
 		_update_preview()
 		return
 	click(pos2)
@@ -360,7 +360,7 @@ func click(pos2: Vector2) -> void:
 			if not sm._tool_points.is_empty():
 				var prev: Vector2 = sm._tool_points[sm._tool_points.size() - 1]
 				if prev.distance_to(pos2) < SketchMode.MIN_SEGMENT_MM:
-					sm.status.emit("Too short — drag further (view is %.0f mm across)" % sm._view_span_mm())
+					sm.status.emit("Too short — drag further (view is %.0f mm across)" % sm._ensure_view_framing()._view_span_mm())
 					return
 			sm._tool_points.append(pos2)
 			if sm._tool_points.size() >= 2:
@@ -395,7 +395,7 @@ func click(pos2: Vector2) -> void:
 		SketchMode.Tool.POLYGON:
 			if not sm._tool_points.is_empty() \
 					and sm._tool_points[0].distance_to(pos2) < SketchMode.MIN_SEGMENT_MM:
-				sm.status.emit("Too small — drag further (view is %.0f mm across)" % sm._view_span_mm())
+				sm.status.emit("Too small — drag further (view is %.0f mm across)" % sm._ensure_view_framing()._view_span_mm())
 				return
 			sm._tool_points.append(pos2)
 			if sm._tool_points.size() == 1:
