@@ -228,7 +228,7 @@ func _dimension_label_pos2(dim: Dictionary) -> Variant:
 		var ia: Dictionary = sm.sketch.entity_info(str(ids[0]))
 		var ib: Dictionary = sm.sketch.entity_info(str(ids[1]))
 		if str(ia.get("type", "")) == "line" and str(ib.get("type", "")) == "line":
-			var hit = sm._line_line_intersect(ia["start"], ia["end"] - ia["start"], ib["start"], ib["end"] - ib["start"])
+			var hit = sm._ensure_trim()._line_line_intersect(ia["start"], ia["end"] - ia["start"], ib["start"], ib["end"] - ib["start"])
 			var da: Vector2 = (ia["end"] - ia["start"]).normalized()
 			var db: Vector2 = (ib["end"] - ib["start"]).normalized()
 			var bis = da + db

@@ -103,7 +103,7 @@ func _snap_jaw_hits_through_centre(walls: Array, cc: Vector2, cutter_dir: Vector
 			wd = keep - cc
 		if wd.length_squared() < 1e-12:
 			continue
-		w["hit"] = sm._line_line_intersect(hit, wd, cc, cd)
+		w["hit"] = sm._ensure_trim()._line_line_intersect(hit, wd, cc, cd)
 
 
 
@@ -169,7 +169,7 @@ func _jaw_cap_circle(a: Vector2, b: Vector2) -> Dictionary:
 			best_r = r
 	if not best.is_empty():
 		return best
-	for mc in sm._model_circles():
+	for mc in sm._ensure_trim()._model_circles():
 		var c2: Vector2 = mc["center"]
 		var r2 = float(mc["radius"])
 		if _jaw_cutter_crosses_disc(c2, r2, a, b) and r2 > best_r:
@@ -206,7 +206,7 @@ func _jaw_no_cap_status(a: Vector2, b: Vector2) -> String:
 		if r > best_r:
 			best_r = r
 			best_d = SketchGeom.point_line_distance(info["center"], a, b)
-	for mc in sm._model_circles():
+	for mc in sm._ensure_trim()._model_circles():
 		var r2 = float(mc["radius"])
 		if r2 > best_r:
 			best_r = r2
@@ -392,7 +392,7 @@ func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
 	if not best.is_empty() and _jaw_click_reaches_cutter(pos2, best_d, sides):
 		return best
 	# Include along-jaw construction so _trim_open_jaw can name the leftover.
-	return sm._nearest_construction_line(pos2, 40.0)
+	return sm._ensure_trim()._nearest_construction_line(pos2, 40.0)
 
 
 
@@ -592,7 +592,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		if not ((s_disc and e_keep) or (e_disc and s_keep) or (absf(ss) <= EPS and e_keep) \
 				or (absf(es) <= EPS and s_keep)):
 			continue
-		var hit = sm._line_cross_cutter(s, e, a, normal)
+		var hit = sm._ensure_trim()._line_cross_cutter(s, e, a, normal)
 		var keep_pt: Vector2 = s if ss * discard < es * discard else e
 		walls.append({"id": id, "hit": hit, "keep": keep_pt})
 	if walls.size() != 2:
@@ -662,7 +662,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	_snap_jaw_hits_through_centre(walls, cc, dir)
 	for w in walls:
 		var hit: Vector2 = w["hit"]
-		var keep: Vector2 = sm._ray_circle_point(hit, wall_along, cc, cr)
+		var keep: Vector2 = sm._ensure_trim()._ray_circle_point(hit, wall_along, cc, cr)
 		w["keep"] = keep
 		sm.sketch.set_entity_geometry(str(w["id"]), {"start": hit, "end": keep})
 	for id in to_delete:
@@ -686,7 +686,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		walls[1]["hit"] = h1
 		for w in walls:
 			var hit2: Vector2 = w["hit"]
-			var keep2: Vector2 = sm._ray_circle_point(hit2, wall_along, cc, cr)
+			var keep2: Vector2 = sm._ensure_trim()._ray_circle_point(hit2, wall_along, cc, cr)
 			w["keep"] = keep2
 			sm.sketch.set_entity_geometry(str(w["id"]), {"start": hit2, "end": keep2})
 		k0 = walls[0]["keep"]
@@ -701,7 +701,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		sm._jaw_wall_ids.append(str(w["id"]))
 	if circ_id != "":
 		sm.sketch.remove_entity(circ_id)
-	var anchor = sm._lock_projected_circle(cc, cr)
+	var anchor = sm._ensure_trim()._lock_projected_circle(cc, cr)
 	if anchor != "":
 		sm.sketch.add_constraint("concentric", [
 			{"entity": arc_id, "role": "center"},
@@ -775,7 +775,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 			var hole_cid: String = sm.sketch.add_constraint(
 					"radius", [{"entity": id, "role": "self"}], hole_r)
 			sm._record_dimension("radius", [id], hole_r, hole_cid)
-		var oanchor = sm._lock_projected_circle(Vector2.ZERO, maxf(hole_r, 1.0))
+		var oanchor = sm._ensure_trim()._lock_projected_circle(Vector2.ZERO, maxf(hole_r, 1.0))
 		if oanchor != "":
 			sm.sketch.add_constraint("concentric", [
 				{"entity": id, "role": "center"},

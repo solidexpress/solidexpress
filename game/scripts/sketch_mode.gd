@@ -1774,7 +1774,7 @@ func set_tool(t: Tool) -> void:
 	_trim_hover_id = ""
 	_trim_dragging = false
 	_trim_drag_ids.clear()
-	_free_trim_trail()
+	_ensure_trim()._free_trim_trail()
 	draw_construction = (t == Tool.CENTERLINE)
 	# Convert / Offset Esc drops the tool. A leftover Smart Dim selection
 	# would spend that key on "selection cleared" and leave the tool armed.
@@ -2639,24 +2639,6 @@ func _densify_fit_spline(pts: Array[Vector2]) -> Array[Vector2]:
 func trim_at(pos2: Vector2) -> bool:
 	return _ensure_trim().trim_at(pos2)
 
-func _nearest_construction_line(p: Vector2, max_dist: float) -> Dictionary:
-	return _ensure_trim()._nearest_construction_line(p, max_dist)
-
-func _model_circles() -> Array:
-	return _ensure_trim()._model_circles()
-
-func _lock_projected_circle(center2: Vector2, radius: float) -> String:
-	return _ensure_trim()._lock_projected_circle(center2, radius)
-
-func _line_cross_cutter(s: Vector2, e: Vector2, origin_a: Vector2, normal: Vector2) -> Vector2:
-	return _ensure_trim()._line_cross_cutter(s, e, origin_a, normal)
-
-func _line_line_intersect(p0: Vector2, d0: Vector2, p1: Vector2, d1: Vector2) -> Vector2:
-	return _ensure_trim()._line_line_intersect(p0, d0, p1, d1)
-
-func _ray_circle_point(origin: Vector2, direction: Vector2, center: Vector2, radius: float) -> Vector2:
-	return _ensure_trim()._ray_circle_point(origin, direction, center, radius)
-
 
 func toggle_construction_selected() -> void:
 	return _ensure_constrain().toggle_construction_selected()
@@ -3018,14 +3000,6 @@ func update_trim_drag(pos2: Vector2) -> void:
 func end_trim_drag() -> void:
 	return _ensure_trim().end_trim_drag()
 
-func _rebuild_trim_trail() -> void:
-	return _ensure_trim()._rebuild_trim_trail()
-
-func _trim_trail_node() -> MeshInstance3D:
-	return _ensure_trim()._trim_trail_node()
-
-func _free_trim_trail() -> void:
-	return _ensure_trim()._free_trim_trail()
 
 func split_at(pos2: Vector2) -> bool:
 	return _ensure_trim().split_at(pos2)
