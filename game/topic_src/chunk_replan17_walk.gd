@@ -2338,7 +2338,7 @@ func _check_n10(ctx: FilmContext, sm: SketchMode) -> void:
 	var idx := _region_index(ctx, sm, uv)
 	check(idx >= 0, "N10 region_at inside throwaway circle (got %d)" % idx)
 	if idx >= 0:
-		sm._apply_region_pick(idx)
+		sm._ensure_click_targets()._apply_region_pick(idx)
 	await host.process_frame
 	await host.process_frame
 	var st: Dictionary = sm.contour_highlight_state()

@@ -85,7 +85,7 @@ func test_conflict_coloring(sk: SketchMode) -> void:
 	var eid: String = sk.sketch.entity_ids()[0]
 	# Two contradictory length dims on the same line.
 	sk.set_tool(SketchMode.Tool.SELECT)
-	sk._set_selected([eid])
+	sk._ensure_click_targets()._set_selected([eid])
 	sk.constrain("distance", 40.0)
 	sk.sketch.add_constraint("distance", [
 		{"entity": eid, "role": "start"},
@@ -116,7 +116,7 @@ func test_conflict_names_relations(sk: SketchMode) -> void:
 	sk.end_chain()
 	var eid: String = sk.sketch.entity_ids()[0]
 	sk.set_tool(SketchMode.Tool.SELECT)
-	sk._set_selected([eid])
+	sk._ensure_click_targets()._set_selected([eid])
 	check(sk.constrain("distance", 40.0) != "failed", "first length sticks")
 	var notes: PackedStringArray = PackedStringArray()
 	var on_status := func(text: String) -> void:
@@ -143,7 +143,7 @@ func test_redundant_is_not_failure(sk: SketchMode) -> void:
 	sk.end_chain()
 	var eid: String = sk.sketch.entity_ids()[0]
 	sk.set_tool(SketchMode.Tool.SELECT)
-	sk._set_selected([eid])
+	sk._ensure_click_targets()._set_selected([eid])
 	check(sk.constrain("horizontal") != "failed", "first horizontal sticks")
 	var notes: PackedStringArray = PackedStringArray()
 	var on_status := func(text: String) -> void:
@@ -171,7 +171,7 @@ func test_dim_click_edit(main) -> void:
 	sk.click(Vector2(0, 0))
 	sk.click(Vector2(8, 0))
 	sk.set_tool(SketchMode.Tool.SELECT)
-	sk._set_selected([sk.sketch.entity_ids()[0]])
+	sk._ensure_click_targets()._set_selected([sk.sketch.entity_ids()[0]])
 	sk.constrain("radius", 8.0)
 	# The label anchors at 45° on the circle rim.
 	var label_pos: Variant = sk._ensure_label_layout()._dimension_label_pos2(sk.dimensions[0])
@@ -262,7 +262,7 @@ func test_rect_inference(sk: SketchMode) -> void:
 	# Rect topology survives a solve after constraining one side's length.
 	sk.set_tool(SketchMode.Tool.SELECT)
 	var first: String = sk.sketch.entity_ids()[0]
-	sk._set_selected([first])
+	sk._ensure_click_targets()._set_selected([first])
 	var st: String = sk.constrain("distance", 50.0)
 	check(st != "failed" and st != "", "distance dim solves (%s)" % st)
 	var info: Dictionary = sk.sketch.entity_info(first)
@@ -299,7 +299,7 @@ func test_dof_coloring(sk: SketchMode) -> void:
 	# dofs drop.
 	sk.set_tool(SketchMode.Tool.SELECT)
 	var cid_e: String = sk.sketch.entity_ids()[0]
-	sk._set_selected([cid_e])
+	sk._ensure_click_targets()._set_selected([cid_e])
 	sk.constrain("radius", 10.0)
 	check(sk.last_dofs >= 0, "dofs tracked after solve (got %d)" % sk.last_dofs)
 	if sk.last_dofs == 0:
@@ -318,7 +318,7 @@ func test_editable_dimension(sk: SketchMode) -> void:
 	sk.click(Vector2(8, 0))
 	sk.set_tool(SketchMode.Tool.SELECT)
 	var eid: String = sk.sketch.entity_ids()[0]
-	sk._set_selected([eid])
+	sk._ensure_click_targets()._set_selected([eid])
 	sk.constrain("radius", 8.0)
 	check(sk.dimensions.size() == 1, "dimension recorded")
 	check(sk.dimensions[0].get("cid", "") != "", "dimension keeps constraint id")

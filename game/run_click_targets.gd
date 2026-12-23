@@ -251,7 +251,7 @@ func _hover_every_label(sm: SketchMode) -> void:
 			elif info.has("center"):
 				uv = info["center"]
 			sm.hover(uv)
-			sm._set_hovered_dimension(uv)
+			sm._ensure_click_targets()._set_hovered_dimension(uv)
 	if sm.dimensions.is_empty() and sm.sketch != null:
 		sm.hover(Vector2(5, 5))
 

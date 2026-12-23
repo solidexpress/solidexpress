@@ -348,7 +348,7 @@ func _snap_blocked_by_curve(p: Vector2, centre: Vector2) -> bool:
 		var kind = str(info.get("type", ""))
 		if kind != "circle" and kind != "arc" and kind != "ellipse" and kind != "elliptical_arc":
 			continue
-		if sm._entity_distance(info, p) + 1.0e-6 < to_c:
+		if sm._ensure_click_targets()._entity_distance(info, p) + 1.0e-6 < to_c:
 			return true
 	return false
 
@@ -379,7 +379,7 @@ func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false)
 			sm.sketch.add_constraint("vertical", [{"entity": lid, "role": "self"}], 0.0)
 			added = true
 	for role_pos in [["start", a], ["end", b]]:
-		var hit = sm._endpoint_hit(role_pos[1], lid)
+		var hit = sm._ensure_click_targets()._endpoint_hit(role_pos[1], lid)
 		if hit.size() == 2:
 			sm.sketch.add_constraint("coincident", [
 				{"entity": lid, "role": role_pos[0]},
@@ -489,7 +489,7 @@ func _infer_hint_text(p: Vector2) -> String:
 	var sm = host
 	if not sm.infer_enabled or sm.tool != SketchMode.Tool.LINE or sm._tool_points.is_empty():
 		return ""
-	if not sm._endpoint_hit(p, "").is_empty():
+	if not sm._ensure_click_targets()._endpoint_hit(p, "").is_empty():
 		return SketchMode.GLYPH_SYMBOLS["coincident"]
 	var d = p - sm._tool_points[sm._tool_points.size() - 1]
 	if d.length() <= SketchMode.INFER_TOL:

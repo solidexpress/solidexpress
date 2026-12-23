@@ -4561,7 +4561,7 @@ func _b15_contour_row(ctx: FilmContext) -> void:
 		idx = int(sm.sketch.region_at(uv.x, uv.y))
 	check(idx >= 0, "B15.2 region_at inside fallback circle (got %d)" % idx)
 	if idx >= 0:
-		sm._apply_region_pick(idx)
+		sm._ensure_click_targets()._apply_region_pick(idx)
 	await process_frame
 	await process_frame
 	var st: Dictionary = sm.contour_highlight_state()

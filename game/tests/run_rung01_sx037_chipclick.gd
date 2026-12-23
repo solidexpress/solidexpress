@@ -119,7 +119,7 @@ func test_centerline_chip_and_suggestions() -> void:
 	await process_frame
 	check(_construction_count(sm) == base_construction + 1, "one construction line was added")
 	check(sm.can_undo(), "adding the lines captured an undo step")
-	sm._set_selected([cl])
+	sm._ensure_click_targets()._set_selected([cl])
 	var removed := sm.delete_selected_entities()
 	await process_frame
 	check(removed == 1, "deleted the centerline")

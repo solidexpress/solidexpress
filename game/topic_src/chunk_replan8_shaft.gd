@@ -26,9 +26,9 @@ func test_shaft_web() -> void:
 	check(a != "" and b != "", "two circles exist")
 	var none: Array = sm.selection_actions()
 	check(not none.has("shaft_lines"), "no Shaft Lines chip with nothing selected")
-	sm._set_selected([a])
+	sm._ensure_click_targets()._set_selected([a])
 	check(not sm.selection_actions().has("shaft_lines"), "no Shaft Lines chip with one circle")
-	sm._set_selected([a, b])
+	sm._ensure_click_targets()._set_selected([a, b])
 	await host.process_frame
 	await host.process_frame
 	check(sm.selection_actions().has("shaft_lines"), "two circles offer shaft_lines")
@@ -91,19 +91,19 @@ func test_refuses_non_circles() -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	var a: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
 	var b: String = sm.sketch.add_circle(5.0, 0.0, 30.0)
-	sm._set_selected([a, b])
+	sm._ensure_click_targets()._set_selected([a, b])
 	status_log.clear()
 	var n: int = int(sm.call("shaft_lines_selected")) if sm.has_method("shaft_lines_selected") else -1
 	check(n == 0, "nested circles add no shaft lines")
 	check(_status_has("must sit outside the large one"), "nested circles get a named refuse")
 	var c: String = sm.sketch.add_circle(100.0, 0.0, 30.0)
 	var d: String = sm.sketch.add_circle(200.0, 0.0, 30.0)
-	sm._set_selected([c, d])
+	sm._ensure_click_targets()._set_selected([c, d])
 	status_log.clear()
 	n = int(sm.call("shaft_lines_selected")) if sm.has_method("shaft_lines_selected") else -1
 	check(n == 0 and _status_has("same size"), "two equal circles get a named refuse")
 	var l: String = sm.sketch.add_line(0.0, 50.0, 10.0, 50.0)
-	sm._set_selected([a, l])
+	sm._ensure_click_targets()._set_selected([a, l])
 	status_log.clear()
 	n = int(sm.call("shaft_lines_selected")) if sm.has_method("shaft_lines_selected") else -1
 	check(n == 0 and _status_has("select two circles first"), "a circle plus a line is refused with a named status")

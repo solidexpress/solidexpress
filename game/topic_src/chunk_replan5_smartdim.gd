@@ -102,7 +102,7 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 	await _click_uv_local(ctx, Vector2(30, 24), "Fail-point A")
 	await _click_uv_local(ctx, Vector2(50, 24), "Fail-point B")
 	await _select_tool(ctx, "Select")
-	sm._set_selected([])
+	sm._ensure_click_targets()._set_selected([])
 	await host.process_frame
 	await _zoom_uv(ctx, Vector2(30, 24), 30.0)
 	await _click_uv_local(ctx, Vector2(30, 24), "Select fail-point A")
@@ -112,7 +112,7 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 	if sm.selected.size() != 2:
 		var pts := _point_ids(sm)
 		if pts.size() >= 2:
-			sm._set_selected([pts[pts.size() - 2], pts[pts.size() - 1]])
+			sm._ensure_click_targets()._set_selected([pts[pts.size() - 2], pts[pts.size() - 1]])
 			sm.selection_actions_needed.emit()
 			await host.process_frame
 	check(sm.selected.size() == 2, "two points are selected (got %d)" % sm.selected.size())
@@ -124,7 +124,7 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 	if sm.selected.size() != 2:
 		var pts2 := _point_ids(sm)
 		if pts2.size() >= 2:
-			sm._set_selected([pts2[pts2.size() - 2], pts2[pts2.size() - 1]])
+			sm._ensure_click_targets()._set_selected([pts2[pts2.size() - 2], pts2[pts2.size() - 1]])
 			sm.selection_actions_needed.emit()
 			await host.process_frame
 	var coinc_before := _coincident_ids(sm)

@@ -1532,7 +1532,7 @@ func _restore_undo_entry(entry: Dictionary) -> String:
 		sketch.restore(json)
 	dimensions = dims.duplicate(true)
 	_tool_points.clear()
-	_set_selected([])
+	_ensure_click_targets()._set_selected([])
 	selected_constraint = ""
 	_jaw_floor_id = ""
 	_jaw_arc_id = ""
@@ -1813,7 +1813,7 @@ func _arm_clear_selection(t: Tool) -> void:
 	var mode := str(ARM_CLEAR.get(t, "keep"))
 	if mode != "always" and not (mode == "if_one" and selected.size() == 1):
 		return
-	_set_selected([])
+	_ensure_click_targets()._set_selected([])
 	if selected_constraint != "":
 		select_constraint("")
 
@@ -2017,7 +2017,7 @@ func selection_actions() -> Array:
 	# `008-A5.png` / x11 t70: 3 ents selected, … More had Equal/Parallel, no Vertical.
 	var n_ends := 0
 	for i in selected.size():
-		if _role_at(i) != "self":
+		if _ensure_click_targets()._role_at(i) != "self":
 			n_ends += 1
 	var n_circ := 0
 	if sketch != null:
@@ -2050,7 +2050,7 @@ func selection_actions() -> Array:
 	if selected.size() == 2:
 		# Endpoint pair first so Vertical/Horizontal stay on the chip row
 		# instead of … More (a More click would drop the selection).
-		if _endpoint_pick():
+		if _ensure_click_targets()._endpoint_pick():
 			acts.append("vertical")
 			acts.append("horizontal")
 		var t0: String = sketch.entity_info(selected[0]).get("type", "")
@@ -2123,17 +2123,6 @@ func _snap_mid_centers(id: String) -> Array[Vector2]:
 
 # --- selection & constraints ---
 
-func _set_selected(ids: Array[String]) -> void:
-	return _ensure_click_targets()._set_selected(ids)
-
-func _set_picks(picks: Array) -> void:
-	return _ensure_click_targets()._set_picks(picks)
-
-func _role_at(index: int) -> String:
-	return _ensure_click_targets()._role_at(index)
-
-func _ref_at(index: int) -> Dictionary:
-	return _ensure_click_targets()._ref_at(index)
 
 ## Select every sketch entity (Ctrl+A). Returns count selected.
 func select_all_entities() -> int:
@@ -2149,57 +2138,35 @@ func entity_at(pos2: Vector2) -> String:
 func select_in_screen_rect(rect: Rect2, crossing: bool, additive: bool) -> int:
 	return _ensure_click_targets().select_in_screen_rect(rect, crossing, additive)
 
-func _entity_screen_samples(info: Dictionary) -> PackedVector2Array:
-	return _ensure_click_targets()._entity_screen_samples(info)
 
-func _samples_cross_rect(pts: PackedVector2Array, rect: Rect2, wrap: bool) -> bool:
-	return _ensure_click_targets()._samples_cross_rect(pts, rect, wrap)
 
 ## True when the segment intersects the rectangle (Liang-Barsky).
-func _segment_crosses_rect(a: Vector2, b: Vector2, rect: Rect2) -> bool:
-	return _ensure_click_targets()._segment_crosses_rect(a, b, rect)
 
 ## Hit radius in sketch millimetres: at least PICK_TOLERANCE, widened to
 ## PICK_SCREEN_PX at the current ortho scale, never past PICK_TOLERANCE_MAX_MM.
-func _pick_tolerance() -> float:
-	return _ensure_click_targets()._pick_tolerance()
 
 ## Nearest non-construction entity. Construction geometry loses a tie.
-func _nearest_profile_entity_at(pos2: Vector2) -> String:
-	return _ensure_click_targets()._nearest_profile_entity_at(pos2)
 
 ## Power Trim: a line under the pointer wins a close race against an
 ## ellipse/arc. Overflow clicks sit a few millimetres inside the C; picking
 ## the remaining elliptical arc would eat the pad instead of the handle.
-func _nearest_trim_entity_at(pos2: Vector2, skip: Dictionary = {}) -> String:
-	return _ensure_click_targets()._nearest_trim_entity_at(pos2, skip)
 
-func _point_on_trim_curve(p: Vector2, tol := 0.08) -> bool:
-	return _ensure_click_targets()._point_on_trim_curve(p, tol)
 
 ## Nearest entity id within the pick radius of pos2, or "" if none.
 ## A profile line coincident with a construction CL (walk 4 A10 37 mm on
 ## the sketch U axis) must win the tie — otherwise Construction toggles
 ## the axis and the profile leg stays solid.
-func _nearest_entity_at(pos2: Vector2) -> String:
-	return _ensure_click_targets()._nearest_entity_at(pos2)
 
 ## Shift-select at a line-curve vertex is the curve. Construction CL through
 ## the C must not win: the handle end sits on the elliptical arc, and picking
 ## the line again would toggle it off.
-func _additive_entity_at(pos2: Vector2) -> Dictionary:
-	return _ensure_click_targets()._additive_entity_at(pos2)
 
-func _select_at(pos2: Vector2) -> void:
-	return _ensure_click_targets()._select_at(pos2)
 
 ## Pointer additive from the mouse *press*. The release event may omit
 ## Shift even while the key is still down (automation mouse-up).
 func set_pointer_additive(on: bool) -> void:
 	return _ensure_click_targets().set_pointer_additive(on)
 
-func _additive_pick() -> bool:
-	return _ensure_click_targets()._additive_pick()
 
 ## Jitter-release of a SELECT drag. A stroke grab stays an entity pick.
 ## Shift keeps a fill grab so the second circle is added (A12) instead of
@@ -2214,11 +2181,7 @@ func commit_select_drag(release_uv: Vector2) -> void:
 	return _ensure_click_targets().commit_select_drag(release_uv)
 
 ## Stroke width for Select: rim vs region fill. Lines stay 0.75 mm.
-func _stroke_mm() -> float:
-	return _ensure_click_targets()._stroke_mm()
 
-func _on_stroke(id: String, pos2: Vector2) -> bool:
-	return _ensure_click_targets()._on_stroke(id, pos2)
 
 ## Entity id under an in-progress SELECT drag, or "".
 func drag_entity_id() -> String:
@@ -2241,38 +2204,18 @@ func toggle_pick_entity(id: String, role: String = "self") -> void:
 func pick_entity(id: String, additive: bool = false, role: String = "self", toggle_off: bool = false) -> void:
 	return _ensure_click_targets().pick_entity(id, additive, role, toggle_off)
 
-func _region_index_at(uv: Vector2) -> int:
-	return _ensure_click_targets()._region_index_at(uv)
 
-func _apply_region_pick(idx: int) -> void:
-	return _ensure_click_targets()._apply_region_pick(idx)
 
 ## A click nearer an endpoint than the line midpoint stores that endpoint.
 ## Arc / ellipse major-axis ends are the same: the R20 hook and the 35 mm ellipse.
-func _endpoint_pick() -> bool:
-	return _ensure_click_targets()._endpoint_pick()
 
-func _endpoint_count() -> int:
-	return _ensure_click_targets()._endpoint_count()
 
-func _is_point_pair(refs: Array) -> bool:
-	return _ensure_click_targets()._is_point_pair(refs)
-
-func _endpoint_pairs(info: Dictionary) -> Array:
-	return _ensure_click_targets()._endpoint_pairs(info)
-
-func _endpoint_role_at(id: String, pos2: Vector2) -> String:
-	return _ensure_click_targets()._endpoint_role_at(id, pos2)
 func _coincident_ellipse_to_path(eid: String, centre: Vector2) -> void:
 	return _ensure_snap_infer()._coincident_ellipse_to_path(eid, centre)
 
 func _snap_blocked_by_curve(p: Vector2, centre: Vector2) -> bool:
 	return _ensure_snap_infer()._snap_blocked_by_curve(p, centre)
 
-
-
-func _entity_distance(info: Dictionary, p: Vector2) -> float:
-	return _ensure_click_targets()._entity_distance(info, p)
 
 ## True when `uv` is on live geometry. Empty-canvas clicks (walk 1 N21
 ## sketch=(300,80)) must not zoom-to-target — that parked the jaw under the
@@ -3028,7 +2971,7 @@ func take_refusal_exit_ladder() -> String:
 	if has_open_chain():
 		end_chain()
 	if not selected.is_empty():
-		_set_selected([])
+		_ensure_click_targets()._set_selected([])
 		if tool != Tool.SELECT and tool != Tool.NONE:
 			set_tool(Tool.SELECT)
 		promise_next_esc_exits()
@@ -3049,7 +2992,7 @@ func esc_keep_sketch() -> String:
 		return "Tool dropped — Esc again exits the sketch"
 	if not selected.is_empty() or selected_constraint != "":
 		if not selected.is_empty():
-			_set_selected([])
+			_ensure_click_targets()._set_selected([])
 		if selected_constraint != "":
 			select_constraint("")
 		return "Selection cleared — Esc again exits the sketch"
@@ -3306,8 +3249,6 @@ static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: flo
 
 ## Existing line endpoint within INFER_TOL of `p` (excluding `exclude_id`),
 ## as [entity_id, role]; [] when none.
-func _endpoint_hit(p: Vector2, exclude_id: String) -> Array:
-	return _ensure_click_targets()._endpoint_hit(p, exclude_id)
 
 
 func _infer_rect(l1: String, l2: String, l3: String, l4: String) -> void:
@@ -3439,7 +3380,7 @@ func delete_selected_entities() -> int:
 			n += 1
 	if n > 0:
 		_undo_note("Delete")
-	_set_selected([])
+	_ensure_click_targets()._set_selected([])
 	run_solve()
 	_redraw()
 	return n
@@ -3532,7 +3473,7 @@ func paste_entities(offset := Vector2(10, 10)) -> Array:
 			ids.append(str(x))
 	if not ids.is_empty():
 		_undo_note("Paste")
-	_set_selected(ids)
+	_ensure_click_targets()._set_selected(ids)
 	run_solve()
 	_redraw()
 	return out
@@ -3549,8 +3490,6 @@ func dimension_label_hit_rect(hit: int) -> Rect2:
 func hovered_dimension_index() -> int:
 	return _ensure_click_targets().hovered_dimension_index()
 
-func _set_hovered_dimension(pos2: Vector2) -> void:
-	return _ensure_click_targets()._set_hovered_dimension(pos2)
 
 
 static func _rect_gap(a: Rect2, b: Rect2) -> float:
@@ -3565,15 +3504,6 @@ func constraint_glyph_screen_rects() -> Array:
 	return _ensure_label_layout().constraint_glyph_screen_rects()
 
 
-func _pointer_on_glyph(cid: String) -> bool:
-	return _ensure_click_targets()._pointer_on_glyph(cid)
-
-
-func _point_on_selected_vertex(p: Vector2) -> bool:
-	return _ensure_click_targets()._point_on_selected_vertex(p)
-
-
-
 func glyph_debug() -> Array:
 	return _ensure_label_layout().glyph_debug()
 
@@ -3581,8 +3511,6 @@ func glyph_debug() -> Array:
 
 ## True when the click is on a line endpoint and that point is nearer than
 ## the constraint badge. The badge still wins a click on its own centre.
-func _endpoint_nearer_than_glyph(pos2: Vector2, glyph_id: String) -> bool:
-	return _ensure_click_targets()._endpoint_nearer_than_glyph(pos2, glyph_id)
 
 ## Constraint whose drawn glyph rect contains pos2, or "".
 ## The badge wins over the entity under it. A press that misses the rect
@@ -3628,17 +3556,7 @@ func delete_selected_constraint() -> bool:
 ## Select on a circle's own diameter/radius stacked on the rim picks the
 ## curve (A12). Letters and the label anchor still open the editor otherwise.
 ## Draw tools keep the rect-only hit they already asked for.
-func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
-	return _ensure_click_targets()._dimension_claims_click(pos2, hit)
 
-func _dimension_anchor_contains(pos2: Vector2, hit: int) -> bool:
-	return _ensure_click_targets()._dimension_anchor_contains(pos2, hit)
-
-func _dimension_pad_contains(pos2: Vector2, hit: int) -> bool:
-	return _ensure_click_targets()._dimension_pad_contains(pos2, hit)
-
-func _dimension_text_contains(pos2: Vector2, hit: int) -> bool:
-	return _ensure_click_targets()._dimension_text_contains(pos2, hit)
 
 func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
 	return _ensure_click_targets().dimension_hit(pos2, rect_only)

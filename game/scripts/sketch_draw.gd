@@ -305,7 +305,7 @@ func click(pos2: Vector2) -> void:
 	# in that halo, so Select opened a broken editor and reported no
 	# entities. The text rect still opens the editor. The curve wins when
 	# the pointer is on it and only the halo matches.
-	if dhit_raw >= 0 and sm._length_override < 0.0 and sm._dimension_claims_click(pos2, dhit_raw):
+	if dhit_raw >= 0 and sm._length_override < 0.0 and sm._ensure_click_targets()._dimension_claims_click(pos2, dhit_raw):
 		sm._emit_dimension_edit(dhit_raw)
 		return
 	# TRIM/EXTEND need the raw pick along the curve; snap would pull away.
@@ -341,16 +341,16 @@ func click(pos2: Vector2) -> void:
 			# vertex press still picks the point (Vertical), while n21 clicks
 			# the published glyph centre.
 			var chit = sm.constraint_hit(select_pos)
-			if chit != "" and not sm._endpoint_nearer_than_glyph(select_pos, chit):
+			if chit != "" and not sm._ensure_click_targets()._endpoint_nearer_than_glyph(select_pos, chit):
 				sm.select_constraint(chit)
 				return
 			if sm.selected_constraint != "":
 				sm.select_constraint("")
 			var dhit = sm.dimension_hit(select_pos)
-			if dhit >= 0 and sm._dimension_claims_click(select_pos, dhit):
+			if dhit >= 0 and sm._ensure_click_targets()._dimension_claims_click(select_pos, dhit):
 				sm._emit_dimension_edit(dhit)
 				return
-			sm._select_at(select_pos)
+			sm._ensure_click_targets()._select_at(select_pos)
 			sm.selection_actions_needed.emit()
 		SketchMode.Tool.TRIM:
 			sm.trim_at(pos2)
@@ -639,7 +639,7 @@ func _click_circle(pos2: Vector2) -> void:
 				var p2 = sm._tool_points[1]
 				var p3 = sm._tool_points[2]
 				var tangent = sm.tool_variant == "perimeter" \
-						and SketchCircleTangent.two_lines(sm.sketch, p1, p2, sm._pick_tolerance())
+						and SketchCircleTangent.two_lines(sm.sketch, p1, p2, sm._ensure_click_targets()._pick_tolerance())
 				if tangent:
 					_place_tangent_circle(p1, p2, p3)
 				else:
@@ -678,7 +678,7 @@ func _click_circle(pos2: Vector2) -> void:
 ## Two line picks and a side click. A zero inset adds no circle.
 func _place_tangent_circle(p1: Vector2, p2: Vector2, side: Vector2) -> void:
 	var sm = host
-	var circ_id = SketchCircleTangent.build(sm.sketch, p1, p2, side, sm._pick_tolerance())
+	var circ_id = SketchCircleTangent.build(sm.sketch, p1, p2, side, sm._ensure_click_targets()._pick_tolerance())
 	if circ_id == "":
 		sm.status.emit("Circle refused")
 		return

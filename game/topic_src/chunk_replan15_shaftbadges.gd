@@ -23,7 +23,7 @@ func _boot_and_run() -> void:
 	var a := _add_sized_circle(sm, Vector2.ZERO, 10.0)
 	var b := _add_sized_circle(sm, Vector2(200.0, 0.0), 22.5)
 	check(a != "" and b != "", "Ø20 at the origin and Ø45 on +X")
-	sm._set_selected([a, b])
+	sm._ensure_click_targets()._set_selected([a, b])
 	sm._smart_dim_between({"entity": a, "role": "center"}, {"entity": b, "role": "center"})
 	var idx := sm._distance_dim_index_for(a, b)
 	check(idx >= 0, "centre-to-centre dimension exists")
@@ -35,7 +35,7 @@ func _boot_and_run() -> void:
 	check(sm.last_redundant.is_empty() and sm.last_conflicting.is_empty(),
 			"before Shaft Lines the centre dim is clean (redundant %s conflicting %s)" % [
 				str(sm.last_redundant), str(sm.last_conflicting)])
-	sm._set_selected([a, b])
+	sm._ensure_click_targets()._set_selected([a, b])
 	var added := sm.shaft_lines_selected()
 	check(added == 2, "Shaft Lines adds 2 lines (got %d)" % added)
 	check(_status_has("Shaft lines: 2 added"), "status reports 2 lines added")

@@ -93,7 +93,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 				cid = SketchVertical.apply(sm.sketch, sm.selected, sm.selected_roles)
 				added = cid != ""
 				if not added:
-					if sm._endpoint_pick() and sm._endpoint_count() < 2:
+					if sm._ensure_click_targets()._endpoint_pick() and sm._ensure_click_targets()._endpoint_count() < 2:
 						last_relation_note = "Vertical needs two endpoints"
 						sm.status.emit(last_relation_note)
 					return ""
@@ -101,7 +101,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 				cid = SketchHorizontal.apply(sm.sketch, sm.selected, sm.selected_roles)
 				added = cid != ""
 				if not added:
-					if sm._endpoint_pick() and sm._endpoint_count() < 2:
+					if sm._ensure_click_targets()._endpoint_pick() and sm._ensure_click_targets()._endpoint_count() < 2:
 						last_relation_note = "Horizontal needs two endpoints"
 						sm.status.emit(last_relation_note)
 					return ""
@@ -230,7 +230,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 	if type in ["tangent", "parallel", "perpendicular", "equal", "coincident",
 			"concentric", "midpoint", "collinear"]:
 		var empty_ids: Array[String] = []
-		sm._set_selected(empty_ids)
+		sm._ensure_click_targets()._set_selected(empty_ids)
 	sm._redraw()
 	sm._redraw_selected()
 	return res["status"]
@@ -424,7 +424,7 @@ func _coincident_line_to_curve() -> String:
 				var info: Dictionary = sm.sketch.entity_info(oid)
 				if not _is_curve_kind(str(info.get("type", ""))):
 					continue
-				var d = sm._entity_distance(info, p)
+				var d = sm._ensure_click_targets()._entity_distance(info, p)
 				if d < best_d:
 					best_d = d
 					curve_id = str(oid)

@@ -110,7 +110,7 @@ func _test_g2(ctx: FilmContext) -> void:
 	var pivot: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
 	var head: String = sm.sketch.add_circle(HEAD.x, HEAD.y, HEAD_R)
 	check(pivot != "" and head != "", "G2 pivot r10 and head r22.5 exist")
-	sm._set_selected([pivot, head])
+	sm._ensure_click_targets()._set_selected([pivot, head])
 	var added := sm.shaft_lines_selected()
 	check(added == 2, "G2 shaft_lines_selected adds 2 lines (got %d)" % added)
 	sm._redraw()

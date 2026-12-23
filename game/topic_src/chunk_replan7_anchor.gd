@@ -32,7 +32,7 @@ func run_chunk() -> void:
 	sm._smart_dim_between({"entity": far_id, "role": "center"}, {"entity": near_id, "role": "center"})
 	var fc: Vector2 = sm.sketch.entity_info(far_id)["center"]
 	check(fc.distance_to(Vector2(-60.0, 40.0)) < 1e-6, "circles away from the origin are not pinned (got %s)" % str(fc))
-	sm._set_selected([origin_id])
+	sm._ensure_click_targets()._set_selected([origin_id])
 	sm.constrain("diameter", 24.0)
 	var rr := float(sm.sketch.entity_info(origin_id)["radius"])
 	check(absf(rr - 12.0) < 1e-3, "a diameter dimension still resizes the pinned circle (radius %.3f)" % rr)

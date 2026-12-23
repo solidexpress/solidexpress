@@ -458,7 +458,7 @@ func _open_angle_editor(ctx: FilmContext) -> bool:
 	var sm: SketchMode = ctx.main.sketch_mode
 	var h: String = sm.sketch.add_line(0, 0, 40, 0)
 	var v: String = sm.sketch.add_line(0, 0, 0, 40)
-	sm._set_selected([h, v])
+	sm._ensure_click_targets()._set_selected([h, v])
 	sm.constrain("angle", PI * 0.5)
 	sm.run_solve()
 	sm._ensure_label_layout()._rebuild_dimension_labels()

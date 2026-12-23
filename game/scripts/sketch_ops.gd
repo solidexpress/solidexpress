@@ -413,7 +413,7 @@ func _offset_click(uv: Vector2) -> void:
 	ctx.ensure_feature = sm._ensure_sketch_feature
 	ctx.adopt = sm._adopt_converted_sketch
 	ctx.nearest_entity = sm._nearest_entity_at
-	ctx.pick_tol = sm._pick_tolerance()
+	ctx.pick_tol = sm._ensure_click_targets()._pick_tolerance()
 	ctx.selected = sm.selected.duplicate()
 	ctx.commit = func(label: String) -> void:
 		sm._undo_note(label)
@@ -430,7 +430,7 @@ func _pattern_centre_click(uv: Vector2) -> void:
 	var sm = host
 	if sm.pattern_ui == null or sm.sketch == null:
 		return
-	if sm.pattern_ui.pick_centre(sm.sketch, uv, sm._pick_tolerance()):
+	if sm.pattern_ui.pick_centre(sm.sketch, uv, sm._ensure_click_targets()._pick_tolerance()):
 		sm.status.emit("Pattern centre at (%.4f, %.4f)" % [sm.pattern_ui.centre.x, sm.pattern_ui.centre.y])
 	else:
 		sm.status.emit("Pattern centre is the origin")

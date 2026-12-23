@@ -95,7 +95,7 @@ func _build_blank(ctx: FilmContext) -> void:
 	var a: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
 	var b: String = sm.sketch.add_circle(200.0, 0.0, 22.5)
 	check(a != "" and b != "", "blank circles exist")
-	sm._set_selected([a, b])
+	sm._ensure_click_targets()._set_selected([a, b])
 	var lines := sm.shaft_lines_selected()
 	check(lines == 2, "shaft lines added (got %d)" % lines)
 	sm.finish_extrude(10.0, "new", "blind")

@@ -220,7 +220,7 @@ func _entity_point_in_rect(ctx: FilmContext, sm: SketchMode, rect: Rect2) -> Vec
 		if not rect.has_point(s):
 			continue
 		var uv: Variant = _screen_to_uv(ctx, s)
-		if uv is Vector2 and sm._nearest_entity_at(uv) != "":
+		if uv is Vector2 and sm._ensure_click_targets()._nearest_entity_at(uv) != "":
 			return s
 	return Vector2.INF
 

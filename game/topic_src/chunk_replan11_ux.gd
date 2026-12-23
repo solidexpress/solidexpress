@@ -54,7 +54,7 @@ func _run() -> void:
 	var lid: String = sm.sketch.add_line(0.0, 40.0, 12.0, 40.0)
 	var sel: Array[String] = []
 	sel.append(lid)
-	sm._set_selected(sel)
+	sm._ensure_click_targets()._set_selected(sel)
 	status_log.clear()
 	await _sketch_key(ix, KEY_DELETE)
 	var deleted_status := _last_status()

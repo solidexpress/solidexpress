@@ -736,12 +736,12 @@ func _radius_label_on_own_rim(index: int, pos2: Vector2) -> bool:
 	if ids.is_empty():
 		return false
 	var eid = str(ids[0])
-	if sm._nearest_entity_at(pos2) != eid:
+	if sm._ensure_click_targets()._nearest_entity_at(pos2) != eid:
 		return false
 	var lp: Variant = _dimension_label_pos2(dim)
 	if lp != null:
 		var to_letters = pos2.distance_to(lp as Vector2)
-		var to_curve = sm._entity_distance(sm.sketch.entity_info(eid), pos2)
+		var to_curve = sm._ensure_click_targets()._entity_distance(sm.sketch.entity_info(eid), pos2)
 		if to_letters < to_curve:
 			return false
 	return true
@@ -1783,7 +1783,7 @@ func _constraint_anchor(cinfo: Dictionary) -> Variant:
 		"point_on_line", "parallel", "perpendicular", "equal", "horizontal", "vertical":
 			# Two endpoints: the badge sits between them (the mean below).
 			# A line still sits beside the line. Two centres stay hidden (T14).
-			if not (str(cinfo.get("type", "")) == "vertical" and sm._is_point_pair(refs)):
+			if not (str(cinfo.get("type", "")) == "vertical" and sm._ensure_click_targets()._is_point_pair(refs)):
 				var line_info = _line_ref_info(refs)
 				if not line_info.is_empty():
 					return _nudge_off_line(line_info)
@@ -2282,7 +2282,7 @@ func _coincident_glyph_visible(cid: String, cinfo: Dictionary) -> bool:
 	# The pointer can move from the vertex onto the badge in one click.
 	# Keep is only refreshed while rebuilding, so a badge more than the
 	# hover radius from its vertex would hide before that click lands.
-	if cid != "" and sm._pointer_on_glyph(cid):
+	if cid != "" and sm._ensure_click_targets()._pointer_on_glyph(cid):
 		return true
 	if cid != "" and cid == sm.selected_constraint:
 		return true
@@ -2301,7 +2301,7 @@ func _coincident_glyph_visible(cid: String, cinfo: Dictionary) -> bool:
 		if not (pos is Vector2):
 			continue
 		var p: Vector2 = pos
-		if sm._point_on_selected_vertex(p):
+		if sm._ensure_click_targets()._point_on_selected_vertex(p):
 			return true
 		if cam != null and sm._pointer_screen != Vector2.INF:
 			var screen = cam.unproject_position(sm.to_global(sm.to_model(p)))

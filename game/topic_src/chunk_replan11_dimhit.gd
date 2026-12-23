@@ -33,7 +33,7 @@ func _run() -> void:
 	var lid: String = sm.sketch.add_line(0.0, 0.0, 80.0, 0.0)
 	var sel: Array[String] = []
 	sel.append(lid)
-	sm._set_selected(sel)
+	sm._ensure_click_targets()._set_selected(sel)
 	sm.constrain("distance", 80.0)
 	sm._redraw()
 	await host.process_frame
@@ -66,7 +66,7 @@ func _run() -> void:
 
 	sel.clear()
 	sel.append(lid)
-	sm._set_selected(sel)
+	sm._ensure_click_targets()._set_selected(sel)
 	if ix._dim_edit_popup != null:
 		ix._dim_edit_popup.hide()
 	sm.set_tool(SketchMode.Tool.SELECT)

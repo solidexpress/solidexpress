@@ -22,7 +22,7 @@ func extend_at(pos2: Vector2) -> bool:
 	var sm = host
 	if not sm.active or sm.sketch == null:
 		return false
-	var id = sm._nearest_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_entity_at(pos2)
 	if id == "":
 		sm.status.emit("Extend: click a line")
 		return false
@@ -52,7 +52,7 @@ func trim_at(pos2: Vector2) -> bool:
 	# Do not skip C-head ids: that made handle overflow at (18, ±10) miss
 	# the strip (walk 7 A18) while the interior-arc skip already protects
 	# the remaining elliptical pad.
-	var id = sm._nearest_trim_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_trim_entity_at(pos2)
 	if id == "":
 		sm.status.emit("Trim failed — nothing under the pointer: click on a line or arc")
 		return false
@@ -93,7 +93,7 @@ func trim_at(pos2: Vector2) -> bool:
 		if not sm.sketch.entity_info(sid).is_empty():
 			alive.append(sid)
 	if alive.size() != sm.selected.size():
-		sm._set_selected(alive)
+		sm._ensure_click_targets()._set_selected(alive)
 	sm._redraw()
 	sm._redraw_selected()
 	sm.status.emit("Trimmed")
@@ -212,7 +212,7 @@ func begin_trim_drag(pos2: Vector2) -> void:
 	_trim_trail_pts.append(pos2)
 	_rebuild_trim_trail()
 	trim_at(pos2)
-	var id = sm._nearest_trim_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_trim_entity_at(pos2)
 	if id != "":
 		sm._trim_drag_ids.append(id)
 
@@ -225,7 +225,7 @@ func update_trim_drag(pos2: Vector2) -> void:
 		_rebuild_trim_trail()
 	if not sm._trim_dragging or sm._trim_jaw_done_in_drag:
 		return
-	var id = sm._nearest_trim_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_trim_entity_at(pos2)
 	if id != "" and id not in sm._trim_drag_ids:
 		if trim_at(pos2):
 			sm._trim_drag_ids.append(id)
@@ -298,7 +298,7 @@ func split_at(pos2: Vector2) -> bool:
 	var sm = host
 	if not sm.active or sm.sketch == null:
 		return false
-	var id = sm._nearest_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_entity_at(pos2)
 	if id == "":
 		sm.status.emit("Split: click a line")
 		return false

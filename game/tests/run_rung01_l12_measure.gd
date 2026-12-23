@@ -36,14 +36,14 @@ func test_sketch_l12() -> void:
 	await _zoom(ctx, sm.to_model(Vector2(90.0, 30.0)), 240.0)
 	await _settle_camera(ctx)
 	var mid := Vector2(90.0, 30.0)
-	var tol := sm._pick_tolerance()
+	var tol := sm._ensure_click_targets()._pick_tolerance()
 	check(tol > SketchMode.PICK_TOLERANCE + 0.2,
 			"pick radius grew past 2.5 mm at this zoom (%.2f mm)" % tol)
 	var off_mm := (SketchMode.PICK_TOLERANCE + tol) * 0.5
 	var off := Vector2(90.0, 30.0 + off_mm)
-	check(sm._nearest_entity_at(off) == lid,
+	check(sm._ensure_click_targets()._nearest_entity_at(off) == lid,
 			"a point between 2.5 mm and the screen radius hits the shaft line")
-	check(sm._entity_distance(sm.sketch.entity_info(lid), off) > SketchMode.PICK_TOLERANCE,
+	check(sm._ensure_click_targets()._entity_distance(sm.sketch.entity_info(lid), off) > SketchMode.PICK_TOLERANCE,
 			"that point is outside the old 2.5 mm radius")
 
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)

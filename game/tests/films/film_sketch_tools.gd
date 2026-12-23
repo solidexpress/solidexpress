@@ -24,7 +24,7 @@ func run_film(ctx: FilmContext) -> void:
 
 	await ctx.beat("Create a line and save it as a block", 0.25)
 	var a: String = sm.sketch.add_line(0, 0, 5, 0)
-	sm._set_selected([a])
+	sm._ensure_click_targets()._set_selected([a])
 	sm.create_block("Blk1")
 	sm.place_block("Blk1", Vector2(0, 6))
 	_reframe(sm)

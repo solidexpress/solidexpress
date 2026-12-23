@@ -450,7 +450,7 @@ func _ellipse_under_trim(pos2: Vector2) -> bool:
 	var sm = host
 	if sm.sketch == null:
 		return false
-	var hit = sm._nearest_entity_at(pos2)
+	var hit = sm._ensure_click_targets()._nearest_entity_at(pos2)
 	if hit == "":
 		return false
 	var kind = str(sm.sketch.entity_info(hit).get("type", ""))
@@ -826,7 +826,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	_drop_stale_dimensions()
 	sm._coincident_keep.clear()
 	var empty_ids: Array[String] = []
-	sm._set_selected(empty_ids)
+	sm._ensure_click_targets()._set_selected(empty_ids)
 	sm._redraw()
 	sm._redraw_selected()
 	sm._trim_jaw_done_in_drag = true

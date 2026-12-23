@@ -40,7 +40,7 @@ func _run() -> void:
 	check(a != "" and b != "", "two circles exist")
 
 	sm.set_tool(SketchMode.Tool.SELECT)
-	sm._set_selected([a, b])
+	sm._ensure_click_targets()._set_selected([a, b])
 	await _settle()
 	check(sm.selected.size() == 2, "two circles are selected")
 	check(sm.selection_actions().has("shaft_lines"), "two circles offer shaft_lines")
@@ -71,7 +71,7 @@ func _run() -> void:
 
 	# Smart Dim second-pick: arm the tool on two selected circles (the long
 	# row still showing), then pick the Ø20 centre so a first pick is pending.
-	sm._set_selected([a, b])
+	sm._ensure_click_targets()._set_selected([a, b])
 	await _settle()
 	sm.set_tool(SketchMode.Tool.SMART_DIM)
 	await _settle()

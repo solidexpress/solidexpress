@@ -86,7 +86,7 @@ func _pattern_count_one_refuses(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	var seed := _seed_id(sm)
 	check(seed != "", "Ø10 is selectable")
-	sm._set_selected([seed])
+	sm._ensure_click_targets()._set_selected([seed])
 	var count := _spin(ctx, "PatternCount")
 	var angle := _spin(ctx, "PatternAngle")
 	var ok := ctx.main.find_child("PatternOk", true, false) as Button
@@ -111,7 +111,7 @@ func _pattern_count_one_refuses(ctx: FilmContext) -> void:
 func _pattern_eight(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm.tool_variant == "circular", "variant circular")
-	sm._set_selected([_seed_id(sm)])
+	sm._ensure_click_targets()._set_selected([_seed_id(sm)])
 	var count := _spin(ctx, "PatternCount")
 	var angle := _spin(ctx, "PatternAngle")
 	var ok := ctx.main.find_child("PatternOk", true, false) as Button

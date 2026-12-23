@@ -234,7 +234,7 @@ func _construction_cl_origin(ctx: FilmContext) -> void:
 		{"entity": slant_id, "role": "self"}], ang)
 	check(cid != "", "driving 17°")
 	sm.run_solve()
-	sm._set_selected([x_id, slant_id])
+	sm._ensure_click_targets()._set_selected([x_id, slant_id])
 	ctx.main._apply_dimension(17.0)
 	await process_frame
 	check(_cl_through_origin(sm, slant_id), "17° CL stays through origin after typed 17")

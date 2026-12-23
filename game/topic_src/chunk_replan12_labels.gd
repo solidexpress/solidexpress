@@ -107,7 +107,7 @@ func _popup_up(ix: ViewportInteraction) -> bool:
 func _reset(ix: ViewportInteraction, sm: SketchMode) -> void:
 	if ix._dim_edit_popup != null:
 		ix._dim_edit_popup.hide()
-	sm._set_selected([] as Array[String])
+	sm._ensure_click_targets()._set_selected([] as Array[String])
 	sm.set_tool(SketchMode.Tool.SELECT)
 	await host.process_frame
 

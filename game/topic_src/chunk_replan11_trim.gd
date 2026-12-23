@@ -149,7 +149,7 @@ func test_toggle_replaces_jaw_cutters() -> void:
 	var x1 := HEAD + JAW_ACROSS * 25.0
 	var cross_id: String = sm.sketch.add_line(x0.x, x0.y, x1.x, x1.y)
 	var sel: Array[String] = [cross_id]
-	sm._set_selected(sel)
+	sm._ensure_click_targets()._set_selected(sel)
 	status_log.clear()
 	sm.toggle_construction_selected()
 	check(not _alive(sm, along_id) and _status_has("Removed 1 jaw construction line"),
@@ -166,7 +166,7 @@ func test_toggle_outside_jaw() -> void:
 	var id: String = sm.sketch.add_line(0.0, 0.0, 10.0, 0.0)
 	var n := sm.sketch.entity_ids().size()
 	var sel: Array[String] = [id]
-	sm._set_selected(sel)
+	sm._ensure_click_targets()._set_selected(sel)
 	status_log.clear()
 	sm.toggle_construction_selected()
 	check(_last_status() == "Construction on" and sm.sketch.entity_ids().size() == n

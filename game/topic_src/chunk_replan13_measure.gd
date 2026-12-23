@@ -31,7 +31,7 @@ func test_circle_must_not_plant() -> void:
 	var rim45 := _circle_rim(sm, 22.5)
 	await _hover_uv_local(ctx, vp, rim45)
 	print("  after Circle hover uv=%s nearest=%s has_anchor=%s marks=%d labels=%d" % [
-			str(rim45), sm._nearest_entity_at(rim45), str(mo.has_anchor()),
+			str(rim45), sm._ensure_click_targets()._nearest_entity_at(rim45), str(mo.has_anchor()),
 			mo.marks.size(), mo.labels.size()])
 	check(not mo.has_anchor(), "Circle hover on the Ø45 rim does not plant a measure anchor")
 	await _assert_sketch_exit_clears(ctx, vp, mo)
@@ -49,7 +49,7 @@ func test_select_plants_and_shaft_clears() -> void:
 	var rim45 := _circle_rim(sm, 22.5)
 	await _hover_uv_local(ctx, vp, rim45)
 	print("  after Select hover uv=%s nearest=%s has_anchor=%s marks=%d" % [
-			str(rim45), sm._nearest_entity_at(rim45), str(mo.has_anchor()),
+			str(rim45), sm._ensure_click_targets()._nearest_entity_at(rim45), str(mo.has_anchor()),
 			mo.marks.size()])
 	check(mo.has_anchor(), "Select hover on the Ø45 rim plants the inspector ✕")
 
@@ -59,7 +59,7 @@ func test_select_plants_and_shaft_clears() -> void:
 			circs.append(str(id))
 	check(circs.size() >= 2, "A3 geometry still has two circles")
 	if circs.size() >= 2:
-		sm._set_selected([circs[0], circs[1]])
+		sm._ensure_click_targets()._set_selected([circs[0], circs[1]])
 	await host.process_frame
 	await host.process_frame
 	var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Shaft Lines")
@@ -123,7 +123,7 @@ func test_jaw_circle_leaves_no_marks() -> void:
 		if str(sm.sketch.entity_info(id).get("type", "")) == "circle":
 			circs.append(str(id))
 	if circs.size() >= 2:
-		sm._set_selected([circs[0], circs[1]])
+		sm._ensure_click_targets()._set_selected([circs[0], circs[1]])
 		await host.process_frame
 		var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Shaft Lines")
 		if chip != null and chip.is_visible_in_tree():
@@ -355,7 +355,7 @@ func _hover_uv_local(ctx: FilmContext, vp: Viewport, uv: Vector2) -> void:
 		await host.process_frame
 	var ray: Array = ix._model_ray(screen)
 	var back = sm.ray_to_sketch(ray[0], ray[1])
-	var nearest := sm._nearest_entity_at(uv) if back == null else sm._nearest_entity_at(back)
+	var nearest := sm._ensure_click_targets()._nearest_entity_at(uv) if back == null else sm._ensure_click_targets()._nearest_entity_at(back)
 	print("  hover uv=%s screen=%s back=%s nearest=%s" % [
 			str(uv), str(screen), str(back), nearest])
 	await host.process_frame
