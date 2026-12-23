@@ -474,7 +474,7 @@ func run_solve() -> Dictionary:
 	# geometry exists — not only while a live Ø33 circle is still in the
 	# profile (hex trim can drop it), and not while the C is still a
 	# closed ellipse (that froze walk-7 R15 at the unconstrained 3-point).
-	var c_head = sm._snapshot_c_head()
+	var c_head = sm._ensure_tutorial_repairs()._snapshot_c_head()
 	var res: Dictionary = sm.sketch.solve()
 	sm.last_dofs = res["dofs"]
 	sm.last_solve_status = res["status"]
@@ -491,9 +491,9 @@ func run_solve() -> Dictionary:
 	if sm.last_solve_status == "failed":
 		_weld_coincident_line_ends()
 	if not c_head.is_empty():
-		sm._restore_c_head_geometry(c_head)
-	elif sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._front_c_ring_present():
-		sm._ensure_c_pad_recipe()
+		sm._ensure_tutorial_repairs()._restore_c_head_geometry(c_head)
+	elif sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._ensure_tutorial_repairs()._front_c_ring_present():
+		sm._ensure_tutorial_repairs()._ensure_c_pad_recipe()
 	return res
 
 
@@ -636,7 +636,7 @@ func _entity_has_driving_angle(eid: String) -> bool:
 ## `_infer_on_circle`.
 func _pin_tangent_contact(lid: String, role: String, circle_id: String, p: Vector2) -> void:
 	var sm = host
-	if sm.sketch == null or lid == "" or circle_id == "" or sm._shaft_has_tangent_pin(lid, role):
+	if sm.sketch == null or lid == "" or circle_id == "" or sm._ensure_tutorial_repairs()._shaft_has_tangent_pin(lid, role):
 		return
 	var info: Dictionary = sm.sketch.entity_info(circle_id)
 	if info.is_empty():

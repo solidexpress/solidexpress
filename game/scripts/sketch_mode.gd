@@ -950,7 +950,7 @@ func _activate_session() -> void:
 	# Pencil re-entry of Sketch1 still has the Front C. Wiping the hold
 	# here let the activation solve drop the pad (n=2 at contour keep).
 	# A new empty sketch / recess sketch has no ring circle, so clear.
-	_rearm_c_head_from_sketch()
+	_ensure_tutorial_repairs()._rearm_c_head_from_sketch()
 	dimensions.clear()
 	intersection_points.clear()
 	_ensure_label_layout()._clear_dimension_labels()
@@ -1252,14 +1252,14 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	if sketch != null:
 		_ensure_constrain()._lock_sized_circles()
 		_ensure_constrain()._weld_on_circle_endpoints()
-		var pre_solve := _snapshot_line_geometry()
+		var pre_solve := _ensure_tutorial_repairs()._snapshot_line_geometry()
 		run_solve()
-		_restore_flipped_shaft_lines(pre_solve)
+		_ensure_tutorial_repairs()._restore_flipped_shaft_lines(pre_solve)
 		_ensure_constrain()._weld_on_circle_endpoints()
 		_ensure_constrain()._sync_tangent_pins()
 		_ensure_jaw_trim()._reweld_jaw_profile()
-		if _c_head_armed or _front_c_ring_present():
-			_seat_handle_on_c_pad()
+		if _c_head_armed or _ensure_tutorial_repairs()._front_c_ring_present():
+			_ensure_tutorial_repairs()._seat_handle_on_c_pad()
 	# Drop the leftover redrawn Ø45 before seal. Trim that missed the 15%
 	# gate left that full circle; seal would turn it into a second cap and
 	# the 1e-6 jaw joints would then fail.
@@ -1537,7 +1537,7 @@ func _restore_undo_entry(entry: Dictionary) -> String:
 	_jaw_floor_id = ""
 	_jaw_arc_id = ""
 	_jaw_wall_ids.clear()
-	_rearm_c_head_from_sketch()
+	_ensure_tutorial_repairs()._rearm_c_head_from_sketch()
 	_drag.clear()
 	_trim_dragging = false
 	if sketch.entity_ids().is_empty():
@@ -2063,8 +2063,6 @@ func selection_actions() -> Array:
 func shaft_lines_selected() -> int:
 	return _ensure_tutorial_repairs().shaft_lines_selected()
 
-func _pin_shaft_line_pair(lids: Array[String], geos: Array[Dictionary]) -> void:
-	return _ensure_tutorial_repairs()._pin_shaft_line_pair(lids, geos)
 func set_snap(on: bool) -> void:
 	return _ensure_snap_infer().set_snap(on)
 
@@ -2707,90 +2705,17 @@ func propose_verbs() -> Array:
 	return _ensure_constrain().propose_verbs()
 
 
-func _shaft_has_tangent_pin(lid: String, role: String) -> bool:
-	return _ensure_tutorial_repairs()._shaft_has_tangent_pin(lid, role)
-
-
-func _snapshot_line_geometry() -> Dictionary:
-	return _ensure_tutorial_repairs()._snapshot_line_geometry()
-
-func _c_head_ready() -> bool:
-	return _ensure_tutorial_repairs()._c_head_ready()
-
-func _front_c_ring_present() -> bool:
-	return _ensure_tutorial_repairs()._front_c_ring_present()
-
-func _capture_c_pad_golden() -> void:
-	return _ensure_tutorial_repairs()._capture_c_pad_golden()
-
-func _c_pad_belongs_here() -> bool:
-	return _ensure_tutorial_repairs()._c_pad_belongs_here()
-
-func _rearm_c_head_from_sketch() -> void:
-	return _ensure_tutorial_repairs()._rearm_c_head_from_sketch()
-
-func _c_pad_only() -> Dictionary:
-	return _ensure_tutorial_repairs()._c_pad_only()
-
-func _c_head_entities() -> Dictionary:
-	return _ensure_tutorial_repairs()._c_head_entities()
-
-func _c_head_row_is_west(row: Dictionary) -> bool:
-	return _ensure_tutorial_repairs()._c_head_row_is_west(row)
-
-func _snapshot_c_head() -> Dictionary:
-	return _ensure_tutorial_repairs()._snapshot_c_head()
-
-func _restore_c_head_geometry(held: Dictionary) -> void:
-	return _ensure_tutorial_repairs()._restore_c_head_geometry(held)
-
-func _restore_untrimmed_line_drift(before: Dictionary, trimmed_id: String, min_mm: float = 0.5) -> void:
-	return _ensure_tutorial_repairs()._restore_untrimmed_line_drift(before, trimmed_id, min_mm)
-
-func _recreate_missing_c_head(held: Dictionary) -> void:
-	return _ensure_tutorial_repairs()._recreate_missing_c_head(held)
-
-func _recreate_c_ellipse(prev: Dictionary) -> void:
-	return _ensure_tutorial_repairs()._recreate_c_ellipse(prev)
-
-func _c_pad_contour_area() -> float:
-	return _ensure_tutorial_repairs()._c_pad_contour_area()
-
-func _spanner_c_axes() -> Dictionary:
-	return _ensure_tutorial_repairs()._spanner_c_axes()
-
 func repair_c_mouth() -> void:
 	return _ensure_tutorial_repairs().repair_c_mouth()
 
-func _ensure_c_pad_recipe() -> void:
-	return _ensure_tutorial_repairs()._ensure_c_pad_recipe()
 
 func seat_handle_on_c_pad() -> Dictionary:
 	return _ensure_tutorial_repairs().seat_handle_on_c_pad()
 
-func _handle_strip_line_ids() -> PackedStringArray:
-	return _ensure_tutorial_repairs()._handle_strip_line_ids()
-
-func _drop_handle_west_symmetric(line_ids: PackedStringArray) -> void:
-	return _ensure_tutorial_repairs()._drop_handle_west_symmetric(line_ids)
-
-func _seat_handle_on_c_pad() -> void:
-	return _ensure_tutorial_repairs()._seat_handle_on_c_pad()
-
-func _drop_handle_c_interior_chords() -> void:
-	return _ensure_tutorial_repairs()._drop_handle_c_interior_chords()
-
-func _drop_c_handle_west_cap() -> void:
-	return _ensure_tutorial_repairs()._drop_c_handle_west_cap()
-
-func _ellipse_plus_x_at_y(info: Dictionary, y: float) -> Vector2:
-	return _ensure_tutorial_repairs()._ellipse_plus_x_at_y(info, y)
 
 func seal_box_end_hexes(cx: float, cy: float, af: float) -> Dictionary:
 	return _ensure_tutorial_repairs().seal_box_end_hexes(cx, cy, af)
 
-func _restore_flipped_shaft_lines(before: Dictionary) -> void:
-	return _ensure_tutorial_repairs()._restore_flipped_shaft_lines(before)
 
 
 static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: float) -> int:

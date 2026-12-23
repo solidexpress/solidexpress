@@ -46,7 +46,7 @@ func trim_at(pos2: Vector2) -> bool:
 		return false
 	# Snapshot the C before the cut. run_solve used to snapshot afterwards,
 	# so a Power Trim that nicked a jaw locked the broken pad in as the hold.
-	var held = sm._snapshot_c_head()
+	var held = sm._ensure_tutorial_repairs()._snapshot_c_head()
 	if sm._ensure_jaw_trim()._trim_open_jaw(pos2):
 		return true
 	# Do not skip C-head ids: that made handle overflow at (18, ±10) miss
@@ -70,7 +70,7 @@ func trim_at(pos2: Vector2) -> bool:
 		sm.status.emit("Nothing trimmed — no crossing at that point")
 		return false
 	sm._undo_note("Trim")
-	var pre_lines = sm._snapshot_line_geometry()
+	var pre_lines = sm._ensure_tutorial_repairs()._snapshot_line_geometry()
 	sm.run_solve()
 	# Hex trim around the ring must not DogLeg the C jaws 240 mm away.
 	# Only when the C (ellipse) is present — a wrench jaw has no ellipse,
@@ -79,14 +79,14 @@ func trim_at(pos2: Vector2) -> bool:
 	# jaws when Power Trim ran on the handle overflow next to them.
 	if not held.is_empty():
 		# Pre-trim C, including a jaw that trim_entity still touched.
-		sm._restore_c_head_geometry(held)
+		sm._ensure_tutorial_repairs()._restore_c_head_geometry(held)
 	elif sm._ensure_jaw_trim()._profile_has_type("elliptical_arc") or sm._ensure_jaw_trim()._profile_has_type("ellipse"):
-		sm._restore_untrimmed_line_drift(pre_lines, id)
+		sm._ensure_tutorial_repairs()._restore_untrimmed_line_drift(pre_lines, id)
 		sm._ensure_jaw_trim()._weld_nearby_curve_joints(0.8)
-	if sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._front_c_ring_present():
-		sm._ensure_c_pad_recipe()
-	if sm._c_head_armed or sm._front_c_ring_present():
-		sm._seat_handle_on_c_pad()
+	if sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._ensure_tutorial_repairs()._front_c_ring_present():
+		sm._ensure_tutorial_repairs()._ensure_c_pad_recipe()
+	if sm._c_head_armed or sm._ensure_tutorial_repairs()._front_c_ring_present():
+		sm._ensure_tutorial_repairs()._seat_handle_on_c_pad()
 	sm._ensure_jaw_trim()._drop_stale_dimensions()
 	var alive: Array[String] = []
 	for sid in sm.selected:
