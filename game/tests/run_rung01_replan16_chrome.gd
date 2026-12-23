@@ -351,6 +351,8 @@ func _test_c5_c6_open() -> void:
 	var hover_px := _body_screen_center(ctx, opened_body)
 	if hover_px == Vector2.INF:
 		hover_px = Vector2(640, 400)
+	# 1.5 s hold-timer: hover jitter is spread across wall clock so the
+	# result stays on the label until STATUS_HOLD_MS.
 	for i in 40:
 		var jitter := Vector2(float(i % 5) - 2.0, float(i % 3) - 1.0)
 		await _motion(main.get_viewport(), hover_px + jitter)
