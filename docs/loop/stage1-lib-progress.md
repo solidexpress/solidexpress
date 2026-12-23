@@ -32,6 +32,12 @@ chunks under `game/tests/topic/`. Check-list diff empty (413/413, 147
 test funcs). Known-red stays three suites. Chrome/cut/labels/trim_jaw/walk
 stay `tier=ci` where a member was ci.
 
+### Step 11-b docs
+
+Merged `docs/plan/ROADMAP.md` (attachment A, rung 8 **Done** `2ce9118c`).
+Added `docs/plan/ladder.md` (attachment B + Done table + Status). Deleted
+`docs/plan/roadmap.md`. Links retargeted except `STATUS.md` (do not edit).
+
 Step 10K of 12: kernel file splits + named region rules. Branch
 `cursor/stage1-step10k-kernel-splits-20261222` from step 10 tip
 `dfe67a49`. No PR. Do not merge. Behaviour unchanged.

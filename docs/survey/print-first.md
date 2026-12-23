@@ -2,7 +2,7 @@
 
 Companion to [tool-approaches.md](tool-approaches.md) and the [feature catalog](master-feature-list.md) §10 (additive prep) / §13 (3MF). Those documents list *what* the market ships. This one asks **how a part becomes a print** — analysis, orientation, bed, and the file a slicer actually opens — and names the SolidExpress picks.
 
-The original seven MCAD suites treat additive as a paid extension or a late export. The tools that *feel* print-first sit outside that set: PrusaSlicer / Orca, Bambu Studio, Fusion’s FFF workspace, and (for lattices later) nTopology. SX already exports a watertight 3MF ([Wave 0.10](../plan/roadmap.md)). The gap is everything *before* File → Export: the user cannot see a thin wall, a 60° hang, or a part that does not fit the bed.
+The original seven MCAD suites treat additive as a paid extension or a late export. The tools that *feel* print-first sit outside that set: PrusaSlicer / Orca, Bambu Studio, Fusion’s FFF workspace, and (for lattices later) nTopology. SX already exports a watertight 3MF ([Wave 0.10](../plan/ROADMAP.md)). The gap is everything *before* File → Export: the user cannot see a thin wall, a 60° hang, or a part that does not fit the bed.
 
 Constraints from the [implementation plan](../plan/implementation-plan.md) still bind: OCCT, no GPL slicer engine, no new dock, Form rail already reserved (Wave 4.5 SubD). Print-first **reuses Form** as the print-prep rail — SubD stays a spike verb, not a second mode.
 

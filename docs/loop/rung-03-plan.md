@@ -383,7 +383,7 @@ Real meshes are checked by the walk's exports and by the WP9 validation suite `r
 
 Written down here so it is not repeated in chat.
 
-- **Associative offsets.** The offset circle is driven by a stored radius, not re-projected when the boss diameter changes (no walk row resizes). Owner when needed: `docs/plan/roadmap.md`.
+- **Associative offsets.** The offset circle is driven by a stored radius, not re-projected when the boss diameter changes (no walk row resizes). Owner when needed: `docs/plan/ROADMAP.md`.
 - **Real datum planes.** Front / Top / Right are only `SectionPlane` presets and the frame decision; sketching on them is not built.
 - **Hidden-edge pick-through** (video: "hidden edges can also be selected"): picks go through the `corner → view` table.
 - **Fillet Full preview** and the callout UI; Shell Show preview.

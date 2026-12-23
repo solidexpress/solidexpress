@@ -8,7 +8,7 @@ A survey of the seven major commercial parametric mechanical CAD (MCAD) applicat
 
 `solidexpress` aims to be 3D modeling software in the SolidWorks mold. Before designing anything, we need a requirements catalog grounded in what the market actually ships. The [master feature list](master-feature-list.md) is written vendor-neutrally so it doubles as that catalog; the [matrix](feature-matrix.md) and [profiles](profiles/) show where each competitor is strong, weak, or charging extra — i.e., where the opportunities are. Near-term script ladder (Nick Ler beginner series): [workflow-study-mounting-block.md](workflow-study-mounting-block.md) → [workflow-study-needle-nose-pliers.md](workflow-study-needle-nose-pliers.md).
 
-**What to build, and whose tool to copy:** the [tool-approaches](tool-approaches.md) survey picks a winner per capability (including products outside the original seven). The sequenced product plan that implements those picks is [../plan/roadmap.md](../plan/roadmap.md).
+**What to build, and whose tool to copy:** the [tool-approaches](tool-approaches.md) survey picks a winner per capability (including products outside the original seven). The sequenced product plan that implements those picks is [../plan/ROADMAP.md](../plan/ROADMAP.md).
 
 ## Documents
 
@@ -20,7 +20,7 @@ A survey of the seven major commercial parametric mechanical CAD (MCAD) applicat
 | [tool-approaches.md](tool-approaches.md) | How the best *tools* work — including Shapr3D, Plasticity, IronCAD, Solid Edge, FreeCAD — and the binding SolidExpress picks (A1–A20). |
 | [print-first.md](print-first.md) | How a part becomes a print (P1–P6): wall/overhang/orient/3MF. Form rail, not a slicer. |
 | [next-roadmap.md](next-roadmap.md) | After Waves 0–5, weekly priority is the print‑tool loop (this file), not the SW beginner ladder. |
-| [../plan/roadmap.md](../plan/roadmap.md) | Sequenced feature waves that implement those picks against current STATUS. |
+| [../plan/ROADMAP.md](../plan/ROADMAP.md) | Sequenced feature waves that implement those picks against current STATUS. |
 | [../plan/landing-protocol.md](../plan/landing-protocol.md) | How each wave row lands: chrome budget, L1–L5, film ids, slices. |
 | [workflow-study-mounting-block.md](workflow-study-mounting-block.md) | Click-count study: SolidWorks “brick + through-hole” (processed Cut Extrude video + beginner recipes) vs SolidExpress Place hole / sketch→cut. |
 | [workflow-study-needle-nose-pliers.md](workflow-study-needle-nose-pliers.md) | Gap map for the SolidWorks needle-nose pliers series (midplane/thin/through-all + revolute DOF drag). |
