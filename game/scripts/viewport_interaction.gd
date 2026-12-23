@@ -34,6 +34,8 @@ var view: DocumentView
 var camera: OrbitCamera
 var view_framing: ViewFraming
 var click_targets: ClickTargets
+var pointer_gesture: PointerGesture
+var selection_strip: SelectionStrip
 var model_space: Node3D  # kernel Z-up frame
 var sketch_mode: SketchMode  # optional; when active, input goes to sketching
 var sketch_chrome: SketchContextChrome  # finish-bar dim blank while sketching
@@ -46,11 +48,19 @@ var assembly_panel: AssemblyPanel
 
 enum DragMode { NONE, MOVE_BODY, ROTATE_BODY, PUSH_PULL, BOX_SELECT, ORBIT_VIEW, RESIZE_BODY, MOVE_INSTANCE }
 var _drag_mode := DragMode.NONE
-var _drag_start_mouse := Vector2.ZERO
+var _drag_start_mouse: Vector2:
+	get:
+		return _ensure_pointer_gesture()._drag_start_mouse
+	set(v):
+		_ensure_pointer_gesture()._drag_start_mouse = v
 var _drag_start_point := Vector3.ZERO   # model-space hit point at drag start
 var _drag_normal := Vector3.ZERO        # model-space face normal (push/pull)
 var _drag_accum := Vector3.ZERO         # applied translation so far (move)
-var _drag_pp_applied := 0.0
+var _drag_pp_applied: float:
+	get:
+		return _ensure_pointer_gesture()._drag_pp_applied
+	set(v):
+		_ensure_pointer_gesture()._drag_pp_applied = v
 var _press_pos := Vector2.ZERO
 var _pressed := false
 ## Left press landed on the Timeline or the Modify column. The matching
@@ -58,7 +68,11 @@ var _pressed := false
 var _suppress_dock_release := false
 var _last_drag_pos := Vector2.ZERO
 ## Empty-drag / RMB orbit: pose at press so motion is start-vs-current.
-var _orbit_start_pose: Dictionary = {}
+var _orbit_start_pose: Dictionary:
+	get:
+		return _ensure_pointer_gesture()._orbit_start_pose
+	set(v):
+		_ensure_pointer_gesture()._orbit_start_pose = v
 var _rmb_start_pose: Dictionary:
 	get:
 		return _ensure_click_targets()._rmb_start_pose
@@ -84,8 +98,16 @@ var _move_axis_lock := -1
 ## Rotate drag about a principal axis through the selection center.
 var _rotate_axis := Vector3.ZERO
 var _rotate_center := Vector3.ZERO
-var _rotate_start_angle := 0.0
-var _rotate_angle := 0.0
+var _rotate_start_angle: float:
+	get:
+		return _ensure_pointer_gesture()._rotate_start_angle
+	set(v):
+		_ensure_pointer_gesture()._rotate_start_angle = v
+var _rotate_angle: float:
+	get:
+		return _ensure_pointer_gesture()._rotate_angle
+	set(v):
+		_ensure_pointer_gesture()._rotate_angle = v
 var _rotate_start_node_xform := Transform3D.IDENTITY
 ## True when the LMB press landed on empty space (orbit / box-select candidate).
 var _press_empty := false
@@ -94,10 +116,24 @@ var _press_travel := 0.0
 ## Screen-space rubber-band rect while in BOX_SELECT (drawn via _draw).
 var _box_rect := Rect2()
 ## Last left-press outcome (sketch tool, marquee, or why the press was dropped).
-var last_click_disposition := ""
+var last_click_disposition: String:
+	get:
+		return _ensure_pointer_gesture().last_click_disposition
+	set(v):
+		_ensure_pointer_gesture().last_click_disposition = v
+## Override for box-select colours (tests). Null uses the product palette.
+var box_colours_override: Variant:
+	get:
+		return _ensure_pointer_gesture().box_colours_override
+	set(v):
+		_ensure_pointer_gesture().box_colours_override = v
 ## [input-trace] lines while SX_INPUT_TRACE=1, so a headless test can read
 ## shift / additive without capturing stderr.
-var press_trace_log: PackedStringArray = PackedStringArray()
+var press_trace_log: PackedStringArray:
+	get:
+		return _ensure_pointer_gesture().press_trace_log
+	set(v):
+		_ensure_pointer_gesture().press_trace_log = v
 signal click_disposition(text: String)
 ## Sketch Select marquee: pending until the pointer travels, then a window
 ## (left-to-right) or crossing (right-to-left) box.
@@ -148,59 +184,211 @@ var _pp_badge_screen := Vector2.ZERO
 ## Selection-aware chrome.
 var _context_menu: PopupMenu
 var _selection_strip: PanelContainer
-var _layout_strip_busy := false
-var _strip_layout_again := false
-var _last_strip_rect := Rect2()
-var _last_strip_bottom := -1.0
-var _strip_x_floor := 0.0
-var _strip_fillet: Button
-var _strip_chamfer: Button
+var _layout_strip_busy: bool:
+	get:
+		return _ensure_selection_strip()._layout_strip_busy
+	set(v):
+		_ensure_selection_strip()._layout_strip_busy = v
+var _strip_layout_again: bool:
+	get:
+		return _ensure_selection_strip()._strip_layout_again
+	set(v):
+		_ensure_selection_strip()._strip_layout_again = v
+var _last_strip_rect: Rect2:
+	get:
+		return _ensure_selection_strip()._last_strip_rect
+	set(v):
+		_ensure_selection_strip()._last_strip_rect = v
+var _last_strip_bottom: float:
+	get:
+		return _ensure_selection_strip()._last_strip_bottom
+	set(v):
+		_ensure_selection_strip()._last_strip_bottom = v
+var _strip_x_floor: float:
+	get:
+		return _ensure_selection_strip()._strip_x_floor
+	set(v):
+		_ensure_selection_strip()._strip_x_floor = v
+var _strip_fillet: Button:
+	get:
+		return _ensure_selection_strip()._strip_fillet
+	set(v):
+		_ensure_selection_strip()._strip_fillet = v
+var _strip_chamfer: Button:
+	get:
+		return _ensure_selection_strip()._strip_chamfer
+	set(v):
+		_ensure_selection_strip()._strip_chamfer = v
 var _shell_chrome: ShellChrome
-var _strip_radius_box: HBoxContainer
+var _strip_radius_box: HBoxContainer:
+	get:
+		return _ensure_selection_strip()._strip_radius_box
+	set(v):
+		_ensure_selection_strip()._strip_radius_box = v
 var _strip_radius: SpinBox
-var _dressup_radius_connected := false
-var _strip_radius_editing := false
-var _strip_focus_text := ""
-var _panel_changed_while_strip_focused := false
-var _strip_radius_syncing := false
-var _strip_jaw_box: HBoxContainer
+var _dressup_radius_connected: bool:
+	get:
+		return _ensure_selection_strip()._dressup_radius_connected
+	set(v):
+		_ensure_selection_strip()._dressup_radius_connected = v
+var _strip_radius_editing: bool:
+	get:
+		return _ensure_selection_strip()._strip_radius_editing
+	set(v):
+		_ensure_selection_strip()._strip_radius_editing = v
+var _strip_focus_text: String:
+	get:
+		return _ensure_selection_strip()._strip_focus_text
+	set(v):
+		_ensure_selection_strip()._strip_focus_text = v
+var _panel_changed_while_strip_focused: bool:
+	get:
+		return _ensure_selection_strip()._panel_changed_while_strip_focused
+	set(v):
+		_ensure_selection_strip()._panel_changed_while_strip_focused = v
+var _strip_radius_syncing: bool:
+	get:
+		return _ensure_selection_strip()._strip_radius_syncing
+	set(v):
+		_ensure_selection_strip()._strip_radius_syncing = v
+var _strip_jaw_box: HBoxContainer:
+	get:
+		return _ensure_selection_strip()._strip_jaw_box
+	set(v):
+		_ensure_selection_strip()._strip_jaw_box = v
 const POST_FINISH_CHIP_GUARD_MSEC := 600
 ## Left presses on the part chip row are ignored for this long after a
 ## sketch→part transition, and until the button is up and the pointer has
 ## left the Extrude rect. A double-click must not land on Hide.
 const POST_FINISH_PRESS_GUARD_MSEC := 400
 var _post_finish_chip_guard_until_msec := 0
-var _finish_press_guard_on := false
-var _finish_press_guard_until_msec := 0
-var _finish_press_released := true
-var _finish_press_moved := false
+var _finish_press_guard_on: bool:
+	get:
+		return _ensure_pointer_gesture()._finish_press_guard_on
+	set(v):
+		_ensure_pointer_gesture()._finish_press_guard_on = v
+var _finish_press_guard_until_msec: int:
+	get:
+		return _ensure_pointer_gesture()._finish_press_guard_until_msec
+	set(v):
+		_ensure_pointer_gesture()._finish_press_guard_until_msec = v
+var _finish_press_released: bool:
+	get:
+		return _ensure_pointer_gesture()._finish_press_released
+	set(v):
+		_ensure_pointer_gesture()._finish_press_released = v
+var _finish_press_moved: bool:
+	get:
+		return _ensure_pointer_gesture()._finish_press_moved
+	set(v):
+		_ensure_pointer_gesture()._finish_press_moved = v
 ## Global rect of the finish-bar Extrude button (grown). Cached while the
 ## button is on screen so the shield still has a rect if the bar hides in
 ## the same signal that arms it.
-var _extrude_button_rect := Rect2()
+var _extrude_button_rect: Rect2:
+	get:
+		return _ensure_pointer_gesture()._extrude_button_rect
+	set(v):
+		_ensure_pointer_gesture()._extrude_button_rect = v
 ## Rect covered after the sketch commits. A second click there must not
 ## reach a part-mode chip or clear the selection.
-var _finish_click_rect := Rect2()
+var _finish_click_rect: Rect2:
+	get:
+		return _ensure_pointer_gesture()._finish_click_rect
+	set(v):
+		_ensure_pointer_gesture()._finish_click_rect = v
 ## Chip-row floor while the Extrude shield is up (Interaction-local Y).
-var _finish_strip_floor_y := -1.0
-var _finish_click_global := Vector2.ZERO
-var _finish_click_shield_armed := false
+var _finish_strip_floor_y: float:
+	get:
+		return _ensure_pointer_gesture()._finish_strip_floor_y
+	set(v):
+		_ensure_pointer_gesture()._finish_strip_floor_y = v
+var _finish_click_global: Vector2:
+	get:
+		return _ensure_pointer_gesture()._finish_click_global
+	set(v):
+		_ensure_pointer_gesture()._finish_click_global = v
+var _finish_click_shield_armed: bool:
+	get:
+		return _ensure_pointer_gesture()._finish_click_shield_armed
+	set(v):
+		_ensure_pointer_gesture()._finish_click_shield_armed = v
 var _finish_click_shield: Control
-var _extrude_button: Control
-var _strip_hide: Button
-var _strip_delete: Button
-var _strip_sketch: Button
-var _strip_look: Button
-var _strip_plane: Button
-var _strip_fuse: Button
-var _strip_cut: Button
-var _strip_common: Button
-var _strip_group: Button
-var _strip_similar: Button
-var _strip_hole: Button
-var _strip_hole_wizard: Button
-var _strip_clash: Button
-var _strip_triball: Button
+var _extrude_button: Control:
+	get:
+		return _ensure_pointer_gesture()._extrude_button
+	set(v):
+		_ensure_pointer_gesture()._extrude_button = v
+var _strip_hide: Button:
+	get:
+		return _ensure_selection_strip()._strip_hide
+	set(v):
+		_ensure_selection_strip()._strip_hide = v
+var _strip_delete: Button:
+	get:
+		return _ensure_selection_strip()._strip_delete
+	set(v):
+		_ensure_selection_strip()._strip_delete = v
+var _strip_sketch: Button:
+	get:
+		return _ensure_selection_strip()._strip_sketch
+	set(v):
+		_ensure_selection_strip()._strip_sketch = v
+var _strip_look: Button:
+	get:
+		return _ensure_selection_strip()._strip_look
+	set(v):
+		_ensure_selection_strip()._strip_look = v
+var _strip_plane: Button:
+	get:
+		return _ensure_selection_strip()._strip_plane
+	set(v):
+		_ensure_selection_strip()._strip_plane = v
+var _strip_fuse: Button:
+	get:
+		return _ensure_selection_strip()._strip_fuse
+	set(v):
+		_ensure_selection_strip()._strip_fuse = v
+var _strip_cut: Button:
+	get:
+		return _ensure_selection_strip()._strip_cut
+	set(v):
+		_ensure_selection_strip()._strip_cut = v
+var _strip_common: Button:
+	get:
+		return _ensure_selection_strip()._strip_common
+	set(v):
+		_ensure_selection_strip()._strip_common = v
+var _strip_group: Button:
+	get:
+		return _ensure_selection_strip()._strip_group
+	set(v):
+		_ensure_selection_strip()._strip_group = v
+var _strip_similar: Button:
+	get:
+		return _ensure_selection_strip()._strip_similar
+	set(v):
+		_ensure_selection_strip()._strip_similar = v
+var _strip_hole: Button:
+	get:
+		return _ensure_selection_strip()._strip_hole
+	set(v):
+		_ensure_selection_strip()._strip_hole = v
+var _strip_hole_wizard: Button:
+	get:
+		return _ensure_selection_strip()._strip_hole_wizard
+	set(v):
+		_ensure_selection_strip()._strip_hole_wizard = v
+var _strip_clash: Button:
+	get:
+		return _ensure_selection_strip()._strip_clash
+	set(v):
+		_ensure_selection_strip()._strip_clash = v
+var _strip_triball: Button:
+	get:
+		return _ensure_selection_strip()._strip_triball
+	set(v):
+		_ensure_selection_strip()._strip_triball = v
 var connector_overlay: ConnectorOverlay
 var triball: TriBallGizmo
 var marking_menu: MarkingMenu
@@ -222,15 +410,31 @@ var _rmb_orbiting: bool:
 		_ensure_click_targets()._rmb_orbiting = v
 ## LMB on selected body: wait for travel before arming move (avoids nudge).
 var _pending_body_move := false
-var _pending_move_point := Vector3.ZERO
+var _pending_move_point: Vector3:
+	get:
+		return _ensure_pointer_gesture()._pending_move_point
+	set(v):
+		_ensure_pointer_gesture()._pending_move_point = v
 ## True when the pending body-move started on the yellow lift grip.
-var _pending_move_z_lock := false
+var _pending_move_z_lock: bool:
+	get:
+		return _ensure_pointer_gesture()._pending_move_z_lock
+	set(v):
+		_ensure_pointer_gesture()._pending_move_z_lock = v
 ## LMB on a component instance: deferred ground-plane drag; on release the
 ## transform commits and mates re-solve (peer "drag then snap home" feel).
 var _pending_instance_move := false
 var _drag_instance_id := ""
-var _instance_start_xform := Transform3D.IDENTITY
-var _instance_grab_point := Vector3.ZERO
+var _instance_start_xform: Transform3D:
+	get:
+		return _ensure_pointer_gesture()._instance_start_xform
+	set(v):
+		_ensure_pointer_gesture()._instance_start_xform = v
+var _instance_grab_point: Vector3:
+	get:
+		return _ensure_pointer_gesture()._instance_grab_point
+	set(v):
+		_ensure_pointer_gesture()._instance_grab_point = v
 ## Snap-on-drop: the connector face under the cursor mid-drag (magnet target),
 ## and the face of the dragged part that will seat onto it.
 var _snap_target_face := ""
@@ -240,7 +444,11 @@ var _orient_popup: PopupPanel
 ## Click-a-dimension in-viewport editor (sketch SELECT tool).
 var _dim_edit_popup: PopupPanel
 var _dim_edit_line: LineEdit
-var _dim_edit_index := -1
+var _dim_edit_index: int:
+	get:
+		return _ensure_selection_strip()._dim_edit_index
+	set(v):
+		_ensure_selection_strip()._dim_edit_index = v
 ## Next digit / '.' in the dim popup replaces the current number (WP1 first-key
 ## rule). Armed on focus and on every left click so a same-burst caret cannot
 ## leave the old distance selected-off for append.
@@ -249,7 +457,11 @@ var _dim_edit_replace := false
 ## LineEdit caret is not reliable until focus_entered has finished.
 var _dim_edit_typed := ""
 var _dim_edit_seed_gen := 0
-var _dim_edit_seed_seen := 0
+var _dim_edit_seed_seen: int:
+	get:
+		return _ensure_selection_strip()._dim_edit_seed_seen
+	set(v):
+		_ensure_selection_strip()._dim_edit_seed_seen = v
 ## The same InputEvent can reach the popup LineEdit and `_input`. A second
 ## different key in the same millisecond must still count ("45", "00").
 var _dim_edit_event_id := 0
@@ -450,12 +662,7 @@ func _wire_numeric_focus_release() -> void:
 
 
 func _wire_post_finish_guard() -> void:
-	if sketch_mode == null:
-		return
-	sketch_mode.finished.connect(func(_id: String) -> void:
-		_post_finish_chip_guard_until_msec = Time.get_ticks_msec() + POST_FINISH_CHIP_GUARD_MSEC
-		_begin_finish_press_guard()
-		_arm_finish_click_shield())
+	return _ensure_pointer_gesture()._wire_post_finish_guard()
 
 
 func _on_numeric_canvas_press(event: InputEvent) -> void:
@@ -548,12 +755,21 @@ func _emit_view_key_status(event: InputEvent) -> void:
 		KEY_8: status.emit("Bottom view")
 
 
-## Re-evaluate the selection strip (call after entering sketch mode, which
-## has no start signal of its own).
 func refresh_selection_chrome() -> void:
-	_refresh_selection_strip()
-	_refresh_transform_hud()
+	return _ensure_selection_strip().refresh_selection_chrome()
 
+
+func _ensure_selection_strip() -> SelectionStrip:
+	if selection_strip == null:
+		selection_strip = SelectionStrip.new()
+		selection_strip.bind(self)
+	return selection_strip
+
+func _ensure_pointer_gesture() -> PointerGesture:
+	if pointer_gesture == null:
+		pointer_gesture = PointerGesture.new()
+		pointer_gesture.bind(self)
+	return pointer_gesture
 
 func _ensure_click_targets() -> ClickTargets:
 	if click_targets == null:
@@ -599,279 +815,7 @@ func _build_context_menu() -> void:
 
 
 func _build_selection_strip() -> void:
-	_selection_strip = PanelContainer.new()
-	_selection_strip.name = "SelectionStrip"
-	_selection_strip.visible = false
-	_selection_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_selection_strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	add_child(_selection_strip)
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 6)
-	row.add_theme_constant_override("v_separation", 4)
-	_selection_strip.add_child(row)
-	_strip_fuse = UIIcons.button("fuse", "Join", "Fuse selected bodies (primary receives the result)")
-	_strip_fuse.pressed.connect(func() -> void: _ctx_boolean("fuse"))
-	row.add_child(_strip_fuse)
-	_strip_cut = UIIcons.button("cut", "Subtract", "Cut tool bodies from the primary selection")
-	_strip_cut.pressed.connect(func() -> void: _ctx_boolean("cut"))
-	row.add_child(_strip_cut)
-	_strip_common = UIIcons.button("common", "Intersect", "Keep only the common volume of the selection")
-	_strip_common.pressed.connect(func() -> void: _ctx_boolean("common"))
-	row.add_child(_strip_common)
-	_strip_group = Button.new()
-	_strip_group.name = "StripGroup"
-	_strip_group.text = "Group"
-	_strip_group.tooltip_text = "Isolate the selection (hide everything else)"
-	_strip_group.pressed.connect(_ctx_group)
-	row.add_child(_strip_group)
-	_strip_similar = Button.new()
-	_strip_similar.name = "StripSimilar"
-	_strip_similar.text = "Similar"
-	_strip_similar.tooltip_text = "Add bodies with the same feature kind to the selection"
-	_strip_similar.pressed.connect(_ctx_similar)
-	row.add_child(_strip_similar)
-	_strip_hole = Button.new()
-	_strip_hole.name = "StripHole"
-	_strip_hole.text = "Hole"
-	_strip_hole.tooltip_text = "Hole… size / depth / through-all on the selected body"
-	_strip_hole.pressed.connect(_ctx_hole)
-	row.add_child(_strip_hole)
-	_strip_hole_wizard = Button.new()
-	_strip_hole_wizard.name = "StripHoleWizard"
-	_strip_hole_wizard.text = "Hole Wizard…"
-	_strip_hole_wizard.tooltip_text = "Arm Hole Wizard to multi-place holes on a face"
-	_strip_hole_wizard.pressed.connect(func() -> void:
-		if ops_panel != null:
-			ops_panel._arm_hole_wizard())
-	row.add_child(_strip_hole_wizard)
-	_strip_clash = Button.new()
-	_strip_clash.name = "StripClash"
-	_strip_clash.text = "Clash"
-	_strip_clash.tooltip_text = "Interference volume of two selected bodies"
-	_strip_clash.pressed.connect(_ctx_clash)
-	row.add_child(_strip_clash)
-	_strip_triball = Button.new()
-	_strip_triball.name = "StripTriBall"
-	_strip_triball.text = "TriBall"
-	_strip_triball.tooltip_text = "Rotate-copy about a ring (primary handle)"
-	_strip_triball.pressed.connect(_ctx_triball)
-	row.add_child(_strip_triball)
-	_strip_fillet = Button.new()
-	_strip_fillet.name = "StripFillet"
-	_strip_fillet.text = "Fillet"
-	_strip_fillet.tooltip_text = "Round edges — click edges, then Enter"
-	_strip_fillet.pressed.connect(func() -> void: _ctx_fillet())
-	row.add_child(_strip_fillet)
-	_strip_chamfer = Button.new()
-	_strip_chamfer.name = "StripChamfer"
-	_strip_chamfer.text = "Chamfer"
-	_strip_chamfer.tooltip_text = "Break edges — click edges, then Enter (Radius box sets the distance)"
-	_strip_chamfer.pressed.connect(func() -> void: _ctx_chamfer())
-	row.add_child(_strip_chamfer)
-	_shell_chrome = ShellChrome.new()
-	_shell_chrome.name = "ShellChrome"
-	add_child(_shell_chrome)
-	_shell_chrome.build(row, self)
-	_shell_chrome.bind(
-		func() -> DocumentView: return view,
-		func() -> bool: return sketch_mode != null and sketch_mode.active)
-	_shell_chrome.status.connect(func(t: String) -> void: status.emit(t))
-	# Configurable fillet/chamfer size — visible while edge pick is armed.
-	_strip_radius_box = HBoxContainer.new()
-	_strip_radius_box.name = "StripDressupRadius"
-	_strip_radius_box.visible = false
-	_strip_radius_box.add_theme_constant_override("separation", 4)
-	row.add_child(_strip_radius_box)
-	var r_lbl := Label.new()
-	r_lbl.text = "R"
-	r_lbl.add_theme_font_size_override("font_size", UiScale.body())
-	_strip_radius_box.add_child(r_lbl)
-	_strip_radius = SpinBox.new()
-	_strip_radius.name = "StripRadius"
-	SxUi.configure_spin(_strip_radius, 0.05, 100.0, 0.5, 0.5)
-	_strip_radius.suffix = "mm"
-	# true so a trailing "." is kept (Godot only preserves it in that mode).
-	# Keys are applied by compose_typed_char so the caret is not parked at 0.
-	_strip_radius.update_on_text_changed = true
-	# 88 px clipped "10.0 mm" to a tail that read "0.0 mm" (sx-035 L3).
-	# Floor matches the finish-bar LineEdit so "10 mm" / "100 mm" stay whole.
-	_strip_radius.custom_minimum_size = Vector2(UiScale.px(140), 0)
-	_strip_radius.tooltip_text = "Fillet radius / Chamfer distance — edit, then Tab or Enter"
-	var strip_le_fit := _strip_radius.get_line_edit()
-	if strip_le_fit != null:
-		strip_le_fit.custom_minimum_size = Vector2(UiScale.px(110), 0)
-	_strip_radius.value_changed.connect(func(v: float) -> void:
-		if _strip_radius_syncing:
-			return
-		# Arrow clicks focus the line before the value moves. A partial typed
-		# string must not be overwritten; an arrow step must reach the panel
-		# or focus-exit writes the old panel value back over the step.
-		# A partial or finished type owns the characters. Push the parsed line,
-		# not the spin's snapped value, and do not rewrite the line.
-		if _strip_radius_editing and _strip_user_typed():
-			var typing := _strip_radius.get_line_edit()
-			if typing != null and SxUi.mid_entry(typing):
-				_push_parsed_strip_radius()
-				return
-		if ops_panel != null and ops_panel.has_method("set_dressup_radius"):
-			ops_panel.set_dressup_radius(v)
-		# Godot's deferred editing toggle reformats the line after reveal.
-		SxUi.defer_reveal_committed_spin(_strip_radius, v))
-	var strip_le := _strip_radius.get_line_edit()
-	SxUi.use_armed_replace_select(strip_le)
-	strip_le.focus_entered.connect(func() -> void:
-		if _strip_radius_syncing:
-			return
-		_strip_radius_editing = true
-		_panel_changed_while_strip_focused = false
-		# Tab onto a latched partial ("0.0" from typing 10 in the panel) must
-		# not become the model. The panel value is source of truth until the
-		# user types here.
-		# A same-frame burst already changed the type counter. Do not put the
-		# model number back over those characters.
-		if not SxUi.typed_since_intent(strip_le) \
-				and ops_panel != null and ops_panel.has_method("dressup_radius"):
-			var model: float = ops_panel.dressup_radius()
-			var parsed := _parse_strip_radius_text(strip_le.text)
-			if is_nan(parsed) or not is_equal_approx(parsed, model):
-				_write_strip_radius(model, true)
-		if SxUi.typed_since_intent(strip_le):
-			_strip_focus_text = ""
-		else:
-			_strip_focus_text = strip_le.text
-		SxUi.arm_replace_on_focus(strip_le))
-	strip_le.focus_exited.connect(func() -> void:
-		SxUi.disarm_replace(strip_le)
-		if _strip_radius_syncing:
-			return
-		_strip_radius_editing = false
-		if _panel_changed_while_strip_focused:
-			_sync_strip_dressup_radius()
-		else:
-			_commit_strip_radius()
-			_sync_strip_dressup_radius()
-		_panel_changed_while_strip_focused = false
-		# Tab defaulted onto AF 10 / other strip chips before the gui_input
-		# handler ran; pull the keys back so 3/4/6/8 still orbit.
-		if _strip_focus_landed_on_chip():
-			return_viewport_keys.call_deferred()
-		var shown := _strip_radius.value
-		SxUi.defer_reveal_committed_spin(_strip_radius, shown))
-	strip_le.text_submitted.connect(func(_t: String) -> void:
-		_commit_strip_radius()
-		_sync_strip_dressup_radius()
-		if ops_panel != null:
-			ops_panel.commit_radius_field_enter()
-		return_viewport_keys()
-		var shown := _strip_radius.value
-		SxUi.defer_reveal_committed_spin(_strip_radius, shown))
-	# Tab commits the number and keeps the keys on the viewport. Default
-	# focus-next lands on the AF 10 chip, which eats Enter (sets jaw_af) and
-	# looks like a stray digit when the walker types again.
-	strip_le.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-				SxUi.claim_keyboard_focus(strip_le)
-			return
-		if SxUi.swallow_rejected_echo(event):
-			strip_le.accept_event()
-			return
-		if not SxUi.press_accepted(event):
-			return
-		var key := event as InputEventKey
-		if key.keycode == KEY_TAB:
-			_commit_strip_radius()
-			_sync_strip_dressup_radius()
-			return_viewport_keys()
-			strip_le.accept_event()
-			return
-		if (key.ctrl_pressed or key.meta_pressed) and not key.alt_pressed \
-				and key.keycode == KEY_A:
-			SxUi.claim_keyboard_focus(strip_le)
-			strip_le.select_all()
-			strip_le.accept_event()
-			return
-		var ch := SxUi.numeric_key_char(key)
-		if ch == "":
-			return
-		if not strip_le.has_focus() or not strip_le.is_editing():
-			SxUi.claim_keyboard_focus(strip_le)
-		# Walk failure-shots send isometric "7" while StripR still holds "10"
-		# from the previous row (N5 type_into, no Tab). "10"+"7" clamps to
-		# 100 and A9 applies r=100. A complete committed number plus a digit
-		# that would exceed max is a view key, not a radius edit (1+"7"=17
-		# still types).
-		if _strip_digit_is_view_overflow(strip_le, ch):
-			return_viewport_keys()
-			strip_le.accept_event()
-			if camera != null:
-				camera.handle_input(event, true)
-			_emit_view_key_status(event)
-			return
-		SxUi.write_typed_text(strip_le, SxUi.compose_typed_char(strip_le, ch))
-		strip_le.accept_event())
-	_strip_radius_box.add_child(_strip_radius)
-	SxUi.pin_fmt_mm(_strip_radius)
-	SxUi.reveal_committed_spin(_strip_radius, _strip_radius.value)
-	# Jaw AF quick configs — wrench path without opening Variables dock.
-	_strip_jaw_box = HBoxContainer.new()
-	_strip_jaw_box.name = "StripJawAF"
-	_strip_jaw_box.visible = false
-	_strip_jaw_box.add_theme_constant_override("separation", 2)
-	row.add_child(_strip_jaw_box)
-	var jaw_lbl := Label.new()
-	jaw_lbl.text = "AF"
-	jaw_lbl.add_theme_font_size_override("font_size", UiScale.body())
-	_strip_jaw_box.add_child(jaw_lbl)
-	for af_size in [10, 12, 14]:
-		var jb := Button.new()
-		jb.name = "StripJaw%d" % af_size
-		jb.text = str(af_size)
-		jb.custom_minimum_size = Vector2(32, 0)
-		jb.tooltip_text = "Set jaw_af = %d (config %d)" % [af_size, af_size]
-		jb.focus_mode = Control.FOCUS_CLICK
-		jb.pressed.connect(_ctx_jaw_af.bind(af_size))
-		_strip_jaw_box.add_child(jb)
-	_strip_sketch = Button.new()
-	_strip_sketch.text = "Sketch"
-	_strip_sketch.tooltip_text = "Sketch on the selected face (then Extrude from the sketch bar)"
-	_strip_sketch.pressed.connect(func() -> void: sketch_requested.emit())
-	row.add_child(_strip_sketch)
-	_strip_look = Button.new()
-	_strip_look.text = "Look at"
-	_strip_look.tooltip_text = "Orient the camera normal to the selected face"
-	_strip_look.pressed.connect(func() -> void: _ctx_look_at())
-	row.add_child(_strip_look)
-	_strip_plane = Button.new()
-	_strip_plane.text = "Active plane"
-	_strip_plane.tooltip_text = "Use the selected flat face as the body-move plane"
-	_strip_plane.pressed.connect(func() -> void: _ctx_set_active_plane())
-	row.add_child(_strip_plane)
-	_strip_hide = Button.new()
-	_strip_hide.text = "Hide"
-	_strip_hide.pressed.connect(func() -> void: _ctx_hide())
-	row.add_child(_strip_hide)
-	_strip_delete = Button.new()
-	_strip_delete.text = "Delete"
-	_strip_delete.pressed.connect(func() -> void: _ctx_delete())
-	row.add_child(_strip_delete)
-	_strip_click_focus(row)
-	_selection_strip.visibility_changed.connect(_layout_selection_strip)
-	if not resized.is_connected(_layout_selection_strip):
-		resized.connect(_layout_selection_strip)
-	if is_inside_tree():
-		var vp := get_viewport()
-		if vp != null and not vp.size_changed.is_connected(_layout_selection_strip):
-			vp.size_changed.connect(_layout_selection_strip)
-	for child in row.get_children():
-		var c := child as Control
-		if c == null:
-			continue
-		if not c.visibility_changed.is_connected(_layout_selection_strip):
-			c.visibility_changed.connect(_layout_selection_strip)
-		if not c.item_rect_changed.is_connected(_layout_selection_strip):
-			c.item_rect_changed.connect(_layout_selection_strip)
+	return _ensure_selection_strip()._build()
 
 
 func _build_orient_popup() -> void:
@@ -945,56 +889,15 @@ func _rebuild_orient_popup() -> void:
 
 
 func _build_dim_edit_popup() -> void:
-	_dim_edit_popup = PopupPanel.new()
-	_dim_edit_popup.name = "DimEditPopup"
-	add_child(_dim_edit_popup)
-	var row := HBoxContainer.new()
-	_dim_edit_popup.add_child(row)
-	var lbl := Label.new()
-	lbl.text = "Dim:"
-	row.add_child(lbl)
-	_dim_edit_line = LineEdit.new()
-	# Wide enough for "45.0" (and a short suffix) without scrolling the tail.
-	_dim_edit_line.name = "DimEditLine"
-	_dim_edit_line.custom_minimum_size = Vector2(160, 0)
-	_dim_edit_line.select_all_on_focus = false
-	SxUi.use_armed_replace_select(_dim_edit_line)
-	_dim_edit_line.focus_entered.connect(_on_dim_edit_line_focus_entered)
-	_dim_edit_line.gui_input.connect(_on_dim_edit_line_gui_input)
-	_dim_edit_line.text_changed.connect(_on_dim_edit_line_text_changed)
-	_dim_edit_line.text_submitted.connect(_apply_dim_edit)
-	row.add_child(_dim_edit_line)
-	_dim_edit_popup.popup_hide.connect(_on_dim_edit_popup_hide)
+	return _ensure_selection_strip()._build_dim_edit_popup()
 
 
-## Open the in-viewport dimension editor for dimensions[index] (SELECT click
-## on the label). Enter commits + re-solves; Esc / clicking away cancels.
 func _show_dim_edit(index: int) -> void:
-	if sketch_mode == null or _dim_edit_popup == null:
-		return
-	if index < 0 or index >= sketch_mode.dimensions.size():
-		return
-	# A deferred re-open must not wipe digits the user already typed.
-	if _dim_edit_popup.visible and _dim_edit_index == index and _dim_edit_typed != "":
-		return
-	_dim_edit_index = index
-	_dim_edit_replace = true
-	_dim_edit_typed = ""
-	# The click that opens the editor hovered the label and planted an ✕.
-	# Block further plants until the popup closes.
-	if measure_overlay != null:
-		measure_overlay.set_sketch_measure_blocked(true)
-	var dim: Dictionary = sketch_mode.dimensions[index]
-	_dim_edit_line.text = String.num(sketch_mode._dimension_display_value(dim), 3)
-	var at := Vector2i(get_viewport().get_mouse_position()) + Vector2i(8, 8)
-	var win := get_window()
-	if win != null:
-		at += win.position
-	_dim_edit_popup.popup(Rect2i(at, Vector2i(240, 40)))
-	# Focus after popup() returns so Window focus_entered / tree_exited are
-	# not re-entered while the popup is still wiring those connections.
-	_dim_edit_select_gen += 1
-	_focus_dim_edit_line_if_gen.call_deferred(_dim_edit_select_gen)
+	return _ensure_selection_strip()._show_dim_edit(index)
+
+
+func _hide_dim_edit_popup() -> void:
+	return _ensure_selection_strip()._hide_dim_edit_popup()
 
 
 func _dim_edit_owns_keys() -> bool:
@@ -1080,63 +983,23 @@ func _apply_dim_edit_backspace(event: InputEvent = null) -> void:
 
 
 func _reassert_dim_edit_text(_expected: String) -> void:
-	if _dim_edit_line == null or not is_instance_valid(_dim_edit_line):
-		return
-	# The call was scheduled with the first key of a burst. Later keys in
-	# that same frame already extended `_dim_edit_typed`; putting the old
-	# snapshot back is how "45" becomes "4".
-	var text := _dim_edit_typed
-	if str(_dim_edit_line.text) == text:
-		_dim_edit_line.caret_column = text.length()
-		_dim_edit_line.deselect()
-		return
-	_dim_edit_line.text = text
-	_dim_edit_line.caret_column = text.length()
-	_dim_edit_line.deselect()
+	return _ensure_selection_strip()._reassert_dim_edit_text(_expected)
 
 
 func _focus_dim_edit_line_if_gen(gen: int) -> void:
-	if gen != _dim_edit_select_gen:
-		return
-	if _dim_edit_line == null:
-		return
-	if not _dim_edit_line.has_focus():
-		_dim_edit_line.grab_focus()
-	_select_dim_edit_all_if_gen(gen)
+	return _ensure_selection_strip()._focus_dim_edit_line_if_gen(gen)
 
 
 func _on_dim_edit_line_focus_entered() -> void:
-	# Seed writes bump the generation before grab_focus. A late focus_entered
-	# must not re-arm replace or select_all the first digit.
-	if _dim_edit_seed_seen != _dim_edit_seed_gen:
-		_dim_edit_seed_seen = _dim_edit_seed_gen
-		_dim_edit_replace = false
-		return
-	_dim_edit_replace = true
-	_dim_edit_typed = ""
-	if _dim_edit_line == null:
-		return
-	# Do not arm_replace_on_focus: its deferred select calls edit(), and the
-	# next key is then inserted by LineEdit before this handler runs.
-	_dim_edit_select_gen += 1
-	_select_dim_edit_all_if_gen.call_deferred(_dim_edit_select_gen)
+	return _ensure_selection_strip()._on_dim_edit_line_focus_entered()
 
 
 func _on_dim_edit_line_text_changed(_new_text: String) -> void:
-	# A pending deferred select_all from the focusing click must not re-select
-	# the first typed digit.
-	_dim_edit_select_gen += 1
+	return _ensure_selection_strip()._on_dim_edit_line_text_changed(_new_text)
 
 
 func _select_dim_edit_all_if_gen(gen: int) -> void:
-	if gen != _dim_edit_select_gen:
-		return
-	if _dim_edit_line == null:
-		return
-	# Skip once a digit has replaced the value, or the next key deletes it.
-	if not _dim_edit_replace and not SxUi.replace_armed(_dim_edit_line):
-		return
-	_dim_edit_line.select_all()
+	return _ensure_selection_strip()._select_dim_edit_all_if_gen(gen)
 
 
 func _on_dim_edit_line_gui_input(event: InputEvent) -> void:
@@ -1186,37 +1049,9 @@ func _on_dim_edit_line_gui_input(event: InputEvent) -> void:
 
 
 func _on_dim_edit_popup_hide() -> void:
-	if measure_overlay == null:
-		return
-	measure_overlay.clear_pair()
-	measure_overlay.set_sketch_measure_blocked(false)
+	return _ensure_selection_strip()._on_dim_edit_popup_hide()
 
 
-## Close the label editor without the Godot 4.7 double disconnect of the
-## parent window's focus_entered / tree_exited (embedded FLAG_POPUP hide).
-func _hide_dim_edit_popup() -> void:
-	_dim_edit_replace = false
-	_dim_edit_typed = ""
-	_dim_edit_select_gen += 1
-	_dim_edit_seed_gen += 1
-	if _dim_edit_line != null and is_instance_valid(_dim_edit_line):
-		SxUi.release_line_now(_dim_edit_line)
-	if _dim_edit_popup != null and is_instance_valid(_dim_edit_popup):
-		var was_popup := _dim_edit_popup.get_flag(Window.FLAG_POPUP)
-		if was_popup:
-			_dim_edit_popup.set_flag(Window.FLAG_POPUP, false)
-		if _dim_edit_popup.visible:
-			_dim_edit_popup.hide()
-		if was_popup:
-			_dim_edit_popup.set_flag(Window.FLAG_POPUP, true)
-	if measure_overlay != null:
-		measure_overlay.clear_pair()
-		measure_overlay.set_sketch_measure_blocked(false)
-	return_viewport_keys()
-
-
-## Undo / redo / tool keys while the label editor is open but the user has
-## not typed. The popup eats the key, so main `_unhandled_input` never sees it.
 func _forward_dim_edit_shortcut(ke: InputEventKey) -> bool:
 	if ke == null or _dim_edit_line == null:
 		return false
@@ -1262,38 +1097,8 @@ func _forward_dim_edit_shortcut(ke: InputEventKey) -> bool:
 
 
 func _apply_dim_edit(text: String) -> void:
-	_dim_edit_replace = false
-	_dim_edit_typed = ""
-	if measure_overlay != null:
-		measure_overlay.clear_pair()
-	_hide_dim_edit_popup()
-	if sketch_mode == null or _dim_edit_index < 0:
-		return
-	var v := text.to_float()
-	if v <= 0.0:
-		status.emit("Dimension must be a positive number")
-		return
-	var dim_index := _dim_edit_index
-	# Capture the record first. set_dimension_value rebuilds labels (#154)
-	# and the index may no longer be this slot's centre-to-centre dim.
-	var edited: Dictionary = {}
-	if dim_index < sketch_mode.dimensions.size():
-		edited = (sketch_mode.dimensions[dim_index] as Dictionary).duplicate(true)
-	var result: String = sketch_mode.set_dimension_value(dim_index, v)
-	_dim_edit_index = -1
-	if result == "failed":
-		status.emit("Dimension rejected — constraints could not be satisfied")
-	elif result != "":
-		var slot_text := ""
-		if sketch_mode.has_method("slot_cc_status_for_dim"):
-			slot_text = str(sketch_mode.slot_cc_status_for_dim(dim_index))
-		if slot_text == "" and sketch_mode.has_method("slot_cc_status_for_record"):
-			edited["value"] = v
-			slot_text = str(sketch_mode.slot_cc_status_for_record(edited))
-		if slot_text != "":
-			status.emit(slot_text)
-		else:
-			status.emit("Dimension updated")
+	return _ensure_selection_strip()._apply_dim_edit(text)
+
 
 
 func _build_place_snap_ui() -> void:
@@ -2328,111 +2133,21 @@ func _is_orbit_event(event: InputEvent) -> bool:
 	return false
 
 
-## One Esc outside a sketch: release a focused LineEdit / SpinBox (HUD W/H/D),
-## drop TriBall when the gizmo is active or visible, and clear the selection.
-## Clearing the selection is what hides the rotate rings and the lift grip.
-## Returns true when at least one of those did something. Sketch Esc does not
-## call this.
 func cancel_stack() -> bool:
-	# Menu-closing Esc is the same frame as popup_hide. A later Esc (walk 1
-	# N17, ~1 s after HudView hide) must still clear the selection. Do not
-	# treat a leftover watched Window as "this key closed a menu".
-	var main_esc := _find_main()
-	if main_esc != null and main_esc.has_method("_esc_just_closed_menu") \
-			and bool(main_esc._esc_just_closed_menu()):
-		return true
-	var acted := false
-	var vp := get_viewport()
-	var main_pp := _find_main()
-	if _shell_chrome != null and _shell_chrome.cancel():
-		status.emit("Shell cancelled")
-		return true
-	if main_pp != null and main_pp.has_method("cancel_property_panel") and main_pp.cancel_property_panel():
-		if vp != null and _should_release_cancel_focus(vp.gui_get_focus_owner()):
-			vp.gui_get_focus_owner().release_focus()
-		status.emit("Edits cancelled")
-		return true
-	if ops_panel != null and ops_panel.cancel_pending_pick():
-		clear_hole_markers()
-		if vp != null and _should_release_cancel_focus(vp.gui_get_focus_owner()):
-			vp.gui_get_focus_owner().release_focus()
-		return true
-	if main_pp != null:
-		var sb = main_pp.get("sweep_boss")
-		if sb != null and sb.has_method("cancel") and bool(sb.cancel()):
-			return true
-	if _place_kind != "":
-		_disarm_place(true)
-		return true
-	if _cancel_modifying_drag():
-		return true
-	if vp != null:
-		var focus := vp.gui_get_focus_owner()
-		if _should_release_cancel_focus(focus):
-			focus.release_focus()
-			acted = true
-	if triball != null and (triball.active or triball.visible):
-		triball.cancel()
-		status.emit("TriBall cancelled")
-		acted = true
-	var had_sel := view != null and (view.selected_body != "" \
-			or view.selection_size() > 0 or view.selected_instance != "")
-	if had_sel:
-		view.clear_selection()
-		var main_n := _find_main()
-		if main_n != null and main_n.has_method("_update_panel_visibility"):
-			main_n._update_panel_visibility()
-		status.emit("Selection cleared")
-		acted = true
-	return acted
+	return _ensure_pointer_gesture().cancel_stack()
 
 
-## Esc during a live / pending body translate restores the pre-drag pose and
-## does not commit. A later click can still select the face.
 func _cancel_modifying_drag() -> bool:
-	if _drag_mode != DragMode.MOVE_BODY and _drag_mode != DragMode.MOVE_INSTANCE \
-			and not _pending_body_move and not _pending_instance_move:
-		return false
-	if _drag_mode == DragMode.MOVE_BODY and view != null:
-		var node := view.body_node(view.selected_body)
-		if node != null:
-			node.transform = _move_start_node_xform
-	if _drag_mode == DragMode.MOVE_INSTANCE and view != null:
-		var inode := view.instance_node(_drag_instance_id)
-		if inode != null:
-			inode.transform = _instance_start_xform
-	_drag_mode = DragMode.NONE
-	_pending_body_move = false
-	_pending_instance_move = false
-	_pending_move_z_lock = false
-	_pressed = false
-	_press_travel = 0.0
-	_move_axis_lock = -1
-	_drag_accum = Vector3.ZERO
-	_drag_instance_id = ""
-	_move_snap_active = {}
-	_move_snap_hover_body = ""
-	_move_start_bb = {}
-	_hide_snap_bar_unless_placing()
-	if transform_hud != null:
-		transform_hud.hide_move_delta()
-	status.emit("Move cancelled")
-	queue_redraw()
-	return true
+	return _ensure_pointer_gesture()._cancel_modifying_drag()
 
 
-## True when LMB travel is enough to start a body/instance translate.
 func _body_move_gesture_ready(pos: Vector2) -> bool:
-	return pos.distance_to(_press_pos) >= BODY_MOVE_SLOP
+	return _ensure_pointer_gesture()._body_move_gesture_ready(pos)
 
 
-## True when this LMB release is a click (still, or a sub-dead-zone wiggle).
 func _body_click_release() -> bool:
-	return _press_travel < BODY_MOVE_SLOP
+	return _ensure_pointer_gesture()._body_click_release()
 
-
-## True when Esc should drop focus from a LineEdit, a SpinBox, or a control
-## sitting inside a SpinBox (the TransformHud W/H/D editors).
 func _should_release_cancel_focus(focus: Control) -> bool:
 	if focus == null or not focus.has_focus():
 		return false
@@ -3141,24 +2856,13 @@ func _dock_panel_at(pos: Vector2) -> Control:
 	return _ensure_click_targets()._dock_panel_at(pos)
 
 func _is_left_press(event: InputEvent) -> bool:
-	if not (event is InputEventMouseButton):
-		return false
-	var mb := event as InputEventMouseButton
-	return mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+	return _ensure_pointer_gesture()._is_left_press(event)
+
 
 
 func _note_click(text: String, pos: Vector2, shift := false, additive := false) -> void:
-	last_click_disposition = text
-	click_disposition.emit(text)
-	if not SxUi.trace_enabled():
-		return
-	# Release exports block-buffer stdout when it is a pipe, so a walker
-	# `2>&1 | tee` never saw print(). printerr writes stderr, which stays
-	# unbuffered under glibc even when redirected.
-	var line := "[input-trace] t=%.3f press (%d,%d) %s shift=%d additive=%d" % [
-		_trace_seconds(), int(pos.x), int(pos.y), text, 1 if shift else 0, 1 if additive else 0]
-	press_trace_log.append(line)
-	printerr(line)
+	return _ensure_pointer_gesture()._note_click(text, pos, shift, additive)
+
 
 
 func _trace_seconds() -> float:
@@ -3172,122 +2876,46 @@ func _trace_seconds() -> float:
 
 
 func _press_modifiers(mb: InputEventMouseButton) -> Dictionary:
-	var shift := mb.shift_pressed or Input.is_key_pressed(KEY_SHIFT)
-	var ctrl := mb.ctrl_pressed or Input.is_key_pressed(KEY_CTRL)
-	var meta := mb.meta_pressed or Input.is_key_pressed(KEY_META)
-	return {"shift": shift, "additive": shift or ctrl or meta}
+	return _ensure_pointer_gesture()._press_modifiers(mb)
+
 
 
 func _note_press_drop(who: String, pos: Vector2) -> void:
-	var shield_name := ""
-	if _finish_click_shield != null and is_instance_valid(_finish_click_shield):
-		shield_name = str(_finish_click_shield.name)
-	if who == shield_name and shield_name != "":
-		_note_click("drop:shield", pos)
-	elif who != "":
-		_note_click("drop:over-chrome:" + who, pos)
-	else:
-		var h: Control = get_viewport().gui_get_hovered_control() if get_viewport() != null else null
-		var hn := str(h.name) if h != null else ""
-		_note_click("drop:not-owner:" + hn, pos)
+	return _ensure_pointer_gesture()._note_press_drop(who, pos)
+
 
 
 func _active_tool_key() -> String:
-	if sketch_mode == null:
-		return "NONE"
-	var keys := SketchMode.Tool.keys()
-	var idx := int(sketch_mode.tool)
-	if idx < 0 or idx >= keys.size():
-		return "NONE"
-	return str(keys[idx])
+	return _ensure_pointer_gesture()._active_tool_key()
+
 
 
 func _emit_sketch_select_status(n: int) -> void:
-	if n <= 0:
-		status.emit("No sketch entities")
-	elif n == 1:
-		status.emit("Selected 1 sketch entity")
-	else:
-		status.emit("Selected %d sketch entities" % n)
+	return _ensure_pointer_gesture()._emit_sketch_select_status(n)
+
 
 
 func _clear_sketch_box() -> void:
-	_sketch_box_pending = false
-	_sketch_box_active = false
-	_sketch_box_start = Vector2.ZERO
-	_sketch_box_crossing = false
-	_sketch_box_additive = false
-	_box_rect = Rect2()
-	queue_redraw()
+	return _ensure_pointer_gesture()._clear_sketch_box()
 
 
-## Drop an open press without selecting. Used when a newer press arrives
-## before the previous mouse-up, and when Esc cancels a marquee.
 func _sketch_release_is_stale(mb: InputEventMouseButton) -> bool:
-	if not _sketch_swallow_release or _sketch_lmb_depth < 1:
-		return false
-	if _sketch_box_active or _sketch_dragging:
-		return false
-	# The new press's own mouse-up is within CLICK_SLOP of _sketch_press_pos.
-	# Swallowing that left every later click open, so an empty click never
-	# cleared and the next edge clicks toggled the selection off.
-	if _sketch_abandoned_pos == Vector2.INF:
-		return false
-	var at := _pointer_viewport_pos(mb)
-	return at.distance_to(_sketch_abandoned_pos) <= CLICK_SLOP
+	return _ensure_pointer_gesture()._sketch_release_is_stale(mb)
 
 
 func _abandon_open_sketch_press() -> void:
-	if _sketch_dragging and sketch_mode != null:
-		sketch_mode.cancel_drag()
-	_sketch_dragging = false
-	_sketch_drag_moved = false
-	_sketch_press_inferred = false
-	_clear_sketch_box()
+	return _ensure_pointer_gesture()._abandon_open_sketch_press()
 
 
-## Button-down motion that beat its press: arm Select at where that motion
-## started so the first empty-canvas drag still becomes a box.
 func _infer_sketch_press_from_motion(mm: InputEventMouseMotion) -> void:
-	if sketch_mode == null or sketch_mode.tool != SketchMode.Tool.SELECT:
-		return
-	if _sketch_box_pending or _sketch_dragging or _sketch_lmb_depth > 0:
-		return
-	# A click's mouse-up can land before the drag motions, in the same frame,
-	# and close the box. Button-down motion after that release re-arms it.
-	if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
-		return
-	if mm.relative.length_squared() <= 0.01:
-		return
-	var screen := _pointer_viewport_pos(mm)
-	_sketch_lmb_depth = 1
-	_sketch_press_inferred = true
-	_sketch_press_frame = Engine.get_process_frames()
-	_begin_select_gesture(screen - mm.relative, mm.shift_pressed or mm.ctrl_pressed)
+	return _ensure_pointer_gesture()._infer_sketch_press_from_motion(mm)
+
+
 
 
 func _begin_select_gesture(screen: Vector2, additive: bool) -> void:
-	_sketch_press_pos = screen
-	var ray := _model_ray(screen)
-	var p2 = sketch_mode.ray_to_sketch(ray[0], ray[1])
-	if p2 == null:
-		return
-	if sketch_mode.constraint_hit(p2) == "" and sketch_mode.dimension_hit(p2) < 0 \
-			and not sketch_mode.drag_hit(p2).is_empty():
-		_note_click("sketch-drag:SELECT", screen)
-		sketch_mode.begin_drag(p2)
-		_sketch_dragging = true
-	elif sketch_mode.constraint_hit(p2) == "" and sketch_mode.dimension_hit(p2) < 0 \
-			and sketch_mode.entity_at(p2) == "":
-		_sketch_box_pending = true
-		_sketch_box_active = false
-		_sketch_box_start = screen
-		_sketch_box_additive = additive
-		_note_click("sketch-box:SELECT", screen)
-	else:
-		_note_click("sketch-click:SELECT", screen)
-		sketch_mode.click(p2)
-		_clear_select_click_measure()
+	return _ensure_pointer_gesture()._begin_select_gesture(screen, additive)
+
 
 
 func _pointer_viewport_pos(event: InputEventMouse) -> Vector2:
@@ -3865,20 +3493,9 @@ func _typed_len_is_spin_minimum(parsed: Variant) -> bool:
 	return is_equal_approx(float(parsed), spin.min_value)
 
 
-## Polygon, circle, and multi-click rectangles (Jaw / three-point / parallelogram):
-## each pick is a press, not the mouse-up that ends the previous click. A shaky
-## click-2 release must not become Jaw click 3 (zero-width commit).
 func _sketch_skips_mouse_up_commit() -> bool:
-	if sketch_mode == null:
-		return false
-	if sketch_mode.tool == SketchMode.Tool.POLYGON \
-			or sketch_mode.tool == SketchMode.Tool.CIRCLE:
-		return true
-	if sketch_mode.tool == SketchMode.Tool.RECT:
-		var v := sketch_mode.tool_variant
-		return v == "center_three_point" or v == "three_point" \
-				or v == "parallelogram"
-	return false
+	return _ensure_pointer_gesture()._sketch_skips_mouse_up_commit()
+
 
 
 ## Label editor accepts a leading minus so "-5" stays one token and the
@@ -3925,19 +3542,9 @@ func _length_type_seed(ke: InputEventKey) -> String:
 		_: return ""
 
 
-## A Select click selects geometry. The hover that preceded it must not leave
-## a measure ✕, or the next Esc is spent on "Measure cleared".
 func _clear_select_click_measure() -> void:
-	if sketch_mode == null or sketch_mode.tool != SketchMode.Tool.SELECT:
-		return
-	if _dim_edit_owns_keys():
-		return
-	if measure_overlay != null and not measure_overlay.sketch_measure_blocked:
-		measure_overlay.clear_pair()
+	return _ensure_pointer_gesture()._clear_select_click_measure()
 
-
-## True when the open sketch already has committed entities. Esc then saves
-## them. An empty sketch (including a dropped first point) still cancels.
 func _sketch_has_committed_geometry() -> bool:
 	return sketch_mode != null and sketch_mode.sketch != null \
 			and not sketch_mode.sketch.entity_ids().is_empty()
@@ -3971,354 +3578,33 @@ func _update_sketch_measure(pos2: Vector2) -> void:
 
 
 func _on_press(pos: Vector2) -> void:
-	_pressed = true
-	_press_pos = pos
-	_last_drag_pos = pos
-	_orbit_start_pose = camera.capture_pose() if camera != null else {}
-	_press_travel = 0.0
-	_drag_mode = DragMode.NONE
-	_box_rect = Rect2()
-	_pp_preview_dist = 0.0
-	_pending_body_move = false
-	_pending_instance_move = false
-	_pending_move_z_lock = false
-	_move_axis_lock = -1
-	grab_focus()
-	view.clear_hover()
+	return _ensure_pointer_gesture()._on_press(pos)
 
-	var ray := _model_ray(pos)
-	var hit: Dictionary = view.pick_info(ray[0], ray[1])
-	_press_empty = hit.is_empty()
-	# A through-hole has no surface. Treat that ray as a hit so release
-	# reaches select_ray instead of clearing the selection.
-	if _press_empty and view != null and view.hole_feature_along_ray(ray[0], ray[1]) != "":
-		_press_empty = false
-
-	# TriBall ring drag only when the press is on the ring the user armed.
-	# A face or edge click must still select — the gizmo used to eat it.
-	if triball != null and triball.active:
-		var tpt: Vector3 = hit["point"] if not hit.is_empty() \
-				else _plane_hit(ray[0], ray[1], triball.origin, triball.axis)
-		if _press_hits_triball_ring(tpt):
-			triball.begin_drag(tpt)
-			_press_empty = false
-			return
-
-	# Armed Hole Wizard / fillet / chamfer picks: do NOT start push-pull or
-	# body-move. Those gestures ate face/edge clicks so the wizard never counted
-	# points and chamfer pick never accumulated edges.
-	if ops_panel != null and ops_panel.consumes_viewport_pick():
-		_press_empty = hit.is_empty()
-		return
-
-	# Shift/Ctrl+click is additive selection only — never arms a move/push drag.
-	# Ctrl+empty-drag becomes a rubber-band box select in _on_drag.
-	if _additive_click:
-		return
-
-	# Component instances aren't in the kernel pick — prefer whichever is
-	# closer along the ray so an instance in front of a body is grabbable.
-	var ihit: Dictionary = view.pick_instance(ray[0], ray[1])
-	if not ihit.is_empty() \
-			and (hit.is_empty() or float(ihit["distance"]) < float(hit["distance"])):
-		var iid: String = ihit["id"]
-		if view.selected_instance != iid:
-			view.select_instance(iid)
-		# Mate-armed: the click is a face pick, not a drag (fixed or floating).
-		if assembly_panel != null and assembly_panel.mate_armed():
-			assembly_panel.offer_instance_face(iid, str(ihit.get("face", "")))
-			_press_empty = false
-			return
-		# Fixed restraint (SolidWorks Fix): select but do not arm a drag.
-		var inst_fixed := false
-		for inst in view.doc.instance_list():
-			if str(inst.get("id", "")) == iid:
-				inst_fixed = bool(inst.get("fixed", false))
-				break
-		if not inst_fixed:
-			_pending_instance_move = true
-			_drag_instance_id = iid
-			_instance_grab_point = ihit["point"]
-			_snap_source_face = _grabbed_connector_face(iid, ihit["point"])
-			_snap_target_face = ""
-			var inode := view.instance_node(iid)
-			_instance_start_xform = inode.transform if inode != null else Transform3D.IDENTITY
-		_press_empty = false
-		return
-
-	var hit_selected := (not hit.is_empty() and view.selected_body != ""
-			and str(hit.get("body", "")) == view.selected_body)
-
-	# Body mesh itself is the move grip. Defer MOVE until past BODY_MOVE_SLOP
-	# so a still click or a sub-slop wiggle still drill-selects (face/edge).
-	if hit_selected:
-		_drag_start_mouse = pos
-		_drag_start_point = hit["point"]
-		_press_empty = false
-		if view.selected_face != "" and hit["face"] == view.selected_face:
-			_drag_mode = DragMode.PUSH_PULL
-			_drag_normal = view.selected_face_normal()
-			_drag_pp_applied = 0.0
-			queue_redraw()
-		else:
-			_pending_body_move = true
-			_pending_move_point = hit["point"]
-			_pending_move_z_lock = false
-			queue_redraw()
-		return
-
-	var rotate_handle := _pick_rotate_grip(pos)
-	if not rotate_handle.is_empty():
-		_begin_rotate(rotate_handle, pos)
-		_press_empty = false
-		return
-	var pp_handle := _pick_push_pull_handle(pos)
-	if not pp_handle.is_empty():
-		_drag_mode = DragMode.PUSH_PULL
-		_drag_normal = pp_handle["normal"]
-		_drag_pp_applied = 0.0
-		_drag_start_mouse = pos
-		_drag_start_point = pp_handle["point"]
-		_press_empty = false
-		queue_redraw()
-		return
-	# Leave/approach-plane lift (all bodies) — before face stretch so the
-	# tip wins over the outward face arrow on primitives.
-	var z_grip := _pick_z_move_grip(pos)
-	if not z_grip.is_empty():
-		# Same click-vs-drag gate as the body mesh: a tap on the lift must
-		# not start a translate (Esc still cancels a real held drag).
-		_pending_body_move = true
-		_pending_move_point = z_grip["point"]
-		_pending_move_z_lock = true
-		_press_empty = false
-		status.emit("Move lift — drag to leave / approach the active plane")
-		return
-	var resize_handle := _pick_resize_handle(pos)
-	if not resize_handle.is_empty():
-		_begin_resize(resize_handle, pos)
-		_press_empty = false
-		return
-
-	# Empty space: drag will orbit the camera (plain click clears selection).
-	if _press_empty:
-		return
 
 
 func _begin_move_body(pos: Vector2, hit_point: Vector3) -> void:
-	_drag_mode = DragMode.MOVE_BODY
-	_drag_accum = Vector3.ZERO
-	_move_delta_base = Vector3.ZERO
-	_move_snap_active = {}
-	_move_snap_hover_body = ""
-	_drag_start_mouse = pos
-	_drag_start_point = hit_point
-	var bb := view.selection_bbox()
-	_move_start_bb = _bb_with_center(bb) if not bb.is_empty() else {}
-	_move_start_center = _move_start_bb["center"] if not _move_start_bb.is_empty() else hit_point
-	var node := view.body_node(view.selected_body)
-	_move_start_node_xform = node.transform if node != null else Transform3D.IDENTITY
-	_show_snap_bar()
-	if transform_hud != null:
-		transform_hud.hide_precision()
-		transform_hud.set_move_delta(Vector3.ZERO)
-	queue_redraw()
+	return _ensure_pointer_gesture()._begin_move_body(pos, hit_point)
+
 
 
 func _begin_rotate(handle: Dictionary, pos: Vector2) -> void:
-	_drag_mode = DragMode.ROTATE_BODY
-	_rotate_axis = handle["axis"]
-	_rotate_center = handle["center"]
-	_rotate_angle = 0.0
-	_rotate_start_angle = _angle_about_axis(pos, _rotate_axis, _rotate_center)
-	var node := view.body_node(view.selected_body)
-	_rotate_start_node_xform = node.transform if node != null else Transform3D.IDENTITY
-	_drag_start_mouse = pos
-	if transform_hud != null:
-		transform_hud.hide_move_delta()
-		transform_hud.hide_precision()
-	queue_redraw()
+	return _ensure_pointer_gesture()._begin_rotate(handle, pos)
+
 
 
 func _begin_resize(handle: Dictionary, pos: Vector2) -> void:
-	_drag_mode = DragMode.RESIZE_BODY
-	_drag_start_mouse = pos
-	_drag_start_point = handle["point"]
-	_resize_signs = handle["signs"]
-	_resize_start_min = handle["min"]
-	_resize_start_max = handle["max"]
-	_resize_min = _resize_start_min
-	_resize_max = _resize_start_max
-	_resize_distance = 0.0
-	_resize_axis_hint = str(handle.get("hint", "Δ"))
-	# Radial grips on cyl/cone/sphere grow Ø about the axis — not a one-sided AABB slide.
-	if _coupled_resize_axes(_resize_signs).size() >= 2:
-		_resize_axis_hint = "ΔØ"
-	if transform_hud != null:
-		transform_hud.hide_move_delta()
-		transform_hud.hide_precision()
-	queue_redraw()
+	return _ensure_pointer_gesture()._begin_resize(handle, pos)
+
 
 
 func _on_drag(pos: Vector2) -> void:
-	_press_travel = maxf(_press_travel, pos.distance_to(_press_pos))
-	if triball != null and triball.active and triball._dragging:
-		var ray := _model_ray(pos)
-		var hit: Dictionary = view.pick_info(ray[0], ray[1])
-		var tpt: Vector3 = hit["point"] if not hit.is_empty() \
-				else _plane_hit(ray[0], ray[1], triball.origin, triball.axis)
-		triball.update_drag(tpt)
-		return
-	# Body-move dead zone is BODY_MOVE_SLOP (8 px), tighter than orbit slop.
-	if _pending_body_move and _drag_mode == DragMode.NONE:
-		if not _body_move_gesture_ready(pos):
-			return
-		_pending_body_move = false
-		_begin_move_body(_press_pos, _pending_move_point)
-		if _pending_move_z_lock:
-			_move_axis_lock = AXIS_Z
-			_pending_move_z_lock = false
-	if _pending_instance_move and _drag_mode == DragMode.NONE:
-		if not _body_move_gesture_ready(pos):
-			return
-		_pending_instance_move = false
-		_drag_mode = DragMode.MOVE_INSTANCE
-	# Orbit still uses the larger CLICK_SLOP; a body-move already armed above
-	# must apply the live delta even between 8 and 12 px.
-	if _drag_mode == DragMode.NONE and pos.distance_to(_press_pos) < CLICK_SLOP:
-		return
-	# Empty-space drag: orbit (or pan when sketch orientation is locked).
-	# Ctrl+empty-drag: rubber-band box select.
-	if _drag_mode == DragMode.NONE and _press_empty and _place_kind == "":
-		_drag_mode = DragMode.BOX_SELECT if _box_drag else DragMode.ORBIT_VIEW
-		# Orbit from the press origin so the first post-slop frame applies real delta.
-		_last_drag_pos = _press_pos
-	match _drag_mode:
-		DragMode.ORBIT_VIEW:
-			_last_drag_pos = pos
-			if camera != null:
-				var pan := Input.is_key_pressed(KEY_SHIFT) or camera.sketch_orientation_locked
-				if camera.has_method("drag_from_start"):
-					camera.drag_from_start(_orbit_start_pose, _press_pos, pos, pan)
-				else:
-					var rel := pos - _press_pos
-					if pan:
-						camera.apply_pose(_orbit_start_pose)
-						camera._pan_by(rel.x, rel.y)
-					else:
-						camera.apply_pose(_orbit_start_pose)
-						camera._orbit_by(rel.x, rel.y)
-				if pan:
-					if camera.sketch_orientation_locked:
-						status.emit("Pan (sketch view locked) — zoom with wheel")
-					else:
-						status.emit("Pan — release Shift to orbit")
-				else:
-					status.emit("Orbit (empty drag) — two-finger drag or Alt-drag also orbit")
-		DragMode.BOX_SELECT:
-			_box_rect = Rect2(_press_pos, pos - _press_pos).abs()
-			queue_redraw()
-		DragMode.MOVE_BODY:
-			# Drag on the active plane; Z-lock (lift grip or tap Z) moves along
-			# the plane normal; typed HUD can still hop off-plane otherwise.
-			_last_drag_pos = pos
-			var target: Vector3
-			var plane_n := _active_plane_n()
-			if _move_axis_lock == AXIS_Z:
-				var ray := _model_ray(pos)
-				var o: Vector3 = ray[0]
-				var d: Vector3 = ray[1]
-				var cross_dn := d.cross(plane_n)
-				var denom := cross_dn.length_squared()
-				if denom < 1e-12:
-					return
-				var dist := (o - _drag_start_point).dot(cross_dn.cross(d)) / denom
-				var planar := _drag_accum - plane_n * _drag_accum.dot(plane_n)
-				target = planar + plane_n * dist
-			else:
-				var gp = _plane_point(pos, _drag_start_point, plane_n)
-				var gp0 = _plane_point(_drag_start_mouse, _drag_start_point, plane_n)
-				if gp == null or gp0 == null:
-					return
-				target = gp - gp0
-				match _move_axis_lock:
-					AXIS_X: target.y = 0.0
-					AXIS_Y: target.x = 0.0
-				# Preserve typed / prior hop along the plane normal.
-				var along := _drag_accum.dot(plane_n)
-				target = target - plane_n * target.dot(plane_n) + plane_n * along
-			_update_move_snap_hover(pos)
-			var snap := _resolve_move_snap(target)
-			if not snap.is_empty():
-				target = snap["delta"]
-			else:
-				_move_snap_active = {}
-			_apply_live_move(target)
-			_update_transport_measure(pos)
-			var lock_hint := ""
-			match _move_axis_lock:
-				AXIS_X: lock_hint = " [X locked]"
-				AXIS_Y: lock_hint = " [Y locked]"
-				AXIS_Z: lock_hint = " [lift locked]"
-			var snap_hint := ""
-			if not _move_snap_active.is_empty():
-				snap_hint = " [snap %s]" % str(_move_snap_active.get("kind", ""))
-			if measure_overlay == null or not measure_overlay.is_showing_pair():
-				status.emit("Move Δ (%.2f, %.2f, %.2f)%s%s — tap X/Y/Z to lock axis" \
-						% [target.x, target.y, target.z, lock_hint, snap_hint])
-			queue_redraw()
-		DragMode.ROTATE_BODY:
-			var ang := _angle_about_axis(pos, _rotate_axis, _rotate_center)
-			_rotate_angle = wrapf(ang - _rotate_start_angle, -PI, PI)
-			_apply_live_rotate(_rotate_angle)
-			status.emit("Rotate %s: %.1f°" % [_axis_label(_rotate_axis),
-					rad_to_deg(_rotate_angle)])
-			queue_redraw()
-		DragMode.PUSH_PULL:
-			var d := _push_pull_distance(pos)
-			_pp_preview_dist = d
-			var tip := _drag_start_point + _drag_normal * d
-			_pp_badge_screen = _model_to_screen(tip)
-			status.emit("Push/pull: %.1f mm (release to apply)" % d)
-			queue_redraw()
-		DragMode.RESIZE_BODY:
-			_update_resize_drag(pos)
-			queue_redraw()
-		DragMode.MOVE_INSTANCE:
-			# Live preview on the grabbed instance's horizontal plane.
-			var plane_z := _instance_grab_point.z
-			var gp = _horizontal_plane_point(pos, plane_z)
-			var gp0 = _horizontal_plane_point(_press_pos, plane_z)
-			if gp == null or gp0 == null:
-				return
-			var delta: Vector3 = gp - gp0
-			var inode := view.instance_node(_drag_instance_id)
-			if inode != null:
-				inode.transform = Transform3D(_instance_start_xform.basis,
-						_instance_start_xform.origin + delta)
-			# Magnet: a connector under the cursor lights up and claims the drop.
-			_update_snap_target(pos)
-			if _snap_target_face != "":
-				status.emit("Release to fasten onto the highlighted connector")
-			else:
-				status.emit("Move instance Δ (%.1f, %.1f) — release re-solves mates"
-						% [delta.x, delta.y])
+	return _ensure_pointer_gesture()._on_drag(pos)
 
-
-## Window (left-to-right) is blue; crossing (right-to-left) differs by the fill.
-## The edge is the same blue in both. `_draw` and the automation bridge both
-## read this so the colours cannot drift.
-var box_colours_override: Variant = null
 
 
 func box_colours(crossing: bool) -> Dictionary:
-	if box_colours_override is Dictionary:
-		return box_colours_override
-	var fill := Color(0.35, 0.6, 0.95, 0.18)
-	var edge := Color(0.35, 0.6, 0.95, 0.85)
-	if crossing:
-		fill = Color(0.35, 0.85, 0.45, 0.18)
-	return {"fill": fill, "edge": edge}
+	return _ensure_pointer_gesture().box_colours(crossing)
+
 
 
 func _draw() -> void:
@@ -4333,12 +3619,9 @@ func _draw() -> void:
 	_draw_measure_overlay()
 
 
-## True while a body/face mod or camera drag is active.
 func _is_modifying() -> bool:
-	return _drag_mode != DragMode.NONE or _pending_body_move or _pending_instance_move
+	return _ensure_pointer_gesture()._is_modifying()
 
-
-## Measure chrome stays up during place and body move (same marks); other mods hide it.
 func _hide_measure_chrome() -> bool:
 	if _place_kind != "":
 		return false
@@ -4431,13 +3714,8 @@ func _draw_measure_overlay() -> void:
 
 
 func _clear_box_band() -> void:
-	_box_rect = Rect2()
-	if _drag_mode == DragMode.BOX_SELECT:
-		_drag_mode = DragMode.NONE
-	queue_redraw()
+	return _ensure_pointer_gesture()._clear_box_band()
 
-
-## Stored rotation of an instance as [axis: Vector3, angle_deg: float].
 func _instance_rotation(instance_id: String) -> Array:
 	for inst in view.doc.instance_list():
 		if str(inst["id"]) == instance_id:
@@ -4461,284 +3739,8 @@ func _push_pull_distance(pos: Vector2) -> float:
 
 
 func _on_release(pos: Vector2) -> void:
-	# Duplicate / late mouse-up after a lost-up was already finished as a click.
-	if not _pressed:
-		return
-	_pressed = false
-	_press_travel = maxf(_press_travel, pos.distance_to(_press_pos))
-	if triball != null and triball.active and triball._dragging:
-		triball.end_drag()
-		_box_drag = false
-		_additive_click = false
-		_press_empty = false
-		_press_travel = 0.0
-		return
-	# Trackpads often jitter past a few pixels during a "click". Treat small travel
-	# as a click for select / deselect; real empty-orbit needs more motion.
-	var was_click := _press_travel < CLICK_SLOP
-	match _drag_mode:
-		DragMode.ORBIT_VIEW:
-			_drag_mode = DragMode.NONE
-			var keep_additive := _additive_click
-			_box_drag = false
-			_additive_click = false
-			_press_empty = false
-			# Empty-space travel below ORBIT_CLICK_SLOP is still a deselect
-			# click (trackpad jitter); a real tumble keeps selection like peers.
-			if _press_travel < ORBIT_CLICK_SLOP and not keep_additive:
-				view.clear_selection()
-				# Deselect keeps a live PropertyPanel preview (no OK). Do not
-				# shout Selection cleared over that keep (walk 1 A13: click-away
-				# after typing 14).
-				if not _commit_property_panel_on_deselect():
-					status.emit("Selection cleared")
-			_press_travel = 0.0
-			return
-		DragMode.BOX_SELECT:
-			_box_rect = Rect2(_press_pos, pos - _press_pos).abs()
-			view.select_in_rect(_box_rect, camera, model_space, _additive_click)
-			if view.selection_size() > 1:
-				status.emit("%d selected" % view.selection_size())
-			elif view.selection_size() == 1:
-				status.emit("Selected body " + view.selected_body.left(8))
-			else:
-				status.emit("Selection cleared")
-			_clear_box_band()
-			_box_drag = false
-			_additive_click = false
-			_press_travel = 0.0
-			return
-		DragMode.MOVE_BODY:
-			if not _body_click_release() and _drag_accum.length() > 1e-6:
-				# Reset live preview, then commit absolute Δ from pre-drag pose.
-				var node := view.body_node(view.selected_body)
-				if node != null:
-					node.transform = _move_start_node_xform
-				if view.move_selected(_drag_accum):
-					_move_delta_base = _drag_accum
-					status.emit("Moved body")
-					if transform_hud != null:
-						transform_hud.show_move_delta(_drag_accum)
-				else:
-					status.emit("Move failed")
-			elif view.selected_body != "":
-				view.refresh()
-				if transform_hud != null:
-					transform_hud.hide_move_delta()
-			_drag_mode = DragMode.NONE
-			_move_snap_active = {}
-			_move_snap_hover_body = ""
-			_move_start_bb = {}
-			_hide_snap_bar_unless_placing()
-			_box_drag = false
-			_additive_click = false
-			_refresh_transform_hud()
-			# Resume idle transport measure against the committed pose.
-			if measure_overlay != null:
-				_update_transport_measure(pos)
-			queue_redraw()
-			_press_travel = 0.0
-			return
-		DragMode.ROTATE_BODY:
-			if not was_click and absf(_rotate_angle) > 1e-4:
-				var node_r := view.body_node(view.selected_body)
-				if node_r != null:
-					node_r.transform = _rotate_start_node_xform
-				if view.rotate_selected(_rotate_center, _rotate_axis, _rotate_angle):
-					status.emit("Rotated %.1f° about %s" % [
-							rad_to_deg(_rotate_angle), _axis_label(_rotate_axis)])
-					_precision_kind = "rotate"
-					_precision_rotate_axis = _rotate_axis
-					_precision_rotate_center = _rotate_center
-					_show_precision_after_drag(rad_to_deg(_rotate_angle),
-							"Δ° %s" % _axis_label(_rotate_axis), "°")
-				else:
-					status.emit("Rotate failed")
-			elif view.selected_body != "":
-				view.refresh()
-			_drag_mode = DragMode.NONE
-			_box_drag = false
-			_additive_click = false
-			_refresh_transform_hud()
-			queue_redraw()
-			_press_travel = 0.0
-			return
-		DragMode.PUSH_PULL:
-			# A still click on the selected face is drill-select, not a push.
-			# Near an edge (2.5 mm) that becomes the edge; otherwise the face stays.
-			if was_click:
-				var edge_ray := _model_ray(_press_pos)
-				var edge_hit: Dictionary = view.pick_info(edge_ray[0], edge_ray[1])
-				if not edge_hit.is_empty():
-					var edge_id := view.edge_near_point(str(edge_hit.get("body", "")), \
-							edge_hit.get("point", Vector3.ZERO), 2.5, camera)
-					if edge_id != "" and edge_id != view.selected_edge:
-						view.select_edge(str(edge_hit.get("body", "")), edge_id)
-						status.emit("Selected edge " + edge_id.left(8))
-						_pp_preview_dist = 0.0
-						_drag_mode = DragMode.NONE
-						_box_drag = false
-						_additive_click = false
-						_press_empty = false
-						_press_travel = 0.0
-						_refresh_transform_hud()
-						queue_redraw()
-						return
-				_pp_preview_dist = 0.0
-				_drag_mode = DragMode.NONE
-				_box_drag = false
-				_additive_click = false
-				_press_empty = false
-				_press_travel = 0.0
-				queue_redraw()
-				return
-			var dist := _push_pull_distance(pos)
-			if absf(dist) > 1e-3:
-				if view.push_pull_selected(dist):
-					status.emit("Push/pull %.1f mm applied" % dist)
-					_show_precision_after_drag(dist, "Δ push")
-				else:
-					status.emit("Push/pull failed (planar faces only for now)")
-			_pp_preview_dist = 0.0
-			_drag_mode = DragMode.NONE
-			_box_drag = false
-			_additive_click = false
-			_refresh_transform_hud()
-			queue_redraw()
-			_press_travel = 0.0
-			return
-		DragMode.RESIZE_BODY:
-			if not was_click and absf(_resize_distance) > 1e-3:
-				_commit_resize()
-			_drag_mode = DragMode.NONE
-			_box_drag = false
-			_additive_click = false
-			queue_redraw()
-			_press_travel = 0.0
-			return
-		DragMode.MOVE_INSTANCE:
-			var inode := view.instance_node(_drag_instance_id)
-			var inst_click := was_click or _body_click_release()
-			# Dropped on a connector: fasten there instead of leaving it loose.
-			if not inst_click and inode != null and _snap_on_drop():
-				_drag_mode = DragMode.NONE
-				_drag_instance_id = ""
-				_box_drag = false
-				_additive_click = false
-				_press_travel = 0.0
-				return
-			# A jointed part has one degree of freedom; the drag drives it.
-			if not inst_click and inode != null and _drive_joint_from_drag(pos):
-				_drag_mode = DragMode.NONE
-				_drag_instance_id = ""
-				_box_drag = false
-				_additive_click = false
-				_press_travel = 0.0
-				return
-			if not inst_click and inode != null:
-				var rot := _instance_rotation(_drag_instance_id)
-				if view.doc.set_instance_transform(_drag_instance_id,
-						inode.transform.origin, rot[0], rot[1]):
-					# Peer feel: drop the instance, then mates pull it home.
-					var had_mates: bool = view.doc.mate_list().size() > 0
-					var solved: bool = view.doc.solve_mates() if had_mates else true
-					view.refresh()
-					if had_mates:
-						status.emit("Instance moved — mates re-solved" if solved
-								else "Instance moved — mate solve FAILED")
-					else:
-						status.emit("Instance moved")
-				else:
-					inode.transform = _instance_start_xform
-					status.emit("Move instance failed")
-			_drag_mode = DragMode.NONE
-			_drag_instance_id = ""
-			_box_drag = false
-			_additive_click = false
-			_press_travel = 0.0
-			return
-	# Press landed on an instance but never travelled: keep it selected.
-	if _pending_instance_move:
-		_pending_instance_move = false
-		_drag_mode = DragMode.NONE
-		_box_drag = false
-		_additive_click = false
-		_press_empty = false
-		_press_travel = 0.0
-		status.emit("Instance selected — drag to move (mates re-solve on release)")
-		return
-	# No drag gesture was armed (or pending move never started): resolve selection.
-	_pending_body_move = false
-	_drag_mode = DragMode.NONE
-	# Pads sit on faces — prefer a pad hit even when the body ray is non-empty,
-	# otherwise face-hosted pads are unclickable under the solid.
-	# An armed fillet/chamfer/hole pick must hit the solid, not reopen the pad.
-	if was_click and _click_hits_pad():
-		return
-	var armed_pick := ops_panel != null and ops_panel.consumes_viewport_pick()
-	if _press_empty and not armed_pick:
-		if not _additive_click:
-			view.clear_selection()
-			if not _commit_property_panel_on_deselect():
-				status.emit("Selection cleared")
-			_box_drag = false
-			_additive_click = false
-			_press_empty = false
-			_press_travel = 0.0
-			return
-	# Prefer the press ray so a tiny slide off the body still selects it.
-	var ray := _model_ray(_press_pos)
-	# Armed geometry picks (Hole Wizard / Fillet edges / …) must NOT go through
-	# select_ray face-refine — that clears accumulated edges mid-pick. An empty
-	# press while armed keeps the set (silhouette pick or a named miss).
-	if armed_pick:
-		# Front sits inside a mid-plane solid. Face-on origin-plane hits win
-		# over the body so Feature Mirror can take the Front datum.
-		if _try_mirror_origin_plane(ray):
-			_box_drag = false
-			_additive_click = false
-			_press_empty = false
-			_press_travel = 0.0
-			return
-		var hit: Dictionary = view.pick_info(ray[0], ray[1])
-		if not hit.is_empty():
-			ops_panel.handle_viewport_pick(
-				str(hit.get("body", "")), str(hit.get("face", "")),
-				hit.get("point", Vector3.ZERO) as Vector3, _additive_click)
-		else:
-			ops_panel.handle_viewport_miss(_press_pos, get_viewport().get_camera_3d())
-		_box_drag = false
-		_additive_click = false
-		_press_empty = false
-		_press_travel = 0.0
-		return
-	if view.select_ray(ray[0], ray[1], _additive_click):
-		if view.selection_size() > 1:
-			status.emit("%d selected" % view.selection_size())
-		else:
-			var level := "body"
-			var picked_id := view.selected_body
-			if view.selected_edge != "":
-				level = "edge"
-				picked_id = view.selected_edge
-			elif view.selected_face != "":
-				level = "face"
-				picked_id = view.selected_face
-			status.emit("Selected %s %s" % [level, picked_id.left(8)])
-	elif not _additive_click:
-		# Deselect keeps PropertyPanel live-preview edits (no OK button).
-		if not _commit_property_panel_on_deselect():
-			status.emit("Selection cleared")
-	_box_drag = false
-	_additive_click = false
-	_press_empty = false
-	_press_travel = 0.0
+	return _ensure_pointer_gesture()._on_release(pos)
 
-
-## Ctrl/Cmd (or Shift) click on a sketch pad selects it for Merge sketches.
-## A plain click never reopens a sketch — it falls through to body/face
-## selection. An armed fillet/chamfer/hole pick must hit the solid instead.
-## Returns true when the click was consumed by a pad.
 func _click_hits_pad() -> bool:
 	return _ensure_click_targets()._click_hits_pad()
 
@@ -5899,73 +4901,16 @@ func _delete_selection() -> bool:
 # --- selection chrome (strip + RMB) ---
 
 func _refresh_selection_strip() -> void:
-	if _selection_strip == null:
-		return
-	var has_instance := view != null and view.selected_instance != ""
-	var has := (view != null and view.selected_body != "") or has_instance
-	# Sketch mode is modal: its toolbar takes the top-center slot, and the
-	# strip's body verbs don't apply while sketching.
-	var sketching := sketch_mode != null and sketch_mode.active
-	# The shield sits on the old Extrude button. A new sketch puts that button
-	# back; drop the shield so the finish bar can be clicked.
-	if sketching:
-		_disarm_finish_click_shield()
-	_selection_strip.visible = has and _place_kind == "" and not sketching
-	_selection_strip.mouse_filter = Control.MOUSE_FILTER_STOP if _selection_strip.visible \
-			else Control.MOUSE_FILTER_IGNORE
-	if _shell_chrome != null:
-		_shell_chrome.sync()
-	if not has:
-		return
-	# Instances get a slim strip: Delete only (modeling ops act on bodies).
-	var multi_body := not has_instance and view.selected_bodies.size() >= 2 \
-			and view.selected_face == ""
-	_strip_fuse.visible = multi_body
-	_strip_cut.visible = multi_body
-	_strip_common.visible = multi_body
-	_strip_group.visible = not has_instance and view.selection_size() > 0
-	_strip_similar.visible = not has_instance and view.selected_body != ""
-	_strip_fillet.visible = not has_instance
-	_strip_chamfer.visible = not has_instance
-	_sync_strip_dressup_radius()
-	_sync_strip_jaw_af()
-	_strip_hole.visible = not has_instance
-	_strip_hole_wizard.visible = not has_instance
-	_strip_clash.visible = multi_body
-	_strip_triball.visible = not has_instance
-	_strip_sketch.visible = not has_instance and view.selected_face != ""
-	_strip_look.visible = not has_instance and view.selected_face != ""
-	_strip_plane.visible = not has_instance and view.selected_face != ""
-	_strip_hide.visible = not has_instance
-	_strip_delete.visible = true
-	_layout_selection_strip()
-	call_deferred("_layout_selection_strip")
+	return _ensure_selection_strip()._refresh_selection_strip()
+
 
 
 func selection_strip_global_rect() -> Rect2:
-	if _selection_strip == null or not _selection_strip.visible:
-		return Rect2()
-	return _selection_strip.get_global_rect()
+	return _ensure_selection_strip().selection_strip_global_rect()
 
 
-## Bottom of the part chip row in viewport pixels, including a wrapped second
-## line and any panel shadow drawn outside the control rect. -1 when hidden.
 func selection_strip_content_bottom() -> float:
-	if _selection_strip == null or not _selection_strip.visible:
-		return -1.0
-	var bottom := _control_visual_end_y(_selection_strip)
-	var row := _selection_strip_row()
-	if row == null:
-		return bottom
-	for child in row.get_children():
-		var c := child as Control
-		if c == null or not c.visible:
-			continue
-		var r := c.get_global_rect()
-		if r.size.x < 1.0 or r.size.y < 1.0:
-			continue
-		bottom = maxf(bottom, r.end.y)
-	return bottom
+	return _ensure_selection_strip().selection_strip_content_bottom()
 
 
 func _control_visual_end_y(ctrl: Control) -> float:
@@ -5975,112 +4920,20 @@ func _control_visual_end_y(ctrl: Control) -> float:
 	return layout.control_visual_end_y(ctrl)
 
 
-## Left-anchor SelectionStrip below the menu row and wrap it inside the window.
 func _layout_selection_strip() -> void:
-	if _selection_strip == null:
-		return
-	if _layout_strip_busy:
-		_strip_layout_again = true
-		return
-	if not _selection_strip.visible:
-		if _last_strip_rect != Rect2() or _last_strip_bottom >= 0.0:
-			_last_strip_rect = Rect2()
-			_last_strip_bottom = -1.0
-			selection_strip_laid_out.emit()
-		return
-	_layout_strip_busy = true
-	_strip_layout_again = false
-	var x_fixed := _selection_strip_x_fixed()
-	var y_fixed := _finish_click_strip_y(_selection_strip_y_fixed())
-	var vp_w := size.x
-	if get_viewport() != null:
-		vp_w = get_viewport().get_visible_rect().size.x
-	var max_w := maxf(32.0, vp_w - x_fixed - 8.0)
-	var content_w := _selection_strip_content_width()
-	var w := minf(content_w, max_w)
-	_selection_strip.position = Vector2(x_fixed, y_fixed)
-	_selection_strip.custom_minimum_size = Vector2(w, 0.0)
-	_selection_strip.size.x = w
-	var row := _selection_strip_row()
-	if row != null:
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.custom_minimum_size.x = 0.0
-	_selection_strip.reset_size()
-	if _selection_strip.size.x > w + 0.5:
-		_selection_strip.size.x = w
-	var pad_v := _selection_strip_panel_pad_v()
-	var inner_w := maxf(8.0, w - _selection_strip_panel_pad_h())
-	var wrapped_h := _selection_strip_wrapped_height(inner_w) + pad_v
-	var h := maxf(_selection_strip.size.y, wrapped_h)
-	_selection_strip.size = Vector2(w, h)
-	_fit_selection_strip_to_chips()
-	_layout_strip_busy = false
-	if _strip_layout_again:
-		_layout_selection_strip()
-	_sync_chip_mouse_under_extrude()
-	var r := selection_strip_global_rect()
-	var bottom := selection_strip_content_bottom()
-	if r != _last_strip_rect or not is_equal_approx(bottom, _last_strip_bottom):
-		_last_strip_rect = r
-		_last_strip_bottom = bottom
-		selection_strip_laid_out.emit()
+	return _ensure_selection_strip()._layout_selection_strip()
 
 
-## Grow the strip so a wrapped HFlow line is inside the panel, not drawn
-## past the rect the Timeline uses as the chip-row bottom.
-func _fit_selection_strip_to_chips() -> void:
-	if _selection_strip == null:
-		return
-	var row := _selection_strip_row()
-	if row == null:
-		return
-	_selection_strip.notification(Container.NOTIFICATION_SORT_CHILDREN)
-	row.notification(Container.NOTIFICATION_SORT_CHILDREN)
-	var pad_bottom := 0.0
-	var sb := _selection_strip.get_theme_stylebox("panel")
-	if sb != null:
-		pad_bottom = sb.get_margin(SIDE_BOTTOM)
-	var origin_y := _selection_strip.get_global_rect().position.y
-	var chips_bottom := origin_y
-	for child in row.get_children():
-		var c := child as Control
-		if c == null or not c.visible:
-			continue
-		var cr := c.get_global_rect()
-		if cr.size.y < 1.0:
-			continue
-		chips_bottom = maxf(chips_bottom, cr.end.y)
-	var inner_w := maxf(8.0, _selection_strip.size.x - _selection_strip_panel_pad_h())
-	var wrapped := _selection_strip_wrapped_height(inner_w) + _selection_strip_panel_pad_v()
-	var want := maxf(wrapped, chips_bottom - origin_y + pad_bottom)
-	if want > _selection_strip.size.y + 0.5:
-		_selection_strip.size.y = want
-		_selection_strip.notification(Container.NOTIFICATION_SORT_CHILDREN)
-		row.notification(Container.NOTIFICATION_SORT_CHILDREN)
 
 
 func _selection_strip_row() -> Container:
-	if _selection_strip == null:
-		return null
-	for child in _selection_strip.get_children():
-		if child is Container:
-			return child as Container
-	return null
+	return _ensure_selection_strip()._selection_strip_row()
+
 
 
 func _selection_strip_x_fixed() -> float:
-	_ensure_left_stack_layout_wire()
-	var x_fixed := ChromeDock.rail_right
-	var left_stack := _named_chrome_control("LeftStack")
-	if left_stack != null:
-		var lr := _rect_in_this(left_stack)
-		# Largest column width any selection state yields (Modify min 230,
-		# plus hidden CardPanel / face-ops rows). Never a function of the
-		# strip's own content, so Fillet/Chamfer stay put across states.
-		var stack_w := _left_stack_column_width(left_stack)
-		x_fixed = maxf(x_fixed, lr.position.x + stack_w + 8.0)
-	_strip_x_floor = maxf(_strip_x_floor, x_fixed)
-	return _strip_x_floor
+	return _ensure_selection_strip()._selection_strip_x_fixed()
+
 
 
 func _left_stack_column_width(left_stack: Control) -> float:
@@ -6105,12 +4958,8 @@ func _ensure_left_stack_layout_wire() -> void:
 
 
 func _selection_strip_y_fixed() -> float:
-	var y_fixed := ChromeDock.top_inset
-	var tc := _cached_top_chrome_node()
-	if tc != null and tc.visible:
-		var tr := _rect_in_this(tc)
-		y_fixed = maxf(y_fixed, tr.end.y + 4.0)
-	return y_fixed
+	return _ensure_selection_strip()._selection_strip_y_fixed()
+
 
 
 func _cached_top_chrome_node() -> Control:
@@ -6142,85 +4991,23 @@ func _panel_layout():
 
 
 func _selection_strip_content_width() -> float:
-	var row := _selection_strip_row()
-	if row == null:
-		return 1.0
-	var h_sep := float(row.get_theme_constant("h_separation"))
-	if h_sep <= 0.0:
-		h_sep = 6.0
-	var sum := 0.0
-	var n := 0
-	for child in row.get_children():
-		var c := child as Control
-		if c == null or not c.visible:
-			continue
-		var cw := c.get_combined_minimum_size().x
-		if cw <= 0.0:
-			cw = maxf(c.size.x, c.custom_minimum_size.x)
-		if n > 0:
-			sum += h_sep
-		sum += cw
-		n += 1
-	return maxf(1.0, sum + _selection_strip_panel_pad_h())
+	return _ensure_selection_strip()._selection_strip_content_width()
+
 
 
 func _selection_strip_wrapped_height(inner_w: float) -> float:
-	var row := _selection_strip_row()
-	if row == null:
-		return 0.0
-	var h_sep := float(row.get_theme_constant("h_separation"))
-	var v_sep := float(row.get_theme_constant("v_separation"))
-	if h_sep <= 0.0:
-		h_sep = 6.0
-	if v_sep <= 0.0:
-		v_sep = 4.0
-	var x := 0.0
-	var row_h := 0.0
-	var total := 0.0
-	var rows := 0
-	for child in row.get_children():
-		var c := child as Control
-		if c == null or not c.visible:
-			continue
-		var cs := c.get_combined_minimum_size()
-		if cs.x <= 0.0:
-			cs.x = maxf(c.size.x, 1.0)
-		if cs.y <= 0.0:
-			cs.y = maxf(c.size.y, 1.0)
-		if x > 0.0 and x + h_sep + cs.x > inner_w + 0.5:
-			if rows > 0:
-				total += v_sep
-			total += row_h
-			rows += 1
-			x = 0.0
-			row_h = 0.0
-		if x > 0.0:
-			x += h_sep
-		x += cs.x
-		row_h = maxf(row_h, cs.y)
-	if row_h > 0.0:
-		if rows > 0:
-			total += v_sep
-		total += row_h
-	return total
+	return _ensure_selection_strip()._selection_strip_wrapped_height(inner_w)
+
 
 
 func _selection_strip_panel_pad_h() -> float:
-	if _selection_strip == null:
-		return 0.0
-	var sb := _selection_strip.get_theme_stylebox("panel")
-	if sb == null:
-		return 0.0
-	return sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
+	return _ensure_selection_strip()._selection_strip_panel_pad_h()
+
 
 
 func _selection_strip_panel_pad_v() -> float:
-	if _selection_strip == null:
-		return 0.0
-	var sb := _selection_strip.get_theme_stylebox("panel")
-	if sb == null:
-		return 0.0
-	return sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM)
+	return _ensure_selection_strip()._selection_strip_panel_pad_v()
+
 
 
 func _open_context_menu(screen_pos: Vector2) -> void:
@@ -6399,495 +5186,149 @@ func _commit_enter_on_focused_numeric(ke: InputEventKey) -> bool:
 
 
 func _strip_focus_landed_on_chip() -> bool:
-	var vp := get_viewport()
-	if vp == null or _selection_strip == null:
-		return false
-	var f := vp.gui_get_focus_owner()
-	if f == null or f == self:
-		return false
-	if not _selection_strip.is_ancestor_of(f):
-		return false
-	return f is Button
+	return _ensure_selection_strip()._strip_focus_landed_on_chip()
 
 
-## Strip chips are clicked, not tab-stops. FOCUS_ALL on AF 10 stole Tab from R.
 func _strip_click_focus(n: Node) -> void:
-	if n is Button:
-		(n as Button).focus_mode = Control.FOCUS_CLICK
-	for c in n.get_children():
-		_strip_click_focus(c)
+	return _ensure_selection_strip()._strip_click_focus(n)
+
 
 
 func _on_dressup_armed_changed(armed: bool, _is_fillet: bool) -> void:
-	_ensure_dressup_radius_connected()
-	_sync_strip_dressup_radius()
-	# Do not grab the R field. N2 / rule 39: after arming, view keys 3/4/6/8
-	# must still work; the walker clicks the field when they want to type.
-	if armed:
-		return_viewport_keys()
+	return _ensure_selection_strip()._on_dressup_armed_changed(armed, _is_fillet)
+
 
 
 func _ensure_dressup_radius_connected() -> void:
-	if _dressup_radius_connected or ops_panel == null:
-		return
-	if ops_panel.has_signal("dressup_radius_changed"):
-		ops_panel.dressup_radius_changed.connect(_on_dressup_radius_changed)
-		_dressup_radius_connected = true
+	return _ensure_selection_strip()._ensure_dressup_radius_connected()
+
 
 
 func _on_dressup_radius_changed(v: float) -> void:
-	if _strip_radius == null:
-		return
-	# Only skip when the user is mid-typing in the strip. A latched partial
-	# ("0.0" vs panel 10) is not a user edit — overwrite it.
-	# An echo of the number just parsed from this line is the same edit.
-	if _strip_line_focused() and _strip_user_typed():
-		if _typed_strip_disagrees(v):
-			_panel_changed_while_strip_focused = true
-		return
-	_write_strip_radius(v)
+	return _ensure_selection_strip()._on_dressup_radius_changed(v)
 
 
-## True when `v` is not the number currently typed in the strip.
-## A matching echo must not make commit throw the line away.
-func _typed_strip_disagrees(v: float) -> bool:
-	var typed := _parsed_strip_radius()
-	if is_nan(typed) or _strip_radius == null:
-		return true
-	var clamped := clampf(typed, _strip_radius.min_value, _strip_radius.max_value)
-	return not is_equal_approx(clamped, v)
 
 
 func _parsed_strip_radius() -> float:
-	if _strip_radius == null:
-		return NAN
-	var le := _strip_radius.get_line_edit()
-	if le == null:
-		return NAN
-	return _parse_strip_radius_text(le.text)
+	return _ensure_selection_strip()._parsed_strip_radius()
 
 
-## The typed line is the radius. The spin's `.value` can be a step snap
-## (1.5 → 1.53 was a later digit, but a snap must not land either).
-func _push_parsed_strip_radius() -> void:
-	if ops_panel == null or not ops_panel.has_method("set_dressup_radius"):
-		return
-	var parsed := _parsed_strip_radius()
-	if is_nan(parsed) or _strip_radius == null:
-		return
-	var clamped := clampf(parsed, _strip_radius.min_value, _strip_radius.max_value)
-	if ops_panel.has_method("dressup_radius") \
-			and is_equal_approx(ops_panel.dressup_radius(), clamped):
-		return
-	ops_panel.set_dressup_radius(clamped)
 
 
 func _parse_strip_radius_text(text: String) -> float:
-	var t := text.strip_edges().replace("mm", "").replace("MM", "").strip_edges()
-	if t.is_empty() or t == "." or t == "-" or not t.is_valid_float():
-		return NAN
-	return float(t)
+	return _ensure_selection_strip()._parse_strip_radius_text(text)
 
 
-## True when appending `ch` would clamp past max while the line already
-## equals the committed dressup radius (view-key leftover, not typing 17).
-func _strip_digit_is_view_overflow(le: LineEdit, ch: String) -> bool:
-	if le == null or ch.is_empty() or _strip_radius == null:
-		return false
-	# Only camera digits (1–4, 6–8). 0/5/9 still type so echo "200" can
-	# reach the line (replan19_keys); 7 from failure-shot iso does not.
-	if not "1234678".contains(ch):
-		return false
-	# A replace-on-focus / selection is a new number (7 → 7), not 107.
-	if SxUi.replace_armed(le) or le.has_selection():
-		return false
-	var next_val := _parse_strip_radius_text(str(le.text) + ch)
-	if is_nan(next_val) or next_val <= _strip_radius.max_value + 1e-6:
-		return false
-	var current := _parsed_strip_radius()
-	if is_nan(current):
-		return false
-	if ops_panel == null or not ops_panel.has_method("dressup_radius"):
-		return false
-	return is_equal_approx(current, ops_panel.dressup_radius())
 
 
 func _strip_line_focused() -> bool:
-	if _strip_radius == null:
-		return false
-	var le := _strip_radius.get_line_edit()
-	return le != null and le.has_focus()
+	return _ensure_selection_strip()._strip_line_focused()
+
 
 
 func _strip_user_typed() -> bool:
-	if _strip_radius == null:
-		return false
-	var le := _strip_radius.get_line_edit()
-	if le == null:
-		return false
-	return le.text != _strip_focus_text
+	return _ensure_selection_strip()._strip_user_typed()
+
 
 
 func _write_strip_radius(v: float, force := false) -> void:
-	if _strip_radius == null:
-		return
-	var le := _strip_radius.get_line_edit()
-	if not force and le != null and le.has_focus() and _strip_user_typed():
-		return
-	_strip_radius_syncing = true
-	SxUi.reveal_committed_spin(_strip_radius, v)
-	if le != null:
-		_strip_focus_text = le.text
-	_strip_radius_syncing = false
+	return _ensure_selection_strip()._write_strip_radius(v, force)
+
 
 
 func _commit_strip_radius() -> void:
-	if _strip_radius == null or ops_panel == null:
-		return
-	var armed := ops_panel._pending == OpsPanel.Pending.FILLET_EDGES \
-			or ops_panel._pending == OpsPanel.Pending.CHAMFER_EDGES
-	if not armed:
-		return
-	# Unfocused leftover LineEdit (box dim 100, or view-key 107 clamped)
-	# must not overwrite the panel value the walker already typed (N5=10).
-	if not _strip_line_focused() or _panel_changed_while_strip_focused \
-			or not _strip_user_typed():
-		if ops_panel.has_method("dressup_radius"):
-			_write_strip_radius(ops_panel.dressup_radius())
-		return
-	var le := _strip_radius.get_line_edit()
-	var parsed := NAN
-	if le != null:
-		parsed = _parse_strip_radius_text(le.text)
-	if is_nan(parsed):
-		if ops_panel.has_method("dressup_radius"):
-			_write_strip_radius(ops_panel.dressup_radius())
-		return
-	var was_editing := _strip_radius_editing
-	_strip_radius_editing = false
-	var clamped := clampf(parsed, _strip_radius.min_value, _strip_radius.max_value)
-	SxUi.reveal_committed_spin(_strip_radius, clamped)
-	if ops_panel.has_method("set_dressup_radius"):
-		ops_panel.set_dressup_radius(clamped)
-	_strip_radius_editing = was_editing
-	if le != null:
-		_strip_focus_text = le.text
+	return _ensure_selection_strip()._commit_strip_radius()
+
 
 
 func _sync_strip_dressup_radius() -> void:
-	_ensure_dressup_radius_connected()
-	if _strip_radius_box == null:
-		return
-	var armed := false
-	if ops_panel != null:
-		armed = ops_panel._pending == OpsPanel.Pending.FILLET_EDGES \
-				or ops_panel._pending == OpsPanel.Pending.CHAMFER_EDGES
-	_strip_radius_box.visible = armed
-	if _strip_radius == null:
-		return
-	if armed:
-		# Typed 1 / 1.5 / 10 must not snap to the arrow step.
-		_strip_radius.min_value = 0.05
-		_strip_radius.max_value = 100.0
-		_strip_radius.custom_arrow_step = 0.5
-		_strip_radius.step = 0.001
-	if not armed:
-		return
-	if _strip_line_focused() and _strip_user_typed():
-		if ops_panel != null and ops_panel.has_method("dressup_radius") \
-				and _typed_strip_disagrees(ops_panel.dressup_radius()):
-			_panel_changed_while_strip_focused = true
-		return
-	if ops_panel != null and ops_panel.has_method("dressup_radius"):
-		_write_strip_radius(ops_panel.dressup_radius())
-		var le := _strip_radius.get_line_edit()
-		if le != null:
-			_strip_focus_text = le.text
-			SxUi.pin_line_start(le)
+	return _ensure_selection_strip()._sync_strip_dressup_radius()
+
 
 
 func _sync_strip_jaw_af() -> void:
-	if _strip_jaw_box == null:
-		return
-	# AF 10/12/14 only when this body actually drives jaw_af (a hex opening).
-	# A plain extrude has the seeded variable and no jaw, so the chips stay hidden.
-	_strip_jaw_box.visible = view != null and view.selected_instance == "" \
-			and _body_uses_jaw_af(view.selected_body)
+	return _ensure_selection_strip()._sync_strip_jaw_af()
 
 
-## True when a feature of `body_id` stores a `jaw_af` expression (hex diameter).
 func _body_uses_jaw_af(body_id: String) -> bool:
-	if view == null or view.doc == null or body_id == "" \
-			or not view.doc.has_method("graph_features"):
-		return false
-	var own := {}
-	var feats: Array = view.doc.graph_features()
-	for f in feats:
-		if str(f.get("output_body", "")) == body_id:
-			var fid := str(f.get("id", ""))
-			if fid != "":
-				own[fid] = true
-	for f in feats:
-		var params := str(f.get("params", ""))
-		if not params.contains("jaw_af"):
-			continue
-		if own.has(str(f.get("id", ""))):
-			return true
-		if str(f.get("output_body", "")) == body_id:
-			return true
-		var parsed = JSON.parse_string(params)
-		if typeof(parsed) != TYPE_DICTIONARY:
-			continue
-		for key in ["target", "blank", "tool", "a", "b", "body"]:
-			var id := str(parsed.get(key, ""))
-			if id != "" and own.has(id):
-				return true
-	return false
+	return _ensure_selection_strip()._body_uses_jaw_af(body_id)
+
 
 
 func _ensure_finish_click_shield() -> Control:
-	if _finish_click_shield != null and is_instance_valid(_finish_click_shield):
-		return _finish_click_shield
-	var shield := Control.new()
-	shield.name = "FinishClickShield"
-	shield.mouse_filter = Control.MOUSE_FILTER_STOP
-	shield.focus_mode = Control.FOCUS_NONE
-	shield.visible = false
-	shield.z_index = 20
-	shield.gui_input.connect(func(_ev: InputEvent) -> void:
-		shield.accept_event())
-	add_child(shield)
-	_finish_click_shield = shield
-	return shield
+	return _ensure_pointer_gesture()._ensure_finish_click_shield()
+
 
 
 func _visible_extrude_button() -> Control:
-	if _extrude_button != null and is_instance_valid(_extrude_button):
-		if _extrude_button.is_visible_in_tree():
-			return _extrude_button
-		return null
-	if not is_inside_tree():
-		return null
-	_extrude_button = get_tree().root.find_child("ExtrudeButton", true, false) as Control
-	if _extrude_button != null and _extrude_button.is_visible_in_tree():
-		return _extrude_button
-	return null
+	return _ensure_pointer_gesture()._visible_extrude_button()
 
 
-## Last on-screen Extrude button rect. The finish bar may already be hidden
-## by the time a later handler runs; the press that committed is enough.
 func _remember_extrude_rect() -> void:
-	var btn := _visible_extrude_button()
-	if btn == null:
-		return
-	var rect := btn.get_global_rect().grow(4.0)
-	if rect.size.x < 2.0 or rect.size.y < 2.0:
-		return
-	_extrude_button_rect = rect
+	return _ensure_pointer_gesture()._remember_extrude_rect()
 
 
 func _begin_finish_press_guard() -> void:
-	_remember_extrude_rect()
-	_finish_press_guard_on = true
-	_finish_press_guard_until_msec = Time.get_ticks_msec() + POST_FINISH_PRESS_GUARD_MSEC
-	# finished fires on the Extrude button's release, so that click is already up.
-	_finish_press_released = true
-	_finish_press_moved = false
+	return _ensure_pointer_gesture()._begin_finish_press_guard()
 
 
-## True while a left press on the part chip row must not run a chip action.
-## Holds for ~400 ms and until the pointer has been released outside the
-## Extrude rect, so a second press in the same gesture cannot hit Hide.
 func _part_chip_guard_active() -> bool:
-	if not _finish_press_guard_on:
-		return false
-	if Time.get_ticks_msec() < _finish_press_guard_until_msec:
-		return true
-	return not _finish_press_released or not _finish_press_moved
+	return _ensure_pointer_gesture()._part_chip_guard_active()
+
 
 
 func _press_on_part_chip_row(at: Vector2) -> bool:
-	if _selection_strip == null or not _selection_strip.visible:
-		return false
-	var r := _selection_strip.get_global_rect()
-	if r.get_area() < 4.0 or r.get_area() > _chrome_area_cap():
-		return false
-	return r.has_point(at)
+	return _ensure_pointer_gesture()._press_on_part_chip_row(at)
+
 
 
 func _track_finish_press_guard(event: InputEvent) -> void:
-	if not _finish_press_guard_on:
-		return
-	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		_finish_press_released = not (event as InputEventMouseButton).pressed
-		return
-	if event is InputEventMouseMotion and _finish_click_rect.size.x >= 2.0:
-		var at := _pointer_viewport_pos(event as InputEventMouse)
-		if not _finish_click_rect.has_point(at):
-			_finish_press_moved = true
+	return _ensure_pointer_gesture()._track_finish_press_guard(event)
 
 
-## Eat a left press that would repeat the Extrude click onto the part chips.
 func _swallow_finish_press(event: InputEvent) -> bool:
-	if not (event is InputEventMouseButton):
-		return false
-	var mb := event as InputEventMouseButton
-	if mb.button_index != MOUSE_BUTTON_LEFT:
-		return false
-	if not _finish_click_shield_armed and not _part_chip_guard_active():
-		return false
-	var at := _pointer_viewport_pos(mb)
-	var on_extrude := _finish_click_shield_armed and _finish_click_rect.size.x >= 2.0 \
-			and _finish_click_rect.has_point(at)
-	# Whole chip row only while the pointer is still on the Extrude rect.
-	# A motion onto Fillet (or any other chip) is a new gesture and must land.
-	var on_row := _part_chip_guard_active() and not _finish_press_moved \
-			and _press_on_part_chip_row(at)
-	if not on_extrude and not on_row:
-		return false
-	if mb.pressed:
-		_note_click("drop:shield", at)
-	return true
+	return _ensure_pointer_gesture()._swallow_finish_press(event)
 
 
-## A later click that is not the Extrude follow-up ends the dead zone.
 func _note_finish_press_outside(event: InputEvent) -> void:
-	if not _finish_click_shield_armed or not _is_left_press(event):
-		return
-	var at := _pointer_viewport_pos(event as InputEventMouse)
-	if _finish_click_rect.size.x >= 2.0 and _finish_click_rect.has_point(at):
-		return
-	# A chip press ends the shield after the click is delivered. The row y
-	# stays where the post-Extrude layout put it.
-	if _press_on_part_chip_row(at):
-		call_deferred("_disarm_finish_click_shield")
-		return
-	# Menu bar, popup, status bar, HUD, docks. A File / View press must not
-	# drop the shield: that relayout used to park the chip row on the Extrude
-	# pixel. A rail tool still disarms (sketch start).
-	if _sketch_rail_button_at(at) == null and _shield_press_is_chrome(at):
-		return
-	call_deferred("_disarm_finish_click_shield")
+	return _ensure_pointer_gesture()._note_finish_press_outside(event)
 
 
-## Cover the Extrude button so a same-pixel follow-up is eaten, and keep the
-## part chip row off that rect. Motion inside or away from the button does
-## not drop the cover: sx-038's second click comes back to the same pixel
-## after the pointer has moved. A new sketch, or a left press elsewhere,
-## drops it.
 func _arm_finish_click_shield() -> void:
-	if not is_inside_tree():
-		return
-	_remember_extrude_rect()
-	var rect := _extrude_button_rect
-	if rect.size.x < 2.0 or rect.size.y < 2.0:
-		# No rect to hold. The chip-row window is the 400 ms timer only.
-		_finish_press_moved = true
-		return
-	_finish_click_rect = rect
-	_finish_click_global = rect.get_center()
-	_finish_click_shield_armed = true
-	var shield := _ensure_finish_click_shield()
-	var origin := get_global_rect().position
-	shield.position = rect.position - origin
-	shield.size = rect.size
-	shield.visible = true
-	move_child(shield, get_child_count() - 1)
-	if _finish_click_rect.size.y >= 2.0:
-		_finish_strip_floor_y = _finish_click_rect.end.y - get_global_rect().position.y + 6.0
-	_layout_selection_strip()
+	return _ensure_pointer_gesture()._arm_finish_click_shield()
 
 
 func _disarm_finish_click_shield() -> void:
-	if not _finish_click_shield_armed and not _finish_press_guard_on \
-			and (_finish_click_shield == null or not _finish_click_shield.visible):
-		return
-	_finish_click_shield_armed = false
-	_finish_press_guard_on = false
-	_finish_press_guard_until_msec = 0
-	_finish_press_released = true
-	_finish_press_moved = true
-	_finish_click_rect = Rect2()
-	if _finish_click_shield != null and is_instance_valid(_finish_click_shield):
-		_finish_click_shield.visible = false
-	_sync_chip_mouse_under_extrude()
-	# The chip-row y was settled when the shield armed. Laying out again
-	# pulls the row back onto the Extrude pixel.
+	return _ensure_pointer_gesture()._disarm_finish_click_shield()
+
 
 
 func _shield_press_is_chrome(at: Vector2) -> bool:
-	if _over_chrome(at):
-		return true
-	var tree := get_tree()
-	if tree == null:
-		return false
-	for node_name in ["FileMenu", "StatusBar", "Timeline", "OpsPanel", "Palette", "CardPanel"]:
-		var ctrl := tree.root.find_child(node_name, true, false) as Control
-		if ctrl != null and ctrl.is_visible_in_tree() and ctrl.get_global_rect().has_point(at):
-			return true
-	return _popup_contains_point(tree.root, at)
+	return _ensure_pointer_gesture()._shield_press_is_chrome(at)
+
 
 
 func _popup_contains_point(node: Node, at: Vector2) -> bool:
 	return _ensure_click_targets()._popup_contains_point(node, at)
 
-## While the shield is up, the chip row starts below the Extrude button so
-## Hide (and every other state-changing chip) is not on that pixel. The floor
-## stays after disarm: a File-menu press used to clear it and park the row
-## on that pixel.
 func _finish_click_strip_y(y_natural: float) -> float:
-	if _finish_strip_floor_y >= 0.0:
-		return maxf(y_natural, _finish_strip_floor_y)
-	if not _finish_click_shield_armed or _selection_strip == null:
-		return y_natural
-	if _finish_click_rect.size.y < 2.0:
-		return y_natural
-	var floor_y := _finish_click_rect.end.y - get_global_rect().position.y + 6.0
-	return maxf(y_natural, floor_y)
+	return _ensure_pointer_gesture()._finish_click_strip_y(y_natural)
 
 
-## A chip that still intersects the Extrude rect cannot take a click.
 func _sync_chip_mouse_under_extrude() -> void:
-	if _selection_strip == null:
-		return
-	var block := _finish_click_shield_armed and _finish_click_rect.size.x >= 2.0
-	_set_chip_mouse_under_extrude(_selection_strip, block)
+	return _ensure_pointer_gesture()._sync_chip_mouse_under_extrude()
+
 
 
 func _set_chip_mouse_under_extrude(node: Node, block: bool) -> void:
-	if node is BaseButton:
-		var b := node as BaseButton
-		var hit := block and b.get_global_rect().intersects(_finish_click_rect)
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if hit else Control.MOUSE_FILTER_STOP
-	for child in node.get_children():
-		_set_chip_mouse_under_extrude(child, block)
+	return _ensure_pointer_gesture()._set_chip_mouse_under_extrude(node, block)
+
 
 
 func _ctx_jaw_af(size: int) -> void:
-	if Time.get_ticks_msec() < _post_finish_chip_guard_until_msec:
-		return
-	if view == null or view.doc == null:
-		status.emit("Failed to set jaw_af")
-		return
-	if not view.doc.set_variable("jaw_af", str(size)):
-		status.emit("Failed to set jaw_af")
-		return
-	var fitted := true
-	if ops_panel != null and ops_panel.has_method("reclamp_hex_openings"):
-		fitted = ops_panel.reclamp_hex_openings()
-	if fitted:
-		view.doc.save_configuration(str(size))
-		view.doc.activate_configuration(str(size))
-	view.graph_changed()
-	view.refresh()
-	view.document_changed.emit()
-	var err := ""
-	if view.doc.has_method("last_graph_error"):
-		err = str(view.doc.last_graph_error())
-	if err != "":
-		status.emit("jaw_af = %d (config %d) — regenerate: %s" % [size, size, err])
-	else:
-		status.emit("jaw_af = %d (config %d)" % [size, size])
+	return _ensure_selection_strip()._ctx_jaw_af(size)
+
 
 
 func _press_hits_triball_ring(pt: Vector3) -> bool:

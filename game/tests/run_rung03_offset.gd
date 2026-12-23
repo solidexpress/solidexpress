@@ -82,7 +82,7 @@ func _offset_rim(ctx: FilmContext) -> void:
 				and r.end.x <= float(ROOT_SIZE.x) + 1.0
 				and r.end.y <= float(ROOT_SIZE.y) + 1.0,
 				"%s inside 1280×800 (%s)" % [ctrl.name, str(r)])
-	var bridge = load("res://scripts/automation_bridge.gd").new()
+	var bridge = load("res://addons/sx_test_bridge/automation_bridge.gd").new()
 	ctx.main.add_child(bridge)
 	var controls: Array = bridge._controls()
 	for cid in ["offset:Distance", "offset:Reverse", "offset:Ok"]:

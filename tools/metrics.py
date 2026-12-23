@@ -76,6 +76,15 @@ ALLOW_FILES = {
     'game/scripts/sketch_snap_infer.gd',
     'game/scripts/sketch_ops.gd',
     'game/scripts/sketch_dimension_values.gd',
+    'game/scripts/selection_strip.gd',
+    'game/scripts/pointer_gesture.gd',
+    'game/scripts/main_file_dialogs.gd',
+    'game/scripts/main_sketch_host.gd',
+    'game/scripts/main_ui_build.gd',
+    'game/scripts/world_environment_builder.gd',
+    'game/addons/sx_test_bridge/automation_bridge.gd',
+    'game/addons/sx_test_bridge/film_hooks.gd',
+    'game/addons/sx_test_bridge/plugin.gd',
 }
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}

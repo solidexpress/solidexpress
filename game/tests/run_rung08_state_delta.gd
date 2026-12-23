@@ -915,7 +915,7 @@ func _small_hole_on_flange_fit_is_not_fat(ctx: FilmContext) -> void:
 	cam.frame_sketch_rect(sm.plane_normal(), sm.to_model(Vector2(0, 47)), 120.0, 120.0, sm.plane_y)
 	await process_frame
 	await process_frame
-	var bridge = load("res://scripts/automation_bridge.gd").new()
+	var bridge = load("res://addons/sx_test_bridge/automation_bridge.gd").new()
 	ctx.main.add_child(bridge)
 	check(not bridge._sketch_pick_already_fat(Vector2(0, 99)),
 			"Ø10 north rim is not fat at flange zoom")
@@ -937,7 +937,7 @@ func _shaft_line_at_blank_fit_is_not_fat(ctx: FilmContext) -> void:
 	cam.frame_sketch_rect(sm.plane_normal(), sm.to_model(Vector2(100, 0)), 140.0, 40.0, sm.plane_y)
 	await process_frame
 	await process_frame
-	var bridge = load("res://scripts/automation_bridge.gd").new()
+	var bridge = load("res://addons/sx_test_bridge/automation_bridge.gd").new()
 	ctx.main.add_child(bridge)
 	check(not bridge._sketch_pick_already_fat(Vector2(90.0, 10.0)),
 			"shaft mid is not fat at blank-fit zoom")

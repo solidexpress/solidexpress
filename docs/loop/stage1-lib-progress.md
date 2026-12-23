@@ -1,5 +1,151 @@
 # Stage 1 library progress
 
+Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
+bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
+from `origin/main` `f0d23bf7` (step 9 #299). No C++ splits (those are 10K).
+
+Re-measured on start commit `f0d23bf7`: sketch_mode **4079** / viewport
+**7413** / main **4818** (funcs 564 / 399 / 268). SelectionStrip still in
+viewport_interaction (42 funcs / 939 lines); PointerGesture 42 / 1083.
+
+### Step 10 baseline (gates 1–4)
+
+Skipped a second `confirm_all` / full Godot run: step 9 just landed with
+those gates green (`f9b7c655` / merge `f0d23bf7`). Same product SHA.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | step 9 after |
+| 2 Godot full | **277/0** | step 9 after (`command_bus`) |
+| 3 Lint + ratchet | lint_suites **281** (101 ci, 176 full, 4 known-red); ratchet **ok** (largest 7413) | start commit |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | step 9 `confirm-stage1-s9` EXIT:0 |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+PR CI vs this gate: required PR jobs are kernel + lint/ratchet + macos-kernel
++ godot-smoke (`tier=ci`). `godot-suites` (full) is continue-on-error.
+`walks.yml` runs on push to `main` / `cursor/rung-*`, not on PRs. This step
+is GDScript-only, so macos-kernel cannot catch it. After local confirm_all,
+CI does not test anything new; hand off and continue.
+
+- step 10, cut `cursor/stage1-step10-strip-gesture-main-bridge-20261222` from `f0d23bf7`, lines 4079/7413/4818
+- step 10, tutorial hits **602** at start (VI 46, main 36, automation_bridge 45)
+
+### Step 10a SelectionStrip
+
+Moved 42 strip / dim-edit functions to `game/scripts/selection_strip.gd`
+(`class_name SelectionStrip`, extends Control, bind(host) like ClickTargets).
+`_build_selection_strip` is `SelectionStrip._build()`. Same-name wrappers stay
+on ViewportInteraction. Cluster-only `_strip_*` / dim-edit index fields move
+with forwarding accessors. Shared `_selection_strip`, `_strip_radius`,
+`_shell_chrome`, dim-edit line/popup stay on the host. Signals
+`selection_strip_laid_out`, `sketch_requested`, `status` still emit on
+ViewportInteraction. `_sync_strip_jaw_af` / `_body_uses_jaw_af` / `_ctx_jaw_af`
+kept (jaw_af is the W6.2 print parameter).
+
+- viewport **7413 → 6708**; helper **1053** lines / **43** funcs (42 + bind)
+- ALLOW_FILES includes the helper (wrappers on VI are the counted names)
+- ratchet largest 7413→6708; tutorial 602→582
+
+### Step 10a gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending (OCCT compile on this VM) | expect **518/0** |
+| 2 Godot | targeted after OCCT; full after 10b | |
+| 3 Lint + ratchet | ratchet down | largest 7413→6708; tutorial 602→582 |
+| 4 8-walk confirm | after 10b | |
+| 5 Critique | **9/10** | named strip; wrappers; host signals |
+| 6 Side-effect snapshots | pending targeted strip/fillet/dim suites | |
+
+### Step 10b PointerGesture
+
+Moved 42 press / drag / release / box / abandon / swallow functions to
+`game/scripts/pointer_gesture.gd` (`class_name PointerGesture`, RefCounted,
+`bind(host)`, `State` IDLE → PRESSED → DRAGGING / BOX → RELEASED | ABANDONED
+| SWALLOWED). Same-name wrappers stay on ViewportInteraction. Cluster-only
+drag / finish-shield fields move with forwarding accessors. `assembly_panel`
+stays on the host (Main assigns it). Signals `click_disposition` / `status`
+still emit on ViewportInteraction. `_on_press` / `_on_drag` / `_on_release`
+and `_swallow_finish_press` set the matching State. Restored a few extractor
+wrapper headers (`_swallow_finish_press`, `_body_uses_jaw_af`, …) and
+`box_colours_override` / `_DIM_EDIT_EXTRA` that the move dropped.
+
+- viewport **6708 → 5854**; helper **1201** lines / **43** funcs (42 + bind)
+- leftover vs 3000: wrappers + remaining `_input` / gizmos / place / snap
+- ALLOW_FILES includes the helper
+- ratchet largest 6708→5854; tutorial 582→577
+- suite `game/run_pointer_gesture.gd` + `pointer_gesture.suite` (ci, dummy)
+
+### Step 10b gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT on this VM | expect **518/0** |
+| 2 Godot | targeted `pointer_gesture` after OCCT; full in confirm_all | +1 suite |
+| 3 Lint + ratchet | lint_suites **282** (102 ci); largest 6708→5854 | |
+| 4 8-walk confirm | after 10c/10d; `SX_WALK_JOBS=2` | `SX_WALK_JOBS=N` cap landed first |
+| 5 Critique | **9/10** | named PointerGesture; wrappers; host signals |
+| 6 Side-effect snapshots | pointer_gesture suite + existing shield/input suites | |
+
+- step 10, `SX_WALK_JOBS=N` job pool in `tools/confirm_all.sh` (serial N=1, default 8)
+
+### Step 10c slim main.gd
+
+Moved FileDialogs / SketchHost / UI+world out of `main.gd`. Same-name wrappers
+stay on Main. Added `class_name Main` so helpers can name `Main.FileAction` /
+`Main._CHROME_PAD`. `_ready` and `_notification` stay on Main.
+
+- `game/scripts/main_file_dialogs.gd` (`MainFileDialogs`, 66 funcs)
+- `game/scripts/main_sketch_host.gd` (`MainSketchHost`, 41 funcs)
+- `game/scripts/world_environment_builder.gd` (`WorldEnvironmentBuilder`, 5 funcs)
+- `game/scripts/main_ui_build.gd` (`MainUiBuild`; `_build_ui` split into
+  `_build_top_menus` / `_build_interaction_layer` / `_build_left_rail` /
+  `_build_card_ops_assembly` / `_build_view_hud_block` / `_build_floating_panels` /
+  `_build_status_bar` / `_build_sketch_chrome`)
+- main **4818 → 2711**; leftover vs 2000: wrappers + remaining chrome/film/command
+- ALLOW_FILES includes the four helpers
+
+### Step 10c gate (after)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | pending OCCT | expect **518/0** |
+| 2 Godot | after OCCT / 10d | |
+| 3 Lint + ratchet | largest still VI 5854; main 4818→2711 | |
+| 4 8-walk confirm | after 10d; `SX_WALK_JOBS=2` | |
+| 5 Critique | **9/10** | named helpers; wrappers; `_ready` on Main |
+| 6 Side-effect snapshots | unchanged product behaviour | |
+
+### Step 10d test bridge out of the product
+
+`automation_bridge.gd` moved to `game/addons/sx_test_bridge/` (plugin.cfg,
+loaded only when `SX_AUTOMATION=1`). Release `exclude_filter` drops the add-on.
+`game/scripts/sx_query.gd` is the read-only query API (`state_snapshot`,
+`session_scratch`, label/glyph rects, panels). Film/trace hooks live in
+`film_hooks.gd`; Main wrappers load them by path so a release build without
+the add-on still parses. Export Image capture stays on Main.
+
+- main **2711 → 2676** (wrappers + capture stay); leftover vs 2000 is wrappers
+- tutorial hits drop by moving the bridge into ALLOW_FILES / add-on
+
+### Step 10d gate (after)
+
+Parse follow-up `57439707`: dim-edit / chip-bottom wrappers on VI;
+`Main.FileAction` on the dialog helper; `await` on `export_image` wrappers;
+`var main = host` in `_on_sketch_host_picked`.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **518/0** + sxvoice **8/0** | `confirm-stage1-s10` |
+| 2 Godot full | **278/0** | +1 vs 277 (`pointer_gesture`); default `SX_JOBS=$(nproc)` |
+| 3 Lint + ratchet | lint_suites **282** (102 ci); ratchet **ok** | largest 5854; tutorial 505 |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** | `SX_WALK_JOBS=2`; no flake; EXIT:0 |
+| 5 Critique | **9/10** | add-on + SxQuery |
+| 6 Side-effect snapshots | SxQuery.state_snapshot same capture | |
+
+- step 10 after: `SX_WALK_JOBS=2 tools/confirm_all.sh` (no `SX_JOBS=1`); two live walks at a time (1+4, then 7+8); PR #300
+
 Step 9 of 11: CommandBus (every user action is a command). Branch
 `cursor/stage1-step09-command-bus-20261222` from `origin/main` `0cfa1253`
 (step 8 #298). No PR. Andy merges.

@@ -137,7 +137,7 @@ func test_screenshot_alpha(main) -> void:
 	if main.view.doc.body_ids().is_empty():
 		main.view.insert_primitive("box", Vector3.ZERO)
 	main.set_view_backdrop("transparent")
-	var bridge = load("res://scripts/automation_bridge.gd").new()
+	var bridge = load("res://addons/sx_test_bridge/automation_bridge.gd").new()
 	bridge.name = "SxAutomation"
 	main.add_child(bridge)
 	await process_frame

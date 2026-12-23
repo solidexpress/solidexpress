@@ -15,7 +15,7 @@ func _init() -> void:
 
 func _run() -> void:
 	var ctx := await _boot()
-	var bridge = load("res://scripts/automation_bridge.gd").new()
+	var bridge = load("res://addons/sx_test_bridge/automation_bridge.gd").new()
 	ctx.main.add_child(bridge)
 	await _jaw(ctx)
 	var sm: SketchMode = ctx.main.sketch_mode
