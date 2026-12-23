@@ -385,7 +385,7 @@ func _apply_line_length_dim(ref: Dictionary, intent: Dictionary) -> void:
 	var span: Vector2 = (info["end"] as Vector2) - (info["start"] as Vector2)
 	var axis_aligned = absf(span.x) <= SketchMode.INFER_TOL or absf(span.y) <= SketchMode.INFER_TOL
 	if str(intent.get("also", "")) == "angle_to_horizontal" and not sm._ensure_draw()._line_locked_axis(hit) \
-			and not axis_aligned and not sm._entity_has_driving_angle(hit):
+			and not axis_aligned and not sm._ensure_constrain()._entity_has_driving_angle(hit):
 		var mid: Vector2 = (info["start"] + info["end"]) * 0.5
 		sm._ensure_draw()._add_angle_to_horizontal(hit, mid)
 		sm.run_solve()
@@ -486,13 +486,13 @@ func _apply_centre_distance_dim(ida: String, idb: String, intent: Dictionary) ->
 	var sm = host
 	var ca: Vector2 = sm.sketch.entity_info(ida)["center"]
 	var cb: Vector2 = sm.sketch.entity_info(idb)["center"]
-	sm._pin_circle_at_sketch_origin(ida, ca)
-	sm._pin_circle_at_sketch_origin(idb, cb)
+	sm._ensure_constrain()._pin_circle_at_sketch_origin(ida, ca)
+	sm._ensure_constrain()._pin_circle_at_sketch_origin(idb, cb)
 	var dxy: Vector2 = cb - ca
 	# Nearly level centres stay level when the distance is driven, without
 	# a construction line or a coincident dot inside either circle (T14).
 	if absf(dxy.x) > 1e-9 and absf(dxy.y) <= tan(deg_to_rad(2.0)) * absf(dxy.x) \
-			and not sm._centers_share_horizontal(ida, idb):
+			and not sm._ensure_constrain()._centers_share_horizontal(ida, idb):
 		sm.sketch.add_constraint("horizontal", [
 			{"entity": ida, "role": "center"},
 			{"entity": idb, "role": "center"}], 0.0)

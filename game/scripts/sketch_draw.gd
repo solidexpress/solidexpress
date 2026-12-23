@@ -760,7 +760,7 @@ func _drive_three_point_radius(aid: String, typed: bool) -> void:
 	r = float(info.get("radius", r))
 	if r <= 1e-6:
 		return
-	if sm._entity_has_constraint(aid, "radius") or sm._entity_has_constraint(aid, "diameter"):
+	if sm._ensure_constrain()._entity_has_constraint(aid, "radius") or sm._ensure_constrain()._entity_has_constraint(aid, "diameter"):
 		sm._last_commit_text = "Arc · Three Point R%.4f" % r
 		sm.status.emit(sm._last_commit_text)
 		return

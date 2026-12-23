@@ -239,7 +239,7 @@ func _jaw_long_sides() -> Array:
 			continue
 		# Shaft Lines carry a tangent pin and are ~200 mm. A 20 mm jaw wall
 		# may also pick up Tangent to the head circle; those stay walls.
-		if sm._entity_has_constraint(id, "tangent") and L > 80.0:
+		if sm._ensure_constrain()._entity_has_constraint(id, "tangent") and L > 80.0:
 			continue
 		lines.append({"id": id, "a": a, "b": b, "len": L, "dir": d})
 	var best: Array = []
@@ -736,7 +736,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	sm.sketch.add_constraint("perpendicular", [
 		{"entity": str(walls[0]["id"]), "role": "self"},
 		{"entity": floor_id, "role": "self"}], 0.0)
-	if not sm._entity_has_constraint(str(walls[0]["id"]), "parallel"):
+	if not sm._ensure_constrain()._entity_has_constraint(str(walls[0]["id"]), "parallel"):
 		sm.sketch.add_constraint("parallel", [
 			{"entity": str(walls[0]["id"]), "role": "self"},
 			{"entity": str(walls[1]["id"]), "role": "self"}], 0.0)
@@ -771,7 +771,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		if (info["center"] as Vector2).distance_to(Vector2.ZERO) > 1.0:
 			continue
 		var hole_r = float(info.get("radius", 1.0))
-		if not sm._entity_has_constraint(id, "radius"):
+		if not sm._ensure_constrain()._entity_has_constraint(id, "radius"):
 			var hole_cid: String = sm.sketch.add_constraint(
 					"radius", [{"entity": id, "role": "self"}], hole_r)
 			sm._record_dimension("radius", [id], hole_r, hole_cid)
@@ -1188,7 +1188,7 @@ func _find_floor_for_walls(walls: Array[String]) -> String:
 ## `breaks the chain` so a refused cut is inspectable.
 func _chain_breaker_status() -> String:
 	var sm = host
-	var p: Variant = sm._open_profile_point()
+	var p: Variant = sm._ensure_constrain()._open_profile_point()
 	var breaker_id = ""
 	var breaker_type = "entity"
 	if p is Vector2:

@@ -90,8 +90,8 @@ func _pin_shaft_line_pair(lids: Array[String], geos: Array[Dictionary]) -> void:
 		return
 	for i in lids.size():
 		sm.sketch.set_entity_geometry(lids[i], geos[i])
-	sm._weld_on_circle_endpoints()
-	sm._sync_tangent_pins()
+	sm._ensure_constrain()._weld_on_circle_endpoints()
+	sm._ensure_constrain()._sync_tangent_pins()
 
 
 
@@ -783,7 +783,7 @@ func _restore_flipped_shaft_lines(before: Dictionary) -> void:
 			sm.sketch.set_entity_geometry(str(id), {"start": s0, "end": e0})
 			continue
 		# Keep an on-circle end on that circle when solve slides it off.
-		if (sm._endpoint_on_a_circle(s0, circs, 0.05) and not sm._endpoint_on_a_circle(s1, circs, 0.05)) \
-				or (sm._endpoint_on_a_circle(e0, circs, 0.05) and not sm._endpoint_on_a_circle(e1, circs, 0.05)):
+		if (sm._ensure_constrain()._endpoint_on_a_circle(s0, circs, 0.05) and not sm._ensure_constrain()._endpoint_on_a_circle(s1, circs, 0.05)) \
+				or (sm._ensure_constrain()._endpoint_on_a_circle(e0, circs, 0.05) and not sm._ensure_constrain()._endpoint_on_a_circle(e1, circs, 0.05)):
 			sm.sketch.set_entity_geometry(str(id), {"start": s0, "end": e0})
-	sm._sync_tangent_pins()
+	sm._ensure_constrain()._sync_tangent_pins()

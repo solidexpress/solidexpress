@@ -29,10 +29,10 @@ func measured_value(ids: Array = []) -> float:
 			"circle", "arc":
 				return info["radius"]
 	elif sel.size() == 2:
-		var pair = sm._closest_endpoints(str(sel[0]), str(sel[1]))
+		var pair = sm._ensure_constrain()._closest_endpoints(str(sel[0]), str(sel[1]))
 		if pair.size() == 2:
-			return sm._endpoint_pos(str(sel[0]), pair[0]).distance_to(
-				sm._endpoint_pos(str(sel[1]), pair[1]))
+			return sm._ensure_constrain()._endpoint_pos(str(sel[0]), pair[0]).distance_to(
+				sm._ensure_constrain()._endpoint_pos(str(sel[1]), pair[1]))
 	return 0.0
 
 

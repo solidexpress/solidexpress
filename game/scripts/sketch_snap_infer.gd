@@ -158,7 +158,7 @@ func _last_tool_line_has_driving_angle() -> bool:
 		var b: Vector2 = info["end"]
 		if a.distance_to(last) > SketchMode.INFER_TOL and b.distance_to(last) > SketchMode.INFER_TOL:
 			continue
-		if sm._entity_has_driving_angle(str(id)):
+		if sm._ensure_constrain()._entity_has_driving_angle(str(id)):
 			return true
 	return false
 
@@ -370,7 +370,7 @@ func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false)
 	var d = b - a
 	# A typed/constrained angle owns this line. Inferred H/V (and later
 	# perpendicular chips) must not snap it to 90°.
-	var keep_angle = sm._entity_has_driving_angle(lid)
+	var keep_angle = sm._ensure_constrain()._entity_has_driving_angle(lid)
 	if d.length() > SketchMode.INFER_TOL and not keep_angle:
 		if absf(d.y) <= SketchMode.INFER_TOL:
 			sm.sketch.add_constraint("horizontal", [{"entity": lid, "role": "self"}], 0.0)
@@ -390,7 +390,7 @@ func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false)
 			if tang_id != "":
 				added = true
 				if pin_tangent:
-					sm._pin_tangent_contact(lid, str(role_pos[0]), tang_id, role_pos[1])
+					sm._ensure_constrain()._pin_tangent_contact(lid, str(role_pos[0]), tang_id, role_pos[1])
 				elif _infer_on_circle(lid, str(role_pos[0]), role_pos[1]):
 					added = true
 			elif _infer_on_circle(lid, str(role_pos[0]), role_pos[1]):
@@ -399,7 +399,7 @@ func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false)
 		# Snap contacts onto the circles before DogLeg runs — otherwise a
 		# horizontal tangent has two solutions (y=+r and y=-r) and the solver
 		# can jump to the far side of a typed Ø20.
-		sm._weld_on_circle_endpoints(lid)
+		sm._ensure_constrain()._weld_on_circle_endpoints(lid)
 		var info0: Dictionary = sm.sketch.entity_info(lid)
 		sm.run_solve()
 		var flipped = false
@@ -413,13 +413,13 @@ func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false)
 					"start": info0["start"],
 					"end": info0["end"],
 				})
-		sm._weld_on_circle_endpoints(lid)
-		sm._sync_tangent_pins()
+		sm._ensure_constrain()._weld_on_circle_endpoints(lid)
+		sm._ensure_constrain()._sync_tangent_pins()
 		# Pin a restored horizontal tangent so a later Extrude solve cannot
 		# jump it to the far side again. Shaft Lines must not: Fix plus the
 		# horizontal is the redundant lock that paints the H badge red, and
 		# the pair pin already puts both lines back on their constructed sides.
-		if flipped and not pin_tangent and not sm._entity_has_constraint(lid, "fix"):
+		if flipped and not pin_tangent and not sm._ensure_constrain()._entity_has_constraint(lid, "fix"):
 			sm.sketch.add_constraint("fix", [{"entity": lid, "role": "self"}], 0.0)
 	if origin_line:
 		SketchOriginAnchor.pin_vertex_at_origin(sm.sketch, lid)
@@ -453,7 +453,7 @@ func _infer_tangent_at(lid: String, p: Vector2, seg: Vector2) -> String:
 			continue
 		# Typed radius already lives on this circle. Lock centre + radius so
 		# the tangent solve may slide contact but must not move the boss.
-		sm._lock_sized_circle(id)
+		sm._ensure_constrain()._lock_sized_circle(id)
 		sm.sketch.add_constraint("tangent", [
 			{"entity": lid, "role": "self"},
 			{"entity": id, "role": "self"}], 0.0)
@@ -475,7 +475,7 @@ func _infer_on_circle(lid: String, role: String, p: Vector2) -> bool:
 		var r: float = float(info.get("radius", 0.0))
 		if absf(p.distance_to(c) - r) > SketchMode.INFER_TOL:
 			continue
-		sm._lock_sized_circle(id)
+		sm._ensure_constrain()._lock_sized_circle(id)
 		sm.sketch.add_constraint("distance", [
 			{"entity": lid, "role": role},
 			{"entity": id, "role": "center"}], r)

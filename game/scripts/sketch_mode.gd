@@ -1250,13 +1250,13 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	# tangent to the far side of a locked Ø20 — put that line back, weld,
 	# then seal. The 1e-6 profile check then sees a closed wire.
 	if sketch != null:
-		_lock_sized_circles()
-		_weld_on_circle_endpoints()
+		_ensure_constrain()._lock_sized_circles()
+		_ensure_constrain()._weld_on_circle_endpoints()
 		var pre_solve := _snapshot_line_geometry()
 		run_solve()
 		_restore_flipped_shaft_lines(pre_solve)
-		_weld_on_circle_endpoints()
-		_sync_tangent_pins()
+		_ensure_constrain()._weld_on_circle_endpoints()
+		_ensure_constrain()._sync_tangent_pins()
 		_ensure_jaw_trim()._reweld_jaw_profile()
 		if _c_head_armed or _front_c_ring_present():
 			_seat_handle_on_c_pad()
@@ -1287,7 +1287,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		if op == "cut" or op == "fuse":
 			_refuse_extrude(_ensure_jaw_trim()._chain_breaker_status())
 		else:
-			_refuse_extrude(_open_profile_status())
+			_refuse_extrude(_ensure_constrain()._open_profile_status())
 		return
 	var cut_tgt := _boolean_target_fid()
 	if op != "new" and cut_tgt == "":
@@ -2420,22 +2420,6 @@ func _append_spline_edit_lines(im: ImmediateMesh, info: Dictionary) -> void:
 func measured_value(ids: Array = []) -> float:
 	return _ensure_dimension_values().measured_value(ids)
 
-func _constraint_relation_name(type_str: String) -> String:
-	return _ensure_constrain()._constraint_relation_name(type_str)
-
-func _join_relation_names(names: PackedStringArray) -> String:
-	return _ensure_constrain()._join_relation_names(names)
-
-func _named_relations(ids: Array) -> PackedStringArray:
-	return _ensure_constrain()._named_relations(ids)
-
-func _relation_conflict_message() -> String:
-	return _ensure_constrain()._relation_conflict_message()
-
-func _relation_redundant_message() -> String:
-	return _ensure_constrain()._relation_redundant_message()
-
-
 
 ## DimSpin millimetres with two non-parallel lines: the number is degrees.
 ## Returns true when the angle was applied (caller must not also mint a length).
@@ -2531,11 +2515,6 @@ func constrain(type: String, value: float = 0.0) -> String:
 	return _ensure_constrain().constrain(type, value)
 
 
-func _num_close(a: float, b: float, tol: float) -> bool:
-	return _ensure_constrain()._num_close(a, b, tol)
-
-
-
 ## True when two sketch snapshots are the same feature: same entities and
 ## constraints in order, parameters and values within `tol` (absolute or relative).
 func _snapshots_equal(a: String, b: String, tol: float = 1e-9) -> bool:
@@ -2584,7 +2563,7 @@ func _snapshots_equal(a: String, b: String, tol: float = 1e-9) -> bool:
 			return false
 		if bool(ac.get("driving", true)) != bool(bc.get("driving", true)):
 			return false
-		if not _num_close(float(ac.get("value", 0.0)), float(bc.get("value", 0.0)), tol):
+		if not _ensure_constrain()._num_close(float(ac.get("value", 0.0)), float(bc.get("value", 0.0)), tol):
 			return false
 		var ra: Array = ac.get("refs", [])
 		var rb: Array = bc.get("refs", [])
@@ -2600,7 +2579,7 @@ func _snapshots_equal(a: String, b: String, tol: float = 1e-9) -> bool:
 	if ppa.size() != ppb.size():
 		return false
 	for i in ppa.size():
-		if not _num_close(float(ppa[i]), float(ppb[i]), tol):
+		if not _ensure_constrain()._num_close(float(ppa[i]), float(ppb[i]), tol):
 			return false
 	return true
 func _record_dimension(type: String, ids: Array, value: float, cid: String = "",
@@ -2682,20 +2661,7 @@ func _ray_circle_point(origin: Vector2, direction: Vector2, center: Vector2, rad
 func toggle_construction_selected() -> void:
 	return _ensure_constrain().toggle_construction_selected()
 
-func _endpoint_pos(id: String, role: String) -> Vector2:
-	return _ensure_constrain()._endpoint_pos(id, role)
 
-func _is_curve_kind(kind: String) -> bool:
-	return _ensure_constrain()._is_curve_kind(kind)
-
-func _point_roles_for(id: String) -> Array[String]:
-	return _ensure_constrain()._point_roles_for(id)
-
-func _closest_endpoints(id_a: String, id_b: String) -> Array[String]:
-	return _ensure_constrain()._closest_endpoints(id_a, id_b)
-
-func _coincident_line_to_curve() -> String:
-	return _ensure_constrain()._coincident_line_to_curve()
 func _redraw_selected() -> void:
 	return _ensure_contour()._redraw_selected()
 
@@ -2884,8 +2850,6 @@ func promote_propose(verb: String = "parallel") -> String:
 func propose_verbs() -> Array:
 	return _ensure_constrain().propose_verbs()
 
-func _entity_has_driving_angle(eid: String) -> bool:
-	return _ensure_constrain()._entity_has_driving_angle(eid)
 func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false) -> void:
 	return _ensure_snap_infer()._infer_line(lid, a, b, pin_tangent)
 
@@ -2895,40 +2859,10 @@ func _infer_tangent_at(lid: String, p: Vector2, seg: Vector2) -> String:
 func _infer_on_circle(lid: String, role: String, p: Vector2) -> bool:
 	return _ensure_snap_infer()._infer_on_circle(lid, role, p)
 
-func _pin_tangent_contact(lid: String, role: String, circle_id: String, p: Vector2) -> void:
-	return _ensure_constrain()._pin_tangent_contact(lid, role, circle_id, p)
 func _shaft_has_tangent_pin(lid: String, role: String) -> bool:
 	return _ensure_tutorial_repairs()._shaft_has_tangent_pin(lid, role)
 
-func _sync_tangent_pins() -> void:
-	return _ensure_constrain()._sync_tangent_pins()
 
-func _tangent_pin_binding(helper_id: String) -> Dictionary:
-	return _ensure_constrain()._tangent_pin_binding(helper_id)
-
-func _entity_has_constraint(entity_id: String, type_name: String) -> bool:
-	return _ensure_constrain()._entity_has_constraint(entity_id, type_name)
-
-func _lock_sized_circle(id: String) -> void:
-	return _ensure_constrain()._lock_sized_circle(id)
-
-func _centers_share_horizontal(ida: String, idb: String) -> bool:
-	return _ensure_constrain()._centers_share_horizontal(ida, idb)
-
-func _pin_circle_at_sketch_origin(id: String, center: Vector2) -> void:
-	return _ensure_constrain()._pin_circle_at_sketch_origin(id, center)
-
-func _lock_sized_circles() -> void:
-	return _ensure_constrain()._lock_sized_circles()
-
-func _weld_on_circle_endpoints(line_id: String = "") -> void:
-	return _ensure_constrain()._weld_on_circle_endpoints(line_id)
-
-func _weld_coincident_line_ends() -> void:
-	return _ensure_constrain()._weld_coincident_line_ends()
-
-func _weld_line_role_to_circle(lid: String, role: String, circ: String) -> void:
-	return _ensure_constrain()._weld_line_role_to_circle(lid, role, circ)
 func _snapshot_line_geometry() -> Dictionary:
 	return _ensure_tutorial_repairs()._snapshot_line_geometry()
 
@@ -3009,15 +2943,6 @@ func seal_box_end_hexes(cx: float, cy: float, af: float) -> Dictionary:
 
 func _restore_flipped_shaft_lines(before: Dictionary) -> void:
 	return _ensure_tutorial_repairs()._restore_flipped_shaft_lines(before)
-
-func _endpoint_on_a_circle(p: Vector2, circs: Array, tol: float) -> bool:
-	return _ensure_constrain()._endpoint_on_a_circle(p, circs, tol)
-
-func _open_profile_status() -> String:
-	return _ensure_constrain()._open_profile_status()
-
-func _open_profile_point() -> Variant:
-	return _ensure_constrain()._open_profile_point()
 
 
 static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: float) -> int:

@@ -354,7 +354,7 @@ func _additive_entity_at(pos2: Vector2) -> Dictionary:
 		if sm.sketch.is_construction(id) or sm.selected.has(id):
 			continue
 		var info: Dictionary = sm.sketch.entity_info(id)
-		if not sm._is_curve_kind(str(info.get("type", ""))):
+		if not sm._ensure_constrain()._is_curve_kind(str(info.get("type", ""))):
 			continue
 		var d = _entity_distance(info, pos2)
 		if d < curve_d:

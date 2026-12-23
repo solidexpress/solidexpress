@@ -260,11 +260,11 @@ func _dimension_label_pos2(dim: Dictionary) -> Variant:
 			a = li["start"]
 			b = li["end"]
 	elif ids.size() >= 2:
-		var pair = sm._closest_endpoints(str(ids[0]), str(ids[1]))
+		var pair = sm._ensure_constrain()._closest_endpoints(str(ids[0]), str(ids[1]))
 		if pair.size() != 2:
 			return null
-		a = sm._endpoint_pos(str(ids[0]), pair[0])
-		b = sm._endpoint_pos(str(ids[1]), pair[1])
+		a = sm._ensure_constrain()._endpoint_pos(str(ids[0]), pair[0])
+		b = sm._ensure_constrain()._endpoint_pos(str(ids[1]), pair[1])
 	else:
 		return null
 	var mid = (a + b) * 0.5
