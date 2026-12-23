@@ -9,7 +9,7 @@ const ROOT_SIZE := Vector2i(1280, 800)
 func run_chunk() -> void:
 	print("rung01 replan3 shell (WP6)")
 	FilmUI.reset_fail_count()
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan3_shell.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan3_shell.gd")
 	var ban_input := "interaction." + "_input"
 	var ban_id := "id_pressed" + ".emit"
 	var ban_submit := "text_submitted" + ".emit"

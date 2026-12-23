@@ -31,7 +31,7 @@ func run_chunk() -> void:
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	pass  # topic runner finishes
 func _assert_no_cheats() -> void:
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan3_timeline.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan3_timeline.gd")
 	var ix_in := "interaction." + "_input"
 	var emit_id := "id_pressed" + ".emit"
 	var emit_sub := "text_submitted" + ".emit"

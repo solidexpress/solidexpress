@@ -9,7 +9,7 @@ const FilmUI = preload("res://tests/lib/film_ui.gd")
 func run_chunk() -> void:
 	print("rung01 replan2 WP1 layout")
 	FilmUI.reset_fail_count()
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan2_layout.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan2_layout.gd")
 	var banned := "." + "position ="
 	check(not src.contains(banned), "test source does not assign a bar position")
 	var main = load("res://scenes/main.tscn").instantiate()

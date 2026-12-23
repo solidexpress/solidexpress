@@ -89,3 +89,12 @@ func _hover_uv(ctx: FilmContext, uv: Vector2) -> void:
 
 func _zoom(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void:
 	await host._zoom(ctx, model_pivot, size_mm)
+
+
+func get_root():
+	return host.root
+
+
+var process_frame:
+	get:
+		return host.process_frame

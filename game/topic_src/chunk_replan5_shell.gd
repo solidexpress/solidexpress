@@ -14,7 +14,7 @@ const NEW_SENTENCE := "New — empty part, Top plane (XY). View ▸ Timeline to 
 func run_chunk() -> void:
 	print("rung01 replan5 WP2 shell")
 	FilmUI.reset_fail_count()
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan5_shell.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan5_shell.gd")
 	var ban_input := "interaction." + "_input"
 	var ban_id := "id_pressed" + ".emit"
 	var ban_face := "set_up_to" + "_face"

@@ -230,7 +230,7 @@ func _build_wrench(ctx: FilmContext) -> Dictionary:
 	var bodies: PackedStringArray = doc.body_ids()
 	if bodies.size() > 0:
 		body = bodies[0]
-	var host := view.feature_of_body(body) if body != "" else ""
+	var host_fid := view.feature_of_body(body) if body != "" else ""
 	var edges: PackedStringArray = doc.get_edge_ids(body) if body != "" else PackedStringArray()
 	if host != "" and edges.size() > 0:
 		doc.graph_add_fillet(host, PackedStringArray([edges[0]]), 1.0)

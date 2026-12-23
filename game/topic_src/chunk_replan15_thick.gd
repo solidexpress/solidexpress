@@ -137,7 +137,7 @@ func _build_wrench(ctx: FilmContext) -> bool:
 	body = str(doc.body_ids()[0])
 
 	print("- fillets")
-	var host := ctx.view.feature_of_body(body)
+	var host_fid := ctx.view.feature_of_body(body)
 	var neck_x := 200.0 - sqrt(22.5 * 22.5 - 10.0 * 10.0)
 	var neck := _neck_edges(doc, body, neck_x)
 	check(neck.size() == 2, "two neck verticals (got %d)" % neck.size())

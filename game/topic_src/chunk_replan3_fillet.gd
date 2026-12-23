@@ -9,7 +9,7 @@ const ROOT_SIZE := Vector2i(1280, 800)
 func run_chunk() -> void:
 	print("rung01 replan3 WP5 fillet")
 	FilmUI.reset_fail_count()
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan3_fillet.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan3_fillet.gd")
 	check(not src.contains("graph_add_" + "fillet"), "test source does not call the graph fillet adder")
 	check(not src.contains("text_submitted" + ".emit"), "test source does not emit submitted text")
 	check(not src.contains("current_" + "path ="), "test source does not assign the dialog path")

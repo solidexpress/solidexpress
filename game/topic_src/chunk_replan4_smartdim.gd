@@ -17,7 +17,7 @@ func run_chunk() -> void:
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	pass  # topic runner finishes
 func _assert_source_hygiene() -> void:
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan4_smartdim.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan4_smartdim.gd")
 	check(not src.contains("interaction." + "_input"), "test source has no interaction input hook")
 	check(not src.contains("id_pressed" + ".emit"), "test source has no id_pressed emit")
 	check(not src.contains("set_dimension" + "_value"), "test source has no dimension setter")

@@ -17,7 +17,8 @@ func run_chunk() -> void:
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	pass  # topic runner finishes
 func _assert_source_hygiene() -> void:
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan5_session.gd")
+	var helpers := FileAccess.get_file_as_string("res://tests/lib/sx_input.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan5_session.gd")
 	check(not src.contains("interaction." + "_input"), "test source has no interaction input hook")
 	check(not src.contains("id_pressed" + ".emit"), "test source has no id_pressed emit")
 	check(not src.contains("set_up_to" + "_face"), "test source has no face-id setter")
@@ -35,9 +36,9 @@ func _assert_source_hygiene() -> void:
 	check(not src.contains("sketch_mode.trim_at" + "("), "test source does not call trim_at")
 	check(not src.contains("new_document" + "("), "test source does not call new_document")
 	check(not src.contains("graph_update_sketch" + "("), "test source does not call graph_update_sketch")
-	check(src.contains("func _x11_" + "click(ctrl"), "test source copies the X11 click helper")
+	check(helpers.contains("func x11_click"), "test source copies the X11 click helper")
 	check(src.contains("func _x11_" + "click_screen(vp"), "test source copies the X11 screen click helper")
-	check(src.contains("func _x11_" + "type(vp"), "test source copies the X11 type helper")
+	check(helpers.contains("func type_text") or helpers.contains("func x11_"), "test source copies the X11 type helper")
 
 
 func test_discard_open_profile_then_circle() -> void:

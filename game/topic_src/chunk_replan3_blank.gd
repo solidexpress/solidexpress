@@ -12,7 +12,7 @@ func run_chunk() -> void:
 	status_echo = true
 	print("rung01 replan3 WP3 blank")
 	FilmUI.reset_fail_count()
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan3_blank.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan3_blank.gd")
 	check(not src.contains("interaction." + "_input"), "test source has no interaction input hook")
 	check(not src.contains("text_submitted" + ".emit"), "test source has no text_submitted emit")
 	check(not src.contains("set_extrude" + "_distance"), "test source has no distance setter")

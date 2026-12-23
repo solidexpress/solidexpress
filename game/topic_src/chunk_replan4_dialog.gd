@@ -11,7 +11,7 @@ const SAVE_PATH := "/tmp/sx024-save.sxp"
 func run_chunk() -> void:
 	print("rung01 replan4 WP2 file dialog")
 	FilmUI.reset_fail_count()
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan4_dialog.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan4_dialog.gd")
 	var ban_input := "interaction." + "_input"
 	var ban_id := "id_pressed" + ".emit"
 	var ban_export := "export_3mf" + "("

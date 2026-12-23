@@ -1037,6 +1037,26 @@ func _ensure_constrain() -> SketchConstrain:
 	return sketch_constrain
 
 
+func _rearm_c_head_from_sketch() -> void:
+	return _ensure_tutorial_repairs()._rearm_c_head_from_sketch()
+
+
+func _drop_stale_dimensions() -> void:
+	return _ensure_jaw_trim()._drop_stale_dimensions()
+
+
+func _dimension_label_pos2(dim: Dictionary) -> Variant:
+	return _ensure_label_layout()._dimension_label_pos2(dim)
+
+
+func _dimension_label_world(lp: Vector2) -> Vector3:
+	return _ensure_label_layout()._dimension_label_world(lp)
+
+
+func _label_px_scale(cam: Camera3D) -> float:
+	return _ensure_label_layout()._label_px_scale(cam)
+
+
 func _ensure_tutorial_repairs() -> SketchTutorialRepairs:
 	if tutorial_repairs == null:
 		tutorial_repairs = SketchTutorialRepairs.new()

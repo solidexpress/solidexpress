@@ -9,7 +9,7 @@ const FilmUI = preload("res://tests/lib/film_ui.gd")
 func run_chunk() -> void:
 	print("rung01 replan3 WP1 distance")
 	FilmUI.reset_fail_count()
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan3_distance.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan3_distance.gd")
 	var banned_set := "set_extrude" + "_distance"
 	var banned_input := "interaction." + "_input"
 	var banned_submit := "text_submitted" + ".emit"

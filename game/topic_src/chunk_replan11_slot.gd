@@ -42,10 +42,10 @@ func _run() -> void:
 	check(sm.active and face_status.contains("Sketch on face") and face_status.contains("+Z"),
 			"top face starts a +Z session (active=%s status=%s)" % [sm.active, face_status])
 
-	var host := view.feature_of_body(body)
-	check(sm.support_host == host and sm.support_side == "max" and sm.support_normal.z > 0.9,
+	var host_fid := view.feature_of_body(body)
+	check(sm.support_host == host_fid and sm.support_side == "max" and sm.support_normal.z > 0.9,
 			"support host/side/normal (host=%s want=%s side=%s n.z=%.3f)" % [
-				sm.support_host, host, sm.support_side, sm.support_normal.z])
+				sm.support_host, host_fid, sm.support_side, sm.support_normal.z])
 
 	sm.sketch.add_line(-4, -2, 4, -2)
 	sm.sketch.add_line(4, -2, 4, 2)

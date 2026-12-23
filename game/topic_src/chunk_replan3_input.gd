@@ -31,7 +31,7 @@ func run_chunk() -> void:
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	pass  # topic runner finishes
 func _assert_source_hygiene() -> void:
-	var src := FileAccess.get_file_as_string("res://tests/run_rung01_replan3_input.gd")
+	var src := FileAccess.get_file_as_string("res://topic_src/chunk_replan3_input.gd")
 	check(not src.contains("interaction." + "_input"), "test source has no interaction input call")
 	check(not src.contains("set_" + "up_to_face"), "test source has no face-id setter")
 	check(not src.contains("set_" + "finish_end"), "test source has no finish-end setter")
