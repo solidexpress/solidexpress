@@ -149,12 +149,10 @@ func _press_ok(ctx: FilmContext, dlg: FileDialog, tag: String) -> void:
 	if ok_btn == null:
 		return
 	await _x11_click_embedded(ok_btn)
-	var status := ""
-	for _i in 40:
-		await process_frame
-		status = str(ctx.main.status_label.text)
-		if status.begins_with("Exported 3MF") or status.begins_with("3MF export failed"):
-			break
+	await eventually(func():
+		var status := str(ctx.main.status_label.text)
+		return status.begins_with("Exported 3MF") or status.begins_with("3MF export failed")
+	, 90)
 	check(ctx.main.is_inside_tree(), "%s main stays in the tree after export OK" % tag)
 
 

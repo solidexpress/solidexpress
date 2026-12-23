@@ -61,8 +61,7 @@ func _pipe(ctx: FilmContext) -> void:
 	if ext == "":
 		return
 	ctx.view.graph_changed()
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return ctx.view.doc.body_ids().size() > 0, 60)
 	var mf := OUT.path_join("pipe.3mf")
 	var sxp := OUT.path_join("pipe.sxp")
 	check(ctx.view.doc.export_3mf(mf), "export pipe.3mf")

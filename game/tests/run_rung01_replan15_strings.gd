@@ -431,8 +431,7 @@ func _dressup_face(kind: String, button_name: String, re: RegEx, feat: String) -
 			ctx_ok.main.interaction.return_viewport_keys()
 			await process_frame
 			await _push_key_local(vp, KEY_ENTER, 0)
-		for _i in 12:
-			await process_frame
+		await eventually(func(): return _count_type(ctx_ok.view.doc, feat) == before + 1, 60)
 		_capture(ctx_ok.main)
 	_dump(kind)
 	check(_log_matches(re), "%s status matches applied 1.00 (log above)" % kind)

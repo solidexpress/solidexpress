@@ -71,8 +71,7 @@ func _run() -> void:
 	check(field.text == "5", "field returns to 5 after refusal (got '%s')" % field.text)
 	await _type_thickness(ctx, field, "5")
 	await _push_key(ctx.main.get_viewport(), KEY_ENTER, 0)
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return str(ctx.main.status_label.text) == "Shell 5.0000 mm applied", 60)
 	_note_status(ctx)
 	var applied := str(ctx.main.status_label.text)
 	print("  applied status: " + applied)

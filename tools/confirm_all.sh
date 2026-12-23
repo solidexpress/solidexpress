@@ -87,6 +87,7 @@ record unit_rung08 python3 tools/test_check_rung08.py &
 record unit_state_snapshot python3 tools/test_state_snapshot.py &
 record unit_sx_exact python3 tools/test_sx_exact.py &
 record registry python3 tools/test_walk_registry.py &
+record unit_walk_poll python3 tools/test_walk_poll.py &
 record godot env GODOT_BIN="${GODOT}" packaging/ci/run_suites.sh --tier full --keep-going --jobs "${JOBS}" &
 wait
 
@@ -246,6 +247,7 @@ rows = [
     f"unit_rung08 {rc('unit_rung08')}",
     f"unit_sx_exact {rc('unit_sx_exact')}",
     f"registry {rc('registry')}",
+    f"unit_walk_poll {rc('unit_walk_poll')}",
     f"godot {rc('godot')} {last_match('godot', 'suites:')}",
     f"rung1 {summary('walk1')}",
     check_tail("walk1", "check-blank-blank.txt"),

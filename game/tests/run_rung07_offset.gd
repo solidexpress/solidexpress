@@ -33,8 +33,7 @@ func _case(ctx: FilmContext) -> void:
 	_add_racetrack(sm)
 	await process_frame
 	sm.finish_extrude(SpannerFixture.mm("HANDLE_T"), "new", "midplane")
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return not sm.active, 60)
 	check(not sm.active, "racetrack extruded")
 	check(ctx.view.doc.body_ids().size() == 1, "one body after pad")
 	var body := SpannerFixture.only_body(ctx)
@@ -90,8 +89,7 @@ func _case(ctx: FilmContext) -> void:
 	print("  offset area %.1f" % area)
 	check(area > 100.0, "offset region has area (got %.1f)" % area)
 	sm.finish_extrude(SpannerFixture.mm("CUT_D"), "cut", "blind")
-	for _i in 12:
-		await process_frame
+	await eventually(func(): return not sm.active, 60)
 	check(not sm.active, "cut closed the sketch")
 	check(ctx.view.doc.body_ids().size() == 1, "one body after cut (got %d)" %
 			ctx.view.doc.body_ids().size())

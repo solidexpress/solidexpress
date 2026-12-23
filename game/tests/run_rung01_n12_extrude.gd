@@ -77,6 +77,7 @@ func test_second_click_on_blank() -> void:
 			"N12 jaw_af unchanged (was %.4f now %.4f)" % [jaw0, _var_value(doc, "jaw_af")])
 	check(str(doc.active_configuration()) == "", "N12 second click does not activate a config")
 	# Soft-GL walk: the follow-up click can land after the 600 ms jaw guard.
+	# This is a real hold-timer, not a settle wait — keep wall time.
 	await create_timer(0.7).timeout
 	log_n = status_log.size()
 	await _x11_click_screen(vp, centre)
