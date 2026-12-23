@@ -655,7 +655,7 @@ func drag_hit(pos2: Vector2) -> Dictionary:
 			"spline":
 				var sh: Dictionary = sm.spline_edit.hit(info, pos2, best_d)
 				if not sh.is_empty():
-					best_d = pos2.distance_to(sm._spline_handle_pos(info, str(sh["part"])))
+					best_d = pos2.distance_to(sm._ensure_ops()._spline_handle_pos(info, str(sh["part"])))
 					best_id = id
 					best_part = str(sh["part"])
 			"circle":

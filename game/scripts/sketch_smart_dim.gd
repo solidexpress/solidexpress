@@ -134,7 +134,7 @@ func _click_smart_dim(pos2: Vector2) -> void:
 		if first.is_empty() and sm.selected.size() == 1:
 			first = {"entity": sm.selected[0], "role": "self"}
 		if not first.is_empty():
-			var sid = sm._convert_silhouette_at(pos2)
+			var sid = sm._ensure_ops()._convert_silhouette_at(pos2)
 			if sid != "":
 				var second = {"entity": sid, "role": "self"}
 				if _dispatch_smart_dim(SmartDimTable.Channel.BETWEEN, first, second):

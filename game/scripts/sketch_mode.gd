@@ -2592,8 +2592,6 @@ func apply_circular_pattern() -> Array:
 func mirror_selected() -> Array:
 	return _ensure_ops().mirror_selected()
 
-func _axis_line_in_selection() -> String:
-	return _ensure_ops()._axis_line_in_selection()
 
 func convert_pierce_points() -> int:
 	return _ensure_ops().convert_pierce_points()
@@ -2604,8 +2602,6 @@ func chamfer_selected(distance: float) -> String:
 func create_block(block_name: String) -> bool:
 	return _ensure_ops().create_block(block_name)
 
-func _commit_spline() -> void:
-	return _ensure_ops()._commit_spline()
 
 func spline_handle_mode() -> String:
 	return _ensure_ops().spline_handle_mode()
@@ -2619,11 +2615,7 @@ func toggle_spline_comb() -> bool:
 func spline_property_label() -> String:
 	return _ensure_ops().spline_property_label()
 
-func _spline_handle_pos(info: Dictionary, part: String) -> Vector2:
-	return _ensure_ops()._spline_handle_pos(info, part)
 
-func _densify_fit_spline(pts: Array[Vector2]) -> Array[Vector2]:
-	return _ensure_ops()._densify_fit_spline(pts)
 
 func trim_at(pos2: Vector2) -> bool:
 	return _ensure_trim().trim_at(pos2)
@@ -2734,17 +2726,6 @@ func esc_keep_sketch() -> String:
 	return ""
 func cancel_pending_dim_pick() -> void:
 	return _ensure_smart_dim().cancel_pending_dim_pick()
-func _convert_edge_click(uv: Vector2) -> void:
-	return _ensure_ops()._convert_edge_click(uv)
-
-func _convert_silhouette_at(uv: Vector2) -> String:
-	return _ensure_ops()._convert_silhouette_at(uv)
-
-func _offset_click(uv: Vector2) -> void:
-	return _ensure_ops()._offset_click(uv)
-
-func _pattern_centre_click(uv: Vector2) -> void:
-	return _ensure_ops()._pattern_centre_click(uv)
 
 
 const SMART_DIM_PICK_HINT := "Smart Dim: first pick set — click the second circle's centre or edge (Esc drops it)"
@@ -2941,8 +2922,6 @@ func split_at(pos2: Vector2) -> bool:
 func set_sketch_picture(tex: Texture2D, size: Vector2 = Vector2(100, 100)) -> void:
 	return _ensure_ops().set_sketch_picture(tex, size)
 
-func _rebuild_picture() -> void:
-	return _ensure_ops()._rebuild_picture()
 
 func place_block(block_name: String, offset: Vector2) -> Array:
 	return _ensure_ops().place_block(block_name, offset)

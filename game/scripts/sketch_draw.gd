@@ -487,15 +487,15 @@ func click(pos2: Vector2) -> void:
 		SketchMode.Tool.SMART_DIM:
 			sm._ensure_smart_dim()._click_smart_dim(pos2)
 		SketchMode.Tool.CONVERT:
-			sm._convert_edge_click(pos2)
+			sm._ensure_ops()._convert_edge_click(pos2)
 		SketchMode.Tool.OFFSET:
-			sm._offset_click(pos2)
+			sm._ensure_ops()._offset_click(pos2)
 		SketchMode.Tool.MIRROR:
 			# Selection must already include axis + geometry; click confirms.
 			sm.mirror_selected()
 		SketchMode.Tool.PATTERN:
 			if sm.tool_variant == "circular":
-				sm._pattern_centre_click(pos2)
+				sm._ensure_ops()._pattern_centre_click(pos2)
 			else:
 				sm.pattern_selected(_pattern_spacing, 0.0, _pattern_count)
 		SketchMode.Tool.CHAMFER:
@@ -1156,7 +1156,7 @@ func end_chain() -> void:
 	var sm = host
 	sm._hide_infer_hint()
 	if sm.tool == SketchMode.Tool.SPLINE and sm._spline_pts.size() >= 2:
-		sm._commit_spline()
+		sm._ensure_ops()._commit_spline()
 	elif _auto_close and (sm.tool == SketchMode.Tool.LINE or sm.tool == SketchMode.Tool.CENTERLINE):
 		# Explicit end: close open polyline even when ends are far apart.
 		_try_close_open_chain(0.5, true)
@@ -1273,7 +1273,7 @@ func _update_preview() -> void:
 		# Preview = committed fit points plus an imaginary point at the cursor.
 		var preview_pts: Array[Vector2] = sm._spline_pts.duplicate()
 		preview_pts.append(sm._hover)
-		var densified = sm._densify_fit_spline(preview_pts)
+		var densified = sm._ensure_ops()._densify_fit_spline(preview_pts)
 		for i in range(densified.size() - 1):
 			im.surface_add_vertex(sm._to3(densified[i]))
 			im.surface_add_vertex(sm._to3(densified[i + 1]))
