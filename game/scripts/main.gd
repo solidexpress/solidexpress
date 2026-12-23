@@ -189,12 +189,6 @@ var _current_hint: String:
 		return _ensure_ui_build()._current_hint
 	set(v):
 		_ensure_ui_build()._current_hint = v
-## Last command-result status. Hover hints do not overwrite this.
-var last_result_status: String:
-	get:
-		return _ensure_ui_build().last_result_status
-	set(v):
-		_ensure_ui_build().last_result_status = v
 ## Tests set this to drive the hold without sleeping. -1 uses the real clock.
 var _clock_override_msec := -1
 ## N23 may not move the Timeline or the Modify column while a left press is
