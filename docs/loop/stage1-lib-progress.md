@@ -87,11 +87,22 @@ Catch2 `[rules]` **4** new cases + existing regions. `[sketch]` **60**.
 
 Added: never iterate an unordered map/set into the solver or OCCT without sorting by a stable id first. Solver and booleans run single-threaded in CI.
 
-### Step 10K full gate (pre-confirm_all)
+### Step 10K full gate
 
-Kernel **526/0** (12133 asserts) vs baseline **518/0** (12099) — +8 cases (4 named region steps + 4 D7 rules). sxvoice **1/0** (8 asserts). Catch2 `[sketch],[determinism],[rules],[regions]` **63/0**. `_bind_methods` byte-identical to `dfe67a49` (304 lines). Largest C++ **2949 → 1554** (`sketch_tools.cpp`, pre-existing). New files all ≤1404. Lint 282 ok. Ratchet: tutorial_hits **505 → 502** (comment hygiene). 10K-a film suites **5/0** (film_spanner 12/0 bbox 281.437×54.606×10.000, C+handle+ring n=3 areas 3999.4/1495.7/275.2; convert_entities 4/0; contours 53/0; offset suites green). confirm_all next (`SX_CONFIRM_DIR=build/confirm-stage1-s10k SX_WALK_JOBS=2`).
+`SX_CONFIRM_DIR=build/confirm-stage1-s10k SX_WALK_JOBS=2 tools/confirm_all.sh` EXIT **0** (00:01–01:37 UTC). Checkpoint off, 1280×800.
 
-- step 10K, kernel **526/0** (was 518); bind_methods identical; film 5/0; ratchet tutorial 505→502; confirm_all in flight
+| Gate | Baseline (`dfe67a49`) | After 10K | Notes |
+|---|---|---|---|
+| 1 Kernel | **518/0** (12099) | **526/0** (12133) | +8 region tests |
+| 2 Godot | **278/0** | **278/0** | confirm_all, no extra `make test-godot` |
+| 3 Lint + ratchet | 282 ok; tutorial 505 | 282 ok; tutorial **502** | ratchets only down |
+| 4 8-walk | **77/44/46/32/36/46/46/48** | **77/44/46/32/36/46/46/48** FAIL 0 | same list |
+| 5 Critique | 9/10 | **9/10** | bind_methods identical; A21 C 1495.8; film bbox 281.437×54.606×10 |
+| 6 Side-effect snapshots | match | match except intended splits | `unit_state_snapshot` 0; D7 defaults keep contours |
+
+Largest C++ **2949 → 1554** (`sketch_tools.cpp`, pre-existing). New files all ≤1404 (`sketch_region_faces.cpp` 1404). `_bind_methods` byte-identical (304 lines vs `dfe67a49`). Catch2 `[sketch],[determinism],[rules],[regions]` **63/0**. Walk 7 A21 C **1495.8** ring **275.2** handle **4000.0**. film_spanner confirm 12/0 vol **38975.879** 8/8. film+A21 5x hashes in flight.
+
+- step 10K, confirm_all EXIT 0; walks **77/44/46/32/36/46/46/48**; Godot **278/0**; kernel **526/0**; critique 9/10; 5x hashes in flight
 
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
