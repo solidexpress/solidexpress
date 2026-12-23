@@ -203,7 +203,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 		sm._undo_note("Dimension")
 	# Record dimensional constraints (distance/radius, or any with a numeric value).
 	if type == "distance" or type == "radius" or type == "diameter" or type == "angle" or absf(value) > 0.0:
-		sm._record_dimension(type, sm.selected.duplicate(), value, cid)
+		sm._ensure_dimension_values()._record_dimension(type, sm.selected.duplicate(), value, cid)
 	var res: Dictionary = run_solve()
 	if str(res.get("status", "")) == "failed" and cid != "":
 		# Same as a failed drag: drop the relation that did not stick and

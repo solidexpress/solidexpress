@@ -3027,7 +3027,7 @@ func _assert_trim_typed_labels(ctx: FilmContext) -> void:
 					if str(id) == floor_id:
 						hit = true
 						break
-			if hit or (floor_id == "" and sm._ensure_label_layout()._dimension_label_text(dim) == sm._format_dimension(20.0)):
+			if hit or (floor_id == "" and sm._ensure_label_layout()._dimension_label_text(dim) == sm._ensure_dimension_values()._format_dimension(20.0)):
 				widths.append(dim)
 		elif t == "angle":
 			var hit_a := false
@@ -3045,7 +3045,7 @@ func _assert_trim_typed_labels(ctx: FilmContext) -> void:
 	check(angles.size() == 1, "B13.7 exactly one angle label (got %d)" % angles.size())
 	if not widths.is_empty():
 		var wt := sm._ensure_label_layout()._dimension_label_text(widths[0])
-		check(wt == "20" or wt == sm._format_dimension(20.0),
+		check(wt == "20" or wt == sm._ensure_dimension_values()._format_dimension(20.0),
 				"B13.7 width label reads 20 (got `%s`)" % wt)
 	if not angles.is_empty():
 		var at := sm._ensure_label_layout()._dimension_label_text(angles[0])

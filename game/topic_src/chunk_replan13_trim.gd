@@ -174,13 +174,13 @@ func _assert_trim_dims(main, sm: SketchMode, width: float, angle_deg: float, tag
 	if not dists.is_empty():
 		var dv := _user_value(sm, dists[0])
 		var dt := sm._ensure_label_layout()._dimension_label_text(dists[0])
-		var want_w := sm._format_dimension(width)
+		var want_w := sm._ensure_dimension_values()._format_dimension(width)
 		check(absf(dv - width) <= 1e-6, "%s floor distance value is %s within 1e-6 (got %.6f)" % [tag, str(width), dv])
 		check(dt == want_w, "%s floor label text is exactly `%s` (got `%s`)" % [tag, want_w, dt])
 	if not angs.is_empty():
 		var av := _user_value(sm, angs[0])
 		var at := sm._ensure_label_layout()._dimension_label_text(angs[0])
-		var want_a := sm._format_dimension(angle_deg) + "°"
+		var want_a := sm._ensure_dimension_values()._format_dimension(angle_deg) + "°"
 		check(absf(av - angle_deg) <= 1e-6, "%s wall angle value is %s within 1e-6 (got %.6f)" % [tag, str(angle_deg), av])
 		check(at == want_a, "%s wall label text is exactly `%s` (got `%s`)" % [tag, want_a, at])
 	var flen := _floor_length(sm)

@@ -542,7 +542,7 @@ func test_dimension_distance_label(main) -> void:
 	check(sm.dimensions[0]["type"] == "distance", "stored type is distance")
 	var texts := _dimension_label_texts(sm)
 	check(texts.size() == 1, "one Label3D under dimension labels")
-	var expected := sm._format_dimension(50.0)
+	var expected := sm._ensure_dimension_values()._format_dimension(50.0)
 	check(texts[0] == expected, "distance label text is '%s' (got '%s')" % [expected, texts[0]])
 	sm.cancel()
 
@@ -559,7 +559,7 @@ func test_dimension_radius_label(main) -> void:
 	check(sm.dimensions.size() == 1, "dimensions array has one radius entry")
 	var texts := _dimension_label_texts(sm)
 	check(texts.size() == 1, "one Label3D for radius dimension")
-	var expected := sm._format_dimension(15.0)
+	var expected := sm._ensure_dimension_values()._format_dimension(15.0)
 	check(texts[0] == expected, "radius label text is '%s' (got '%s')" % [expected, texts[0]])
 	sm.cancel()
 
@@ -575,7 +575,7 @@ func test_dimension_diameter_label(main) -> void:
 	check(sm.constrain("diameter", 20.0) == "success", "diameter constraint solves")
 	var texts := _dimension_label_texts(sm)
 	check(texts.size() == 1, "one Label3D for diameter dimension")
-	var expected := "Ø" + sm._format_dimension(20.0)
+	var expected := "Ø" + sm._ensure_dimension_values()._format_dimension(20.0)
 	check(texts[0] == expected, "diameter label is '%s' (got '%s')" % [expected, texts[0]])
 	var solved: Dictionary = sm.sketch.entity_info(cid)
 	check(absf(float(solved.get("radius", 0.0)) - 10.0) <= 0.05,

@@ -281,7 +281,7 @@ func _dimension_label_pos2(dim: Dictionary) -> Variant:
 func _dimension_label_text(dim: Dictionary) -> String:
 	var sm = host
 	var shown = snappedf(_dimension_display_value(dim), 0.0001)
-	var text = sm._format_dimension(shown)
+	var text = sm._ensure_dimension_values()._format_dimension(shown)
 	var kind = str(dim.get("type", ""))
 	if kind == "diameter":
 		text = "Ø" + text
@@ -420,7 +420,7 @@ func _rebuild_dimension_labels() -> void:
 	_clear_dimension_labels()
 	if sm._dimension_labels == null or sm.sketch == null:
 		return
-	sm._sync_missing_radius_records()
+	sm._ensure_dimension_values()._sync_missing_radius_records()
 	sm._dimension_labels.visible = sm.dimensions_visible
 	# Save re-entry holds the camera and the live callouts. Re-resolving the
 	# overlap at the restored zoom still slides 20 and 45° by a few pixels
@@ -445,7 +445,7 @@ func _rebuild_dimension_labels() -> void:
 			var kept_text = _dimension_label_text(dim)
 			if str(dim.get("type", "")) == "angle":
 				var kept_shown = snappedf(_dimension_display_value(dim), 0.01)
-				kept_text = sm._format_dimension(kept_shown) + "°"
+				kept_text = sm._ensure_dimension_values()._format_dimension(kept_shown) + "°"
 			dim["label_text"] = kept_text
 			sm.dimensions[i] = dim
 			continue
@@ -462,7 +462,7 @@ func _rebuild_dimension_labels() -> void:
 		if str(dim.get("type", "")) == "angle":
 			# 45.0001° from a 45° degree constraint is the same label.
 			var shown = snappedf(_dimension_display_value(dim), 0.01)
-			text = sm._format_dimension(shown) + "°"
+			text = sm._ensure_dimension_values()._format_dimension(shown) + "°"
 		dim["label_pos"] = pos
 		dim["label_stack"] = stack
 		dim["label_text"] = text

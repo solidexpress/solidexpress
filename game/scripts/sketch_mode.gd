@@ -954,7 +954,7 @@ func _activate_session() -> void:
 	dimensions.clear()
 	intersection_points.clear()
 	_ensure_label_layout()._clear_dimension_labels()
-	_restore_dimensions_from_sketch()
+	_ensure_dimension_values()._restore_dimensions_from_sketch()
 	var adopted := _try_adopt_parked_undo()
 	_undo_restoring = true
 	_enter_camera()
@@ -1465,7 +1465,7 @@ func _reload_editing_sketch() -> bool:
 	if loaded == null:
 		return false
 	sketch = loaded
-	_restore_dimensions_from_sketch()
+	_ensure_dimension_values()._restore_dimensions_from_sketch()
 	return true
 
 
@@ -1603,8 +1603,8 @@ func _try_adopt_parked_undo() -> bool:
 	_undo_stack = parked.get("undo", []).duplicate(true)
 	_redo_stack = parked.get("redo", []).duplicate(true)
 	var parked_dims: Array = parked.get("head_dims", [])
-	dimensions = _merge_dimension_records(
-			_dimension_records_from_sketch(), parked_dims)
+	dimensions = _ensure_dimension_values()._merge_dimension_records(
+			_ensure_dimension_values()._dimension_records_from_sketch(), parked_dims)
 	_set_undo_head_from_live()
 	_undo_label = ""
 	return true
@@ -2571,9 +2571,6 @@ func _snapshots_equal(a: String, b: String, tol: float = 1e-9) -> bool:
 		if not _ensure_constrain()._num_close(float(ppa[i]), float(ppb[i]), tol):
 			return false
 	return true
-func _record_dimension(type: String, ids: Array, value: float, cid: String = "",
-		callout: String = "") -> void:
-	return _ensure_dimension_values()._record_dimension(type, ids, value, cid, callout)
 
 func fillet_selected(radius: float) -> String:
 	return _ensure_ops().fillet_selected(radius)
@@ -2852,44 +2849,13 @@ static func _circle_hit_count_at(p: Vector2, circs: Array, segs: Array, tol: flo
 ## as [entity_id, role]; [] when none.
 
 
-func _dimension_value_for_solver(dim: Dictionary, value: float) -> float:
-	return _ensure_dimension_values()._dimension_value_for_solver(dim, value)
-
-func _commit_dimension_stepwise(index: int, dim: Dictionary, cid: String, target: float) -> bool:
-	return _ensure_dimension_values()._commit_dimension_stepwise(index, dim, cid, target)
-
-func _reject_dimension_step(snap: String, dims_before: Array) -> void:
-	return _ensure_dimension_values()._reject_dimension_step(snap, dims_before)
-
 func set_dimension_value(index: int, value_or_expr: Variant) -> String:
 	return _ensure_dimension_values().set_dimension_value(index, value_or_expr)
 
-func _keep_angle_dims_driving() -> void:
-	return _ensure_dimension_values()._keep_angle_dims_driving()
-
-func _restore_driving_angles() -> void:
-	return _ensure_dimension_values()._restore_driving_angles()
-
-func _restore_dimensions_from_sketch() -> void:
-	return _ensure_dimension_values()._restore_dimensions_from_sketch()
-
-func _dimension_records_from_sketch() -> Array:
-	return _ensure_dimension_values()._dimension_records_from_sketch()
-
-func _dimension_record_from_cid(cid: String) -> Dictionary:
-	return _ensure_dimension_values()._dimension_record_from_cid(cid)
-
-func _dimension_fact_key(dim: Dictionary) -> String:
-	return _ensure_dimension_values()._dimension_fact_key(dim)
-
-func _merge_dimension_records(built: Array, kept: Array) -> Array:
-	return _ensure_dimension_values()._merge_dimension_records(built, kept)
 
 func reapply_dimension_records(kept: Array) -> void:
 	return _ensure_dimension_values().reapply_dimension_records(kept)
 
-func _sync_missing_radius_records() -> void:
-	return _ensure_dimension_values()._sync_missing_radius_records()
 
 func end_chain() -> void:
 	return _ensure_draw().end_chain()
@@ -3121,12 +3087,6 @@ func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
 	return _ensure_click_targets().dimension_hit(pos2, rect_only)
 func _infer_hint_text(p: Vector2) -> String:
 	return _ensure_snap_infer()._infer_hint_text(p)
-func _format_dimension(v: float) -> String:
-	return _ensure_dimension_values()._format_dimension(v)
-
-func _prune_orphan_dimensions() -> void:
-	return _ensure_dimension_values()._prune_orphan_dimensions()
-
 
 
 func _redraw() -> void:
@@ -3138,7 +3098,7 @@ func _redraw() -> void:
 	if sketch == null:
 		return
 	_ensure_contour()._sync_contour_bar()
-	_prune_orphan_dimensions()
+	_ensure_dimension_values()._prune_orphan_dimensions()
 	var im := ImmediateMesh.new()
 	var has := false
 	for id in sketch.entity_ids():

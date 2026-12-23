@@ -86,9 +86,9 @@ func _sk_wrench_head(sm: SketchMode) -> void:
 	var head: String = sk.add_circle(200.0, 0.0, 22.5)
 	var hole: String = sk.add_circle(0.0, 0.0, 5.0)
 	var cid: String = sk.add_constraint("radius", [_ref(head, "self")], 22.5)
-	sm._record_dimension("radius", [head], 22.5, cid)
+	sm._ensure_dimension_values()._record_dimension("radius", [head], 22.5, cid)
 	var hid: String = sk.add_constraint("radius", [_ref(hole, "self")], 5.0)
-	sm._record_dimension("radius", [hole], 5.0, hid)
+	sm._ensure_dimension_values()._record_dimension("radius", [hole], 5.0, hid)
 
 
 func _sk_spanner_open_end(sm: SketchMode) -> void:
@@ -97,9 +97,9 @@ func _sk_spanner_open_end(sm: SketchMode) -> void:
 	var b: String = sk.add_line(0.0, 0.0, 40.0, -12.0)
 	sk.add_constraint("coincident", [_ref(a, "start"), _ref(b, "start")], 0)
 	var wid: String = sk.add_constraint("distance", [_ref(a, "end"), _ref(b, "end")], 24.0)
-	sm._record_dimension("distance", [a, b], 24.0, wid, "jaw_width")
+	sm._ensure_dimension_values()._record_dimension("distance", [a, b], 24.0, wid, "jaw_width")
 	var aid: String = sk.add_constraint("angle", [_ref(a, "self"), _ref(b, "self")], deg_to_rad(33.4))
-	sm._record_dimension("angle", [a, b], deg_to_rad(33.4), aid, "jaw_angle")
+	sm._ensure_dimension_values()._record_dimension("angle", [a, b], deg_to_rad(33.4), aid, "jaw_angle")
 
 
 func _sk_slot(sm: SketchMode) -> void:
@@ -110,7 +110,7 @@ func _sk_circle_radius(sm: SketchMode) -> void:
 	var sk: SxSketch = sm.sketch
 	var c: String = sk.add_circle(0.0, 0.0, 10.0)
 	var cid: String = sk.add_constraint("radius", [_ref(c, "self")], 10.0)
-	sm._record_dimension("radius", [c], 10.0, cid)
+	sm._ensure_dimension_values()._record_dimension("radius", [c], 10.0, cid)
 
 
 func _sk_tight_angle(sm: SketchMode) -> void:
@@ -120,7 +120,7 @@ func _sk_tight_angle(sm: SketchMode) -> void:
 	sk.add_constraint("coincident", [_ref(a, "start"), _ref(b, "start")], 0)
 	sk.add_constraint("horizontal", [_ref(a, "self")], 0)
 	var aid: String = sk.add_constraint("angle", [_ref(a, "self"), _ref(b, "self")], deg_to_rad(8.7))
-	sm._record_dimension("angle", [a, b], deg_to_rad(8.7), aid)
+	sm._ensure_dimension_values()._record_dimension("angle", [a, b], deg_to_rad(8.7), aid)
 
 
 func _dump_rects(sm: SketchMode) -> Dictionary:

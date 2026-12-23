@@ -168,9 +168,9 @@ func _sk_rect(sm: SketchMode) -> void:
 	sk.add_constraint("vertical", [_ref(r, "self")], 0)
 	sk.add_constraint("vertical", [_ref(l, "self")], 0)
 	var cid: String = sk.add_constraint("distance", [_ref(b, "start"), _ref(b, "end")], 40.0)
-	sm._record_dimension("distance", [b, b], 40.0, cid)
+	sm._ensure_dimension_values()._record_dimension("distance", [b, b], 40.0, cid)
 	var cid2: String = sk.add_constraint("distance", [_ref(r, "start"), _ref(r, "end")], 20.0)
-	sm._record_dimension("distance", [r, r], 20.0, cid2)
+	sm._ensure_dimension_values()._record_dimension("distance", [r, r], 20.0, cid2)
 
 
 func _sk_circles(sm: SketchMode) -> void:
@@ -178,7 +178,7 @@ func _sk_circles(sm: SketchMode) -> void:
 	var a: String = sk.add_circle(0, 0, 10)
 	var b: String = sk.add_circle(30, 0, 8)
 	var cid: String = sk.add_constraint("distance", [_ref(a, "center"), _ref(b, "center")], 30.0)
-	sm._record_dimension("distance", [a, b], 30.0, cid)
+	sm._ensure_dimension_values()._record_dimension("distance", [a, b], 30.0, cid)
 
 
 func _sk_hv_glyphs(sm: SketchMode) -> void:
@@ -207,7 +207,7 @@ func _sk_triangle(sm: SketchMode) -> void:
 	sk.add_constraint("coincident", [_ref(b, "end"), _ref(c, "start")], 0)
 	sk.add_constraint("coincident", [_ref(c, "end"), _ref(a, "start")], 0)
 	var cid: String = sk.add_constraint("distance", [_ref(a, "start"), _ref(a, "end")], 30.0)
-	sm._record_dimension("distance", [a, a], 30.0, cid)
+	sm._ensure_dimension_values()._record_dimension("distance", [a, a], 30.0, cid)
 
 
 func _dump_hits(sm: SketchMode) -> Dictionary:

@@ -669,7 +669,7 @@ func _click_circle(pos2: Vector2) -> void:
 					if typed and circ_id != "":
 						var rcid: String = sm.sketch.add_constraint(
 								"radius", [{"entity": circ_id, "role": "self"}], r)
-						sm._record_dimension("radius", [circ_id], r, rcid)
+						sm._ensure_dimension_values()._record_dimension("radius", [circ_id], r, rcid)
 				sm._tool_points.clear()
 	sm._redraw()
 
@@ -767,7 +767,7 @@ func _drive_three_point_radius(aid: String, typed: bool) -> void:
 	var rcid: String = sm.sketch.add_constraint("radius", [{"entity": aid, "role": "self"}], r)
 	if rcid == "":
 		return
-	sm._record_dimension("radius", [aid], r, rcid)
+	sm._ensure_dimension_values()._record_dimension("radius", [aid], r, rcid)
 	sm._ensure_smart_dim()._tag_label_anchor({"label_anchor": "rim"}, [aid])
 	sm._last_commit_text = "Arc · Three Point R%.4f%s" % [r, " — typed" if typed else ""]
 	sm.status.emit(sm._last_commit_text)
@@ -886,8 +886,8 @@ func _add_slot(a: Vector2, b: Vector2, half_w: float) -> void:
 	var dist_cid: String = sm.sketch.add_constraint("distance", [
 		{"entity": cap_a, "role": "center"},
 		{"entity": cap_b, "role": "center"}], a.distance_to(b))
-	sm._record_dimension("distance", [cap_a, cap_b], a.distance_to(b), dist_cid)
-	sm._record_dimension("radius", [cap_a], r, "")
+	sm._ensure_dimension_values()._record_dimension("distance", [cap_a, cap_b], a.distance_to(b), dist_cid)
+	sm._ensure_dimension_values()._record_dimension("radius", [cap_a], r, "")
 	sm.run_solve()
 	# Arc rules can drift the caps; put the four joints back on the circles.
 	_weld_slot(top, bot, cap_a, cap_b, a, b, r)
@@ -980,7 +980,7 @@ func _add_centre_rect_dimensions(long_id: String, short_id: String, opp_long_id:
 			var cid: String = sm.sketch.add_constraint("distance", [
 				{"entity": short_id, "role": "start"},
 				{"entity": short_id, "role": "end"}], width)
-			sm._record_dimension("distance", [short_id], width, cid, "jaw_width")
+			sm._ensure_dimension_values()._record_dimension("distance", [short_id], width, cid, "jaw_width")
 	if pt_id != "" and long_id != "" and opp_long_id != "":
 		var ia: Dictionary = sm.sketch.entity_info(long_id)
 		var ic: Dictionary = sm.sketch.entity_info(opp_long_id)
@@ -1038,7 +1038,7 @@ func _add_angle_to_horizontal(line_id: String, through: Vector2, pt_id: String =
 		{"entity": xid, "role": "self"},
 		{"entity": line_id, "role": "self"}], ang, true)
 	var recorded = sm._ensure_jaw_trim()._normalize_jaw_angle_rad(ang) if callout == "jaw_angle" else ang
-	sm._record_dimension("angle", [xid, line_id], recorded, cid, callout)
+	sm._ensure_dimension_values()._record_dimension("angle", [xid, line_id], recorded, cid, callout)
 
 
 

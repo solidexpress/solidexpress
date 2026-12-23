@@ -348,7 +348,7 @@ func _apply_parallel_distance_dim(ida: String, idb: String, intent: Dictionary) 
 		{"entity": ida, "role": "start"},
 		{"entity": idb, "role": "self"}], dist)
 	var ids = [ida, idb]
-	sm._record_dimension("distance", ids, dist, cid, "parallel_distance")
+	sm._ensure_dimension_values()._record_dimension("distance", ids, dist, cid, "parallel_distance")
 	_tag_label_anchor(intent, ids)
 	sm._last_commit_text = "flat-to-flat %.4f" % dist
 	sm.status.emit(sm._last_commit_text)
@@ -407,7 +407,7 @@ func _apply_diameter_dim(ref: Dictionary, intent: Dictionary) -> void:
 			{"entity": hit, "role": a_role},
 			{"entity": hit, "role": b_role}], a.distance_to(b)))
 		if cid != "":
-			sm._record_dimension("distance", [hit], a.distance_to(b), cid)
+			sm._ensure_dimension_values()._record_dimension("distance", [hit], a.distance_to(b), cid)
 		sm.run_solve()
 		sm._redraw()
 		_tag_label_anchor(intent, [hit])
@@ -472,7 +472,7 @@ func _apply_point_line_dim(a: Dictionary, b: Dictionary, intent: Dictionary) -> 
 		{"entity": str(point["entity"]), "role": str(point.get("role", "center"))},
 		{"entity": line_id, "role": "self"}], dist)
 	var ids = [str(point["entity"]), line_id]
-	sm._record_dimension("distance", ids, dist, cid, "point_line")
+	sm._ensure_dimension_values()._record_dimension("distance", ids, dist, cid, "point_line")
 	_tag_label_anchor(intent, ids)
 	sm._last_commit_text = "centre-to-flat %.4f" % dist
 	sm.status.emit(sm._last_commit_text)

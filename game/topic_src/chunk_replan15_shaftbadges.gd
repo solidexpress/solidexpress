@@ -55,7 +55,7 @@ func _add_sized_circle(sm: SketchMode, center: Vector2, radius: float) -> String
 	if id == "":
 		return ""
 	var cid: String = sm.sketch.add_constraint("radius", [{"entity": id, "role": "self"}], radius)
-	sm._record_dimension("radius", [id], radius, cid)
+	sm._ensure_dimension_values()._record_dimension("radius", [id], radius, cid)
 	return id
 
 

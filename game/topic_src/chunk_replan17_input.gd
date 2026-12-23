@@ -188,7 +188,7 @@ func test_k3_dim_halo() -> void:
 		return
 	var cid: String = sm.sketch.add_circle(0.0, 0.0, 15.0)
 	var rcid: String = sm.sketch.add_constraint("radius", [{"entity": cid, "role": "self"}], 15.0)
-	sm._record_dimension("radius", [cid], 15.0, rcid)
+	sm._ensure_dimension_values()._record_dimension("radius", [cid], 15.0, rcid)
 	sm._redraw()
 	await _zoom_local(ctx, sm.to_model(Vector2.ZERO), 80.0, false)
 	await host.process_frame

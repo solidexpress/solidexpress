@@ -708,12 +708,12 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 			{"entity": anchor, "role": "center"}], 0.0)
 	var arc_rad_cid: String = sm.sketch.add_constraint(
 			"radius", [{"entity": arc_id, "role": "self"}], cr)
-	sm._record_dimension("radius", [arc_id], cr, arc_rad_cid)
+	sm._ensure_dimension_values()._record_dimension("radius", [arc_id], cr, arc_rad_cid)
 	var width = jaw_width
 	var dist_cid: String = sm.sketch.add_constraint("distance", [
 		{"entity": floor_id, "role": "start"},
 		{"entity": floor_id, "role": "end"}], width)
-	sm._record_dimension("distance", [floor_id], width, dist_cid, "jaw_width")
+	sm._ensure_dimension_values()._record_dimension("distance", [floor_id], width, dist_cid, "jaw_width")
 	sm.sketch.add_constraint("midpoint", [
 		{"entity": arc_id, "role": "center"},
 		{"entity": floor_id, "role": "self"}], 0.0)
@@ -763,7 +763,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		ang_cid = sm.sketch.add_constraint("angle", [
 			{"entity": hx, "role": "self"},
 			{"entity": str(walls[0]["id"]), "role": "self"}], ang)
-		sm._record_dimension("angle", [hx, str(walls[0]["id"])], _normalize_jaw_angle_rad(ang), ang_cid, "jaw_angle")
+		sm._ensure_dimension_values()._record_dimension("angle", [hx, str(walls[0]["id"])], _normalize_jaw_angle_rad(ang), ang_cid, "jaw_angle")
 	for id in sm.sketch.entity_ids():
 		var info: Dictionary = sm.sketch.entity_info(id)
 		if str(info.get("type", "")) != "circle" or sm.sketch.is_construction(id):
@@ -774,7 +774,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 		if not sm._ensure_constrain()._entity_has_constraint(id, "radius"):
 			var hole_cid: String = sm.sketch.add_constraint(
 					"radius", [{"entity": id, "role": "self"}], hole_r)
-			sm._record_dimension("radius", [id], hole_r, hole_cid)
+			sm._ensure_dimension_values()._record_dimension("radius", [id], hole_r, hole_cid)
 		var oanchor = sm._ensure_trim()._lock_projected_circle(Vector2.ZERO, maxf(hole_r, 1.0))
 		if oanchor != "":
 			sm.sketch.add_constraint("concentric", [
