@@ -100,9 +100,25 @@ Added: never iterate an unordered map/set into the solver or OCCT without sortin
 | 5 Critique | 9/10 | **9/10** | bind_methods identical; A21 C 1495.8; film bbox 281.437×54.606×10 |
 | 6 Side-effect snapshots | match | match except intended splits | `unit_state_snapshot` 0; D7 defaults keep contours |
 
-Largest C++ **2949 → 1554** (`sketch_tools.cpp`, pre-existing). New files all ≤1404 (`sketch_region_faces.cpp` 1404). `_bind_methods` byte-identical (304 lines vs `dfe67a49`). Catch2 `[sketch],[determinism],[rules],[regions]` **63/0**. Walk 7 A21 C **1495.8** ring **275.2** handle **4000.0**. film_spanner confirm 12/0 vol **38975.879** 8/8. film+A21 5x hashes in flight.
+Largest C++ **2949 → 1554** (`sketch_tools.cpp`, pre-existing). New files all ≤1404 (`sketch_region_faces.cpp` 1404). `_bind_methods` byte-identical (304 lines vs `dfe67a49`). Catch2 `[sketch],[determinism],[rules],[regions]` **63/0**. Walk 7 A21 C **1495.8** ring **275.2** handle **4000.0**. film_spanner confirm 12/0 vol **38975.879** 8/8.
 
-- step 10K, confirm_all EXIT 0; walks **77/44/46/32/36/46/46/48**; Godot **278/0**; kernel **526/0**; critique 9/10; 5x hashes in flight
+film_spanner **5/5** identical answers hash **da83d845** (bbox 281.4374×54.60635×10.0, vol 38975.879, 12/0, 8/8). Walk 7 A21 **5/5** 26/26 PASS; contour geom hash **5827821e** (areas 4000.0/1495.8/275.2/120.7, vol 17709.6302730179); only body UUIDs differ.
+
+### Step 10K FINAL REPORT
+
+Sub-moves: 10K-a, 10K-b1, 10K-b2, 10K-c1..c6, 10K-d, 10K-e. None reverted. Comment hygiene after 10K-d (tutorial words).
+
+New files (lines): `sketch_entities.cpp` 651, `sketch_constraints.cpp` 337, `sketch_project.cpp` 253, `sketch_region_faces.cpp` 1404, `sketch_region_profile.cpp` 362, `sketch_region_detail.hpp` 49, `sx_document_bodies.cpp` 664, `sx_document_sketch.cpp` 196, `sx_document_features.cpp` 1206, `sx_document_assembly.cpp` 310, `sx_document_print.cpp` 199, `sx_document_files.cpp` 264, `sx_document_internal.hpp` 37.
+
+Before/after: `sketch.cpp` **2894 → 55**; `sx_document.cpp` **2949 → 382**.
+
+D7 rules: `drop_faces_smaller_than` (50 mm²), `drop_slivers_inside_circle_pads`, `grow_adjacent_slivers_smaller_than` (20 mm²), `fallback_all_if_empty_selection`.
+
+Ratchet: `ratchets ok (10 checked)`; tutorial_hits **505 → 502**. Largest C++ 2949→1554. No new C++ file over 1500.
+
+Kernel **526/0** vs **518/0**. Godot **278/0** vs **278/0**. Walks **77/44/46/32/36/46/46/48** vs same. Catch2 `[sketch]/[determinism]/[rules]/[regions]` **63/0**. film_spanner **5/5** da83d845. A21 **5/5** 5827821e. Critique **9/10** (bind_methods identical 304 lines; A21 C 1495.8; film TRACE n=3 3999.4/1495.7/275.2). Findings: none. Tip sha: after this commit.
+
+- step 10K, FINAL: 10K-a..e done; sketch.cpp 2894→55; sx_document.cpp 2949→382; kernel 526/0; Godot 278/0; walks 77/44/46/32/36/46/46/48; film 5/5 da83d845; A21 5/5 5827821e; critique 9/10; ratchet tutorial 505→502
 
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
