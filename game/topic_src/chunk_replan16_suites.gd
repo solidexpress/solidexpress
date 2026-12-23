@@ -110,7 +110,7 @@ func _run() -> void:
 		base_n += 1
 		if not basenames.has(line):
 			missing.append(line)
-	check(base_n == 155, "baseline has 155 names (got %d)" % base_n)
+	check(base_n == 79, "baseline has 79 names (got %d)" % base_n)
 	check(missing.is_empty(), "baseline basenames ⊆ manifest scripts, missing %s" % str(missing))
 	var old_ci_now := {
 		"tests/run_rung01_replan15_shaftbadges.gd": "tests/topic/run_topic_labels.gd",

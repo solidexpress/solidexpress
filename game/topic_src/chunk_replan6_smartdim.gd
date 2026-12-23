@@ -53,6 +53,8 @@ func _assert_source_hygiene() -> void:
 func _x11_click_awaits_between_down_up(src: String) -> bool:
 	var start := src.find("func _x11_" + "click_screen(vp")
 	if start < 0:
+		start = src.find("func x11_" + "click_screen(vp")
+	if start < 0:
 		return true
 	var nxt := src.find("\nfunc ", start + 1)
 	var body := src.substr(start, nxt - start if nxt > start else src.length() - start)
