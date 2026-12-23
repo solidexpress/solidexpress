@@ -374,13 +374,13 @@ func click(pos2: Vector2) -> void:
 					# One leftover jaw cutter at a time (along-jaw then the
 					# offset retry). Keep the rung 7 CL + 17° — those are not
 					# jaw-cutter candidates.
-					sm._drop_replaced_jaw_cutter_construction(lid)
+					sm._ensure_jaw_trim()._drop_replaced_jaw_cutter_construction(lid)
 					# Two-point centreline: do not extend the next click.
 					sm._tool_points.clear()
 				sm._infer_line(lid, a, b)
 				sm._hide_infer_hint()
 				if as_centreline:
-					sm._drop_stale_dimensions()
+					sm._ensure_jaw_trim()._drop_stale_dimensions()
 				sm._redraw()
 				# Propose chips follow new geometry even when infer did not solve.
 				sm.selection_actions_needed.emit()
@@ -1037,7 +1037,7 @@ func _add_angle_to_horizontal(line_id: String, through: Vector2, pt_id: String =
 	var cid: String = sm.sketch.add_constraint("angle", [
 		{"entity": xid, "role": "self"},
 		{"entity": line_id, "role": "self"}], ang, true)
-	var recorded = sm._normalize_jaw_angle_rad(ang) if callout == "jaw_angle" else ang
+	var recorded = sm._ensure_jaw_trim()._normalize_jaw_angle_rad(ang) if callout == "jaw_angle" else ang
 	sm._record_dimension("angle", [xid, line_id], recorded, cid, callout)
 
 
@@ -1286,7 +1286,7 @@ func _update_preview() -> void:
 				im.surface_add_vertex(sm._to3(tip))
 			SketchMode.Tool.RECT:
 				if sm.tool_variant == "center_three_point":
-					sm._append_jaw_preview(im, tip)
+					sm._ensure_jaw_trim()._append_jaw_preview(im, tip)
 				else:
 					var a = sm._tool_points[0]
 					var b = tip

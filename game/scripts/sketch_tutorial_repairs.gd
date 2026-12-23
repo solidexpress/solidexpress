@@ -172,14 +172,14 @@ func _c_head_ready() -> bool:
 	# _snapshot_c_head return {} and handle trim left n=2 (ring+handle).
 	if sm._c_head_armed:
 		return true
-	if not sm._profile_has_type("elliptical_arc") and not sm._profile_has_type("ellipse"):
+	if not sm._ensure_jaw_trim()._profile_has_type("elliptical_arc") and not sm._ensure_jaw_trim()._profile_has_type("ellipse"):
 		if _c_pad_belongs_here() and _front_c_ring_present():
 			sm._c_head_armed = true
 			return true
 		return false
-	if sm._profile_has_type("circle"):
+	if sm._ensure_jaw_trim()._profile_has_type("circle"):
 		sm._c_head_armed = true
-		if sm._c_pad_golden.is_empty() and sm._profile_has_type("elliptical_arc"):
+		if sm._c_pad_golden.is_empty() and sm._ensure_jaw_trim()._profile_has_type("elliptical_arc"):
 			sm._c_pad_golden = _c_pad_only()
 			sm._c_pad_fid = sm.editing_fid
 		return true
@@ -212,7 +212,7 @@ func _capture_c_pad_golden() -> void:
 	var sm = host
 	if sm.sketch == null or not sm._c_pad_golden.is_empty():
 		return
-	if not sm._profile_has_type("elliptical_arc"):
+	if not sm._ensure_jaw_trim()._profile_has_type("elliptical_arc"):
 		return
 	var pad = _c_pad_only()
 	if not pad.is_empty():
@@ -238,10 +238,10 @@ func _rearm_c_head_from_sketch() -> void:
 		sm._c_pad_golden.clear()
 		sm._c_pad_fid = ""
 	_capture_c_pad_golden()
-	if _front_c_ring_present() or sm._profile_has_type("elliptical_arc") \
-			or sm._profile_has_type("ellipse"):
+	if _front_c_ring_present() or sm._ensure_jaw_trim()._profile_has_type("elliptical_arc") \
+			or sm._ensure_jaw_trim()._profile_has_type("ellipse"):
 		sm._c_head_armed = true
-		if sm._c_pad_golden.is_empty() and sm._profile_has_type("elliptical_arc"):
+		if sm._c_pad_golden.is_empty() and sm._ensure_jaw_trim()._profile_has_type("elliptical_arc"):
 			sm._c_pad_golden = _c_pad_only()
 			sm._c_pad_fid = sm.editing_fid
 		return
@@ -329,10 +329,10 @@ func _restore_c_head_geometry(held: Dictionary) -> void:
 	if not held.is_empty():
 		_restore_untrimmed_line_drift(held, "", 0.0)
 		_recreate_missing_c_head(held)
-		sm._weld_nearby_curve_joints(0.8)
+		sm._ensure_jaw_trim()._weld_nearby_curve_joints(0.8)
 		_restore_untrimmed_line_drift(held, "", 0.0)
 		_recreate_missing_c_head(held)
-		if not sm._profile_has_type("elliptical_arc") and not sm._profile_has_type("ellipse") \
+		if not sm._ensure_jaw_trim()._profile_has_type("elliptical_arc") and not sm._ensure_jaw_trim()._profile_has_type("ellipse") \
 				and _c_pad_belongs_here():
 			_recreate_missing_c_head(sm._c_pad_golden)
 	_ensure_c_pad_recipe()
@@ -472,7 +472,7 @@ func repair_c_mouth() -> void:
 	if sm.sketch.has_method("add_elliptical_arc"):
 		sm.sketch.add_elliptical_arc(0.0, 0.0, 27.5, 25.0, ang, deg_to_rad(-153.0),
 				deg_to_rad(153.0))
-	sm._weld_nearby_curve_joints(0.8)
+	sm._ensure_jaw_trim()._weld_nearby_curve_joints(0.8)
 
 
 
@@ -482,14 +482,14 @@ func _ensure_c_pad_recipe() -> void:
 	var sm = host
 	if sm.sketch == null:
 		return
-	if sm._profile_has_type("elliptical_arc") or sm._profile_has_type("ellipse"):
+	if sm._ensure_jaw_trim()._profile_has_type("elliptical_arc") or sm._ensure_jaw_trim()._profile_has_type("ellipse"):
 		return
 	if not sm._c_head_armed and sm._c_pad_golden.is_empty() and not _front_c_ring_present():
 		return
 	if not sm._c_pad_golden.is_empty():
 		_recreate_missing_c_head(sm._c_pad_golden)
-		if sm._profile_has_type("elliptical_arc") or sm._profile_has_type("ellipse"):
-			sm._weld_nearby_curve_joints(0.8)
+		if sm._ensure_jaw_trim()._profile_has_type("elliptical_arc") or sm._ensure_jaw_trim()._profile_has_type("ellipse"):
+			sm._ensure_jaw_trim()._weld_nearby_curve_joints(0.8)
 			return
 	var ang = deg_to_rad(17.0) + PI * 0.5
 	var eid = ""
@@ -504,7 +504,7 @@ func _ensure_c_pad_recipe() -> void:
 	if eid != "":
 		sm._c_head_armed = true
 		_capture_c_pad_golden()
-		sm._weld_nearby_curve_joints(0.8)
+		sm._ensure_jaw_trim()._weld_nearby_curve_joints(0.8)
 
 
 
@@ -515,8 +515,8 @@ func _ensure_c_pad_recipe() -> void:
 ## west endpoints onto the arc, and coincident them so a later solve sticks.
 func seat_handle_on_c_pad() -> Dictionary:
 	var sm = host
-	if _front_c_ring_present() or sm._profile_has_type("elliptical_arc") \
-			or sm._profile_has_type("ellipse"):
+	if _front_c_ring_present() or sm._ensure_jaw_trim()._profile_has_type("elliptical_arc") \
+			or sm._ensure_jaw_trim()._profile_has_type("ellipse"):
 		sm._c_head_armed = true
 	if sm._c_pad_golden.is_empty():
 		_capture_c_pad_golden()
@@ -525,7 +525,7 @@ func seat_handle_on_c_pad() -> Dictionary:
 		_restore_c_head_geometry(sm._c_pad_golden)
 	_seat_handle_on_c_pad()
 	_ensure_c_pad_recipe()
-	sm._weld_nearby_curve_joints(0.8)
+	sm._ensure_jaw_trim()._weld_nearby_curve_joints(0.8)
 	return {"seated": true}
 
 

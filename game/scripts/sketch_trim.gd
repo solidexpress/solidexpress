@@ -47,7 +47,7 @@ func trim_at(pos2: Vector2) -> bool:
 	# Snapshot the C before the cut. run_solve used to snapshot afterwards,
 	# so a Power Trim that nicked a jaw locked the broken pad in as the hold.
 	var held = sm._snapshot_c_head()
-	if sm._trim_open_jaw(pos2):
+	if sm._ensure_jaw_trim()._trim_open_jaw(pos2):
 		return true
 	# Do not skip C-head ids: that made handle overflow at (18, ±10) miss
 	# the strip (walk 7 A18) while the interior-arc skip already protects
@@ -80,14 +80,14 @@ func trim_at(pos2: Vector2) -> bool:
 	if not held.is_empty():
 		# Pre-trim C, including a jaw that trim_entity still touched.
 		sm._restore_c_head_geometry(held)
-	elif sm._profile_has_type("elliptical_arc") or sm._profile_has_type("ellipse"):
+	elif sm._ensure_jaw_trim()._profile_has_type("elliptical_arc") or sm._ensure_jaw_trim()._profile_has_type("ellipse"):
 		sm._restore_untrimmed_line_drift(pre_lines, id)
-		sm._weld_nearby_curve_joints(0.8)
+		sm._ensure_jaw_trim()._weld_nearby_curve_joints(0.8)
 	if sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._front_c_ring_present():
 		sm._ensure_c_pad_recipe()
 	if sm._c_head_armed or sm._front_c_ring_present():
 		sm._seat_handle_on_c_pad()
-	sm._drop_stale_dimensions()
+	sm._ensure_jaw_trim()._drop_stale_dimensions()
 	var alive: Array[String] = []
 	for sid in sm.selected:
 		if not sm.sketch.entity_info(sid).is_empty():

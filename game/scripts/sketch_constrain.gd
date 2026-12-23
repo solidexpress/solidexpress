@@ -262,7 +262,7 @@ func toggle_construction_selected() -> void:
 			any_on = true
 	var removed = 0
 	if any_on:
-		var sides = sm._jaw_long_sides()
+		var sides = sm._ensure_jaw_trim()._jaw_long_sides()
 		if sides.size() == 2:
 			var drop: Array[String] = []
 			for id in sm.sketch.entity_ids():
@@ -273,7 +273,7 @@ func toggle_construction_selected() -> void:
 				var info: Dictionary = sm.sketch.entity_info(id)
 				if str(info.get("type", "")) != "line":
 					continue
-				if sm._line_is_jaw_cutter_candidate(info["start"], info["end"], sides):
+				if sm._ensure_jaw_trim()._line_is_jaw_cutter_candidate(info["start"], info["end"], sides):
 					# Only drop when the line we just turned on is itself a jaw candidate.
 					var turned_on_is_candidate = false
 					for sel in sm.selected:
@@ -282,7 +282,7 @@ func toggle_construction_selected() -> void:
 						var si: Dictionary = sm.sketch.entity_info(sel)
 						if str(si.get("type", "")) != "line":
 							continue
-						if sm._line_is_jaw_cutter_candidate(si["start"], si["end"], sides):
+						if sm._ensure_jaw_trim()._line_is_jaw_cutter_candidate(si["start"], si["end"], sides):
 							turned_on_is_candidate = true
 					if turned_on_is_candidate:
 						drop.append(id)

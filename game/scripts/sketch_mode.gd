@@ -1243,7 +1243,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		var before_seal := int(sketch.contour_count())
 		if before_seal > 0 and selected_contours.size() >= before_seal:
 			wanted_all = true
-	var seal_open_jaw := host_face_id != "" and _jaw_loop_present()
+	var seal_open_jaw := host_face_id != "" and _ensure_jaw_trim()._jaw_loop_present()
 	# Solve first so tangent / on-circle constraints pull endpoints onto the
 	# circles. Lock sized circles so that solve cannot translate a typed Ø20
 	# off the origin or change radii. DogLeg may still jump a horizontal
@@ -1257,7 +1257,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		_restore_flipped_shaft_lines(pre_solve)
 		_weld_on_circle_endpoints()
 		_sync_tangent_pins()
-		_reweld_jaw_profile()
+		_ensure_jaw_trim()._reweld_jaw_profile()
 		if _c_head_armed or _front_c_ring_present():
 			_seat_handle_on_c_pad()
 	# Drop the leftover redrawn Ø45 before seal. Trim that missed the 15%
@@ -1272,20 +1272,20 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	# second tangent splits a third island, so the stale [0,1] pick would
 	# skip seal and extrude the short chord (min X = −0.625 instead of −10).
 	if wanted_all or selected_contours.is_empty() or host_face_id == "" or seal_open_jaw:
-		_drop_circles_concentric_with_jaw_arcs()
-		_seal_tangent_bosses()
+		_ensure_jaw_trim()._drop_circles_concentric_with_jaw_arcs()
+		_ensure_jaw_trim()._seal_tangent_bosses()
 		if sketch != null and sketch.has_method("contour_count"):
 			if int(sketch.contour_count()) <= selected_contours.size():
 				wanted_all = true
 				selected_contours = []
-	_reweld_jaw_profile()
-	_weld_nearby_curve_joints()
+	_ensure_jaw_trim()._reweld_jaw_profile()
+	_ensure_jaw_trim()._weld_nearby_curve_joints()
 	if wanted_all or seal_open_jaw:
 		selected_contours = []
 	var open_prof := not profile_is_closed(sketch)
 	if thin_thickness <= 0.0 and open_prof and selected_contours.is_empty():
 		if op == "cut" or op == "fuse":
-			_refuse_extrude(_chain_breaker_status())
+			_refuse_extrude(_ensure_jaw_trim()._chain_breaker_status())
 		else:
 			_refuse_extrude(_open_profile_status())
 		return
@@ -2532,17 +2532,7 @@ func _angle_cid_between(ida: String, idb: String) -> String:
 func constrain(type: String, value: float = 0.0) -> String:
 	return _ensure_constrain().constrain(type, value)
 
-func _normalize_jaw_angle_rad(rad: float) -> float:
-	return _ensure_jaw_trim()._normalize_jaw_angle_rad(rad)
 
-func _jaw_angle_from_direction(dir: Vector2) -> float:
-	return _ensure_jaw_trim()._jaw_angle_from_direction(dir)
-
-func _ids_are_jaw_angle(ids: Array) -> bool:
-	return _ensure_jaw_trim()._ids_are_jaw_angle(ids)
-
-func _dimension_is_jaw_angle(dim: Dictionary) -> bool:
-	return _ensure_jaw_trim()._dimension_is_jaw_angle(dim)
 func _num_close(a: float, b: float, tol: float) -> bool:
 	return _ensure_constrain()._num_close(a, b, tol)
 
@@ -2687,124 +2677,10 @@ func _line_cross_cutter(s: Vector2, e: Vector2, origin_a: Vector2, normal: Vecto
 func _line_line_intersect(p0: Vector2, d0: Vector2, p1: Vector2, d1: Vector2) -> Vector2:
 	return _ensure_trim()._line_line_intersect(p0, d0, p1, d1)
 
-func _snap_jaw_hits_through_centre(walls: Array, cc: Vector2, cutter_dir: Vector2) -> void:
-	return _ensure_jaw_trim()._snap_jaw_hits_through_centre(walls, cc, cutter_dir)
 func _ray_circle_point(origin: Vector2, direction: Vector2, center: Vector2, radius: float) -> Vector2:
 	return _ensure_trim()._ray_circle_point(origin, direction, center, radius)
 
-func _add_keep_side_arc(center: Vector2, radius: float, p0: Vector2, p1: Vector2, keep_dir: Vector2) -> String:
-	return _ensure_jaw_trim()._add_keep_side_arc(center, radius, p0, p1, keep_dir)
 
-func _dirs_within_deg(a: Vector2, b: Vector2, deg: float) -> bool:
-	return _ensure_jaw_trim()._dirs_within_deg(a, b, deg)
-
-func _longest_profile_dir() -> Vector2:
-	return _ensure_jaw_trim()._longest_profile_dir()
-
-func _jaw_cap_circle(a: Vector2, b: Vector2) -> Dictionary:
-	return _ensure_jaw_trim()._jaw_cap_circle(a, b)
-
-func _jaw_cutter_crosses_disc(c: Vector2, r: float, a: Vector2, b: Vector2) -> bool:
-	return _ensure_jaw_trim()._jaw_cutter_crosses_disc(c, r, a, b)
-
-func _jaw_no_cap_status(a: Vector2, b: Vector2) -> String:
-	return _ensure_jaw_trim()._jaw_no_cap_status(a, b)
-
-func _jaw_long_sides() -> Array:
-	return _ensure_jaw_trim()._jaw_long_sides()
-
-func _jaw_profile_dir() -> Vector2:
-	return _ensure_jaw_trim()._jaw_profile_dir()
-
-func _segment_intersect(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> Variant:
-	return _ensure_jaw_trim()._segment_intersect(a, b, c, d)
-
-func _cutter_crosses_both_sides(a: Vector2, b: Vector2, sides: Array) -> bool:
-	return _ensure_jaw_trim()._cutter_crosses_both_sides(a, b, sides)
-
-func _cutter_crosses_both_side_interiors(a: Vector2, b: Vector2, sides: Array) -> bool:
-	return _ensure_jaw_trim()._cutter_crosses_both_side_interiors(a, b, sides)
-
-func _side_interior_hit(cut_a: Vector2, cut_b: Vector2, side_a: Vector2, side_b: Vector2) -> bool:
-	return _ensure_jaw_trim()._side_interior_hit(cut_a, cut_b, side_a, side_b)
-
-func _jaw_aabb_expanded(sides: Array, pad: float) -> Rect2:
-	return _ensure_jaw_trim()._jaw_aabb_expanded(sides, pad)
-
-func _line_is_jaw_cutter_candidate(a: Vector2, b: Vector2, sides: Array) -> bool:
-	return _ensure_jaw_trim()._line_is_jaw_cutter_candidate(a, b, sides)
-
-func _jaw_cutter_for_click(pos2: Vector2) -> Dictionary:
-	return _ensure_jaw_trim()._jaw_cutter_for_click(pos2)
-
-func _jaw_click_reaches_cutter(pos2: Vector2, cutter_d: float, sides: Array) -> bool:
-	return _ensure_jaw_trim()._jaw_click_reaches_cutter(pos2, cutter_d, sides)
-
-func _jaw_discard_side_on_cutter(origin_a: Vector2, normal: Vector2) -> float:
-	return _ensure_jaw_trim()._jaw_discard_side_on_cutter(origin_a, normal)
-
-func _ellipse_under_trim(pos2: Vector2) -> bool:
-	return _ensure_jaw_trim()._ellipse_under_trim(pos2)
-
-func _profile_has_type(kind: String) -> bool:
-	return _ensure_jaw_trim()._profile_has_type(kind)
-
-func _trim_open_jaw(pos2: Vector2) -> bool:
-	return _ensure_jaw_trim()._trim_open_jaw(pos2)
-
-func _jaw_ccw_angles(center: Vector2, p_start: Vector2, p_end: Vector2) -> Vector2:
-	return _ensure_jaw_trim()._jaw_ccw_angles(center, p_start, p_end)
-
-func _weld_jaw_profile(floor_id: String, walls: Array, arc_id: String) -> void:
-	return _ensure_jaw_trim()._weld_jaw_profile(floor_id, walls, arc_id)
-
-func _rebind_arc_wall_ends(arc_id: String, walls: Array) -> void:
-	return _ensure_jaw_trim()._rebind_arc_wall_ends(arc_id, walls)
-
-func _drop_circles_concentric_with_jaw_arcs() -> void:
-	return _ensure_jaw_trim()._drop_circles_concentric_with_jaw_arcs()
-
-func _weld_nearby_curve_joints(tol: float = 0.05) -> void:
-	return _ensure_jaw_trim()._weld_nearby_curve_joints(tol)
-
-func _jaw_loop_present() -> bool:
-	return _ensure_jaw_trim()._jaw_loop_present()
-
-func _reweld_jaw_profile() -> void:
-	return _ensure_jaw_trim()._reweld_jaw_profile()
-
-func _discover_jaw_entities() -> void:
-	return _ensure_jaw_trim()._discover_jaw_entities()
-
-func _jaw_ids_alive() -> bool:
-	return _ensure_jaw_trim()._jaw_ids_alive()
-
-func _line_joins_walls(floor_id: String, walls: Array[String]) -> bool:
-	return _ensure_jaw_trim()._line_joins_walls(floor_id, walls)
-
-func _find_floor_for_walls(walls: Array[String]) -> String:
-	return _ensure_jaw_trim()._find_floor_for_walls(walls)
-
-func _chain_breaker_status() -> String:
-	return _ensure_jaw_trim()._chain_breaker_status()
-
-func _seal_tangent_bosses() -> void:
-	return _ensure_jaw_trim()._seal_tangent_bosses()
-
-func _far_end_on_other_circle(other: Vector2, self_c: Vector2, circles: Array, tol: float) -> bool:
-	return _ensure_jaw_trim()._far_end_on_other_circle(other, self_c, circles, tol)
-
-func _angle_in_sweep(start: float, end_a: float, target: float) -> bool:
-	return _ensure_jaw_trim()._angle_in_sweep(start, end_a, target)
-
-func _drop_stale_dimensions() -> void:
-	return _ensure_jaw_trim()._drop_stale_dimensions()
-
-func _delete_other_non_datum_construction_lines() -> void:
-	return _ensure_jaw_trim()._delete_other_non_datum_construction_lines()
-
-func _drop_replaced_jaw_cutter_construction(keep_id: String) -> void:
-	return _ensure_jaw_trim()._drop_replaced_jaw_cutter_construction(keep_id)
 func toggle_construction_selected() -> void:
 	return _ensure_constrain().toggle_construction_selected()
 
@@ -3656,8 +3532,6 @@ func _redraw() -> void:
 func _append_preview_seg(im: ImmediateMesh, a: Vector2, b: Vector2) -> void:
 	return _ensure_draw()._append_preview_seg(im, a, b)
 
-func _append_jaw_preview(im: ImmediateMesh, tip: Vector2) -> void:
-	return _ensure_jaw_trim()._append_jaw_preview(im, tip)
 
 
 func _append_slot_preview(im: ImmediateMesh, a: Vector2, b: Vector2, r: float) -> void:

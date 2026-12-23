@@ -44,6 +44,11 @@ Tests and product now call `sm._ensure_label_layout()._foo()`. Removed
 91 unused host wrappers. Kept public `dimension_label_screen_rects`,
 `constraint_glyph_screen_rects`, `glyph_debug`. sketch_mode **3791** lines.
 
+### Step 11-d ClickTargets wrappers
+
+Tests and product call `sm._ensure_click_targets()._foo()`. Removed 34
+private host wrappers. Public pick/hover methods stay. sketch_mode **3709**.
+
 Step 10K of 12: kernel file splits + named region rules. Branch
 `cursor/stage1-step10k-kernel-splits-20261222` from step 10 tip
 `dfe67a49`. No PR. Do not merge. Behaviour unchanged.

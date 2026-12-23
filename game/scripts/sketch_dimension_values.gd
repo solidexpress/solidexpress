@@ -41,7 +41,7 @@ func _record_dimension(type: String, ids: Array, value: float, cid: String = "",
 		callout: String = "") -> void:
 	var sm = host
 	if type == "angle" and callout == "jaw_angle":
-		value = sm._normalize_jaw_angle_rad(value)
+		value = sm._ensure_jaw_trim()._normalize_jaw_angle_rad(value)
 	var id_list: Array = []
 	for id in ids:
 		id_list.append(str(id))
@@ -336,9 +336,9 @@ func _dimension_record_from_cid(cid: String) -> Dictionary:
 		"value": value,
 		"cid": cid,
 	}
-	if t == "angle" and sm._ids_are_jaw_angle(ids):
+	if t == "angle" and sm._ensure_jaw_trim()._ids_are_jaw_angle(ids):
 		rec["callout"] = "jaw_angle"
-		rec["value"] = sm._normalize_jaw_angle_rad(value)
+		rec["value"] = sm._ensure_jaw_trim()._normalize_jaw_angle_rad(value)
 	return rec
 
 
@@ -384,7 +384,7 @@ func _merge_dimension_records(built: Array, kept: Array) -> Array:
 			merged["ids"] = rec["ids"]
 			merged["value"] = rec["value"]
 			if str(merged.get("callout", "")) == "jaw_angle":
-				merged["value"] = sm._normalize_jaw_angle_rad(float(rec["value"]))
+				merged["value"] = sm._ensure_jaw_trim()._normalize_jaw_angle_rad(float(rec["value"]))
 			merged["cid"] = cid
 			out.append(merged)
 			if cid != "":

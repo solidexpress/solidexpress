@@ -65,11 +65,11 @@ func test_horizontal_line_through_head() -> void:
 	print("-- a long horizontal profile Line through the head (screenshot topology)")
 	var ctx := await _open_line_cutter_scene("horiz")
 	var sm: SketchMode = ctx.main.sketch_mode
-	var sides := sm._jaw_long_sides()
+	var sides := sm._ensure_jaw_trim()._jaw_long_sides()
 	check(sides.size() == 2, "jaw long sides stay the rectangle walls, not the horizontal Line (n=%d)" % sides.size())
 	if sides.size() == 2:
 		var d: Vector2 = (sides[0]["b"] as Vector2) - (sides[0]["a"] as Vector2)
-		check(sm._dirs_within_deg(d, JAW_DIR, 2.0), "long-side dir is the 45° jaw, not +X")
+		check(sm._ensure_jaw_trim()._dirs_within_deg(d, JAW_DIR, 2.0), "long-side dir is the 45° jaw, not +X")
 	status_log.clear()
 	await _drag_between(ctx, OUTER_SHORT + JAW_DIR * 4.0, OUTER_SHORT - JAW_DIR * 4.0)
 	_assert_opened(sm, "horizontal-cutter drag")

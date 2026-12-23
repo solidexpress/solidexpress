@@ -73,7 +73,7 @@ func _unit_cases(sm: SketchMode) -> void:
 		[180.0, 0.0], [-180.0, 0.0], [120.0, 60.0], [-120.0, 60.0],
 	]
 	for row in cases:
-		var got: float = sm._jaw_angle_from_direction(Vector2.from_angle(deg_to_rad(row[0])))
+		var got: float = sm._ensure_jaw_trim()._jaw_angle_from_direction(Vector2.from_angle(deg_to_rad(row[0])))
 		check(absf(got - row[1]) < 0.05, "wall %.0f° reads %.0f° (got %.3f)" % [row[0], row[1], got])
 		check(got >= 0.0 and got <= 90.0, "wall %.0f° stays in (0, 90] (got %.3f)" % [row[0], got])
 
@@ -105,7 +105,7 @@ func _assert_angle(ctx: FilmContext, tag: String) -> void:
 	var angle_ok := false
 	var angle_n := 0
 	for dim in sm.dimensions:
-		if str(dim.get("callout", "")) != "jaw_angle" and not (str(dim.get("type", "")) == "angle" and sm._ids_are_jaw_angle(dim.get("ids", []))):
+		if str(dim.get("callout", "")) != "jaw_angle" and not (str(dim.get("type", "")) == "angle" and sm._ensure_jaw_trim()._ids_are_jaw_angle(dim.get("ids", []))):
 			continue
 		angle_n += 1
 		var deg := rad_to_deg(float(dim.get("value", 0.0)))

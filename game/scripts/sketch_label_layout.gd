@@ -111,8 +111,8 @@ func _dimension_display_value(dim: Dictionary) -> float:
 	# endpoint gap, and a circle reports radius, neither of which is the dim.
 	if type == "angle" and ids.size() >= 2 and sm.sketch != null:
 		var signed = sm._lines_signed_angle(str(ids[0]), str(ids[1]))
-		if sm._dimension_is_jaw_angle(dim):
-			return rad_to_deg(sm._normalize_jaw_angle_rad(signed))
+		if sm._ensure_jaw_trim()._dimension_is_jaw_angle(dim):
+			return rad_to_deg(sm._ensure_jaw_trim()._normalize_jaw_angle_rad(signed))
 		return rad_to_deg(signed)
 	if type == "diameter" and not ids.is_empty() and sm.sketch != null:
 		var dinfo: Dictionary = sm.sketch.entity_info(str(ids[0]))

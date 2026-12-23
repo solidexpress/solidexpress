@@ -646,7 +646,7 @@ func _cmd_sketch_remove(req: Dictionary) -> Dictionary:
 	var before: int = sm.sketch.entity_ids().size()
 	sm.sketch.remove_entity(eid)
 	if sm.has_method("_drop_stale_dimensions"):
-		sm._drop_stale_dimensions()
+		sm._ensure_jaw_trim()._drop_stale_dimensions()
 	if sm.has_method("_redraw"):
 		sm._redraw()
 	return {"id": eid, "entities": sm.sketch.entity_ids().size(), "removed": sm.sketch.entity_ids().size() < before}

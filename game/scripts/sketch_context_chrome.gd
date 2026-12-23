@@ -2021,7 +2021,7 @@ func refresh_contours(sketch: SxSketch) -> void:
 			sketch_mode.set_contour_highlight([], -1)
 		return
 	if sketch_mode != null and sketch_mode.has_method("_weld_nearby_curve_joints"):
-		sketch_mode._weld_nearby_curve_joints()
+		sketch_mode._ensure_jaw_trim()._weld_nearby_curve_joints()
 	var n: int = int(sketch.contour_count())
 	if n <= 1:
 		_contour_bar.visible = false
