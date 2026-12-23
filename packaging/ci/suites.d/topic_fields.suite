@@ -1,0 +1,3 @@
+script=tests/topic/run_topic_fields.gd
+tier=ci
+timeout=2580

@@ -1,0 +1,3 @@
+script=tests/topic/run_topic_trim_jaw.gd
+tier=ci
+timeout=1680

@@ -1,5 +1,37 @@
 # Stage 1 library progress
 
+Step 11 (step 12 of 12): merge `run_rung01_replan*` into topic suites;
+merge the two roadmap files; move the ladder into the repo. Branch
+`cursor/stage1-step11-tests-and-docs-20261223-4afb` from 10K tip
+`710aee54`. No PR. Do not merge. Behaviour unchanged.
+
+### Step 11 baseline (gates 1–4)
+
+Same product SHA as step 10K full gate (`710aee54`). Kernel / walks not
+re-run on this VM before the test-only move (OCCT 8.0.1 not yet in
+`/opt`). Lint + ratchet on the start commit.
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **526/0** (12133) | 10K full gate, same SHA |
+| 2 Godot full | skip until confirm_all (10K **278/0**) | |
+| 3 Lint + ratchet | lint_suites **282** ok (102 ci, 176 full, 4 known-red); ratchet **ok** | start commit |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | 10K `confirm-stage1-s10k` |
+| 5 Critique | **9/10** | no product change at baseline |
+| 6 Side-effect snapshots | match start | no move at baseline |
+
+Replan grep `func test_|_check(|assert` → 413 lines / 147 `func test_*`
+in `docs/loop/stage1-replan-checks-before.txt`. 124 suites, 20 `.uid`.
+
+- step 11, cut `cursor/stage1-step11-tests-and-docs-20261223-4afb` from `710aee54`
+
+### Step 11-a topic suites
+
+Folded 124 `run_rung01_replan*.gd` into 12 topic runners + 124 host-bound
+chunks under `game/tests/topic/`. Check-list diff empty (413/413, 147
+test funcs). Known-red stays three suites. Chrome/cut/labels/trim_jaw/walk
+stay `tier=ci` where a member was ci.
+
 Step 10K of 12: kernel file splits + named region rules. Branch
 `cursor/stage1-step10k-kernel-splits-20261222` from step 10 tip
 `dfe67a49`. No PR. Do not merge. Behaviour unchanged.

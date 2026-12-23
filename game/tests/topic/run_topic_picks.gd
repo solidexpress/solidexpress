@@ -1,0 +1,73 @@
+# Topic suite: picks. Checks moved verbatim from replan chunks.
+extends "res://tests/lib/sx_suite.gd"
+const FilmUI = preload("res://tests/lib/film_ui.gd")
+const C0 := preload("res://topic_src/chunk_replan11_dimhit.gd")
+const C1 := preload("res://topic_src/chunk_replan16_picks.gd")
+const C2 := preload("res://topic_src/chunk_replan17_selectbox.gd")
+const C3 := preload("res://topic_src/chunk_replan19_fillet_pick.gd")
+const C4 := preload("res://topic_src/chunk_replan21_pick.gd")
+const C5 := preload("res://topic_src/chunk_replan2_pointer.gd")
+const C6 := preload("res://topic_src/chunk_replan5_face.gd")
+const C7 := preload("res://topic_src/chunk_replan7_anchor.gd")
+const C8 := preload("res://topic_src/chunk_replan7_facepick.gd")
+
+
+func _reset_between_chunks() -> void:
+	status_log.clear()
+	FilmUI.reset_fail_count()
+	SxUi.reset_input_state()
+	for child in root.get_children():
+		child.queue_free()
+	await process_frame
+	await process_frame
+
+
+func _init() -> void:
+	print("topic picks")
+	FilmUI.reset_fail_count()
+	print("topic picks: chunk_replan11_dimhit")
+	var c0 = C0.new()
+	c0.host = self
+	await c0.run_chunk()
+	await _reset_between_chunks()
+	print("topic picks: chunk_replan16_picks")
+	var c1 = C1.new()
+	c1.host = self
+	await c1.run_chunk()
+	await _reset_between_chunks()
+	print("topic picks: chunk_replan17_selectbox")
+	var c2 = C2.new()
+	c2.host = self
+	await c2.run_chunk()
+	await _reset_between_chunks()
+	print("topic picks: chunk_replan19_fillet_pick")
+	var c3 = C3.new()
+	c3.host = self
+	await c3.run_chunk()
+	await _reset_between_chunks()
+	print("topic picks: chunk_replan21_pick")
+	var c4 = C4.new()
+	c4.host = self
+	await c4.run_chunk()
+	await _reset_between_chunks()
+	print("topic picks: chunk_replan2_pointer")
+	var c5 = C5.new()
+	c5.host = self
+	await c5.run_chunk()
+	await _reset_between_chunks()
+	print("topic picks: chunk_replan5_face")
+	var c6 = C6.new()
+	c6.host = self
+	await c6.run_chunk()
+	await _reset_between_chunks()
+	print("topic picks: chunk_replan7_anchor")
+	var c7 = C7.new()
+	c7.host = self
+	await c7.run_chunk()
+	await _reset_between_chunks()
+	print("topic picks: chunk_replan7_facepick")
+	var c8 = C8.new()
+	c8.host = self
+	await c8.run_chunk()
+	await _reset_between_chunks()
+	finish()
