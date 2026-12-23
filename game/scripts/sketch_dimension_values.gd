@@ -263,7 +263,7 @@ func _restore_driving_angles() -> void:
 		if ids.size() < 2:
 			continue
 		var want = float(dim.get("value", 0.0))
-		var got = sm._lines_signed_angle(str(ids[0]), str(ids[1]))
+		var got = sm._ensure_smart_dim()._lines_signed_angle(str(ids[0]), str(ids[1]))
 		var err = absf(got - want)
 		err = minf(err, absf(err - TAU))
 		if err > deg_to_rad(0.05):

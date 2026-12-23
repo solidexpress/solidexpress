@@ -2448,7 +2448,7 @@ func apply_chrome_dimension(mm_or_deg: float) -> bool:
 	if selected.size() == 2:
 		var t0 := str(sketch.entity_info(selected[0]).get("type", ""))
 		var t1 := str(sketch.entity_info(selected[1]).get("type", ""))
-		if t0 == "line" and t1 == "line" and not _lines_parallel(selected[0], selected[1]):
+		if t0 == "line" and t1 == "line" and not _ensure_smart_dim()._lines_parallel(selected[0], selected[1]):
 			var cid := _angle_cid_between(selected[0], selected[1])
 			if cid != "":
 				return _set_angle_cid(cid, rad)
@@ -2893,79 +2893,11 @@ func _offset_click(uv: Vector2) -> void:
 func _pattern_centre_click(uv: Vector2) -> void:
 	return _ensure_ops()._pattern_centre_click(uv)
 
-func _smart_dim_kind(ref: Dictionary) -> SmartDimTable.End:
-	return _ensure_smart_dim()._smart_dim_kind(ref)
-
-
 
 const SMART_DIM_PICK_HINT := "Smart Dim: first pick set — click the second circle's centre or edge (Esc drops it)"
 const SMART_DIM_MISS_HINT := "Smart Dim: nothing there — first pick kept, click the second circle's centre or edge (Esc drops it)"
 const SMART_DIM_SAME_HINT := "Smart Dim: pick a different circle — first pick kept"
-func _click_smart_dim(pos2: Vector2) -> void:
-	return _ensure_smart_dim()._click_smart_dim(pos2)
 
-func _center_ref_near(pos2: Vector2) -> Dictionary:
-	return _ensure_smart_dim()._center_ref_near(pos2)
-
-func _lines_signed_angle(id_a: String, id_b: String) -> float:
-	return _ensure_smart_dim()._lines_signed_angle(id_a, id_b)
-
-func _smart_dim_between(a: Dictionary, b: Dictionary) -> void:
-	return _ensure_smart_dim()._smart_dim_between(a, b)
-
-func _dispatch_smart_dim(channel: SmartDimTable.Channel, a: Dictionary, b: Dictionary) -> bool:
-	return _ensure_smart_dim()._dispatch_smart_dim(channel, a, b)
-
-func _drop_solo_line_length(entity_id: String) -> void:
-	return _ensure_smart_dim()._drop_solo_line_length(entity_id)
-
-func _lines_parallel(ida: String, idb: String) -> bool:
-	return _ensure_smart_dim()._lines_parallel(ida, idb)
-
-func _constraint_joins(kind: String, ida: String, idb: String) -> bool:
-	return _ensure_smart_dim()._constraint_joins(kind, ida, idb)
-
-func _apply_parallel_distance_dim(ida: String, idb: String, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_parallel_distance_dim(ida, idb, intent)
-
-func _apply_smart_dim_single(ref: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_smart_dim_single(ref, intent)
-
-func _apply_line_length_dim(ref: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_line_length_dim(ref, intent)
-
-func _apply_diameter_dim(ref: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_diameter_dim(ref, intent)
-
-func _apply_radius_dim(ref: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_radius_dim(ref, intent)
-
-func _drop_size_constraints(entity_id: String, type: String) -> void:
-	return _ensure_smart_dim()._drop_size_constraints(entity_id, type)
-
-func _apply_point_line_dim(a: Dictionary, b: Dictionary, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_point_line_dim(a, b, intent)
-
-func _apply_centre_distance_dim(ida: String, idb: String, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_centre_distance_dim(ida, idb, intent)
-
-func _apply_angle_dim(ida: String, idb: String, intent: Dictionary) -> void:
-	return _ensure_smart_dim()._apply_angle_dim(ida, idb, intent)
-
-func _tag_label_anchor(intent: Dictionary, ids: Array) -> void:
-	return _ensure_smart_dim()._tag_label_anchor(intent, ids)
-
-func _emit_dimension_edit(index: int) -> void:
-	return _ensure_smart_dim()._emit_dimension_edit(index)
-
-func _reemit_dimension_edit(index: int) -> void:
-	return _ensure_smart_dim()._reemit_dimension_edit(index)
-
-func _distance_dim_index_for(ida: String, idb: String) -> int:
-	return _ensure_smart_dim()._distance_dim_index_for(ida, idb)
-
-func _point_xy(ref: Dictionary) -> Vector2:
-	return _ensure_smart_dim()._point_xy(ref)
 
 func refresh_dof_state() -> void:
 	return _ensure_constrain().refresh_dof_state()

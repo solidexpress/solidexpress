@@ -861,7 +861,7 @@ func _dimension_claims_click(pos2: Vector2, hit: int) -> bool:
 	var sm = host
 	if hit < 0:
 		return false
-	if sm.tool == SketchMode.Tool.SMART_DIM and not sm._center_ref_near(pos2).is_empty():
+	if sm.tool == SketchMode.Tool.SMART_DIM and not sm._ensure_smart_dim()._center_ref_near(pos2).is_empty():
 		return false
 	if sm._ensure_label_layout()._radius_label_on_own_rim(hit, pos2):
 		return false

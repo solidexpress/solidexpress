@@ -14,7 +14,7 @@ func run_chunk() -> void:
 	var sm: SketchMode = main.sketch_mode
 	var origin_id: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
 	var head_id: String = sm.sketch.add_circle(17.6, 0.0, 22.5)
-	sm._smart_dim_between({"entity": origin_id, "role": "center"}, {"entity": head_id, "role": "center"})
+	sm._ensure_smart_dim()._smart_dim_between({"entity": origin_id, "role": "center"}, {"entity": head_id, "role": "center"})
 	var idx := -1
 	for i in sm.dimensions.size():
 		if str(sm.dimensions[i].get("type", "")) == "distance":
@@ -29,7 +29,7 @@ func run_chunk() -> void:
 
 	var far_id: String = sm.sketch.add_circle(-60.0, 40.0, 8.0)
 	var near_id: String = sm.sketch.add_circle(-20.0, 40.0, 6.0)
-	sm._smart_dim_between({"entity": far_id, "role": "center"}, {"entity": near_id, "role": "center"})
+	sm._ensure_smart_dim()._smart_dim_between({"entity": far_id, "role": "center"}, {"entity": near_id, "role": "center"})
 	var fc: Vector2 = sm.sketch.entity_info(far_id)["center"]
 	check(fc.distance_to(Vector2(-60.0, 40.0)) < 1e-6, "circles away from the origin are not pinned (got %s)" % str(fc))
 	sm._ensure_click_targets()._set_selected([origin_id])

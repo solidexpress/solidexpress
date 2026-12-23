@@ -611,7 +611,7 @@ func _seat_handle_on_c_pad() -> void:
 		if ell_id == "" or not sm.sketch.has_method("add_constraint"):
 			continue
 		var role = "start" if west_is_start else "end"
-		if sm._constraint_joins("coincident", str(id), ell_id):
+		if sm._ensure_smart_dim()._constraint_joins("coincident", str(id), ell_id):
 			continue
 		sm.sketch.add_constraint("coincident", [
 			{"entity": str(id), "role": role},

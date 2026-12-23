@@ -676,7 +676,7 @@ static func _type_angle_callout(ctx: FilmContext, text: String) -> bool:
 	var t1 := str(sm.sketch.entity_info(sm.selected[1]).get("type", ""))
 	if t0 != "line" or t1 != "line":
 		return false
-	if sm._lines_parallel(sm.selected[0], sm.selected[1]):
+	if sm._ensure_smart_dim()._lines_parallel(sm.selected[0], sm.selected[1]):
 		return false
 	var rects: Array = sm.dimension_label_screen_rects() if sm.has_method("dimension_label_screen_rects") else []
 	var hit: Dictionary = {}

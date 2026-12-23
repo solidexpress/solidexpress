@@ -24,8 +24,8 @@ func _boot_and_run() -> void:
 	var b := _add_sized_circle(sm, Vector2(200.0, 0.0), 22.5)
 	check(a != "" and b != "", "Ø20 at the origin and Ø45 on +X")
 	sm._ensure_click_targets()._set_selected([a, b])
-	sm._smart_dim_between({"entity": a, "role": "center"}, {"entity": b, "role": "center"})
-	var idx := sm._distance_dim_index_for(a, b)
+	sm._ensure_smart_dim()._smart_dim_between({"entity": a, "role": "center"}, {"entity": b, "role": "center"})
+	var idx := sm._ensure_smart_dim()._distance_dim_index_for(a, b)
 	check(idx >= 0, "centre-to-centre dimension exists")
 	if idx >= 0:
 		sm.set_dimension_value(idx, 200.0)

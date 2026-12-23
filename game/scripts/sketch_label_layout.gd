@@ -98,7 +98,7 @@ func _point_line_label_value(ids: Array) -> float:
 	if line_id == "" or point_id == "":
 		return -1.0
 	var li: Dictionary = sm.sketch.entity_info(line_id)
-	var p = sm._point_xy({"entity": point_id, "role": "center"})
+	var p = sm._ensure_smart_dim()._point_xy({"entity": point_id, "role": "center"})
 	return SketchGeom.point_line_distance(p, li["start"], li["end"])
 
 
@@ -110,7 +110,7 @@ func _dimension_display_value(dim: Dictionary) -> float:
 	# Angle and diameter must win over measured_value: two lines report the
 	# endpoint gap, and a circle reports radius, neither of which is the dim.
 	if type == "angle" and ids.size() >= 2 and sm.sketch != null:
-		var signed = sm._lines_signed_angle(str(ids[0]), str(ids[1]))
+		var signed = sm._ensure_smart_dim()._lines_signed_angle(str(ids[0]), str(ids[1]))
 		if sm._ensure_jaw_trim()._dimension_is_jaw_angle(dim):
 			return rad_to_deg(sm._ensure_jaw_trim()._normalize_jaw_angle_rad(signed))
 		return rad_to_deg(signed)

@@ -188,7 +188,7 @@ func _test_stale_fill_and_frame(ctx: FilmContext) -> void:
 	sm._redraw()
 	await process_frame
 	check(_fill_near(sm, Vector2(40, 0), 12.0), "contour fill covers the circle at x=40 before the edit")
-	sm._smart_dim_between({"entity": c0, "role": "center"}, {"entity": c1, "role": "center"})
+	sm._ensure_smart_dim()._smart_dim_between({"entity": c0, "role": "center"}, {"entity": c1, "role": "center"})
 	await process_frame
 	await process_frame
 	await process_frame

@@ -270,7 +270,7 @@ func _boot_a3() -> FilmContext:
 	var a: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
 	var b: String = sm.sketch.add_circle(200.0, 0.0, 22.5)
 	check(a != "" and b != "", "Ø20 at the origin and Ø45 at (200, 0)")
-	sm._smart_dim_between({"entity": a, "role": "center"}, {"entity": b, "role": "center"})
+	sm._ensure_smart_dim()._smart_dim_between({"entity": a, "role": "center"}, {"entity": b, "role": "center"})
 	sm._redraw()
 	await host.process_frame
 	# The helper opens the dim editor; a walker dismisses it after reading 200.

@@ -306,7 +306,7 @@ func click(pos2: Vector2) -> void:
 	# entities. The text rect still opens the editor. The curve wins when
 	# the pointer is on it and only the halo matches.
 	if dhit_raw >= 0 and sm._length_override < 0.0 and sm._ensure_click_targets()._dimension_claims_click(pos2, dhit_raw):
-		sm._emit_dimension_edit(dhit_raw)
+		sm._ensure_smart_dim()._emit_dimension_edit(dhit_raw)
 		return
 	# TRIM/EXTEND need the raw pick along the curve; snap would pull away.
 	if sm.tool != SketchMode.Tool.TRIM and sm.tool != SketchMode.Tool.EXTEND:
@@ -348,7 +348,7 @@ func click(pos2: Vector2) -> void:
 				sm.select_constraint("")
 			var dhit = sm.dimension_hit(select_pos)
 			if dhit >= 0 and sm._ensure_click_targets()._dimension_claims_click(select_pos, dhit):
-				sm._emit_dimension_edit(dhit)
+				sm._ensure_smart_dim()._emit_dimension_edit(dhit)
 				return
 			sm._ensure_click_targets()._select_at(select_pos)
 			sm.selection_actions_needed.emit()
@@ -485,7 +485,7 @@ func click(pos2: Vector2) -> void:
 				sm._tool_points.clear()
 				sm._redraw()
 		SketchMode.Tool.SMART_DIM:
-			sm._click_smart_dim(pos2)
+			sm._ensure_smart_dim()._click_smart_dim(pos2)
 		SketchMode.Tool.CONVERT:
 			sm._convert_edge_click(pos2)
 		SketchMode.Tool.OFFSET:
@@ -768,7 +768,7 @@ func _drive_three_point_radius(aid: String, typed: bool) -> void:
 	if rcid == "":
 		return
 	sm._record_dimension("radius", [aid], r, rcid)
-	sm._tag_label_anchor({"label_anchor": "rim"}, [aid])
+	sm._ensure_smart_dim()._tag_label_anchor({"label_anchor": "rim"}, [aid])
 	sm._last_commit_text = "Arc · Three Point R%.4f%s" % [r, " — typed" if typed else ""]
 	sm.status.emit(sm._last_commit_text)
 	sm._redraw()
@@ -778,7 +778,7 @@ func _drive_three_point_radius(aid: String, typed: bool) -> void:
 	for i in range(sm.dimensions.size() - 1, -1, -1):
 		var dim: Dictionary = sm.dimensions[i]
 		if str(dim.get("type", "")) == "radius" and str(dim.get("cid", "")) == rcid:
-			sm._emit_dimension_edit(i)
+			sm._ensure_smart_dim()._emit_dimension_edit(i)
 			break
 
 
@@ -1033,7 +1033,7 @@ func _add_angle_to_horizontal(line_id: String, through: Vector2, pt_id: String =
 		sm.sketch.add_constraint("point_on_line", [
 			{"entity": pt_id, "role": "self"},
 			{"entity": xid, "role": "self"}], 0.0)
-	var ang = sm._lines_signed_angle(xid, line_id)
+	var ang = sm._ensure_smart_dim()._lines_signed_angle(xid, line_id)
 	var cid: String = sm.sketch.add_constraint("angle", [
 		{"entity": xid, "role": "self"},
 		{"entity": line_id, "role": "self"}], ang, true)

@@ -32,7 +32,7 @@ func _run() -> void:
 	await FilmUI.enter_sketch(ctx)
 	var c0: String = sm.sketch.add_circle(0.0, 0.0, 5.0)
 	var c1: String = sm.sketch.add_circle(30.0, 0.4, 8.0)
-	sm._smart_dim_between(
+	sm._ensure_smart_dim()._smart_dim_between(
 			{"entity": c0, "role": "center"},
 			{"entity": c1, "role": "center"})
 	sm.run_solve()
@@ -43,7 +43,7 @@ func _run() -> void:
 
 	var horiz_before := _horiz_total(sm)
 	var c2: String = sm.sketch.add_circle(30.0, 20.0, 4.0)
-	sm._smart_dim_between(
+	sm._ensure_smart_dim()._smart_dim_between(
 			{"entity": c0, "role": "center"},
 			{"entity": c2, "role": "center"})
 	sm.run_solve()

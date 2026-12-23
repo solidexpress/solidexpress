@@ -115,7 +115,7 @@ func test_one_click_angle_and_perp_floor() -> void:
 			"dimension_hit at label_pos + (0, 2.5) still returns the angle index (hit=%d)" % [
 				sm.dimension_hit(nudged) if ang_lp != null else -1])
 
-	sm._emit_dimension_edit(ang_i)
+	sm._ensure_smart_dim()._emit_dimension_edit(ang_i)
 	check(ix._dim_edit_popup != null and ix._dim_edit_popup.visible,
 			"one _emit_dimension_edit makes DimEditPopup visible")
 
