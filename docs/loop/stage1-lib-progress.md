@@ -87,6 +87,12 @@ Catch2 `[rules]` **4** new cases + existing regions. `[sketch]` **60**.
 
 Added: never iterate an unordered map/set into the solver or OCCT without sorting by a stable id first. Solver and booleans run single-threaded in CI.
 
+### Step 10K full gate (pre-confirm_all)
+
+Kernel **526/0** (12133 asserts) vs baseline **518/0** (12099) — +8 cases (4 named region steps + 4 D7 rules). sxvoice **1/0** (8 asserts). Catch2 `[sketch],[determinism],[rules],[regions]` **63/0**. `_bind_methods` byte-identical to `dfe67a49` (304 lines). Largest C++ **2949 → 1554** (`sketch_tools.cpp`, pre-existing). New files all ≤1404. Lint 282 ok. Ratchet: tutorial_hits **505 → 502** (comment hygiene). 10K-a film suites **5/0** (film_spanner 12/0 bbox 281.437×54.606×10.000, C+handle+ring n=3 areas 3999.4/1495.7/275.2; convert_entities 4/0; contours 53/0; offset suites green). confirm_all next (`SX_CONFIRM_DIR=build/confirm-stage1-s10k SX_WALK_JOBS=2`).
+
+- step 10K, kernel **526/0** (was 518); bind_methods identical; film 5/0; ratchet tutorial 505→502; confirm_all in flight
+
 Step 10 of 12: SelectionStrip + PointerGesture; slim main.gd; test
 bridge out. Branch `cursor/stage1-step10-strip-gesture-main-bridge-20261222`
 from `origin/main` `f0d23bf7` (step 9 #299). No C++ splits (those are 10K).
