@@ -65,7 +65,7 @@ func places_on_model() -> bool:
 ## Esc with a first anchor placed: drop the anchor and keep the sketch session.
 func cancel_pending_draw() -> void:
 	var sm = host
-	sm._hide_infer_hint()
+	sm._ensure_snap_infer()._hide_infer_hint()
 	sm._tool_points.clear()
 	sm._length_override = -1.0
 	_update_preview()
@@ -138,7 +138,7 @@ func _try_close_open_chain(tol: float = 0.5, force: bool = false) -> void:
 			or open_pts[0].distance_to(open_pts[1]) <= maxf(tol * 8.0, 5.0)):
 		var lid: String = sm.sketch.add_line(open_pts[0].x, open_pts[0].y,
 				open_pts[1].x, open_pts[1].y)
-		sm._infer_line(lid, open_pts[0], open_pts[1])
+		sm._ensure_snap_infer()._infer_line(lid, open_pts[0], open_pts[1])
 		sm._redraw()
 		sm.status.emit("Closed open profile for Extrude")
 
@@ -377,8 +377,8 @@ func click(pos2: Vector2) -> void:
 					sm._ensure_jaw_trim()._drop_replaced_jaw_cutter_construction(lid)
 					# Two-point centreline: do not extend the next click.
 					sm._tool_points.clear()
-				sm._infer_line(lid, a, b)
-				sm._hide_infer_hint()
+				sm._ensure_snap_infer()._infer_line(lid, a, b)
+				sm._ensure_snap_infer()._hide_infer_hint()
 				if as_centreline:
 					sm._ensure_jaw_trim()._drop_stale_dimensions()
 				sm._redraw()
@@ -464,7 +464,7 @@ func click(pos2: Vector2) -> void:
 			if sm._tool_points.size() == 3:
 				var eid = SketchEllipse.build(sm.sketch, sm._tool_points[0], sm._tool_points[1], sm._tool_points[2])
 				if eid != "":
-					sm._coincident_ellipse_to_path(eid, sm._tool_points[0])
+					sm._ensure_snap_infer()._coincident_ellipse_to_path(eid, sm._tool_points[0])
 					if sm.infer_enabled:
 						SketchOriginAnchor.apply(sm.sketch, [eid], "ellipse", sm._tool_points[0])
 					var info: Dictionary = sm.sketch.entity_info(eid)
@@ -821,7 +821,7 @@ func _click_arc(pos2: Vector2) -> void:
 				var p3 = sm._tool_points[2]
 				var typed = _point_from_length
 				var aid = SketchTangentArc.add_three_point(
-						sm.sketch, p1, p2, p3, sm._snap_radius())
+						sm.sketch, p1, p2, p3, sm._ensure_snap_infer()._snap_radius())
 				if aid != "":
 					_drive_three_point_radius(aid, typed)
 				sm._tool_points.clear()
@@ -830,7 +830,7 @@ func _click_arc(pos2: Vector2) -> void:
 			if sm._tool_points.size() == 2:
 				var start_pt = sm._tool_points[0]
 				var end_pt = sm._tool_points[1]
-				var aid = SketchTangentArc.build(sm.sketch, start_pt, end_pt, sm._snap_radius())
+				var aid = SketchTangentArc.build(sm.sketch, start_pt, end_pt, sm._ensure_snap_infer()._snap_radius())
 				if aid != "":
 					var info: Dictionary = sm.sketch.entity_info(aid)
 					sm.remember_numeric(float(info.get("radius", 0.0)))
@@ -1154,7 +1154,7 @@ func _set_arc_ends(id: String, c: Vector2, r: float, sa: float, ea: float) -> vo
 ## Double-click or right-click ends a line chain / commits a spline.
 func end_chain() -> void:
 	var sm = host
-	sm._hide_infer_hint()
+	sm._ensure_snap_infer()._hide_infer_hint()
 	if sm.tool == SketchMode.Tool.SPLINE and sm._spline_pts.size() >= 2:
 		sm._ensure_ops()._commit_spline()
 	elif _auto_close and (sm.tool == SketchMode.Tool.LINE or sm.tool == SketchMode.Tool.CENTERLINE):

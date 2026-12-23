@@ -713,7 +713,7 @@ func hover(pos2: Vector2) -> void:
 	if sm.tool == SketchMode.Tool.TRIM:
 		sm._trim_hover_id = _nearest_trim_entity_at(pos2)
 		sm._hover = pos2
-		sm._hide_infer_hint()
+		sm._ensure_snap_infer()._hide_infer_hint()
 		sm._ensure_draw()._update_preview()
 		sm._ensure_label_layout()._sync_coincident_glyphs()
 		return
@@ -721,7 +721,7 @@ func hover(pos2: Vector2) -> void:
 	_set_hovered_dimension(pos2)
 	var tip = effective_hover()
 	if sm._infer_label != null:
-		var hint = sm._infer_hint_text(tip)
+		var hint = sm._ensure_snap_infer()._infer_hint_text(tip)
 		sm._infer_label.visible = hint != ""
 		if hint != "":
 			sm._infer_label.text = hint

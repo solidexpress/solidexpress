@@ -67,7 +67,7 @@ func shaft_lines_selected() -> int:
 		# pin_tangent: the centre-distance already carries a horizontal, so a
 		# point-on-circle at the tangent contact duplicates the tangent and
 		# the typed radius (PlaneGCS reports that as redundant / conflicting).
-		sm._infer_line(lid, pa, pb, true)
+		sm._ensure_snap_infer()._infer_line(lid, pa, pb, true)
 		lids.append(lid)
 		geos.append({"start": pa, "end": pb})
 		added += 1

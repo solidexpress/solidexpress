@@ -503,7 +503,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	# After the mouth is open the cutter is gone. A later Trim on the walls
 	# must not fall through to kernel trim (that reports a plain "Trimmed").
 	if _jaw_ids_alive():
-		sm._hide_infer_hint()
+		sm._ensure_snap_infer()._hide_infer_hint()
 		sm.status.emit("Jaw is already open — nothing left to trim here")
 		return true
 	var cutter = _jaw_cutter_for_click(pos2)
@@ -830,7 +830,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	sm._redraw()
 	sm._ensure_contour()._redraw_selected()
 	sm._trim_jaw_done_in_drag = true
-	sm._hide_infer_hint()
+	sm._ensure_snap_infer()._hide_infer_hint()
 	# Pre-trim region picks ([0,1] on the face) skip seal at Extrude and
 	# leave the Ø45 head uncut (AF 40.3). Empty = all closed regions.
 	var chrome = sm._sketch_chrome()

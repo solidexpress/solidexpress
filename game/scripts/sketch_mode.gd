@@ -1524,7 +1524,7 @@ func _undo_current_entry(label: String) -> Dictionary:
 
 
 func _restore_undo_entry(entry: Dictionary) -> String:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	var json := str(entry.get("json", ""))
 	var dims: Array = entry.get("dimensions", [])
 	_undo_restoring = true
@@ -1740,15 +1740,13 @@ signal tool_variant_changed
 signal selection_actions_needed
 ## Live rubber-band distance (mm) while a single-DOF draw step is active.
 signal preview_distance_changed(distance: float)
-func _hide_infer_hint() -> void:
-	return _ensure_snap_infer()._hide_infer_hint()
 
 
 
 func set_tool(t: Tool) -> void:
 	# Re-arming a tool spends the "next Esc leaves" promise. The tool-drop
 	# rung applies again until a new pending point is dropped.
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	_esc_exit_promised = false
 	if not _drag.is_empty():
 		end_drag()
@@ -1820,7 +1818,7 @@ func start_jaw_tool() -> void:
 
 
 func set_tool_variant(v: String) -> void:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	tool_variant = v
 	if tool == Tool.POLYGON and (v == "across_flats" or v == "vertex"):
 		_polygon_variant = v
@@ -2073,39 +2071,9 @@ func set_snap(on: bool) -> void:
 func set_infer(on: bool) -> void:
 	return _ensure_snap_infer().set_infer(on)
 
-func _snap_radius() -> float:
-	return _ensure_snap_infer()._snap_radius()
 
 func snap_point(p: Vector2) -> Vector2:
 	return _ensure_snap_infer().snap_point(p)
-
-func _last_tool_line_has_driving_angle() -> bool:
-	return _ensure_snap_infer()._last_tool_line_has_driving_angle()
-
-func _line_snap_armed() -> bool:
-	return _ensure_snap_infer()._line_snap_armed()
-
-func _snap_line_tangent(p: Vector2) -> Variant:
-	return _ensure_snap_infer()._snap_line_tangent(p)
-
-func _snap_line_on_circle(p: Vector2) -> Variant:
-	return _ensure_snap_infer()._snap_line_on_circle(p)
-
-func _circle_tangent_points(anchor: Vector2, c: Vector2, r: float) -> Array[Vector2]:
-	return _ensure_snap_infer()._circle_tangent_points(anchor, c, r)
-
-func _model_circle_centers() -> Array[Vector2]:
-	return _ensure_snap_infer()._model_circle_centers()
-
-func _kernel_plane_circles() -> Array:
-	return _ensure_snap_infer()._kernel_plane_circles()
-
-func _snap_endpoints(id: String) -> Array[Vector2]:
-	return _ensure_snap_infer()._snap_endpoints(id)
-
-func _snap_mid_centers(id: String) -> Array[Vector2]:
-	return _ensure_snap_infer()._snap_mid_centers(id)
-
 
 
 # --- selection & constraints ---
@@ -2195,13 +2163,6 @@ func pick_entity(id: String, additive: bool = false, role: String = "self", togg
 
 ## A click nearer an endpoint than the line midpoint stores that endpoint.
 ## Arc / ellipse major-axis ends are the same: the R20 hook and the 35 mm ellipse.
-
-
-func _coincident_ellipse_to_path(eid: String, centre: Vector2) -> void:
-	return _ensure_snap_infer()._coincident_ellipse_to_path(eid, centre)
-
-func _snap_blocked_by_curve(p: Vector2, centre: Vector2) -> bool:
-	return _ensure_snap_infer()._snap_blocked_by_curve(p, centre)
 
 
 ## True when `uv` is on live geometry. Empty-canvas clicks (walk 1 N21
@@ -2676,7 +2637,7 @@ func arm_refusal_exit_ladder() -> void:
 
 ## One status for the Esc that follows a refusal, or "" when not armed.
 func take_refusal_exit_ladder() -> String:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	if not _refusal_esc_ladder or not active:
 		return ""
 	_refusal_esc_ladder = false
@@ -2702,7 +2663,7 @@ func take_refusal_exit_ladder() -> String:
 
 ## Esc rungs before leaving the sketch: clear selection, then drop the tool.
 func esc_keep_sketch() -> String:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	if not active or sketch == null:
 		return ""
 	if tool == Tool.CONVERT or tool == Tool.OFFSET or tool == Tool.PATTERN:
@@ -2745,14 +2706,6 @@ func promote_propose(verb: String = "parallel") -> String:
 func propose_verbs() -> Array:
 	return _ensure_constrain().propose_verbs()
 
-func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false) -> void:
-	return _ensure_snap_infer()._infer_line(lid, a, b, pin_tangent)
-
-func _infer_tangent_at(lid: String, p: Vector2, seg: Vector2) -> String:
-	return _ensure_snap_infer()._infer_tangent_at(lid, p, seg)
-
-func _infer_on_circle(lid: String, role: String, p: Vector2) -> bool:
-	return _ensure_snap_infer()._infer_on_circle(lid, role, p)
 
 func _shaft_has_tangent_pin(lid: String, role: String) -> bool:
 	return _ensure_tutorial_repairs()._shaft_has_tangent_pin(lid, role)
@@ -2896,7 +2849,7 @@ func place_block(block_name: String, offset: Vector2) -> Array:
 
 ## Delete selected sketch entities (geometry).
 func delete_selected_entities() -> int:
-	_hide_infer_hint()
+	_ensure_snap_infer()._hide_infer_hint()
 	if selected.is_empty():
 		return 0
 	var n := 0
@@ -3085,8 +3038,6 @@ func delete_selected_constraint() -> bool:
 
 func dimension_hit(pos2: Vector2, rect_only: bool = false) -> int:
 	return _ensure_click_targets().dimension_hit(pos2, rect_only)
-func _infer_hint_text(p: Vector2) -> String:
-	return _ensure_snap_infer()._infer_hint_text(p)
 
 
 func _redraw() -> void:

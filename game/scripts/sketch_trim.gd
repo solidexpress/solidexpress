@@ -131,7 +131,7 @@ func _nearest_construction_line(p: Vector2, max_dist: float) -> Dictionary:
 func _model_circles() -> Array:
 	var sm = host
 	var out: Array = []
-	for row in sm._kernel_plane_circles():
+	for row in sm._ensure_snap_infer()._kernel_plane_circles():
 		var r = float(row.get("radius", 0.0))
 		if r < 0.4:
 			continue
@@ -204,7 +204,7 @@ func _ray_circle_point(origin: Vector2, direction: Vector2, center: Vector2, rad
 ## Power-trim drag: trim every entity the cursor crosses.
 func begin_trim_drag(pos2: Vector2) -> void:
 	var sm = host
-	sm._hide_infer_hint()
+	sm._ensure_snap_infer()._hide_infer_hint()
 	_free_trim_trail()
 	sm._trim_dragging = true
 	sm._trim_jaw_done_in_drag = false
