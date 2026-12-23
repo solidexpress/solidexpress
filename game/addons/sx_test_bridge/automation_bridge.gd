@@ -2482,28 +2482,26 @@ func _live_status_text() -> String:
 
 
 func _result_status_text() -> String:
-	var ui = _ui_build()
-	if ui != null:
-		var last := str(ui.get("last_result_status") or "")
-		if last != "":
-			return last
+	var ui := _ui_build()
+	if ui != null and ui.last_result_status != "":
+		return ui.last_result_status
 	return _live_status_text()
 
 
 func _hover_hint_text() -> String:
-	var ui = _ui_build()
+	var ui := _ui_build()
 	if ui == null:
 		return ""
-	return str(ui.get("_current_hint") or "")
+	return ui._current_hint
 
 
-func _ui_build():
+func _ui_build() -> MainUiBuild:
 	var main := _main()
 	if main == null:
 		return null
 	if main.has_method("_ensure_ui_build"):
-		return main._ensure_ui_build()
-	return main.get("ui_build")
+		return main._ensure_ui_build() as MainUiBuild
+	return main.get("ui_build") as MainUiBuild
 
 
 func _dof_text(main: Node) -> String:
