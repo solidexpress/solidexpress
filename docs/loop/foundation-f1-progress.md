@@ -56,10 +56,10 @@ was the start-commit build.
 | Gate | Count | Notes |
 |---|---|---|
 | 1 Kernel | **526/0** (12133) + sxvoice **8/0** | confirm_all `kernel.log` |
-| 2 Godot full | skip until confirm_all | 10K was **278/0** |
-| 3 Lint + ratchet | **282** suites ok (102 ci, 176 full, 4 known-red); ratchet **ok** (10 checked); lint_rung01_e2e clean | start commit |
-| 4 8-walk confirm | *running* `SX_WALK_JOBS=2` | 10K **77/44/46/32/36/46/46/48** |
-| 5 Critique | — | after product change |
+| 2 Godot full | **278/0** | confirm_all `godot.log`; no extra `make test-godot` |
+| 3 Lint + ratchet | **282** suites ok (102 ci, 176 full, 4 known-red); ratchet **ok** (10 checked); lint_e2e clean | start commit |
+| 4 8-walk confirm | **77/44/46/32/36/46/46/48** FAIL 0 | `SX_WALK_JOBS=2`; checkpoint off; 1280×800; EXIT 0 |
+| 5 Critique | 10K **9/10** | after product change |
 | 6 Side-effect snapshots | match start | no product change at baseline |
 
 10K recorded (same kernel SHA as this start): kernel **526/0** (12133),
@@ -91,8 +91,9 @@ Redundant / Too many unknowns.
 
 - F1-a bounded fuzz: done (11 product SetFuzzyValue sites).
 - F1-b LM retry: done.
-- F1-c result ids/state + CommandBus `note_kernel`: done (Godot suites after
-  baseline confirm_all).
+- F1-c result ids/state + CommandBus `note_kernel`: done. `run_command_bus.gd`
+  **44/0** (synthetic Redundant + live conflicting-distance Failed → log).
+  `sketch_constrain.run_solve` copies failed kernel `state`/`ids` onto the log.
 - F1-d diagnostics UI: not this pass.
 
 ## Findings
