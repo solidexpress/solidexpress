@@ -52,8 +52,8 @@ func test_centre_then_centre() -> void:
 	check(_distance_near(sm, 0.0, 0.5) < 0, "no zero-length distance dimension was made")
 
 	await _click_uv(ctx, vp, Vector2(200.0, 0.0))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not _pending(sm), "the second centre click completes the pick")
 	check(sm.selected.size() == 2, "both circles are selected after the dimension (got %d)" % sm.selected.size())
 	check(_distance_near(sm, 200.0, 0.5) >= 0, "a centre distance of 200 was dimensioned")
@@ -72,8 +72,8 @@ func test_centre_then_edge() -> void:
 	await _click_uv(ctx, vp, Vector2.ZERO)
 	check(_pending(sm), "first centre pick is pending")
 	await _click_uv(ctx, vp, Vector2(200.0, 22.5))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not _pending(sm), "an edge click on the second circle completes the pick")
 	check(sm.selected.size() == 2 and sm.selected.has(ids[0]) and sm.selected.has(ids[1]), "both circles are selected")
 	check(_distance_near(sm, 200.0, 0.5) >= 0, "the edge pick dimensions the centre distance, 200")
@@ -124,15 +124,15 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -142,8 +142,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -162,4 +162,4 @@ func _x11_key(vp: Viewport, keycode: Key) -> void:
 	up.physical_keycode = keycode
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

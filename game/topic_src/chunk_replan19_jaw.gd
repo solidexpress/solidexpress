@@ -30,12 +30,12 @@ func _preview_and_wide(snap: bool) -> void:
 	var ctr := Vector2(0, 0)
 	await _click_uv_local(ctx, ctr, "jaw centre")
 	_motion_uv(ctx, ctr)
-	await host.process_frame
+	await suite.process_frame
 	var n0 := _preview_verts(ctx)
 	check(n0 >= 8, "preview on centre has >= 8 verts (got %d)" % n0)
 	for dist in [0.5, 5.0, 20.0, 60.0]:
 		_motion_uv(ctx, Vector2(dist, 0))
-		await host.process_frame
+		await suite.process_frame
 		var n := _preview_verts(ctx)
 		check(n >= 8, "preview at %.1f mm has >= 8 verts (got %d)" % [dist, n])
 	var dir := Vector2(20, 20 * tan(deg_to_rad(5.0)))
@@ -139,12 +139,12 @@ func _empty_dof() -> void:
 	await _click_uv_local(ctx, Vector2(0, 0), "line a")
 	await _click_uv_local(ctx, Vector2(30, 0), "line b")
 	ctx.main.interaction.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	_log.clear()
 	await _push_chord(ctx.main.get_viewport(), KEY_A, true, false)
 	await _push_chord(ctx.main.get_viewport(), KEY_DELETE, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chip := _dof(ctx)
 	check(chip == "—", "empty DOF chip is — (got '%s')" % chip)
 	check(chip != "OK", "empty DOF is not OK")
@@ -153,8 +153,8 @@ func _empty_dof() -> void:
 
 func _edit_dim(ctx: FilmContext, text: String, width_first: bool) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var glyph := Vector2.INF
 	for entry in sm.dimension_label_screen_rects():
 		var shown := str(entry.get("text", ""))
@@ -169,14 +169,14 @@ func _edit_dim(ctx: FilmContext, text: String, width_first: bool) -> void:
 		return
 	_log.clear()
 	await _x11_click_screen_local(ctx.main.get_viewport(), glyph)
-	await host.process_frame
+	await suite.process_frame
 	for i in text.length():
 		var ch := text.unicode_at(i)
 		var code := (KEY_0 + (ch - 48)) as Key
 		await _push_char(ctx.main.get_viewport(), code, ch)
 	await _push_chord(ctx.main.get_viewport(), KEY_ENTER, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _preview_verts(ctx: FilmContext) -> int:
@@ -202,7 +202,7 @@ func _arm_jaw(ctx: FilmContext) -> void:
 	check(jaw != null, "Jaw tool is on the rail")
 	if jaw != null:
 		await _x11_click_screen_local(ctx.main.get_viewport(), jaw.get_global_rect().get_center())
-	await host.process_frame
+	await suite.process_frame
 
 
 func _dof(ctx: FilmContext) -> String:
@@ -240,8 +240,8 @@ func _x11_click_screen_local(vp: Viewport, pos: Vector2) -> void:
 	var up := down.duplicate() as InputEventMouseButton
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _push_char(vp: Viewport, code: Key, unicode: int) -> void:
@@ -256,7 +256,7 @@ func _push_char(vp: Viewport, code: Key, unicode: int) -> void:
 	up.pressed = false
 	up.unicode = 0
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_chord(vp: Viewport, keycode: Key, ctrl: bool, shift: bool) -> void:
@@ -271,18 +271,18 @@ func _push_chord(vp: Viewport, keycode: Key, ctrl: bool, shift: bool) -> void:
 	var up := down.duplicate() as InputEventKey
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	main.sketch_mode.status.connect(_on_status)
 	main.interaction.status.connect(_on_status)
@@ -312,5 +312,5 @@ func _saw(fragment: String) -> bool:
 func _shutdown(ctx: FilmContext) -> void:
 	if ctx != null and ctx.main != null:
 		ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

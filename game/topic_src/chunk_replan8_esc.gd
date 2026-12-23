@@ -23,7 +23,7 @@ func test_esc_ladder() -> void:
 	await _zoom(ctx, Vector3(0, 0, 0), 120.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await _click_uv(ctx, vp, Vector2.ZERO)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.has_pending_draw_point(), "one Circle click leaves a pending first point")
 	status_log.clear()
 	await _x11_key(vp, KEY_ESCAPE)
@@ -34,7 +34,7 @@ func test_esc_ladder() -> void:
 	check(entities == 0, "no circle was created by the dropped point (got %d entities)" % entities)
 	await _click_uv(ctx, vp, Vector2.ZERO)
 	await _click_uv(ctx, vp, Vector2(10, 0))
-	await host.process_frame
+	await suite.process_frame
 	var r := 0.0
 	for id in sm.sketch.entity_ids():
 		var info: Dictionary = sm.sketch.entity_info(id)
@@ -56,8 +56,8 @@ func test_one_click_face() -> void:
 	var vp: Viewport = ctx.main.get_viewport()
 	_add_rect(sm, 40.0, 30.0)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var doc = ctx.view.doc
 	var body: String = doc.body_ids()[0]
 	check(ctx.view.selected_body == body, "Extrude leaves the new body selected")
@@ -67,14 +67,14 @@ func test_one_click_face() -> void:
 	var palette_sketch := FilmUI.find_palette_sketch_button(ctx.main)
 	check(palette_sketch != null, "palette Sketch button exists")
 	await _x11_click(palette_sketch)
-	await host.process_frame
+	await suite.process_frame
 	check(ctx.main.interaction._picking_sketch_host, "Sketch with nothing selected arms the host pick")
 	check(ctx.main.status_label.text.contains("Select a face"), "status asks for a face (got %s)" % ctx.main.status_label.text)
 	var pt := FilmUI.model_to_screen(ctx, Vector3(30, 8, 10))
 	check(FilmUI.require_on_screen(ctx, pt, "top face click"), "the top face click is on screen")
 	await _x11_click_screen(vp, pt)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm.active and absf(sm.plane_origin.z - 10.0) < 0.5 and sm.plane_normal().z > 0.9,
 			"ONE click on the top face starts a sketch on z = 10")
@@ -97,8 +97,8 @@ func _top_zoom(ctx: FilmContext, pivot: Vector3, size_mm: float) -> void:
 	cam.pivot = ctx.main.model_space.to_global(pivot)
 	cam.distance = size_mm / (2.0 * tan(deg_to_rad(cam.fov) * 0.5))
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _status_has(needle: String) -> bool:
@@ -109,15 +109,15 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -127,8 +127,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -147,4 +147,4 @@ func _x11_key(vp: Viewport, keycode: Key) -> void:
 	up.physical_keycode = keycode
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

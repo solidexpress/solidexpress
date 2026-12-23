@@ -27,47 +27,47 @@ func _init() -> void:
 	FilmUI.reset_fail_count()
 	print("topic picks: chunk_replan11_dimhit")
 	var c0 = C0.new()
-	c0.host = self
+	c0.suite = self
 	await c0.run_chunk()
 	await _reset_between_chunks()
 	print("topic picks: chunk_replan16_picks")
 	var c1 = C1.new()
-	c1.host = self
+	c1.suite = self
 	await c1.run_chunk()
 	await _reset_between_chunks()
 	print("topic picks: chunk_replan17_selectbox")
 	var c2 = C2.new()
-	c2.host = self
+	c2.suite = self
 	await c2.run_chunk()
 	await _reset_between_chunks()
 	print("topic picks: chunk_replan19_fillet_pick")
 	var c3 = C3.new()
-	c3.host = self
+	c3.suite = self
 	await c3.run_chunk()
 	await _reset_between_chunks()
 	print("topic picks: chunk_replan21_pick")
 	var c4 = C4.new()
-	c4.host = self
+	c4.suite = self
 	await c4.run_chunk()
 	await _reset_between_chunks()
 	print("topic picks: chunk_replan2_pointer")
 	var c5 = C5.new()
-	c5.host = self
+	c5.suite = self
 	await c5.run_chunk()
 	await _reset_between_chunks()
 	print("topic picks: chunk_replan5_face")
 	var c6 = C6.new()
-	c6.host = self
+	c6.suite = self
 	await c6.run_chunk()
 	await _reset_between_chunks()
 	print("topic picks: chunk_replan7_anchor")
 	var c7 = C7.new()
-	c7.host = self
+	c7.suite = self
 	await c7.run_chunk()
 	await _reset_between_chunks()
 	print("topic picks: chunk_replan7_facepick")
 	var c8 = C8.new()
-	c8.host = self
+	c8.suite = self
 	await c8.run_chunk()
 	await _reset_between_chunks()
 	finish()

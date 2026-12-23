@@ -62,8 +62,8 @@ func _push_click(pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -71,16 +71,16 @@ func _push_click(pos: Vector2) -> void:
 		ev.position = pos
 		ev.global_position = pos
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _wheel_at(pos: Vector2, down: bool, notches: int) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = pos
 	motion.global_position = pos
-	host.root.push_input(motion)
-	await host.process_frame
+	suite.root.push_input(motion)
+	await suite.process_frame
 	for _i in notches:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_WHEEL_DOWN if down else MOUSE_BUTTON_WHEEL_UP
@@ -88,17 +88,17 @@ func _wheel_at(pos: Vector2, down: bool, notches: int) -> void:
 		ev.factor = 1.0
 		ev.position = pos
 		ev.global_position = pos
-		host.root.push_input(ev)
-		await host.process_frame
+		suite.root.push_input(ev)
+		await suite.process_frame
 		ev = InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_WHEEL_DOWN if down else MOUSE_BUTTON_WHEEL_UP
 		ev.pressed = false
 		ev.factor = 1.0
 		ev.position = pos
 		ev.global_position = pos
-		host.root.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		suite.root.push_input(ev)
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _rail_scroll_room(scroll: ScrollContainer) -> int:
@@ -114,12 +114,12 @@ func _scroll_btn_to_band(scroll: ScrollContainer, btn: Control, want_y: float) -
 	if scroll == null or btn == null:
 		return
 	scroll.ensure_control_visible(btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var c: Vector2 = btn.get_global_rect().get_center()
 	scroll.scroll_vertical = maxi(0, scroll.scroll_vertical + int(c.y - want_y))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _btn_center_visible(btn: Control, scroll: ScrollContainer) -> Vector2:
@@ -153,9 +153,9 @@ func _click_rail_button(main, label: String) -> Button:
 		return null
 	print("  click %s at (%.0f, %.0f) tool_before=%s hovered=%s" % [
 			label, pos.x, pos.y, str(main.sketch_mode.tool),
-			str(host.root.gui_get_hovered_control())])
+			str(suite.root.gui_get_hovered_control())])
 	await _push_click(pos)
-	var hovered := host.root.gui_get_hovered_control()
+	var hovered := suite.root.gui_get_hovered_control()
 	print("  after %s tool=%s status=`%s` hovered=%s pressed=%s" % [
 			label, str(main.sketch_mode.tool), _status_of(main), str(hovered),
 			str(btn.button_pressed)])
@@ -194,21 +194,21 @@ func _type_keys(text: String, press_enter: bool) -> void:
 			ev.keycode = code
 			ev.unicode = ch
 			ev.pressed = pressed
-			host.root.push_input(ev)
-			await host.process_frame
+			suite.root.push_input(ev)
+			await suite.process_frame
 	if not press_enter:
 		return
 	var enter := InputEventKey.new()
 	enter.keycode = KEY_ENTER
 	enter.pressed = true
-	host.root.push_input(enter)
-	await host.process_frame
+	suite.root.push_input(enter)
+	await suite.process_frame
 	enter = InputEventKey.new()
 	enter.keycode = KEY_ENTER
 	enter.pressed = false
-	host.root.push_input(enter)
-	await host.process_frame
-	await host.process_frame
+	suite.root.push_input(enter)
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _assert_tool_from_click(main, label: String, want_tool: int, hint_prefix: String) -> void:
@@ -229,13 +229,13 @@ func _assert_tool_from_click(main, label: String, want_tool: int, hint_prefix: S
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	main.sketch_mode.status.connect(func(m): _log.append(str(m)))
 	main.interaction.status.connect(func(m): _log.append(str(m)))
@@ -301,10 +301,10 @@ func _run() -> void:
 	var park := InputEventMouseMotion.new()
 	park.position = canvas
 	park.global_position = canvas
-	host.root.push_input(park)
-	await host.process_frame
-	await host.process_frame
-	var parked := host.root.gui_get_hovered_control()
+	suite.root.push_input(park)
+	await suite.process_frame
+	await suite.process_frame
+	var parked := suite.root.gui_get_hovered_control()
 	print("  parked hover=%s (want Interaction)" % str(parked))
 	check(parked == main.interaction,
 			"canvas park puts hover on Interaction (got %s)" % str(parked))
@@ -358,7 +358,7 @@ func _run() -> void:
 			"typed Slot length is not a bare Length … mm (got `%s`)" % _status_of(main))
 	check(absf(chrome.extrude_distance() - 20.0) < 0.01,
 			"typed Slot length does not change Extrude (got %.3f)" % chrome.extrude_distance())
-	await host.process_frame
+	await suite.process_frame
 	cc_label = chrome.find_child("RadiusLabel", true, false)
 	check(cc_label != null and cc_label.visible and str(cc_label.text) == "Radius",
 			"after typed Slot commit the blank is labelled Radius (got `%s`)" % [
@@ -393,5 +393,5 @@ func _run() -> void:
 		await _assert_tool_from_click(main, "Spline", SketchMode.Tool.SPLINE, "Spline —")
 
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

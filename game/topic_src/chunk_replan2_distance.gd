@@ -12,20 +12,20 @@ func run_chunk() -> void:
 	var banned := "set_extrude" + "_distance"
 	check(not src.contains(banned), "test source has no distance setter")
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx)
 	main._file_popup.id_pressed.emit(0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.sketch_mode.active, "sketch session is open")
 	await test_typed_dim_override(ctx)
 	await test_circle_has_no_diameter_prefix(ctx)
@@ -53,7 +53,7 @@ func test_typed_distance_without_enter(main) -> void:
 	check(sel == edit.text and sel != "",
 			"second click selects all (sel '%s' text '%s')" % [sel, edit.text])
 	await _type(edit, "7.5")
-	await host.process_frame
+	await suite.process_frame
 	check(readout != null and str(readout.text).contains("7.5"),
 			"readout contains 7.5 after typing (%s)" % (readout.text if readout else ""))
 	var got := {"dist": NAN, "fired": false, "rejected": false}
@@ -69,7 +69,7 @@ func test_typed_distance_without_enter(main) -> void:
 	check(btn != null, "Extrude button exists")
 	if btn != null:
 		btn.pressed.emit()
-	await host.process_frame
+	await suite.process_frame
 	chrome.finish_requested.disconnect(on_finish)
 	chrome.distance_rejected.disconnect(on_reject)
 	check(bool(got["fired"]), "Extrude pressed emitted finish_requested")
@@ -91,7 +91,7 @@ func test_append_distance_rejected(main) -> void:
 	await _click(edit)
 	await _click(edit)
 	await _type(edit, "20.07.5")
-	await host.process_frame
+	await suite.process_frame
 	var got := {"fired": false, "rejected": "", "count": 0}
 	var on_finish := func(_op: String, _distance: float, _end: String, _thin: float,
 			_thin_type: String, _flip: bool, _contours: Array) -> void:
@@ -104,7 +104,7 @@ func test_append_distance_rejected(main) -> void:
 	var btn := chrome.extrude_button()
 	if btn != null:
 		btn.pressed.emit()
-	await host.process_frame
+	await suite.process_frame
 	chrome.finish_requested.disconnect(on_finish)
 	chrome.distance_rejected.disconnect(on_reject)
 	check(not bool(got["fired"]), "append case does not emit finish_requested")
@@ -116,7 +116,7 @@ func test_typed_dim_override(ctx: FilmContext) -> void:
 	print("- typed dim 20 sets typed_dim_value and length override")
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool == SketchMode.Tool.POLYGON, "polygon tool is active")
 	check(sm.tool_variant == "across_flats",
 			"polygon variant is across_flats (got %s)" % sm.tool_variant)
@@ -128,8 +128,8 @@ func test_typed_dim_override(ctx: FilmContext) -> void:
 	await _zoom(ctx, Vector3.ZERO, 80.0)
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Hex centre")
 	await _hover_uv(ctx, Vector2(8, 0))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.has_single_dof_preview(),
 			"polygon preview is active (tool=%s points=%d)" % [
 				str(sm.tool), sm._tool_points.size() if sm else -1])
@@ -139,7 +139,7 @@ func test_typed_dim_override(ctx: FilmContext) -> void:
 	await _click(edit)
 	await _click(edit)
 	await _type(edit, "20")
-	await host.process_frame
+	await suite.process_frame
 	var typed: Variant = ctx.main.sketch_chrome.typed_dim_value()
 	check(typed != null and is_equal_approx(float(typed), 20.0),
 			"typed_dim_value is 20 (got %s)" % str(typed))
@@ -150,8 +150,8 @@ func test_circle_has_no_diameter_prefix(ctx: FilmContext) -> void:
 	print("- circle dim drops Ø prefix")
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	var dim: SpinBox = chrome.find_child("DimSpin", true, false)
 	check(dim != null, "DimSpin exists for circle")
@@ -174,20 +174,20 @@ func test_cut_does_not_clear_up_to_surface(main) -> void:
 	if op == null or end == null:
 		return
 	op.get_popup().index_pressed.emit(1)
-	await host.process_frame
+	await suite.process_frame
 	end.get_popup().index_pressed.emit(3)
-	await host.process_frame
+	await suite.process_frame
 	var btn := chrome.extrude_button()
 	check(end.selected == 3 and chrome.get_finish_end() == "to_face",
 			"Cut then Up To Surface leaves End on Up To Surface")
 	check(btn != null and btn.disabled, "Extrude disabled until a face is picked")
 	check(chrome.up_to_face_id == "", "face id empty after Cut then Up To Surface")
 	end.get_popup().index_pressed.emit(0)
-	await host.process_frame
+	await suite.process_frame
 	end.get_popup().index_pressed.emit(3)
-	await host.process_frame
+	await suite.process_frame
 	op.get_popup().index_pressed.emit(1)
-	await host.process_frame
+	await suite.process_frame
 	check(end.selected == 3 and chrome.get_finish_end() == "to_face",
 			"Up To Surface then Cut leaves End on Up To Surface")
 
@@ -198,7 +198,7 @@ func _hover_uv(ctx: FilmContext, uv: Vector2) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = screen
 	ctx.main.interaction._input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click(ctrl: Control) -> void:
@@ -208,7 +208,7 @@ func _click(ctrl: Control) -> void:
 	hover.position = pos
 	hover.global_position = pos
 	vp.push_input(hover)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -216,14 +216,14 @@ func _click(ctrl: Control) -> void:
 	down.global_position = pos
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type(edit: LineEdit, text: String) -> void:
@@ -245,11 +245,11 @@ func _key(vp: Viewport, code: Key, unicode: int) -> void:
 	ev.unicode = unicode
 	ev.pressed = true
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = code
 	rel.physical_keycode = code
 	rel.unicode = 0
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame

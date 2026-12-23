@@ -35,18 +35,18 @@ func _case_file_menu() -> void:
 	check(file_btn != null, "File menu button exists")
 	if file_btn != null:
 		_press_release(ctx.main.get_viewport(), file_btn.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		_push_key_local(ctx.main.get_viewport(), KEY_ESCAPE)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var y1 := _strip_top(ctx)
 	check(absf(y1 - y0) <= 1.0, "chip row y unchanged after File (%.1f -> %.1f)" % [y0, y1])
 	check(not _row_covers(_strip(ctx), pos), "chip row still clear of the Extrude pixel")
 	status_log.clear()
 	ctx.main.interaction.last_click_disposition = ""
 	_press_release(ctx.main.get_viewport(), pos)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.main.interaction.last_click_disposition == "drop:shield",
 			"second Extrude press is drop:shield (got '%s')" % ctx.main.interaction.last_click_disposition)
 	var types := _feature_types(ctx)
@@ -69,15 +69,15 @@ func _case_view_menu() -> void:
 	check(view_btn != null, "View menu button exists")
 	if view_btn != null:
 		_press_release(ctx.main.get_viewport(), view_btn.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		_push_key_local(ctx.main.get_viewport(), KEY_ESCAPE)
-		await host.process_frame
+		await suite.process_frame
 	var y1 := _strip_top(ctx)
 	check(absf(y1 - y0) <= 1.0, "chip row y unchanged after View (%.1f -> %.1f)" % [y0, y1])
 	check(not _row_covers(_strip(ctx), pos), "View menu did not park the row on Extrude")
 	ctx.main.interaction.last_click_disposition = ""
 	_press_release(ctx.main.get_viewport(), pos)
-	await host.process_frame
+	await suite.process_frame
 	check(ctx.main.interaction.last_click_disposition == "drop:shield",
 			"Extrude pixel after View is drop:shield (got '%s')" % ctx.main.interaction.last_click_disposition)
 	await _shutdown(ctx)
@@ -95,9 +95,9 @@ func _case_hud_view() -> void:
 	check(drop != null and drop.is_visible_in_tree(), "HUD View ▼ is visible")
 	if drop != null:
 		_press_release(ctx.main.get_viewport(), drop.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		_push_key_local(ctx.main.get_viewport(), KEY_ESCAPE)
-		await host.process_frame
+		await suite.process_frame
 	var y1 := _strip_top(ctx)
 	check(absf(y1 - y0) <= 1.0, "chip row y unchanged after HUD View (%.1f -> %.1f)" % [y0, y1])
 	check(not _row_covers(_strip(ctx), pos), "HUD View did not park the row on Extrude")
@@ -121,8 +121,8 @@ func _case_fillet_chip() -> void:
 	var vp: Viewport = ctx.main.get_viewport()
 	_motion(vp, fillet.get_global_rect().get_center())
 	_press_release(vp, fillet.get_global_rect().get_center())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var blob := _status_blob()
 	var label := str(ctx.main.status_label.text)
 	check(blob.begins_with("Fillet r=") or label.begins_with("Fillet r="),
@@ -130,7 +130,7 @@ func _case_fillet_chip() -> void:
 	check(absf(_strip_top(ctx) - y0) <= 1.0, "Fillet press did not move the chip row")
 	ctx.main.interaction.last_click_disposition = ""
 	_press_release(vp, pos)
-	await host.process_frame
+	await suite.process_frame
 	check(ctx.main.interaction.last_click_disposition != "drop:shield",
 			"Extrude pixel after Fillet is not drop:shield (got '%s')" % ctx.main.interaction.last_click_disposition)
 	await _shutdown(ctx)
@@ -146,12 +146,12 @@ func _case_canvas_ends_shield() -> void:
 	var vp: Viewport = ctx.main.get_viewport()
 	var ground := Vector2(700, 500)
 	_press_release(vp, ground)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	ctx.main.interaction.last_click_disposition = ""
 	_press_release(vp, pos)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.main.interaction.last_click_disposition == "model-click",
 			"Extrude pixel after canvas press is model-click (got '%s')" % ctx.main.interaction.last_click_disposition)
 	await _shutdown(ctx)
@@ -165,7 +165,7 @@ func _extrude_ready(ctx: FilmContext) -> Vector2:
 	sm.sketch.add_line(40, 20, 0, 20)
 	sm.sketch.add_line(0, 20, 0, 0)
 	sm.run_solve()
-	await host.process_frame
+	await suite.process_frame
 	var btn: Button = ctx.main.sketch_chrome.extrude_button()
 	check(btn != null and btn.is_visible_in_tree(), "Extrude button is visible")
 	if btn == null:
@@ -173,16 +173,16 @@ func _extrude_ready(ctx: FilmContext) -> Vector2:
 	var edit := ctx.main.sketch_chrome.find_child("DistanceLineEdit", true, false) as LineEdit
 	if edit != null:
 		_press_release(edit.get_viewport(), edit.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		for ch in [49, 48]:
 			await _push_char(edit.get_viewport(), ch)
 		await _push_key_await(edit.get_viewport(), KEY_ENTER)
 	var rect := btn.get_global_rect()
 	var pos := rect.position + Vector2(6.0, rect.size.y * 0.5)
 	_press_release(ctx.main.get_viewport(), pos)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	return pos
 
 
@@ -227,15 +227,15 @@ func _status_blob() -> String:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, host.root.size])
+	check(suite.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, suite.root.size])
 	status_log.clear()
 	main.interaction.status.connect(_on_status)
 	if main.ops_panel != null and main.ops_panel.has_signal("status"):
@@ -248,8 +248,8 @@ func _boot() -> FilmContext:
 func _shutdown(ctx: FilmContext) -> void:
 	if ctx != null and ctx.main != null:
 		ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _motion(vp: Viewport, pos: Vector2) -> void:
@@ -286,7 +286,7 @@ func _push_key_local(vp: Viewport, keycode: Key) -> void:
 
 func _push_key_await(vp: Viewport, keycode: Key) -> void:
 	_push_key_local(vp, keycode)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_char(vp: Viewport, unicode: int) -> void:
@@ -298,9 +298,9 @@ func _push_char(vp: Viewport, unicode: int) -> void:
 	down.pressed = true
 	down.echo = false
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := down.duplicate() as InputEventKey
 	up.pressed = false
 	up.unicode = 0
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

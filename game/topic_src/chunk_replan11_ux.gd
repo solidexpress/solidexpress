@@ -66,15 +66,15 @@ func _run() -> void:
 
 	if sm.active:
 		sm.cancel()
-		await host.process_frame
+		await suite.process_frame
 	var body: String = view.insert_primitive("box", Vector3.ZERO, Vector3(20, 10, 10))
-	await host.process_frame
+	await suite.process_frame
 	view.select_entity(body, "")
 	var ops = main.ops_panel
 	ops.set_dressup_radius(1.0)
 	ops.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var le: LineEdit = ix._strip_radius.get_line_edit()
 	le.text = "0.0"
 	ix._sync_strip_dressup_radius()
@@ -83,24 +83,24 @@ func _run() -> void:
 
 	main.show_timeline = true
 	main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 	var prim_fid: String = view.feature_of_body(body)
 	var prim_params = JSON.parse_string(_feature_params(view.doc, prim_fid))
 	if typeof(prim_params) == TYPE_DICTIONARY and not (prim_params as Dictionary).has("distance"):
 		pp.open(prim_fid)
-		await host.process_frame
+		await suite.process_frame
 	await FilmUI.enter_sketch(ctx)
 	sm.sketch.add_circle(0.0, 0.0, 8.0)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	main.show_timeline = true
 	main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 	var ex_fid := _first_fid(view.doc, "extrude")
 	pp.open(ex_fid)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dist_spin: SpinBox = pp._spin_for_key("distance")
 	var dist_edit: LineEdit = null if dist_spin == null else dist_spin.get_line_edit()
 	var sel_len := 0 if dist_edit == null else dist_edit.get_selected_text().length()
@@ -118,18 +118,18 @@ func _run() -> void:
 		esc.pressed = true
 		esc.echo = false
 		pp._unhandled_input(esc)
-		await host.process_frame
+		await suite.process_frame
 	check(not pp.visible, "Esc while Distance is focused hides the property panel")
 
 	pp.open(ex_fid)
-	await host.process_frame
+	await suite.process_frame
 	dist_spin = pp._spin_for_key("distance")
 	if dist_spin != null:
 		dist_spin.value = 14.0
-	await host.process_frame
+	await suite.process_frame
 	var previewed := 14.0 if dist_spin == null else float(dist_spin.value)
 	var kept_open := ix._commit_property_panel_on_deselect()
-	await host.process_frame
+	await suite.process_frame
 	var kept := _param_float(view.doc, ex_fid, "distance")
 	check(kept_open and not pp.visible and absf(kept - previewed) < 0.05,
 			"deselect hides the panel and keeps the previewed distance (vis=%s dist=%.3f want=%.3f)" % [
@@ -138,7 +138,7 @@ func _run() -> void:
 	await FilmUI.enter_sketch(ctx)
 	status_log.clear()
 	sm.cancel()
-	await host.process_frame
+	await suite.process_frame
 	check(str(main.status_label.text) == "Sketch cancelled" and not sm.active,
 			"cancel status is Sketch cancelled and session is inactive (got `%s` active=%s)" % [
 				str(main.status_label.text), str(sm.active)])
@@ -149,14 +149,14 @@ func _run() -> void:
 	main.current_path = save_path
 	status_log.clear()
 	main._save_current()
-	await host.process_frame
+	await suite.process_frame
 	var saved := _sxp_text(save_path)
 	check((saved.contains("\"type\": \"sketch\"") or saved.contains("sketch")) and sm.active,
 			"save of an open sketch writes a sketch feature and keeps the session (active=%s has_sketch=%s)" % [
 				str(sm.active), str(saved.contains("sketch"))])
 	if sm.active:
 		sm.cancel()
-		await host.process_frame
+		await suite.process_frame
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(save_path)
 
@@ -164,7 +164,7 @@ func _run() -> void:
 	sm.sketch.add_line(0.0, 0.0, 10.0, 0.0)
 	status_log.clear()
 	sm.exit_sketch()
-	await host.process_frame
+	await suite.process_frame
 	check(_status_has("Sketch saved") and not _status_has("Sketch cancelled"),
 			"exit_sketch on a drawn sketch emits Sketch saved and not Sketch cancelled (log: %s)" % str(status_log))
 
@@ -250,13 +250,13 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	status_log.clear()
 	listen_status(main)
@@ -272,7 +272,7 @@ func _sketch_key(ix: ViewportInteraction, keycode: int) -> void:
 	down.pressed = true
 	down.echo = false
 	ix._sketch_input(down)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_esc(vp: Viewport) -> void:
@@ -288,11 +288,11 @@ func _push_esc(vp: Viewport) -> void:
 	up.pressed = false
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

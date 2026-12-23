@@ -82,8 +82,8 @@ func _box(ctx: FilmContext, bridge) -> void:
 func _pose(ctx: FilmContext) -> void:
 	_push_key_local(ctx.main.get_viewport(), KEY_3)
 	_push_key_local(ctx.main.get_viewport(), KEY_F)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var cam = ctx.main.camera
 	var before := {
 		"target": cam.pivot,
@@ -108,8 +108,8 @@ func _pose(ctx: FilmContext) -> void:
 			await FilmUI.apply_extrude(ctx, -2.0)
 	_push_key_local(ctx.main.get_viewport(), KEY_3)
 	_push_key_local(ctx.main.get_viewport(), KEY_F)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(absf(cam.yaw - float(before["yaw"])) < 1e-2, "yaw matches the top view (Δ %.4f)" % absf(cam.yaw - float(before["yaw"])))
 	check(absf(cam.pitch - float(before["pitch"])) < 1e-2, "pitch matches the top view (Δ %.4f)" % absf(cam.pitch - float(before["pitch"])))
 	check(absf(cam.distance - float(before["distance"])) < 1.0, "distance stays with the framed top view")
@@ -134,8 +134,8 @@ func _jaw(ctx: FilmContext) -> void:
 	for uv in [ctr, ctr + dir * 22.0, ctr + nrm * 7.0]:
 		var screen: Vector2 = FilmUI.model_to_screen(ctx, sm.to_model(uv))
 		_click(ctx.main.get_viewport(), screen)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(str(ctx.main.status_label.text).begins_with("Jaw committed"), "jaw committed for glyphs")
 
 
@@ -151,32 +151,32 @@ func _drag(ctx: FilmContext, a: Vector2, b: Vector2) -> void:
 	down.position = a
 	down.global_position = a
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	motion = InputEventMouseMotion.new()
 	motion.position = b
 	motion.global_position = b
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = b
 	up.global_position = b
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	return ctx
 
 
@@ -221,5 +221,5 @@ func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float) -> void:
 	cam.pivot = ms.to_global(pivot) if ms != null else pivot
 	cam.distance = size_mm / (2.0 * tan(deg_to_rad(cam.fov) * 0.5))
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

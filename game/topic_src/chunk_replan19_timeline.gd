@@ -88,7 +88,7 @@ func _case_double_click() -> void:
 		var y0 := tl.get_global_rect().position.y
 		var pos := btn.get_global_rect().get_center()
 		_motion(ctx.main.get_viewport(), pos)
-		await host.process_frame
+		await suite.process_frame
 		var t0 := 900000 + i * 20000
 		_clock(ctx, t0)
 		ctx.main.interaction.last_click_disposition = ""
@@ -127,7 +127,7 @@ func _case_double_click() -> void:
 			check(absf(y_hold - y0) <= 1.0,
 					"repeat %d Timeline stays put at +599 ms (%.1f)" % [i, y_hold])
 			_clock(ctx, t0 + 80 + 600)
-			await host.process_frame
+			await suite.process_frame
 			ctx.main._flush_relayout_guard()
 			await _frames(2)
 			var y2 := tl.get_global_rect().position.y
@@ -185,7 +185,7 @@ func _case_radius() -> void:
 		return
 	var pos: Vector2 = edit.get_global_rect().get_center()
 	_motion(ctx.main.get_viewport(), pos)
-	await host.process_frame
+	await suite.process_frame
 	status_log.clear()
 	var t0 := 500000
 	_clock(ctx, t0)
@@ -225,24 +225,24 @@ func _build_wrench(ctx: FilmContext) -> Dictionary:
 	var sk_fid: String = doc.graph_add_sketch(sk)
 	var ex_fid: String = doc.graph_add_extrude(sk_fid, 10.0, false, "new", "")
 	view.graph_changed()
-	await host.process_frame
+	await suite.process_frame
 	var body := ""
 	var bodies: PackedStringArray = doc.body_ids()
 	if bodies.size() > 0:
 		body = bodies[0]
 	var host_fid := view.feature_of_body(body) if body != "" else ""
 	var edges: PackedStringArray = doc.get_edge_ids(body) if body != "" else PackedStringArray()
-	if host != "" and edges.size() > 0:
-		doc.graph_add_fillet(host, PackedStringArray([edges[0]]), 1.0)
+	if host_fid != "" and edges.size() > 0:
+		doc.graph_add_fillet(host_fid, PackedStringArray([edges[0]]), 1.0)
 		view.graph_changed()
-	await host.process_frame
+	await suite.process_frame
 	return {"extrude": ex_fid, "body": body, "sketch": sk_fid}
 
 
 func _open_distance(ctx: FilmContext, btn: Button) -> LineEdit:
 	var pos := btn.get_global_rect().get_center()
 	_motion(ctx.main.get_viewport(), pos)
-	await host.process_frame
+	await suite.process_frame
 	_clock(ctx, 100000)
 	_press(ctx.main.get_viewport(), pos, false)
 	_release(ctx.main.get_viewport(), pos)
@@ -332,20 +332,20 @@ func _push_key_local(vp: Viewport, code: Key) -> void:
 
 func _frames(n: int) -> void:
 	for _i in n:
-		await host.process_frame
+		await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, host.root.size])
+	check(suite.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, suite.root.size])
 	status_log.clear()
 	if main.interaction != null and main.interaction.has_signal("status"):
 		main.interaction.status.connect(_on_status)
@@ -362,7 +362,7 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx.main != null:
 		ctx.main._clock_override_msec = -1
 		ctx.main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 

@@ -177,9 +177,9 @@ func test_toggle_outside_jaw() -> void:
 
 func _boot():
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	main.view.clear_selection()
 	main._start_sketch()
 	status_log.clear()
@@ -191,5 +191,5 @@ func _boot():
 
 func _shutdown(main) -> void:
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

@@ -33,27 +33,27 @@ func _story() -> void:
 	await _case_tracing_off(ctx)
 	ctx.main._clock_override_msec = -1
 	ctx.main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	return ctx
 
 
 func _case_finish_popups(ctx: FilmContext) -> void:
 	print("- finish-bar Op, End, Thin")
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	check(chrome != null and chrome.visible, "sketch finish chrome is visible")
 	if chrome == null:
@@ -64,13 +64,13 @@ func _case_finish_popups(ctx: FilmContext) -> void:
 	check(thin != null and thin.is_visible_in_tree(), "Thin feature checkbox is visible")
 	if thin != null:
 		_click_at(thin.get_global_rect().get_center(), ctx)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var thin_type := chrome.find_child("ThinType", true, false) as OptionButton
 	check(thin_type != null and thin_type.is_visible_in_tree(), "Thin type dropdown is visible")
 	await _option_round(ctx, thin_type, "FinishThin", 1)
 	await _key(ctx, KEY_ESCAPE)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _option_round(ctx: FilmContext, opt: OptionButton, trace_name: String, index: int) -> void:
@@ -80,12 +80,12 @@ func _option_round(ctx: FilmContext, opt: OptionButton, trace_name: String, inde
 	var before := opt.selected
 	ctx.main.popup_trace_log = PackedStringArray()
 	_click_at(opt.get_global_rect().get_center(), ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup := opt.get_popup()
 	if popup == null or not popup.visible:
 		opt.show_popup()
-		await host.process_frame
+		await suite.process_frame
 	check(popup != null and popup.visible, "%s popup is open" % trace_name)
 	var show_line := "[popup-trace] t=%.3f show %s" % [float(CLOCK) / 1000.0, trace_name]
 	check(_log_has(ctx.main.popup_trace_log, show_line),
@@ -97,8 +97,8 @@ func _option_round(ctx: FilmContext, opt: OptionButton, trace_name: String, inde
 	popup.reset_size()
 	var y := popup.size.y * (float(index) + 0.5) / maxf(float(popup.item_count), 1.0)
 	_click_at(Vector2(popup.position) + Vector2(popup.size.x * 0.5, y), ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(opt.selected == index and opt.selected != before,
 			"%s choice is item %d (got %d)" % [trace_name, index, opt.selected])
 	var hide_line := "[popup-trace] t=%.3f hide %s" % [float(CLOCK) / 1000.0, trace_name]
@@ -117,16 +117,16 @@ func _case_hud_and_file(ctx: FilmContext) -> void:
 	ctx.main.popup_trace_log = PackedStringArray()
 	if drop != null:
 		_click_at(drop.get_global_rect().get_center(), ctx)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var show_line := "[popup-trace] t=%.3f show HudView" % (float(CLOCK) / 1000.0)
 	check(_log_has(ctx.main.popup_trace_log, show_line),
 			"show HudView (got %s)" % str(ctx.main.popup_trace_log))
 	check(not _log_contains(ctx.main.popup_trace_log, "hide HudView"),
 			"no hide HudView before Esc")
 	await _key(ctx, KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var hide_line := "[popup-trace] t=%.3f hide HudView" % (float(CLOCK) / 1000.0)
 	check(_log_has(ctx.main.popup_trace_log, hide_line),
 			"Esc hides HudView (got %s)" % str(ctx.main.popup_trace_log))
@@ -137,16 +137,16 @@ func _case_hud_and_file(ctx: FilmContext) -> void:
 	check(file_btn != null, "File menu button exists")
 	if file_btn != null:
 		_click_at(file_btn.get_global_rect().get_center(), ctx)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		if file_btn.get_popup() != null and not file_btn.get_popup().visible:
 			file_btn.show_popup()
-			await host.process_frame
+			await suite.process_frame
 	check(_log_contains(ctx.main.popup_trace_log, "show File"),
 			"File menu show (got %s)" % str(ctx.main.popup_trace_log))
 	await _key(ctx, KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_log_contains(ctx.main.popup_trace_log, "hide File"),
 			"File menu hide (got %s)" % str(ctx.main.popup_trace_log))
 
@@ -154,13 +154,13 @@ func _case_hud_and_file(ctx: FilmContext) -> void:
 func _case_hover(ctx: FilmContext) -> void:
 	print("- hover-trace change only")
 	await FilmUI.exit_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(8, 6, 3))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_release_focus(ctx)
 	await _key(ctx, KEY_F)
-	await host.process_frame
+	await suite.process_frame
 	ctx.view.select_entity("", "")
 	_release_focus(ctx)
 	ctx.main._clock_override_msec = CLOCK + 4000
@@ -171,20 +171,20 @@ func _case_hover(ctx: FilmContext) -> void:
 	ctx.main._clock_override_msec = CLOCK
 	_clear_hover(ctx)
 	_motion(ctx, face)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var face_line := "[hover-trace] t=%.3f target=%s" % [float(CLOCK) / 1000.0, FACE]
 	var hover_log := _hover_log(ctx)
 	check(_log_has(hover_log, face_line), "hover face (got %s)" % str(hover_log))
 	var n_face := _log_count(hover_log, "target=%s" % FACE)
 	_motion(ctx, face)
-	await host.process_frame
+	await suite.process_frame
 	hover_log = _hover_log(ctx)
 	check(_log_count(hover_log, "target=%s" % FACE) == n_face,
 			"same face does not trace again (got %s)" % str(hover_log))
 	_motion(ctx, ground)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	hover_log = _hover_log(ctx)
 	var none_line := "[hover-trace] t=%.3f target=none" % (float(CLOCK) / 1000.0)
 	check(_log_has(hover_log, none_line),
@@ -198,10 +198,10 @@ func _case_press_times(ctx: FilmContext) -> void:
 	ctx.main._clock_override_msec = 600000
 	var a := _empty_ground(ctx, Vector2.ZERO)
 	_click_at(a, ctx)
-	await host.process_frame
+	await suite.process_frame
 	ctx.main._clock_override_msec = 600400
 	_click_at(a + Vector2(30, 20), ctx)
-	await host.process_frame
+	await suite.process_frame
 	ctx.main._clock_override_msec = CLOCK
 	var log: PackedStringArray = ctx.main.interaction.press_trace_log
 	check(log.size() >= 2, "two presses were traced (got %d)" % log.size())
@@ -233,8 +233,8 @@ func _case_n16(ctx: FilmContext) -> void:
 	ctx.main._hint_tick()
 	face = _body_center(ctx, body)
 	_motion(ctx, face)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	ctx.main._hint_tick()
 	check(str(ctx.main.status_label.text) == FACE,
 			"pointer is on a face before key 0 (got '%s')" % ctx.main.status_label.text)
@@ -265,7 +265,7 @@ func _case_n16(ctx: FilmContext) -> void:
 	_release_focus(ctx)
 	await _key(ctx, KEY_0)
 	_motion(ctx, ground)
-	await host.process_frame
+	await suite.process_frame
 	check(_log_contains(_hover_log(ctx), "target=none"),
 			"leaving during the hold traces target=none (got %s)" % str(_hover_log(ctx)))
 	ctx.main._clock_override_msec = 804000
@@ -284,13 +284,13 @@ func _case_tracing_off(ctx: FilmContext) -> void:
 	var file_btn := _menu_button(ctx.main, "File")
 	if file_btn != null:
 		_click_at(file_btn.get_global_rect().get_center(), ctx)
-		await host.process_frame
+		await suite.process_frame
 		if file_btn.get_popup() != null and file_btn.get_popup().visible:
 			file_btn.get_popup().hide()
-			await host.process_frame
+			await suite.process_frame
 	var ground := _empty_ground(ctx, Vector2(400, 400))
 	_motion(ctx, ground)
-	await host.process_frame
+	await suite.process_frame
 	check(ctx.main.popup_trace_log.is_empty(),
 			"tracing off prints no popup-trace (got %s)" % str(ctx.main.popup_trace_log))
 	check(_hover_log(ctx).is_empty(),
@@ -448,4 +448,4 @@ func _key(ctx: FilmContext, code: Key) -> void:
 	up.physical_keycode = code
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

@@ -47,8 +47,8 @@ func _push_click(pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -56,8 +56,8 @@ func _push_click(pos: Vector2) -> void:
 		ev.position = pos
 		ev.global_position = pos
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(keycode: Key) -> void:
@@ -66,21 +66,21 @@ func _push_key_local(keycode: Key) -> void:
 		ev.keycode = keycode
 		ev.physical_keycode = keycode
 		ev.pressed = pressed
-		host.root.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		suite.root.push_input(ev)
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _scroll_btn_to_band(scroll: ScrollContainer, btn: Control, want_y: float) -> void:
 	if scroll == null or btn == null:
 		return
 	scroll.ensure_control_visible(btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var c: Vector2 = btn.get_global_rect().get_center()
 	scroll.scroll_vertical = maxi(0, scroll.scroll_vertical + int(c.y - want_y))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _btn_center_visible(btn: Control, scroll: ScrollContainer) -> Vector2:
@@ -192,7 +192,7 @@ func _assert_dirty(chrome: SketchContextChrome, what: String) -> void:
 
 
 func _assert_named(main, word: String, prev: String, what: String) -> void:
-	await host.process_frame
+	await suite.process_frame
 	var st := _status_of(main)
 	check(st.begins_with(word),
 			"%s status starts with `%s` (got `%s`)" % [what, word, st])
@@ -204,23 +204,23 @@ func _assert_named(main, word: String, prev: String, what: String) -> void:
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 
 	await _test_rail_and_keys(ctx, main)
 	await _test_circle_empty_and_chip(ctx, main)
 	await _test_finish_owner(ctx, main)
 
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _test_rail_and_keys(ctx: FilmContext, main) -> void:
@@ -241,12 +241,12 @@ func _test_rail_and_keys(ctx: FilmContext, main) -> void:
 		var word := _word_of_button(b)
 		var jaw := await _click_rail_label(main, "Jaw")
 		check(jaw != null, "`Jaw` is clickable before `%s`" % word)
-		await host.process_frame
+		await suite.process_frame
 		var prev := _status_of(main)
 		if word != "Trim":
 			var trim_btn := await _click_rail_label(main, "Trim")
 			check(trim_btn != null, "`Trim` is clickable before `%s`" % word)
-			await host.process_frame
+			await suite.process_frame
 			prev = _status_of(main)
 		var pos: Vector2 = await _click_control(main, b)
 		check(pos != Vector2.INF, "rail button `%s` is clickable at a visible position" % word)
@@ -255,7 +255,7 @@ func _test_rail_and_keys(ctx: FilmContext, main) -> void:
 	# Centerline is a Line chip, not a rail-array button.
 	var line_btn := await _click_rail_label(main, "Line")
 	check(line_btn != null, "Line is clickable before Centerline chip")
-	await host.process_frame
+	await suite.process_frame
 	var prev_line := _status_of(main)
 	var cl_chip := FilmUI.find_button(main.sketch_chrome, "Centerline")
 	check(cl_chip != null and cl_chip.is_visible_in_tree(), "Centerline chip is visible after Line")
@@ -270,12 +270,12 @@ func _test_rail_and_keys(ctx: FilmContext, main) -> void:
 	var park := InputEventMouseMotion.new()
 	park.position = canvas
 	park.global_position = canvas
-	host.root.push_input(park)
-	await host.process_frame
+	suite.root.push_input(park)
+	await suite.process_frame
 	for row in RAIL_SHORTCUTS:
 		var jaw2 := await _click_rail_label(main, "Jaw")
 		check(jaw2 != null, "Jaw before shortcut `%s`" % str(row[0]))
-		await host.process_frame
+		await suite.process_frame
 		var prev_k := _status_of(main)
 		await _push_key_local(row[1] as Key)
 		await _assert_named(main, str(row[2]), prev_k, "key `%s`" % str(row[0]))
@@ -289,12 +289,12 @@ func _test_circle_empty_and_chip(ctx: FilmContext, main) -> void:
 		sm = main.sketch_mode
 	var circ := await _click_rail_label(main, "Circle")
 	check(circ != null, "Circle rail button is clickable")
-	await host.process_frame
+	await suite.process_frame
 	var armed := _status_of(main)
 	check(armed.begins_with("Circle"),
 			"Circle arm status starts with Circle (got `%s`)" % armed)
 	main._on_status("")
-	await host.process_frame
+	await suite.process_frame
 	check(_status_of(main) == armed,
 			"_on_status(\"\") leaves the Circle sentence (got `%s`)" % _status_of(main))
 	var chip := FilmUI.find_button(main.sketch_chrome, "Three Point")
@@ -302,7 +302,7 @@ func _test_circle_empty_and_chip(ctx: FilmContext, main) -> void:
 			"Circle Three Point chip is visible")
 	if chip != null:
 		await _push_click(chip.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		var st := _status_of(main)
 		check(st.begins_with("Circle"),
 				"Three Point chip leaves a sentence that starts with Circle (got `%s`)" % st)
@@ -339,8 +339,8 @@ func _test_finish_owner(ctx: FilmContext, main) -> void:
 	# Re-open A: A is the owner only if nothing else took the bar. After B,
 	# A is a different sketch, so the bar is session defaults.
 	check(sm.begin_edit(fid_a), "begin_edit sketch A")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.active and sm.editing_fid == fid_a, "editing sketch A")
 	_assert_defaults(chrome, "re-open A (not owner after B)")
 
@@ -349,30 +349,30 @@ func _test_finish_owner(ctx: FilmContext, main) -> void:
 	_assert_dirty(chrome, "sketch A dirtied again")
 	var left_a := sm.exit_sketch()
 	check(left_a == fid_a, "exit A returns A's id")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.begin_edit(fid_b), "begin_edit sketch B")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.active and sm.editing_fid == fid_b, "editing sketch B")
 	_assert_defaults(chrome, "re-open B after a different owner")
 
 	# Item 5: Save As inside A keeps Cut / Up To Surface / 7.
 	if sm.active:
 		sm.exit_sketch()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(sm.begin_edit(fid_a), "begin_edit A for Save As")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_dirt_finish(chrome)
 	_assert_dirty(chrome, "A before Save As")
 	var path := "/tmp/sx-replan13-saveas.sxp"
 	DirAccess.remove_absolute(path)
 	main.current_path = path
 	main._save_current()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.active, "sketch session is still active after Save As")
 	check(sm.editing_fid == fid_a, "Save As re-enters the same sketch")
 	_assert_dirty(chrome, "Save As keeps Cut / Up To Surface / 7")
@@ -381,8 +381,8 @@ func _test_finish_owner(ctx: FilmContext, main) -> void:
 	# File → New still resets Op/End and clears the owner (distance is the
 	# new-sketch path, not File → New).
 	main._do_new()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_finish_op_text(chrome) == "New" and chrome.get_finish_end() == "blind",
 			"File → New resets Op/End to New / Blind (got %s / %s)" % [
 				_finish_op_text(chrome), chrome.get_finish_end()])

@@ -13,13 +13,13 @@ func run_chunk() -> void:
 	FilmUI.reset_fail_count()
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	var main = main_scene.instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	ctx.clock = FilmClock.new()
 	await FilmUI.ensure_test_viewport(ctx)
 	main.sketch_mode.status.connect(func(text: String) -> void:
@@ -41,21 +41,21 @@ func test_polygon_af_and_circle(ctx: FilmContext) -> void:
 	await _ground_sketch(ctx)
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool_variant == "across_flats",
 			"polygon variant is across_flats without a chip click (got %s)" % sm.tool_variant)
 	await _click_uv_local(ctx, Vector2.ZERO, "Hex centre")
 	await _hover_uv(ctx, Vector2(8, 0))
 	await _type_into_spin(ctx.main.sketch_chrome._dim_spin, "20")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_hex_flats(sm)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await _click_uv_local(ctx, Vector2.ZERO, "Circle centre")
 	await _hover_uv(ctx, Vector2(4, 0))
 	await _type_into_spin(ctx.main.sketch_chrome._dim_spin, "5")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var circ := _first_of(sm, "circle")
 	check(circ != "", "circle created")
 	if circ != "":
@@ -68,15 +68,15 @@ func test_polygon_af_and_circle(ctx: FilmContext) -> void:
 			"polygon restores across_flats after circle and rect (got %s)" % sm.tool_variant)
 	var vertex := FilmUI.find_button(ctx.main.sketch_chrome, "Vertex")
 	await FilmUI.click_control(ctx, vertex, FilmUICues.alert("Vertex", "Polygon vertex variant"))
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool_variant == "vertex",
 			"polygon remembers vertex across a circle re-arm (got %s)" % sm.tool_variant)
 	var af := FilmUI.find_button(ctx.main.sketch_chrome, "Across Flats")
 	await FilmUI.click_control(ctx, af, FilmUICues.alert("Across Flats", "Restore across flats"))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool_variant == "across_flats", "across flats chip sticks again")
 
 
@@ -121,9 +121,9 @@ func test_tangent_blank(ctx: FilmContext) -> void:
 	var before := _count_type(ctx, "extrude")
 	await FilmUI.click_control(ctx, chrome.extrude_button(),
 			FilmUICues.alert("Extrude", "Extrude tangent blank"))
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var st := _latest_status(ctx)
 	check(not st.contains("open profile") and not st.contains("open loop"),
 			"blank status is not an open profile (%s)" % st)
@@ -146,7 +146,7 @@ func test_centre_rect_dims(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	await _zoom(ctx, Vector3.ZERO, 120.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
-	await host.process_frame
+	await suite.process_frame
 	var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Center Three Point")
 	await FilmUI.click_control(ctx, chip, FilmUICues.alert("Center Three Point", "Centre rectangle"))
 	var along := Vector2(cos(deg_to_rad(30.0)), sin(deg_to_rad(30.0)))
@@ -154,7 +154,7 @@ func test_centre_rect_dims(ctx: FilmContext) -> void:
 	await _click_uv_local(ctx, Vector2.ZERO, "Rect centre")
 	await _click_uv_local(ctx, along * 30.0, "Rect long side")
 	await _click_uv_local(ctx, across * 8.0, "Rect half width")
-	await host.process_frame
+	await suite.process_frame
 	var built := _real_lines(sm)
 	check(built.size() == 4, "centre rect has 4 profile lines (got %d)" % built.size())
 	var cons := 0
@@ -205,7 +205,7 @@ func test_single_line_angle(ctx: FilmContext) -> void:
 	await _right_click_uv(ctx, Vector2(20, 10))
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SMART_DIM)
 	await _click_uv_local(ctx, Vector2(10, 5), "Dimension the line")
-	await host.process_frame
+	await suite.process_frame
 	check(_dim_index(sm, "angle") >= 0, "single line grew an angle dimension")
 	var cons_line := false
 	for id in sm.sketch.entity_ids():
@@ -237,14 +237,14 @@ func test_to_face_needs_a_face(ctx: FilmContext) -> void:
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	chrome._finish_end.select(3)
 	chrome._finish_end.item_selected.emit(3)
-	await host.process_frame
+	await suite.process_frame
 	check(str(chrome.up_to_face_id).strip_edges() == "",
 			"up_to_face_id stayed empty (got %s)" % chrome.up_to_face_id)
 	var before := _count_type(ctx, "extrude")
 	await FilmUI.click_control(ctx, chrome.extrude_button(),
 			FilmUICues.alert("Extrude", "Extrude without a face"))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var st := _latest_status(ctx)
 	check(st.contains("needs a face"), "status contains needs a face (%s)" % st)
 	check(_count_type(ctx, "extrude") == before, "faceless to_face added no extrude")
@@ -266,19 +266,19 @@ func test_thin_wall_status(ctx: FilmContext) -> void:
 	if thin_feature == null:
 		return
 	thin_feature.button_pressed = true
-	await host.process_frame
+	await suite.process_frame
 	check(chrome._thin_spin.is_visible_in_tree(), "thin spin shows with Thin feature on")
 	chrome._thin_spin.value = 1.0
 	check(chrome._thin_spin.value > 0.5, "thin spin is on (got %.3f)" % chrome._thin_spin.value)
 	# Thin feature reveals the spin, type, and Flip, which push Extrude past
 	# the 1280-wide test window.
-	ctx.tree.host.root.size = Vector2i(1760, 720)
-	await host.process_frame
+	ctx.tree.root.size = Vector2i(1760, 720)
+	await suite.process_frame
 	var before := _count_type(ctx, "extrude")
 	await FilmUI.click_control(ctx, chrome.extrude_button(),
 			FilmUICues.alert("Extrude", "Extrude circle with thin on"))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var err := ""
 	if ctx.view.doc.has_method("last_graph_error"):
 		err = str(ctx.view.doc.last_graph_error())
@@ -344,20 +344,20 @@ func _file_new(ctx: FilmContext) -> void:
 		var exit_btn := FilmUI.find_sketch_tool_button(ctx.main, "Exit Sketch")
 		if exit_btn != null and exit_btn.is_visible_in_tree():
 			await FilmUI.click_control(ctx, exit_btn, FilmUICues.exit_sketch())
-		await host.process_frame
+		await suite.process_frame
 	ctx.main._file_popup.id_pressed.emit(0)
-	await host.process_frame
+	await suite.process_frame
 	var dlg: ConfirmationDialog = ctx.main.confirm_dialog
 	if dlg != null and dlg.visible:
 		dlg.confirmed.emit()
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _ground_sketch(ctx: FilmContext) -> void:
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.main.sketch_mode.active, "sketch session is open")
 
 
@@ -378,13 +378,13 @@ func _right_click_uv(ctx: FilmContext, uv: Vector2) -> void:
 	down.pressed = true
 	down.position = screen
 	ctx.main.interaction._input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_RIGHT
 	up.pressed = false
 	up.position = screen
 	ctx.main.interaction._input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _hover_uv(ctx: FilmContext, uv: Vector2) -> void:
@@ -393,7 +393,7 @@ func _hover_uv(ctx: FilmContext, uv: Vector2) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = screen
 	ctx.main.interaction._input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _draw_circle_typed(ctx: FilmContext, center: Vector2, radius_text: String) -> void:
@@ -402,23 +402,23 @@ func _draw_circle_typed(ctx: FilmContext, center: Vector2, radius_text: String) 
 	await _click_uv_local(ctx, center, "Circle centre")
 	await _hover_uv(ctx, center + Vector2(6, 0))
 	await _type_into_spin(ctx.main.sketch_chrome._dim_spin, radius_text)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _type_into_spin(spin: SpinBox, text: String) -> void:
 	var edit: LineEdit = spin.get_line_edit()
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	if not edit.is_editing():
 		edit.edit()
-		await host.process_frame
+		await suite.process_frame
 	edit.select_all()
-	await host.process_frame
+	await suite.process_frame
 	await _push_text(edit, text)
 	await _push_key_local(edit, KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _edit_dim_label(ctx: FilmContext, index: int, text: String) -> void:
@@ -429,20 +429,20 @@ func _edit_dim_label(ctx: FilmContext, index: int, text: String) -> void:
 		return
 	await _zoom_uv(ctx, lp as Vector2, 40.0)
 	await _click_uv_local(ctx, lp as Vector2, "Edit dimension label")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var ix = ctx.main.interaction
 	check(ix._dim_edit_popup != null and ix._dim_edit_popup.visible, "dimension editor opened")
 	if ix._dim_edit_popup == null or not ix._dim_edit_popup.visible:
 		return
 	var edit: LineEdit = ix._dim_edit_line
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	edit.select_all()
 	await _push_text(edit, text)
 	await _push_key_local(edit, KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _push_text(edit: LineEdit, text: String) -> void:
@@ -459,13 +459,13 @@ func _push_key_local(edit: LineEdit, keycode: int, unicode: int) -> void:
 	ev.unicode = unicode
 	ev.pressed = true
 	edit.get_viewport().push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = keycode as Key
 	rel.physical_keycode = keycode as Key
 	rel.pressed = false
 	edit.get_viewport().push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _latest_status(ctx: FilmContext) -> String:

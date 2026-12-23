@@ -46,7 +46,7 @@ func test_part_mode_f_and_hud() -> void:
 	var end_px := _clamp_canvas(ctx, _end_screen(ctx, body))
 	check(end_px != Vector2.INF, "one end of the body projects on screen (px %s)" % str(end_px))
 	await _zoom_on(vp, end_px, true, 8)
-	await host.process_frame
+	await suite.process_frame
 	var dist_zoomed := cam.distance
 	var pivot_zoomed := cam.pivot
 	print("  after 8 wheel-in on end: distance=%.4f pivot=%s end_px=%s" % [
@@ -90,8 +90,8 @@ func test_part_mode_f_and_hud() -> void:
 					cam.distance, pose_f_all["distance"]])
 		mark = status_log.size()
 		await _click_hud_frame(vp, fit_btn_all)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	hits = _framed_since(mark)
 	if hits.is_empty() and str(main.status_label.text) == "Framed all":
 		hits.append("Framed all")
@@ -106,7 +106,7 @@ func test_part_mode_f_and_hud() -> void:
 
 	var end_px2 := _clamp_canvas(ctx, _body_screen_center(ctx, body))
 	await _click_at(vp, end_px2)
-	await host.process_frame
+	await suite.process_frame
 	check(ctx.view.selected_body == body, "2: click selected the body (%s)" % ctx.view.selected_body)
 	await _zoom_on(vp, end_px2, true, 8)
 	mark = status_log.size()
@@ -127,7 +127,7 @@ func test_part_mode_f_and_hud() -> void:
 
 	var pose_sel := pose_f
 	await _click_at(vp, _clamp_canvas(ctx, _body_screen_center(ctx, body)))
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(vp, KEY_F)
 	pose_sel = _pose_of(cam)
 	var fit_btn := _find_labeled_button(main.view_hud, "Frame")
@@ -135,8 +135,8 @@ func test_part_mode_f_and_hud() -> void:
 	mark = status_log.size()
 	if fit_btn != null:
 		await FilmUI.click_control(ctx, fit_btn, FilmUICues.alert("F", "View HUD Frame"))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	hits = _framed_since(mark)
 	if hits.is_empty():
 		var lab := str(main.status_label.text)
@@ -167,20 +167,20 @@ func test_part_mode_f_and_hud() -> void:
 
 	# Row 5: WP2 regression — spinner commit must not swallow F.
 	await _click_at(vp, _clamp_canvas(ctx, _body_screen_center(ctx, body)))
-	await host.process_frame
+	await suite.process_frame
 	var fillet: Button = main.interaction.find_child("StripFillet", true, false)
 	check(fillet != null and fillet.is_visible_in_tree(), "5: StripFillet is visible")
 	if fillet != null:
 		await FilmUI.click_control(ctx, fillet, FilmUICues.alert("Fillet", "Arm Fillet"))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var spin: SpinBox = main.interaction.find_child("StripRadius", true, false)
 	check(spin != null and spin.is_visible_in_tree(), "5: strip R spin is visible")
 	if spin != null:
 		await _click_at(vp, _spin_arrow_pos(spin, true))
-		await host.process_frame
+		await suite.process_frame
 		await _click_at(vp, _spin_arrow_pos(spin, false))
-		await host.process_frame
+		await suite.process_frame
 	mark = status_log.size()
 	var dist_pre := cam.distance
 	await _push_key_local(vp, KEY_F)
@@ -203,8 +203,8 @@ func test_hud_frame_with_timeline() -> void:
 	main.show_timeline = true
 	if main.has_method("_update_panel_visibility"):
 		main._update_panel_visibility()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.timeline != null and main.timeline.visible, "Timeline is visible")
 	await _push_key_local(vp, KEY_ESCAPE)
 	await _push_key_local(vp, KEY_3)
@@ -220,8 +220,8 @@ func test_hud_frame_with_timeline() -> void:
 	mark = status_log.size()
 	if fit_btn != null:
 		await _click_hud_frame(vp, fit_btn)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	hits = _framed_since(mark)
 	if hits.is_empty() and str(main.status_label.text) == "Framed all":
 		hits.append("Framed all")
@@ -249,7 +249,7 @@ func test_iso_f_fill() -> void:
 	await _push_key_local(vp, KEY_F)
 	_assert_body_in_free_rect(ctx, body, "Iso persp F")
 	cam.toggle_projection()
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(vp, KEY_F)
 	_assert_body_in_free_rect(ctx, body, "Iso ortho F")
 	await _shutdown(ctx)
@@ -270,13 +270,13 @@ func test_sketch_session_end_f() -> void:
 	if sm != null and sm.sketch != null:
 		sm.sketch.add_circle(0.0, 0.0, CIRCLE_R)
 		sm.run_solve()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(_sketch_fit_valid(cam), "4: sketch_fit is valid while the session is open")
 
 	await FilmUI.exit_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm == null or not sm.active, "4: Exit Sketch ended the session")
 	check(not _sketch_fit_valid(cam), "4: sketch_fit is invalid after Exit Sketch")
 	var mark := status_log.size()
@@ -293,15 +293,15 @@ func test_sketch_session_end_f() -> void:
 	if sm != null and sm.sketch != null and sm.sketch.entity_ids().is_empty():
 		sm.sketch.add_circle(0.0, 0.0, CIRCLE_R)
 		sm.run_solve()
-		await host.process_frame
+		await suite.process_frame
 	await _push_key_local(vp, KEY_ESCAPE)
-	await host.process_frame
+	await suite.process_frame
 	if sm != null and sm.active:
 		await _push_key_local(vp, KEY_ESCAPE)
-		await host.process_frame
+		await suite.process_frame
 	if sm != null and sm.active:
 		await _push_key_local(vp, KEY_ESCAPE)
-		await host.process_frame
+		await suite.process_frame
 	check(sm == null or not sm.active, "4: Esc ended the sketch session")
 	check(not _sketch_fit_valid(cam), "4: sketch_fit is invalid after Esc")
 	mark = status_log.size()
@@ -316,18 +316,18 @@ func test_sketch_session_end_f() -> void:
 	if sm != null and sm.sketch != null and sm.sketch.entity_ids().is_empty():
 		sm.sketch.add_circle(0.0, 0.0, CIRCLE_R)
 		sm.run_solve()
-		await host.process_frame
+		await suite.process_frame
 	main.current_path = "/tmp/rung01_replan14_camera.sxp"
 	main._save_current()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("  after Save As re-entry: active=%s sketch_fit_valid=%s status=`%s`" % [
 		str(sm != null and sm.active), str(_sketch_fit_valid(cam)), str(main.status_label.text)])
 	if sm != null and sm.active:
 		check(_sketch_fit_valid(cam), "4: live sketch after Save As still has a fit hook")
 		await FilmUI.exit_sketch(ctx)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(sm == null or not sm.active, "4: session ended after Save As then Exit Sketch")
 	check(not _sketch_fit_valid(cam), "4: sketch_fit is invalid after Save As re-entry then exit")
 	mark = status_log.size()
@@ -362,7 +362,7 @@ func _zoom_anchor_part(ortho: bool) -> void:
 			await _push_key_local(vp, KEY_5)
 		check(cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "%s: perspective" % tag)
 	await _push_key_local(vp, KEY_F)
-	await host.process_frame
+	await suite.process_frame
 	var p := _clamp_canvas(ctx, _end_screen(ctx, body))
 	check(p != Vector2.INF, "%s: body end on screen (px %s)" % [tag, str(p)])
 	await _assert_anchor_roundtrip(ctx, cam, vp, p, tag)
@@ -385,8 +385,8 @@ func _zoom_anchor_sketch() -> void:
 	if sm != null and sm.sketch != null:
 		sm.sketch.add_circle(0.0, 0.0, CIRCLE_R)
 		sm.run_solve()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var p := _clamp_canvas(ctx, _project_model(ctx, sm.to_model(Vector2(CIRCLE_R, 0.0))))
 	check(p != Vector2.INF, "%s: circle sits on screen (px %s)" % [tag, str(p)])
 	await _assert_anchor_roundtrip(ctx, cam, vp, p, tag)
@@ -429,7 +429,7 @@ func _assert_anchor_roundtrip(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, 
 
 func _assert_zoom_out_cap(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, body: String, p: Vector2, tag: String) -> void:
 	await _push_key_local(vp, KEY_F)
-	await host.process_frame
+	await suite.process_frame
 	p = _clamp_canvas(ctx, _end_screen(ctx, body))
 	await _assert_zoom_out_from_here(ctx, cam, vp, p, cam.distance, tag)
 
@@ -458,7 +458,7 @@ func _assert_zoom_out_from_here(ctx: FilmContext, cam: OrbitCamera, vp: Viewport
 
 func _assert_offscreen_safety_net(ctx: FilmContext, cam: OrbitCamera, vp: Viewport, body: String, tag: String) -> void:
 	await _push_key_local(vp, KEY_F)
-	await host.process_frame
+	await suite.process_frame
 	var p := _body_screen_center(ctx, body)
 	await _move_pointer(vp, p)
 	var n := 0
@@ -665,7 +665,7 @@ func _spin_arrow_pos(spin: SpinBox, up: bool) -> Vector2:
 func _find_labeled_button(root: Node, text: String) -> Button:
 	if root == null:
 		return null
-	for c in host.root.find_children("*", "Button", true, false):
+	for c in suite.root.find_children("*", "Button", true, false):
 		var b := c as Button
 		if b != null and b.text == text:
 			return b
@@ -679,8 +679,8 @@ func _click_orient_item(ctx: FilmContext, label: String) -> void:
 	if ix == null:
 		return
 	ix._show_orient_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupPanel = ix._orient_popup
 	var btn := _find_labeled_button(popup, label)
 	check(btn != null and btn.is_visible_in_tree(),
@@ -690,19 +690,19 @@ func _click_orient_item(ctx: FilmContext, label: String) -> void:
 			popup.hide()
 		return
 	await FilmUI.click_control(ctx, btn, FilmUICues.alert("Space", label))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if popup != null and popup.visible:
 		popup.hide()
 
 
 func _place_box(ctx: FilmContext) -> String:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, BOX_SIZE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if ctx.main.has_method("_update_panel_visibility"):
 		ctx.main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 	return body
 
 
@@ -721,8 +721,8 @@ func _push_key_local(vp: Viewport, keycode: Key, shift := false) -> void:
 	up.shift_pressed = shift
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _move_pointer(vp: Viewport, pos: Vector2) -> void:
@@ -730,7 +730,7 @@ func _move_pointer(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_at(vp: Viewport, pos: Vector2) -> void:
@@ -747,8 +747,8 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 ## Real mouse press on the View HUD Frame button (no pressed.emit() cheat).
@@ -767,7 +767,7 @@ func _wheel_at(vp: Viewport, pos: Vector2, zoom_in: bool, shift := false) -> voi
 	ev.position = pos
 	ev.global_position = pos
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _zoom_on(vp: Viewport, pos: Vector2, zoom_in: bool, notches: int) -> void:
@@ -777,15 +777,15 @@ func _zoom_on(vp: Viewport, pos: Vector2, zoom_in: bool, notches: int) -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	if main.ops_panel != null and not main.ops_panel.status.is_connected(_on_status):
@@ -802,5 +802,5 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

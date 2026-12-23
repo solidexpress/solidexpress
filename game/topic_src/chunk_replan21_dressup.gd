@@ -23,7 +23,7 @@ func _run() -> void:
 	if not bool(built.get("ok", false)):
 		return
 	ctx.view.graph_changed()
-	await host.process_frame
+	await suite.process_frame
 	var doc: SxDocument = ctx.view.doc
 	var edges: PackedStringArray = _top_edges(ctx.view, str(built["body"]))
 	check(edges.size() >= 2, "block has top edges (%d)" % edges.size())
@@ -32,7 +32,7 @@ func _run() -> void:
 	var fil: String = doc.graph_add_fillet(str(built["extrude"]), one, 1.0)
 	check(fil != "", "single-edge fillet added")
 	ctx.view.graph_changed()
-	await host.process_frame
+	await suite.process_frame
 	check(_warnings(doc).is_empty(), "a found fillet has no warning")
 	if FileAccess.file_exists(LOG_PATH):
 		DirAccess.remove_absolute(LOG_PATH)
@@ -70,7 +70,7 @@ func _run() -> void:
 	two.append(edges[0])
 	two.append(edges[1])
 	ctx.view.new_document()
-	await host.process_frame
+	await suite.process_frame
 	built = _box(ctx.view.doc)
 	doc = ctx.view.doc
 	edges = _top_edges(ctx.view, str(built["body"]))
@@ -124,7 +124,7 @@ func _edit_distance(ctx: FilmContext, fid: String, digits: String) -> void:
 	ctx.main._update_panel_visibility()
 	var tl: TimelinePanel = ctx.main.timeline
 	tl.refresh()
-	await host.process_frame
+	await suite.process_frame
 	var row: Control = tl._rows.get(fid) as Control
 	var btn: Button = null
 	if row != null:
@@ -146,7 +146,7 @@ func _edit_distance(ctx: FilmContext, fid: String, digits: String) -> void:
 	for ch in digits:
 		var code := KEY_0 + int(ch)
 		_push_key_local(ctx.main.get_viewport(), code as Key, false)
-		await host.process_frame
+		await suite.process_frame
 	_push_key_local(ctx.main.get_viewport(), KEY_ENTER, false)
 	await _frames(4)
 
@@ -201,15 +201,15 @@ func _on_status(msg: String) -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	return ctx
 
 
@@ -240,4 +240,4 @@ func _push_key_local(vp: Viewport, code: Key, shift: bool) -> void:
 
 func _frames(n: int) -> void:
 	for _i in n:
-		await host.process_frame
+		await suite.process_frame

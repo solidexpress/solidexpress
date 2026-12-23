@@ -97,8 +97,8 @@ func _push_key_local(vp: Viewport, code: int, unicode: int = 0, ctrl := false) -
 		ev.pressed = pressed
 		ev.echo = false
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _click_at(vp: Viewport, pos: Vector2) -> void:
@@ -106,7 +106,7 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -114,8 +114,8 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 		ev.position = pos
 		ev.global_position = pos
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _spin_arrow_pos(spin: SpinBox, up: bool) -> Vector2:
@@ -137,15 +137,15 @@ func _spin_text_pos(spin: SpinBox) -> Vector2:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	if main.ops_panel != null and not main.ops_panel.status.is_connected(_on_status):
@@ -159,19 +159,19 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _place_box(ctx: FilmContext) -> String:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	ctx.view.select_entity(body, "")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if ctx.main.has_method("_update_panel_visibility"):
 		ctx.main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 	return body
 
 
@@ -181,9 +181,9 @@ func _arm_fillet_strip(ctx: FilmContext) -> void:
 	if fillet == null:
 		return
 	await FilmUI.click_control(ctx, fillet, FilmUICues.alert("Fillet", "Arm Fillet"))
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _arm_chamfer_strip(ctx: FilmContext) -> void:
@@ -192,9 +192,9 @@ func _arm_chamfer_strip(ctx: FilmContext) -> void:
 	if chamfer == null:
 		return
 	await FilmUI.click_control(ctx, chamfer, FilmUICues.alert("Chamfer", "Arm Chamfer"))
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _assert_view(cam: OrbitCamera, pitch: float, status_needle: String, tag: String) -> void:
@@ -214,7 +214,7 @@ func _armed(main, pending: int, tag: String) -> void:
 
 func _type_replace(vp: Viewport, spin: SpinBox, digits: String) -> void:
 	await _click_at(vp, _spin_text_pos(spin))
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(vp, KEY_A, 0, true)
 	for i in digits.length():
 		var ch := digits.unicode_at(i)
@@ -269,8 +269,8 @@ func _row_a1() -> void:
 	_armed(main, OpsPanel.Pending.FILLET_EDGES, "A1 after arm")
 	status_log.clear()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, TOP_PITCH, "Top view", "A1")
 	_armed(main, OpsPanel.Pending.FILLET_EDGES, "A1 after 3")
 	await _shutdown(ctx)
@@ -287,17 +287,17 @@ func _row_a2() -> void:
 		await _shutdown(ctx)
 		return
 	await _click_at(vp, _spin_arrow_pos(spin, true))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _click_at(vp, _spin_arrow_pos(spin, false))
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var after_arrows := _strip_text(main)
 	status_log.clear()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, TOP_PITCH, "Top view", "A2")
 	_armed(main, OpsPanel.Pending.FILLET_EDGES, "A2 after 3")
 	check(_strip_text(main) == after_arrows,
@@ -321,9 +321,9 @@ func _row_a3() -> void:
 	status_log.clear()
 	await _type_replace(vp, spin, "10")
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var after_enter := _last_status()
 	print("  A3 status after Enter: `%s` pending=%s strip=`%s`" % [
 		after_enter, str(main.ops_panel._pending), _strip_text(main)])
@@ -338,8 +338,8 @@ func _row_a3() -> void:
 			"A3: panel parses to 10 (got `%s`)" % _panel_text(main))
 	status_log.clear()
 	await _push_key_local(vp, KEY_4, 52)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, BACK_PITCH, "Back view", "A3")
 	_armed(main, OpsPanel.Pending.FILLET_EDGES, "A3 after 4")
 	check(not _status_has("No edges selected"),
@@ -359,13 +359,13 @@ func _row_a4() -> void:
 		return
 	await _type_replace(vp, spin, "10")
 	await _push_key_local(vp, KEY_TAB)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	status_log.clear()
 	await _push_key_local(vp, KEY_4, 52)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, BACK_PITCH, "Back view", "A4")
 	_armed(main, OpsPanel.Pending.FILLET_EDGES, "A4 after Tab + 4")
 	check(_strip_text(main).strip_edges().begins_with("10"),
@@ -384,19 +384,19 @@ func _row_b1() -> void:
 		await _shutdown(ctx)
 		return
 	FilmUI.ensure_control_visible(panel)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _click_at(vp, _spin_arrow_pos(panel, true))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _click_at(vp, _spin_arrow_pos(panel, false))
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	status_log.clear()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, TOP_PITCH, "Top view", "B1")
 	_armed(main, OpsPanel.Pending.FILLET_EDGES, "B1 after 3")
 	check(not _panel_text(main).contains("3"),
@@ -415,14 +415,14 @@ func _row_b2() -> void:
 		await _shutdown(ctx)
 		return
 	FilmUI.ensure_control_visible(panel)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	status_log.clear()
 	await _type_replace(vp, panel, "10")
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var after_enter := _last_status()
 	print("  B2 status after Enter: `%s` pending=%s panel=`%s` strip=`%s`" % [
 		after_enter, str(main.ops_panel._pending), _panel_text(main), _strip_text(main)])
@@ -437,18 +437,18 @@ func _row_b2() -> void:
 			"B2: panel parses to 10 (got `%s`)" % _panel_text(main))
 	status_log.clear()
 	await _push_key_local(vp, KEY_4, 52)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, BACK_PITCH, "Back view", "B2")
 	_armed(main, OpsPanel.Pending.FILLET_EDGES, "B2 after 4")
 	await _push_key_local(vp, KEY_8, 56)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, BOTTOM_PITCH, "Bottom view", "B2")
 	_armed(main, OpsPanel.Pending.FILLET_EDGES, "B2 after 8")
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, TOP_PITCH, "Top view", "B2")
 	_armed(main, OpsPanel.Pending.FILLET_EDGES, "B2 after 3")
 	check(_parses_to(_strip_text(main), 10.0) and _parses_to(_panel_text(main), 10.0),
@@ -465,8 +465,8 @@ func _row_c1() -> void:
 	await _arm_fillet_strip(ctx)
 	status_log.clear()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, TOP_PITCH, "Top view", "C1")
 	var body := str(view.selected_body)
 	var mid := _top_edge_mid(view, body)
@@ -475,8 +475,8 @@ func _row_c1() -> void:
 			"C1: top-edge midpoint is on screen (%s)" % str(screen))
 	var before := _fillet_count(view)
 	await _click_at(vp, screen)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not view.selected_edges.is_empty() or view.selected_edge != "",
 			"C1: click armed an edge (edges %s edge `%s`)" % [
 				str(view.selected_edges), view.selected_edge])
@@ -485,20 +485,20 @@ func _row_c1() -> void:
 		status_log.clear()
 		await _type_replace(vp, spin, "1")
 		await _push_key_local(vp, KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		check(main.ops_panel._pending == OpsPanel.Pending.FILLET_EDGES,
 				"C1: field Enter keeps Fillet armed (pending %s)" % str(main.ops_panel._pending))
 		check(_fillet_count(view) == before,
 				"C1: field Enter does not add a fillet (before %d after %d)" % [before, _fillet_count(view)])
 		main.interaction.return_viewport_keys()
-		await host.process_frame
+		await suite.process_frame
 		status_log.clear()
 		await _push_key_local(vp, KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var applied := false
 	for s in status_log:
 		if s.begins_with("Fillet edge 1.00 applied") or s.begins_with("Fillet 1 edges 1.00 applied"):
@@ -523,14 +523,14 @@ func _row_c2() -> void:
 	# bar is chrome, so the click focuses nothing and picks no edge.
 	var empty := Vector2(400.0, float(ROOT_SIZE.y) - 12.0)
 	await _click_at(vp, empty)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.view.selected_edges.is_empty() and main.view.selected_edge == "",
 			"C2: empty canvas picked no edge (edges %s)" % str(main.view.selected_edges))
 	status_log.clear()
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("  C2 status after viewport Enter: `%s` pending=%s" % [
 		_last_status(), str(main.ops_panel._pending)])
 	check(main.ops_panel._pending == OpsPanel.Pending.NONE,
@@ -552,16 +552,16 @@ func _row_c3() -> void:
 		return
 	await _type_replace(vp, spin, "2")
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("  C3 status after Enter: `%s` pending=%s" % [
 		_last_status(), str(main.ops_panel._pending)])
 	_armed(main, OpsPanel.Pending.CHAMFER_EDGES, "C3 after Enter")
 	status_log.clear()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_view(main.camera, TOP_PITCH, "Top view", "C3")
 	_armed(main, OpsPanel.Pending.CHAMFER_EDGES, "C3 after 3")
 	await _shutdown(ctx)
@@ -576,9 +576,9 @@ func _row_d1() -> void:
 	if spin != null:
 		await _type_replace(vp, spin, "10")
 		await _push_key_local(vp, KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	print("  D1 before second press: pending=%s status=`%s`" % [
 		str(main.ops_panel._pending), _last_status()])
 	var fillet: Button = main.interaction.find_child("StripFillet", true, false)
@@ -586,9 +586,9 @@ func _row_d1() -> void:
 	if fillet != null:
 		status_log.clear()
 		await _click_at(vp, fillet.get_global_rect().get_center())
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	print("  D1 after second press: pending=%s status=`%s`" % [
 		str(main.ops_panel._pending), _last_status()])
 	check(main.ops_panel._pending == OpsPanel.Pending.NONE,
@@ -608,20 +608,20 @@ func _row_d2() -> void:
 	if spin != null:
 		await _type_replace(vp, spin, "10")
 		await _push_key_local(vp, KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		await _click_at(vp, _spin_text_pos(spin))
-		await host.process_frame
+		await suite.process_frame
 	print("  D2 before Esc: pending=%s focus=%s" % [
 		str(main.ops_panel._pending), str(vp.gui_get_focus_owner())])
 	status_log.clear()
 	await _push_key_local(vp, KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if main.ops_panel._pending == OpsPanel.Pending.FILLET_EDGES:
 		await _push_key_local(vp, KEY_ESCAPE)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	print("  D2 after Esc: pending=%s status=`%s`" % [
 		str(main.ops_panel._pending), _last_status()])
 	check(main.ops_panel._pending == OpsPanel.Pending.NONE,

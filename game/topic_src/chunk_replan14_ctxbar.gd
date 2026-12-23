@@ -30,11 +30,11 @@ func _run() -> void:
 	# Default palette box is 5 mm — its centre sits inside the 2.5 mm edge
 	# pick tolerance, so the refine click would arm an edge instead of a face.
 	await FilmUI.place_primitive_at(ctx, "box", Vector3(15, 0, 0), Vector3(40, 20, 10))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _push_key_local(vp, KEY_3)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 	var body: String = ctx.view.selected_body
 	if body == "":
@@ -50,15 +50,15 @@ func _run() -> void:
 	# Body-only state: Esc until nothing is selected, then a real click on the body.
 	await _esc_until_hidden(ctx, vp, ix, 4)
 	await _push_click(vp, pick)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.view.selected_body == body, "real click selected the body")
 	check(ctx.view.selected_face == "", "body click has no face yet (got `%s`)" % ctx.view.selected_face)
 	var strip: PanelContainer = ix._selection_strip
 	check(strip != null and strip.visible, "SelectionStrip visible with body selected")
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var r_body := _record_named(strip)
 	var bar_body := strip.get_global_rect()
 	_print_layout("body", ctx, ix, bar_body)
@@ -66,8 +66,8 @@ func _run() -> void:
 
 	# Face refine: a real click on the top-face interior once the body is selected.
 	await _push_click(vp, face_pick)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("FACE click at %s → face=`%s` edge=`%s`" % [
 			str(face_pick), ctx.view.selected_face, ctx.view.selected_edge])
 	check(ctx.view.selected_face != "", "second click refined to a face (`%s`)" % ctx.view.selected_face)
@@ -77,8 +77,8 @@ func _run() -> void:
 			"Look at is visible with a face selected")
 	check(_strip_button(strip, "Active plane") != null and _strip_button(strip, "Active plane").visible,
 			"Active plane is visible with a face selected")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var r_face := _record_named(strip)
 	var bar_face := strip.get_global_rect()
 	_print_layout("face", ctx, ix, bar_face)
@@ -89,8 +89,8 @@ func _run() -> void:
 	check(fillet_body.size.x > 1.0, "body-state StripFillet rect is real (%s)" % str(fillet_body))
 	status_log.clear()
 	await _push_click(vp, fillet_body.get_center())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var st := _status_text(ctx)
 	print("STATUS after Fillet click at body-centre: `%s`" % st)
 	check(st.begins_with("Fillet"), "status starts with Fillet (got `%s`)" % st)
@@ -125,8 +125,8 @@ func _run() -> void:
 	var sel_before := ctx.view.selected_body
 	var face_before := ctx.view.selected_face
 	await _push_click(vp, outside)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var swallowed := ctx.view.selected_body == sel_before \
 			and ctx.view.selected_face == face_before \
 			and strip.visible \
@@ -140,24 +140,24 @@ func _run() -> void:
 	# Restore body+face+armed so wrap is measured on the widest strip.
 	if not strip.visible or ctx.view.selected_body == "":
 		await _push_click(vp, pick)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	if ctx.view.selected_face == "":
 		await _push_click(vp, face_pick)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var live_fillet := strip.find_child("StripFillet", true, false) as Control
 	var radius_now: Control = strip.find_child("StripDressupRadius", true, false)
 	if live_fillet != null and live_fillet.visible and (radius_now == null or not radius_now.visible):
 		await _push_click(vp, live_fillet.get_global_rect().get_center())
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 
 	# 8. At 1024×768 the bar wraps to two rows and stays inside the window.
 	await FilmUI.ensure_test_viewport(ctx, SMALL_SIZE)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var bar_small := strip.get_global_rect()
 	print("RECTS small bar=%s" % str(bar_small))
 	_assert_bar_clear_of_chrome(ctx, bar_small, "1024x768")
@@ -168,9 +168,9 @@ func _run() -> void:
 
 	# Back to 1280×800 for the hide / reselect check against step-1 Fillet x.
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 	# 9. Esc hides the bar (IGNORE); selecting the body again keeps Fillet x.
 	await _esc_until_hidden(ctx, vp, ix, 4)
@@ -178,8 +178,8 @@ func _run() -> void:
 	check(strip.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 			"hidden bar mouse_filter is IGNORE (got %d)" % strip.mouse_filter)
 	await _push_click(vp, _body_pick_screen(ctx, body))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(strip.visible, "bar returns after selecting the body again")
 	var fillet_again: Control = strip.find_child("StripFillet", true, false)
 	check(fillet_again != null and fillet_again.visible, "Fillet is visible after reselect")
@@ -403,8 +403,8 @@ func _esc_until_hidden(ctx: FilmContext, vp: Viewport, ix: ViewportInteraction, 
 		if strip == null or not strip.visible:
 			return
 		await _push_key_local(vp, KEY_ESCAPE)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 
 
 func _push_click(vp: Viewport, pos: Vector2) -> void:
@@ -412,7 +412,7 @@ func _push_click(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -420,8 +420,8 @@ func _push_click(vp: Viewport, pos: Vector2) -> void:
 		ev.position = pos
 		ev.global_position = pos
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, keycode: Key, shift := false) -> void:
@@ -439,21 +439,21 @@ func _push_key_local(vp: Viewport, keycode: Key, shift := false) -> void:
 	up.shift_pressed = shift
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	if main.interaction != null and not main.interaction.status.is_connected(_on_status):
 		main.interaction.status.connect(_on_status)
@@ -469,5 +469,5 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

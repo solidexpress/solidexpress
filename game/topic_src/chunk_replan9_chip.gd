@@ -16,17 +16,17 @@ func run_chunk() -> void:
 func test_chip_highlight() -> void:
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	var vp: Viewport = ctx.main.get_viewport()
 	check(sm.active, "sketch is active")
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Rect"))
-	await host.process_frame
+	await suite.process_frame
 	check(_pressed(ctx) == ["Corner"], "Rect: only Corner is highlighted (got %s)" % str(_pressed(ctx)))
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Jaw"))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool_variant == "center_three_point", "Jaw sets the Center Three Point variant")
 	var jaw_bar := _variant_bar(ctx) as Control
 	check(jaw_bar == null or not jaw_bar.visible,
@@ -40,47 +40,47 @@ func test_chip_highlight() -> void:
 	check(para_chip == null or not para_chip.is_visible_in_tree(), "Jaw does not show the Parallelogram chip")
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Rect"))
-	await host.process_frame
+	await suite.process_frame
 	check(_pressed(ctx) == ["Corner"], "Rect after Jaw: only Corner is highlighted (got %s)" % str(_pressed(ctx)))
 	await _x11_click(_chip(ctx, "Parallelogram"))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool_variant == "parallelogram", "clicking Parallelogram sets the variant")
 	check(_pressed(ctx) == ["Parallelogram"], "Parallelogram click: only Parallelogram is highlighted (got %s)" % str(_pressed(ctx)))
 	await _x11_click(_chip(ctx, "Parallelogram"))
-	await host.process_frame
+	await suite.process_frame
 	check(_pressed(ctx) == ["Parallelogram"], "clicking the active chip again keeps it highlighted (got %s)" % str(_pressed(ctx)))
 	await _x11_click(_chip(ctx, "Corner"))
-	await host.process_frame
+	await suite.process_frame
 	check(_pressed(ctx) == ["Corner"], "Corner click moves the highlight back (got %s)" % str(_pressed(ctx)))
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Circle"))
-	await host.process_frame
+	await suite.process_frame
 	check(_pressed(ctx) == ["Center"], "Circle: only Center is highlighted (got %s)" % str(_pressed(ctx)))
 	await _x11_click(_chip(ctx, "Perimeter"))
-	await host.process_frame
+	await suite.process_frame
 	check(_pressed(ctx) == ["Perimeter"], "Perimeter click: only Perimeter is highlighted (got %s)" % str(_pressed(ctx)))
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Line"))
-	await host.process_frame
+	await suite.process_frame
 	check(_pressed(ctx) == ["Line"], "Line: only Line is highlighted (got %s)" % str(_pressed(ctx)))
 	await _x11_click(_chip(ctx, "Centerline"))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool == SketchMode.Tool.CENTERLINE, "clicking Centerline switches the tool")
 	check(_pressed(ctx) == ["Centerline"], "Centerline click: only Centerline is highlighted (got %s)" % str(_pressed(ctx)))
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Polygon"))
-	await host.process_frame
+	await suite.process_frame
 	await _x11_click(_chip(ctx, "Across Flats"))
-	await host.process_frame
+	await suite.process_frame
 	check(_pressed(ctx) == ["Across Flats"], "Polygon: Across Flats click highlights only Across Flats (got %s)" % str(_pressed(ctx)))
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Jaw"))
-	await host.process_frame
+	await suite.process_frame
 	await _zoom(ctx, Vector3(0, 0, 0), 120.0)
 	await _click_uv(ctx, vp, Vector2.ZERO)
 	await _click_uv(ctx, vp, Vector2(30.0, 0.0))
 	await _click_uv(ctx, vp, Vector2(0.0, 10.0))
-	await host.process_frame
+	await suite.process_frame
 	var lines := 0
 	for id in sm.sketch.entity_ids():
 		if not sm.sketch.is_construction(id) and str(sm.sketch.entity_info(id).get("type", "")) == "line":
@@ -137,15 +137,15 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -155,8 +155,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -175,4 +175,4 @@ func _x11_key(vp: Viewport, keycode: Key) -> void:
 	up.physical_keycode = keycode
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

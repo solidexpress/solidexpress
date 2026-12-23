@@ -19,13 +19,13 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _boot() -> Array:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, Vector2i(1280, 800))
 	return [main, ctx]
 
@@ -88,12 +88,12 @@ func _click_file_item(ctx: FilmContext, id: int, desc: String) -> bool:
 	if not await FilmUI.click_control(ctx, file_btn, {"keys": "Click", "desc": "File menu"}):
 		return false
 	file_btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	# PopupMenu ignores the opening click for 400 ms.
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	var popup: PopupMenu = file_btn.get_popup()
 	if popup == null or not popup.visible:
 		check(false, "File popup is visible after File click (%s)" % desc)
@@ -109,7 +109,7 @@ func _click_popup_item(popup: PopupMenu, id: int, desc: String) -> bool:
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen: Vector2 = _item_screen_center(popup, idx)
 	var got: Array = [-1]
 	var cb := func(pressed_id: int) -> void:
@@ -117,9 +117,9 @@ func _click_popup_item(popup: PopupMenu, id: int, desc: String) -> bool:
 	popup.id_pressed.connect(cb)
 	# Embedded PopupMenu only sees the click on the root viewport, in screen
 	# space. push_input on the popup Window never reaches _input_from_window.
-	await _click_at(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _click_at(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 	if popup.id_pressed.is_connected(cb):
 		popup.id_pressed.disconnect(cb)
 	return got[0] == id
@@ -182,7 +182,7 @@ func test_palette_order() -> void:
 	var next_is_box := next_btn is PaletteButton and (next_btn as PaletteButton).kind == "box"
 	check(not next_is_box, "Box is not the next palette child after Sketch (got %s)" % str(next_btn))
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func test_file_new_stays_empty() -> void:
@@ -192,12 +192,12 @@ func test_file_new_stays_empty() -> void:
 	var ctx: FilmContext = booted[1]
 	var body: String = main.view.insert_primitive("box", Vector3.ZERO, Vector3(20, 20, 10))
 	check(body != "", "a solid exists before New")
-	await host.process_frame
+	await suite.process_frame
 	check(not main.view.doc.body_ids().is_empty(), "document is dirty before New")
 	var opened: bool = await _click_file_item(ctx, 0, "File → New")
 	check(opened, "File → New item was clicked at its popup rect")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var discard: ConfirmationDialog = main.confirm_dialog
 	check(discard != null and discard.visible, "Discard unsaved changes dialog is visible")
 	if discard != null and discard.visible:
@@ -205,8 +205,8 @@ func test_file_new_stays_empty() -> void:
 		check(ok != null and ok.is_visible_in_tree(), "Discard OK is visible")
 		if ok != null:
 			await FilmUI.click_control(ctx, ok, {"keys": "Click", "desc": "Discard and make a new part"})
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 	check(main.view.doc.body_ids().is_empty(), "New leaves no bodies")
 	var status := str(main.status_label.text)
 	check(status.contains("New — empty part"), "status contains New — empty part (got %s)" % status)
@@ -216,18 +216,18 @@ func test_file_new_stays_empty() -> void:
 	check(ix.triball == null or not ix.triball.active, "TriBall is not active after New")
 	var center: Vector2 = ix._screen_center()
 	await FilmUI.viewport_click(ctx, center, {"keys": "Click", "desc": "Viewport centre after New"})
-	await host.process_frame
+	await suite.process_frame
 	check(main.view.doc.body_ids().is_empty(), "viewport click after New does not insert a box")
 	check(ix._place_kind == "", "_place_kind stays empty after the centre click")
 	var box := FilmUI.find_palette_button(main, "box")
 	check(box != null and box.is_visible_in_tree(), "Box button still visible after New")
 	if box != null:
 		await FilmUI.click_control(ctx, box, FilmUICues.place_primitive("box"))
-		await host.process_frame
+		await suite.process_frame
 		check(ix._place_kind == "box", "Box click with no menu open still arms place (got '%s')" % ix._place_kind)
 		ix._disarm_place(false)
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func test_esc_closes_file_menu_and_selection() -> void:
@@ -236,17 +236,17 @@ func test_esc_closes_file_menu_and_selection() -> void:
 	var main = booted[0]
 	var ctx: FilmContext = booted[1]
 	await FilmUI.place_primitive(ctx, "box")
-	await host.process_frame
+	await suite.process_frame
 	check(main.view.selected_body != "", "placed box is selected")
 	var file_btn := _file_button(main)
 	check(file_btn != null, "File menu button exists")
 	if file_btn == null:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	await FilmUI.click_control(ctx, file_btn, {"keys": "Click", "desc": "Open File menu"})
 	file_btn.show_popup()
-	await host.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = file_btn.get_popup()
 	check(popup != null and popup.visible, "File menu is open from a click")
 	if popup != null:
@@ -258,27 +258,27 @@ func test_esc_closes_file_menu_and_selection() -> void:
 	esc.echo = false
 	var vp: Viewport = popup if popup != null else main.get_viewport()
 	vp.push_input(esc)
-	await host.process_frame
+	await suite.process_frame
 	if popup != null and popup.visible:
 		# Headless embed: DisplayServer never focuses the popup, so the same
 		# Esc event is delivered on the popup's window_input (leftover 4).
 		popup.window_input.emit(esc)
-		await host.process_frame
+		await suite.process_frame
 	await _push_key(vp, KEY_ESCAPE, 0)
-	await host.process_frame
+	await suite.process_frame
 	check(popup == null or not popup.visible, "one Esc hides the File menu")
 	check(main.view.selected_body != "", "Esc that closes the menu keeps the selected body")
 	await _push_key(main.get_viewport(), KEY_ESCAPE, 0)
-	await host.process_frame
+	await suite.process_frame
 	check(main.view.selected_body == "", "second Esc clears selected_body")
 	var ix: ViewportInteraction = main.interaction
 	check(ix.triball == null or (not ix.triball.active and not ix.triball.visible),
 			"TriBall is inactive after menu Esc")
 	await _push_key(main.get_viewport(), KEY_ESCAPE, 0)
-	await host.process_frame
+	await suite.process_frame
 	check(main.view.selected_body == "", "third Esc is a no-op on selection")
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func test_last_commit_text_status() -> void:
@@ -291,7 +291,7 @@ func test_last_commit_text_status() -> void:
 	check(sm != null and sm.active, "sketch session is open")
 	if sm == null or not sm.active:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	if not sm.has_method("last_commit_text"):
 		check(false, "WP2 gap: last_commit_text is absent")
@@ -300,24 +300,24 @@ func test_last_commit_text_status() -> void:
 			"WP1 gap: place_variant_row is absent" if chrome == null or not chrome.has_method("place_variant_row") \
 			else "place_variant_row is published")
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Circle centre")
-	await host.process_frame
+	await suite.process_frame
 	if chrome == null or chrome._dim_spin == null:
 		check(false, "dim spin is available for Enter")
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	var edit: LineEdit = chrome._dim_spin.get_line_edit()
 	var dim_pos := edit.get_global_rect().get_center()
 	await _click_at(edit.get_viewport(), dim_pos)
-	await host.process_frame
+	await suite.process_frame
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	await _type_text(edit.get_viewport(), "5")
 	await _push_key(edit.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var status := str(main.status_label.text)
 	check(status != "", "Enter still sets status (got %s)" % status)
 	if sm.has_method("last_commit_text"):
@@ -327,7 +327,7 @@ func test_last_commit_text_status() -> void:
 		check(status.contains("r=5.0000") and status.contains("Ø10.0000"),
 				"status shows last_commit_text (got %s)" % status)
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func test_exit_sketch_empty_confirm() -> void:
@@ -340,7 +340,7 @@ func test_exit_sketch_empty_confirm() -> void:
 	check(sm != null and sm.active, "empty new sketch is active")
 	if sm == null or not sm.active:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	if not sm.has_method("is_empty_new_sketch"):
 		check(false, "WP2 gap: is_empty_new_sketch is absent")
@@ -350,7 +350,7 @@ func test_exit_sketch_empty_confirm() -> void:
 	check(exit_btn != null and exit_btn.is_visible_in_tree(), "Exit Sketch button is visible")
 	if exit_btn == null:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	check(str(exit_btn.text) == "Exit Sketch", "Exit Sketch button text is 'Exit Sketch' (got '%s')" % exit_btn.text)
 	var ok_icon := UIIcons.get_icon("ok")
@@ -360,8 +360,8 @@ func test_exit_sketch_empty_confirm() -> void:
 	check(ok_icon == null or exit_btn.icon == ok_icon, "Exit Sketch icon is the ok/check glyph")
 	var features_before := ctx.view.doc.graph_features().size()
 	await FilmUI.click_control(ctx, exit_btn, FilmUICues.exit_sketch())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg := _visible_confirm(main)
 	check(dlg != null and dlg.visible, "empty Exit Sketch shows a confirm dialog")
 	check(sm.active, "sketch stays active until confirm")
@@ -370,8 +370,8 @@ func test_exit_sketch_empty_confirm() -> void:
 		check(ok != null and ok.is_visible_in_tree(), "empty-sketch confirm control is visible")
 		if ok != null:
 			await FilmUI.click_control(ctx, ok, {"keys": "Click", "desc": "Confirm discard empty sketch"})
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 	check(not sm.active, "confirm turns sketch mode off")
 	check(ctx.view.doc.graph_features().size() == features_before, "no sketch feature was added")
 	var status := str(main.status_label.text)
@@ -380,7 +380,7 @@ func test_exit_sketch_empty_confirm() -> void:
 	check(status.contains("Empty sketch discarded") or status.contains("nothing was drawn"),
 			"status explains the empty discard (got %s)" % status)
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func test_exit_sketch_with_geometry() -> void:
@@ -393,12 +393,12 @@ func test_exit_sketch_with_geometry() -> void:
 	check(sm != null and sm.active, "sketch session is open for a line")
 	if sm == null or not sm.active:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.LINE)
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Line start")
 	await FilmUI.click_sketch(ctx, sm, Vector2(20, 0), "Line end")
-	await host.process_frame
+	await suite.process_frame
 	var n := 0
 	if sm.sketch != null:
 		n = sm.sketch.entity_ids().size()
@@ -409,18 +409,18 @@ func test_exit_sketch_with_geometry() -> void:
 	check(exit_btn != null, "Exit Sketch button exists after a line")
 	if exit_btn == null:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	await FilmUI.click_control(ctx, exit_btn, FilmUICues.exit_sketch())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg := _visible_confirm(main)
 	check(dlg == null or not dlg.visible, "drawn sketch does not show the empty-sketch dialog")
 	check(not sm.active, "Exit Sketch on a drawn sketch leaves sketch mode")
 	var status := str(main.status_label.text)
 	check(status.contains("Sketch saved"), "status contains Sketch saved (got %s)" % status)
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func test_export_3mf_typed_path() -> void:
@@ -430,25 +430,25 @@ func test_export_3mf_typed_path() -> void:
 	var ctx: FilmContext = booted[1]
 	var body: String = main.view.insert_primitive("box", Vector3.ZERO, Vector3(20, 20, 10))
 	check(body != "", "closed solid exists for export")
-	await host.process_frame
+	await suite.process_frame
 	var dest := ProjectSettings.globalize_path("user://rung01_replan2_shell/typed.3mf")
 	DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
 	if FileAccess.file_exists(dest):
 		DirAccess.remove_absolute(dest)
 	var opened: bool = await _click_file_item(ctx, 11, "File → Export 3MF")
 	check(opened, "File → Export 3MF was clicked at its popup rect")
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg: FileDialog = main.file_dialog
 	check(dlg != null and dlg.visible, "Export 3MF opens a FileDialog")
 	if dlg == null or not dlg.visible:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	# Deferred focus + select_all on the 3MF name field.
 	for _i in 4:
-		await host.process_frame
+		await suite.process_frame
 	check(str(dlg.current_file).ends_with(".3mf"),
 			"dialog still opens on a .3mf filename default (got %s)" % dlg.current_file)
 	check(str(dlg.current_dir) != "", "dialog still opens on a directory default")
@@ -463,24 +463,24 @@ func test_export_3mf_typed_path() -> void:
 	check(edit != null, "Export 3MF name LineEdit exists")
 	if edit == null:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
-	await host.process_frame
+	await suite.process_frame
 	var selected := edit.get_selected_text()
 	check(selected != "" and selected == edit.text,
 			"name field selection is the entire suggested name (sel '%s' text '%s')" % [selected, edit.text])
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	await _type_text(edit.get_viewport(), dest)
-	await host.process_frame
+	await suite.process_frame
 	check(edit.text == dest or edit.text.ends_with("typed.3mf"),
 			"typed absolute path replaced the suggested name (got %s)" % edit.text)
 	var ok := dlg.get_ok_button()
 	check(ok != null and ok.is_visible_in_tree(), "Export dialog OK is visible")
 	if ok != null:
 		await FilmUI.click_control(ctx, ok, {"keys": "Click", "desc": "Export 3MF OK"})
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(FileAccess.file_exists(dest), "OK writes the typed absolute path %s" % dest)
 	var status := str(main.status_label.text)
 	check(status == "Exported 3MF → " + dest,
@@ -488,4 +488,4 @@ func test_export_3mf_typed_path() -> void:
 	if dlg.visible:
 		dlg.hide()
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame

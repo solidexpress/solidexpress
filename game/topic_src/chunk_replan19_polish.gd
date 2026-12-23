@@ -367,20 +367,20 @@ func _push_key_local(vp: Viewport, code: Key, ctrl: bool, shift: bool) -> void:
 
 func _frames(n: int) -> void:
 	for _i in n:
-		await host.process_frame
+		await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, host.root.size])
+	check(suite.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, suite.root.size])
 	return ctx
 
 
@@ -388,4 +388,4 @@ func _shutdown(ctx: FilmContext) -> void:
 	await _frames(2)
 	if ctx.main != null:
 		ctx.main.queue_free()
-	await host.process_frame
+	await suite.process_frame

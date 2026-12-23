@@ -9,17 +9,17 @@ const FilmUI = preload("res://tests/lib/film_ui.gd")
 func run_chunk() -> void:
 	print("rung01 replan input (WP3)")
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx)
 	main._file_popup.id_pressed.emit(0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 	await test_esc_focus_and_ctrl_a(main)
 	await test_face_pick_and_dim_focus(main)
@@ -74,7 +74,7 @@ func _click_until_face(ix: ViewportInteraction, view: DocumentView, face_id: Str
 		if view.selected_face == face_id:
 			return
 		_click(ix, screen)
-		await host.process_frame
+		await suite.process_frame
 
 
 func test_esc_focus_and_ctrl_a(main) -> void:
@@ -84,12 +84,12 @@ func test_esc_focus_and_ctrl_a(main) -> void:
 	var id: String = view.insert_primitive("box", Vector3.ZERO, Vector3(40, 40, 10))
 	check(id != "", "box blank exists")
 	main.camera.frame_contents()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var bb: Dictionary = view.doc.measure_bbox(id)
 	var center := ix._model_to_screen((bb["min"] + bb["max"]) * 0.5)
 	_click(ix, center)
-	await host.process_frame
+	await suite.process_frame
 	check(view.selected_body == id, "viewport click selected the box")
 	check(ix.triball == null or not ix.triball.active, "body click did not arm TriBall")
 
@@ -97,50 +97,50 @@ func test_esc_focus_and_ctrl_a(main) -> void:
 	check(strip != null and strip.visible, "selection strip TriBall button is visible")
 	strip.pressed.emit()
 	strip.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	check(ix.triball != null and ix.triball.active and ix.triball.visible, "strip button armed TriBall")
 	check(ix.get_viewport().gui_get_focus_owner() == strip, "focus stayed on the TriBall button")
 	_esc(ix.get_viewport())
-	await host.process_frame
+	await suite.process_frame
 	check(not ix.triball.active and not ix.triball.visible, "one Esc cleared the gizmo")
 	check(view.selected_body == "", "one Esc cleared the selection")
 	check(not ix._selection_strip.visible, "selection strip hidden after Esc")
 	_esc(ix.get_viewport())
-	await host.process_frame
+	await suite.process_frame
 	check(view.selected_body == "" and not ix.triball.active, "second Esc is a no-op")
 
 	_click(ix, center)
-	await host.process_frame
+	await suite.process_frame
 	check(view.selected_body == id, "body click selected again")
 	check(not ix.triball.active, "body click still does not arm TriBall")
 	strip.pressed.emit()
-	await host.process_frame
+	await suite.process_frame
 	check(ix.triball.active, "TriBall armed again for the spin Esc")
 	var spin: SpinBox = ix.transform_hud._size_h
 	var edit: LineEdit = spin.get_line_edit()
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	check(ix.get_viewport().gui_get_focus_owner() == edit, "spin LineEdit has focus")
 	var faces_before := view.selected_faces.size()
 	var body_before := view.selected_body
 	_esc(ix.get_viewport())
-	await host.process_frame
+	await suite.process_frame
 	check(ix.get_viewport().gui_get_focus_owner() != edit, "Esc released the spin")
 	check(not ix.triball.active and not ix.triball.visible, "Esc cleared TriBall while the spin was focused")
 	check(view.selected_body == "", "Esc cleared the selection while the spin was focused")
 
 	_click(ix, center)
-	await host.process_frame
+	await suite.process_frame
 	check(view.selected_body == id, "body selected for Ctrl+A")
 	edit = ix.transform_hud._size_h.get_line_edit()
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	faces_before = view.selected_faces.size()
 	body_before = view.selected_body
 	var bodies_before := view.selected_bodies.size()
 	_key(ix.get_viewport(), KEY_A, true, true)
 	_key(ix.get_viewport(), KEY_A, false, true)
-	await host.process_frame
+	await suite.process_frame
 	check(view.selected_body == body_before, "Ctrl+A in the spin did not change the body")
 	check(view.selected_faces.size() == faces_before, "Ctrl+A in the spin did not scene-select faces")
 	check(view.selected_bodies.size() == bodies_before, "Ctrl+A in the spin did not scene-select bodies")
@@ -161,13 +161,13 @@ func test_face_pick_and_dim_focus(main) -> void:
 	var bottom := _face_by_z(view.doc, body, false)
 	check(top != "" and bottom != "" and top != bottom, "top and bottom faces differ")
 	main.camera.frame_contents()
-	await host.process_frame
+	await suite.process_frame
 	view.clear_selection()
 	await _click_until_face(ix, view, top)
 	check(view.selected_face == top, "top face selected for the sketch")
 	ix._strip_sketch.pressed.emit()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.active, "sketch is active on the top face")
 	check(absf(sm.plane_origin.z - view.doc.face_midpoint(top).z) < 0.5,
 			"sketch plane is the host top face")
@@ -184,10 +184,10 @@ func test_face_pick_and_dim_focus(main) -> void:
 			# Sketch view looks down on the host. Swing under the blank so the
 			# ray meets the bottom face first.
 			main.camera.set_view(main.camera.yaw, deg_to_rad(-75.0), false)
-			await host.process_frame
+			await suite.process_frame
 			var screen := ix._model_to_screen(view.doc.face_midpoint(bottom))
 			_click(ix, screen)
-			await host.process_frame
+			await suite.process_frame
 			check(str(chrome.up_to_face_id) == bottom, "picked face is the bottom, not the host")
 			check(str(chrome.up_to_face_id) != top, "picked face is not the sketch host")
 			check(sm.active, "face pick did not exit the sketch")
@@ -197,11 +197,11 @@ func test_face_pick_and_dim_focus(main) -> void:
 
 	var dim_edit: LineEdit = chrome._dim_spin.get_line_edit()
 	dim_edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	check(ix.get_viewport().gui_get_focus_owner() == dim_edit, "dim blank focused")
 	var canvas := ix._screen_center()
 	_click(ix, canvas)
-	await host.process_frame
+	await suite.process_frame
 	check(ix.get_viewport().gui_get_focus_owner() != dim_edit,
 			"canvas click moved focus off the dim blank")
 

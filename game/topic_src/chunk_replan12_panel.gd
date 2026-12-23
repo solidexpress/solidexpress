@@ -19,26 +19,26 @@ func _push_key_local(code: int, unicode: int = 0) -> void:
 		ev.physical_keycode = code
 		ev.unicode = unicode
 		ev.pressed = pressed
-		host.root.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		suite.root.push_input(ev)
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _push_click(pos: Vector2) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = pos
 	motion.global_position = pos
-	host.root.push_input(motion)
-	await host.process_frame
+	suite.root.push_input(motion)
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
 		ev.pressed = pressed
 		ev.position = pos
 		ev.global_position = pos
-		host.root.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		suite.root.push_input(ev)
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _empty_point(main) -> Vector2:
@@ -62,13 +62,13 @@ func _distance(doc, fid: String) -> float:
 func _open_and_type(main, fid: String) -> LineEdit:
 	var pp = main.timeline.property_panel
 	pp.open(fid)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var spin: SpinBox = pp._spin_for_key("distance")
 	var le: LineEdit = spin.get_line_edit()
 	le.grab_focus()
 	le.select_all()
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(KEY_1, 49)
 	await _push_key_local(KEY_4, 52)
 	await _push_key_local(KEY_ENTER)
@@ -77,13 +77,13 @@ func _open_and_type(main, fid: String) -> LineEdit:
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	var view: DocumentView = main.view
 	var sm: SketchMode = main.sketch_mode
@@ -91,11 +91,11 @@ func _run() -> void:
 	await FilmUI.enter_sketch(ctx)
 	sm.sketch.add_circle(0.0, 0.0, 8.0)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	main.show_timeline = true
 	main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 	var ex_fid := ""
 	for f in view.doc.graph_features():
 		if str(f.get("type", "")) == "extrude":
@@ -121,5 +121,5 @@ func _run() -> void:
 	check(absf(_distance(view.doc, ex_fid) - 14.0) < 0.01, "click-away keeps the previewed distance (got %.3f)" % _distance(view.doc, ex_fid))
 
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

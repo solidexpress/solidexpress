@@ -36,8 +36,8 @@ func test_blank_sketch_f_fits_both_circles() -> void:
 	sm.sketch.add_circle(ORIGIN.x, ORIGIN.y, ORIGIN_R)
 	sm.sketch.add_circle(HEAD.x, HEAD.y, HEAD_R)
 	sm.run_solve()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.sketch.entity_ids().size() >= 2, "two circles exist")
 
 	var locked0 := cam.sketch_orientation_locked
@@ -59,8 +59,8 @@ func test_blank_sketch_f_fits_both_circles() -> void:
 			"View HUD has a visible Frame button")
 	if fit_btn != null:
 		await FilmUI.click_control(ctx, fit_btn, FilmUICues.alert("F", "View HUD Frame"))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	await _record_head_extremes(ctx, "after View HUD Frame")
 	_assert_both_circles_framed(ctx, "View HUD Frame")
 	_assert_sketch_plane(ctx, locked0)
@@ -84,8 +84,8 @@ func test_blank_sketch_f_fits_both_circles() -> void:
 	# Centres must be on screen to type the 200 dim; fit_view is the product
 	# sketch fit (setup only — F after the dim is what this leftover tests).
 	sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _smart_dim_centres_200(ctx)
 	await _push_key_local(vp, KEY_F)
 	await _record_head_extremes(ctx, "after Smart Dim 200 then F")
@@ -98,8 +98,8 @@ func test_face_sketch_and_exit_3d() -> void:
 	print("- face sketch: F fits entities or the support face; exit restores 3D F")
 	var ctx := await _boot()
 	await FilmUI.place_primitive(ctx, "box")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var body: String = ctx.view.selected_body
 	if body == "":
 		var ids: PackedStringArray = ctx.view.doc.body_ids()
@@ -121,7 +121,7 @@ func test_face_sketch_and_exit_3d() -> void:
 			"empty face-sketch F keeps the support-face origin on the canvas (px %s)" % str(origin_screen))
 	var size_empty_f := cam.size
 	sm.fit_view()
-	await host.process_frame
+	await suite.process_frame
 	check(_size_near(cam.size, size_empty_f),
 			"empty face-sketch F matches fit_view (F=%.4f fit_view=%.4f)" % [size_empty_f, cam.size])
 	check(cam.projection == Camera3D.PROJECTION_ORTHOGONAL,
@@ -130,15 +130,15 @@ func test_face_sketch_and_exit_3d() -> void:
 	sm.sketch.add_circle(ORIGIN.x, ORIGIN.y, 5.0)
 	sm.sketch.add_circle(HEAD.x, HEAD.y, HEAD_R)
 	sm.run_solve()
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(vp, KEY_F)
 	await _record_head_extremes(ctx, "face sketch after F")
 	_assert_both_circles_framed(ctx, "face-sketch F with entities", 5.0, HEAD_R)
 	_assert_sketch_plane(ctx, locked0)
 
 	await FilmUI.exit_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm == null or not sm.active, "sketch session closed after Exit Sketch")
 	check(not cam.sketch_orientation_locked, "sketch lock is off after Exit Sketch")
 	check(not _sketch_fit_valid(cam),
@@ -161,8 +161,8 @@ func test_face_sketch_origin_clears_rail() -> void:
 	print("- face sketch: F leaves a canvas margin left of the part origin")
 	var ctx := await _boot()
 	await FilmUI.place_primitive(ctx, "box")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var body: String = ctx.view.selected_body
 	if body == "":
 		var ids: PackedStringArray = ctx.view.doc.body_ids()
@@ -179,10 +179,10 @@ func test_face_sketch_origin_clears_rail() -> void:
 	sm.run_solve()
 	if ctx.main.has_method("_update_left_rail"):
 		ctx.main._update_left_rail()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _push_key_local(vp, KEY_F)
-	await host.process_frame
+	await suite.process_frame
 	var origin_screen := _project_uv(ctx, ORIGIN)
 	var rail_right := _rail_right_px(ctx)
 	var canvas: Rect2 = cam.sketch_fit_canvas_rect()
@@ -268,7 +268,7 @@ func _project_model(ctx: FilmContext, model_pt: Vector3) -> Vector2:
 
 
 func _in_framed_canvas(ctx: FilmContext, screen: Vector2) -> bool:
-	var vp := ctx.tree.host.root.get_viewport().get_visible_rect().grow(-MARGIN_PX)
+	var vp := ctx.tree.root.get_viewport().get_visible_rect().grow(-MARGIN_PX)
 	if not vp.has_point(screen):
 		return false
 	var rail_right := _rail_right_px(ctx)
@@ -301,7 +301,7 @@ func _sketch_fit_valid(cam: OrbitCamera) -> bool:
 func _find_labeled_button(root: Node, text: String) -> Button:
 	if root == null:
 		return null
-	for c in host.root.find_children("*", "Button", true, false):
+	for c in suite.root.find_children("*", "Button", true, false):
 		var b := c as Button
 		if b != null and b.text == text:
 			return b
@@ -315,8 +315,8 @@ func _click_orient_item(ctx: FilmContext, label: String) -> void:
 	if ix == null:
 		return
 	ix._show_orient_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupPanel = ix._orient_popup
 	var btn := _find_labeled_button(popup, label)
 	check(btn != null and btn.is_visible_in_tree(),
@@ -326,8 +326,8 @@ func _click_orient_item(ctx: FilmContext, label: String) -> void:
 			popup.hide()
 		return
 	await FilmUI.click_control(ctx, btn, FilmUICues.alert("Space", label))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if popup != null and popup.visible:
 		popup.hide()
 
@@ -337,15 +337,15 @@ func _smart_dim_centres_200(ctx: FilmContext) -> void:
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SMART_DIM)
 	await _click_uv_local(ctx, ORIGIN, "Smart Dim first centre")
 	await _click_uv_local(ctx, HEAD, "Smart Dim second centre")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var ix: ViewportInteraction = ctx.main.interaction
 	if ix._dim_edit_popup != null and ix._dim_edit_popup.visible and ix._dim_edit_line != null:
 		await _x11_click(ix._dim_edit_line)
 		await _x11_type(ix._dim_edit_line.get_viewport(), "200")
 		await _x11_enter(ix._dim_edit_line.get_viewport())
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var gap := _centre_gap(sm)
 	check(absf(gap - 200.0) <= 0.2, "centre distance is 200 ± 0.2 after Smart Dim (got %.3f)" % gap)
 	var saw_dim := false
@@ -392,8 +392,8 @@ func _push_key_local(vp: Viewport, keycode: Key, shift := false) -> void:
 	up.shift_pressed = shift
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -420,7 +420,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _x11_enter(vp: Viewport) -> void:
@@ -433,20 +433,20 @@ func _x11_enter(vp: Viewport) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -458,5 +458,5 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

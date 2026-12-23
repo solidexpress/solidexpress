@@ -30,15 +30,15 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _boot() -> Array:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "viewport is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "viewport is 1280×800 (got %s)" % str(suite.root.size))
 	return [main, ctx]
 
 
@@ -102,11 +102,11 @@ func _click_file_item(ctx: FilmContext, id: int, desc: String) -> bool:
 	if not await FilmUI.click_control(ctx, file_btn, {"keys": "Click", "desc": "File menu"}):
 		return false
 	file_btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	var popup: PopupMenu = file_btn.get_popup()
 	if popup == null or not popup.visible:
 		check(false, "File popup is visible after File click (%s)" % desc)
@@ -118,15 +118,15 @@ func _click_file_item(ctx: FilmContext, id: int, desc: String) -> bool:
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen: Vector2 = _item_screen_center(popup, idx)
 	var got: Array = [-1]
 	var cb := func(pressed_id: int) -> void:
 		got[0] = pressed_id
 	popup.id_pressed.connect(cb)
-	await _click_at(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _click_at(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 	if popup.id_pressed.is_connected(cb):
 		popup.id_pressed.disconnect(cb)
 	return got[0] == id
@@ -141,8 +141,8 @@ func _type_distance(main, text: String) -> LineEdit:
 	await _click_control(edit)
 	await _click_control(edit)
 	await _type_text(edit.get_viewport(), text)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	return edit
 
 
@@ -155,23 +155,23 @@ func test_rail_extrude() -> void:
 	if chrome == null or not chrome.has_method("distance_line_parses"):
 		check(false, "WP1 gap: SketchContextChrome.distance_line_parses() is missing")
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = main.sketch_mode
 	check(sm != null and sm.active, "sketch session is open")
 	if sm == null or not sm.active:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	await _zoom(ctx, Vector3.ZERO, 80.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Circle centre")
 	await FilmUI.click_sketch(ctx, sm, Vector2(10, 0), "Circle radius")
-	await host.process_frame
+	await suite.process_frame
 	check(sm.active, "closed circle leaves the sketch session open")
 	# The palette hides for the whole sketch (`_update_left_rail`). A person
 	# extrudes from the finish bar, which is the sketch-mode Extrude path.
@@ -188,8 +188,8 @@ func test_rail_extrude() -> void:
 	check(not chrome.distance_line_parses(), "20.07.5 does not parse")
 	if finish_ex != null:
 		await FilmUI.click_control(ctx, finish_ex, {"keys": "Click", "desc": "Sketch Extrude unparseable"})
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(ctx.view.doc.body_ids().size() == bodies_before,
 			"unparseable sketch Extrude does not add a body")
 	check(sm.active, "unparseable sketch Extrude leaves the sketch active")
@@ -202,9 +202,9 @@ func test_rail_extrude() -> void:
 	check(chrome.distance_line_parses(), "7.5 parses")
 	if finish_ex != null:
 		await FilmUI.click_control(ctx, finish_ex, {"keys": "Click", "desc": "Sketch Extrude 7.5"})
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(not sm.active, "sketch Extrude 7.5 finishes the sketch")
 	var ids: PackedStringArray = ctx.view.doc.body_ids()
 	check(ids.size() == bodies_before + 1, "sketch Extrude 7.5 adds one body")
@@ -216,7 +216,7 @@ func test_rail_extrude() -> void:
 	check(ok_status.contains("Extrude Blind 7.5000 mm"),
 			"status contains Extrude Blind 7.5000 mm (got %s)" % ok_status)
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _name_edit(dlg: FileDialog) -> LineEdit:
@@ -240,7 +240,7 @@ func test_export_absolute_path() -> void:
 	var ctx: FilmContext = booted[1]
 	var body: String = main.view.insert_primitive("box", Vector3.ZERO, Vector3(20, 20, 10))
 	check(body != "", "closed solid exists for export")
-	await host.process_frame
+	await suite.process_frame
 	var dest := ProjectSettings.globalize_path("user://rung01_replan3_shell/abs.3mf")
 	DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
 	if FileAccess.file_exists(dest):
@@ -250,17 +250,17 @@ func test_export_absolute_path() -> void:
 		DirAccess.remove_absolute(glued)
 	var opened: bool = await _click_file_item(ctx, 11, "File → Export 3MF")
 	check(opened, "File → Export 3MF was clicked at its popup rect")
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg: FileDialog = main.file_dialog
 	check(dlg != null and dlg.visible, "Export 3MF opens a FileDialog")
 	if dlg == null or not dlg.visible:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	for _i in 4:
-		await host.process_frame
+		await suite.process_frame
 	var start_dir := str(dlg.current_dir)
 	check(str(dlg.current_file).ends_with(".3mf"),
 			"dialog still opens on a .3mf filename default (got %s)" % dlg.current_file)
@@ -269,22 +269,22 @@ func test_export_absolute_path() -> void:
 	check(edit != null, "Export 3MF name LineEdit exists")
 	if edit == null:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
-	await host.process_frame
+	await suite.process_frame
 	var selected := edit.get_selected_text()
 	check(selected != "" and selected == edit.text,
 			"name field selection is the entire suggested name (sel '%s' text '%s')" % [selected, edit.text])
 	await _click_control(edit)
 	for _j in 3:
-		await host.process_frame
+		await suite.process_frame
 	var selected_click := edit.get_selected_text()
 	check(selected_click != "" and selected_click == edit.text,
 			"later click still selects the entire name (sel '%s' text '%s')" % [selected_click, edit.text])
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	await _type_text(edit.get_viewport(), dest)
-	await host.process_frame
+	await suite.process_frame
 	check(edit.text == dest,
 			"typed absolute path replaced the suggested name (got %s)" % edit.text)
 	check(not str(edit.text).begins_with("part.3mf"),
@@ -293,8 +293,8 @@ func test_export_absolute_path() -> void:
 	check(ok != null and ok.is_visible_in_tree(), "Export dialog OK is visible")
 	if ok != null:
 		await FilmUI.click_control(ctx, ok, {"keys": "Click", "desc": "Export 3MF OK"})
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(FileAccess.file_exists(dest), "OK writes the typed absolute path %s" % dest)
 	var joined_wrong := start_dir.path_join(dest.trim_prefix("/"))
 	if dest.is_absolute_path() and start_dir != dest.get_base_dir():
@@ -307,25 +307,25 @@ func test_export_absolute_path() -> void:
 	print("- Missed select-all still exports the absolute tail")
 	var opened2: bool = await _click_file_item(ctx, 11, "File → Export 3MF (glued)")
 	check(opened2, "File → Export 3MF reopened")
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	for _k in 4:
-		await host.process_frame
+		await suite.process_frame
 	dlg = main.file_dialog
 	edit = _name_edit(dlg)
 	check(dlg != null and dlg.visible and edit != null, "second Export dialog is open with a name field")
 	if dlg == null or not dlg.visible or edit == null:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	await _push_key(edit.get_viewport(), KEY_END, 0)
-	await host.process_frame
+	await suite.process_frame
 	var before_append := str(edit.text)
 	await _type_text(edit.get_viewport(), glued)
-	await host.process_frame
+	await suite.process_frame
 	var glued_text := str(edit.text)
 	if glued_text == glued:
 		print("  note - End still replaced (select-all held); absolute path stands")
@@ -336,8 +336,8 @@ func test_export_absolute_path() -> void:
 	ok = dlg.get_ok_button()
 	if ok != null:
 		await FilmUI.click_control(ctx, ok, {"keys": "Click", "desc": "Export 3MF glued OK"})
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(FileAccess.file_exists(glued), "glued/absolute export writes %s" % glued)
 	var glued_joined := start_dir2.path_join(glued_text)
 	if glued_joined != glued:
@@ -349,4 +349,4 @@ func test_export_absolute_path() -> void:
 	if dlg.visible:
 		dlg.hide()
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame

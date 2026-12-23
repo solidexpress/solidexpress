@@ -31,9 +31,9 @@ func _case_picks() -> void:
 	var neck_x: float = float(built["x_neck"])
 	var ex_fid: String = str(built["extrude"])
 	ctx.view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	_push_key_local(ctx.main.get_viewport(), KEY_3, false)
-	await host.process_frame
+	await suite.process_frame
 	_push_key_local(ctx.main.get_viewport(), KEY_F, false)
 	await _frames(2)
 	check(str(ctx.main.status_label.text).contains("Framed"),
@@ -87,7 +87,7 @@ func _case_picks() -> void:
 
 	print("- face already selected, then the corner")
 	ctx.view.clear_selection()
-	await host.process_frame
+	await suite.process_frame
 	var face_at: Vector2 = cam.unproject_position(head)
 	_click_screen(ctx.main.get_viewport(), face_at)
 	await _frames(2)
@@ -133,7 +133,7 @@ func _case_picks() -> void:
 		if edit != null:
 			_push_key_local(ctx.main.get_viewport(), KEY_1, false)
 			_push_key_local(ctx.main.get_viewport(), KEY_4, false)
-			await host.process_frame
+			await suite.process_frame
 			_push_key_local(ctx.main.get_viewport(), KEY_ENTER, false)
 			await _frames(4)
 	var warns := str(ctx.view.doc.graph_warnings())
@@ -145,7 +145,7 @@ func _case_picks() -> void:
 func _arm(ctx: FilmContext, body: String) -> void:
 	if ctx.view.selected_body == "":
 		ctx.view.select_entity(body, "")
-		await host.process_frame
+		await suite.process_frame
 	if ctx.main.ops_panel._pending != OpsPanel.Pending.FILLET_EDGES:
 		ctx.main.ops_panel.arm_or_apply_fillet()
 		await _frames(2)
@@ -159,7 +159,7 @@ func _zoom_head_clear(cam: OrbitCamera, head: Vector3, rim: Vector3, want: float
 			return true
 		cam.distance = maxf(cam.distance * 0.7, 8.0)
 		cam._update_transform()
-		await host.process_frame
+		await suite.process_frame
 	var clearance := cam.unproject_position(head).distance_to(cam.unproject_position(rim))
 	return clearance >= want
 
@@ -304,20 +304,20 @@ func _push_key_local(vp: Viewport, code: Key, shift: bool) -> void:
 
 func _frames(n: int) -> void:
 	for _i in n:
-		await host.process_frame
+		await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, host.root.size])
+	check(suite.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, suite.root.size])
 	return ctx
 
 
@@ -325,4 +325,4 @@ func _shutdown(ctx: FilmContext) -> void:
 	await _frames(2)
 	if ctx.main != null:
 		ctx.main.queue_free()
-	await host.process_frame
+	await suite.process_frame

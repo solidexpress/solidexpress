@@ -31,67 +31,67 @@ func _init() -> void:
 	FilmUI.reset_fail_count()
 	print("topic cut_extrude: chunk_replan10_cut")
 	var c0 = C0.new()
-	c0.host = self
+	c0.suite = self
 	await c0.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan11_fillet_err")
 	var c1 = C1.new()
-	c1.host = self
+	c1.suite = self
 	await c1.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan11_fillet_ui")
 	var c2 = C2.new()
-	c2.host = self
+	c2.suite = self
 	await c2.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan11_poly")
 	var c3 = C3.new()
-	c3.host = self
+	c3.suite = self
 	await c3.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan11_slot")
 	var c4 = C4.new()
-	c4.host = self
+	c4.suite = self
 	await c4.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan12_fillet")
 	var c5 = C5.new()
-	c5.host = self
+	c5.suite = self
 	await c5.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan15_contours")
 	var c6 = C6.new()
-	c6.host = self
+	c6.suite = self
 	await c6.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan15_extrude")
 	var c7 = C7.new()
-	c7.host = self
+	c7.suite = self
 	await c7.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan15_thick")
 	var c8 = C8.new()
-	c8.host = self
+	c8.suite = self
 	await c8.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan21_dressup")
 	var c9 = C9.new()
-	c9.host = self
+	c9.suite = self
 	await c9.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan3_fillet")
 	var c10 = C10.new()
-	c10.host = self
+	c10.suite = self
 	await c10.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan6_cut")
 	var c11 = C11.new()
-	c11.host = self
+	c11.suite = self
 	await c11.run_chunk()
 	await _reset_between_chunks()
 	print("topic cut_extrude: chunk_replan8_cut")
 	var c12 = C12.new()
-	c12.host = self
+	c12.suite = self
 	await c12.run_chunk()
 	await _reset_between_chunks()
 	finish()

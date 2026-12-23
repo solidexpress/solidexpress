@@ -67,15 +67,15 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _boot() -> Array:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "viewport is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "viewport is 1280×800 (got %s)" % str(suite.root.size))
 	return [main, ctx]
 
 
@@ -97,7 +97,7 @@ func _x11_click_screen_local(vp: Viewport, pos: Vector2, double_click: bool = fa
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_type(vp: Viewport, text: String) -> void:
@@ -128,7 +128,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _x11_click_embedded(ctrl: Control) -> void:
@@ -139,7 +139,7 @@ func _x11_click_embedded(ctrl: Control) -> void:
 		var win := ctrl.get_viewport()
 		if win is Window:
 			pos = Vector2((win as Window).position) + pos
-	await _x11_click_screen_local(host.root.get_viewport(), pos)
+	await _x11_click_screen_local(suite.root.get_viewport(), pos)
 
 
 func _x11_click_embedded_at(ctrl: Control, local: Vector2, double_click: bool = false) -> void:
@@ -152,7 +152,7 @@ func _x11_click_embedded_at(ctrl: Control, local: Vector2, double_click: bool = 
 			pos = Vector2((win as Window).position) + ctrl.get_global_rect().position + local
 		else:
 			pos = ctrl.get_global_rect().position + local
-	await _x11_click_screen_local(host.root.get_viewport(), pos, double_click)
+	await _x11_click_screen_local(suite.root.get_viewport(), pos, double_click)
 
 
 func _push_key_local(vp: Viewport, keycode: Key) -> void:
@@ -166,7 +166,7 @@ func _push_key_local(vp: Viewport, keycode: Key) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _status(main) -> String:
@@ -223,11 +223,11 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 		return false
 	await _x11_click(btn)
 	btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	if popup == null or not popup.visible:
 		check(false, "%s popup is visible after click (%s)" % [title, desc])
@@ -239,18 +239,18 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen: Vector2 = _item_screen_center(popup, idx)
-	await _x11_click_screen_local(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _x11_click_screen_local(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 	return true
 
 
 func _click_sketch_uv(ctx: FilmContext, uv: Vector2) -> void:
 	var screen := FilmUI.sketch_uv_to_screen(ctx, uv)
 	await _x11_click_screen_local(ctx.main.get_viewport(), screen)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_tool(ctx: FilmContext, label: String) -> void:
@@ -258,7 +258,7 @@ func _click_tool(ctx: FilmContext, label: String) -> void:
 	check(b != null and b.is_visible_in_tree(), "%s tool is visible" % label)
 	if b != null:
 		await _x11_click(b)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _exit_btn(main) -> Button:
@@ -276,12 +276,12 @@ func _click_exit(ctx: FilmContext) -> void:
 			(n as ScrollContainer).scroll_vertical = 0
 			(n as ScrollContainer).ensure_control_visible(btn)
 		n = n.get_parent()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var r: Rect2 = btn.get_global_rect()
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 400 and (r.size.x < 8.0 or r.position.x < 1.0):
-		await host.process_frame
+		await suite.process_frame
 		r = btn.get_global_rect()
 	check(r.size.x > 8.0 and r.position.x > 1.0, "Exit Sketch clickable at %s" % r)
 	var vp: Viewport = ctx.main.get_viewport()
@@ -298,9 +298,9 @@ func _click_exit(ctx: FilmContext) -> void:
 				if dr.has_point(pos):
 					pos = Vector2(r.end.x - 8.0, r.position.y + 8.0)
 	await _x11_click_screen_local(vp, pos)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _enter_ground_sketch(ctx: FilmContext) -> void:
@@ -311,15 +311,15 @@ func _enter_ground_sketch(ctx: FilmContext) -> void:
 	check(b != null and b.is_visible_in_tree(), "Sketch palette button is visible")
 	if b != null:
 		await _x11_click(b)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var ground := FilmUI.model_to_screen(ctx, Vector3(22, 18, 0))
 	if not FilmUI.is_on_screen(ctx, ground):
 		ground = FilmUI.viewport_empty_click_pos(ctx)
 	await _x11_click_screen_local(ctx.main.get_viewport(), ground)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _draw_rectangle(ctx: FilmContext) -> void:
@@ -331,7 +331,7 @@ func _draw_rectangle(ctx: FilmContext) -> void:
 	await _click_tool(ctx, "Rectangle")
 	await _click_sketch_uv(ctx, Vector2(-20, -15))
 	await _click_sketch_uv(ctx, Vector2(20, 15))
-	await host.process_frame
+	await suite.process_frame
 	var n := 0
 	if sm.sketch != null:
 		n = sm.sketch.entity_ids().size()
@@ -344,19 +344,19 @@ func _finish_extrude(ctx: FilmContext) -> void:
 	check(ex != null and ex.is_visible_in_tree(), "finish-bar Extrude is visible")
 	if ex != null:
 		await _x11_click(ex)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 
 
 func _show_timeline(ctx: FilmContext) -> void:
 	if ctx.main.show_timeline:
 		ctx.main._update_panel_visibility()
-		await host.process_frame
+		await suite.process_frame
 		return
 	var opened: bool = await _click_menu_item(ctx, "View", 4, "View → Timeline")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(opened and ctx.main.show_timeline, "View → Timeline opened by clicking the popup row")
 
 
@@ -384,8 +384,8 @@ func _reopen_sketch_from_timeline(ctx: FilmContext) -> void:
 	if tl == null:
 		return
 	tl.refresh()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var fid := _sketch_feature_id(ctx)
 	check(fid != "", "sketch feature exists on the timeline")
 	var btn := _row_name_button(tl, fid)
@@ -394,7 +394,7 @@ func _reopen_sketch_from_timeline(ctx: FilmContext) -> void:
 		return
 	var pos := btn.get_global_rect().get_center()
 	await _x11_click_screen_local(ctx.main.get_viewport(), pos)
-	await host.process_frame
+	await suite.process_frame
 	# The first click selects the feature. Timeline docks under the chip row
 	# while a body is selected, so the sketch row can move before the second
 	# press. Sample the row again or the double-click lands on Extrude.
@@ -402,9 +402,9 @@ func _reopen_sketch_from_timeline(ctx: FilmContext) -> void:
 	if btn != null:
 		pos = btn.get_global_rect().get_center()
 	await _x11_click_screen_local(ctx.main.get_viewport(), pos, true)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "timeline double-click reopened the sketch")
 	var t0 := Time.get_ticks_msec()
@@ -412,7 +412,7 @@ func _reopen_sketch_from_timeline(ctx: FilmContext) -> void:
 		var exit_btn := _exit_btn(ctx.main)
 		if exit_btn != null and exit_btn.is_visible_in_tree():
 			break
-		await host.process_frame
+		await suite.process_frame
 	if sm != null and sm.active:
 		await _zoom(ctx, Vector3.ZERO, 80.0)
 
@@ -424,11 +424,11 @@ func _delete_one_edge(ctx: FilmContext) -> void:
 		return
 	await _click_tool(ctx, "Select")
 	await _click_sketch_uv(ctx, Vector2(0, -15))
-	await host.process_frame
+	await suite.process_frame
 	check(not sm.selected.is_empty(), "one rectangle edge is selected")
 	await _push_key_local(ctx.main.get_viewport(), KEY_DELETE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var n := 0
 	if sm.sketch != null:
 		n = sm.sketch.entity_ids().size()
@@ -448,10 +448,10 @@ func _click_discard_ok(ctx: FilmContext) -> void:
 			check(ok != null and ok.is_visible_in_tree(), "Discard OK is visible")
 			if ok != null:
 				await _x11_click_embedded(ok)
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 			return
-		await host.process_frame
+		await suite.process_frame
 	check(false, "Discard unsaved changes dialog is visible")
 
 
@@ -483,8 +483,8 @@ func _test_undo_then_exit(ctx: FilmContext, main) -> void:
 	await _delete_one_edge(ctx)
 	var opened: bool = await _click_menu_item(ctx, "Edit", 0, "Edit → Undo")
 	check(opened, "Edit → Undo was clicked at its popup rect")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _click_exit(ctx)
 	var sm: SketchMode = main.sketch_mode
 	check(sm != null and not sm.active, "Undo then Exit leaves active false")
@@ -502,8 +502,8 @@ func _test_file_new_then_circle(ctx: FilmContext, main) -> void:
 	var opened: bool = await _click_menu_item(ctx, "File", 0, "File → New")
 	check(opened, "File → New was clicked at its popup rect")
 	await _click_discard_ok(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var status := _status(main)
 	check(status == NEW_SENTENCE, "status is the New sentence (got %s)" % status)
 	check(not status.contains(FAILED_SKETCH),
@@ -516,7 +516,7 @@ func _test_file_new_then_circle(ctx: FilmContext, main) -> void:
 	await _click_tool(ctx, "Circle")
 	await _click_sketch_uv(ctx, Vector2.ZERO)
 	await _click_sketch_uv(ctx, Vector2(10, 0))
-	await host.process_frame
+	await suite.process_frame
 	status = _status(main)
 	check(status.contains("Circle"), "status contains Circle after drawing (got %s)" % status)
 
@@ -537,7 +537,7 @@ func _name_edit(dlg: FileDialog) -> LineEdit:
 
 func _wait_dialog(main, frames: int = 8) -> FileDialog:
 	for _i in frames:
-		await host.process_frame
+		await suite.process_frame
 	return main.file_dialog as FileDialog
 
 
@@ -597,7 +597,7 @@ func _wheel_list(lst: Control, down: bool) -> void:
 	var pos := lst.size * 0.5
 	if lst.has_method("get_screen_position"):
 		pos = lst.get_screen_position() + lst.size * 0.5
-	var vp := host.root.get_viewport()
+	var vp := suite.root.get_viewport()
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_WHEEL_DOWN if down else MOUSE_BUTTON_WHEEL_UP
 	ev.pressed = true
@@ -607,7 +607,7 @@ func _wheel_list(lst: Control, down: bool) -> void:
 	var rel := ev.duplicate() as InputEventMouseButton
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _itemlist_vscroll(lst: ItemList) -> VScrollBar:
@@ -626,8 +626,8 @@ func _click_dialog_row(dlg: FileDialog, needle: String) -> bool:
 			continue
 		if str(b.text).to_lower() == want:
 			await _x11_click_embedded(b)
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 			return true
 	for c in dlg.find_children("*", "ItemList", true, false):
 		var lst := c as ItemList
@@ -640,8 +640,8 @@ func _click_dialog_row(dlg: FileDialog, needle: String) -> bool:
 			lst.select(i)
 			if lst.has_method("ensure_current_is_visible"):
 				lst.ensure_current_is_visible()
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 			var sb := _itemlist_vscroll(lst)
 			var rect: Rect2 = lst.get_item_rect(i)
 			var center := rect.position + rect.size * 0.5
@@ -660,10 +660,10 @@ func _click_dialog_row(dlg: FileDialog, needle: String) -> bool:
 					if sb != null:
 						sb = _itemlist_vscroll(lst)
 			await _x11_click_embedded_at(lst, center)
-			await host.process_frame
+			await suite.process_frame
 			await _x11_click_embedded_at(lst, center, true)
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 			return true
 	for c in dlg.find_children("*", "Tree", true, false):
 		var tree := c as Tree
@@ -677,14 +677,14 @@ func _click_dialog_row(dlg: FileDialog, needle: String) -> bool:
 			var text := item.get_text(0)
 			if text.to_lower() == want or text.to_lower().ends_with("/" + want):
 				tree.scroll_to_item(item)
-				await host.process_frame
+				await suite.process_frame
 				var area: Rect2 = tree.get_item_area_rect(item)
 				var local := area.position + area.size * 0.5
 				await _x11_click_embedded_at(tree, local)
-				await host.process_frame
+				await suite.process_frame
 				await _x11_click_embedded_at(tree, local, true)
-				await host.process_frame
-				await host.process_frame
+				await suite.process_frame
+				await suite.process_frame
 				return true
 			item = item.get_next_in_tree()
 	return false
@@ -700,32 +700,32 @@ func _click_into_export_dir(dlg: FileDialog) -> bool:
 			return true
 		if _dirs_match(here, "/tmp") or _dirs_match(here, target.get_base_dir()):
 			if await _click_dialog_row(dlg, folder):
-				await host.process_frame
-				await host.process_frame
+				await suite.process_frame
+				await suite.process_frame
 				continue
 		elif _dirs_match(here, "/") or here == "":
 			if await _click_dialog_row(dlg, "tmp"):
-				await host.process_frame
-				await host.process_frame
+				await suite.process_frame
+				await suite.process_frame
 				continue
 		elif here.begins_with(target + "/"):
 			var up := _find_dir_up(dlg)
 			if up != null:
 				await _x11_click_embedded(up)
-				await host.process_frame
-				await host.process_frame
+				await suite.process_frame
+				await suite.process_frame
 				continue
 		else:
 			if await _click_dialog_row(dlg, "tmp"):
-				await host.process_frame
-				await host.process_frame
+				await suite.process_frame
+				await suite.process_frame
 				if _dirs_match(_dialog_dir(dlg), "/tmp") or _dirs_match(_dialog_dir(dlg), target):
 					continue
 			var up_btn := _find_dir_up(dlg)
 			if up_btn != null:
 				await _x11_click_embedded(up_btn)
-				await host.process_frame
-				await host.process_frame
+				await suite.process_frame
+				await suite.process_frame
 				continue
 		break
 	check(false, "clicked into %s (now %s, rows %s)" % [
@@ -739,9 +739,9 @@ func _type_dialog_name(dlg: FileDialog, name: String) -> void:
 	if edit == null:
 		return
 	await _x11_click_embedded(edit)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_type(edit.get_viewport(), name)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _test_bare_export_uses_dialog_folder(ctx: FilmContext, main) -> void:
@@ -780,9 +780,9 @@ func _test_bare_export_uses_dialog_folder(ctx: FilmContext, main) -> void:
 	check(ok != null and ok.is_visible_in_tree(), "Export OK is visible")
 	if ok != null:
 		await _x11_click_embedded(ok)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(FileAccess.file_exists(dest), "OK writes %s" % dest)
 	var home_file := home.path_join(EXPORT_NAME)
 	check(not _dirs_match(EXPORT_DIR, home) and not (
@@ -807,9 +807,9 @@ func _test_bare_export_uses_dialog_folder(ctx: FilmContext, main) -> void:
 	check(ok != null and ok.is_visible_in_tree(), "Export OK is visible for absolute path")
 	if ok != null:
 		await _x11_click_embedded(ok)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(FileAccess.file_exists(ABS_EXPORT), "absolute path still writes %s" % ABS_EXPORT)
 	status = _status(main)
 	check(status.begins_with("Exported 3MF → ") and status.contains(ABS_EXPORT),

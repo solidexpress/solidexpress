@@ -22,15 +22,15 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	if not main.sketch_mode.status.is_connected(_on_status):
 		main.sketch_mode.status.connect(_on_status)
@@ -41,8 +41,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -59,7 +59,7 @@ func test_tangent_blank_and_open_vertex() -> void:
 	print("- one tangent names the open vertex; two tangents extrude 232.5×45×10")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "sketch session is open")
 	check(sm.infer_enabled, "inference stays on")
@@ -90,8 +90,8 @@ func test_tangent_blank_and_open_vertex() -> void:
 	check(thin == null or not thin.button_pressed, "Thin wall stays off")
 	var before := _count_type(ctx, "extrude")
 	await _press_extrude(ctx, "Extrude with one tangent missing")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var st := _latest_status(ctx)
 	check(st.contains("open profile at"), "open status contains open profile at (%s)" % st)
 	check(st.contains("(") and st.contains(","), "open status names a coordinate (%s)" % st)
@@ -114,8 +114,8 @@ func test_tangent_blank_and_open_vertex() -> void:
 	before = _count_type(ctx, "extrude")
 	status_log.clear()
 	await _press_extrude(ctx, "Extrude closed wrench blank 10")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var open_again := false
 	for s in status_log:
 		if str(s).contains("open profile"):
@@ -144,12 +144,12 @@ func test_jaw_angle_held() -> void:
 	print("- centre rect width 20→21 keeps the long side at 45°")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "jaw sketch session is open")
 	await _zoom(ctx, Vector3.ZERO, 120.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
-	await host.process_frame
+	await suite.process_frame
 	var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Center Three Point")
 	await FilmUI.click_control(ctx, chip, FilmUICues.alert("Center Three Point", "Centre rectangle"))
 	var along := Vector2(cos(deg_to_rad(30.0)), sin(deg_to_rad(30.0)))
@@ -157,7 +157,7 @@ func test_jaw_angle_held() -> void:
 	await _click_uv_local(ctx, Vector2.ZERO, "Rect centre")
 	await _click_uv_local(ctx, along * 30.0, "Rect long side")
 	await _click_uv_local(ctx, across * 8.0, "Rect half width")
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	var width_i := _dim_index_near(sm, "distance", 16.0)
 	check(width_i >= 0, "width dimension exists before the edit")
@@ -170,7 +170,7 @@ func test_jaw_angle_held() -> void:
 	width_i = _dim_index_near(sm, "distance", 20.0)
 	if width_i >= 0:
 		await _edit_label(ctx, width_i, "21")
-	await host.process_frame
+	await suite.process_frame
 	width_i = _dim_index_near(sm, "distance", 21.0)
 	ang_i = _dim_index(sm, "angle")
 	var width_shown := -1.0
@@ -214,8 +214,8 @@ func _type_dim(ctx: FilmContext, text: String) -> void:
 	await _click_control(edit)
 	await _type_text(edit.get_viewport(), text)
 	await _push_key(edit.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _type_distance(ctx: FilmContext, text: String) -> void:
@@ -223,15 +223,15 @@ func _type_distance(ctx: FilmContext, text: String) -> void:
 	await _click_control(edit)
 	await _click_control(edit)
 	await _type_text(edit.get_viewport(), text)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _press_extrude(ctx: FilmContext, desc: String) -> void:
 	var btn: Button = ctx.main.sketch_chrome.extrude_button()
 	await FilmUI.click_control(ctx, btn, FilmUICues.alert("Extrude", desc))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _assert_thin_off(ctx: FilmContext) -> void:
@@ -250,8 +250,8 @@ func _edit_label(ctx: FilmContext, index: int, text: String) -> void:
 		return
 	await _zoom_uv(ctx, lp as Vector2, 50.0)
 	await _click_uv_local(ctx, lp as Vector2, "Edit dimension label")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var ix = ctx.main.interaction
 	check(ix._dim_edit_popup != null and ix._dim_edit_popup.visible, "dimension editor opened")
 	if ix._dim_edit_popup == null or not ix._dim_edit_popup.visible:
@@ -261,12 +261,12 @@ func _edit_label(ctx: FilmContext, index: int, text: String) -> void:
 
 func _type_popup(ctx: FilmContext, edit: LineEdit, text: String) -> void:
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	var sel := edit.get_selected_text()
 	check(sel == edit.text and sel != "", "dimension popup text is selected ('%s')" % sel)
 	await _type_text(edit.get_viewport(), text)
 	await _push_key(edit.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key(vp: Viewport, keycode: Key, unicode: int) -> void:
@@ -277,14 +277,14 @@ func _push_key(vp: Viewport, keycode: Key, unicode: int) -> void:
 	ev.pressed = true
 	ev.echo = false
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = keycode
 	rel.physical_keycode = keycode
 	rel.pressed = false
 	rel.echo = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _keycode_for_char(ch: String) -> Key:
@@ -311,7 +311,7 @@ func _hover_uv(ctx: FilmContext, uv: Vector2) -> void:
 	motion.position = screen
 	motion.global_position = screen
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _right_click_uv(ctx: FilmContext, uv: Vector2) -> void:
@@ -332,7 +332,7 @@ func _push_mouse_local(vp: Viewport, pos: Vector2, button: MouseButton, pressed:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button
 	ev.pressed = pressed
@@ -341,12 +341,12 @@ func _push_mouse_local(vp: Viewport, pos: Vector2, button: MouseButton, pressed:
 	if pressed and button == MOUSE_BUTTON_LEFT:
 		ev.button_mask = MOUSE_BUTTON_MASK_LEFT
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_control(ctrl: Control) -> void:
 	var pos := FilmUI.ensure_control_visible(ctrl)
-	await host.process_frame
+	await suite.process_frame
 	pos = ctrl.get_global_rect().get_center()
 	var vp := ctrl.get_viewport()
 	await _push_mouse_local(vp, pos, MOUSE_BUTTON_LEFT, true)
@@ -358,7 +358,7 @@ func _release_gui_focus(ctx: FilmContext) -> void:
 	var focus: Control = vp.gui_get_focus_owner()
 	if focus != null:
 		focus.release_focus()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float) -> void:

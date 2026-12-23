@@ -47,8 +47,8 @@ func _push_click(pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -56,20 +56,20 @@ func _push_click(pos: Vector2) -> void:
 		ev.position = pos
 		ev.global_position = pos
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _scroll_btn_to_band(scroll: ScrollContainer, btn: Control, want_y: float) -> void:
 	if scroll == null or btn == null:
 		return
 	scroll.ensure_control_visible(btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var c: Vector2 = btn.get_global_rect().get_center()
 	scroll.scroll_vertical = maxi(0, scroll.scroll_vertical + int(c.y - want_y))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _btn_center_visible(btn: Control, scroll: ScrollContainer) -> Vector2:
@@ -194,19 +194,19 @@ func _type_into_dim(main, text: String) -> void:
 			ev.keycode = code
 			ev.unicode = ch
 			ev.pressed = pressed
-			host.root.push_input(ev)
-			await host.process_frame
+			suite.root.push_input(ev)
+			await suite.process_frame
 	var enter := InputEventKey.new()
 	enter.keycode = KEY_ENTER
 	enter.pressed = true
-	host.root.push_input(enter)
-	await host.process_frame
+	suite.root.push_input(enter)
+	await suite.process_frame
 	enter = InputEventKey.new()
 	enter.keycode = KEY_ENTER
 	enter.pressed = false
-	host.root.push_input(enter)
-	await host.process_frame
-	await host.process_frame
+	suite.root.push_input(enter)
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _profile_lines(sm: SketchMode) -> int:
@@ -221,15 +221,15 @@ func _profile_lines(sm: SketchMode) -> int:
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 
 	await FilmUI.enter_sketch(ctx)
 	var sm: SketchMode = main.sketch_mode
@@ -241,7 +241,7 @@ func _run() -> void:
 
 	# 1. Press Rect: Rect lit, Jaw not, five Rect chips.
 	rect_btn = await _click_rail_label(main, "Rect")
-	await host.process_frame
+	await suite.process_frame
 	_print_row(1, main, sm)
 	check(rect_btn != null and rect_btn.button_pressed, "row 1: ToolRect is pressed")
 	check(jaw_btn != null and not jaw_btn.button_pressed, "row 1: JawTool is not pressed")
@@ -254,7 +254,7 @@ func _run() -> void:
 
 	# 2. Press Jaw: Jaw lit, Rect not, variant center_three_point, JAW_HINT, no chips.
 	jaw_btn = await _click_rail_label(main, "Jaw")
-	await host.process_frame
+	await suite.process_frame
 	_print_row(2, main, sm)
 	check(jaw_btn != null and jaw_btn.button_pressed, "row 2: JawTool is pressed")
 	check(rect_btn != null and not rect_btn.button_pressed, "row 2: ToolRect is not pressed")
@@ -270,7 +270,7 @@ func _run() -> void:
 
 	# 3. Click the lit Jaw again: stays pressed and armed.
 	jaw_btn = await _click_rail_label(main, "Jaw")
-	await host.process_frame
+	await suite.process_frame
 	_print_row(3, main, sm)
 	check(jaw_btn != null and jaw_btn.button_pressed, "row 3: JawTool stays pressed")
 	check(_jaw_armed(sm), "row 3: still is_jaw_armed()")
@@ -278,7 +278,7 @@ func _run() -> void:
 
 	# 4. Press Rect: Rect lit, Jaw not, chips back. Center Three Point chip is not Jaw.
 	rect_btn = await _click_rail_label(main, "Rect")
-	await host.process_frame
+	await suite.process_frame
 	_print_row(4, main, sm)
 	check(rect_btn != null and rect_btn.button_pressed, "row 4: ToolRect is pressed")
 	check(jaw_btn != null and not jaw_btn.button_pressed, "row 4: JawTool is not pressed")
@@ -290,7 +290,7 @@ func _run() -> void:
 	check(_pressed_chip_labels(main) == ["Corner"],
 			"row 4: Corner is highlighted after Rect (got %s)" % str(_pressed_chip_labels(main)))
 	var ctp := await _click_chip(main, "Center Three Point")
-	await host.process_frame
+	await suite.process_frame
 	check(ctp != null, "row 4: Center Three Point chip is clickable")
 	check(rect_btn.button_pressed, "row 4 after Center Three Point: ToolRect lit")
 	check(not jaw_btn.button_pressed, "row 4 after Center Three Point: JawTool not lit")
@@ -300,9 +300,9 @@ func _run() -> void:
 
 	# 5a. Jaw then Line: only Line lit.
 	jaw_btn = await _click_rail_label(main, "Jaw")
-	await host.process_frame
+	await suite.process_frame
 	var line_btn := await _click_rail_label(main, "Line")
-	await host.process_frame
+	await suite.process_frame
 	_print_row(5, main, sm)
 	check(line_btn != null and line_btn.button_pressed, "row 5: Line is pressed")
 	check(jaw_btn != null and not jaw_btn.button_pressed, "row 5: JawTool is not pressed after Line")
@@ -314,11 +314,11 @@ func _run() -> void:
 
 	# 5b. Jaw then Rect then Corner chip.
 	jaw_btn = await _click_rail_label(main, "Jaw")
-	await host.process_frame
+	await suite.process_frame
 	rect_btn = await _click_rail_label(main, "Rect")
-	await host.process_frame
+	await suite.process_frame
 	var corner := await _click_chip(main, "Corner")
-	await host.process_frame
+	await suite.process_frame
 	print("  ROW 5b chip labels: %s" % str(_visible_chip_labels(main)))
 	check(corner != null, "row 5: Corner chip is clickable")
 	check(rect_btn != null and rect_btn.button_pressed, "row 5: Rect lit after Corner")
@@ -327,19 +327,19 @@ func _run() -> void:
 
 	# 6. Circle centre click names the next step.
 	var circ := await _click_rail_label(main, "Circle")
-	await host.process_frame
+	await suite.process_frame
 	check(circ != null and circ.button_pressed, "row 6: Circle is pressed")
 	check(_status_of(main) == CIRCLE_ARM, "row 6: Circle arm status (got `%s`)" % _status_of(main))
 	var before_n: int = sm.sketch.entity_ids().size()
 	var c1 := Vector2(ROOT_SIZE.x * 0.55, ROOT_SIZE.y * 0.55)
 	var c2 := c1 + Vector2(80.0, 0.0)
 	await _push_click(c1)
-	await host.process_frame
+	await suite.process_frame
 	print("  ROW 6 after centre click status=`%s`" % _status_of(main))
 	check(_status_of(main) == CIRCLE_CENTRE_SET,
 			"row 6: centre click status is CIRCLE_CENTRE_SET (got `%s`)" % _status_of(main))
 	await _push_click(c2)
-	await host.process_frame
+	await suite.process_frame
 	print("  ROW 6 after rim click status=`%s` entities %d → %d" % [
 			_status_of(main), before_n, sm.sketch.entity_ids().size()])
 	check(_status_of(main).begins_with("Circle r="),
@@ -349,20 +349,20 @@ func _run() -> void:
 				before_n, sm.sketch.entity_ids().size()])
 
 	circ = await _click_rail_label(main, "Circle")
-	await host.process_frame
+	await suite.process_frame
 	var peri := await _click_chip(main, "Perimeter")
-	await host.process_frame
+	await suite.process_frame
 	check(peri != null, "row 6: Perimeter chip is clickable")
 	var peri_before := _status_of(main)
 	await _push_click(c1 + Vector2(0.0, 90.0))
-	await host.process_frame
+	await suite.process_frame
 	print("  ROW 6 Perimeter first-click status=`%s` (arm was `%s`)" % [_status_of(main), peri_before])
 	check(_status_of(main) != CIRCLE_CENTRE_SET,
 			"row 6: Perimeter first click is not CIRCLE_CENTRE_SET (got `%s`)" % _status_of(main))
 
 	# 7. Item 11 regression: Slot field labelled c-c after the first centre.
 	var slot_btn := await _click_rail_label(main, "Slot")
-	await host.process_frame
+	await suite.process_frame
 	check(slot_btn != null and int(sm.tool) == int(SketchMode.Tool.SLOT),
 			"row 7: Slot is armed")
 	await _type_into_dim(main, "5")
@@ -370,8 +370,8 @@ func _run() -> void:
 			"row 7: typed 5 sets slot radius (got %.4f)" % sm.slot_radius)
 	var slot_centre := Vector2(ROOT_SIZE.x * 0.62, ROOT_SIZE.y * 0.62)
 	await _push_click(slot_centre)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = main.sketch_chrome
 	var cc_label: Label = chrome.find_child("RadiusLabel", true, false)
 	var cc_text := str(cc_label.text) if cc_label != null else "missing"
@@ -388,7 +388,7 @@ func _run() -> void:
 
 	# 8. Jaw end to end: three real clicks still commit a jaw.
 	jaw_btn = await _click_rail_label(main, "Jaw")
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool == SketchMode.Tool.RECT and sm.tool_variant == "center_three_point",
 			"row 8: Jaw is armed for the three-click gesture (tool %d variant %s)" % [
 				int(sm.tool), sm.tool_variant])
@@ -397,11 +397,11 @@ func _run() -> void:
 	var j2 := j1 + Vector2(110.0, 0.0)
 	var j3 := j1 + Vector2(0.0, -90.0)
 	await _push_click(j1)
-	await host.process_frame
+	await suite.process_frame
 	await _push_click(j2)
-	await host.process_frame
+	await suite.process_frame
 	await _push_click(j3)
-	await host.process_frame
+	await suite.process_frame
 	print("  ROW 8 after three clicks status=`%s` lines %d → %d JawTool.pressed=%s ToolRect.pressed=%s tool=%s" % [
 			_status_of(main), before_lines, _profile_lines(sm),
 			str(jaw_btn.button_pressed) if jaw_btn != null else "missing",
@@ -417,5 +417,5 @@ func _run() -> void:
 				"row 8: Rect is not lit while tool is not RECT")
 
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

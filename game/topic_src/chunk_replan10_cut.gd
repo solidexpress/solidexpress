@@ -83,7 +83,7 @@ func run_cut(label: String, kind: String) -> Dictionary:
 	sk.add_line(0.0, 10.0, tangent_x, 10.0)
 	sk.add_line(0.0, -10.0, tangent_x, -10.0)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
+	await suite.process_frame
 	var doc = ctx.view.doc
 	check(not doc.body_ids().is_empty(), "the blank was extruded")
 	var body: String = doc.body_ids()[0]
@@ -91,8 +91,8 @@ func run_cut(label: String, kind: String) -> Dictionary:
 	var bottom := _face_at(doc, body, 0.0)
 	check(top != "" and bottom != "", "the blank has a top and a bottom face")
 	ctx.main._start_sketch_on_face(top, body)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	sk = sm.sketch
 	check(sm.active, "the face sketch is active")
@@ -114,18 +114,18 @@ func run_cut(label: String, kind: String) -> Dictionary:
 	op.select(1)
 	end.select(3)
 	end.item_selected.emit(3)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_click(chrome.opposite_face_button())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(str(chrome.up_to_face_id) == bottom, "Opposite face stored the bottom face")
 	var vol_before := float(doc.measure_mass(body)["volume"])
 	var exts_before := _extrude_count(doc)
 	status_log.clear()
 	await _x11_click(chrome.extrude_button())
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var out := {"accepted": false, "export_ok": false, "export_msg": "n/a", "vol_before": vol_before,
 			"vol_after": -1.0, "log": status_log.duplicate()}
 	var bodies: PackedStringArray = doc.body_ids()
@@ -177,22 +177,22 @@ func _build_and_trim_handout_jaw(ctx: FilmContext) -> void:
 	var screen := FilmUI.model_to_screen(ctx, sm.to_model(SHAFT_SIDE))
 	check(FilmUI.require_on_screen(ctx, screen, "trim click"), "the Power Trim click is on screen")
 	await _x11_click_screen(ctx.main.get_viewport(), screen)
-	await host.process_frame
+	await suite.process_frame
 	check(_log_has("Trimmed open jaw"), "Power Trim opened the jaw (log: %s)" % str(status_log))
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	main.sketch_mode.status.connect(_on_status)
 	return ctx
@@ -202,8 +202,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:

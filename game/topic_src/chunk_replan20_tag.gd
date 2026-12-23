@@ -35,16 +35,16 @@ func _story() -> void:
 func _boot() -> FilmContext:
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	var main = main_scene.instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	ctx.clock = FilmClock.new()
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	main.sketch_mode.status.connect(func(t: String) -> void: _log.append(t))
 	return ctx
 
@@ -139,8 +139,8 @@ func _chip_status(ctx: FilmContext) -> void:
 	if chips.size() < 2:
 		return
 	_motion(ctx, Vector2(640, 400))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	var idle := _line_segments(sm)
 	await _hover_chip(ctx, 1)
@@ -157,15 +157,15 @@ func _chip_status(ctx: FilmContext) -> void:
 	check(hot >= idle + 2, "double outline is drawn (idle %d hot %d)" % [idle, hot])
 	_log.clear()
 	FilmJaw.push_click(ctx.main.get_viewport(), chips[0].get_global_rect().get_center())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var skipped := sm.contour_label(0) + " — skipped"
 	check(_saw(skipped) or str(ctx.main.status_label.text) == skipped,
 			"chip 1 skips (`%s`, got '%s')" % [skipped, ctx.main.status_label.text])
 	_log.clear()
 	FilmJaw.push_click(ctx.main.get_viewport(), chips[0].get_global_rect().get_center())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var included := sm.contour_label(0) + " — included"
 	check(_saw(included) or str(ctx.main.status_label.text) == included,
 			"chip 1 includes (`%s`, got '%s')" % [included, ctx.main.status_label.text])
@@ -377,55 +377,55 @@ func _hover_chip(ctx: FilmContext, index: int) -> void:
 		check(false, "chip %d exists" % (index + 1))
 		return
 	_motion(ctx, chips[index].get_global_rect().get_center())
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _draw_circle(ctx: FilmContext, center: Vector2, radius_text: String) -> void:
 	await FilmUI.select_sketch_tool(ctx, ctx.main.sketch_mode, SketchMode.Tool.CIRCLE)
 	await FilmUI.click_sketch(ctx, ctx.main.sketch_mode, center, "circle centre")
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	var hover := center + Vector2(6, 0)
 	if sm._tool_points.size() >= 1:
 		hover = sm._tool_points[0] + Vector2(6, 0)
 	_motion(ctx, FilmUI.sketch_uv_to_screen(ctx, hover))
-	await host.process_frame
+	await suite.process_frame
 	var edit: LineEdit = ctx.main.sketch_chrome.find_child("DimLineEdit", true, false) as LineEdit
 	if edit == null:
 		check(false, "DimLineEdit for r%s" % radius_text)
 		return
 	FilmJaw.push_click(ctx.main.get_viewport(), edit.get_global_rect().get_center())
-	await host.process_frame
+	await suite.process_frame
 	await _type_chars(ctx.main.get_viewport(), radius_text)
 	await _key(ctx, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _draw_rect(ctx: FilmContext, a: Vector2, b: Vector2) -> void:
 	await FilmUI.select_sketch_tool(ctx, ctx.main.sketch_mode, SketchMode.Tool.RECT)
 	await FilmUI.click_sketch(ctx, ctx.main.sketch_mode, a, "rect corner")
 	await FilmUI.click_sketch(ctx, ctx.main.sketch_mode, b, "rect opposite")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _fresh_sketch(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and sm.active:
 		sm.cancel()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	await _click_menu(ctx, "File", 0)
-	await host.process_frame
+	await suite.process_frame
 	var dlg: ConfirmationDialog = ctx.main.confirm_dialog
 	if dlg != null and dlg.visible:
 		var ok := dlg.get_ok_button()
 		if ok != null:
 			await FilmUI.click_control(ctx, ok, FilmUICues.alert("Click", "New"))
-		await host.process_frame
+		await suite.process_frame
 	await FilmUI.enter_sketch(ctx)
 
 
@@ -448,8 +448,8 @@ func _zoom_local(ctx: FilmContext, uv: Vector2, ppm: float) -> void:
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _circle_count(ctx: FilmContext) -> int:
@@ -475,8 +475,8 @@ func _click_menu(ctx: FilmContext, title: String, id: int) -> void:
 		return
 	await FilmUI.click_control(ctx, btn, FilmUICues.alert("Click", title))
 	btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup := btn.get_popup()
 	if popup == null or not popup.visible:
 		return
@@ -484,7 +484,7 @@ func _click_menu(ctx: FilmContext, title: String, id: int) -> void:
 	if idx < 0:
 		idx = 0
 	FilmJaw.push_click(ctx.main.get_viewport(), _popup_item_pos(popup, idx))
-	await host.process_frame
+	await suite.process_frame
 
 
 func _popup_item_pos(popup: PopupMenu, index: int) -> Vector2:
@@ -534,7 +534,7 @@ func _key_vp(vp: Viewport, code: Key, unicode: int) -> void:
 	up.physical_keycode = code
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _motion(ctx: FilmContext, pos: Vector2) -> void:

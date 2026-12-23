@@ -32,7 +32,7 @@ func _push_click(pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -40,17 +40,17 @@ func _push_click(pos: Vector2) -> void:
 		ev.position = pos
 		ev.global_position = pos
 		vp.push_input(ev)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _push_motion(pos: Vector2) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = pos
 	motion.global_position = pos
-	host.root.push_input(motion)
-	await host.process_frame
-	await host.process_frame
+	suite.root.push_input(motion)
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _push_press_drag_release(press: Vector2, release: Vector2) -> void:
@@ -60,17 +60,17 @@ func _push_press_drag_release(press: Vector2, release: Vector2) -> void:
 	down.pressed = true
 	down.position = press
 	down.global_position = press
-	host.root.push_input(down)
-	await host.process_frame
+	suite.root.push_input(down)
+	await suite.process_frame
 	await _push_motion(release)
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = release
 	up.global_position = release
-	host.root.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	suite.root.push_input(up)
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _model_to_uv(sm: SketchMode, model: Vector3) -> Vector2:
@@ -237,29 +237,29 @@ func _frame_head(ctx: FilmContext, sm: SketchMode, model: Vector3) -> void:
 	cam.pivot = ms.to_global(model) if ms != null else model
 	cam.distance = 90.0 / (2.0 * tan(deg_to_rad(cam.fov) * 0.5))
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 
 	await FilmUI.enter_sketch(ctx)
 	var sm: SketchMode = main.sketch_mode
 	sm.sketch.add_circle(0.0, 0.0, 10.0)
 	sm.sketch.add_circle(HEAD.x, HEAD.y, 22.5)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var body: String = ctx.view.selected_body
 	if body == "":
 		var ids: PackedStringArray = ctx.view.doc.body_ids()
@@ -377,11 +377,11 @@ func _run() -> void:
 	check(ang_i >= 0, "committed jaw has an angle dimension")
 	if ang_i >= 0:
 		sm.set_dimension_value(ang_i, 45.0)
-		await host.process_frame
+		await suite.process_frame
 		var wall := _folded_deg(_longest_profile_dir(sm))
 		check(absf(wall - 45.0) <= 0.05,
 				"angle dim 45 constrains the long side to 45° ± 0.05° (got %.4f)" % wall)
 
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

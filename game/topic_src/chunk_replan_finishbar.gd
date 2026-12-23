@@ -11,11 +11,11 @@ func run_chunk() -> void:
 	var host := SubViewport.new()
 	host.size = Vector2i(1280, 720)
 	host.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	host.root.add_child(host)
+	suite.root.add_child(host)
 	var main = load("res://scenes/main.tscn").instantiate()
 	host.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _open_sketch(main)
 	await test_distance_and_thin(main)
 	await test_up_to_surface(main)
@@ -29,8 +29,8 @@ func _open_sketch(main) -> void:
 	if face != "":
 		main.view.select_entity(body, face)
 	main._start_sketch()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = main.sketch_chrome
 	check(chrome != null and chrome.visible, "sketch chrome visible")
 	check(face != "" and main.view.selected_face == face,
@@ -84,17 +84,17 @@ func test_distance_and_thin(main) -> void:
 	var thin_arg := _press_extrude(chrome)
 	check(is_equal_approx(thin_arg, 0.0), "extrude thin_thickness is 0 while toggle off")
 	feature.button_pressed = true
-	await host.process_frame
+	await suite.process_frame
 	check(thin.is_visible_in_tree(), "thin spin shows when Thin feature is on")
 	thin.value = 1.5
-	await host.process_frame
+	await suite.process_frame
 	var badge: Label = chrome.find_child("ThinBadge", true, false)
 	check(badge != null and badge.visible and str(badge.text).contains("1.5"),
 			"thin badge contains 1.5 (%s)" % (badge.text if badge else ""))
 	var thin_on := _press_extrude(chrome)
 	check(is_equal_approx(thin_on, 1.5), "extrude thin_thickness is 1.5 while toggle on")
 	feature.button_pressed = false
-	await host.process_frame
+	await suite.process_frame
 	check(not thin.is_visible_in_tree(), "thin spin hides again")
 	var thin_off := _press_extrude(chrome)
 	check(is_equal_approx(thin_off, 0.0), "extrude thin_thickness returns to 0")
@@ -126,7 +126,7 @@ func test_up_to_surface(main) -> void:
 	# Popup index_pressed is the menu click. It emits item_selected.
 	# select() alone does not, so this is the path a person uses.
 	end.get_popup().index_pressed.emit(3)
-	await host.process_frame
+	await suite.process_frame
 	check(end.selected == 3, "End is Up To Surface")
 	var btn := chrome.extrude_button()
 	check(btn != null and btn.disabled, "Extrude disabled until a face is picked")
@@ -136,15 +136,15 @@ func test_up_to_surface(main) -> void:
 	check(face.contains("Face: none"), "shows Face: none (%s)" % face)
 	check(chrome.wants_face_pick(), "wants_face_pick")
 	end.get_popup().index_pressed.emit(0)
-	await host.process_frame
+	await suite.process_frame
 	check(chrome.up_to_face_id == "", "leaving Up To Surface keeps the id empty")
 	check(not chrome.wants_face_pick(), "leaving Up To Surface disarms the pick")
 	check(btn != null and not btn.disabled, "Extrude enabled on Blind")
 	end.get_popup().index_pressed.emit(3)
-	await host.process_frame
+	await suite.process_frame
 	check(chrome.wants_face_pick(), "reselect arms the pick again")
 	chrome.show_for_session(true)
-	await host.process_frame
+	await suite.process_frame
 	check(chrome.up_to_face_id == "", "session start clears the face id")
 	check(not chrome.wants_face_pick(), "session start disarms the pick")
 	check(_face_text(chrome).contains("Face: none"), "session start shows Face: none")
@@ -177,7 +177,7 @@ func test_dim_typing(main) -> void:
 			"second click selects all (sel '%s' text '%s')" % [sel, edit.text])
 	await _type(edit, "22.5")
 	await _key(edit.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
+	await suite.process_frame
 	check(submitted.size() == 1 and is_equal_approx(float(submitted[0]), 22.5),
 			"22.5 commits (%s)" % str(submitted))
 	check(is_equal_approx(chrome.dim_value(), 22.5), "dim value is 22.5")
@@ -185,10 +185,10 @@ func test_dim_typing(main) -> void:
 	await _click(edit)
 	await _click(edit)
 	await _type(edit, "23.22.5")
-	await host.process_frame
+	await suite.process_frame
 	var shown := str(edit.text)
 	await _key(edit.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
+	await suite.process_frame
 	# #200 drops a second dot, so the blank never holds "23.22.5". A float commits.
 	# A field that still shows two dots must reject and keep 22.5.
 	if shown.is_valid_float():
@@ -212,8 +212,8 @@ func test_across_flats_suffix(main) -> void:
 	var sm: SketchMode = main.sketch_mode
 	sm.set_tool(SketchMode.Tool.POLYGON)
 	sm.set_tool_variant("across_flats")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dim: SpinBox = chrome.find_child("DimSpin", true, false)
 	check(dim != null, "dim spin still present")
 	if dim == null:
@@ -232,7 +232,7 @@ func _click(ctrl: Control) -> void:
 	hover.position = pos
 	hover.global_position = pos
 	vp.push_input(hover)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -240,14 +240,14 @@ func _click(ctrl: Control) -> void:
 	down.global_position = pos
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type(edit: LineEdit, text: String) -> void:
@@ -269,11 +269,11 @@ func _key(vp: Viewport, code: Key, unicode: int) -> void:
 	ev.unicode = unicode
 	ev.pressed = true
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = code
 	rel.physical_keycode = code
 	rel.unicode = 0
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame

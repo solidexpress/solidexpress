@@ -27,15 +27,15 @@ func _last() -> String:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	main.sketch_mode.status.connect(_on_status)
 	main.interaction.status.connect(_on_status)
 	main.timeline.status.connect(_on_status)
@@ -64,8 +64,8 @@ func _x11_click_screen_local(vp: Viewport, pos: Vector2) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -84,7 +84,7 @@ func _push_key_local(vp: Viewport, keycode: Key, ctrl: bool, shift: bool) -> voi
 		ev.ctrl_pressed = ctrl
 		ev.shift_pressed = shift
 		vp.push_input(ev)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float) -> void:
@@ -105,8 +105,8 @@ func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float) -> void:
 	cam.pivot = ms.to_global(pivot) if ms != null else pivot
 	cam.distance = size_mm / (2.0 * tan(deg_to_rad(cam.fov) * 0.5))
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _release_focus(ctx: FilmContext) -> void:
@@ -114,7 +114,7 @@ func _release_focus(ctx: FilmContext) -> void:
 	var owner: Control = vp.gui_get_focus_owner()
 	if owner != null:
 		owner.release_focus()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _sketch_ids(ctx: FilmContext) -> PackedStringArray:
@@ -130,8 +130,8 @@ func _show_timeline(ctx: FilmContext) -> void:
 	ctx.main._update_panel_visibility()
 	if ctx.main.timeline != null:
 		ctx.main.timeline.refresh()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _row_edit(ctx: FilmContext, fid: String) -> Button:
@@ -220,8 +220,8 @@ func _run() -> void:
 	_log.clear()
 	if pencil != null:
 		await FilmUI.click_control(ctx, pencil, FilmUICues.alert("Edit", "timeline pencil"))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var status_now := str(ctx.main.status_label.text)
 	check(sm.active and (status_now.contains("Editing sketch") or _last().contains("Editing sketch")),
 			"pencil reopens the sketch (active=%s status `%s`)" % [str(sm.active), status_now])
@@ -233,5 +233,5 @@ func _run() -> void:
 			"reopened sketch still has the jaw")
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

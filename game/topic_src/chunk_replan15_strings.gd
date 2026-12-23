@@ -41,15 +41,15 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	if main.ops_panel != null and not main.ops_panel.status.is_connected(_on_status):
@@ -73,8 +73,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _dump(tag: String) -> void:
@@ -131,8 +131,8 @@ func _top_face(doc, body: String) -> String:
 
 func _place_box(ctx: FilmContext) -> String:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	return body
 
 
@@ -141,7 +141,7 @@ func _click_control(vp: Viewport, ctrl: Control) -> void:
 		return
 	var pos := ctrl.get_global_rect().get_center()
 	await _x11_click_screen(vp, pos)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2) -> void:
@@ -161,8 +161,8 @@ func _push_key_local(vp: Viewport, code: int, unicode: int = 0, ctrl := false, a
 		ev.pressed = pressed
 		ev.echo = false
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _type_distance_2(ctx: FilmContext) -> void:
@@ -172,10 +172,10 @@ func _type_distance_2(ctx: FilmContext) -> void:
 	if edit == null:
 		return
 	await _click_control(edit.get_viewport(), edit)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _push_key_local(edit.get_viewport(), KEY_2, 50)
-	await host.process_frame
+	await suite.process_frame
 	_capture(ctx.main)
 	print("  distance field `%s` spin %.4f" % [edit.text, chrome.extrude_distance()])
 
@@ -194,9 +194,9 @@ func _press_extrude(ctx: FilmContext) -> void:
 		return
 	status_log.clear()
 	await _click_control(btn.get_viewport(), btn)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture(ctx.main)
 
 
@@ -206,8 +206,8 @@ func _open_face_sketch(ctx: FilmContext, body: String) -> SketchMode:
 	if top == "":
 		return null
 	ctx.main._start_sketch_on_face(top, body)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "face sketch is active")
 	return sm
@@ -307,7 +307,7 @@ func _row_s2() -> void:
 				cam.yaw - yaw0, cam.pitch - pitch0])
 	var n3 := status_log.size()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
+	await suite.process_frame
 	_capture(main)
 	check(_log_since_has(n3, "Top view"), "S2b status is Top view")
 	var nmod := status_log.size()
@@ -329,14 +329,14 @@ func _row_s2c(ctx: FilmContext) -> void:
 	if fillet == null:
 		return
 	await _click_control(vp, fillet)
-	await host.process_frame
+	await suite.process_frame
 	var spin: SpinBox = main.interaction.find_child("StripRadius", true, false)
 	check(spin != null and spin.is_visible_in_tree(), "S2c StripRadius is visible")
 	if spin == null:
 		return
 	var edit := spin.get_line_edit()
 	await _click_control(vp, edit)
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(vp, KEY_A, 0, true, false)
 	var before := edit.text
 	var n := status_log.size()
@@ -351,7 +351,7 @@ func _row_s2d() -> void:
 	print("- S2d sketch circle rubber-band keys 1 and 0")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "S2d sketch is active")
 	if sm == null or not sm.active:
@@ -361,17 +361,17 @@ func _row_s2d() -> void:
 	check(circle != null, "S2d Circle tool button exists")
 	if circle != null:
 		await _click_control(circle.get_viewport(), circle)
-		await host.process_frame
+		await suite.process_frame
 	check(sm.tool == SketchMode.Tool.CIRCLE, "S2d Circle tool is armed")
 	await _click_uv_local(ctx, Vector2.ZERO)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.has_single_dof_preview(), "S2d circle centre is placed (rubber-band)")
 	var n := status_log.size()
 	var vp: Viewport = ctx.main.get_viewport()
 	await _push_key_local(vp, KEY_1, 49)
 	await _push_key_local(vp, KEY_0, 48)
-	await host.process_frame
+	await suite.process_frame
 	_capture(ctx.main)
 	var dim: LineEdit = ctx.main.sketch_chrome.find_child("DimLineEdit", true, false)
 	var shown := dim.text if dim != null else ""
@@ -391,8 +391,8 @@ func _arm_strip(ctx: FilmContext, which: String) -> void:
 	if btn == null:
 		return
 	await _click_control(btn.get_viewport(), btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _dressup_face(kind: String, button_name: String, re: RegEx, feat: String) -> void:
@@ -403,35 +403,35 @@ func _dressup_face(kind: String, button_name: String, re: RegEx, feat: String) -
 	await _arm_strip(ctx_ok, button_name)
 	var vp: Viewport = ctx_ok.main.get_viewport()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var hit := FilmUI.model_to_screen(ctx_ok, Vector3(0, 0, 10))
 	print("  %s top-face screen %s" % [kind, str(hit)])
 	var before := _count_type(ctx_ok.view.doc, feat)
 	await _x11_click_screen(vp, hit)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var spin: SpinBox = ctx_ok.main.interaction.find_child("StripRadius", true, false)
 	check(spin != null and spin.is_visible_in_tree(), "%s StripRadius visible" % kind)
 	if spin != null:
 		var edit := spin.get_line_edit()
 		await _click_control(vp, edit)
-		await host.process_frame
+		await suite.process_frame
 		await _push_key_local(vp, KEY_A, 0, true, false)
 		await _push_key_local(vp, KEY_1, 49)
-		await host.process_frame
+		await suite.process_frame
 		print("  %s radius field `%s`" % [kind, edit.text])
 		status_log.clear()
 		await _push_key_local(vp, KEY_ENTER, 0)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		# Field Enter commits the radius. A second Enter, viewport focused, applies.
 		if ctx_ok.main.ops_panel._pending != OpsPanel.Pending.NONE:
 			ctx_ok.main.interaction.return_viewport_keys()
-			await host.process_frame
+			await suite.process_frame
 			await _push_key_local(vp, KEY_ENTER, 0)
 		for _i in 12:
-			await host.process_frame
+			await suite.process_frame
 		_capture(ctx_ok.main)
 	_dump(kind)
 	check(_log_matches(re), "%s status matches applied 1.00 (log above)" % kind)
@@ -452,7 +452,7 @@ func _row_s3c() -> void:
 	print("- S3c ground rectangle extrude is not applied")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active and sm.sketch != null, "S3c ground sketch")
 	if sm == null or sm.sketch == null:
@@ -467,9 +467,9 @@ func _row_s3c() -> void:
 	if btn != null:
 		status_log.clear()
 		await _click_control(btn.get_viewport(), btn)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		_capture(ctx.main)
 	_dump("S3c")
 	check(_log_has("Extrude Blind") and _log_has(" mm"), "S3c status is Extrude Blind … mm")
@@ -526,7 +526,7 @@ func _row_s4() -> void:
 	print("- S4 Jaw armed, label click opens the editor")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "S4 ground sketch is active")
 	if sm == null or not sm.active:
@@ -539,17 +539,17 @@ func _row_s4() -> void:
 		await _shutdown(ctx)
 		return
 	await _click_control(jaw.get_viewport(), jaw)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.is_jaw_armed(), "S4 Jaw is armed")
 	var dir := Vector2(cos(deg_to_rad(45.0)), sin(deg_to_rad(45.0)))
 	var ctr := Vector2.ZERO
 	await _click_uv_local(ctx, ctr)
-	await host.process_frame
+	await suite.process_frame
 	await _click_uv_local(ctx, ctr + dir * 30.0)
-	await host.process_frame
+	await suite.process_frame
 	await _click_uv_local(ctx, ctr + Vector2(-dir.y, dir.x) * 10.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture(ctx.main)
 	_dump("S4 commit")
 	check(_log_has("Jaw committed"), "S4 commit status is Jaw committed (log above)")
@@ -557,13 +557,13 @@ func _row_s4() -> void:
 	var ix: ViewportInteraction = ctx.main.interaction
 	await _assert_label_edit(ctx, sm, ix, "20", 20.0, n_ent)
 	await _push_key_local(ctx.main.get_viewport(), KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ix == null or not ix._dim_edit_owns_keys(), "S4 Esc closes the width editor")
 	await _assert_label_edit(ctx, sm, ix, "45°", 45.0, n_ent)
 	await _push_key_local(ctx.main.get_viewport(), KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ix == null or not ix._dim_edit_owns_keys(), "S4 Esc closes the angle editor")
 	check(sm.is_jaw_armed(), "S4 Jaw is still armed")
 	var n4 := status_log.size()
@@ -587,9 +587,9 @@ func _assert_label_edit(ctx: FilmContext, sm: SketchMode, ix: ViewportInteractio
 		return
 	var n := status_log.size()
 	await _x11_click_screen(ctx.main.get_viewport(), hit)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture(ctx.main)
 	var popup_up := ix != null and ix._dim_edit_popup != null and ix._dim_edit_popup.visible
 	var line: LineEdit = ix._dim_edit_line if ix != null else null
@@ -618,8 +618,8 @@ func _click_away_from_labels(ctx: FilmContext, sm: SketchMode) -> bool:
 			continue
 		var n := status_log.size()
 		await _x11_click_screen(ctx.main.get_viewport(), screen)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		_capture(ctx.main)
 		for i in range(n, status_log.size()):
 			if status_log[i].begins_with("Jaw — centre set"):

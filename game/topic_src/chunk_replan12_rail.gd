@@ -20,7 +20,7 @@ func _push_click(pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -28,8 +28,8 @@ func _push_click(pos: Vector2) -> void:
 		ev.position = pos
 		ev.global_position = pos
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _entity_count(sm: SketchMode) -> int:
@@ -38,13 +38,13 @@ func _entity_count(sm: SketchMode) -> int:
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	await FilmUI.place_primitive(ctx, "box")
 	var body: String = ctx.view.selected_body
@@ -66,7 +66,7 @@ func _run() -> void:
 	check(stack.mouse_filter == Control.MOUSE_FILTER_IGNORE, "left_stack ignores the mouse")
 
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await FilmUI.wait_frames(self, 3)
+	await FilmUI.wait_frames(suite, 3)
 	check(sm.tool == SketchMode.Tool.CIRCLE, "Circle tool is active")
 	var vp_size := Vector2(ROOT_SIZE)
 	var y := vp_size.y * 0.5
@@ -74,10 +74,10 @@ func _run() -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = pos
 	motion.global_position = pos
-	host.root.push_input(motion)
-	await host.process_frame
-	await host.process_frame
-	var hovered := host.root.gui_get_hovered_control()
+	suite.root.push_input(motion)
+	await suite.process_frame
+	await suite.process_frame
+	var hovered := suite.root.gui_get_hovered_control()
 	print("  hovered at (%.0f, %.0f): %s" % [pos.x, pos.y, str(hovered)])
 	check(hovered == main.interaction, "the control under the pointer is the viewport Interaction (got %s)" % str(hovered))
 	var before := _entity_count(sm)
@@ -93,8 +93,8 @@ func _run() -> void:
 	DirAccess.remove_absolute(path)
 	main.current_path = path
 	main._save_current()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(FileAccess.file_exists(path), "Save As wrote %s" % path)
 	check(sm.active, "sketch session is still active after Save As")
 	check(sm.editing_fid != "", "session edits a saved sketch feature (%s, was '%s')" % [sm.editing_fid, fid_before])
@@ -110,12 +110,12 @@ func _run() -> void:
 	check(has_sketch, "saved file contains the sketch")
 	var feats_before: int = ctx.view.doc.graph_features().size()
 	main._on_sketch_finish("new", 5.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.view.doc.graph_features().size() > feats_before,
 			"Extrude on the profile works after Save As (%d → %d features)" % [
 			feats_before, ctx.view.doc.graph_features().size()])
 	DirAccess.remove_absolute(path)
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

@@ -36,7 +36,7 @@ func test_smart_dim_first_key_replace() -> void:
 	print("- two centres, Smart Dimension, type 200 replaces the old distance")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "sketch session is open")
 	await _zoom(ctx, Vector3(90, 0, 0), 280.0)
@@ -44,11 +44,11 @@ func test_smart_dim_first_key_replace() -> void:
 	await _zoom_uv(ctx, Vector2.ZERO, 80.0)
 	await _click_uv_local(ctx, Vector2.ZERO, "First circle centre")
 	await _click_uv_local(ctx, Vector2(15, 0), "First circle rim")
-	await host.process_frame
+	await suite.process_frame
 	await _zoom_uv(ctx, Vector2(180, 0), 80.0)
 	await _click_uv_local(ctx, Vector2(180, 0), "Second circle centre")
 	await _click_uv_local(ctx, Vector2(195, 0), "Second circle rim")
-	await host.process_frame
+	await suite.process_frame
 	var circs := _circles(sm)
 	check(circs.size() == 2, "two circles via viewport clicks (got %d)" % circs.size())
 	if circs.size() != 2:
@@ -66,8 +66,8 @@ func test_smart_dim_first_key_replace() -> void:
 	await _click_uv_local(ctx, c1, "Smart Dimension first centre")
 	await _zoom_uv(ctx, c2, 50.0)
 	await _click_uv_local(ctx, c2, "Smart Dimension second centre")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var di := _distance_dim_index(sm)
 	check(di >= 0, "distance dimension exists after two centres")
 	var n_dims := sm.dimensions.size()
@@ -75,7 +75,7 @@ func test_smart_dim_first_key_replace() -> void:
 	var miss := Vector2(90, 80)
 	await _zoom_uv(ctx, miss, 80.0)
 	await _click_uv_local(ctx, miss, "Miss the dimension label")
-	await host.process_frame
+	await suite.process_frame
 	check(sm.active, "miss click does not exit the sketch")
 	check(sm.dimensions.size() == n_dims,
 			"miss click does not create a second dimension (got %d want %d)" % [
@@ -92,8 +92,8 @@ func test_smart_dim_first_key_replace() -> void:
 		return
 	await _zoom_uv(ctx, lp as Vector2, 50.0)
 	await _click_uv_local(ctx, lp as Vector2, "Click dimension label")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var ix: ViewportInteraction = ctx.main.interaction
 	check(ix._dim_edit_popup != null and ix._dim_edit_popup.visible,
 			"dimension popup is visible after the label click")
@@ -131,8 +131,8 @@ func test_smart_dim_first_key_replace() -> void:
 	check(not typed.contains(old.strip_edges() + "200"),
 			"typed 200 did not glue onto the old distance")
 	await _x11_enter(vp)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ix._dim_edit_popup == null or not ix._dim_edit_popup.visible,
 			"Enter closed the popup")
 	di = _distance_dim_index(sm)
@@ -163,15 +163,15 @@ func test_smart_dim_first_key_replace() -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	if not main.sketch_mode.status.is_connected(_on_status):
 		main.sketch_mode.status.connect(_on_status)
@@ -182,8 +182,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -207,7 +207,7 @@ func _x11_click(ctrl: Control) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_type(vp: Viewport, text: String) -> void:
@@ -238,7 +238,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _x11_enter(vp: Viewport) -> void:
@@ -253,7 +253,7 @@ func _x11_enter(vp: Viewport) -> void:
 	rel.pressed = false
 	rel.unicode = 0
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -277,8 +277,8 @@ func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 	up.position = screen
 	up.global_position = screen
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float) -> void:

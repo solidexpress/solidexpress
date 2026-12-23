@@ -20,17 +20,17 @@ func run_chunk() -> void:
 	await _case(ctx)
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 	pass  # topic runner finishes
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	main.sketch_mode.status.connect(_on_status)
 	main.interaction.status.connect(_on_status)
@@ -50,13 +50,13 @@ func _case(ctx: FilmContext) -> void:
 	var width_before := rail.get_global_rect().size.x
 	check(labels.size() == 20, "20 rail labels (got %d: %s)" % [labels.size(), str(labels)])
 	await FilmUI.select_sketch_tool(ctx, ctx.main.sketch_mode, SketchMode.Tool.LINE)
-	await host.process_frame
+	await suite.process_frame
 	_expect_lit(rows, ["Line"], "Line armed")
 	var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Centerline")
 	check(chip != null, "Centerline chip is visible")
 	if chip != null:
 		await FilmUI.click_control(ctx, chip, FilmUICues.alert("Click", "Centerline"))
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm.tool == SketchMode.Tool.CENTERLINE, "Centerline chip arms tool 15 (got %s)" % str(sm.tool))
 	check(str(ctx.main.status_label.text) == CENTERLINE_ARM or _saw(CENTERLINE_ARM),
@@ -64,7 +64,7 @@ func _case(ctx: FilmContext) -> void:
 	_expect_lit(rows, ["Line"], "Centerline armed")
 	await FilmUI.click_sketch(ctx, sm, Vector2(0, 0), "centerline start")
 	await FilmUI.click_sketch(ctx, sm, Vector2(30, 0), "centerline end")
-	await host.process_frame
+	await suite.process_frame
 	check(_saw(CENTERLINE_ADD) or str(ctx.main.status_label.text) == CENTERLINE_ADD,
 			"centerline committed (got '%s')" % ctx.main.status_label.text)
 	_expect_lit(rows, ["Line"], "after Centerline commit")
@@ -72,14 +72,14 @@ func _case(ctx: FilmContext) -> void:
 	ctx.main.interaction.grab_focus()
 	_log.clear()
 	_push_key_local(ctx.main.get_viewport(), KEY_Z, true, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Undo: Line"), "Ctrl+Z undoes the centreline (log %s)" % " | ".join(_log))
 	_expect_lit(rows, ["Line"], "after Centerline undo")
 	_log.clear()
 	_push_key_local(ctx.main.get_viewport(), KEY_Z, true, true)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Redo: Line"), "Ctrl+Shift+Z redoes the centreline (log %s)" % " | ".join(_log))
 	_expect_lit(rows, ["Line"], "after Centerline redo")
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.LINE)
@@ -96,14 +96,14 @@ func _case(ctx: FilmContext) -> void:
 		ctx.main.get_viewport().gui_release_focus()
 		ctx.main.interaction.grab_focus()
 		_push_key_local(ctx.main.get_viewport(), pair[1], false, false)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		_expect_lit(rows, [pair[2]], "key %s" % pair[0])
 	var jaw: Button = rail.find_child("JawTool", true, false) as Button
 	check(jaw != null, "Jaw button exists")
 	if jaw != null:
 		await FilmUI.click_control(ctx, jaw, FilmUICues.alert("Click", "Jaw"))
-		await host.process_frame
+		await suite.process_frame
 		var rect_btn := _button_named(rows, "Rect")
 		check(jaw.button_pressed, "Jaw is lit")
 		check(rect_btn == null or not rect_btn.button_pressed, "Rect is not lit while Jaw is armed")
@@ -111,7 +111,7 @@ func _case(ctx: FilmContext) -> void:
 	var rect := _button_named(rows, "Rect")
 	if rect != null:
 		await FilmUI.click_control(ctx, rect, FilmUICues.alert("Click", "Rect"))
-		await host.process_frame
+		await suite.process_frame
 		check(rect.button_pressed, "Rect is lit")
 		check(jaw == null or not jaw.button_pressed, "Jaw is not lit after Rect")
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.LINE)
@@ -120,8 +120,8 @@ func _case(ctx: FilmContext) -> void:
 	ctx.main.interaction.grab_focus()
 	_log.clear()
 	_push_key_local(ctx.main.get_viewport(), KEY_ESCAPE, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw(TOOL_DROPPED) or str(ctx.main.status_label.text) == TOOL_DROPPED,
 			"Esc drops Centerline (got '%s')" % ctx.main.status_label.text)
 	var dropped := _lit(rows)
@@ -129,11 +129,11 @@ func _case(ctx: FilmContext) -> void:
 	check(dropped.is_empty() or dropped[0] == "Select",
 			"Esc lights nothing or Select (got %s)" % str(dropped))
 	_push_key_local(ctx.main.get_viewport(), KEY_ESCAPE, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not sm.active, "second Esc leaves the sketch")
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var again := _lit(rows)
 	check(again.size() == 1, "re-entering the sketch lights one button (got %s)" % str(again))
 	var width_after := rail.get_global_rect().size.x
@@ -154,7 +154,7 @@ func _chip(ctx: FilmContext, label: String) -> void:
 	check(chip != null, "%s chip is visible" % label)
 	if chip != null:
 		await FilmUI.click_control(ctx, chip, FilmUICues.alert("Click", label))
-	await host.process_frame
+	await suite.process_frame
 
 
 func _lit(rows: VBoxContainer) -> Array:

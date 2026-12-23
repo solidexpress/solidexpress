@@ -116,19 +116,19 @@ func _test_t1() -> void:
 	var px := _body_screen_center(ctx, body)
 	check(px != Vector2.INF, "T1 body projects on screen")
 	await _click_at(vp, px)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.view.selected_body == body and ctx.view.selected_face == "",
 			"T1 click selects the body (body=%s face=%s)" % [ctx.view.selected_body, ctx.view.selected_face])
 	var opened := await _click_menu_id(ctx, "View", 4, "View ▸ Timeline")
 	check(opened, "T1 View ▸ Timeline click landed")
 	for _i in 6:
-		await host.process_frame
+		await suite.process_frame
 	if main.timeline != null and not main.timeline.visible and main.has_method("_update_panel_visibility"):
 		main.show_timeline = true
 		main._update_panel_visibility()
 		for _i in 4:
-			await host.process_frame
+			await suite.process_frame
 	var timeline: Control = main.timeline
 	check(timeline != null and timeline.visible, "T1 Timeline is visible")
 	var strip: Rect2 = _strip_rect(main)
@@ -143,7 +143,7 @@ func _test_t1() -> void:
 	_assert_chips_clear(main, tr)
 	await _push_key_local(vp, KEY_ESCAPE)
 	for _i in 6:
-		await host.process_frame
+		await suite.process_frame
 	tr = timeline.get_global_rect()
 	print("  T1 after Esc timeline=%s selected=%s" % [str(tr), ctx.view.selected_body])
 	check(ctx.view.selected_body == "", "T1 Esc clears the selection")
@@ -151,7 +151,7 @@ func _test_t1() -> void:
 			"T1 Esc puts the Timeline back at top_inset (y=%.1f want %.1f)" % [tr.position.y, ChromeDock.top_inset])
 	await _click_at(vp, px)
 	for _i in 6:
-		await host.process_frame
+		await suite.process_frame
 	strip = _strip_rect(main)
 	tr = timeline.get_global_rect()
 	print("  T1 reselected timeline=%s strip=%s" % [str(tr), str(strip)])
@@ -172,24 +172,24 @@ func _test_t2() -> void:
 	await _deselect(ctx)
 	var px := _body_screen_center(ctx, body)
 	await _click_at(vp, px)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.view.selected_body == body and ctx.view.selected_face == "",
 			"T2 body selected with no face so Modify shows Radius")
 	main.ops_panel.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var spin: SpinBox = main.ops_panel._radius_spin if main.ops_panel != null else null
 	check(spin != null and spin.is_visible_in_tree(), "T2 panel Radius is visible")
 	var opened := await _click_menu_id(ctx, "View", 4, "View ▸ Timeline")
 	check(opened, "T2 View ▸ Timeline click landed")
 	for _i in 4:
-		await host.process_frame
+		await suite.process_frame
 	if main.timeline != null and not main.timeline.visible and main.has_method("_update_panel_visibility"):
 		main.show_timeline = true
 		main._update_panel_visibility()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var timeline: Control = main.timeline
 	check(timeline != null and timeline.visible, "T2 Timeline is visible")
 	if timeline == null or spin == null:
@@ -273,29 +273,29 @@ func _strip_rect(main) -> Rect2:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	return ctx
 
 
 func _shutdown(ctx: FilmContext) -> void:
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _place_box(ctx: FilmContext) -> String:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, BOX_SIZE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	return body
 
 
@@ -304,7 +304,7 @@ func _deselect(ctx: FilmContext) -> void:
 		return
 	_release_focus(ctx.main.get_viewport())
 	await _push_key_local(ctx.main.get_viewport(), KEY_ESCAPE)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _label(main) -> String:
@@ -383,7 +383,7 @@ func _rect_inside(window: Rect2, inner: Rect2) -> bool:
 
 func _await_until(ms_abs: int) -> void:
 	while Time.get_ticks_msec() < ms_abs:
-		await host.process_frame
+		await suite.process_frame
 
 
 func _release_focus(vp: Viewport) -> void:
@@ -397,7 +397,7 @@ func _motion(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_at(vp: Viewport, pos: Vector2) -> void:
@@ -414,7 +414,7 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, keycode: Key) -> void:
@@ -430,7 +430,7 @@ func _push_key_local(vp: Viewport, keycode: Key) -> void:
 	up.pressed = false
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _menu_button(main, title: String) -> MenuButton:
@@ -450,11 +450,11 @@ func _click_menu_id(ctx: FilmContext, title: String, id: int, desc: String) -> b
 		check(false, "%s menu button visible" % desc)
 		return false
 	await _click_at(btn.get_viewport(), btn.get_global_rect().get_center())
-	await host.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	if popup != null and not popup.visible:
 		btn.show_popup()
-		await host.process_frame
+		await suite.process_frame
 	if popup == null or not popup.visible:
 		check(false, "%s popup visible" % desc)
 		return false
@@ -463,8 +463,8 @@ func _click_menu_id(ctx: FilmContext, title: String, id: int, desc: String) -> b
 		check(false, "%s has item %d" % [desc, id])
 		return false
 	await _click_popup_item(popup, idx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	return true
 
 
@@ -494,7 +494,7 @@ func _click_popup_item(popup: PopupMenu, index: int) -> void:
 	var row_h := _popup_row_height(popup, index, font_h, v_sep)
 	var local := Vector2(maxf(8.0, popup.size.x * 0.5), top + row_h * 0.5)
 	var screen := Vector2(popup.position) + local
-	await _click_at(host.root.get_viewport(), screen)
+	await _click_at(suite.root.get_viewport(), screen)
 
 
 func _scroll_into_view(main, ctrl: Control) -> void:
@@ -504,5 +504,5 @@ func _scroll_into_view(main, ctrl: Control) -> void:
 	if scroll == null:
 		return
 	scroll.ensure_control_visible(ctrl)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

@@ -55,15 +55,15 @@ func _assert_source_hygiene() -> void:
 
 func _boot() -> Array:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "viewport is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "viewport is 1280×800 (got %s)" % str(suite.root.size))
 	return [main, ctx]
 
 
@@ -91,7 +91,7 @@ func _x11_click_screen(vp: Viewport, pos: Vector2, double_click: bool = false) -
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_type(vp: Viewport, text: String) -> void:
@@ -122,7 +122,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _x11_click_at(vp: Viewport, pos: Vector2, double_click: bool = false) -> void:
@@ -140,7 +140,7 @@ func _x11_click_embedded(ctrl: Control) -> void:
 		var win := ctrl.get_viewport()
 		if win is Window:
 			pos = Vector2((win as Window).position) + pos
-	await _x11_click_at(host.root.get_viewport(), pos)
+	await _x11_click_at(suite.root.get_viewport(), pos)
 
 
 func _x11_select_all(vp: Viewport) -> void:
@@ -155,7 +155,7 @@ func _x11_select_all(vp: Viewport) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _file_button(main) -> MenuButton:
@@ -207,11 +207,11 @@ func _click_file_item(ctx: FilmContext, id: int, desc: String) -> bool:
 		return false
 	await _x11_click(file_btn)
 	file_btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	var popup: PopupMenu = file_btn.get_popup()
 	if popup == null or not popup.visible:
 		check(false, "File popup is visible after File click (%s)" % desc)
@@ -223,11 +223,11 @@ func _click_file_item(ctx: FilmContext, id: int, desc: String) -> bool:
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen: Vector2 = _item_screen_center(popup, idx)
-	await _x11_click_screen(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _x11_click_screen(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 	return true
 
 
@@ -266,7 +266,7 @@ func _path_edit(dlg: FileDialog) -> LineEdit:
 
 func _wait_dialog(main, frames: int = 8) -> FileDialog:
 	for _i in frames:
-		await host.process_frame
+		await suite.process_frame
 	return main.file_dialog as FileDialog
 
 
@@ -290,21 +290,21 @@ func _x11_enter(vp: Viewport) -> void:
 	rel.pressed = false
 	rel.unicode = 0
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _build_closed_solid(ctx: FilmContext, main) -> void:
 	print("- sketch UI, typed radius, finish-bar Extrude")
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = main.sketch_mode
 	check(sm != null and sm.active, "sketch session is open")
 	if sm == null or not sm.active:
 		return
 	await _zoom(ctx, Vector3.ZERO, 80.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Circle centre")
 	var dim := _dim_edit(main)
 	check(dim != null, "DimLineEdit exists")
@@ -312,18 +312,18 @@ func _build_closed_solid(ctx: FilmContext, main) -> void:
 		await _x11_click(dim)
 		await _x11_type(dim.get_viewport(), "10")
 		await _x11_enter(dim.get_viewport())
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	await FilmUI.click_sketch(ctx, sm, Vector2(10, 0), "Circle rim")
-	await host.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = main.sketch_chrome
 	var ex: Button = chrome.extrude_button() if chrome != null else null
 	check(ex != null and ex.is_visible_in_tree(), "finish-bar Extrude is visible")
 	if ex != null:
 		await _x11_click(ex)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var ids: PackedStringArray = ctx.view.doc.body_ids()
 	check(ids.size() >= 1, "finish-bar Extrude built a closed solid (%d bodies)" % ids.size())
 
@@ -351,11 +351,11 @@ func _test_bare_name_uses_path_field(ctx: FilmContext, main) -> void:
 	if path_edit == null:
 		return
 	await _x11_click_embedded(path_edit)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_select_all(path_edit.get_viewport())
-	await host.process_frame
+	await suite.process_frame
 	await _x11_type(path_edit.get_viewport(), EXPORT_DIR)
-	await host.process_frame
+	await suite.process_frame
 	var typed_dir := str(path_edit.text).strip_edges()
 	check(_dirs_match(typed_dir, EXPORT_DIR),
 			"Path field shows typed directory %s (got %s)" % [EXPORT_DIR, typed_dir])
@@ -366,18 +366,18 @@ func _test_bare_name_uses_path_field(ctx: FilmContext, main) -> void:
 	if name_edit == null:
 		return
 	await _x11_click_embedded(name_edit)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_type(name_edit.get_viewport(), EXPORT_NAME)
-	await host.process_frame
+	await suite.process_frame
 	print("  path field before OK: %s  current_dir: %s" % [
 			str(path_edit.text).strip_edges(), dlg.current_dir])
 	var ok := dlg.get_ok_button()
 	check(ok != null and ok.is_visible_in_tree(), "Export OK is visible")
 	if ok != null:
 		await _x11_click_embedded(ok)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(FileAccess.file_exists(dest), "OK writes %s" % dest)
 	check(not (FileAccess.file_exists(home_file) and not FileAccess.file_exists(dest)),
 			"bare name did not land only in HOME")
@@ -406,16 +406,16 @@ func _test_absolute_path_still_writes(ctx: FilmContext, main) -> void:
 	if name_edit == null:
 		return
 	await _x11_click_embedded(name_edit)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_type(name_edit.get_viewport(), ABS_EXPORT)
-	await host.process_frame
+	await suite.process_frame
 	var ok := dlg.get_ok_button()
 	check(ok != null and ok.is_visible_in_tree(), "Export OK is visible for absolute path")
 	if ok != null:
 		await _x11_click_embedded(ok)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(FileAccess.file_exists(ABS_EXPORT), "absolute path still writes %s" % ABS_EXPORT)
 	var status := str(main.status_label.text)
 	check(status.begins_with("Exported 3MF → ") and status.contains(ABS_EXPORT),
@@ -437,8 +437,8 @@ func _test_cancel_leaves_process(ctx: FilmContext, main) -> void:
 	check(cancel != null and cancel.is_visible_in_tree(), "Export Cancel is visible")
 	if cancel != null:
 		await _x11_click_embedded(cancel)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(dlg != null and not dlg.visible, "Cancel hides the Export dialog")
 	check(main.is_inside_tree(), "main stays in the tree after Export Cancel")
 	print("  note - script continues after Export Cancel")

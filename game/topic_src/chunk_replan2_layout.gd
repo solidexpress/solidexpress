@@ -13,16 +13,16 @@ func run_chunk() -> void:
 	var banned := "." + "position ="
 	check(not src.contains(banned), "test source does not assign a bar position")
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	main._file_popup.id_pressed.emit(0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _assert_polygon_stack(ctx, Vector2i(1280, 800))
 	await _assert_polygon_stack(ctx, Vector2i(1366, 768))
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
@@ -33,12 +33,12 @@ func _assert_polygon_stack(ctx: FilmContext, size: Vector2i) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	if not sm.active:
 		await FilmUI.enter_sketch(ctx)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(sm.active, "sketch session is open at %dx%d" % [size.x, size.y])
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	check(chrome != null and chrome.has_method("place_variant_row"),
 			"place_variant_row is published")
@@ -46,8 +46,8 @@ func _assert_polygon_stack(ctx: FilmContext, size: Vector2i) -> void:
 	if ctx.main.sketch_toolbar != null and ctx.main.sketch_toolbar.visible:
 		rail_x = ctx.main.sketch_toolbar.global_position.x + ctx.main.sketch_toolbar.size.x + 8.0
 	chrome.place_variant_row(rail_x)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var finish: Control = chrome.find_child("FinishBar", true, false)
 	var variant: Control = chrome.find_child("VariantBar", true, false)
 	check(finish != null and variant != null, "finish bar and variant bar exist")

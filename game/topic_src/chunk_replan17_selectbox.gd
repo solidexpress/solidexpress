@@ -53,7 +53,7 @@ func test_first_drag_and_nearest() -> void:
 	await _release(vp, box_a, false)
 	await _motions(vp, box_a, box_b, false)
 	await _release(vp, box_b, false)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.has(circ) and not sm.selected.has(wall),
 			"stale mouse-up then drag selects the circle (got %s)" % str(sm.selected))
 	check(_status(ctx) == "Selected 1 sketch entity",
@@ -61,30 +61,30 @@ func test_first_drag_and_nearest() -> void:
 
 	# The late mouse-up is still at the abandoned click, not the new press.
 	await _click_at(vp, stray)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.is_empty(), "empty click before the abandoned-up drag clears")
 	await _press(vp, stray, false)
 	await _press(vp, box_a, false)
 	await _release(vp, stray, false)
 	await _motions(vp, box_a, box_b, false)
 	await _release(vp, box_b, false)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.has(circ) and not sm.selected.has(wall),
 			"abandoned click mouse-up then drag selects the circle (got %s)" % str(sm.selected))
 
 	# Motions never arrive; the release is still far enough to be a box.
 	await _click_at(vp, stray)
-	await host.process_frame
+	await suite.process_frame
 	await _press(vp, box_a, false)
 	await _release(vp, box_b, false)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.has(circ),
 			"press and a far release with no motions select the circle (got %s)" % str(sm.selected))
 
 	# Button-down motion beats its press. The box starts where that motion began.
 	await _click_at(vp, stray)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var past := _uv(ctx, sm, Vector2(30.0, 20.0))
 	var inferred := InputEventMouseMotion.new()
 	inferred.position = past
@@ -95,15 +95,15 @@ func test_first_drag_and_nearest() -> void:
 	await _press(vp, past, false)
 	await _motions(vp, past, box_b, false)
 	await _release(vp, box_b, false)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.has(circ) and not sm.selected.has(wall),
 			"motion-before-press drag selects the circle (got %s)" % str(sm.selected))
 
 	# In-order click, then the drag, including right-to-left.
 	await _click_at(vp, stray)
-	await host.process_frame
+	await suite.process_frame
 	await _drag(vp, box_a, box_b, false)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.has(circ) and sm.selected.size() == 1,
 			"click then window drag selects only the circle (got %s)" % str(sm.selected))
 
@@ -113,13 +113,13 @@ func test_first_drag_and_nearest() -> void:
 	var cross_b := cross_in if cross_out.x >= cross_in.x else cross_out
 	check(cross_a.x > cross_b.x, "crossing drag is right to left")
 	await _click_at(vp, stray)
-	await host.process_frame
+	await suite.process_frame
 	await _press(vp, stray, false)
 	await _press(vp, cross_a, false)
 	await _release(vp, stray, false)
 	await _motions(vp, cross_a, cross_b, false)
 	await _release(vp, cross_b, false)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.has(circ) and not sm.selected.has(wall) and not sm.selected.has(near_a),
 			"first R-to-L crossing drag selects the circle (got %s)" % str(sm.selected))
 	check(_status(ctx) == "Selected 1 sketch entity",
@@ -127,17 +127,17 @@ func test_first_drag_and_nearest() -> void:
 
 	# Shift window adds the circle to a previously clicked line.
 	await _click_at(vp, stray)
-	await host.process_frame
+	await suite.process_frame
 	var on_wall := _uv(ctx, sm, Vector2(70.0, 40.0))
 	check(FilmUI.require_on_screen(ctx, on_wall, "wall"), "wall click is on screen")
 	await _click_at(vp, on_wall)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.size() == 1 and sm.selected.has(wall),
 			"one click selects only the wall (got %s)" % str(sm.selected))
 	check(_status(ctx) == "Selected 1 sketch entity",
 			"wall click status Selected 1 sketch entity (got `%s`)" % _status(ctx))
 	await _drag(vp, box_a, box_b, true)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.has(wall) and sm.selected.has(circ) and sm.selected.size() == 2,
 			"Shift window adds the circle (got %s)" % str(sm.selected))
 	check(_status(ctx) == "Selected 2 sketch entities",
@@ -145,17 +145,17 @@ func test_first_drag_and_nearest() -> void:
 
 	# Two near-parallel lines: one click keeps the nearer one only.
 	await _click_at(vp, stray)
-	await host.process_frame
+	await suite.process_frame
 	var on_near := _uv(ctx, sm, Vector2(25.0, -50.0))
 	check(FilmUI.require_on_screen(ctx, on_near, "near line"), "near-line click is on screen")
 	await _click_at(vp, on_near)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.size() == 1 and sm.selected.has(near_a) and not sm.selected.has(near_b),
 			"click on the nearer of two close lines selects one (got %s)" % str(sm.selected))
 	check(_status(ctx) == "Selected 1 sketch entity",
 			"near-line status Selected 1 sketch entity (got `%s`)" % _status(ctx))
 	await _click_at(vp, stray)
-	await host.process_frame
+	await suite.process_frame
 	await _press(vp, on_near, false)
 	# Stay under CLICK_SLOP (12 px) and step along the line, not toward its neighbor.
 	var along := _uv(ctx, sm, Vector2(29.0, -50.0))
@@ -165,7 +165,7 @@ func test_first_drag_and_nearest() -> void:
 	var jitter := on_near + step
 	await _motions(vp, on_near, jitter, false)
 	await _release(vp, jitter, false)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.size() == 1 and sm.selected.has(near_a),
 			"sub-slop jitter on the line still selects one (got %s)" % str(sm.selected))
 	await _shutdown(ctx)
@@ -185,7 +185,7 @@ func test_chips_clear_on_delete() -> void:
 	var line_b: String = sm.sketch.add_line(0.0, 16.0, 40.0, 16.0)
 	var circ: String = sm.sketch.add_circle(70.0, 30.0, 3.0)
 	sm._redraw()
-	await host.process_frame
+	await suite.process_frame
 	await _zoom_local(ctx, sm.to_model(Vector2(35.0, 16.0)), 140.0, false)
 	await _arm_select(ctx, sm, vp)
 	var before := sm.sketch.entity_ids().size()
@@ -199,7 +199,7 @@ func test_chips_clear_on_delete() -> void:
 			"chip picks are on screen")
 
 	await _click_at(vp, on_circ)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.size() == 1 and sm.selected.has(circ),
 			"throwaway circle is selected (got %s)" % str(sm.selected))
 	var armed: Array[String] = _suggestion_labels(ctx)
@@ -215,10 +215,10 @@ func test_chips_clear_on_delete() -> void:
 			"Esc status sentence (got `%s`)" % _status(ctx))
 
 	await _click_at(vp, on_circ)
-	await host.process_frame
+	await suite.process_frame
 	check(not _suggestion_labels(ctx).is_empty(), "chips return when the circle is selected again")
 	await _click_at(vp, empty)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.is_empty(), "empty click clears the selection")
 	check(_suggestion_labels(ctx).is_empty(),
 			"empty click clears suggestion chips (got %s)" % str(_suggestion_labels(ctx)))
@@ -226,7 +226,7 @@ func test_chips_clear_on_delete() -> void:
 			"empty click status No sketch entities (got `%s`)" % _status(ctx))
 
 	await _click_at(vp, on_circ)
-	await host.process_frame
+	await suite.process_frame
 	check(_suggestion_labels(ctx).has("Parallel?"), "Parallel? is back before Delete")
 	await _key(vp, KEY_DELETE, false)
 	check(not sm.sketch.entity_ids().has(circ), "Delete removes the circle")
@@ -252,7 +252,7 @@ func _arm_select(ctx: FilmContext, sm: SketchMode, vp: Viewport) -> void:
 	check(sel != null and sel.is_visible_in_tree(), "Select tool button is visible")
 	if sel != null:
 		await _click_at(vp, sel.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 	check(sm.tool == SketchMode.Tool.SELECT, "Select tool is armed")
 
 
@@ -295,15 +295,15 @@ func _uv(ctx: FilmContext, sm: SketchMode, uv: Vector2) -> Vector2:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	if main.interaction != null and not main.interaction.status.is_connected(_on_status):
 		main.interaction.status.connect(_on_status)
@@ -314,8 +314,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -346,14 +346,14 @@ func _zoom_local(ctx: FilmContext, model_pivot: Vector3, size_mm: float, top: bo
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _click_at(vp: Viewport, pos: Vector2) -> void:
 	await _press(vp, pos, false)
 	await _release(vp, pos, false)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _press(vp: Viewport, pos: Vector2, shift: bool) -> void:
@@ -420,5 +420,5 @@ func _key(vp: Viewport, keycode: Key, ctrl: bool) -> void:
 	up.ctrl_pressed = ctrl
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

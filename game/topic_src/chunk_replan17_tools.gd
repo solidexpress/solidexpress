@@ -28,15 +28,15 @@ func _last() -> String:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	main.sketch_mode.status.connect(_on_status)
 	main.interaction.status.connect(_on_status)
 	return ctx
@@ -46,8 +46,8 @@ func _fresh_sketch(ctx: FilmContext) -> SketchMode:
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and sm.active:
 		sm.cancel()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	await FilmUI.enter_sketch(ctx)
 	sm = ctx.main.sketch_mode
 	check(sm != null and sm.active, "sketch is active")
@@ -85,8 +85,8 @@ func _x11_click_screen_local(vp: Viewport, pos: Vector2) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -101,8 +101,8 @@ func _motion_uv(ctx: FilmContext, uv: Vector2) -> void:
 	motion.position = screen
 	motion.global_position = screen
 	ctx.main.get_viewport().push_input(motion)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, keycode: Key, ctrl: bool, shift: bool, unicode: int = 0) -> void:
@@ -116,7 +116,7 @@ func _push_key_local(vp: Viewport, keycode: Key, ctrl: bool, shift: bool, unicod
 		ev.ctrl_pressed = ctrl
 		ev.shift_pressed = shift
 		vp.push_input(ev)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _type_digits(vp: Viewport, text: String) -> void:
@@ -130,7 +130,7 @@ func _drop_field_focus(ctx: FilmContext) -> void:
 	var owner: Control = ctx.main.get_viewport().gui_get_focus_owner()
 	if owner is LineEdit or owner is SpinBox:
 		await FilmUI.select_sketch_tool(ctx, ctx.main.sketch_mode, SketchMode.Tool.SELECT)
-		await host.process_frame
+		await suite.process_frame
 
 
 ## A centre click arms the dim blank at its minimum (0.01) and keeps it focused,
@@ -143,7 +143,7 @@ func _clear_focused_dim_blank(ctx: FilmContext) -> void:
 	check(owner is LineEdit, "P1 dim blank is focused before the vertex click")
 	await _push_key_local(vp, KEY_A, true, false)
 	await _push_key_local(vp, KEY_BACKSPACE, false, false)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float, bias: Vector2 = Vector2.ZERO) -> void:
@@ -164,8 +164,8 @@ func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float, bias: Vector2 = Vec
 	cam.pivot = ms.to_global(pivot) if ms != null else pivot
 	cam.distance = size_mm / (2.0 * tan(deg_to_rad(cam.fov) * 0.5))
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _preview_uvs(sm: SketchMode) -> Array[Vector2]:
@@ -307,7 +307,7 @@ func _test_polygon(ctx: FilmContext) -> void:
 	print("- P1 P2 polygon pointer sits on a vertex; typed AF 20 unchanged")
 	var sm := await _fresh_sketch(ctx)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool == SketchMode.Tool.POLYGON and sm.tool_variant == "across_flats",
 			"Polygon across-flats is armed (variant %s)" % sm.tool_variant)
 	var centre := Vector2.ZERO
@@ -386,7 +386,7 @@ func _test_polygon(ctx: FilmContext) -> void:
 	var vp: Viewport = ctx.main.get_viewport()
 	await _type_digits(vp, "20")
 	await _push_key_local(vp, KEY_ENTER, false, false)
-	await host.process_frame
+	await suite.process_frame
 	var typed := sm.last_commit_text()
 	if typed == "":
 		typed = _status_label(ctx)
@@ -480,5 +480,5 @@ func _run() -> void:
 	await _test_dof(ctx)
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

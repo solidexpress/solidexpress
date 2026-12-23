@@ -18,17 +18,17 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _fresh() -> Dictionary:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	var view: DocumentView = main.view
 	var body: String = view.insert_primitive("box", Vector3.ZERO, Vector3(20, 10, 10))
-	await host.process_frame
+	await suite.process_frame
 	return {"main": main, "view": view, "doc": view.doc, "body": body}
 
 
@@ -38,7 +38,7 @@ func _save_as(main, doc: SxDocument) -> int:
 		DirAccess.remove_absolute(save_path)
 	main.current_path = save_path
 	main._save_current()
-	await host.process_frame
+	await suite.process_frame
 	check(FileAccess.file_exists(save_path), "Save As wrote %s" % save_path)
 	check(not main._document_is_dirty(), "Save As marks the document clean")
 	return doc.revision()
@@ -77,8 +77,8 @@ func _refuse_fillet(main, view: DocumentView, body: String, radius: float) -> vo
 	if ops._pending != OpsPanel.Pending.FILLET_EDGES:
 		ops.arm_or_apply_fillet()
 	ops.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _push_esc(vp: Viewport) -> void:
@@ -88,14 +88,14 @@ func _push_esc(vp: Viewport) -> void:
 		ev.physical_keycode = KEY_ESCAPE
 		ev.pressed = pressed
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _file_new(main) -> void:
 	main._on_file_menu(0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _shutdown(c: Dictionary) -> void:
@@ -103,8 +103,8 @@ func _shutdown(c: Dictionary) -> void:
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(save_path)
 	(c["main"] as Node).queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _case_refuse_stays_clean() -> void:
@@ -149,7 +149,7 @@ func _case_real_edit_is_dirty() -> void:
 	await _file_new(main)
 	check(main.confirm_dialog.visible, "File → New prompts after a real edit")
 	main.confirm_dialog.hide()
-	await host.process_frame
+	await suite.process_frame
 	await _shutdown(c)
 
 

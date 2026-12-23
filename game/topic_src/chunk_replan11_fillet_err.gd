@@ -6,13 +6,13 @@ extends "res://tests/lib/topic_chunk.gd"
 func run_chunk() -> void:
 	print("rung01 replan11 WP2 fillet error strings")
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var doc = main.view.doc
 	# Feature-graph box. Direct add_box() has no feature id, so graph_add_fillet cannot target it.
 	var body: String = main.view.insert_primitive("box", Vector3.ZERO, Vector3(20, 10, 10))
-	await host.process_frame
+	await suite.process_frame
 	var fid: String = main.view.feature_of_body(body)
 	check(fid != "", "box has a feature id")
 	var edges: PackedStringArray = doc.get_edge_ids(body)

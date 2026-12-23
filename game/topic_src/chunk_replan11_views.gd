@@ -12,15 +12,15 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	var cam: OrbitCamera = main.camera
 	await _tap(main, KEY_4)
 	check(absf(wrapf(cam.yaw - PI, -PI, PI)) < 0.05, "key 4 is Back yaw (got %.3f)" % cam.yaw)
@@ -41,7 +41,7 @@ func _run() -> void:
 	check(word is Button, "View word is a button")
 	if word is Button:
 		(word as Button).pressed.emit()
-	await host.process_frame
+	await suite.process_frame
 	check(hud._views_popup.visible, "View menu opened")
 	check(hud._views_drop_btn.text == "▼", "chevron text is ▼")
 	var labels: Array = []
@@ -52,7 +52,7 @@ func _run() -> void:
 			"menu lists Back Left Bottom (got %s)" % str(labels))
 	hud._views_popup.hide()
 	var body: String = main.view.insert_primitive("box", Vector3(0, 0, 0))
-	await host.process_frame
+	await suite.process_frame
 	await _tap(main, KEY_3)
 	var vertical := _vertical_edge(main.view, body)
 	var corner := _top_of(main.view, body, vertical) + Vector3(0.3, 0.3, 0.0)
@@ -61,7 +61,7 @@ func _run() -> void:
 	var dir = main.view.edge_direction(body, picked)
 	check(absf(dir.z) > 0.9, "picked edge is vertical")
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 func _tap(main, keycode: int) -> void:
 	var ev := InputEventKey.new()
@@ -69,7 +69,7 @@ func _tap(main, keycode: int) -> void:
 	ev.physical_keycode = keycode
 	ev.pressed = true
 	main.camera.handle_input(ev)
-	await host.process_frame
+	await suite.process_frame
 
 func _vertical_edge(view, body: String) -> String:
 	var lines: Dictionary = view.doc.get_edge_lines(body)

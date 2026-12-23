@@ -38,10 +38,10 @@ func _run() -> void:
 			var pencil_fid := await FilmUI.exit_sketch(ctx)
 			for _u in undos:
 				_push_key_local(ctx.main.get_viewport(), KEY_Z, true, false)
-				await host.process_frame
+				await suite.process_frame
 			for _r in redos:
 				_push_key_local(ctx.main.get_viewport(), KEY_Z, true, true)
-				await host.process_frame
+				await suite.process_frame
 			if _feature_named(ctx, "sketch"):
 				await _reopen(ctx, pencil_fid)
 				await _assert_angle(ctx, "undo %d redo %d" % [undos, redos])
@@ -51,19 +51,19 @@ func _run() -> void:
 	await _reopen(ctx, fid2)
 	for _i in 12:
 		_push_key_local(ctx.main.get_viewport(), KEY_Z, true, false)
-		await host.process_frame
+		await suite.process_frame
 		if str(ctx.main.status_label.text).contains("Nothing to undo"):
 			break
 	for _i in 12:
 		_push_key_local(ctx.main.get_viewport(), KEY_Z, true, true)
-		await host.process_frame
+		await suite.process_frame
 	if ctx.main.sketch_mode.active:
 		await _assert_angle(ctx, "sketch undo redo")
 	await _delete_redraw(ctx)
 	await _circles_and_trim(ctx, true)
 	await _circles_and_trim(ctx, false)
 	ctx.main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _unit_cases(sm: SketchMode) -> void:
@@ -132,7 +132,7 @@ func _draw_jaw(ctx: FilmContext, side: float) -> void:
 	await _click_uv_local(ctx, ctr)
 	await _click_uv_local(ctx, ctr + dir * 30.0)
 	await _click_uv_local(ctx, ctr + dir * 30.0 + nrm * 10.0)
-	await host.process_frame
+	await suite.process_frame
 	check(str(ctx.main.status_label.text).begins_with("Jaw committed"), "jaw committed side %s" % side)
 
 
@@ -142,8 +142,8 @@ func _editor_text(ctx: FilmContext, degree: bool) -> String:
 		await FilmUI.click_control(ctx, sel, FilmUICues.alert("Select", "Select"))
 	var sm: SketchMode = ctx.main.sketch_mode
 	var pos := FilmJaw.click_label_first_glyph(ctx.main.get_viewport(), sm, degree)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var ix = ctx.main.interaction
 	if ix != null and ix._dim_edit_line != null and ix._dim_edit_popup != null and ix._dim_edit_popup.visible:
 		return str(ix._dim_edit_line.text)
@@ -152,14 +152,14 @@ func _editor_text(ctx: FilmContext, degree: bool) -> String:
 
 func _dismiss_editor(ctx: FilmContext) -> void:
 	_push_key_local(ctx.main.get_viewport(), KEY_ESCAPE, false, false)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _fresh_sketch(ctx: FilmContext) -> void:
 	if ctx.main.sketch_mode.active:
 		await FilmUI.exit_sketch(ctx)
 	ctx.view.new_document()
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.enter_sketch(ctx)
 	ctx.main.sketch_mode.set_snap(false)
 
@@ -169,14 +169,14 @@ func _reopen(ctx: FilmContext, fid: String) -> void:
 	ctx.main._update_panel_visibility()
 	if ctx.main.timeline != null:
 		ctx.main.timeline.refresh()
-	await host.process_frame
+	await suite.process_frame
 	var tl: TimelinePanel = ctx.main.timeline
 	var row: Control = tl._rows.get(fid) as Control if tl != null else null
 	var pencil: Button = row.get_node_or_null("RowEdit") as Button if row != null else null
 	if pencil != null:
 		await FilmUI.click_control(ctx, pencil, FilmUICues.alert("Edit", "pencil"))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 
 
 func _delete_redraw(ctx: FilmContext) -> void:
@@ -193,7 +193,7 @@ func _delete_redraw(ctx: FilmContext) -> void:
 		var p: Vector2 = info.get("start", info.get("center", Vector2.ZERO))
 		await _click_uv_local(ctx, p)
 		_push_key_local(ctx.main.get_viewport(), KEY_DELETE, false, false)
-		await host.process_frame
+		await suite.process_frame
 	await _draw_jaw(ctx, -1.0)
 	await _assert_angle(ctx, "delete redraw")
 
@@ -212,7 +212,7 @@ func _circles_and_trim(ctx: FilmContext, outer: bool) -> void:
 		await _drag_uv(ctx, Vector2(46, -4), Vector2(40, 0))
 	else:
 		await _click_uv_local(ctx, Vector2(30, 12))
-	await host.process_frame
+	await suite.process_frame
 	await _assert_angle(ctx, "trim %s" % ("outer" if outer else "inner"))
 
 
@@ -233,15 +233,15 @@ func _last_sketch(ctx: FilmContext) -> String:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	return ctx
 
 
@@ -264,8 +264,8 @@ func _click_uv_local(ctx: FilmContext, uv: Vector2) -> void:
 	up.position = screen
 	up.global_position = screen
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _drag_uv(ctx: FilmContext, a: Vector2, b: Vector2) -> void:
@@ -293,7 +293,7 @@ func _drag_uv(ctx: FilmContext, a: Vector2, b: Vector2) -> void:
 	up.position = vb
 	up.global_position = vb
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, keycode: Key, ctrl: bool, shift: bool) -> void:
@@ -325,5 +325,5 @@ func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float) -> void:
 	cam.pivot = ms.to_global(pivot) if ms != null else pivot
 	cam.distance = size_mm / (2.0 * tan(deg_to_rad(cam.fov) * 0.5))
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

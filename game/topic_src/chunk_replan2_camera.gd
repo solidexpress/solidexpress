@@ -8,17 +8,17 @@ const FilmUI = preload("res://tests/lib/film_ui.gd")
 func run_chunk() -> void:
 	print("rung01 replan2 camera (WP6)")
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx)
 	main._file_popup.id_pressed.emit(0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 	await test_sketch_view_keys_not_nav(main, ctx)
 	await test_outside_sketch_key_1_frames_front(main, ctx)
@@ -43,8 +43,8 @@ func _push_key_local(vp: Viewport, code: Key) -> void:
 func test_sketch_view_keys_not_nav(main, ctx: FilmContext) -> void:
 	print("- sketch lock: 1/2/3/5/7 are not nav keys")
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var cam: OrbitCamera = main.camera
 	var sm: SketchMode = main.sketch_mode
 	check(sm != null and sm.active, "sketch session is open")
@@ -69,7 +69,7 @@ func test_sketch_view_keys_not_nav(main, ctx: FilmContext) -> void:
 		check(cam.global_transform.basis.is_equal_approx(basis_locked),
 				"KEY_%s handle_input leaves camera basis unchanged" % label)
 		_push_key_local(vp, code)
-		await host.process_frame
+		await suite.process_frame
 		check(cam.global_transform.basis.is_equal_approx(basis_locked),
 				"KEY_%s push_input leaves camera basis unchanged" % label)
 		check(is_equal_approx(cam.yaw, yaw_locked) and is_equal_approx(cam.pitch, pitch_locked),
@@ -85,8 +85,8 @@ func test_outside_sketch_key_1_frames_front(main, ctx: FilmContext) -> void:
 	var sm: SketchMode = main.sketch_mode
 	if sm != null and sm.active:
 		await FilmUI.exit_sketch(ctx)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(sm == null or not sm.active, "sketch session is closed")
 	check(not cam.sketch_orientation_locked, "sketch_orientation_locked is false")
 
@@ -94,18 +94,18 @@ func test_outside_sketch_key_1_frames_front(main, ctx: FilmContext) -> void:
 	check(cam._is_nav_key(one), "KEY_1 is a nav key outside a sketch")
 	var vp: Viewport = main.interaction.get_viewport()
 	_push_key_local(vp, KEY_1)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(is_equal_approx(cam.yaw, 0.0), "KEY_1 frames front (yaw 0)")
 	check(is_equal_approx(cam.pitch, 0.0), "KEY_1 frames front (pitch 0)")
 	check(absf(cam.global_position.y - cam.pivot.y) < 1.0, "front view is level")
 
 	_push_key_local(vp, KEY_2)
-	await host.process_frame
+	await suite.process_frame
 	check(is_equal_approx(cam.yaw, deg_to_rad(90.0)), "KEY_2 frames right (yaw 90)")
 	check(is_equal_approx(cam.pitch, 0.0), "KEY_2 frames right (pitch 0)")
 
 	var proj := cam.projection
 	_push_key_local(vp, KEY_5)
-	await host.process_frame
+	await suite.process_frame
 	check(cam.projection != proj, "KEY_5 toggles projection outside a sketch")

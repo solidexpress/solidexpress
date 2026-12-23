@@ -66,242 +66,242 @@ func _init() -> void:
 	FilmUI.reset_fail_count()
 	print("topic chrome: chunk_replan10_esc")
 	var c0 = C0.new()
-	c0.host = self
+	c0.suite = self
 	await c0.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan11_chrome")
 	var c1 = C1.new()
-	c1.host = self
+	c1.suite = self
 	await c1.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan11_esc")
 	var c2 = C2.new()
-	c2.host = self
+	c2.suite = self
 	await c2.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan11_ux")
 	var c3 = C3.new()
-	c3.host = self
+	c3.suite = self
 	await c3.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan12_chiprow")
 	var c4 = C4.new()
-	c4.host = self
+	c4.suite = self
 	await c4.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan12_dialog")
 	var c5 = C5.new()
-	c5.host = self
+	c5.suite = self
 	await c5.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan12_panel")
 	var c6 = C6.new()
-	c6.host = self
+	c6.suite = self
 	await c6.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan12_rail")
 	var c7 = C7.new()
-	c7.host = self
+	c7.suite = self
 	await c7.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan12_status")
 	var c8 = C8.new()
-	c8.host = self
+	c8.suite = self
 	await c8.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan13_arm")
 	var c9 = C9.new()
-	c9.host = self
+	c9.suite = self
 	await c9.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan13_chrome")
 	var c10 = C10.new()
-	c10.host = self
+	c10.suite = self
 	await c10.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan13_measure")
 	var c11 = C11.new()
-	c11.host = self
+	c11.suite = self
 	await c11.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan13_uts_status")
 	var c12 = C12.new()
-	c12.host = self
+	c12.suite = self
 	await c12.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan14_ctxbar")
 	var c13 = C13.new()
-	c13.host = self
+	c13.suite = self
 	await c13.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan14_polish")
 	var c14 = C14.new()
-	c14.host = self
+	c14.suite = self
 	await c14.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan14_railstatus")
 	var c15 = C15.new()
-	c15.host = self
+	c15.suite = self
 	await c15.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan15_armedkeys")
 	var c16 = C16.new()
-	c16.host = self
+	c16.suite = self
 	await c16.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan15_strings")
 	var c17 = C17.new()
-	c17.host = self
+	c17.suite = self
 	await c17.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan16_chrome")
 	var c18 = C18.new()
-	c18.host = self
+	c18.suite = self
 	await c18.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan16_sketchvis")
 	var c19 = C19.new()
-	c19.host = self
+	c19.suite = self
 	await c19.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan16_suites")
 	var c20 = C20.new()
-	c20.host = self
+	c20.suite = self
 	await c20.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan17_chrome")
 	var c21 = C21.new()
-	c21.host = self
+	c21.suite = self
 	await c21.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan17_dof")
 	var c22 = C22.new()
-	c22.host = self
+	c22.suite = self
 	await c22.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan17_input")
 	var c23 = C23.new()
-	c23.host = self
+	c23.suite = self
 	await c23.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan17_n21")
 	var c24 = C24.new()
-	c24.host = self
+	c24.suite = self
 	await c24.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan17_tools")
 	var c25 = C25.new()
-	c25.host = self
+	c25.suite = self
 	await c25.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan19_hint")
 	var c26 = C26.new()
-	c26.host = self
+	c26.suite = self
 	await c26.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan19_keys")
 	var c27 = C27.new()
-	c27.host = self
+	c27.suite = self
 	await c27.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan19_polish")
 	var c28 = C28.new()
-	c28.host = self
+	c28.suite = self
 	await c28.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan19_shield")
 	var c29 = C29.new()
-	c29.host = self
+	c29.suite = self
 	await c29.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan19_timeline")
 	var c30 = C30.new()
-	c30.host = self
+	c30.suite = self
 	await c30.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan20_rail")
 	var c31 = C31.new()
-	c31.host = self
+	c31.suite = self
 	await c31.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan20_shift")
 	var c32 = C32.new()
-	c32.host = self
+	c32.suite = self
 	await c32.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan2_shell")
 	var c33 = C33.new()
-	c33.host = self
+	c33.suite = self
 	await c33.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan3_blank")
 	var c34 = C34.new()
-	c34.host = self
+	c34.suite = self
 	await c34.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan3_input")
 	var c35 = C35.new()
-	c35.host = self
+	c35.suite = self
 	await c35.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan3_shell")
 	var c36 = C36.new()
-	c36.host = self
+	c36.suite = self
 	await c36.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan4_dialog")
 	var c37 = C37.new()
-	c37.host = self
+	c37.suite = self
 	await c37.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan5_shell")
 	var c38 = C38.new()
-	c38.host = self
+	c38.suite = self
 	await c38.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan6_chrome")
 	var c39 = C39.new()
-	c39.host = self
+	c39.suite = self
 	await c39.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan8_esc")
 	var c40 = C40.new()
-	c40.host = self
+	c40.suite = self
 	await c40.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan8_rail")
 	var c41 = C41.new()
-	c41.host = self
+	c41.suite = self
 	await c41.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan8_shaft")
 	var c42 = C42.new()
-	c42.host = self
+	c42.suite = self
 	await c42.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan9_chip")
 	var c43 = C43.new()
-	c43.host = self
+	c43.suite = self
 	await c43.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan_finishbar")
 	var c44 = C44.new()
-	c44.host = self
+	c44.suite = self
 	await c44.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan_panel")
 	var c45 = C45.new()
-	c45.host = self
+	c45.suite = self
 	await c45.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan_shell")
 	var c46 = C46.new()
-	c46.host = self
+	c46.suite = self
 	await c46.run_chunk()
 	await _reset_between_chunks()
 	print("topic chrome: chunk_replan_sketch")
 	var c47 = C47.new()
-	c47.host = self
+	c47.suite = self
 	await c47.run_chunk()
 	await _reset_between_chunks()
 	finish()

@@ -19,7 +19,7 @@ func _init() -> void:
 	FilmUI.reset_fail_count()
 	print("topic timeline_red: chunk_replan3_timeline")
 	var c0 = C0.new()
-	c0.host = self
+	c0.suite = self
 	await c0.run_chunk()
 	await _reset_between_chunks()
 	finish()

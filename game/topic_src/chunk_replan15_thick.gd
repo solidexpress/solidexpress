@@ -25,17 +25,17 @@ func run_chunk() -> void:
 		await _edit_thickness(ctx)
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 	pass  # topic runner finishes
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	return ctx
 
@@ -54,8 +54,8 @@ func _build_wrench(ctx: FilmContext) -> bool:
 	sm.sketch.add_line(0.0, 10.0, tangent_x, 10.0)
 	sm.sketch.add_line(0.0, -10.0, tangent_x, -10.0)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var doc: SxDocument = ctx.view.doc
 	check(doc.body_ids().size() == 1, "one body after the blank (got %d)" % doc.body_ids().size())
 	if doc.body_ids().is_empty():
@@ -72,7 +72,7 @@ func _build_wrench(ctx: FilmContext) -> bool:
 	if top == "" or bottom == "":
 		return false
 	ctx.main._start_sketch_on_face(top, body)
-	await host.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm.active, "jaw sketch is active")
 	if not sm.active:
@@ -102,8 +102,8 @@ func _build_wrench(ctx: FilmContext) -> bool:
 	chrome.set_finish_end("to_face")
 	chrome.set_up_to_face(bottom)
 	sm.finish_extrude(10.0, "cut", "to_face")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(doc.last_graph_error() == "", "jaw cut accepted (%s)" % doc.last_graph_error())
 	if doc.body_ids().is_empty():
 		return false
@@ -115,7 +115,7 @@ func _build_wrench(ctx: FilmContext) -> bool:
 	if top == "":
 		return false
 	ctx.main._start_sketch_on_face(top, body)
-	await host.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm.active and sm.support_host != "", "slot sketch is anchored to the host face")
 	if not sm.active:
@@ -129,8 +129,8 @@ func _build_wrench(ctx: FilmContext) -> bool:
 	chrome.set_finish_op("cut")
 	chrome.set_finish_end("blind")
 	sm.finish_extrude(2.5, "cut", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(doc.last_graph_error() == "", "slot cut accepted (%s)" % doc.last_graph_error())
 	if doc.body_ids().is_empty():
 		return false
@@ -142,7 +142,7 @@ func _build_wrench(ctx: FilmContext) -> bool:
 	var neck := _neck_edges(doc, body, neck_x)
 	check(neck.size() == 2, "two neck verticals (got %d)" % neck.size())
 	if neck.size() == 2:
-		var nf := doc.graph_add_fillet(host, neck, 10.0)
+		var nf := doc.graph_add_fillet(host_fid, neck, 10.0)
 		check(nf != "", "neck R10 fillet created (%s)" % doc.last_graph_error())
 	# Each fillet remints face ids, so the next face is resolved after the previous apply.
 	for spec in [["top", 10.0], ["bottom", 0.0], ["slot floor", 7.5]]:
@@ -150,7 +150,7 @@ func _build_wrench(ctx: FilmContext) -> bool:
 		check(face != "", "%s face found at z=%.1f" % [spec[0], float(spec[1])])
 		if face == "":
 			continue
-		var added := doc.graph_add_fillet(host, doc.edges_of_face(face), 1.0)
+		var added := doc.graph_add_fillet(host_fid, doc.edges_of_face(face), 1.0)
 		check(added != "", "%s R1 fillet created (%s)" % [spec[0], doc.last_graph_error()])
 	check(str(doc.graph_warnings()).find("lost on rebuild") < 0,
 			"build warnings have no lost edges (%s)" % str(doc.graph_warnings()))

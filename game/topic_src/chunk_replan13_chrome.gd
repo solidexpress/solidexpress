@@ -11,13 +11,13 @@ func run_chunk() -> void:
 	print("rung01 replan13 WP7 Save As name select and opaque popups")
 	FilmUI.reset_fail_count()
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 
 	await _test_open_does_not_select_name(ctx, main)
@@ -27,14 +27,14 @@ func run_chunk() -> void:
 	await _test_popups_are_opaque(main)
 
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 	pass  # topic runner finishes
 func _test_open_does_not_select_name(ctx: FilmContext, main) -> void:
 	print("- File → Open does not select a pre-filled name")
 	main.current_path = ""
 	var opened: bool = await _click_file_item(ctx, 1, "File → Open")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg: FileDialog = main.file_dialog
 	check(opened and dlg != null and dlg.visible, "Open dialog is visible")
 	var edit := _name_edit(dlg)
@@ -47,7 +47,7 @@ func _test_open_does_not_select_name(ctx: FilmContext, main) -> void:
 				selected, dlg.current_file])
 	if dlg != null and dlg.visible:
 		dlg.hide()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _test_save_as_selects_and_replaces(ctx: FilmContext, main, expected_name: String, named_doc: bool) -> void:
@@ -57,8 +57,8 @@ func _test_save_as_selects_and_replaces(ctx: FilmContext, main, expected_name: S
 	else:
 		main.current_path = ""
 	var opened: bool = await _click_file_item(ctx, 3, "File → Save As (%s)" % expected_name)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg: FileDialog = main.file_dialog
 	check(opened and dlg != null and dlg.visible, "Save As dialog is visible for %s" % expected_name)
 	var edit := _name_edit(dlg)
@@ -73,15 +73,15 @@ func _test_save_as_selects_and_replaces(ctx: FilmContext, main, expected_name: S
 	check(edit.text == "p.sxp",
 			"typing p.sxp replaced the pre-filled name (got `%s`, not an append)" % edit.text)
 	dlg.hide()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _test_export_3mf_still_selects(ctx: FilmContext, main) -> void:
 	print("- File → Export 3MF still selects its name")
 	main.current_path = ""
 	var opened: bool = await _click_file_item(ctx, 11, "File → Export 3MF")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg: FileDialog = main.file_dialog
 	check(opened and dlg != null and dlg.visible, "Export 3MF dialog is visible")
 	var edit := _name_edit(dlg)
@@ -93,7 +93,7 @@ func _test_export_3mf_still_selects(ctx: FilmContext, main) -> void:
 	check(edit.get_selected_text() == "part.3mf",
 			"Export 3MF selected text is part.3mf (got `%s`)" % edit.get_selected_text())
 	dlg.hide()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _test_popups_are_opaque(main) -> void:
@@ -118,7 +118,7 @@ func _test_popups_are_opaque(main) -> void:
 				feats = main.view.doc.graph_features()
 			if not feats.is_empty() and main.timeline.has_method("_show_whats_wrong"):
 				main.timeline._show_whats_wrong(str(feats[0]["id"]))
-				await host.process_frame
+				await suite.process_frame
 				timeline_pops = main.timeline.find_children("*", "PopupPanel", true, false)
 	check(not timeline_pops.is_empty(), "timeline has a PopupPanel to inspect")
 	for pop in timeline_pops:
@@ -177,7 +177,7 @@ func _type_keys_into_dialog(dlg: Window, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		dlg.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _file_button(main) -> MenuButton:
@@ -238,7 +238,7 @@ func _x11_click_at(vp: Viewport, pos: Vector2) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -254,11 +254,11 @@ func _click_file_item(ctx: FilmContext, id: int, desc: String) -> bool:
 		return false
 	await _x11_click(file_btn)
 	file_btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	var popup: PopupMenu = file_btn.get_popup()
 	if popup == null or not popup.visible:
 		check(false, "File popup is visible after File click (%s)" % desc)
@@ -270,9 +270,9 @@ func _click_file_item(ctx: FilmContext, id: int, desc: String) -> bool:
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen: Vector2 = _item_screen_center(popup, idx)
-	await _x11_click_at(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _x11_click_at(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 	return true

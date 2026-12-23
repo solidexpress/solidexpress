@@ -20,13 +20,13 @@ func _last() -> String:
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	await FilmUI.enter_sketch(ctx)
 	var sm: SketchMode = main.sketch_mode
@@ -100,5 +100,5 @@ func _run() -> void:
 	sm.click(Vector2(230.0, 10.0))
 	check(_last().begins_with("Jaw committed — width 20.0000, long side 0.0°"), "Jaw commit has a status (got `%s`)" % _last())
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

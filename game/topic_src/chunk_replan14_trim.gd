@@ -207,7 +207,7 @@ func _drag_between(ctx: FilmContext, from_uv: Vector2, to_uv: Vector2) -> void:
 	motion.position = a
 	motion.global_position = a
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -219,14 +219,14 @@ func _drag_between(ctx: FilmContext, from_uv: Vector2, to_uv: Vector2) -> void:
 		m.position = a.lerp(b, float(i) / 12.0)
 		m.global_position = m.position
 		vp.push_input(m)
-		await host.process_frame
+		await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = b
 	up.global_position = b
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -234,7 +234,7 @@ func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 	var screen := FilmUI.model_to_screen(ctx, sm.to_model(uv))
 	check(FilmUI.require_on_screen(ctx, screen, desc), "on screen: %s" % desc)
 	await _x11_click_screen(ctx.main.get_viewport(), screen)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _zoom_model(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void:
@@ -260,21 +260,21 @@ func _zoom_model(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	main.sketch_mode.status.connect(_on_status)
 	return ctx
@@ -291,5 +291,5 @@ func _status_has(needle: String) -> bool:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

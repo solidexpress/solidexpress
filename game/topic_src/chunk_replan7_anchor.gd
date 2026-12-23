@@ -6,11 +6,11 @@ extends "res://tests/lib/topic_chunk.gd"
 
 func run_chunk() -> void:
 	var main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	main._start_sketch_on_ground()
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = main.sketch_mode
 	var origin_id: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
 	var head_id: String = sm.sketch.add_circle(17.6, 0.0, 22.5)

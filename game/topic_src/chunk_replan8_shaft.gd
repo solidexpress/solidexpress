@@ -19,7 +19,7 @@ func run_chunk() -> void:
 func test_shaft_web() -> void:
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	var a: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
 	var b: String = sm.sketch.add_circle(200.0, 0.0, 22.5)
@@ -29,15 +29,15 @@ func test_shaft_web() -> void:
 	sm._ensure_click_targets()._set_selected([a])
 	check(not sm.selection_actions().has("shaft_lines"), "no Shaft Lines chip with one circle")
 	sm._ensure_click_targets()._set_selected([a, b])
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.selection_actions().has("shaft_lines"), "two circles offer shaft_lines")
 	var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Shaft Lines")
 	check(chip != null and chip.is_visible_in_tree(), "the Shaft Lines chip is visible")
 	status_log.clear()
 	var ok := await FilmUI.click_control(ctx, chip, FilmUICues.alert("Shaft Lines", "Shaft Lines"))
 	check(ok, "the Shaft Lines chip was clicked")
-	await host.process_frame
+	await suite.process_frame
 
 	var lines := 0
 	var tangents := 0
@@ -66,8 +66,8 @@ func test_shaft_web() -> void:
 	check(SketchMode.profile_is_closed(sm.sketch), "the web closes the profile")
 
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var doc = ctx.view.doc
 	check(doc.body_ids().size() == 1, "one connected blank body (got %d)" % doc.body_ids().size())
 	var body: String = doc.body_ids()[0]
@@ -121,8 +121,8 @@ func test_mouse_select_then_chip() -> void:
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	await _click_uv(ctx, vp, Vector2(0.0, 10.0))
 	await _click_uv(ctx, vp, Vector2(200.0, 22.5))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.selected.size() == 2, "two Select-tool clicks on the circle edges select both (got %d)" % sm.selected.size())
 	var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Shaft Lines")
 	check(chip != null and chip.is_visible_in_tree(), "Shaft Lines chip appears after the mouse selection")
@@ -147,15 +147,15 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	main.sketch_mode.status.connect(_on_status)
 	return ctx
@@ -165,8 +165,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:

@@ -115,7 +115,7 @@ func _run() -> void:
 	for script in OLD_CI:
 		check(str(tiers.get(script, "")) == "ci", "old CI tier=ci " + script)
 	# Godot's --path sets the process cwd to game/, so the tools are addressed
-	# from the repo host.root. The argv is still python3 + lint_suites.py and
+	# from the repo suite.root. The argv is still python3 + lint_suites.py and
 	# bash + run_suites.sh --tier ci --list.
 	var lint := _exec_text("python3", PackedStringArray([repo.path_join("tools/lint_suites.py")]))
 	check(int(lint["code"]) == 0, "lint_suites.py exit 0 (got %s) %s" % [str(lint["code"]), str(lint["text"])])

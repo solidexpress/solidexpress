@@ -11,15 +11,15 @@ func run_chunk() -> void:
 	FilmUI.reset_fail_count()
 	_assert_source_hygiene()
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, Vector2i(1280, 800))
-	var vp_size: Vector2i = host.root.size
+	var vp_size: Vector2i = suite.root.size
 	check(vp_size.x == 1280 and vp_size.y == 800,
 			"test viewport is 1280x800 (got %s)" % str(vp_size))
 
@@ -50,11 +50,11 @@ func test_unfocused_distance_75(ctx: FilmContext) -> void:
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	var cam: OrbitCamera = ctx.main.camera
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
+	await suite.process_frame
 	await _zoom_uv(ctx, Vector2.ZERO, 80.0)
 	await _click_uv_local(ctx, Vector2.ZERO, "Hex centre")
 	await _click_uv_local(ctx, Vector2(8, 0), "Hex size")
-	await host.process_frame
+	await suite.process_frame
 	check(sm.active, "sketch stays active after the polygon")
 	check(not sm.has_single_dof_preview(),
 			"polygon is committed (preview off, points=%d)" % sm._tool_points.size())
@@ -70,7 +70,7 @@ func test_unfocused_distance_75(ctx: FilmContext) -> void:
 	var yaw0 := cam.yaw
 	var pitch0 := cam.pitch
 	await _push_length_keys(ctx, "7.5")
-	await host.process_frame
+	await suite.process_frame
 	if chrome == null or not chrome.has_method("focus_distance_for_typing"):
 		check(false,
 				"focus_distance_for_typing is missing on SketchContextChrome — WP1 has not landed; unfocused 7.5 cannot fill Distance")
@@ -95,10 +95,10 @@ func test_preview_digits_go_to_dim(ctx: FilmContext) -> void:
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	var cam: OrbitCamera = ctx.main.camera
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
+	await suite.process_frame
 	await _zoom_uv(ctx, Vector2.ZERO, 80.0)
 	await _click_uv_local(ctx, Vector2.ZERO, "Preview hex centre")
-	await host.process_frame
+	await suite.process_frame
 	check(sm.has_single_dof_preview(), "preview is active before typing 20")
 	await _release_gui_focus(ctx)
 	var dist := _distance_edit(chrome)
@@ -107,7 +107,7 @@ func test_preview_digits_go_to_dim(ctx: FilmContext) -> void:
 	check(dim != null, "dim LineEdit exists")
 	var basis0: Basis = cam.global_transform.basis
 	await _push_length_keys(ctx, "20")
-	await host.process_frame
+	await suite.process_frame
 	var dim_text := "" if dim == null else str(dim.text)
 	check(dim_text.contains("20"), "dim blank contains 20 (got '%s')" % dim_text)
 	var parsed: Variant = _parse_distance_text(chrome)
@@ -127,8 +127,8 @@ func test_key1_frames_front_outside_sketch(ctx: FilmContext) -> void:
 	check(sm == null or not sm.active, "sketch session is closed")
 	check(not cam.sketch_orientation_locked, "sketch lock is off outside a sketch")
 	await _push_key(ctx.main.get_viewport(), KEY_1, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(is_equal_approx(cam.yaw, 0.0), "KEY_1 frames front (yaw 0, got %.4f)" % cam.yaw)
 	check(is_equal_approx(cam.pitch, 0.0), "KEY_1 frames front (pitch 0, got %.4f)" % cam.pitch)
 
@@ -140,16 +140,16 @@ func test_up_to_surface_face_pick(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
-	await host.process_frame
+	await suite.process_frame
 	await _zoom_uv(ctx, Vector2(20, 15), 80.0)
 	await _click_uv_local(ctx, Vector2.ZERO, "Rect corner A")
 	await _click_uv_local(ctx, Vector2(40, 30), "Rect corner B")
-	await host.process_frame
+	await suite.process_frame
 	check(not sm.has_single_dof_preview(), "rectangle is committed")
 	await _type_distance_click_path(ctx, "10")
 	await _click_extrude(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not sm.active, "Blind 10 left the sketch")
 	var ids: PackedStringArray = ctx.view.doc.body_ids()
 	check(not ids.is_empty(), "rectangular solid exists")
@@ -170,11 +170,11 @@ func test_up_to_surface_face_pick(ctx: FilmContext) -> void:
 	check(sm.active, "sketch is open on the top face")
 	chrome = ctx.main.sketch_chrome
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await host.process_frame
+	await suite.process_frame
 	await _zoom_uv(ctx, Vector2(20, 15), 80.0)
 	await _click_uv_local(ctx, Vector2(20, 15), "Hole centre")
 	await _click_uv_local(ctx, Vector2(25, 15), "Hole radius")
-	await host.process_frame
+	await suite.process_frame
 	var n_geo := sm.sketch.entity_ids().size() if sm.sketch != null else 0
 	var pts0: int = sm._tool_points.size()
 	await _pick_option(ctx, _finish_op(chrome), 1, "Cut")
@@ -189,7 +189,7 @@ func test_up_to_surface_face_pick(ctx: FilmContext) -> void:
 	chrome.arm_face_pick()
 
 	await _click_bottom_face(ctx, bottom)
-	await host.process_frame
+	await suite.process_frame
 	check(str(chrome.up_to_face_id) == bottom, "viewport click set the bottom face")
 	check(sm.active, "face pick did not exit the sketch")
 	check(sm.sketch == null or sm.sketch.entity_ids().size() == n_geo,
@@ -205,8 +205,8 @@ func test_up_to_surface_face_pick(ctx: FilmContext) -> void:
 	check(str(chrome.up_to_face_id) == bottom, "Cut after the face keeps the face id")
 
 	await _click_extrude(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not sm.active, "through-hole Extrude left the sketch")
 	var mesh := _load_mesh(ctx.view.doc, body)
 	var hole := Vector3(20, 15, 0)
@@ -222,7 +222,7 @@ func test_up_to_surface_face_pick(ctx: FilmContext) -> void:
 	sm = ctx.main.sketch_mode
 	chrome = ctx.main.sketch_chrome
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await host.process_frame
+	await suite.process_frame
 	await _zoom_uv(ctx, Vector2(8, 8), 80.0)
 	await _click_uv_local(ctx, Vector2(8, 8), "Uncut circle centre")
 	await _click_uv_local(ctx, Vector2(11, 8), "Uncut circle radius")
@@ -234,8 +234,8 @@ func test_up_to_surface_face_pick(ctx: FilmContext) -> void:
 	check(ex_btn != null and ex_btn.disabled, "Extrude stays disabled with no face")
 	var n_ex1 := _count_extrudes(ctx)
 	await _click_extrude(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.active, "no-face Extrude leaves the sketch open")
 	check(_count_extrudes(ctx) == n_ex1, "no-face Extrude does not add a cut")
 
@@ -249,19 +249,19 @@ func _file_new(ctx: FilmContext) -> void:
 	if btn == null:
 		return
 	await _click_control(btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	var t0 := Time.get_ticks_msec()
 	while popup != null and not popup.visible and Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	check(popup != null and popup.visible, "File popup is visible after click")
 	if popup == null or not popup.visible:
 		return
 	var opened: bool = await _click_popup_item(popup, 0, "New")
 	check(opened, "File → New item was clicked at its popup rect")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _ground_sketch(ctx: FilmContext) -> void:
@@ -270,22 +270,22 @@ func _ground_sketch(ctx: FilmContext) -> void:
 		return
 	if ctx.view != null:
 		ctx.view.select_entity("", "")
-	await host.process_frame
+	await suite.process_frame
 	var b := FilmUI.find_palette_sketch_button(ctx.main)
 	check(b != null and b.is_visible_in_tree(), "palette Sketch is visible")
 	if b == null:
 		return
 	await _click_control(b)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if sm != null and sm.active:
 		check(true, "sketch session started")
 		return
 	await _zoom_model(ctx, Vector3(20, 16, 0), 80.0)
 	var ground := FilmUI.model_to_screen(ctx, Vector3(20, 16, 0))
 	await _click_at(ctx.main.get_viewport(), ground)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.main.sketch_mode.active, "sketch session is open after Sketch + ground click")
 
 
@@ -294,8 +294,8 @@ func _exit_sketch(ctx: FilmContext) -> void:
 	if sm == null or not sm.active:
 		return
 	var fid: String = await FilmUI.exit_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	if sm != null and sm.active:
 		check(false, "sketch is closed (Exit Sketch left it active, fid=%s)" % fid)
@@ -307,9 +307,9 @@ func _sketch_on_top(ctx: FilmContext, body: String, top: String, z_top: float) -
 		await _exit_sketch(ctx)
 	if top != "":
 		ctx.view.select_entity(body, top)
-		await host.process_frame
+		await suite.process_frame
 	ctx.main.interaction._refresh_selection_strip()
-	await host.process_frame
+	await suite.process_frame
 	var sketch_btn: Button = ctx.main.interaction._strip_sketch
 	if sketch_btn == null or not sketch_btn.is_visible_in_tree():
 		var host := Vector3(20, 15, z_top)
@@ -320,17 +320,17 @@ func _sketch_on_top(ctx: FilmContext, body: String, top: String, z_top: float) -
 		var host_screen := FilmUI.model_to_screen(ctx, host)
 		if FilmUI.is_on_screen(ctx, host_screen):
 			await _click_at(ctx.main.get_viewport(), host_screen)
-			await host.process_frame
+			await suite.process_frame
 		ctx.view.select_entity(body, top)
 		ctx.main.interaction._refresh_selection_strip()
-		await host.process_frame
+		await suite.process_frame
 		sketch_btn = ctx.main.interaction._strip_sketch
 	check(sketch_btn != null and sketch_btn.is_visible_in_tree(),
 			"selection-strip Sketch is visible")
 	if sketch_btn != null and sketch_btn.is_visible_in_tree():
 		await FilmUI.click_control(ctx, sketch_btn, {"keys": "Sketch", "desc": "Sketch on top face"})
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm.active, "top-face sketch is active")
 	if sm.active:
@@ -352,22 +352,22 @@ func _click_bottom_face(ctx: FilmContext, bottom: String) -> void:
 	cam.distance = 180.0
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.set_view(cam.yaw, deg_to_rad(-75.0), false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var screen: Vector2 = ix._model_to_screen(mid)
 	var ray: Array = ix._model_ray(screen)
 	var hit: Dictionary = ctx.view.pick_info(ray[0], ray[1])
 	if str(hit.get("face", "")) != bottom:
 		cam.set_view(deg_to_rad(180.0), deg_to_rad(-80.0), false)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		screen = ix._model_to_screen(mid)
 		ray = ix._model_ray(screen)
 		hit = ctx.view.pick_info(ray[0], ray[1])
 	check(str(hit.get("face", "")) != "",
 			"bottom-face ray hits a model face (got %s)" % str(hit.get("face", "")))
 	await _click_at(ctx.main.get_viewport(), screen)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type_distance_click_path(ctx: FilmContext, digits: String) -> void:
@@ -379,7 +379,7 @@ func _type_distance_click_path(ctx: FilmContext, digits: String) -> void:
 	await _click_control(dist)
 	await _click_control(dist)
 	await _push_length_keys(ctx, digits)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_extrude(ctx: FilmContext) -> void:
@@ -388,8 +388,8 @@ func _click_extrude(ctx: FilmContext) -> void:
 	if btn == null:
 		return
 	await _click_control(btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _pick_option(ctx: FilmContext, opt: OptionButton, index: int, desc: String) -> void:
@@ -397,19 +397,19 @@ func _pick_option(ctx: FilmContext, opt: OptionButton, index: int, desc: String)
 	if opt == null:
 		return
 	await _click_control(opt)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = opt.get_popup()
 	var t0 := Time.get_ticks_msec()
 	while popup != null and not popup.visible and Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	check(popup != null and popup.visible, "%s popup is visible" % desc)
 	if popup == null or not popup.visible:
 		return
 	var id := popup.get_item_id(index)
 	var clicked: bool = await _click_popup_item(popup, id, desc)
 	check(clicked, "%s item %d was clicked at its popup rect" % [desc, index])
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_popup_item(popup: PopupMenu, id: int, desc: String) -> bool:
@@ -420,15 +420,15 @@ func _click_popup_item(popup: PopupMenu, id: int, desc: String) -> bool:
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen: Vector2 = _item_screen_center(popup, idx)
 	var got: Array = [-1]
 	var cb := func(pressed_id: int) -> void:
 		got[0] = pressed_id
 	popup.id_pressed.connect(cb)
-	await _click_at(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _click_at(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 	if popup.id_pressed.is_connected(cb):
 		popup.id_pressed.disconnect(cb)
 	return got[0] == id
@@ -536,7 +536,7 @@ func _release_gui_focus(ctx: FilmContext) -> void:
 	var focus: Control = vp.gui_get_focus_owner()
 	if focus != null:
 		focus.release_focus()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_length_keys(ctx: FilmContext, text: String) -> void:
@@ -555,19 +555,19 @@ func _push_key(vp: Viewport, keycode: Key, unicode: int) -> void:
 	ev.pressed = true
 	ev.echo = false
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = keycode
 	rel.physical_keycode = keycode
 	rel.pressed = false
 	rel.echo = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_control(ctrl: Control) -> void:
 	var pos := FilmUI.ensure_control_visible(ctrl)
-	await host.process_frame
+	await suite.process_frame
 	pos = ctrl.get_global_rect().get_center()
 	await _click_at(ctrl.get_viewport(), pos)
 
@@ -577,7 +577,7 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -585,14 +585,14 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	down.global_position = pos
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -630,8 +630,8 @@ func _zoom_model(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _face_along(ctx: FilmContext, body: String, z_sign: int) -> String:

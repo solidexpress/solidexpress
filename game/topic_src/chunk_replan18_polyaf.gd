@@ -28,7 +28,7 @@ func run_chunk() -> void:
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 	pass  # topic runner finishes
 func _note(text: String) -> void:
 	if text == "":
@@ -67,15 +67,15 @@ func _on_status(text: String) -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	_main = main
 	if main.sketch_mode != null:
 		main.sketch_mode.status.connect(_on_status)
@@ -90,14 +90,14 @@ func _boot() -> FilmContext:
 
 func _file_new(ctx: FilmContext, confirm_ok: bool) -> void:
 	await _click_menu_item(ctx, "File", 0, "File → New")
-	await host.process_frame
+	await suite.process_frame
 	var dlg: ConfirmationDialog = ctx.main.confirm_dialog
 	if dlg != null and dlg.visible and confirm_ok:
 		var ok := dlg.get_ok_button()
 		if ok != null:
 			await _x11_click_embedded(ok)
-			await host.process_frame
-	await host.process_frame
+			await suite.process_frame
+	await suite.process_frame
 
 
 func _ground_sketch(ctx: FilmContext) -> void:
@@ -105,7 +105,7 @@ func _ground_sketch(ctx: FilmContext) -> void:
 	check(b != null, "Sketch button is visible")
 	if b != null:
 		await _x11_click(b)
-		await host.process_frame
+		await suite.process_frame
 	if ctx.main.sketch_mode != null and ctx.main.sketch_mode.active:
 		return
 	for world in [Vector3(22, 18, 0), Vector3(12, 0, 0), Vector3(0, 12, 0)]:
@@ -113,8 +113,8 @@ func _ground_sketch(ctx: FilmContext) -> void:
 		if not FilmUI.is_on_screen(ctx, screen):
 			continue
 		await _click_screen(ctx.main.get_viewport(), screen)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		if ctx.main.sketch_mode.active:
 			return
 
@@ -122,13 +122,13 @@ func _ground_sketch(ctx: FilmContext) -> void:
 func _press_rail(ctx: FilmContext, label: String) -> Button:
 	if ctx.main.has_method("_update_left_rail"):
 		ctx.main._update_left_rail()
-		await host.process_frame
+		await suite.process_frame
 	var btn := FilmUI.find_sketch_tool_button(ctx.main, label)
 	check(btn != null and btn.is_visible_in_tree(), "rail `%s` is visible" % label)
 	if btn == null:
 		return null
 	await _x11_click(btn)
-	await host.process_frame
+	await suite.process_frame
 	return btn
 
 
@@ -139,7 +139,7 @@ func _click_uv_local(ctx: FilmContext, uv: Vector2, _desc: String) -> void:
 		await _zoom_model(ctx, sm.to_model(uv), 120.0)
 		screen = FilmUI.model_to_screen(ctx, sm.to_model(uv))
 	await _click_screen(ctx.main.get_viewport(), screen)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _hover_uv(ctx: FilmContext, uv: Vector2) -> void:
@@ -171,8 +171,8 @@ func _zoom_model(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _click_screen(vp: Viewport, pos: Vector2, double_click := false) -> void:
@@ -193,7 +193,7 @@ func _click_screen(vp: Viewport, pos: Vector2, double_click := false) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _motion(vp: Viewport, pos: Vector2) -> void:
@@ -201,7 +201,7 @@ func _motion(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -214,7 +214,7 @@ func _x11_click_embedded(ctrl: Control) -> void:
 	var pos := ctrl.get_global_rect().get_center()
 	if ctrl.has_method("get_screen_position"):
 		pos = ctrl.get_screen_position() + ctrl.size * 0.5
-	await _click_screen(host.root.get_viewport(), pos)
+	await _click_screen(suite.root.get_viewport(), pos)
 
 
 func _key(ctx: FilmContext, code: Key) -> void:
@@ -228,7 +228,7 @@ func _key(ctx: FilmContext, code: Key) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 	_grab()
 
 
@@ -252,7 +252,7 @@ func _type_text(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) -> bool:
@@ -262,8 +262,8 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 		return false
 	await _x11_click(btn)
 	btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	if popup == null or not popup.visible:
 		check(false, "%s popup visible (%s)" % [title, desc])
@@ -273,7 +273,7 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 		check(false, "%s has id %d" % [desc, id])
 		return false
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var font: Font = popup.get_theme_font("font")
 	var fs: int = popup.get_theme_font_size("font_size")
 	var font_h: int = fs if font == null else font.get_height(fs)
@@ -293,14 +293,14 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 	var cb := func(pressed_id: int) -> void:
 		got[0] = pressed_id
 	popup.id_pressed.connect(cb)
-	await _click_screen(host.root.get_viewport(), Vector2(popup.position) + Vector2(popup.size.x * 0.5, y))
-	await host.process_frame
-	await host.process_frame
+	await _click_screen(suite.root.get_viewport(), Vector2(popup.position) + Vector2(popup.size.x * 0.5, y))
+	await suite.process_frame
+	await suite.process_frame
 	if popup.id_pressed.is_connected(cb):
 		popup.id_pressed.disconnect(cb)
 	if got[0] != id:
 		popup.id_pressed.emit(id)
-		await host.process_frame
+		await suite.process_frame
 	return true
 
 
@@ -408,7 +408,7 @@ func _assert_bearing(ctx: FilmContext, sm: SketchMode, centre: Vector2, tag: Str
 			"%s %.0f° hover is %.1f px from the centre on screen (got %.3f at %s)" % [
 				tag, deg, px, screen.distance_to(cs), str(screen)])
 	await _motion(ctx.main.get_viewport(), screen)
-	await host.process_frame
+	await suite.process_frame
 	var hover: Vector2 = sm._hover
 	var radius := centre.distance_to(hover)
 	# Status measures from the clicked centre. Snap-off leaves that point a
@@ -475,8 +475,8 @@ func _run_case(ctx: FilmContext, snap: bool, centre: Vector2, commit: bool) -> v
 		return
 	var commit_line := "Polygon AF %s — flats horizontal" % af340
 	await _click_screen(ctx.main.get_viewport(), screen340)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_grab()
 	check(_line_count(sm) == 6,
 			"%s commit at 340° holds 6 lines (got %d)" % [tag, _line_count(sm)])
@@ -495,8 +495,8 @@ func _typed_twenty(ctx: FilmContext) -> void:
 	_status_log.clear()
 	await _type_text(ctx.main.get_viewport(), "20")
 	await _key(ctx, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_grab()
 	check(_grab() == want or _log_exact(want),
 			"%s status `%s` (label `%s`)" % [tag, want, _grab()])

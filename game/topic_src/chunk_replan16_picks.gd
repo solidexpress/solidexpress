@@ -32,7 +32,7 @@ func run_chunk() -> void:
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 	DirAccess.remove_absolute(SAVE_PATH)
 	pass  # topic runner finishes
 func _phase_p1(ctx: FilmContext) -> void:
@@ -71,7 +71,7 @@ func _phase_p1(ctx: FilmContext) -> void:
 		_capture(ctx)
 		await _leave_sketch(ctx)
 	ctx.main.ops_panel.arm_or_apply_fillet()
-	await host.process_frame
+	await suite.process_frame
 	_status_log.clear()
 	await _push_key_local(ctx.main.get_viewport(), KEY_ESCAPE, false, false)
 	_capture(ctx)
@@ -82,7 +82,7 @@ func _phase_p1(ctx: FilmContext) -> void:
 	_status_log.clear()
 	if chip != null:
 		await _click_screen(ctx.main.get_viewport(), chip.get_global_rect().get_center(), false)
-		await host.process_frame
+		await suite.process_frame
 	_capture(ctx)
 	_dump("P1 fillet chip")
 	var chip_status := str(ctx.main.status_label.text)
@@ -117,7 +117,7 @@ func _phase_p2(ctx: FilmContext) -> void:
 	_status_log.clear()
 	if sketch_btn != null:
 		await _x11_click(sketch_btn)
-		await host.process_frame
+		await suite.process_frame
 	_capture(ctx)
 	var prompt := str(ctx.main.status_label.text)
 	check(prompt.contains("Select a face or existing sketch (Esc to cancel)") or _status_has("Select a face or existing sketch (Esc to cancel)"),
@@ -138,8 +138,8 @@ func _phase_p2(ctx: FilmContext) -> void:
 	_status_log.clear()
 	if pencil != null:
 		await _x11_click(pencil)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	_capture(ctx)
 	check(sm.active and (_status_has("Editing sketch") or str(ctx.main.status_label.text).contains("Editing sketch")),
 			"P2: timeline pencil edits the sketch (active=%s got `%s`)" % [
@@ -172,7 +172,7 @@ func _phase_p4(ctx: FilmContext) -> void:
 	check(float(zoomed["edge_px"]) <= 3.0, "P4: edge sample is at most 3 px from an edge")
 	ctx.main.ops_panel.arm_or_apply_fillet()
 	ctx.main.ops_panel.set_dressup_radius(1.0)
-	await host.process_frame
+	await suite.process_frame
 	_status_log.clear()
 	await _click_model(ctx, edge_pt, false)
 	_capture(ctx)
@@ -181,10 +181,10 @@ func _phase_p4(ctx: FilmContext) -> void:
 	check(near.contains("Fillet: 1 edge(s)") or _status_has("Fillet: 1 edge(s)"),
 			"P4: click within 3 px selects one edge (got `%s`)" % near)
 	await _push_key_local(ctx.main.get_viewport(), KEY_ESCAPE, false, false)
-	await host.process_frame
+	await suite.process_frame
 	ctx.main.ops_panel.arm_or_apply_fillet()
 	ctx.main.ops_panel.set_dressup_radius(1.0)
-	await host.process_frame
+	await suite.process_frame
 	_status_log.clear()
 	await _click_model(ctx, face_pt, false)
 	_capture(ctx)
@@ -198,11 +198,11 @@ func _phase_p4(ctx: FilmContext) -> void:
 			"P4: interior status has no 0.0 mm line (got `%s`)" % face_status)
 	_release_focus(ctx.main.get_viewport())
 	ctx.main.interaction.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	_status_log.clear()
 	await _push_key_local(ctx.main.get_viewport(), KEY_ENTER, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture(ctx)
 	var applied := str(ctx.main.status_label.text)
 	check(_status_has("Fillet %d edges 1.00 applied" % n) or applied.contains("Fillet %d edges 1.00 applied" % n),
@@ -224,12 +224,12 @@ func _phase_p3(ctx: FilmContext) -> void:
 			break
 		if not ctx.view.undo():
 			break
-		await host.process_frame
+		await suite.process_frame
 	DirAccess.remove_absolute(SAVE_PATH)
 	ctx.main.current_path = SAVE_PATH
 	ctx.main._save_current()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(FileAccess.file_exists(SAVE_PATH), "P3: save wrote the part")
 	check(not ctx.main._document_is_dirty(), "P3: save leaves the document clean")
 	var rev: int = ctx.view.doc.revision()
@@ -240,8 +240,8 @@ func _phase_p3(ctx: FilmContext) -> void:
 	_status_log.clear()
 	if pencil != null:
 		await _x11_click(pencil)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm.active, "P3: pencil reopens the sketch")
 	var before_snap := ""
@@ -258,8 +258,8 @@ func _phase_p3(ctx: FilmContext) -> void:
 	pencil = _row_edit_btn(_row_for_fid(ctx, fid))
 	if pencil != null:
 		await _x11_click(pencil)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(sm.active, "P3: pencil reopens the sketch for the edit")
 	var edited := await _move_a_dimension(ctx)
 	check(edited, "P3: a dimension value changed")
@@ -270,23 +270,23 @@ func _phase_p3(ctx: FilmContext) -> void:
 	# baseline, so Exit Sketch does not push a second one. One undo restores
 	# the slot edge before the refused fillet below.
 	ctx.view.undo()
-	await host.process_frame
+	await suite.process_frame
 	ctx.main._save_current()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not ctx.main._document_is_dirty(), "P3: L7 save is clean before the refused fillet")
 	await _top_view(ctx)
 	await _click_model(ctx, Vector3(200.0, 0.0, 10.0), false)
 	await _leave_sketch(ctx)
 	ctx.main.ops_panel.arm_or_apply_fillet()
 	ctx.main.ops_panel.set_dressup_radius(1.5)
-	await host.process_frame
+	await suite.process_frame
 	_status_log.clear()
 	await _click_model(ctx, Vector3(93.5, 0.0, 7.5), false)
 	_capture(ctx)
 	await _push_key_local(ctx.main.get_viewport(), KEY_ENTER, false, false)
 	for _i in 4:
-		await host.process_frame
+		await suite.process_frame
 	_capture(ctx)
 	_dump("P3 slot floor R1.5")
 	var refused := str(ctx.main.status_label.text)
@@ -300,8 +300,8 @@ func _phase_p3(ctx: FilmContext) -> void:
 			"P3: Esc says Edge pick cancelled (got `%s`)" % ctx.main.status_label.text)
 	var opened: bool = await _click_menu_item(ctx, "File", 0, "File → New")
 	check(opened, "P3: File → New item was clicked")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture(ctx)
 	check(ctx.main.confirm_dialog != null and not ctx.main.confirm_dialog.visible,
 			"P3: File → New shows no Discard dialog (visible=%s)" % str(
@@ -335,8 +335,8 @@ func _setup_shaft_slot(ctx: FilmContext) -> bool:
 	sk.add_line(0.0, 10.0, tangent_x, 10.0)
 	sk.add_line(0.0, -10.0, tangent_x, -10.0)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if ctx.view.doc.body_ids().is_empty():
 		check(false, "setup: blank extruded a body")
 		return false
@@ -346,21 +346,21 @@ func _setup_shaft_slot(ctx: FilmContext) -> bool:
 	if top == "":
 		return false
 	ctx.main._start_sketch_on_face(top, body)
-	await host.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	if sm == null or not sm.active:
 		check(false, "setup: slot sketch is active")
 		return false
 	sm._ensure_draw()._add_slot(Vector2(18.5, 0.0), Vector2(168.5, 0.0), 5.0)
 	sm.finish_extrude(2.5, "cut", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if ctx.view.doc.body_ids().is_empty():
 		check(false, "setup: slot cut kept a body")
 		return false
 	body = str(ctx.view.doc.body_ids()[0])
 	ctx.view.refresh_sketch_pads("")
-	await host.process_frame
+	await suite.process_frame
 	var mesh_ok := _closed_shell(ctx, body)
 	check(mesh_ok, "setup: shaft and slot export as a closed shell")
 	return mesh_ok
@@ -400,11 +400,11 @@ func _move_a_dimension(ctx: FilmContext) -> bool:
 	await _zoom(ctx, sm.to_model(Vector2(93.5, 0.0)), 220.0)
 	if ctx.main.has_method("_update_left_rail"):
 		ctx.main._update_left_rail()
-		await host.process_frame
+		await suite.process_frame
 	var sel := FilmUI.find_sketch_tool_button(ctx.main, "Select")
 	if sel != null:
 		await _x11_click(sel)
-		await host.process_frame
+		await suite.process_frame
 	var rects: Array = sm.dimension_label_screen_rects() if sm.has_method("dimension_label_screen_rects") else []
 	var hit := Vector2.INF
 	var label := ""
@@ -426,20 +426,20 @@ func _move_a_dimension(ctx: FilmContext) -> bool:
 	print("  P3 dimension label `%s` at %s" % [label, str(hit)])
 	var vp: Viewport = ctx.main.get_viewport()
 	await _click_screen(vp, hit, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var ix: ViewportInteraction = ctx.main.interaction
 	if ix != null and ix.has_method("_dim_edit_owns_keys") and not ix._dim_edit_owns_keys():
 		await _click_screen(vp, hit, false)
-		await host.process_frame
+		await suite.process_frame
 	if ix != null and ix._dim_edit_line != null and not ix._dim_edit_line.has_focus():
 		ix._dim_edit_line.grab_focus()
-		await host.process_frame
+		await suite.process_frame
 	await _push_key_local(vp, KEY_A, true, false)
 	await _type_text(vp, "140")
 	await _push_key_local(vp, KEY_ENTER, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var changed := false
 	for dim in sm.dimensions:
 		if typeof(dim) != TYPE_DICTIONARY:
@@ -562,8 +562,8 @@ func _last_feature_id(ctx: FilmContext, kind: String) -> String:
 func _show_timeline(ctx: FilmContext) -> void:
 	ctx.main.show_timeline = true
 	ctx.main._update_panel_visibility()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _row_for_fid(ctx: FilmContext, fid: String) -> HBoxContainer:
@@ -597,18 +597,18 @@ func _exit_sketch_button(ctx: FilmContext) -> void:
 		return
 	if ctx.main.has_method("_update_left_rail"):
 		ctx.main._update_left_rail()
-		await host.process_frame
+		await suite.process_frame
 	var btn: Button = ctx.main.find_child("ExitSketch", true, false) as Button
 	if btn != null and btn.is_visible_in_tree():
 		await _x11_click(btn)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	if sm.active:
 		var vp: Viewport = ctx.main.get_viewport()
 		_release_focus(vp)
 		await _push_key_local(vp, KEY_ESCAPE, false, false)
 		await _push_key_local(vp, KEY_ESCAPE, false, false)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _top_view(ctx: FilmContext) -> void:
@@ -630,25 +630,25 @@ func _wheel(ctx: FilmContext, model_pt: Vector3, zoom_in: bool) -> void:
 	wheel.position = pos
 	wheel.global_position = pos
 	vp.push_input(wheel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_model(ctx: FilmContext, pt: Vector3, ctrl: bool) -> void:
 	var screen := FilmUI.model_to_screen(ctx, pt)
 	check(FilmUI.require_on_screen(ctx, screen, "model click"), "model click on screen at %s" % str(pt))
 	await _click_screen(ctx.main.get_viewport(), screen, ctrl)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	_status_log.clear()
 	_all_status.clear()
@@ -715,7 +715,7 @@ func _click_screen(vp: Viewport, pos: Vector2, ctrl: bool) -> void:
 	up.global_position = pos
 	up.ctrl_pressed = ctrl
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _motion(vp: Viewport, pos: Vector2) -> void:
@@ -723,7 +723,7 @@ func _motion(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -749,7 +749,7 @@ func _push_key_local(vp: Viewport, keycode: Key, ctrl: bool, shift: bool) -> voi
 	up.ctrl_pressed = ctrl
 	up.shift_pressed = shift
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type_text(vp: Viewport, text: String) -> void:
@@ -769,7 +769,7 @@ func _type_text(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _zoom_model(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void:
@@ -786,8 +786,8 @@ func _zoom_model(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _menu_button(main, title: String) -> MenuButton:
@@ -838,15 +838,15 @@ func _click_popup_item(popup: PopupMenu, id: int, desc: String) -> bool:
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen := Vector2(popup.position) + Vector2(float(popup.size.x) * 0.5, _item_local_y(popup, idx))
 	var got: Array = [-1]
 	var cb := func(pressed_id: int) -> void:
 		got[0] = pressed_id
 	popup.id_pressed.connect(cb)
-	await _click_screen(host.root.get_viewport(), screen, false)
-	await host.process_frame
-	await host.process_frame
+	await _click_screen(suite.root.get_viewport(), screen, false)
+	await suite.process_frame
+	await suite.process_frame
 	if popup.id_pressed.is_connected(cb):
 		popup.id_pressed.disconnect(cb)
 	return got[0] == id
@@ -859,12 +859,12 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 		return false
 	await _x11_click(btn)
 	btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	var t0 := Time.get_ticks_msec()
 	while popup != null and not popup.visible and Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	if popup == null or not popup.visible:
 		check(false, "%s popup is visible after click (%s)" % [title, desc])
 		return false

@@ -27,21 +27,21 @@ func _boot() -> FilmContext:
 	_clear_clock()
 	SxUi.key_trace_log = PackedStringArray()
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	if main.sketch_mode != null and not main.sketch_mode.status.is_connected(_on_status):
 		main.sketch_mode.status.connect(_on_status)
 	_connect_status(main)
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	check(main.sketch_mode != null and main.sketch_mode.active, "sketch is active")
 	return ctx
 
@@ -50,13 +50,13 @@ func _boot_part() -> FilmContext:
 	_clear_clock()
 	SxUi.key_trace_log = PackedStringArray()
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	status_log.clear()
 	_connect_status(main)
@@ -67,8 +67,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _connect_status(main) -> void:
@@ -120,7 +120,7 @@ func _echo_circle() -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await FilmUI.click_sketch(ctx, sm, Vector2(0, 0), "Circle centre")
-	await host.process_frame
+	await suite.process_frame
 	var dim := _dim_edit(ctx.main.sketch_chrome)
 	check(dim != null, "Circle Radius blank exists")
 	if dim == null:
@@ -130,13 +130,13 @@ func _echo_circle() -> void:
 	for s in ECHO_STRINGS:
 		await _click_control(dim)
 		_push_x11_burst(vp, s)
-		await host.process_frame
+		await suite.process_frame
 		check(_body(dim.text) == s, "Circle Radius echo '%s' reads '%s'" % [s, dim.text])
 		if s == "22.5":
 			status_log.clear()
 			_push_key_now(vp, KEY_ENTER)
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 			check(_saw(ctx.main, "Circle r=22.5000 (Ø45.0000)"),
 					"Circle 22.5 commits (status '%s' label '%s')" % [_status_blob(), _label(ctx.main)])
 	await _shutdown(ctx)
@@ -153,7 +153,7 @@ func _echo_distance() -> void:
 	for s in ECHO_STRINGS:
 		await _click_control(dist)
 		_push_x11_burst(vp, s)
-		await host.process_frame
+		await suite.process_frame
 		check(_body(dist.text) == s, "Distance echo '%s' reads '%s'" % [s, dist.text])
 		var spin := dist.get_parent() as SpinBox
 		if spin != null:
@@ -167,7 +167,7 @@ func _echo_slot() -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SLOT)
 	await FilmUI.click_sketch(ctx, sm, Vector2(0, 0), "Slot centre")
-	await host.process_frame
+	await suite.process_frame
 	var dim := _dim_edit(ctx.main.sketch_chrome)
 	check(dim != null, "Slot c-c blank exists")
 	if dim == null:
@@ -177,16 +177,16 @@ func _echo_slot() -> void:
 	for s in ECHO_STRINGS:
 		await _click_control(dim)
 		_push_x11_burst(vp, s)
-		await host.process_frame
+		await suite.process_frame
 		check(_body(dim.text) == s, "Slot blank echo '%s' reads '%s'" % [s, dim.text])
 	await _click_control(dim)
 	_push_x11_burst(vp, "150")
-	await host.process_frame
+	await suite.process_frame
 	check(_body(dim.text) == "150", "Slot c-c burst reads 150 (got '%s')" % dim.text)
 	status_log.clear()
 	_push_key_now(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw(ctx.main, "Slot c-c 150.0000 R5.0000 — typed"),
 			"Slot 150 commits (status '%s' label '%s')" % [_status_blob(), _label(ctx.main)])
 	await _shutdown(ctx)
@@ -208,7 +208,7 @@ func _echo_dim_editor() -> void:
 		else:
 			await _click_control(line)
 		_push_x11_burst(vp, s)
-		await host.process_frame
+		await suite.process_frame
 		line = _dim_popup_line(ctx)
 		check(line != null and _body(line.text) == s,
 				"dimension editor echo '%s' reads '%s'" % [s, line.text if line != null else ""])
@@ -218,18 +218,18 @@ func _echo_dim_editor() -> void:
 func _echo_strip_and_panel() -> void:
 	var ctx := await _boot_part()
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	ctx.view.select_entity(body, "")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var fillet: Button = ctx.main.interaction.find_child("StripFillet", true, false)
 	check(fillet != null and fillet.is_visible_in_tree(), "Fillet chip is visible")
 	if fillet == null:
 		await _shutdown(ctx)
 		return
 	await _click_control(fillet)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var strip := ctx.main.interaction.find_child("StripRadius", true, false) as SpinBox
 	var panel := ctx.main.ops_panel._radius_spin as SpinBox
 	check(strip != null and strip.is_visible_in_tree(), "strip R is visible")
@@ -240,7 +240,7 @@ func _echo_strip_and_panel() -> void:
 		for s in ECHO_STRINGS:
 			await _click_control(sle)
 			_push_x11_burst(vp, s)
-			await host.process_frame
+			await suite.process_frame
 			check(_body(sle.text) == s, "strip R echo '%s' reads '%s'" % [s, sle.text])
 			if float(s) >= strip.min_value - 1e-6 and float(s) <= strip.max_value + 1e-6:
 				check(is_equal_approx(strip.value, float(s)),
@@ -250,18 +250,18 @@ func _echo_strip_and_panel() -> void:
 			_push_x11_burst(vp, "1.5")
 			status_log.clear()
 			_push_key_now(vp, KEY_ENTER)
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 			check(_saw(ctx.main, "Fillet r=1.50 — edit Radius, click edges, Enter"),
 					"strip 1.5 status (got '%s' label '%s')" % [_status_blob(), _label(ctx.main)])
 	if panel != null:
 		FilmUI.ensure_control_visible(panel)
-		await host.process_frame
+		await suite.process_frame
 		var ple := panel.get_line_edit()
 		for s in ECHO_STRINGS:
 			await _click_control(ple)
 			_push_x11_burst(vp, s)
-			await host.process_frame
+			await suite.process_frame
 			check(_body(ple.text) == s, "panel Radius echo '%s' reads '%s'" % [s, ple.text])
 			if float(s) >= panel.min_value - 1e-6 and float(s) <= panel.max_value + 1e-6:
 				check(is_equal_approx(panel.value, float(s)),
@@ -286,8 +286,8 @@ func _test_real_repeat() -> void:
 	_push_char_now(ctx.main.get_viewport(), "5", true)
 	_set_clock(1460)
 	_push_char_now(ctx.main.get_viewport(), "5", true)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_body(dist.text) == "5", "repeat echo does not add digits (got '%s')" % dist.text)
 	check(not _body(dist.text).contains("55"), "field is not 55 (got '%s')" % dist.text)
 	_clear_clock()
@@ -314,7 +314,7 @@ func _test_same_frame() -> void:
 					_push_chord_now(vp, KEY_A, true)
 				_push_x11_burst(vp, s)
 				for _i in 3:
-					await host.process_frame
+					await suite.process_frame
 				check(_body(line.text) == s, tag + " text is '%s' (got '%s')" % [s, line.text])
 				if spin != null:
 					check(is_equal_approx(spin.value, float(s)),
@@ -324,7 +324,7 @@ func _test_same_frame() -> void:
 		_push_key_now(vp, KEY_ENTER)
 		status_log.clear()
 		_push_key_now(vp, KEY_3)
-		await host.process_frame
+		await suite.process_frame
 		var owner := _focus_name(ctx)
 		check(owner == "Interaction", which + " Enter then 3 focus is Interaction (got '%s')" % owner)
 		check(_saw(ctx.main, "Top view"),
@@ -371,7 +371,7 @@ func _a11d_strip() -> void:
 	await _push_key_local(vp, KEY_ENTER)
 	status_log.clear()
 	await _push_key_local(vp, KEY_3)
-	await host.process_frame
+	await suite.process_frame
 	check(_saw(ctx.main, "Top view"), "A11d key 3 is Top view (status '%s' label '%s')" % [_status_blob(), _label(ctx.main)])
 	check(_body(line.text) == "1" or line.text.contains("1 mm"),
 			"A11d strip text is 1 mm (got '%s')" % line.text)
@@ -387,15 +387,15 @@ func _test_keys_before_focus() -> void:
 		await _shutdown(ctx)
 		return
 	ctx.main.interaction.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	check(_focus_name(ctx) == "Interaction",
 			"viewport owns focus before the burst (got '%s')" % _focus_name(ctx))
 	var vp: Viewport = ctx.main.get_viewport()
 	status_log.clear()
 	_click_control_now(dist)
 	_push_char_now(vp, "1", false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not _status_blob().contains("Front view") and not _label(ctx.main).contains("Front view"),
 			"same-frame 1 is not Front view (status '%s' label '%s')" % [_status_blob(), _label(ctx.main)])
 	check(_body(dist.text) == "1" or _body(dist.text).begins_with("1"),
@@ -415,14 +415,14 @@ func _test_trace() -> void:
 	SxUi.trace_enabled_override = false
 	SxUi.key_trace_log = PackedStringArray()
 	_push_char_now(ctx.main.get_viewport(), "4", false)
-	await host.process_frame
+	await suite.process_frame
 	check(SxUi.key_trace_log.is_empty(),
 			"trace off prints nothing (got %d)" % SxUi.key_trace_log.size())
 	SxUi.trace_enabled_override = true
 	SxUi.key_trace_log = PackedStringArray()
 	_push_char_now(ctx.main.get_viewport(), "5", false)
 	_push_char_now(ctx.main.get_viewport(), "5", true)
-	await host.process_frame
+	await suite.process_frame
 	check(SxUi.key_trace_log.size() >= 2, "trace on prints one line per press (got %d)" % SxUi.key_trace_log.size())
 	var saw_echo := false
 	var saw_accept := false
@@ -443,14 +443,14 @@ func _test_trace() -> void:
 func _arm_fillet_part() -> FilmContext:
 	var ctx := await _boot_part()
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	ctx.view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	var fillet: Button = ctx.main.interaction.find_child("StripFillet", true, false)
 	if fillet != null:
 		await _click_control(fillet)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	return ctx
 
 
@@ -464,8 +464,8 @@ func _open_angle_editor(ctx: FilmContext) -> bool:
 	sm._ensure_label_layout()._rebuild_dimension_labels()
 	sm._redraw()
 	sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	var label := _angle_label(sm)
 	if label == Vector2.INF:
@@ -473,8 +473,8 @@ func _open_angle_editor(ctx: FilmContext) -> bool:
 		return false
 	var screen := FilmUI.model_to_screen(ctx, sm.to_model(label))
 	await _click_screen(ctx.main.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup := ctx.main.interaction.find_child("DimEditPopup", true, false) as PopupPanel
 	var line := _dim_popup_line(ctx)
 	var open := line != null and popup != null and popup.visible
@@ -528,7 +528,7 @@ func _click_control(ctrl: Control) -> void:
 	if ctrl == null:
 		return
 	_click_control_now(ctrl)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_control_now(ctrl: Control) -> void:
@@ -540,7 +540,7 @@ func _click_control_now(ctrl: Control) -> void:
 
 func _click_screen(vp: Viewport, pos: Vector2) -> void:
 	_click_screen_now(vp, pos)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_screen_now(vp: Viewport, pos: Vector2) -> void:
@@ -587,7 +587,7 @@ func _push_x11_burst(vp: Viewport, text: String) -> void:
 
 func _push_char(vp: Viewport, ch: String, echo: bool) -> void:
 	_push_char_now(vp, ch, echo)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_char_now(vp: Viewport, ch: String, echo: bool) -> void:
@@ -628,7 +628,7 @@ func _key_for(ch: String) -> Key:
 
 func _push_key_local(vp: Viewport, keycode: Key) -> void:
 	_push_key_now(vp, keycode)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key_now(vp: Viewport, keycode: Key) -> void:
@@ -637,7 +637,7 @@ func _push_key_now(vp: Viewport, keycode: Key) -> void:
 
 func _push_chord(vp: Viewport, keycode: Key, ctrl: bool) -> void:
 	_push_chord_now(vp, keycode, ctrl)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_chord_now(vp: Viewport, keycode: Key, ctrl: bool) -> void:

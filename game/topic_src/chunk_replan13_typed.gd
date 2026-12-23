@@ -16,13 +16,13 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	await FilmUI.enter_sketch(ctx)
 	var sm: SketchMode = main.sketch_mode
@@ -35,8 +35,8 @@ func _run() -> void:
 
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func test_part_a_polygon_preview(ctx: FilmContext) -> void:
@@ -50,7 +50,7 @@ func test_part_a_polygon_preview(ctx: FilmContext) -> void:
 	await _zoom_uv(ctx, Vector2.ZERO, 80.0)
 
 	await _click_uv_local(ctx, Vector2.ZERO, "Polygon centre")
-	await host.process_frame
+	await suite.process_frame
 	check(sm.has_single_dof_preview() and sm._tool_points.size() == 1,
 			"centre click left a single-DOF polygon preview (points=%d)" % sm._tool_points.size())
 	var dim_edit := _dim_edit(ctx.main.sketch_chrome)
@@ -63,13 +63,13 @@ func test_part_a_polygon_preview(ctx: FilmContext) -> void:
 	var last_preview: Array[Vector2] = []
 	for tip in tips:
 		await _motion_uv(ctx, tip)
-		await host.process_frame
+		await suite.process_frame
 		var hex := _preview_hex_uvs(sm)
 		var r := _circumradius(hex, Vector2.ZERO)
 		var expect_r := tip.length()
 		print("  probe motion %s: hover=%s verts=%d r=%.6f expect=%.6f focus=%s" % [
 				str(tip), str(sm._hover), hex.size(), r, expect_r,
-				str(host.root.gui_get_focus_owner())])
+				str(suite.root.gui_get_focus_owner())])
 		check(hex.size() > 0,
 				"preview vertices are non-zero after motion %s (got %d)" % [str(tip), hex.size()])
 		check(absf(r - expect_r) <= 1e-3,
@@ -87,10 +87,10 @@ func test_part_a_polygon_preview(ctx: FilmContext) -> void:
 	sm.set_tool(SketchMode.Tool.POLYGON)
 	sm.click(dup_c)
 	sm.hover(dup_c + steered_tip)
-	await host.process_frame
+	await suite.process_frame
 	var dup_preview := _preview_hex_uvs(sm)
 	sm.click(dup_c + steered_tip)
-	await host.process_frame
+	await suite.process_frame
 	var committed := _committed_hex_uvs(sm, before_commit)
 	print("  probe commit: preview=%d committed=%d last_commit='%s'" % [
 			dup_preview.size(), committed.size(), sm.last_commit_text()])
@@ -104,12 +104,12 @@ func test_part_a_polygon_preview(ctx: FilmContext) -> void:
 	sm.set_tool(SketchMode.Tool.POLYGON)
 	await _click_uv_local(ctx, Vector2.ZERO, "Typed hex centre")
 	await _motion_uv(ctx, steered_tip)
-	await host.process_frame
+	await suite.process_frame
 	if dim_edit != null:
 		await _click_control(dim_edit)
 		await _click_control(dim_edit)
 	await _type_keys(ctx.main.get_viewport(), "20")
-	await host.process_frame
+	await suite.process_frame
 	var typed_preview := _preview_hex_uvs(sm)
 	var typed_r := _circumradius(typed_preview, Vector2.ZERO)
 	var typed_af_r := 20.0 / sqrt(3.0)
@@ -119,8 +119,8 @@ func test_part_a_polygon_preview(ctx: FilmContext) -> void:
 			"typed AF 20 preview is flats horizontal at |y|=10")
 	var before_typed: PackedStringArray = sm.sketch.entity_ids()
 	await _push_key(ctx.main.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var typed_commit := _committed_hex_uvs(sm, before_typed)
 	var typed_status := _joined_status()
 	check(typed_status.contains("Polygon AF 20.0000 — flats horizontal"),
@@ -140,10 +140,10 @@ func test_part_a_polygon_preview(ctx: FilmContext) -> void:
 	sm.set_tool(SketchMode.Tool.POLYGON)
 	sm.click(vtx_c)
 	sm.hover(vtx_tip)
-	await host.process_frame
+	await suite.process_frame
 	var vtx_preview := _preview_hex_uvs(sm)
 	sm.click(vtx_tip)
-	await host.process_frame
+	await suite.process_frame
 	var vtx_commit := _committed_hex_uvs(sm, before_vtx)
 	check(vtx_preview.size() > 0, "vertex variant preview has vertices")
 	check(_verts_match(vtx_preview, vtx_commit, 1e-4),
@@ -163,8 +163,8 @@ func test_part_b_distance_flash(ctx: FilmContext) -> void:
 	check(edit != null and readout != null, "Distance LineEdit and ExtrudeReadout exist")
 
 	chrome.focus_distance_for_typing("20")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(is_equal_approx(dist.value, 20.0), "Distance starts at 20")
 
 	print("-- Part B: focused keys 1, 4, Enter")
@@ -176,7 +176,7 @@ func test_part_b_distance_flash(ctx: FilmContext) -> void:
 	await _type_and_spy(edit, readout, "4", focused_samples)
 	await _push_key(edit.get_viewport(), KEY_ENTER, 0)
 	for i in 5:
-		await host.process_frame
+		await suite.process_frame
 		focused_samples.append(_spy_sample(edit, readout, "enter_frame_%d" % i))
 	_print_spy("focused 14", focused_samples)
 	_assert_no_old_value(focused_samples, "20", "focused 1/4/Enter")
@@ -186,14 +186,14 @@ func test_part_b_distance_flash(ctx: FilmContext) -> void:
 
 	print("-- Part B: unfocused burst focus_distance_for_typing(\"14\")")
 	chrome.focus_distance_for_typing("20")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var burst_samples: Array[Dictionary] = []
 	burst_samples.append(_spy_sample(edit, readout, "before_burst"))
 	chrome.focus_distance_for_typing("14")
 	burst_samples.append(_spy_sample(edit, readout, "burst_immediate"))
 	for i in 5:
-		await host.process_frame
+		await suite.process_frame
 		burst_samples.append(_spy_sample(edit, readout, "burst_frame_%d" % i))
 	_print_spy("burst 14", burst_samples)
 	# The sample taken before the burst is allowed to show 20.
@@ -207,12 +207,12 @@ func test_part_b_distance_flash(ctx: FilmContext) -> void:
 
 	print("-- Part B: Escape restores distance_origin 20")
 	chrome.focus_distance_for_typing("20")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _click_control(edit)
 	await _click_control(edit)
 	await _type_keys(edit.get_viewport(), "14")
-	await host.process_frame
+	await suite.process_frame
 	var esc_samples: Array[Dictionary] = []
 	print("  probe before Escape: origin=%s text='%s' focus=%s" % [
 			str(chrome._distance_origin), edit.text, str(edit.has_focus())])
@@ -220,7 +220,7 @@ func test_part_b_distance_flash(ctx: FilmContext) -> void:
 	await _push_key(edit.get_viewport(), KEY_ESCAPE, 0)
 	esc_samples.append(_spy_sample(edit, readout, "esc_immediate"))
 	for i in 5:
-		await host.process_frame
+		await suite.process_frame
 		esc_samples.append(_spy_sample(edit, readout, "esc_frame_%d" % i))
 	_print_spy("escape restore", esc_samples)
 	var last_esc: Dictionary = esc_samples[esc_samples.size() - 1]
@@ -448,7 +448,7 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -456,14 +456,14 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	down.global_position = pos
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type_keys(vp: Viewport, text: String) -> void:
@@ -481,14 +481,14 @@ func _push_key(vp: Viewport, keycode: Key, unicode: int) -> void:
 	ev.pressed = true
 	ev.echo = false
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = keycode
 	rel.physical_keycode = keycode
 	rel.pressed = false
 	rel.echo = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float) -> void:
@@ -519,8 +519,8 @@ func _zoom_model(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _joined_status() -> String:

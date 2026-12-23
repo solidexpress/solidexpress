@@ -71,15 +71,15 @@ func _x11_click_awaits_between_down_up(src: String, header: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -89,8 +89,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -112,14 +112,14 @@ func test_exit_sketch_and_radius_blank() -> void:
 	print("- ground sketch Circle: Exit Sketch clear of spins; Radius vs Extrude")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "sketch session is open")
 	await _zoom(ctx, Vector3.ZERO, 140.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	check(chrome != null and chrome.visible, "sketch chrome is visible")
 	_assert_finish_bar_layout(ctx, chrome)
@@ -141,8 +141,8 @@ func test_exit_sketch_and_radius_blank() -> void:
 				"radius blank click does not focus DistanceLineEdit")
 		await _x11_type(dim.get_viewport(), "22.5")
 		await _x11_enter(dim.get_viewport())
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var cid := _nth_circle(sm, 0)
 	check(cid != "", "a circle exists after typing 22.5")
 	if cid != "":
@@ -162,7 +162,7 @@ func test_extrude_blank_75() -> void:
 	print("- closed profile: X11 click Extrude blank, type 7.5, Extrude")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	await _zoom(ctx, Vector3.ZERO, 120.0)
 	await _draw_closed_rect(ctx)
@@ -179,8 +179,8 @@ func test_extrude_blank_75() -> void:
 		check(dim == null or not dim.has_focus(),
 				"extrude blank click does not focus DimLineEdit")
 		await _x11_type(dist.get_viewport(), "7.5")
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(absf(chrome.dim_value() - dim_before) < 0.05,
 			"typing extrude distance did not change dim_value (was %.4f now %.4f)" % [
 				dim_before, chrome.dim_value()])
@@ -188,9 +188,9 @@ func test_extrude_blank_75() -> void:
 	check(btn != null, "finish-bar Extrude exists")
 	if btn != null:
 		await _x11_click(btn)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var st := _status_blob(ctx)
 	check(_status_has(ctx, "Extrude Blind 7.5000 mm"),
 			"status contains Extrude Blind 7.5000 mm (got %s)" % st)
@@ -243,7 +243,7 @@ func _assert_finish_bar_layout(ctx: FilmContext, chrome: SketchContextChrome) ->
 func _visible_label(root: Node, exact: String) -> Label:
 	if root == null:
 		return null
-	for n in host.root.find_children("*", "Label", true, false):
+	for n in suite.root.find_children("*", "Label", true, false):
 		var lbl := n as Label
 		if lbl == null or not lbl.is_visible_in_tree():
 			continue
@@ -256,7 +256,7 @@ func _label_dump(root: Node) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	if root == null:
 		return ""
-	for n in host.root.find_children("*", "Label", true, false):
+	for n in suite.root.find_children("*", "Label", true, false):
 		var lbl := n as Label
 		if lbl == null or not lbl.is_visible_in_tree():
 			continue
@@ -330,10 +330,10 @@ func _nth_circle(sm: SketchMode, index: int) -> String:
 func _draw_closed_rect(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
-	await host.process_frame
+	await suite.process_frame
 	await _click_uv_local(ctx, Vector2(-15, -10), "Rect corner A")
 	await _click_uv_local(ctx, Vector2(15, 10), "Rect corner B")
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -356,7 +356,7 @@ func _aim_pointer(ctx: FilmContext, screen: Vector2) -> void:
 	motion.position = screen
 	motion.global_position = screen
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -383,7 +383,7 @@ func _x11_click_screen(vp: Viewport, pos: Vector2, double_click: bool = false) -
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_type(vp: Viewport, text: String) -> void:
@@ -414,7 +414,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _x11_enter(vp: Viewport) -> void:
@@ -429,4 +429,4 @@ func _x11_enter(vp: Viewport) -> void:
 	rel.pressed = false
 	rel.unicode = 0
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame

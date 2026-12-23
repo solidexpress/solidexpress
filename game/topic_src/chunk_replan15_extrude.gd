@@ -47,8 +47,8 @@ func test_blind_then_second_click() -> void:
 	var vp: Viewport = ctx.main.get_viewport()
 	print("A1 focus before click: %s" % _focus_desc(vp))
 	await _x11_click_screen(vp, centre)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture_status(ctx.main)
 	_print_strip_overlap(ctx, centre, "A0")
 	var bodies1 := doc.body_ids().size()
@@ -75,8 +75,8 @@ func test_blind_then_second_click() -> void:
 	var log_n := status_log.size()
 	var last_before := last
 	await _x11_click_screen(vp, centre)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture_status(ctx.main)
 	var stray := false
 	for i in range(log_n, status_log.size()):
@@ -92,7 +92,7 @@ func test_blind_then_second_click() -> void:
 			"A2 last_graph_error empty (got '%s')" % str(doc.last_graph_error()))
 	# A plain body does not use jaw_af. The 10/12/14 chips stay hidden, and a
 	# click at the Extrude pixel after the 600 ms window still must not set it.
-	await host.create_timer(0.7).timeout
+	await suite.create_timer(0.7).timeout
 	var jaw_box := ctx.main.interaction.find_child("StripJawAF", true, false) as Control
 	var jaw := ctx.main.interaction.find_child("StripJaw12", true, false) as Button
 	check(jaw_box == null or not jaw_box.is_visible_in_tree(),
@@ -101,8 +101,8 @@ func test_blind_then_second_click() -> void:
 			"A3 StripJaw12 hidden without a jaw")
 	var log_late := status_log.size()
 	await _x11_click_screen(vp, centre)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture_status(ctx.main)
 	var late := false
 	for i in range(log_late, status_log.size()):
@@ -128,7 +128,7 @@ func test_focused_button() -> void:
 	print("A1b distance text='%s'" % (edit.text if edit != null else ""))
 	if btn != null:
 		btn.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	var doc = ctx.view.doc
 	var bodies0 := doc.body_ids().size()
 	var ex0 := _extrude_count(doc)
@@ -137,8 +137,8 @@ func test_focused_button() -> void:
 	var vp: Viewport = ctx.main.get_viewport()
 	print("A1b focus before click: %s" % _focus_desc(vp))
 	await _x11_click_screen(vp, centre)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture_status(ctx.main)
 	var last := _last_status()
 	print("A1b last status='%s' log=%s" % [last, str(status_log)])
@@ -173,8 +173,8 @@ func test_cut_blind() -> void:
 	var btn := chrome.extrude_button()
 	status_log.clear()
 	await _x11_click_screen(btn.get_viewport(), btn.get_global_rect().get_center())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture_status(ctx.main)
 	var last := _last_status()
 	print("A4 last status='%s' log=%s" % [last, str(status_log)])
@@ -194,18 +194,18 @@ func test_cut_up_to_surface() -> void:
 	chrome.set_finish_op("cut")
 	chrome.set_finish_end("to_face")
 	chrome._on_finish_end_selected(3)
-	await host.process_frame
+	await suite.process_frame
 	var opp := chrome.opposite_face_button()
 	check(opp != null and opp.is_visible_in_tree(), "A5 Opposite face button is visible")
 	if opp != null:
 		await _x11_click_screen(opp.get_viewport(), opp.get_global_rect().get_center())
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var btn := chrome.extrude_button()
 	status_log.clear()
 	await _x11_click_screen(btn.get_viewport(), btn.get_global_rect().get_center())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture_status(ctx.main)
 	var last := _last_status()
 	print("A5 last status='%s' log=%s" % [last, str(status_log)])
@@ -228,8 +228,8 @@ func test_invalid_distance() -> void:
 	var btn := chrome.extrude_button()
 	status_log.clear()
 	await _x11_click_screen(btn.get_viewport(), btn.get_global_rect().get_center())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_capture_status(ctx.main)
 	var last := _last_status()
 	print("B1 status='%s' log=%s" % [last, str(status_log)])
@@ -255,8 +255,8 @@ func test_overlap_at_1024() -> void:
 	var centre: Vector2 = btn.get_global_rect().get_center()
 	print("A0-1024 ExtrudeButton before %s center=%s" % [btn.get_global_rect(), centre])
 	await _x11_click_screen(btn.get_viewport(), centre)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_print_strip_overlap(ctx, centre, "A0-1024")
 	await _shutdown(ctx)
 
@@ -269,7 +269,7 @@ func _ground_rectangle(ctx: FilmContext) -> void:
 	sm.sketch.add_line(40, 20, 0, 20)
 	sm.sketch.add_line(0, 20, 0, 0)
 	sm.run_solve()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _blank_with_top_rect() -> FilmContext:
@@ -277,8 +277,8 @@ func _blank_with_top_rect() -> FilmContext:
 	await _ground_rectangle(ctx)
 	var sm: SketchMode = ctx.main.sketch_mode
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var doc = ctx.view.doc
 	if doc.body_ids().is_empty():
 		check(false, "blank extrude produced a body")
@@ -291,8 +291,8 @@ func _blank_with_top_rect() -> FilmContext:
 		await _shutdown(ctx)
 		return null
 	ctx.main._start_sketch_on_face(top, body)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	if sm == null or not sm.active:
 		check(false, "top-face sketch is active")
@@ -303,7 +303,7 @@ func _blank_with_top_rect() -> FilmContext:
 	sm.sketch.add_line(15, 8, -15, 8)
 	sm.sketch.add_line(-15, 8, -15, -8)
 	sm.run_solve()
-	await host.process_frame
+	await suite.process_frame
 	return ctx
 
 
@@ -323,9 +323,9 @@ func _type_distance(ctx: FilmContext, text: String) -> LineEdit:
 	if edit == null:
 		return null
 	await _x11_click_screen(edit.get_viewport(), edit.get_global_rect().get_center())
-	await host.process_frame
+	await suite.process_frame
 	await _type_keys(edit.get_viewport(), text)
-	await host.process_frame
+	await suite.process_frame
 	return edit
 
 
@@ -448,15 +448,15 @@ func _capture_status(main) -> void:
 
 func _boot(size: Vector2i) -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, size)
-	check(host.root.size == size, "root is %s (got %s)" % [size, host.root.size])
+	check(suite.root.size == size, "root is %s (got %s)" % [size, suite.root.size])
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -467,5 +467,5 @@ func _boot(size: Vector2i) -> FilmContext:
 func _shutdown(ctx: FilmContext) -> void:
 	if ctx != null and ctx.main != null:
 		ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

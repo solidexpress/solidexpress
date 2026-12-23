@@ -19,7 +19,7 @@ func _push_click(pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -27,8 +27,8 @@ func _push_click(pos: Vector2) -> void:
 		ev.position = pos
 		ev.global_position = pos
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(code: int) -> void:
@@ -37,9 +37,9 @@ func _push_key_local(code: int) -> void:
 		ev.keycode = code
 		ev.physical_keycode = code
 		ev.pressed = pressed
-		host.root.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		suite.root.push_input(ev)
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _vertical_edges(view: DocumentView, body: String) -> Array:
@@ -83,16 +83,16 @@ func _tap(main, keycode: int) -> void:
 	ev.physical_keycode = keycode
 	ev.pressed = true
 	main.camera.handle_input(ev)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _arm(main, body: String) -> void:
 	main.view.select_entity(body, "")
 	main.ops_panel.set_dressup_radius(1.0)
 	main.ops_panel.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _st(main) -> String:
@@ -109,18 +109,18 @@ func _fillet_count(view: DocumentView) -> int:
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	var view: DocumentView = main.view
 	var ops = main.ops_panel
 	var body: String = view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	var verts := _vertical_edges(view, body)
 	check(verts.size() == 4, "box has 4 vertical edges (got %d)" % verts.size())
 	var bb: Dictionary = view.doc.measure_bbox(body)
@@ -194,7 +194,7 @@ func _run() -> void:
 
 	# 7. A press just off a silhouette edge picks it (within 10 px), and from nothing armed a face click still takes the face.
 	var body2: String = view.insert_primitive("box", Vector3(100, 0, 0), Vector3(20, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	var bb2: Dictionary = view.doc.measure_bbox(body2)
 	var centre2: Vector3 = (bb2["min"] + bb2["max"]) * 0.5
 	await _arm(main, body2)
@@ -253,7 +253,7 @@ func _run() -> void:
 	# 10. Re-click of a picked long edge toggles it off even when a same-length
 	# twin is slightly closer (thin pad, face-hit inward of the edge).
 	var thin: String = view.insert_primitive("box", Vector3(200, 0, 0), Vector3(50, 5, 10))
-	await host.process_frame
+	await suite.process_frame
 	var top_longs := _top_long_edges(view, thin)
 	check(top_longs.size() == 2, "thin box has two top 50 mm edges (got %d)" % top_longs.size())
 	if top_longs.size() == 2:
@@ -283,5 +283,5 @@ func _run() -> void:
 		check(ops._pending == OpsPanel.Pending.FILLET_EDGES, "toggle-off keeps Fillet armed")
 
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

@@ -149,8 +149,8 @@ func _stamp(ctx: FilmContext, ms: int) -> int:
 
 func _face_point(ctx: FilmContext) -> Vector2:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, BOX_SIZE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(body != "", "box exists")
 	if ctx.view.selected_body != "":
 		_release_focus(ctx.main.get_viewport())
@@ -165,13 +165,13 @@ func _face_point(ctx: FilmContext) -> Vector2:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	main.status_trace_log.clear()
 	return ctx
@@ -181,7 +181,7 @@ func _shutdown(ctx: FilmContext) -> void:
 	ctx.main._clock_override_msec = -1
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _label(ctx: FilmContext) -> String:
@@ -224,7 +224,7 @@ func _motion(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, keycode: Key) -> void:
@@ -237,7 +237,7 @@ func _push_key_local(vp: Viewport, keycode: Key) -> void:
 	var up := down.duplicate() as InputEventKey
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _release_focus(vp: Viewport) -> void:

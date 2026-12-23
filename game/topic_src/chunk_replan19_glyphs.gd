@@ -19,17 +19,17 @@ func run_chunk() -> void:
 	await _measure(ctx)
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 	pass  # topic runner finishes
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	main.sketch_mode.status.connect(_on_status)
 	main.interaction.status.connect(_on_status)
@@ -53,7 +53,7 @@ func _build(ctx: FilmContext) -> void:
 	var cam = ctx.main.camera
 	cam.distance = 220.0
 	cam._update_transform()
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	sm.snap_enabled = false
 	sm.infer_enabled = true
@@ -65,8 +65,8 @@ func _build(ctx: FilmContext) -> void:
 	ctx.main.interaction.grab_focus()
 	await _type_text(ctx.main.get_viewport(), "22.5")
 	await _tap_key(ctx.main.get_viewport(), KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	await _click_uv_local(ctx, Vector2(0, 40), "clear selection")
 	await _click_uv_local(ctx, Vector2(0, 10), "select pivot")
@@ -76,7 +76,7 @@ func _build(ctx: FilmContext) -> void:
 	check(shaft != null, "Shaft Lines chip is visible")
 	if shaft != null:
 		await _click_screen(ctx.main.get_viewport(), shaft.get_global_rect().get_center())
-	await host.process_frame
+	await suite.process_frame
 	check(_saw("Shaft lines"), "shaft lines committed (log %s)" % " | ".join(_log))
 	var jaw := FilmUI.find_sketch_tool_button(ctx.main, "Jaw")
 	check(jaw != null, "Jaw tool is on the rail")
@@ -95,7 +95,7 @@ func _build(ctx: FilmContext) -> void:
 			"trim stroke finished (log %s)" % " | ".join(_log))
 	await _zoom_head(ctx)
 	sm._redraw()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _measure(ctx: FilmContext) -> void:
@@ -263,7 +263,7 @@ func _coincident_press(ctx: FilmContext, sm: SketchMode) -> void:
 	motion.global_position = screen
 	ctx.main.get_viewport().push_input(motion)
 	sm.note_pointer_screen(screen)
-	await host.process_frame
+	await suite.process_frame
 	var glyphs: Array = sm.constraint_glyph_screen_rects()
 	var rect := Rect2()
 	for g in glyphs:
@@ -371,7 +371,7 @@ func _open_label(ctx: FilmContext, sm: SketchMode, needle: String) -> void:
 	check(ix != null and ix._dim_edit_owns_keys(),
 			"first click on %s opens the editor" % needle)
 	await _tap_key(ctx.main.get_viewport(), KEY_ESCAPE)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _inside_label(sm: SketchMode, screen: Vector2) -> bool:
@@ -425,7 +425,7 @@ func _zoom_head(ctx: FilmContext) -> void:
 		var up := ev.duplicate() as InputEventMouseButton
 		up.pressed = false
 		vp.push_input(up)
-		await host.process_frame
+		await suite.process_frame
 		got = _head_px(ctx, sm)
 		guard += 1
 	check(absf(got - 150.0) <= 8.0, "head circle is 150 ± 8 px (got %.1f)" % got)
@@ -459,8 +459,8 @@ func _click_screen(vp: Viewport, pos: Vector2) -> void:
 	var up := down.duplicate() as InputEventMouseButton
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _drag_uv(ctx: FilmContext, a_uv: Vector2, b_uv: Vector2) -> void:
@@ -472,7 +472,7 @@ func _drag_uv(ctx: FilmContext, a_uv: Vector2, b_uv: Vector2) -> void:
 	motion.position = a
 	motion.global_position = a
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -489,8 +489,8 @@ func _drag_uv(ctx: FilmContext, a_uv: Vector2, b_uv: Vector2) -> void:
 	up.position = b
 	up.global_position = b
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _type_text(vp: Viewport, text: String) -> void:

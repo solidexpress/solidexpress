@@ -14,16 +14,16 @@ func run_chunk() -> void:
 	FilmUI.reset_fail_count()
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	var main = main_scene.instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	ctx.clock = FilmClock.new()
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	await _run(ctx)
 	check(FilmUI.fail_count == 0, "FilmUI setup stayed on screen (%d)" % FilmUI.fail_count)
 	pass  # topic runner finishes
@@ -32,8 +32,8 @@ func _run(ctx: FilmContext) -> void:
 	_wipe_out()
 	print("- setup: place a box so export_3mf has a body")
 	await FilmUI.place_primitive(ctx, "box")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var bodies: PackedStringArray = ctx.view.doc.body_ids()
 	check(not bodies.is_empty(), "a box body exists for export (got %d)" % bodies.size())
 
@@ -110,21 +110,21 @@ func _status_is(ctx: FilmContext, tag: String, path: String) -> void:
 
 func _open_export(ctx: FilmContext, tag: String) -> FileDialog:
 	var opened: bool = await _click_menu_item(ctx, "File", 11, "File → Export 3MF (%s)" % tag)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg: FileDialog = ctx.main.file_dialog
 	check(opened and dlg != null and dlg.visible, "%s Export 3MF opens a FileDialog" % tag)
 	if dlg == null or not dlg.visible:
 		return null
 	for _i in 4:
-		await host.process_frame
+		await suite.process_frame
 	return dlg
 
 
 func _dismiss_dialog(dlg: FileDialog) -> void:
 	if dlg != null and is_instance_valid(dlg) and dlg.visible:
 		dlg.hide()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type_into_name(dlg: FileDialog, text: String) -> String:
@@ -133,12 +133,12 @@ func _type_into_name(dlg: FileDialog, text: String) -> String:
 	if edit == null:
 		return ""
 	await _x11_click_embedded(edit)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_select_all(edit.get_viewport())
-	await host.process_frame
+	await suite.process_frame
 	await _type_name_keys(edit.get_viewport(), text)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	return str(edit.text)
 
 
@@ -150,7 +150,7 @@ func _press_ok(ctx: FilmContext, dlg: FileDialog, tag: String) -> void:
 	await _x11_click_embedded(ok_btn)
 	var status := ""
 	for _i in 40:
-		await host.process_frame
+		await suite.process_frame
 		status = str(ctx.main.status_label.text)
 		if status.begins_with("Exported 3MF") or status.begins_with("3MF export failed"):
 			break
@@ -221,8 +221,8 @@ func _row_suggest(ctx: FilmContext) -> void:
 	check(cancel != null, "T8 export Cancel button exists")
 	if cancel != null:
 		await _x11_click_embedded(cancel)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	await _dismiss_dialog(dlg)
 
 
@@ -287,7 +287,7 @@ func _type_name_keys(vp: Viewport, text: String) -> void:
 			rel.pressed = false
 			rel.unicode = 0
 			vp.push_input(rel)
-			await host.process_frame
+			await suite.process_frame
 			i += 1
 		else:
 			push_error("no X11 key for U+%X" % ch)
@@ -327,15 +327,15 @@ func _export_bare_via_path_field(dlg: FileDialog, target_dir: String, name: Stri
 	if path_edit == null:
 		return
 	await _x11_click_embedded(path_edit)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_select_all(path_edit.get_viewport())
-	await host.process_frame
+	await suite.process_frame
 	# The walk asserts current_dir is not the typed folder because that dialog
 	# opens in HOME. This suite's dialog is already in OUT after earlier rows,
 	# so the invariant is: typing the path leaves current_dir unchanged.
 	var dir_before := str(dlg.current_dir)
 	await _x11_type(path_edit.get_viewport(), target_dir)
-	await host.process_frame
+	await suite.process_frame
 	var typed_dir := str(path_edit.text).strip_edges()
 	check(_dirs_match(typed_dir, target_dir),
 			"Path field shows typed directory %s (got %s)" % [target_dir, typed_dir])
@@ -348,11 +348,11 @@ func _export_bare_via_path_field(dlg: FileDialog, target_dir: String, name: Stri
 	if name_edit == null:
 		return
 	await _x11_click_embedded(name_edit)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_select_all(name_edit.get_viewport())
-	await host.process_frame
+	await suite.process_frame
 	await _x11_type(name_edit.get_viewport(), name)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _norm_dir(p: String) -> String:
@@ -412,15 +412,15 @@ func _click_popup_item(popup: PopupMenu, id: int, desc: String) -> bool:
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen: Vector2 = _item_screen_center(popup, idx)
 	var got: Array = [-1]
 	var cb := func(pressed_id: int) -> void:
 		got[0] = pressed_id
 	popup.id_pressed.connect(cb)
-	await _x11_click_screen_local(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _x11_click_screen_local(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 	if popup.id_pressed.is_connected(cb):
 		popup.id_pressed.disconnect(cb)
 	return got[0] == id
@@ -435,12 +435,12 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 	check(FilmUI.is_on_screen(ctx, center), "%s menu is on screen for %s" % [title, desc])
 	await _x11_click(btn)
 	btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	var t0 := Time.get_ticks_msec()
 	while popup != null and not popup.visible and Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	if popup == null or not popup.visible:
 		check(false, "%s popup is visible after click (%s)" % [title, desc])
 		return false
@@ -465,7 +465,7 @@ func _x11_click_screen_local(vp: Viewport, pos: Vector2, double_click: bool = fa
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_type(vp: Viewport, text: String) -> void:
@@ -496,7 +496,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _x11_select_all(vp: Viewport) -> void:
@@ -511,7 +511,7 @@ func _x11_select_all(vp: Viewport) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_click_at(vp: Viewport, pos: Vector2, double_click: bool = false) -> void:
@@ -529,4 +529,4 @@ func _x11_click_embedded(ctrl: Control) -> void:
 		var win := ctrl.get_viewport()
 		if win is Window:
 			pos = Vector2((win as Window).position) + pos
-	await _x11_click_at(host.root.get_viewport(), pos)
+	await _x11_click_at(suite.root.get_viewport(), pos)

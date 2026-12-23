@@ -14,13 +14,13 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func test_centerline_clears_contours() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	await FilmUI.enter_sketch(ctx)
 	var sm: SketchMode = main.sketch_mode
@@ -29,13 +29,13 @@ func test_centerline_clears_contours() -> void:
 	var chrome: SketchContextChrome = main.sketch_chrome
 	chrome.refresh_contours(sm.sketch)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.LINE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var contour: Control = chrome._contour_bar
 	var variant: Control = chrome._variant_bar
 	var cr := contour.get_global_rect()
 	var vr := variant.get_global_rect()
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	check(contour.visible, "contour bar is visible")
 	check(variant.visible, "variant bar is visible")
 	check(cr.size.y >= 20.0 and vr.size.y >= 20.0,
@@ -46,5 +46,5 @@ func test_centerline_clears_contours() -> void:
 			"variant bar is strictly below the contour bar (contour y=%.1f h=%.1f variant y=%.1f)" % [
 				contour.global_position.y, contour.size.y, variant.global_position.y])
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

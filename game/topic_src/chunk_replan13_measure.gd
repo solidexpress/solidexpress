@@ -60,14 +60,14 @@ func test_select_plants_and_shaft_clears() -> void:
 	check(circs.size() >= 2, "A3 geometry still has two circles")
 	if circs.size() >= 2:
 		sm._ensure_click_targets()._set_selected([circs[0], circs[1]])
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Shaft Lines")
 	check(chip != null and chip.is_visible_in_tree(), "Shaft Lines chip is visible")
 	if chip != null:
 		await FilmUI.click_control(ctx, chip, FilmUICues.alert("Shaft Lines", "Shaft Lines"))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("  after Shaft Lines: has_anchor=%s marks=%d labels=%d status=%s" % [
 			str(mo.has_anchor()), mo.marks.size(), mo.labels.size(), _last_status()])
 	check(not mo.has_anchor(), "Shaft Lines clears the planted measure anchor")
@@ -90,14 +90,14 @@ func test_delete_clears_on_next_motion() -> void:
 	var cid: String = sm.sketch.add_circle(0.0, 0.0, 10.0)
 	check(cid != "", "a Ø20 exists to delete")
 	sm._redraw()
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	await _hover_uv_local(ctx, vp, Vector2(0.0, 10.0))
 	check(mo.has_anchor(), "Select hover plants an anchor on the circle")
 	await _click_uv(ctx, vp, Vector2(0.0, 10.0))
 	check(sm.selected.has(cid) or sm.selected.size() == 1, "the hovered circle is selected")
 	await _push_key_local(vp, KEY_DELETE)
-	await host.process_frame
+	await suite.process_frame
 	check(not sm.sketch.entity_ids().has(cid), "the hovered entity was deleted")
 	await _hover_uv_local(ctx, vp, Vector2(8.0, 8.0))
 	print("  after delete + motion: has_anchor=%s marks=%d" % [str(mo.has_anchor()), mo.marks.size()])
@@ -117,25 +117,25 @@ func test_jaw_circle_leaves_no_marks() -> void:
 	sm.sketch.add_circle(0.0, 0.0, 10.0)
 	sm.sketch.add_circle(80.0, 0.0, 22.5)
 	sm._redraw()
-	await host.process_frame
+	await suite.process_frame
 	var circs: Array[String] = []
 	for id in sm.sketch.entity_ids():
 		if str(sm.sketch.entity_info(id).get("type", "")) == "circle":
 			circs.append(str(id))
 	if circs.size() >= 2:
 		sm._ensure_click_targets()._set_selected([circs[0], circs[1]])
-		await host.process_frame
+		await suite.process_frame
 		var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Shaft Lines")
 		if chip != null and chip.is_visible_in_tree():
 			await FilmUI.click_control(ctx, chip, FilmUICues.alert("Shaft Lines", "Shaft Lines"))
-			await host.process_frame
+			await suite.process_frame
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Jaw"))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool == SketchMode.Tool.RECT, "Jaw is the active tool (A8)")
 	await _click_uv(ctx, vp, Vector2(40.0, 40.0))
 	await _click_uv(ctx, vp, Vector2(60.0, 40.0))
 	await _click_uv(ctx, vp, Vector2(40.0, 50.0))
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	check(sm.tool == SketchMode.Tool.CIRCLE, "Circle is armed over the jaw sketch")
 	var spots: Array[Vector2] = [
@@ -163,7 +163,7 @@ func test_esc_ladder() -> void:
 	await _zoom(ctx, Vector3(0, 0, 0), 80.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await _click_uv(ctx, vp, Vector2.ZERO)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.has_pending_draw_point(), "Circle has a first point down")
 	status_log.clear()
 	await _push_esc(vp)
@@ -183,7 +183,7 @@ func test_esc_ladder() -> void:
 	await _zoom(ctx, Vector3(0, 0, 0), 80.0)
 	sm.sketch.add_circle(0.0, 0.0, 10.0)
 	sm._redraw()
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	await _hover_uv_local(ctx, vp, Vector2(0.0, 10.0))
 	check(mo.has_anchor(), "Select planted a ✕")
@@ -222,8 +222,8 @@ func _probe_squash(ctx: FilmContext, sm: SketchMode) -> void:
 	var r := 22.5
 	for size in [ROOT_SIZE, WIDE_SIZE]:
 		await FilmUI.ensure_test_viewport(ctx, size)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		var left := _unproject_uv(ctx, sm, cam, c + Vector2(-r, 0.0))
 		var right := _unproject_uv(ctx, sm, cam, c + Vector2(r, 0.0))
 		var down := _unproject_uv(ctx, sm, cam, c + Vector2(0.0, -r))
@@ -272,12 +272,12 @@ func _boot_a3() -> FilmContext:
 	check(a != "" and b != "", "Ø20 at the origin and Ø45 at (200, 0)")
 	sm._ensure_smart_dim()._smart_dim_between({"entity": a, "role": "center"}, {"entity": b, "role": "center"})
 	sm._redraw()
-	await host.process_frame
+	await suite.process_frame
 	# The helper opens the dim editor; a walker dismisses it after reading 200.
 	var popup: PopupPanel = ctx.main.interaction._dim_edit_popup
 	if popup != null:
 		popup.hide()
-	await host.process_frame
+	await suite.process_frame
 	for id in sm.sketch.entity_ids():
 		var info: Dictionary = sm.sketch.entity_info(id)
 		if str(info.get("type", "")) == "circle":
@@ -289,15 +289,15 @@ func _boot_a3() -> FilmContext:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -320,8 +320,8 @@ func _status_has(needle: String) -> bool:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _uv_screen(ctx: FilmContext, uv: Vector2) -> Vector2:
@@ -352,13 +352,13 @@ func _hover_uv_local(ctx: FilmContext, vp: Viewport, uv: Vector2) -> void:
 		motion.position = screen
 		motion.global_position = screen
 		vp.push_input(motion)
-		await host.process_frame
+		await suite.process_frame
 	var ray: Array = ix._model_ray(screen)
 	var back = sm.ray_to_sketch(ray[0], ray[1])
 	var nearest := sm._ensure_click_targets()._nearest_entity_at(uv) if back == null else sm._ensure_click_targets()._nearest_entity_at(back)
 	print("  hover uv=%s screen=%s back=%s nearest=%s" % [
 			str(uv), str(screen), str(back), nearest])
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv(ctx: FilmContext, vp: Viewport, uv: Vector2) -> void:
@@ -393,4 +393,4 @@ func _push_key_local(vp: Viewport, keycode: Key) -> void:
 	up.pressed = false
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

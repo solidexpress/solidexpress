@@ -34,27 +34,27 @@ func _test_c1_camera() -> void:
 	var body := await _place_box(ctx)
 	check(body != "", "C1 box placed")
 	await _push_key_local(vp, KEY_3)
-	await host.process_frame
+	await suite.process_frame
 	var before := _pose_of(cam)
 	print("  C1 pre-sketch pose %s" % _pose_text(before))
 	# A selected body hides the palette; the Modify-rail Sketch is the visible one.
 	var sketch_btn: Button = _find_labeled_button(main.ops_panel, "Sketch")
 	if sketch_btn == null:
 		await _push_key_local(vp, KEY_ESCAPE)
-		await host.process_frame
+		await suite.process_frame
 		sketch_btn = main.find_child("PaletteSketch", true, false)
 	check(sketch_btn != null and sketch_btn.is_visible_in_tree(),
 			"C1 rail Sketch is visible (face=%s)" % str(ctx.view.selected_face))
 	if sketch_btn != null:
 		await _click_control(sketch_btn)
-		await host.process_frame
+		await suite.process_frame
 	var face_px := _top_face_screen(ctx, body)
 	print("  C1 top-face screen %s status=`%s`" % [str(face_px), _label(main)])
 	check(face_px != Vector2.INF, "C1 top face projects on screen")
 	if face_px != Vector2.INF:
 		await _click_at(vp, face_px)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var sm: SketchMode = main.sketch_mode
 	check(sm != null and sm.active, "C1 rail Sketch + top face entered sketch (status `%s`)" % _label(main))
 	if sm == null or not sm.active:
@@ -63,13 +63,13 @@ func _test_c1_camera() -> void:
 	_release_focus(vp)
 	var mark := status_log.size()
 	await _push_key_local(vp, KEY_F)
-	await host.process_frame
+	await suite.process_frame
 	var saw_fit := _log_has_since(mark, "Sketch view fit") or _label(main) == "Sketch view fit"
 	print("  C1 after F label=`%s` locked=%s log_tail=%s" % [
 		_label(main), str(cam.sketch_orientation_locked), str(status_log.slice(maxi(status_log.size() - 4, 0)))])
 	check(saw_fit, "C1 F prints Sketch view fit")
 	sm._ensure_draw()._add_slot(Vector2(-40.0, 0.0), Vector2(40.0, 0.0), 5.0)
-	await host.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = main.sketch_chrome
 	if chrome != null:
 		chrome.set_finish_op("cut")
@@ -83,7 +83,7 @@ func _test_c1_camera() -> void:
 	if extrude != null:
 		await _click_control(extrude)
 		for _i in 8:
-			await host.process_frame
+			await suite.process_frame
 	var extrude_status := _label(main)
 	var saw_extrude := extrude_status == "Extrude Blind 2.5000 mm" or _log_has_since(mark, "Extrude Blind 2.5000 mm")
 	print("  C1 after Extrude label=`%s` active=%s pose %s" % [
@@ -109,7 +109,7 @@ func _test_c2_menu_esc() -> void:
 	check(center != Vector2.INF, "C2 body center on screen")
 	if center != Vector2.INF:
 		await _click_at(vp, center)
-		await host.process_frame
+		await suite.process_frame
 	check(ctx.view.selected_body == body, "C2 body selected before the menu (got `%s`)" % ctx.view.selected_body)
 	var mode_before := _panel_mode(main)
 	print("  C2 panel before %s" % mode_before)
@@ -118,18 +118,18 @@ func _test_c2_menu_esc() -> void:
 	var popup: PopupMenu = null
 	if view_btn != null:
 		await _click_control(view_btn)
-		await host.process_frame
+		await suite.process_frame
 		popup = view_btn.get_popup()
 		if popup != null and not popup.visible:
 			view_btn.show_popup()
-			await host.process_frame
+			await suite.process_frame
 	check(popup != null and popup.visible, "C2 View popup is visible")
 	var mark := status_log.size()
 	if popup != null:
 		await _push_esc(popup.get_viewport())
 		await _push_esc(vp)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	print("  C2 after Esc popup=%s body=%s panel=%s label=`%s`" % [
 		str(popup.visible if popup != null else false), ctx.view.selected_body,
 		_panel_mode(main), _label(main)])
@@ -144,15 +144,15 @@ func _test_c2_menu_esc() -> void:
 		var again := _body_screen_center(ctx, body)
 		if again != Vector2.INF:
 			await _click_at(vp, again)
-			await host.process_frame
+			await suite.process_frame
 	var hud_popup: PopupPanel = main.view_hud.find_child("ViewsPopup", true, false) if main.view_hud != null else null
 	var drop: Button = main.view_hud.find_child("ViewsDrop", true, false) if main.view_hud != null else null
 	check(drop != null and drop.is_visible_in_tree(), "C2 HUD View ▼ is visible")
 	check(ctx.view.selected_body == body, "C2 body selected again before the HUD menu")
 	if drop != null:
 		await _click_control(drop)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(hud_popup != null and hud_popup.visible, "C2 HUD View popup is visible")
 	mode_before = _panel_mode(main)
 	var body_before := ctx.view.selected_body
@@ -160,8 +160,8 @@ func _test_c2_menu_esc() -> void:
 	if hud_popup != null:
 		await _push_esc(hud_popup.get_viewport())
 		await _push_esc(vp)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	print("  C2 HUD after Esc popup=%s body=%s label=`%s`" % [
 		str(hud_popup.visible if hud_popup != null else false), ctx.view.selected_body, _label(main)])
 	check(hud_popup == null or not hud_popup.visible, "C2 HUD popup hid")
@@ -171,8 +171,8 @@ func _test_c2_menu_esc() -> void:
 
 	mark = status_log.size()
 	await _push_esc(vp)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var cleared := _log_has_since(mark, "Selection cleared") or _label(main).contains("Selection cleared")
 	print("  C2 second Esc label=`%s` body=%s" % [_label(main), ctx.view.selected_body])
 	check(cleared, "C2 second Esc with no popup prints Selection cleared (got `%s`)" % _label(main))
@@ -184,8 +184,8 @@ func _test_c3_rail() -> void:
 	var ctx := await _boot()
 	var main = ctx.main
 	main._start_sketch_on_ground()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var jaw: Button = main.find_child("ToolJaw", true, false)
 	if jaw == null:
 		jaw = main.find_child("JawTool", true, false)
@@ -201,7 +201,7 @@ func _test_c3_rail() -> void:
 	check(not _has_accent_bar(hover) and not _has_accent_bar(normal),
 			"C3 unarmed jaw hover/normal lack the 3 px accent bar")
 	await _click_control(jaw)
-	await host.process_frame
+	await suite.process_frame
 	var pressed: StyleBox = jaw.get_theme_stylebox("pressed")
 	var hover_pressed: StyleBox = jaw.get_theme_stylebox("hover_pressed")
 	print("  C3 jaw pressed=%s pressed_box=%s hover_box=%s" % [
@@ -217,20 +217,20 @@ func _test_c3_rail() -> void:
 		check(false, "C3 pressed and hover styles are StyleBoxFlat")
 	check(_has_accent_bar(hover_pressed), "C3 hover_pressed has the 3 px bar")
 	check(not _has_accent_bar(hover), "C3 hover style lacks the accent bar")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _assert_accent_columns(jaw, rect, "C3 jaw armed")
 	await _click_control(rect)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("  C3 rect pressed=%s jaw pressed=%s" % [str(rect.button_pressed), str(jaw.button_pressed)])
 	check(rect.button_pressed and not jaw.button_pressed, "C3 Rect armed shows Rect lit and Jaw not")
 	var circle: Button = main.find_child("ToolCircle", true, false)
 	check(circle != null, "C3 ToolCircle exists")
 	if circle != null:
 		await _click_control(circle)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		check(circle.button_pressed and not rect.button_pressed and not jaw.button_pressed,
 				"C3 Circle armed shows only Circle lit")
 		await _assert_accent_columns(circle, jaw, "C3 circle armed")
@@ -247,23 +247,23 @@ func _test_c4_timeline() -> void:
 			"C4 body selected with no face so Modify shows Radius")
 	if ctx.view.selected_face != "":
 		ctx.view.select_entity(body, "")
-		await host.process_frame
+		await suite.process_frame
 	# Card Fillet applies every edge. Arming (strip / marking menu) is what
 	# surfaces the Radius field the click below has to reach.
 	main.ops_panel.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var spin: SpinBox = main.ops_panel._radius_spin if main.ops_panel != null else null
 	check(spin != null and spin.is_visible_in_tree(), "C4 panel Radius is visible")
 	var opened := await _click_menu_id(ctx, "View", 4, "View ▸ Timeline")
 	check(opened, "C4 View ▸ Timeline click landed")
 	for _i in 4:
-		await host.process_frame
+		await suite.process_frame
 	if main.timeline != null and not main.timeline.visible and main.has_method("_update_panel_visibility"):
 		main.show_timeline = true
 		main._update_panel_visibility()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var timeline: Control = main.timeline
 	check(timeline != null and timeline.visible, "C4 Timeline is visible")
 	if timeline == null or spin == null:
@@ -281,8 +281,8 @@ func _test_c4_timeline() -> void:
 	if edit != null:
 		print("  C4 line rect=%s" % str(edit.get_global_rect()))
 		await _click_control(edit)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var focus := vp.gui_get_focus_owner()
 	print("  C4 focus=%s" % (str(focus) if focus != null else "null"))
 	check(focus == edit, "C4 click on panel Radius gives the line edit focus")
@@ -300,28 +300,28 @@ func _test_c5_c6_open() -> void:
 		DirAccess.remove_absolute(SAVE_PATH)
 	main.current_path = SAVE_PATH
 	main._save_current()
-	await host.process_frame
+	await suite.process_frame
 	check(FileAccess.file_exists(SAVE_PATH), "C5 saved %s" % SAVE_PATH)
 	print("  C5 camera before open distance=%.3f" % cam.distance)
 	if main.file_dialog != null:
 		main.file_dialog.current_dir = "/tmp"
 	var opened := await _click_menu_id(ctx, "File", 1, "File → Open")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg: FileDialog = main.file_dialog
 	check(opened and dlg != null and dlg.visible, "C5 Open dialog is visible")
 	if dlg == null or not dlg.visible:
 		await _shutdown(ctx)
 		return
 	dlg.current_dir = SAVE_PATH.get_base_dir()
-	await host.process_frame
+	await suite.process_frame
 	var edit := _name_edit(dlg)
 	check(edit != null, "C5 Open dialog has a filename field")
 	if edit != null:
 		await _click_embedded(edit)
-		await host.process_frame
+		await suite.process_frame
 		await _type_text(edit.get_viewport(), SAVE_PATH.get_file())
-		await host.process_frame
+		await suite.process_frame
 	var ok := dlg.get_ok_button()
 	print("  C5 open disabled=%s file=`%s`" % [
 		str(ok.disabled if ok != null else true), edit.text if edit != null else ""])
@@ -329,13 +329,13 @@ func _test_c5_c6_open() -> void:
 	if ok != null and not ok.disabled:
 		await _click_embedded(ok)
 		for _i in 6:
-			await host.process_frame
+			await suite.process_frame
 	var want := "Opened " + SAVE_PATH
 	print("  C5 label after open `%s`" % _label(main))
 	check(_label(main) == want, "C5 status label is `%s` (got `%s`)" % [want, _label(main)])
 	if ctx.view.selected_body != "":
 		ctx.view.clear_selection()
-		await host.process_frame
+		await suite.process_frame
 	var opened_body := ""
 	var ids: PackedStringArray = ctx.view.doc.body_ids()
 	if ids.size() > 0:
@@ -355,33 +355,33 @@ func _test_c5_c6_open() -> void:
 		await _motion(main.get_viewport(), hover_px + jitter)
 		var slot := opened_at + int(float(i + 1) / 40.0 * 1500.0)
 		while Time.get_ticks_msec() < slot:
-			await host.process_frame
+			await suite.process_frame
 	print("  C5 after 1.5s hovers label=`%s` hints=%d" % [_label(main), hint_count[0]])
 	check(_label(main) == want, "C5 label still Opened after 1.5s of hover (got `%s`)" % _label(main))
 	check(hint_count[0] > 0 or not main.interaction.has_signal("hover_hint"),
 			"C5 hover hints fired during the hold (%d)" % hint_count[0])
 	while Time.get_ticks_msec() < opened_at + 3000:
-		await host.process_frame
+		await suite.process_frame
 	hover_px = _body_screen_center(ctx, opened_body)
 	if hover_px == Vector2.INF:
 		hover_px = Vector2(640, 400)
 	await _motion(main.get_viewport(), hover_px)
 	await _motion(main.get_viewport(), hover_px + Vector2(3, 2))
-	await host.process_frame
+	await suite.process_frame
 	print("  C5 after 3s label=`%s`" % _label(main))
 	check(_label(main) == FACE_HINT, "C5 hover after 3s shows the face hint (got `%s`)" % _label(main))
 	var frame_btn := _find_labeled_button(main.view_hud, "Frame")
 	check(frame_btn != null and frame_btn.is_visible_in_tree(), "C5 HUD Frame is visible")
 	if frame_btn != null:
 		await _click_control(frame_btn)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(_label(main) == "Framed all", "C5 HUD Frame prints Framed all (got `%s`)" % _label(main))
 	var framed_at_label := _label(main)
 	hover_px = _body_screen_center(ctx, opened_body)
 	if hover_px != Vector2.INF:
 		await _motion(main.get_viewport(), hover_px + Vector2(4, -2))
-		await host.process_frame
+		await suite.process_frame
 	check(_label(main) == framed_at_label, "C5 Framed all holds against the next hover (got `%s`)" % _label(main))
 	await _shutdown(ctx)
 
@@ -413,13 +413,13 @@ func _assert_framed(ctx: FilmContext, body: String, tag: String) -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	status_log.clear()
 	listen_status(main)
@@ -431,8 +431,8 @@ func _boot() -> FilmContext:
 func _shutdown(ctx: FilmContext) -> void:
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _label(main) -> String:
@@ -457,8 +457,8 @@ func _log_has_since(mark: int, needle: String) -> bool:
 
 func _place_box(ctx: FilmContext) -> String:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, BOX_SIZE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	return body
 
 
@@ -571,7 +571,7 @@ func _painted_column(b: Button, state: String, x: int) -> Color:
 
 
 func _assert_accent_columns(armed: Button, other: Button, tag: String) -> void:
-	await host.process_frame
+	await suite.process_frame
 	var scroll: ScrollContainer = null
 	var walk: Node = armed
 	while walk != null:
@@ -607,7 +607,7 @@ func _assert_accent_columns(armed: Button, other: Button, tag: String) -> void:
 	# Hover the other rail button without arming it.
 	if other != null:
 		await _motion(other.get_viewport(), other.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		var other_bar := other.get_node_or_null("RailAccentBar") as ColorRect
 		check(not other.button_pressed, "%s hover target stays unarmed" % tag)
 		check(other_bar == null or not other_bar.visible, "%s hover does not show the accent bar" % tag)
@@ -691,7 +691,7 @@ func _rect_inside(window: Rect2, inner: Rect2) -> bool:
 func _find_labeled_button(root: Node, text: String) -> Button:
 	if root == null:
 		return null
-	for c in host.root.find_children("*", "Button", true, false):
+	for c in suite.root.find_children("*", "Button", true, false):
 		var b := c as Button
 		if b != null and b.text == text and b.is_visible_in_tree():
 			return b
@@ -715,11 +715,11 @@ func _click_menu_id(ctx: FilmContext, title: String, id: int, desc: String) -> b
 		check(false, "%s menu button visible" % desc)
 		return false
 	await _click_control(btn)
-	await host.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	if popup != null and not popup.visible:
 		btn.show_popup()
-		await host.process_frame
+		await suite.process_frame
 	if popup == null or not popup.visible:
 		check(false, "%s popup visible" % desc)
 		return false
@@ -728,8 +728,8 @@ func _click_menu_id(ctx: FilmContext, title: String, id: int, desc: String) -> b
 		check(false, "%s has item %d" % [desc, id])
 		return false
 	await _click_popup_item(popup, idx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	return true
 
 
@@ -759,7 +759,7 @@ func _click_popup_item(popup: PopupMenu, index: int) -> void:
 	var row_h := _popup_row_height(popup, index, font_h, v_sep)
 	var local := Vector2(maxf(8.0, popup.size.x * 0.5), top + row_h * 0.5)
 	var screen := Vector2(popup.position) + local
-	await _click_at(host.root.get_viewport(), screen)
+	await _click_at(suite.root.get_viewport(), screen)
 
 
 func _name_edit(dlg: FileDialog) -> LineEdit:
@@ -789,8 +789,8 @@ func _scroll_into_view(main, ctrl: Control) -> void:
 	if scroll == null:
 		return
 	scroll.ensure_control_visible(ctrl)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _click_control(ctrl: Control) -> void:
@@ -809,7 +809,7 @@ func _click_embedded(ctrl: Control) -> void:
 		var win := ctrl.get_viewport()
 		if win is Window:
 			pos = Vector2((win as Window).position) + pos
-	await _click_at(host.root.get_viewport(), pos)
+	await _click_at(suite.root.get_viewport(), pos)
 
 
 func _click_at(vp: Viewport, pos: Vector2) -> void:
@@ -826,7 +826,7 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _motion(vp: Viewport, pos: Vector2) -> void:
@@ -834,7 +834,7 @@ func _motion(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, keycode: Key) -> void:
@@ -854,7 +854,7 @@ func _push_key_raw(vp: Viewport, keycode: Key) -> void:
 	up.pressed = false
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_esc(vp: Viewport) -> void:
@@ -888,4 +888,4 @@ func _type_text(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame

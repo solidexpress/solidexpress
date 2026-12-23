@@ -41,8 +41,8 @@ func test_new_resets_finish_bar() -> void:
 	end.select(0)
 	chrome._on_finish_end_selected(0)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.view.doc.body_ids().size() == 1, "one body exists before File > New")
 	op.select(1)
 	end.select(3)
@@ -50,12 +50,12 @@ func test_new_resets_finish_bar() -> void:
 	chrome.up_to_face_id = "stale-face-id"
 
 	main._on_file_menu(0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.confirm_dialog.visible, "File > New asks to discard the unsaved body")
 	main._on_discard_confirmed()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.view.doc.body_ids().is_empty(), "File > New gives an empty part")
 	check(op.get_item_text(op.selected) == "New", "File > New resets Op to New (got %s)" % op.get_item_text(op.selected))
 	check(chrome.get_finish_end() == "blind", "File > New resets End to Blind (got %s)" % chrome.get_finish_end())
@@ -81,15 +81,15 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -99,8 +99,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -119,4 +119,4 @@ func _x11_key(vp: Viewport, keycode: Key) -> void:
 	up.physical_keycode = keycode
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

@@ -26,7 +26,7 @@ func test_k1_ledger() -> void:
 	print("- K1 ledger")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	var ix: ViewportInteraction = ctx.main.interaction
 	var vp: Viewport = ctx.main.get_viewport()
@@ -39,7 +39,7 @@ func test_k1_ledger() -> void:
 	_disp_log.clear()
 	status_log.clear()
 	await _x11_click(circle)
-	await host.process_frame
+	await suite.process_frame
 	var rail_disp := _last_disp()
 	check(rail_disp.begins_with("drop:over-chrome:"),
 			"K1 rail press is drop:over-chrome (got `%s`)" % rail_disp)
@@ -49,7 +49,7 @@ func test_k1_ledger() -> void:
 	check(FilmUI.require_on_screen(ctx, screen, "K1 canvas"), "K1 canvas click is on screen")
 	var mark := status_log.size()
 	await _x11_click_screen_local(vp, screen)
-	await host.process_frame
+	await suite.process_frame
 	check(_last_disp() == "sketch-click:CIRCLE",
 			"K1 canvas disposition sketch-click:CIRCLE (got `%s`)" % _last_disp())
 	check(_saw_since(mark, "Circle — centre set, click the rim or type a radius"),
@@ -60,7 +60,7 @@ func test_k1_ledger() -> void:
 	check(extrude != null and extrude.is_visible_in_tree(), "K1 Extrude button is visible")
 	if extrude != null:
 		await _x11_click_screen_local(vp, extrude.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		var ed := _last_disp()
 		check(ed.begins_with("drop:over-chrome:") and ed.length() > "drop:over-chrome:".length(),
 				"K1 Extrude press is drop:over-chrome:<name> (got `%s`)" % ed)
@@ -72,11 +72,11 @@ func test_k2_trials() -> void:
 	var ctx := await _boot()
 	var vp: Viewport = ctx.main.get_viewport()
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(body != "", "K2 body exists")
 	ctx.view.clear_selection()
-	await host.process_frame
+	await suite.process_frame
 	# A selected body hides the palette; with nothing selected the palette Sketch is the rail.
 	var sketch_btn := FilmUI.find_palette_sketch_button(ctx.main)
 	check(sketch_btn != null and sketch_btn.is_visible_in_tree(), "K2 rail Sketch is visible")
@@ -94,7 +94,7 @@ func test_k2_trials() -> void:
 	check(dead == 0, "K2 rail Sketch 0/10 dead (dead %d)" % dead)
 
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "K2 sketch is active for Jaw")
 	var jaw_dead := 0
@@ -191,7 +191,7 @@ func test_k3_dim_halo() -> void:
 	sm._ensure_dimension_values()._record_dimension("radius", [cid], 15.0, rcid)
 	sm._redraw()
 	await _zoom_local(ctx, sm.to_model(Vector2.ZERO), 80.0, false)
-	await host.process_frame
+	await suite.process_frame
 	var spot := _halo_outside_text(ctx, sm)
 	check(spot != Vector2.INF, "K3 found a halo point outside the text rect")
 	if spot == Vector2.INF:
@@ -199,10 +199,10 @@ func test_k3_dim_halo() -> void:
 		return
 	var circle := FilmUI.find_sketch_tool_button(ctx.main, "Circle")
 	await _x11_click(circle)
-	await host.process_frame
+	await suite.process_frame
 	var before := sm.sketch.entity_ids().size()
 	await _x11_click_screen_local(vp, spot)
-	await host.process_frame
+	await suite.process_frame
 	check(_last_disp() == "sketch-click:CIRCLE",
 			"K3 halo click is sketch-click:CIRCLE (got `%s`)" % _last_disp())
 	check(not _last_disp().begins_with("drop:dim-label"),
@@ -235,7 +235,7 @@ func test_marquee() -> void:
 	await _zoom_local(ctx, sm.to_model(Vector2(45.0, 10.0)), 140.0, false)
 	var sel := FilmUI.find_sketch_tool_button(ctx.main, "Select")
 	await _x11_click(sel)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool == SketchMode.Tool.SELECT, "M Select tool is armed")
 
 	var quad_a := FilmUI.model_to_screen(ctx, sm.to_model(Vector2(-6.0, -6.0)))
@@ -275,10 +275,10 @@ func test_marquee() -> void:
 	# selected circle toggles it off, so clear first, then pick the centre.
 	var empty_m3 := FilmUI.model_to_screen(ctx, sm.to_model(Vector2(-30.0, 40.0)))
 	await _x11_click_screen_local(vp, empty_m3)
-	await host.process_frame
+	await suite.process_frame
 	var circ_pt := FilmUI.model_to_screen(ctx, sm.to_model(Vector2(98.0, 10.0)))
 	await _x11_click_screen_local(vp, circ_pt)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.has(circ), "M3 prior click selects the circle")
 	mark = status_log.size()
 	await _drag_screen(vp, quad_a, quad_b, true)
@@ -294,7 +294,7 @@ func test_marquee() -> void:
 	var empty := FilmUI.model_to_screen(ctx, sm.to_model(Vector2(-30.0, 40.0)))
 	check(FilmUI.require_on_screen(ctx, empty, "M4 empty"), "M4 empty canvas is on screen")
 	await _x11_click_screen_local(vp, empty)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.is_empty(), "M4 click on empty canvas clears the selection (got %s)" % str(sm.selected))
 
 	# M5 press on a line and drag moves it; no marquee.
@@ -335,7 +335,7 @@ func test_marquee() -> void:
 	await _zoom_local(ctx, sm.to_model(Vector2(45.0, 10.0)), 140.0, false)
 	sel = FilmUI.find_sketch_tool_button(ctx.main, "Select")
 	await _x11_click(sel)
-	await host.process_frame
+	await suite.process_frame
 	quad_a = FilmUI.model_to_screen(ctx, sm.to_model(Vector2(-6.0, -6.0)))
 	quad_b = FilmUI.model_to_screen(ctx, sm.to_model(Vector2(46.0, 26.0)))
 	await _drag_screen(vp, quad_a, quad_b, false)
@@ -368,8 +368,8 @@ func test_w1_wording() -> void:
 	print("- W1 body / face / edge / one entity")
 	var ctx := await _boot()
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	ctx.view.clear_selection()
 	await _zoom_local(ctx, Vector3(0, 0, 10), 80.0, true)
 	var vp: Viewport = ctx.main.get_viewport()
@@ -378,20 +378,20 @@ func test_w1_wording() -> void:
 	await _x11_key(vp, KEY_ESCAPE)
 	var mark := status_log.size()
 	await _x11_click_screen_local(vp, face_pt)
-	await host.process_frame
+	await suite.process_frame
 	check(ctx.view.selected_body == body and ctx.view.selected_face == "" and ctx.view.selected_edge == "",
 			"W1 first click selects the body")
 	check(_saw_since(mark, "Selected body "), "W1 status Selected body  (log %s)" % _tail())
 	mark = status_log.size()
 	await _x11_click_screen_local(vp, face_pt)
-	await host.process_frame
+	await suite.process_frame
 	check(ctx.view.selected_face != "", "W1 second click selects a face")
 	check(_saw_since(mark, "Selected face "), "W1 status Selected face  (log %s)" % _tail())
 	var edge_pt := _top_edge_screen(ctx, face_pt)
 	check(FilmUI.require_on_screen(ctx, edge_pt, "W1 edge"), "W1 edge pick is on screen")
 	mark = status_log.size()
 	await _x11_click_screen_local(vp, edge_pt)
-	await host.process_frame
+	await suite.process_frame
 	check(ctx.view.selected_edge != "", "W1 click near an edge selects an edge")
 	check(_saw_since(mark, "Selected edge "), "W1 status Selected edge  (log %s)" % _tail())
 
@@ -401,7 +401,7 @@ func test_w1_wording() -> void:
 	if sm != null and sm.active:
 		sm.sketch.add_line(0.0, 0.0, 10.0, 0.0)
 		sm._redraw()
-		await host.process_frame
+		await suite.process_frame
 		mark = status_log.size()
 		await _push_key_local(vp, KEY_A, true, false)
 		check(sm.selected.size() == 1, "W1 Ctrl+A selects the one entity")
@@ -428,15 +428,15 @@ func test_s1_smart_dim_points() -> void:
 	var dim_btn := FilmUI.find_sketch_tool_button(ctx.main, "Smart Dim")
 	check(dim_btn != null and dim_btn.is_visible_in_tree(), "S1 rail Smart Dim is visible")
 	await _x11_click(dim_btn)
-	await host.process_frame
+	await suite.process_frame
 	var c1 := FilmUI.model_to_screen(ctx, sm.to_model(Vector2(0.0, 0.0)))
 	var c2 := FilmUI.model_to_screen(ctx, sm.to_model(Vector2(40.0, 0.0)))
 	check(FilmUI.require_on_screen(ctx, c1, "S1 c1") and FilmUI.require_on_screen(ctx, c2, "S1 c2"),
 			"S1 centres are on screen")
 	await _x11_click_screen_local(vp, c1)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_click_screen_local(vp, c2)
-	await host.process_frame
+	await suite.process_frame
 	var after := _point_ids(sm)
 	var fresh: Array[String] = []
 	for id in after:
@@ -575,15 +575,15 @@ func _screen_samples(sm: SketchMode, cam: Camera3D, info: Dictionary) -> PackedV
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	_disp_log.clear()
 	listen_status(main)
@@ -596,8 +596,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -653,8 +653,8 @@ func _zoom_local(ctx: FilmContext, model_pivot: Vector3, size_mm: float, top: bo
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -674,7 +674,7 @@ func _trial_click(vp: Viewport, pos: Vector2, split: bool) -> void:
 	motion.global_position = pos
 	vp.push_input(motion)
 	if split:
-		await host.process_frame
+		await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -682,14 +682,14 @@ func _trial_click(vp: Viewport, pos: Vector2, split: bool) -> void:
 	down.global_position = pos
 	vp.push_input(down)
 	if split:
-		await host.process_frame
+		await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _drag_screen(vp: Viewport, a: Vector2, b: Vector2, shift: bool) -> void:
@@ -724,7 +724,7 @@ func _drag_screen(vp: Viewport, a: Vector2, b: Vector2, shift: bool) -> void:
 	up.global_position = b
 	up.shift_pressed = shift
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_key(vp: Viewport, code: Key) -> void:
@@ -748,5 +748,5 @@ func _push_key_local(vp: Viewport, keycode: Key, ctrl: bool, shift: bool) -> voi
 	up.shift_pressed = shift
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

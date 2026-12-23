@@ -250,16 +250,16 @@ func test_typed_15_30_with_hole() -> void:
 
 func _boot():
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	# Headless default is a few dozen pixels. Every label then clamps onto
 	# the top of that rect and the overlap check measures the pile-up.
-	host.root.size = Vector2i(1280, 800)
+	suite.root.size = Vector2i(1280, 800)
 	if main.interaction is Control:
 		(main.interaction as Control).size = Vector2(1280, 800)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	main.view.clear_selection()
 	main._start_sketch()
 	var jaw_pivot: Vector3 = main.sketch_mode.to_model(HEAD)
@@ -292,8 +292,8 @@ func _zoom_model(main, model_pivot: Vector3, size_mm: float) -> void:
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -313,5 +313,5 @@ func _last_status() -> String:
 
 func _shutdown(main) -> void:
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

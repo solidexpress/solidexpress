@@ -11,13 +11,13 @@ func run_chunk() -> void:
 	print("rung01 replan 2 WP3 pointer")
 	FilmUI.reset_fail_count()
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, Vector2i(1280, 800))
 
 	await test_polygon_mouseup_does_not_commit(ctx)
@@ -34,31 +34,31 @@ func test_polygon_mouseup_does_not_commit(ctx: FilmContext) -> void:
 	await _zoom_uv(ctx, Vector2.ZERO, 80.0)
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool_variant == "across_flats",
 			"polygon variant is across_flats (got %s)" % sm.tool_variant)
 	var n0 := _line_count(sm)
 	var origin := _uv_screen(ctx, Vector2.ZERO)
 	var away := origin + Vector2(40, 0)
 	_ix_click_pair(ctx, origin, away)
-	await host.process_frame
+	await suite.process_frame
 	check(_line_count(sm) == n0, "mouse-up 40px from origin does not add hex lines")
 	check(sm.has_pending_draw_point(), "anchor stays pending after the 40px release")
 	check(sm.has_single_dof_preview(), "preview stays active after the 40px release")
 	_ix_click_pair(ctx, away, away)
-	await host.process_frame
+	await suite.process_frame
 	check(_line_count(sm) == n0 + 6, "second press 40px away creates the hex")
 
 	print("- circle mouse-up 40px does not create a circle; second press does")
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await host.process_frame
+	await suite.process_frame
 	var c0 := _circle_count(sm)
 	_ix_click_pair(ctx, origin, away)
-	await host.process_frame
+	await suite.process_frame
 	check(_circle_count(sm) == c0, "circle mouse-up 40px does not add a circle")
 	check(sm.has_pending_draw_point(), "circle anchor stays pending after the 40px release")
 	_ix_click_pair(ctx, away, away)
-	await host.process_frame
+	await suite.process_frame
 	check(_circle_count(sm) == c0 + 1, "second circle press 40px away creates it")
 
 
@@ -70,9 +70,9 @@ func test_typed_canvas_click_af20(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
+	await suite.process_frame
 	_ix_click_pair(ctx, _uv_screen(ctx, Vector2.ZERO), _uv_screen(ctx, Vector2.ZERO))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.has_single_dof_preview(), "anchor is down before typing 20")
 	if chrome == null or not chrome.has_method("typed_dim_value"):
 		check(false, "WP1 typed_dim_value is missing on SketchContextChrome — typed canvas click cannot read the dim blank")
@@ -81,7 +81,7 @@ func test_typed_canvas_click_af20(ctx: FilmContext) -> void:
 	if dim != null:
 		await _click_control(dim)
 		await _type_text(dim.get_viewport(), "20")
-		await host.process_frame
+		await suite.process_frame
 		if chrome != null and chrome.has_method("typed_dim_value"):
 			var typed: Variant = chrome.typed_dim_value()
 			check(typeof(typed) == TYPE_FLOAT or typeof(typed) == TYPE_INT,
@@ -94,7 +94,7 @@ func test_typed_canvas_click_af20(ctx: FilmContext) -> void:
 	await _aim_screen(ctx, short_pt)
 	_ix_hover(ctx, short_pt)
 	_ix_click_pair(ctx, short_pt, short_pt)
-	await host.process_frame
+	await suite.process_frame
 	_assert_hex_flats(sm)
 
 
@@ -107,12 +107,12 @@ func test_esc_from_hud_w(ctx: FilmContext) -> void:
 	check(box_btn != null and box_btn.is_visible_in_tree(), "Box palette button is visible")
 	if box_btn != null:
 		await FilmUI.click_control(ctx, box_btn, FilmUICues.alert("Box", "Arm box place"))
-	await host.process_frame
+	await suite.process_frame
 	check(ix._place_kind == "box", "palette Box armed place")
 	var center := ix._screen_center()
 	_ix_click_pair(ctx, center, center)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(view.selected_body != "", "placed box is selected")
 	check(ix.triball == null or not ix.triball.active,
 			"insert_primitive / place did not call _ctx_triball")
@@ -120,19 +120,19 @@ func test_esc_from_hud_w(ctx: FilmContext) -> void:
 	check(w_edit != null and w_edit.is_visible_in_tree(), "HUD W LineEdit is visible")
 	if w_edit != null:
 		await _click_control(w_edit)
-		await host.process_frame
+		await suite.process_frame
 		var focus: Control = ix.get_viewport().gui_get_focus_owner()
 		check(focus != null and (focus == w_edit or w_edit.is_ancestor_of(focus) \
 				or (focus.get_parent() != null and focus.get_parent() is SpinBox)),
 				"click focused HUD W (got %s)" % str(focus))
 	_push_key_now(ix.get_viewport(), KEY_ESCAPE, 0)
-	await host.process_frame
+	await suite.process_frame
 	check(view.selected_body == "", "one Esc from HUD W cleared selected_body")
 	check(ix.triball == null or not ix.triball.active, "triball.active is false after Esc")
 	check(ix.triball == null or not ix.triball.visible, "triball.visible is false after Esc")
 	# Body click alone must not arm TriBall.
 	_ix_click_pair(ctx, center, center)
-	await host.process_frame
+	await suite.process_frame
 	check(view.selected_body != "", "viewport click selected the body again")
 	check(ix.triball == null or not ix.triball.active,
 			"body select did not call _ctx_triball")
@@ -146,14 +146,14 @@ func test_digits_before_camera(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	var cam = ctx.main.camera
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
+	await suite.process_frame
 	var origin := _uv_screen(ctx, Vector2.ZERO)
 	_ix_click_pair(ctx, origin, origin)
-	await host.process_frame
+	await suite.process_frame
 	var eight := _uv_screen(ctx, Vector2(8, 0))
 	await _aim_screen(ctx, eight)
 	_ix_hover(ctx, eight)
-	await host.process_frame
+	await suite.process_frame
 	check(sm.has_single_dof_preview(), "preview is active before typing digits")
 	var dim := _dim_edit(ctx)
 	check(dim != null, "dim LineEdit exists for digit seed")
@@ -186,7 +186,7 @@ func test_digits_before_camera(ctx: FilmContext) -> void:
 	# LineEdit often drops the key; leftover 10 still needs 20, so also run
 	# the unhandled append.
 	ctx.main.interaction._unhandled_input(zero)
-	await host.process_frame
+	await suite.process_frame
 	var text := "" if dim == null else str(dim.text)
 	check(text.contains("20"), "dim blank contains 20 after KEY_2 KEY_0 (got '%s')" % text)
 	check(cam.global_basis.is_equal_approx(basis0),
@@ -195,7 +195,7 @@ func test_digits_before_camera(ctx: FilmContext) -> void:
 			"camera yaw/pitch unchanged after KEY_2 KEY_0")
 	for pair in [[KEY_1, 49], [KEY_3, 51], [KEY_5, 53], [KEY_7, 55]]:
 		await _push_length_key(ctx, pair[0] as Key, pair[1] as int)
-	await host.process_frame
+	await suite.process_frame
 	check(cam.global_basis.is_equal_approx(basis0),
 			"KEY_1 KEY_3 KEY_5 KEY_7 during preview leave the camera basis")
 	check(is_equal_approx(cam.yaw, yaw0) and is_equal_approx(cam.pitch, pitch0),
@@ -277,7 +277,7 @@ func _aim_screen(ctx: FilmContext, screen: Vector2) -> void:
 	mm.position = screen
 	mm.global_position = screen
 	vp.push_input(mm)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _release_gui_focus(ctx: FilmContext) -> void:
@@ -285,7 +285,7 @@ func _release_gui_focus(ctx: FilmContext) -> void:
 	var focus: Control = vp.gui_get_focus_owner()
 	if focus != null:
 		focus.release_focus()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _ix_hover(ctx: FilmContext, screen: Vector2) -> void:
@@ -318,20 +318,20 @@ func _file_new(ctx: FilmContext) -> void:
 		var exit_btn := FilmUI.find_sketch_tool_button(ctx.main, "Exit Sketch")
 		if exit_btn != null and exit_btn.is_visible_in_tree():
 			await FilmUI.click_control(ctx, exit_btn, FilmUICues.exit_sketch())
-		await host.process_frame
+		await suite.process_frame
 	ctx.main._file_popup.id_pressed.emit(0)
-	await host.process_frame
+	await suite.process_frame
 	var dlg: ConfirmationDialog = ctx.main.confirm_dialog
 	if dlg != null and dlg.visible:
 		dlg.confirmed.emit()
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _ground_sketch(ctx: FilmContext) -> void:
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.main.sketch_mode.active, "sketch session is open")
 
 
@@ -341,29 +341,29 @@ func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float) -> void:
 
 func _click_control(ctrl: Control) -> void:
 	var pos := FilmUI.ensure_control_visible(ctrl)
-	await host.process_frame
+	await suite.process_frame
 	pos = ctrl.get_global_rect().get_center()
 	var vp: Viewport = ctrl.get_viewport()
 	var hover := InputEventMouseMotion.new()
 	hover.position = pos
 	hover.global_position = pos
 	vp.push_input(hover)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
 	down.position = pos
 	down.global_position = pos
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _type_text(vp: Viewport, text: String) -> void:
@@ -384,14 +384,14 @@ func _push_length_key(ctx: FilmContext, keycode: Key, unicode: int) -> void:
 	# Headless SceneTree does not dispatch unfocused number keys through this
 	# Control's _input/_gui_input. The WP3 handler is ViewportInteraction._input.
 	ctx.main.interaction._input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = keycode
 	rel.physical_keycode = keycode
 	rel.pressed = false
 	vp.push_input(rel)
 	ctx.main.interaction._input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key(vp: Viewport, keycode: Key, unicode: int) -> void:
@@ -401,13 +401,13 @@ func _push_key(vp: Viewport, keycode: Key, unicode: int) -> void:
 	ev.unicode = unicode
 	ev.pressed = true
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = keycode
 	rel.physical_keycode = keycode
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key_now(vp: Viewport, keycode: Key, unicode: int) -> void:

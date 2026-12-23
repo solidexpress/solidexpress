@@ -125,8 +125,8 @@ func test_one_click_angle_and_perp_floor() -> void:
 	check(line_text != "" and line_text != "0" and line_text.begins_with(shown_txt),
 			"DimEditLine.text starts with the displayed degrees (text=%s shown=%s)" % [line_text, shown_txt])
 
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var selected := "" if ix._dim_edit_line == null else ix._dim_edit_line.get_selected_text()
 	check(selected.length() > 0, "DimEditLine has a selection after two idle frames (sel=%s)" % selected)
 
@@ -165,9 +165,9 @@ func test_one_click_angle_and_perp_floor() -> void:
 
 func _boot():
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	main.view.clear_selection()
 	main._start_sketch()
 	status_log.clear()
@@ -179,5 +179,5 @@ func _boot():
 
 func _shutdown(main) -> void:
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

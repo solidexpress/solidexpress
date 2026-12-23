@@ -38,15 +38,15 @@ func _run() -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	if main.ops_panel != null and not main.ops_panel.status.is_connected(_on_status):
@@ -58,8 +58,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -71,7 +71,7 @@ func _label(main) -> String:
 
 
 func _status_has(needle: String) -> bool:
-	if _label(host.root.get_child(0) if host.root.get_child_count() > 0 else null).contains(needle):
+	if _label(suite.root.get_child(0) if suite.root.get_child_count() > 0 else null).contains(needle):
 		return true
 	for s in status_log:
 		if s.contains(needle):
@@ -89,8 +89,8 @@ func _push_key_local(vp: Viewport, code: int, unicode: int = 0, ctrl := false) -
 		ev.pressed = pressed
 		ev.echo = false
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _push_char(vp: Viewport, ch: String) -> void:
@@ -113,7 +113,7 @@ func _click_at(vp: Viewport, pos: Vector2, times: int = 1) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	for _i in times:
 		for pressed in [true, false]:
 			var ev := InputEventMouseButton.new()
@@ -122,15 +122,15 @@ func _click_at(vp: Viewport, pos: Vector2, times: int = 1) -> void:
 			ev.position = pos
 			ev.global_position = pos
 			vp.push_input(ev)
-			await host.process_frame
-	await host.process_frame
+			await suite.process_frame
+	await suite.process_frame
 
 
 func _click_control(vp: Viewport, ctrl: Control) -> void:
 	if ctrl == null:
 		return
 	FilmUI.ensure_control_visible(ctrl)
-	await host.process_frame
+	await suite.process_frame
 	var r: Rect2 = ctrl.get_global_rect()
 	await _click_at(vp, r.get_center())
 
@@ -195,13 +195,13 @@ func _panel(main) -> SpinBox:
 
 func _place_box(ctx: FilmContext) -> String:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	ctx.view.select_entity(body, "")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if ctx.main.has_method("_update_panel_visibility"):
 		ctx.main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 	return body
 
 
@@ -211,8 +211,8 @@ func _arm_fillet(ctx: FilmContext) -> void:
 	if fillet == null:
 		return
 	await _click_control(ctx.main.get_viewport(), fillet)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _agree_fmt(main, v: float, tag: String) -> void:
@@ -258,8 +258,8 @@ func _f1_replace(ctx: FilmContext) -> void:
 	print("  F1 strip after 1.5 `%s`" % _line_text(strip.get_line_edit()))
 	check(got == "1.5", "F1 strip reads 1.5 (got `%s`)" % got)
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_label(main) == FILLET_IDLE or _status_has(FILLET_IDLE),
 			"F1 Enter status is `%s` (got `%s`)" % [FILLET_IDLE, _label(main)])
 
@@ -267,8 +267,8 @@ func _f1_replace(ctx: FilmContext) -> void:
 	check(panel != null, "F1 panel Radius exists")
 	if panel != null:
 		FilmUI.ensure_control_visible(panel)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		print("  F1 panel before triple-click `%s` rect %s" % [
 			_line_text(panel.get_line_edit()), str(panel.get_global_rect())])
 		await _click_at(vp, _spin_text_pos(panel), 3)
@@ -282,8 +282,8 @@ func _f1_replace(ctx: FilmContext) -> void:
 		got = _digits(_line_text(panel.get_line_edit()))
 		check(got == "1.5", "F1 panel reads 1.5 (got `%s`)" % got)
 		await _push_key_local(vp, KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		check(_label(main) == FILLET_IDLE or _status_has(FILLET_IDLE),
 				"F1 panel Enter status (got `%s`)" % _label(main))
 
@@ -299,8 +299,8 @@ func _f1_replace(ctx: FilmContext) -> void:
 	check(not got.contains("100") and got != ".0" and not got.begins_with("."),
 			"F1 10 is not 100 or a .0 fragment (got `%s`)" % got)
 	await _push_key_local(vp, KEY_TAB)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var owner: Control = vp.gui_get_focus_owner()
 	var owner_cls := "null" if owner == null else owner.get_class()
 	check(not (owner is LineEdit) and not (owner is SpinBox),
@@ -308,7 +308,7 @@ func _f1_replace(ctx: FilmContext) -> void:
 	var cam: OrbitCamera = main.camera
 	status_log.clear()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
+	await suite.process_frame
 	check(_label(main).contains("Top view") or _status_has("Top view"),
 			"F1 key 3 is Top view (label `%s` pitch %.3f)" % [_label(main), cam.pitch])
 	check(absf(cam.pitch - TOP_PITCH) < 0.05, "F1 camera pitch is Top (%.4f)" % cam.pitch)
@@ -322,7 +322,7 @@ func _f2_format(ctx: FilmContext) -> void:
 	var vp: Viewport = main.get_viewport()
 	if main.ops_panel._pending != OpsPanel.Pending.FILLET_EDGES:
 		ctx.view.select_entity(ctx.view.selected_body, "")
-		await host.process_frame
+		await suite.process_frame
 		await _arm_fillet(ctx)
 	var strip := _strip(main)
 	if strip == null:
@@ -332,9 +332,9 @@ func _f2_format(ctx: FilmContext) -> void:
 	await _push_char(vp, "1")
 	await _push_char(vp, "0")
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_agree_fmt(main, 10.0, "F2 type 10 Enter")
 
 	await _click_at(vp, _spin_text_pos(strip), 3)
@@ -342,28 +342,28 @@ func _f2_format(ctx: FilmContext) -> void:
 	await _push_char(vp, ".")
 	await _push_char(vp, "5")
 	await _push_key_local(vp, KEY_TAB)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_agree_fmt(main, 1.5, "F2 type 1.5 Tab")
 
 	main.ops_panel.set_dressup_radius(2.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_agree_fmt(main, 2.0, "F2 set_dressup_radius 2")
 	strip = _strip(main)
 	await _click_at(vp, _spin_arrow_pos(strip, true))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_agree_fmt(main, 2.5, "F2 arrow up 2.5")
 	await _click_at(vp, _spin_arrow_pos(strip, false))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_agree_fmt(main, 2.0, "F2 arrow down 2")
 
 	var panel := _panel(main)
 	FilmUI.ensure_control_visible(panel)
-	await host.process_frame
+	await suite.process_frame
 	await _click_at(vp, _spin_text_pos(panel), 3)
 	await _push_char(vp, "0")
 	await _push_char(vp, ".")
@@ -371,20 +371,20 @@ func _f2_format(ctx: FilmContext) -> void:
 	await _push_char(vp, "5")
 	var away := Vector2(float(ROOT_SIZE.x) - 80.0, 140.0)
 	await _click_at(vp, away)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_agree_fmt(main, 0.25, "F2 focus exit 0.25")
 
 	main.ops_panel.set_dressup_radius(10.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_agree_fmt(main, 10.0, "F2 set_dressup_radius 10")
 	main.ops_panel.set_dressup_radius(1.5)
-	await host.process_frame
+	await suite.process_frame
 	_agree_fmt(main, 1.5, "F2 set_dressup_radius 1.5")
 	main.ops_panel.set_dressup_radius(0.25)
-	await host.process_frame
+	await suite.process_frame
 	_agree_fmt(main, 0.25, "F2 set_dressup_radius 0.25")
 
 
@@ -409,7 +409,7 @@ func _press_rail(ctx: FilmContext, label: String) -> void:
 	if b == null:
 		return
 	await _click_control(ctx.main.get_viewport(), b)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _f3_one_tool(ctx: FilmContext, label: String, keys: String, status_needle: String) -> void:
@@ -419,7 +419,7 @@ func _f3_one_tool(ctx: FilmContext, label: String, keys: String, status_needle: 
 	var chrome: SketchContextChrome = main.sketch_chrome
 	var sm: SketchMode = main.sketch_mode
 	await _press_rail(ctx, label)
-	await host.process_frame
+	await suite.process_frame
 	var dist := _distance_edit(chrome)
 	var dist_before := _line_text(dist)
 	print("  F3 %s distance before `%s`" % [label, dist_before])
@@ -427,8 +427,8 @@ func _f3_one_tool(ctx: FilmContext, label: String, keys: String, status_needle: 
 	var pts_before: int = sm._tool_points.size()
 	status_log.clear()
 	await _click_uv_local(ctx, Vector2(18, 12), "%s first click" % label)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dim := _dim_edit(chrome)
 	var dist_focus := dist != null and dist.has_focus()
 	var dim_focus := dim != null and dim.has_focus()
@@ -461,8 +461,8 @@ func _f3_one_tool(ctx: FilmContext, label: String, keys: String, status_needle: 
 	if label == "Circle":
 		check(dist_before == "20.0 mm", "F3 Circle distance starts at 20.0 mm (got `%s`)" % dist_before)
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_label(main).contains(status_needle) or _status_has(status_needle),
 			"F3 %s status contains `%s` (got `%s`)" % [label, status_needle, _label(main)])
 	if label == "Slot":
@@ -477,7 +477,7 @@ func _f3_slot_radius(ctx: FilmContext) -> void:
 	var chrome: SketchContextChrome = main.sketch_chrome
 	var sm: SketchMode = main.sketch_mode
 	await _press_rail(ctx, "Slot")
-	await host.process_frame
+	await suite.process_frame
 	var dist_before := _line_text(_distance_edit(chrome))
 	status_log.clear()
 	await _push_char(vp, "5")
@@ -491,12 +491,12 @@ func _f3_slot_radius(ctx: FilmContext) -> void:
 			"F3 Slot distance unchanged while typing radius (was `%s` now `%s`)" % [
 				dist_before, _line_text(_distance_edit(chrome))])
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
+	await suite.process_frame
 	check(_label(main).contains("Slot radius 5.0000") or _status_has("Slot radius 5.0000"),
 			"F3 Slot status contains Slot radius 5.0000 (got `%s`)" % _label(main))
 	var pts_before: int = sm._tool_points.size()
 	await _click_uv_local(ctx, Vector2(22, -6), "Slot first centre")
-	await host.process_frame
+	await suite.process_frame
 	check(sm._tool_points.size() == pts_before + 1,
 			"F3 Slot first click placed the centre (points %d was %d, status `%s`)" % [
 				sm._tool_points.size(), pts_before, _label(main)])
@@ -560,8 +560,8 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 		return false
 	await _click_control(ctx.main.get_viewport(), btn)
 	btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	if popup == null or not popup.visible:
 		check(false, "%s popup visible (%s)" % [title, desc])
@@ -571,14 +571,14 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 		check(false, "popup has item %d (%s)" % [id, desc])
 		return false
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen: Vector2 = _item_screen_center(popup, idx)
 	var got: Array = [-1]
 	var cb := func(pressed_id: int) -> void:
 		got[0] = pressed_id
 	popup.id_pressed.connect(cb)
 	await _click_at(ctx.main.get_viewport(), screen)
-	await host.process_frame
+	await suite.process_frame
 	if popup.id_pressed.is_connected(cb):
 		popup.id_pressed.disconnect(cb)
 	return got[0] == id
@@ -590,7 +590,7 @@ func _file_new(ctx: FilmContext) -> void:
 	var dlg: ConfirmationDialog = ctx.main.confirm_dialog
 	var shown := false
 	for _i in 8:
-		await host.process_frame
+		await suite.process_frame
 		if dlg != null and dlg.visible:
 			shown = true
 			break
@@ -601,15 +601,15 @@ func _file_new(ctx: FilmContext) -> void:
 		if ok != null:
 			var screen := ok.get_screen_position() + ok.size * 0.5
 			await _click_at(ctx.main.get_viewport(), screen)
-			await host.process_frame
+			await suite.process_frame
 			if dlg.visible:
 				var local := ok.get_global_rect().get_center()
 				await _click_at(ok.get_viewport(), local)
-				await host.process_frame
+				await suite.process_frame
 		if dlg.visible:
 			await _push_key_local(ok.get_viewport() if ok != null else ctx.main.get_viewport(), KEY_ENTER)
-			await host.process_frame
-	await host.process_frame
+			await suite.process_frame
+	await suite.process_frame
 
 
 func _f3_a10(ctx: FilmContext) -> void:
@@ -619,14 +619,14 @@ func _f3_a10(ctx: FilmContext) -> void:
 	check(main.sketch_mode.active, "F3 A10 sketch active before extrude")
 	main.sketch_mode.sketch.add_circle(0, 0, 8)
 	main.sketch_mode._redraw()
-	await host.process_frame
+	await suite.process_frame
 	var extrude: Button = main.sketch_chrome.extrude_button() if main.sketch_chrome != null else null
 	check(extrude != null and extrude.is_visible_in_tree(), "F3 A10 Extrude button visible")
 	if extrude != null:
 		await _click_control(main.get_viewport(), extrude)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	print("  F3 A10 after Extrude status `%s` active=%s shield=%s" % [
 		_label(main), str(main.sketch_mode.active),
 		str(main.interaction._finish_click_shield_armed)])
@@ -637,13 +637,13 @@ func _f3_a10(ctx: FilmContext) -> void:
 	var sketch_btn := FilmUI.find_palette_sketch_button(main)
 	check(sketch_btn != null, "F3 A10 rail Sketch exists")
 	await _click_control(main.get_viewport(), sketch_btn)
-	await host.process_frame
+	await suite.process_frame
 	var ground := FilmUI.model_to_screen(ctx, Vector3(16, 12, 0))
 	check(FilmUI.require_on_screen(ctx, ground, "A10 ground"), "F3 A10 ground click on screen")
 	await _click_at(main.get_viewport(), ground)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.sketch_mode.active, "F3 A10 ground click started a sketch (status `%s`)" % _label(main))
 	if not main.sketch_mode.active:
 		return
@@ -657,8 +657,8 @@ func _f3_a10(ctx: FilmContext) -> void:
 				else main.get_viewport().gui_get_focus_owner().get_class()])
 	status_log.clear()
 	await _click_uv_local(ctx, Vector2(14, 9), "A10 Circle first click")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = main.sketch_mode
 	var dim := _dim_edit(chrome)
 	print("  F3 A10 after click status `%s` points=%d dim_focus=%s dist_focus=%s" % [
@@ -702,17 +702,17 @@ func _pick_option(ctx: FilmContext, option: OptionButton, index: int, desc: Stri
 		check(false, "%s option exists" % desc)
 		return
 	FilmUI.ensure_control_visible(option)
-	await host.process_frame
+	await suite.process_frame
 	await _click_control(ctx.main.get_viewport(), option)
 	var popup := option.get_popup()
 	if popup == null:
 		check(false, "%s popup" % desc)
 		return
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen := _item_screen_center(popup, index)
 	await _click_at(ctx.main.get_viewport(), screen)
-	await host.process_frame
+	await suite.process_frame
 	check(option.selected == index, "%s selected index %d (got %d)" % [desc, index, option.selected])
 
 
@@ -734,11 +734,11 @@ func _f4_save_finish(ctx: FilmContext) -> void:
 		return
 	await _press_rail(ctx, "Circle")
 	await _click_uv_local(ctx, Vector2(4, 3), "F4 circle centre")
-	await host.process_frame
+	await suite.process_frame
 	await _push_char(main.get_viewport(), "4")
 	await _push_key_local(main.get_viewport(), KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = main.sketch_chrome
 	var op: OptionButton = chrome.find_child("FinishOp", true, false)
 	var endb: OptionButton = chrome.find_child("FinishEnd", true, false)
@@ -747,7 +747,7 @@ func _f4_save_finish(ctx: FilmContext) -> void:
 	var opp: Button = chrome.opposite_face_button()
 	check(opp != null and opp.is_visible_in_tree(), "F4 Opposite face is visible")
 	await _click_control(main.get_viewport(), opp)
-	await host.process_frame
+	await suite.process_frame
 	var face_lbl: Label = chrome.find_child("UpToFaceLabel", true, false)
 	print("  F4 face label `%s` id `%s`" % [
 		str(face_lbl.text) if face_lbl != null else "", chrome.up_to_face_id])
@@ -762,11 +762,11 @@ func _f4_save_finish(ctx: FilmContext) -> void:
 			"F4 Distance reads 7 (got `%s`)" % _line_text(dist))
 	var thin: CheckButton = chrome.find_child("ThinFeature", true, false)
 	await _click_control(main.get_viewport(), thin)
-	await host.process_frame
+	await suite.process_frame
 	var flip: CheckButton = chrome.find_child("FlipSide", true, false)
 	check(flip != null and flip.is_visible_in_tree(), "F4 Flip is visible")
 	await _click_control(main.get_viewport(), flip)
-	await host.process_frame
+	await suite.process_frame
 	check(flip.button_pressed, "F4 flip is on")
 	var path := "/tmp/sx-replan16-fields.sxp"
 	main.current_path = path
@@ -777,9 +777,9 @@ func _f4_save_finish(ctx: FilmContext) -> void:
 	check(extrude != null and not extrude.disabled, "F4 Extrude enabled before save")
 	status_log.clear()
 	await _push_key_local(main.get_viewport(), KEY_S, 0, true)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var after: Dictionary = _finish_dict(chrome)
 	print("  F4 snapshot after %s" % str(after))
 	print("  F4 status after save `%s`" % _label(main))
@@ -791,6 +791,6 @@ func _f4_save_finish(ctx: FilmContext) -> void:
 	check(main.sketch_mode.active, "F4 still in the sketch after Save")
 	status_log.clear()
 	await _push_key_local(main.get_viewport(), KEY_Z, 0, true)
-	await host.process_frame
+	await suite.process_frame
 	check(_label(main).begins_with("Undo:"),
 			"F4 Ctrl+Z status begins Undo: (got `%s`)" % _label(main))

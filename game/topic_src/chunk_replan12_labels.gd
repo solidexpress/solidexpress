@@ -67,22 +67,22 @@ func _push_click(pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
 	down.position = pos
 	down.global_position = pos
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 ## Sketch view centred on the jaw head, about 90 mm across (the walk's _zoom).
@@ -96,8 +96,8 @@ func _frame_head(ctx: FilmContext, sm: SketchMode) -> void:
 	cam.pivot = ms.to_global(sm.to_model(HEAD)) if ms != null else sm.to_model(HEAD)
 	cam.distance = 90.0 / (2.0 * tan(deg_to_rad(cam.fov) * 0.5))
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _popup_up(ix: ViewportInteraction) -> bool:
@@ -109,20 +109,20 @@ func _reset(ix: ViewportInteraction, sm: SketchMode) -> void:
 		ix._dim_edit_popup.hide()
 	sm._ensure_click_targets()._set_selected([] as Array[String])
 	sm.set_tool(SketchMode.Tool.SELECT)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	await FilmUI.enter_sketch(ctx)
 	var sm: SketchMode = main.sketch_mode
 	var ix: ViewportInteraction = main.interaction
@@ -137,7 +137,7 @@ func _run() -> void:
 	check(wi >= 0 and ai >= 0, "jaw has a width label and an angle label (w=%d a=%d)" % [wi, ai])
 	if wi < 0 or ai < 0:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	var font_sizes := []
 	for child in sm._dimension_labels.get_children():
@@ -156,8 +156,8 @@ func _run() -> void:
 	await _frame_head(ctx, sm)
 	await _glyph_clicks(ctx, sm, ix, wi, ai, "orthographic")
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _glyph_clicks(ctx: FilmContext, sm: SketchMode, ix: ViewportInteraction, wi: int, ai: int,

@@ -31,16 +31,16 @@ func _story() -> void:
 func _boot() -> FilmContext:
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	var main = main_scene.instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	ctx.clock = FilmClock.new()
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	main.sketch_mode.status.connect(func(t: String) -> void: _log.append(t))
 	if main.timeline != null and main.timeline.property_panel != null:
 		main.timeline.property_panel.status.connect(func(t: String) -> void: _log.append(t))
@@ -55,7 +55,7 @@ func _build(ctx: FilmContext, radius_text: String) -> String:
 	await _zoom_local(ctx, Vector2.ZERO, 4.0)
 	await FilmUI.select_sketch_tool(ctx, ctx.main.sketch_mode, SketchMode.Tool.CIRCLE)
 	await FilmUI.click_sketch(ctx, ctx.main.sketch_mode, Vector2.ZERO, "circle centre")
-	await host.process_frame
+	await suite.process_frame
 	await _type_into_dim(ctx, "10")
 	check(_saw("Circle r=10.0000") or str(ctx.main.status_label.text).contains("Circle r=10.0000"),
 			"circle r=10 (got '%s')" % ctx.main.status_label.text)
@@ -66,63 +66,63 @@ func _build(ctx: FilmContext, radius_text: String) -> String:
 	check(dist != null, "finish DistanceLineEdit exists")
 	if dist != null:
 		_click_at(dist.get_global_rect().get_center(), ctx)
-		await host.process_frame
+		await suite.process_frame
 		_type_text(ctx.main.get_viewport(), "10")
-		await host.process_frame
+		await suite.process_frame
 	var extrude: Button = chrome.extrude_button()
 	_log.clear()
 	await FilmUI.click_control(ctx, extrude, FilmUICues.alert("Click", "Extrude"))
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Extrude Blind 10") or str(ctx.main.status_label.text).contains("Extrude Blind 10"),
 			"Extrude Blind 10 (got '%s')" % ctx.main.status_label.text)
 	var ex := _extrude_id(ctx)
 	check(ex != "", "extrude feature exists")
 	await _key(ctx, KEY_ESCAPE)
 	await _key(ctx, KEY_ESCAPE)
-	await host.process_frame
+	await suite.process_frame
 	if ctx.view.doc.body_ids().is_empty():
 		check(false, "extrude produced a body")
 		return ""
 	var body: String = ctx.view.doc.body_ids()[0]
 	await _key(ctx, KEY_3)
 	await _key(ctx, KEY_F)
-	await host.process_frame
+	await suite.process_frame
 	var on_part := FilmUI.model_to_screen(ctx, Vector3(0, 0, 5))
 	_click_at(on_part, ctx)
-	await host.process_frame
+	await suite.process_frame
 	ctx.view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	var fillet := ctx.main.interaction.find_child("StripFillet", true, false) as Button
 	if fillet == null:
 		fillet = FilmUI.find_button(ctx.main, "Fillet")
 	check(fillet != null, "Fillet button is visible")
 	if fillet != null:
 		await FilmUI.click_control(ctx, fillet, FilmUICues.alert("Click", "Fillet"))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(ctx.main.ops_panel._pending == OpsPanel.Pending.FILLET_EDGES,
 			"Fillet is armed (status '%s')" % ctx.main.status_label.text)
 	var radius := _radius_edit(ctx)
 	if radius != null:
 		_click_at(radius.get_global_rect().get_center(), ctx)
-		await host.process_frame
+		await suite.process_frame
 		_type_text(ctx.main.get_viewport(), radius_text)
 		await _key(ctx, KEY_ENTER)
-		await host.process_frame
+		await suite.process_frame
 	var face := FilmUI.model_to_screen(ctx, Vector3(0, 0, 10))
 	_click_at(face, ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(str(ctx.main.status_label.text).contains("edge"),
 			"top face selects edges (got '%s')" % ctx.main.status_label.text)
 	ctx.main.interaction.return_viewport_keys()
-	await host.process_frame
+	await suite.process_frame
 	await _key(ctx, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var n := _count_type(ctx, "fillet")
 	check(n >= 1, "fillet r%s committed (got %d, status '%s')" % [radius_text, n, ctx.main.status_label.text])
 	return ex
@@ -141,7 +141,7 @@ func _case_prefix(ctx: FilmContext, ex: String) -> void:
 	_log.clear()
 	_type_text(ctx.main.get_viewport(), "1")
 	for _i in 300:
-		await host.process_frame
+		await suite.process_frame
 	var blob := _blob(ctx)
 	check(not blob.contains("Preview: distance = 1.0"),
 			"prefix 1 has no Preview: distance = 1.0 (got '%s')" % blob)
@@ -163,14 +163,14 @@ func _case_enter(ctx: FilmContext, ex: String) -> void:
 		return
 	_log.clear()
 	_type_text(ctx.main.get_viewport(), "4")
-	await host.process_frame
+	await suite.process_frame
 	check(str(edit.text).contains("14"), "the line reads 14 (got '%s')" % edit.text)
 	check(is_equal_approx(_param(ctx, ex, "distance"), 10.0),
 			"14 is not written before Enter (got %.3f)" % _param(ctx, ex, "distance"))
 	_log.clear()
 	await _key(ctx, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Preview: distance = 14.0") or str(ctx.main.status_label.text).contains("Preview: distance = 14.0"),
 			"Enter previews distance 14.0 (got '%s')" % ctx.main.status_label.text)
 	check(is_equal_approx(_param(ctx, ex, "distance"), 14.0),
@@ -178,7 +178,7 @@ func _case_enter(ctx: FilmContext, ex: String) -> void:
 	check(_count_type(ctx, "fillet") >= 1, "the fillet survives distance 14")
 	if ctx.main.timeline.property_panel != null and ctx.main.timeline.property_panel.visible:
 		ctx.main.timeline.property_panel.commit()
-		await host.process_frame
+		await suite.process_frame
 
 
 func _case_esc_and_focus(ctx: FilmContext, ex: String) -> void:
@@ -190,10 +190,10 @@ func _case_esc_and_focus(ctx: FilmContext, ex: String) -> void:
 	var before := _param(ctx, ex, "distance")
 	_log.clear()
 	_type_text(ctx.main.get_viewport(), "1")
-	await host.process_frame
+	await suite.process_frame
 	await _key(ctx, KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Edits cancelled") or str(ctx.main.status_label.text) == "Edits cancelled",
 			"Esc says Edits cancelled (got '%s')" % ctx.main.status_label.text)
 	check(is_equal_approx(_param(ctx, ex, "distance"), before),
@@ -205,14 +205,14 @@ func _case_esc_and_focus(ctx: FilmContext, ex: String) -> void:
 		return
 	_log.clear()
 	_type_text(ctx.main.get_viewport(), "1")
-	await host.process_frame
+	await suite.process_frame
 	_type_text(ctx.main.get_viewport(), "2")
-	await host.process_frame
+	await suite.process_frame
 	var previews := _count_needle("Preview: distance")
 	_click_at(Vector2(1100, 500), ctx)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(is_equal_approx(_param(ctx, ex, "distance"), 12.0),
 			"focus-exit commits 12 (got %.3f)" % _param(ctx, ex, "distance"))
 	var after := _count_needle("Preview: distance")
@@ -237,15 +237,15 @@ func _case_arrows_and_burst(ctx: FilmContext, ex: String) -> void:
 			"▲ / ▼ sit in the spin gutter")
 	_log.clear()
 	_click_at(up, ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(is_equal_approx(_param(ctx, ex, "distance"), before + 1.0),
 			"▲ commits %.3f (got %.3f)" % [before + 1.0, _param(ctx, ex, "distance")])
 	check(_saw("Preview: distance"), "▲ emits a preview")
 	var mid := _param(ctx, ex, "distance")
 	_click_at(down, ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(is_equal_approx(_param(ctx, ex, "distance"), mid - 1.0),
 			"▼ commits %.3f (got %.3f)" % [mid - 1.0, _param(ctx, ex, "distance")])
 	edit = _distance_edit(ctx)
@@ -256,11 +256,11 @@ func _case_arrows_and_burst(ctx: FilmContext, ex: String) -> void:
 		return
 	_log.clear()
 	_type_text(ctx.main.get_viewport(), "14")
-	await host.process_frame
+	await suite.process_frame
 	var burst_previews := _count_needle("Preview: distance = 14")
 	await _key(ctx, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_count_needle("Preview: distance = 14") - burst_previews == 1,
 			"burst 14 previews once on Enter")
 	check(is_equal_approx(_param(ctx, ex, "distance"), 14.0),
@@ -282,7 +282,7 @@ func _case_tight_fillet(ctx: FilmContext) -> void:
 	_log.clear()
 	_type_text(ctx.main.get_viewport(), "1")
 	for _i in 60:
-		await host.process_frame
+		await suite.process_frame
 	var blob := _blob(ctx)
 	check(not blob.contains("Value rejected"), "tight prefix has no Value rejected (got '%s')" % blob)
 	check(not blob.contains("regenerate stopped"), "tight prefix has no regenerate stopped")
@@ -295,18 +295,18 @@ func _case_tight_fillet(ctx: FilmContext) -> void:
 func _open_distance(ctx: FilmContext, ex: String) -> LineEdit:
 	ctx.main.show_timeline = true
 	ctx.main._update_panel_visibility()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var tl: TimelinePanel = ctx.main.timeline
 	tl.refresh()
-	await host.process_frame
+	await suite.process_frame
 	var btn := _row_button(tl, ex)
 	if btn == null:
 		check(false, "extrude row is visible")
 		return null
 	var pos := btn.get_global_rect().get_center()
 	_motion(ctx, pos)
-	await host.process_frame
+	await suite.process_frame
 	ctx.main._clock_override_msec = 200000
 	_click_at(pos, ctx)
 	ctx.main._clock_override_msec = 200080
@@ -325,10 +325,10 @@ func _open_distance(ctx: FilmContext, ex: String) -> LineEdit:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	ctx.main._clock_override_msec = -1
 	return _distance_edit(ctx)
 
@@ -376,14 +376,14 @@ func _file_new(ctx: FilmContext) -> void:
 	await FilmUI.activate_menu_id(ctx, btn, 0, FilmUICues.alert("Click", "File New"))
 	var dlg: ConfirmationDialog = ctx.main.confirm_dialog
 	for _i in 8:
-		await host.process_frame
+		await suite.process_frame
 		if dlg != null and dlg.visible:
 			break
 	if dlg != null and dlg.visible:
 		var ok := dlg.get_ok_button()
 		if ok != null:
 			await FilmUI.click_control(ctx, ok, FilmUICues.alert("Click", "Discard"))
-		await host.process_frame
+		await suite.process_frame
 
 
 func _rim_candidates(ctx: FilmContext, body: String) -> Array[Vector2]:
@@ -477,10 +477,10 @@ func _type_into_dim(ctx: FilmContext, text: String) -> void:
 		check(false, "DimLineEdit")
 		return
 	_click_at(edit.get_global_rect().get_center(), ctx)
-	await host.process_frame
+	await suite.process_frame
 	_type_text(ctx.main.get_viewport(), text)
 	await _key(ctx, KEY_ENTER)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type_text(vp: Viewport, text: String) -> void:
@@ -496,7 +496,7 @@ func _type_text(vp: Viewport, text: String) -> void:
 func _key(ctx: FilmContext, code: Key) -> void:
 	_key_vp(ctx.main.get_viewport(), code, 0)
 	_key_up(ctx.main.get_viewport(), code)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _key_vp(vp: Viewport, code: Key, unicode: int) -> void:
@@ -544,14 +544,14 @@ func _pick_option(ctx: FilmContext, opt: OptionButton, index: int) -> void:
 		return
 	await FilmUI.click_control(ctx, opt, FilmUICues.alert("Click", "option"))
 	opt.show_popup()
-	await host.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = opt.get_popup()
 	if popup == null:
 		return
 	popup.reset_size()
 	var y := popup.size.y * (float(index) + 0.5) / maxf(float(popup.item_count), 1.0)
 	_click_at(Vector2(popup.position) + Vector2(popup.size.x * 0.5, y), ctx)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _zoom_local(ctx: FilmContext, uv: Vector2, ppm: float) -> void:
@@ -572,5 +572,5 @@ func _zoom_local(ctx: FilmContext, uv: Vector2, ppm: float) -> void:
 	var size_mm := 800.0 / ppm
 	cam.distance = size_mm / (2.0 * tan(deg_to_rad(cam.fov) * 0.5))
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

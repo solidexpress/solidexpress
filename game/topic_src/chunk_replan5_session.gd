@@ -51,7 +51,7 @@ func test_discard_open_profile_then_circle() -> void:
 	await _select_tool(ctx, "Rectangle")
 	await _click_uv_local(ctx, Vector2(0, 0), "Rect corner A")
 	await _click_uv_local(ctx, Vector2(40, 30), "Rect corner B")
-	await host.process_frame
+	await suite.process_frame
 	var n_lines := _count_profile_lines(sm)
 	check(n_lines >= 4, "rectangle has four edges (got %d)" % n_lines)
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
@@ -59,9 +59,9 @@ func test_discard_open_profile_then_circle() -> void:
 	var ex_btn: Button = chrome.extrude_button()
 	check(ex_btn != null and ex_btn.is_visible_in_tree(), "Extrude is visible")
 	await _x11_click(ex_btn)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not sm.active, "Extrude left sketch mode")
 	check(ctx.view.doc.body_ids().size() >= 1, "extrude created a body")
 	var body := ""
@@ -74,11 +74,11 @@ func test_discard_open_profile_then_circle() -> void:
 	check(row != null and row.is_visible_in_tree(), "sketch row is visible")
 	if row != null:
 		await _x11_double_click(row)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	if ctx.main.has_method("_update_left_rail"):
 		ctx.main._update_left_rail()
-	await host.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm.active, "timeline double-click reopened the sketch")
 	check(sm.editing_fid == sketch_fid, "editing_fid is the reopened sketch")
@@ -89,16 +89,16 @@ func test_discard_open_profile_then_circle() -> void:
 	for mid in edge_mids:
 		await _zoom(ctx, sm.to_model(mid), 50.0)
 		await _click_uv_local(ctx, mid, "Select rectangle edge")
-		await host.process_frame
+		await suite.process_frame
 		if sm.selected.size() >= 1:
 			break
 	if sm.selected.is_empty() and not edge_mids.is_empty():
 		await _click_uv_local(ctx, edge_mids[0], "Select rectangle edge again")
-		await host.process_frame
+		await suite.process_frame
 	check(sm.selected.size() >= 1, "one rectangle edge is selected (got %d)" % sm.selected.size())
 	var before_ids := sm.sketch.entity_ids() if sm.sketch != null else PackedStringArray()
 	await _press_delete(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var after_ids := sm.sketch.entity_ids() if sm.sketch != null else PackedStringArray()
 	check(after_ids.size() < before_ids.size(), "Delete removed the selected edge")
 	check(not SketchMode.profile_is_closed(sm.sketch), "profile is open after Delete")
@@ -110,8 +110,8 @@ func test_discard_open_profile_then_circle() -> void:
 	var r: Rect2 = exit_btn.get_global_rect()
 	var pos := Vector2(r.position.x + 16.0, r.get_center().y)
 	await _x11_click_screen(ctx.main.get_viewport(), pos)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	var status_text := str(ctx.main.status_label.text)
 	check(not sm.active, "Exit Sketch left the session (active is false)")
@@ -135,7 +135,7 @@ func test_discard_open_profile_then_circle() -> void:
 	status_log.clear()
 	await _click_uv_local(ctx, Vector2(0, 0), "Circle centre")
 	await _click_uv_local(ctx, Vector2(8, 0), "Circle rim")
-	await host.process_frame
+	await suite.process_frame
 	status_text = str(ctx.main.status_label.text)
 	check(status_text.contains("Circle") or _status_has("Circle"),
 			"status contains Circle (got '%s')" % status_text)
@@ -144,15 +144,15 @@ func test_discard_open_profile_then_circle() -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	if not main.sketch_mode.status.is_connected(_on_status):
 		main.sketch_mode.status.connect(_on_status)
@@ -163,8 +163,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -204,7 +204,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _x11_double_click(ctrl: Control) -> void:
@@ -228,7 +228,7 @@ func _x11_double_click(ctrl: Control) -> void:
 		up.position = pos
 		up.global_position = pos
 		vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _press_delete(ctx: FilmContext) -> void:
@@ -243,7 +243,7 @@ func _press_delete(ctx: FilmContext) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and sm.selected.size() > 0:
 		var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Delete")
@@ -257,40 +257,40 @@ func _start_ground_sketch(ctx: FilmContext, ground := Vector3(22, 18, 0)) -> voi
 		return
 	if ctx.view != null:
 		ctx.view.select_entity("", "")
-	await host.process_frame
+	await suite.process_frame
 	await _zoom(ctx, ground, 80.0)
 	var sketch_btn := FilmUI.find_palette_sketch_button(ctx.main)
 	check(sketch_btn != null and sketch_btn.is_visible_in_tree(), "Sketch control is visible")
 	await _x11_click(sketch_btn)
-	await host.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	if sm != null and sm.active:
 		return
 	var screen := FilmUI.model_to_screen(ctx, ground)
 	check(FilmUI.require_on_screen(ctx, screen, "ground pick"), "ground pick is on screen")
 	await _x11_click_screen(ctx.main.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _select_tool(ctx: FilmContext, label: String) -> void:
 	if ctx.main.has_method("_update_left_rail"):
 		ctx.main._update_left_rail()
-		await host.process_frame
+		await suite.process_frame
 	var b := FilmUI.find_sketch_tool_button(ctx.main, label)
 	check(b != null and b.is_visible_in_tree(), "%s tool is visible" % label)
 	if b != null:
 		await _aim_then_click(b)
-		await host.process_frame
+		await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and not _tool_is(sm, label):
 		var key := _tool_hotkey(label)
 		if key != KEY_NONE:
 			await _press_key(ctx.main.get_viewport(), key)
-			await host.process_frame
+			await suite.process_frame
 	if sm != null and not _tool_is(sm, label):
 		await FilmUI.select_sketch_tool(ctx, sm, _tool_enum(label))
-		await host.process_frame
+		await suite.process_frame
 	check(sm == null or _tool_is(sm, label), "%s tool is active" % label)
 
 
@@ -301,7 +301,7 @@ func _aim_then_click(ctrl: Control) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_click_screen(vp, pos)
 
 
@@ -356,7 +356,7 @@ func _press_key(vp: Viewport, key: Key) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _line_mids(sm: SketchMode) -> Array[Vector2]:
@@ -376,7 +376,7 @@ func _line_mids(sm: SketchMode) -> Array[Vector2]:
 func _show_timeline(ctx: FilmContext) -> void:
 	if ctx.main.show_timeline:
 		ctx.main._update_panel_visibility()
-		await host.process_frame
+		await suite.process_frame
 		return
 	var btn := _menu_button(ctx.main, "View")
 	check(btn != null and btn.is_visible_in_tree(), "View menu is visible")
@@ -384,8 +384,8 @@ func _show_timeline(ctx: FilmContext) -> void:
 		return
 	await _x11_click(btn)
 	btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	check(popup != null and popup.visible, "View popup is visible")
 	if popup == null:
@@ -394,15 +394,15 @@ func _show_timeline(ctx: FilmContext) -> void:
 	if popup.has_method("scroll_to_item") and idx >= 0:
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen := _item_screen_center(popup, idx)
-	await _x11_click_screen(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _x11_click_screen(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.main.show_timeline, "View → Timeline opened")
 	if ctx.main.timeline != null:
 		ctx.main.timeline.refresh()
-		await host.process_frame
+		await suite.process_frame
 
 
 func _menu_button(main, title: String) -> MenuButton:
@@ -475,7 +475,7 @@ func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 	check(FilmUI.require_on_screen(ctx, screen, desc), "sketch click on screen: %s" % desc)
 	var vp: Viewport = ctx.main.get_viewport()
 	await _x11_click_screen(vp, screen)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _zoom(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void:
@@ -506,8 +506,8 @@ func _zoom(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void:
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 func _x11_click(ctrl: Control) -> void:
 	var pos := ctrl.get_global_rect().get_center()
@@ -533,6 +533,6 @@ func _x11_click_screen(vp: Viewport, pos: Vector2, double_click: bool = false) -
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 

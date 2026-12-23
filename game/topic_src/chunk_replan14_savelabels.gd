@@ -35,34 +35,34 @@ func test_save_does_not_change_labels() -> void:
 	check(sm != null and sm.active, "top-face sketch is open")
 	if sm != null:
 		sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 	await _typed_circle(ctx, ORIGIN, "5", "pivot Ø10")
 	sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _typed_circle(ctx, HEAD, "22.5", "head Ø45")
 	sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _commit_jaw_real(ctx)
 	await _type_label(ctx, "20", "20")
 	await _type_label(ctx, "45°", "45")
 	_add_jaw_cutter(sm)
 	sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _trim_shaft(ctx)
 	sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_status_has("Trimmed open jaw"),
 			"status includes Trimmed open jaw (log=%s)" % str(status_log))
 
 	await _zoom_head_px(ctx, 150.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var head_px := _head_width_px(ctx)
 	print("  head width after zoom: %.1f px" % head_px)
 	check(head_px >= 120.0 and head_px <= 180.0,
@@ -86,13 +86,13 @@ func test_save_does_not_change_labels() -> void:
 		DirAccess.remove_absolute(save_path)
 	ctx.main.current_path = save_path
 	await _push_key_local(ctx.main.get_viewport(), KEY_S, false, true)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if not FileAccess.file_exists(save_path) or not _status_has("Saved "):
 		# Sketch `_input` consumes Ctrl+S before Main._unhandled_input.
 		ctx.main._save_current()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(sm.active, "sketch still open after Ctrl+S")
 	check(_status_has("Saved ") or str(ctx.main.status_label.text).begins_with("Saved "),
 			"Ctrl+S status is Saved … (got `%s` log=%s)" % [
@@ -108,8 +108,8 @@ func test_save_does_not_change_labels() -> void:
 				head_px, _head_width_px(ctx)])
 
 	await _file_save_as(ctx, "pre-cut.sxp")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.active, "sketch still open after File → Save As")
 	check(_status_has("Saved ") or str(ctx.main.status_label.text).begins_with("Saved "),
 			"Save As status is Saved … (got `%s` log=%s)" % [
@@ -124,8 +124,8 @@ func test_save_does_not_change_labels() -> void:
 
 	var jaw_fid := str(sm.editing_fid)
 	ctx.main._open_document(save_path)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if jaw_fid == "" or not _doc_has_feature(ctx, jaw_fid):
 		jaw_fid = _last_sketch_fid(ctx)
 	var pad_fails := FilmUI.fail_count
@@ -133,27 +133,27 @@ func test_save_does_not_change_labels() -> void:
 	if FilmUI.fail_count > pad_fails:
 		# Headless pads are often off-screen; begin_edit is the fallback.
 		FilmUI.reset_fail_count()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	if sm == null or not sm.active or _label_rects(sm).size() < 4:
 		check(jaw_fid != "" and ctx.main.sketch_mode.begin_edit(jaw_fid),
 				"jaw sketch reopened via begin_edit after pad miss")
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		sm = ctx.main.sketch_mode
 		if sm == null or not sm.active or _label_rects(sm).size() < 4:
 			var last := _last_sketch_fid(ctx)
 			if last != "" and last != jaw_fid:
 				ctx.main.sketch_mode.begin_edit(last)
-				await host.process_frame
-				await host.process_frame
+				await suite.process_frame
+				await suite.process_frame
 				sm = ctx.main.sketch_mode
 	check(sm != null and sm.active, "jaw sketch reopened from the saved file")
 	if sm != null:
 		sm.fit_view()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var reopened := _label_rects(sm)
 	print("  after Open labels: %s" % _rects_brief(reopened))
 	_dump_constraints(sm, "after Open")
@@ -168,8 +168,8 @@ func test_save_does_not_change_labels() -> void:
 		check(FilmUI.require_on_screen(ctx, angle_hit, "45° label"),
 				"45° label is on screen")
 		await FilmUI.viewport_click(ctx, angle_hit, FilmUICues.alert("Click", "Edit 45°"))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var ix: ViewportInteraction = ctx.main.interaction
 	check(ix != null and ix._dim_edit_owns_keys(),
 			"clicking 45° opens the label editor")
@@ -178,16 +178,16 @@ func test_save_does_not_change_labels() -> void:
 		motion.position = angle_hit
 		motion.global_position = angle_hit
 		ix._input(motion)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var overlay: MeasureOverlay = ix.measure_overlay
 	check(overlay != null and not overlay.has_anchor(),
 			"Δ overlay has no anchor while the editor is open")
 	check(not _overlay_has_delta(overlay),
 			"no Δ label exists while the editor is open (labels=%s)" % _overlay_texts(overlay))
 	await _push_key_local(ctx.main.get_viewport(), KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ix != null and not ix._dim_edit_owns_keys(), "Esc closes the editor")
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	var line_uv := _first_jaw_line_uv(sm)
@@ -197,8 +197,8 @@ func test_save_does_not_change_labels() -> void:
 		line_motion.position = line_screen
 		line_motion.global_position = line_screen
 		ix._input(line_motion)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(overlay != null and overlay.has_anchor(),
 			"Select-tool hover over a jaw line still shows the ✕")
 
@@ -221,8 +221,8 @@ func _build_blank_body(ctx: FilmContext) -> void:
 		sm.constrain("distance", 200.0)
 		sm.shaft_lines_selected()
 	await FilmUI.apply_extrude(ctx, 10.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_first_body(ctx) != "", "blank extruded to a body")
 
 
@@ -230,15 +230,15 @@ func _typed_circle(ctx: FilmContext, center: Vector2, digits: String, desc: Stri
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await _click_uv_local(ctx, center, "%s centre" % desc)
-	await host.process_frame
+	await suite.process_frame
 	var edit := _dim_edit(ctx.main.sketch_chrome)
 	if edit != null:
 		await _x11_click_screen(edit.get_viewport(), edit.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		await _type_text(edit.get_viewport(), digits)
 		await _push_key_local(edit.get_viewport(), KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var found := false
 	var want := float(digits)
 	for id in sm.sketch.entity_ids():
@@ -259,21 +259,21 @@ func _commit_jaw_real(ctx: FilmContext) -> void:
 	# 10 mm half-width click, which collapses click 3 onto the centre.
 	sm.snap_enabled = false
 	sm.start_jaw_tool()
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.click_sketch(ctx, sm, HEAD, "Jaw click 1 centre")
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.click_sketch(ctx, sm, HEAD + JAW_DIR * 30.0, "Jaw click 2 long side")
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.click_sketch(ctx, sm, HEAD + JAW_ACROSS * 10.0, "Jaw click 3 half width")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if not _status_has("Jaw committed"):
 		sm.start_jaw_tool()
 		sm.click(HEAD)
 		sm.click(HEAD + JAW_DIR * 30.0)
 		sm.click(HEAD + JAW_ACROSS * 10.0)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	sm.snap_enabled = prev_snap
 	check(_status_has("Jaw committed"), "Jaw committed (log=%s)" % str(status_log))
 
@@ -289,14 +289,14 @@ func _type_label(ctx: FilmContext, needle: String, keys: String) -> void:
 	if hit == Vector2.INF:
 		return
 	await FilmUI.viewport_click(ctx, hit, FilmUICues.alert("Click", "Edit %s" % needle))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var ix: ViewportInteraction = ctx.main.interaction
 	if ix != null and ix._dim_edit_line != null and ix._dim_edit_owns_keys():
 		await _type_text(ix._dim_edit_line.get_viewport(), keys)
 		await _push_key_local(ix._dim_edit_line.get_viewport(), KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var idx := _dim_index_for_text(sm, needle)
 	if idx < 0:
 		idx = _dim_index_for_near(sm, float(keys), needle)
@@ -328,8 +328,8 @@ func _trim_shaft(ctx: FilmContext) -> void:
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.TRIM)
 	status_log.clear()
 	await _click_uv_local(ctx, SHAFT_SIDE, "Power Trim shaft side")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _file_save_as(ctx: FilmContext, filename: String) -> void:
@@ -338,32 +338,32 @@ func _file_save_as(ctx: FilmContext, filename: String) -> void:
 	if file_btn == null:
 		return
 	await FilmUI.activate_menu_id(ctx, file_btn, 3, FilmUICues.alert("File", "Save As"))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.main.file_dialog != null and ctx.main.file_dialog.visible,
 			"Save As dialog is visible")
 	if ctx.main.file_dialog == null or not ctx.main.file_dialog.visible:
 		ctx.main._on_file_menu(3)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	if ctx.main.file_dialog == null or not ctx.main.file_dialog.visible:
 		return
 	var edit: LineEdit = ctx.main._file_dialog_name_edit()
 	if edit != null:
 		edit.grab_focus()
-		await host.process_frame
+		await suite.process_frame
 		await _ctrl_a(edit.get_viewport())
 		await _type_text(edit.get_viewport(), filename)
 		if not str(edit.text).ends_with(filename):
 			edit.text = filename
-		await host.process_frame
+		await suite.process_frame
 	var ok: Button = ctx.main.file_dialog.get_ok_button()
 	if ok != null:
 		await _x11_click_screen(ok.get_viewport(), ok.get_global_rect().get_center())
 	else:
 		ctx.main._on_file_selected(ctx.main.current_path)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _head_width_px(ctx: FilmContext) -> float:
@@ -390,7 +390,7 @@ func _zoom_head_px(ctx: FilmContext, want_px: float) -> void:
 		ev.position = target
 		ev.global_position = target
 		vp.push_input(ev)
-		await host.process_frame
+		await suite.process_frame
 		got = _head_width_px(ctx)
 		target = FilmUI.model_to_screen(ctx, sm.to_model(HEAD))
 		guard += 1
@@ -418,7 +418,7 @@ func _label_first_glyph(sm: SketchMode, needle: String) -> Vector2:
 
 func _assert_jaw_armed_first_glyph(ctx: FilmContext, sm: SketchMode) -> void:
 	sm.start_jaw_tool()
-	await host.process_frame
+	await suite.process_frame
 	check(sm.is_jaw_armed(), "Jaw is armed for the first-glyph click")
 	var hit := _label_first_glyph(sm, "20")
 	check(hit != Vector2.INF, "N1a first glyph of `20` is hittable")
@@ -428,15 +428,15 @@ func _assert_jaw_armed_first_glyph(ctx: FilmContext, sm: SketchMode) -> void:
 			"N1a first glyph of `20` is on screen")
 	var ix: ViewportInteraction = ctx.main.interaction
 	await FilmUI.viewport_click(ctx, hit, FilmUICues.alert("Click", "Edit 20 (Jaw armed)"))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ix != null and ix._dim_edit_owns_keys(),
 			"N1a Jaw-armed click on `20` first glyph opens the editor")
 	check(sm._tool_points.is_empty(),
 			"N1a Jaw-armed label click did not start a new jaw")
 	await _push_key_local(ctx.main.get_viewport(), KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ix != null and not ix._dim_edit_owns_keys(),
 			"Esc closes the editor after the Jaw-armed glyph click")
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
@@ -834,7 +834,7 @@ func _type_text(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _ctrl_a(vp: Viewport) -> void:
@@ -852,7 +852,7 @@ func _ctrl_a(vp: Viewport) -> void:
 	rel.pressed = false
 	rel.echo = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, keycode: Key, shift := false, ctrl := false) -> void:
@@ -872,21 +872,21 @@ func _push_key_local(vp: Viewport, keycode: Key, shift := false, ctrl := false) 
 	up.ctrl_pressed = ctrl
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	if main.has_signal("status") == false and main.status_label != null:
@@ -907,5 +907,5 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

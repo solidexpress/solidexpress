@@ -30,8 +30,8 @@ func _rows_a_and_c2() -> void:
 	sm.sketch.add_line(0, 20, 0, 0)
 	sm.sketch.add_circle(80, 10, 6)
 	sm._redraw()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chips := _chips(chrome)
 	check(chrome._contour_bar.visible and chips.size() == 2, "A1 bar visible with 2 chips (n=%d vis=%s)" % [
 			chips.size(), chrome._contour_bar.visible])
@@ -104,7 +104,7 @@ func _rows_a_and_c2() -> void:
 	var ids_before: int = sm.sketch.entity_ids().size()
 	status_log.clear()
 	await _x11_click_screen(vp, chips[0].get_global_rect().get_center())
-	await host.process_frame
+	await suite.process_frame
 	check(sm.sketch.entity_ids().size() == ids_before, "A4 sketch entities unchanged")
 	check(_same_ints(chrome._selected_contours, [1]),
 			"A4 chrome._selected_contours == [1] (got %s)" % str(chrome._selected_contours))
@@ -122,7 +122,7 @@ func _rows_a_and_c2() -> void:
 	status_log.clear()
 	chips = _chips(chrome)
 	await _x11_click_screen(vp, chips[0].get_global_rect().get_center())
-	await host.process_frame
+	await suite.process_frame
 	if has_state:
 		var st5: Dictionary = sm.contour_highlight_state()
 		var fills5: Array = st5.get("fills", [])
@@ -162,14 +162,14 @@ func _rows_a_and_c2() -> void:
 	var sketch_btn := FilmUI.find_palette_sketch_button(ctx.main)
 	if chamfer != null and chamfer.is_visible_in_tree():
 		await _x11_click_screen(vp, chamfer.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 	if sketch_btn != null and sketch_btn.is_visible_in_tree():
 		await _x11_click_screen(vp, sketch_btn.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 	var rail := _visible_button(ctx.main, "Select")
 	if rail != null:
 		await _x11_click_screen(vp, rail.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 	check(_same_strs(sm.selected, selected_on), "C2 selected unchanged (got %s)" % str(sm.selected))
 	check(_colors_equal(colors_on, _line_colors(sm)), "C2 entity line colours unchanged after Chamfer / Sketch")
 	await _shutdown(ctx)
@@ -188,8 +188,8 @@ func _rows_b() -> void:
 	sm.sketch.add_circle(80, 10, 6)
 	sm.sketch.add_circle(20, 10, 5)
 	sm._redraw()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chips := _chips(chrome)
 	check(chrome._contour_bar.visible and chips.size() == 2, "B1 bar still 2 chips (n=%d)" % chips.size())
 	var outlines: Array = sm.sketch.contour_outlines() if sm.sketch.has_method("contour_outlines") else []
@@ -210,8 +210,8 @@ func _rows_b() -> void:
 	if drop != "":
 		sm.sketch.remove_entity(drop)
 	sm._redraw()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not chrome._contour_bar.visible, "B2 bar hides when one region remains")
 	if sm.has_method("contour_highlight_state"):
 		var st: Dictionary = sm.contour_highlight_state()
@@ -235,14 +235,14 @@ func _row_c1() -> void:
 	sm.sketch.add_line(0, 20, 0, 0)
 	sm.sketch.add_circle(80, 10, 6)
 	sm._redraw()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var vp: Viewport = ctx.main.get_viewport()
 	var chips := _chips(chrome)
 	check(chips.size() == 2, "C1 two chips before extrude")
 	if chips.size() >= 1:
 		await _x11_click_screen(vp, chips[0].get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 	check(_same_ints(chrome._selected_contours, [1]),
 			"C1 chip 1 off leaves contours [1] (got %s)" % str(chrome._selected_contours))
 	var dist: SpinBox = chrome.find_child("DistanceSpin", true, false)
@@ -250,19 +250,19 @@ func _row_c1() -> void:
 	if dist != null:
 		var edit := dist.get_line_edit()
 		await _x11_click_screen(vp, edit.get_global_rect().get_center())
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		await _push_key_local(vp, KEY_1, 49)
 		await _push_key_local(vp, KEY_0, 48)
-		await host.process_frame
+		await suite.process_frame
 		check(edit.text.contains("10"), "C1 Distance field reads 10 (got `%s`)" % edit.text)
 	var ex := chrome.extrude_button()
 	check(ex != null and ex.is_visible_in_tree(), "C1 Extrude button visible")
 	if ex != null:
 		await _x11_click_screen(vp, ex.get_global_rect().get_center())
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var ids: PackedStringArray = ctx.view.doc.body_ids()
 	check(ids.size() == 1, "C1 one new body (n=%d)" % ids.size())
 	if ids.size() == 1:
@@ -287,8 +287,8 @@ func _row_d1() -> void:
 	sm.sketch.add_circle(0, 0, 10)
 	sm.sketch.add_line(-10, 0, 10, 0)
 	sm._redraw()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chips := _chips(chrome)
 	check(chips.size() == 2, "D1 two chips for the chorded circle (n=%d)" % chips.size())
 	var vp: Viewport = ctx.main.get_viewport()
@@ -420,7 +420,7 @@ func _colors_equal(a: PackedColorArray, b: PackedColorArray) -> bool:
 
 
 func _visible_button(root: Node, text: String) -> Button:
-	for c in host.root.find_children("*", "Button", true, false):
+	for c in suite.root.find_children("*", "Button", true, false):
 		var b := c as Button
 		if b != null and b.is_visible_in_tree() and str(b.text) == text:
 			return b
@@ -450,8 +450,8 @@ func _hover_screen(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, code: int, unicode: int = 0) -> void:
@@ -463,21 +463,21 @@ func _push_key_local(vp: Viewport, code: int, unicode: int = 0) -> void:
 		ev.pressed = pressed
 		ev.echo = false
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	main.sketch_mode.status.connect(_on_status)
 	return ctx
@@ -487,5 +487,5 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

@@ -38,7 +38,7 @@ func test_cut_guard() -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	sm.sketch.add_circle(0.0, 0.0, 50.0)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
+	await suite.process_frame
 	var doc = ctx.view.doc
 	var body: String = doc.body_ids()[0]
 	var base_vol := _volume(doc, body)
@@ -48,12 +48,12 @@ func test_cut_guard() -> void:
 	var extrudes_before := _extrude_count(doc)
 
 	ctx.main._start_sketch_on_face(top, body)
-	await host.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	var big: String = sm.sketch.add_circle(0.0, 0.0, 45.0)
 	status_log.clear()
 	sm.finish_extrude(10.0, "cut", "blind", 0.0, "one_side", false, [])
-	await host.process_frame
+	await suite.process_frame
 	check(_status_has("Cut would remove 81% of the body"), "an 81%% cut gets the named refuse (log: %s)" % str(status_log))
 	check(sm.active, "the sketch session stays open after the refuse")
 	check(_extrude_count(doc) == extrudes_before, "the refused cut leaves no extrude feature")
@@ -63,7 +63,7 @@ func test_cut_guard() -> void:
 	sm.sketch.add_circle(200.0, 0.0, 5.0)
 	status_log.clear()
 	sm.finish_extrude(10.0, "cut", "blind", 0.0, "one_side", false, [])
-	await host.process_frame
+	await suite.process_frame
 	check(_status_has("Cut removed nothing"), "a contour off the body gets the named refuse (log: %s)" % str(status_log))
 	check(sm.active and _extrude_count(doc) == extrudes_before, "nothing was cut and the session is open")
 
@@ -72,8 +72,8 @@ func test_cut_guard() -> void:
 	sm.sketch.add_circle(0.0, 0.0, 5.0)
 	status_log.clear()
 	sm.finish_extrude(10.0, "cut", "blind", 0.0, "one_side", false, [])
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not sm.active, "a small hole is accepted and the session ends")
 	check(_extrude_count(doc) == extrudes_before + 1, "the hole adds exactly one extrude feature")
 	var want := base_vol - PI * 25.0 * 10.0
@@ -90,15 +90,15 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	main.sketch_mode.status.connect(_on_status)
 	return ctx
@@ -108,8 +108,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:

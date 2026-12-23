@@ -24,7 +24,7 @@ func _case_uts_cut_status(blank_mm: float, leftover_blind: float) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	sm.sketch.add_circle(0.0, 0.0, 10.0)
 	sm.finish_extrude(blank_mm, "new", "blind")
-	await host.process_frame
+	await suite.process_frame
 	var doc = ctx.view.doc
 	check(not doc.body_ids().is_empty(), "blank extruded at %.0f mm" % blank_mm)
 	var body: String = doc.body_ids()[0]
@@ -32,8 +32,8 @@ func _case_uts_cut_status(blank_mm: float, leftover_blind: float) -> void:
 	var bottom := _face_at(doc, body, 0.0)
 	check(top != "" and bottom != "", "top z=%.0f and bottom z=0 faces exist" % blank_mm)
 	ctx.main._start_sketch_on_face(top, body)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm.active, "top-face sketch is active")
 	sm.sketch.add_circle(0.0, 0.0, 4.0)
@@ -46,10 +46,10 @@ func _case_uts_cut_status(blank_mm: float, leftover_blind: float) -> void:
 	op.select(1)
 	end.select(3)
 	end.item_selected.emit(3)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_click(chrome.opposite_face_button())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(chrome.get_finish_end() == "to_face", "End is Up To Surface")
 	check(str(chrome.up_to_face_id) == bottom, "Opposite face stored the bottom")
 	check(absf(chrome.extrude_distance() - leftover_blind) < 0.05,
@@ -61,9 +61,9 @@ func _case_uts_cut_status(blank_mm: float, leftover_blind: float) -> void:
 	var want := "Extrude Up To Surface %.4f mm" % blank_mm
 	var blind_echo := "%.4f" % leftover_blind
 	await _x11_click(chrome.extrude_button())
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm == null or not sm.active, "UTS cut left the sketch")
 	var status := str(ctx.main.status_label.text)
 	check(status.contains(want), "status is %s (got '%s')" % [want, status])
@@ -81,8 +81,8 @@ func _case_blind_still_echoes_distance() -> void:
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	check(absf(chrome.extrude_distance() - 20.0) < 0.05, "fresh sketch Distance is 20")
 	await _x11_click(chrome.extrude_button())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var status := str(ctx.main.status_label.text)
 	check(status.contains("Extrude Blind 20.0000 mm"),
 			"Blind status still uses Distance 20 (got '%s')" % status)
@@ -101,15 +101,15 @@ func _face_at(doc, body: String, z: float) -> String:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	return ctx
 
 
@@ -117,8 +117,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -143,4 +143,4 @@ func _x11_click(ctrl: Control) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

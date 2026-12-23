@@ -17,15 +17,15 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	await FilmUI.enter_sketch(ctx)
 	var sm: SketchMode = main.sketch_mode
 	var ix: ViewportInteraction = main.interaction
@@ -36,8 +36,8 @@ func _run() -> void:
 	sm._ensure_click_targets()._set_selected(sel)
 	sm.constrain("distance", 80.0)
 	sm._redraw()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 	var dim_i := -1
 	var lp: Variant = null
@@ -52,7 +52,7 @@ func _run() -> void:
 			dim_i, str(lp)])
 	if lp == null:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	var label: Vector2 = lp
 	var far := Vector2(label.x, label.y + 80.0)
@@ -71,8 +71,8 @@ func _run() -> void:
 		ix._dim_edit_popup.hide()
 	sm.set_tool(SketchMode.Tool.SELECT)
 	sm.click(far)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup_up := ix._dim_edit_popup != null and ix._dim_edit_popup.visible
 	check(not popup_up,
 			"Select click 70+ mm from the label does not open DimEditPopup")
@@ -80,10 +80,10 @@ func _run() -> void:
 			"Select click on empty canvas clears the sketch selection (got %d)" % sm.selected.size())
 
 	sm.click(label)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ix._dim_edit_popup != null and ix._dim_edit_popup.visible,
 			"a click on the label itself still opens DimEditPopup")
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

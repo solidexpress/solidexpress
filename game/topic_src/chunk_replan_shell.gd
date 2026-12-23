@@ -15,13 +15,13 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _boot() -> Array:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx)
 	return [main, ctx]
 
@@ -55,7 +55,7 @@ func _open_export(main, ctx: FilmContext) -> bool:
 		return false
 	var opened: bool = await FilmUI.activate_menu_id(ctx, file_btn, 11,
 			{"keys": "Click", "desc": "File → Export 3MF"})
-	await host.process_frame
+	await suite.process_frame
 	return opened
 
 
@@ -76,10 +76,10 @@ func test_export_dialog() -> void:
 	check(file_btn != null, "File menu button exists")
 	if file_btn == null:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	file_btn.get_popup().id_pressed.emit(0)
-	await host.process_frame
+	await suite.process_frame
 	check(str(main.current_path) == "", "New leaves the document nameless")
 
 	var opened: bool = await _open_export(main, ctx)
@@ -87,7 +87,7 @@ func test_export_dialog() -> void:
 	check(opened and dlg != null and dlg.visible, "File menu id 11 opens a visible FileDialog")
 	if dlg == null or not dlg.visible:
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	check(str(dlg.current_file).ends_with(".3mf"),
 			"nameless current_file ends in .3mf (got %s)" % dlg.current_file)
@@ -99,7 +99,7 @@ func test_export_dialog() -> void:
 	check(_dirs_match(str(dlg.current_dir), home),
 			"nameless current_dir is home (got %s, home %s)" % [dlg.current_dir, home])
 	dlg.hide()
-	await host.process_frame
+	await suite.process_frame
 
 	var doc_dir := "/tmp/sx-rung01-replan-doc"
 	DirAccess.make_dir_recursive_absolute(doc_dir)
@@ -111,7 +111,7 @@ func test_export_dialog() -> void:
 	check(_dirs_match(str(dlg.current_dir), doc_dir),
 			"named document opens in its directory (got %s)" % dlg.current_dir)
 	dlg.hide()
-	await host.process_frame
+	await suite.process_frame
 	main.current_path = ""
 
 	# Empty part: the write returns false. Status must not claim success.
@@ -123,7 +123,7 @@ func test_export_dialog() -> void:
 		DirAccess.remove_absolute(fail_path)
 	dlg.current_path = fail_path
 	var confirmed: bool = await _confirm_dialog(ctx, dlg)
-	await host.process_frame
+	await suite.process_frame
 	check(confirmed, "empty-part dialog OK was pressed")
 	var fail_status := str(main.status_label.text)
 	check(fail_status.begins_with("3MF export failed — "),
@@ -133,7 +133,7 @@ func test_export_dialog() -> void:
 	check(not FileAccess.file_exists(fail_path), "failed export leaves no file")
 	if dlg.visible:
 		dlg.hide()
-	await host.process_frame
+	await suite.process_frame
 
 	opened = await _open_export(main, ctx)
 	check(_dirs_match(str(dlg.current_dir), home),
@@ -143,7 +143,7 @@ func test_export_dialog() -> void:
 
 	var body: String = main.view.insert_primitive("box", Vector3.ZERO, Vector3(20, 20, 10))
 	check(body != "", "closed solid exists for a successful export")
-	await host.process_frame
+	await suite.process_frame
 	opened = await _open_export(main, ctx)
 	check(opened and dlg.visible, "Export 3MF opens for a closed solid")
 	check(str(dlg.current_file).ends_with(".3mf"),
@@ -168,7 +168,7 @@ func test_export_dialog() -> void:
 	check(_dirs_match(str(dlg.current_path), dest) or str(dlg.current_file) == dest.get_file(),
 			"dialog current_path points at the globalized user file (got %s)" % dlg.current_path)
 	confirmed = await _confirm_dialog(ctx, dlg)
-	await host.process_frame
+	await suite.process_frame
 	check(confirmed, "closed-solid dialog OK was pressed")
 	check(FileAccess.file_exists(dest), "dialog OK wrote %s" % dest)
 	var ok_status := str(main.status_label.text)
@@ -176,7 +176,7 @@ func test_export_dialog() -> void:
 			"closed solid status contains Exported 3MF (got %s)" % ok_status)
 	if dlg.visible:
 		dlg.hide()
-	await host.process_frame
+	await suite.process_frame
 
 	opened = await _open_export(main, ctx)
 	check(opened and dlg.visible, "next Export 3MF opens after a success")
@@ -185,7 +185,7 @@ func test_export_dialog() -> void:
 	if dlg.visible:
 		dlg.hide()
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, keycode: Key, unicode: int, pressed: bool) -> void:
@@ -206,14 +206,14 @@ func test_unhandled_esc() -> void:
 	var file_btn := _file_button(main)
 	if file_btn != null:
 		file_btn.get_popup().id_pressed.emit(0)
-		await host.process_frame
+		await suite.process_frame
 	var body: String = main.view.insert_primitive("box", Vector3.ZERO, Vector3(30, 20, 8))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(body != "" and main.view.selected_body == body, "box is selected before TriBall")
 	var ix: ViewportInteraction = main.interaction
 	ix._refresh_selection_strip()
-	await host.process_frame
+	await suite.process_frame
 	var tb_btn: Button = ix._strip_triball
 	check(tb_btn != null and tb_btn.is_visible_in_tree(), "TriBall strip button is visible")
 	var clicked: bool = await FilmUI.click_control(ctx, tb_btn,
@@ -224,21 +224,21 @@ func test_unhandled_esc() -> void:
 	# The strip button takes focus. Do not hand focus back to Interaction;
 	# Esc must arrive as an unhandled key.
 	tb_btn.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	var focus := ix.get_viewport().gui_get_focus_owner()
 	check(focus != ix and not ix.has_focus(),
 			"focus stays off Interaction (owner %s)" % str(focus))
 	var vp := ix.get_viewport()
 	_push_key_local(vp, KEY_ESCAPE, 0, true)
-	await host.process_frame
+	await suite.process_frame
 	_push_key_local(vp, KEY_ESCAPE, 0, false)
-	await host.process_frame
+	await suite.process_frame
 	check(tb == null or (not tb.active and not tb.visible), "unhandled Esc clears TriBall")
 	check(main.view.selected_body == "", "unhandled Esc clears the selection")
 	check(ix._selection_strip == null or not ix._selection_strip.visible,
 			"unhandled Esc hides the selection strip")
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func test_dim_rejected_status() -> void:
@@ -249,13 +249,13 @@ func test_dim_rejected_status() -> void:
 	if chrome == null or not chrome.has_signal("dim_rejected"):
 		check(false, "WP1 gap: SketchContextChrome.dim_rejected is absent, so status cannot show Cannot read dimension")
 		main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 		return
 	var raw := "23.22.5"
 	chrome.dim_rejected.emit(raw)
-	await host.process_frame
+	await suite.process_frame
 	var text := str(main.status_label.text)
 	check(text.contains("Cannot read dimension: " + raw),
 			"status shows rejected dimension (got %s)" % text)
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame

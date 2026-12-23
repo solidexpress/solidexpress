@@ -10,13 +10,13 @@ func run_chunk() -> void:
 	print("rung01 replan panel (WP6)")
 	FilmUI.reset_fail_count()
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx)
 	await _file_new(ctx)
 	await _build_to_face_extrude(ctx)
@@ -26,8 +26,8 @@ func run_chunk() -> void:
 func _file_new(ctx: FilmContext) -> void:
 	var popup: PopupMenu = ctx.main._file_popup
 	popup.id_pressed.emit(0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _build_to_face_extrude(ctx: FilmContext) -> void:
@@ -35,7 +35,7 @@ func _build_to_face_extrude(ctx: FilmContext) -> void:
 	# A faceless Up To Surface is refused (WP2). Place a box, sketch on the
 	# top face, and click the bottom face before Extrude.
 	await FilmUI.place_primitive(ctx, "box")
-	await host.process_frame
+	await suite.process_frame
 	var ids: PackedStringArray = ctx.view.doc.body_ids()
 	check(not ids.is_empty(), "box body exists")
 	if ids.is_empty():
@@ -54,7 +54,7 @@ func _build_to_face_extrude(ctx: FilmContext) -> void:
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Circle centre")
 	await FilmUI.click_sketch(ctx, sm, Vector2(10, 0), "Circle radius")
-	await host.process_frame
+	await suite.process_frame
 	var n := 0
 	if sm.sketch != null:
 		n = sm.sketch.entity_ids().size()
@@ -69,7 +69,7 @@ func _build_to_face_extrude(ctx: FilmContext) -> void:
 		# itself handles the click, so drive the same signal the menu emits.
 		end_opt.select(3)
 		end_opt.item_selected.emit(3)
-		await host.process_frame
+		await suite.process_frame
 		check(end_opt.selected == 3, "End is Up To Surface")
 	check(chrome.wants_face_pick(), "Up To Surface arms a face pick")
 	chrome.arm_face_pick()
@@ -77,8 +77,8 @@ func _build_to_face_extrude(ctx: FilmContext) -> void:
 	check(str(chrome.up_to_face_id) == bottom, "viewport click set the bottom face")
 	var ex_btn := chrome.extrude_button()
 	await FilmUI.click_control(ctx, ex_btn, FilmUICues.alert("Extrude", "Extrude circle"))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not sm.active, "extrude left the sketch")
 	var feat := _base_extrude(ctx)
 	check(not feat.is_empty(), "base extrude is on the timeline")
@@ -96,20 +96,20 @@ func _edit_distance_from_timeline(ctx: FilmContext) -> void:
 		return
 	var fid := str(feat.get("id", ""))
 	ctx.main._view_popup.id_pressed.emit(4)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.main.show_timeline and ctx.main.timeline.visible, "View menu shows the timeline")
 	var tl: TimelinePanel = ctx.main.timeline
 	tl.refresh()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var btn := _row_name_button(tl, fid)
 	check(btn != null and btn.is_visible_in_tree(), "extrude row name is visible")
 	if btn == null:
 		return
 	await _double_click_control(ctx, btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var panel: PropertyPanel = tl.property_panel
 	check(panel != null and panel.visible, "double-click opens the property panel")
 	if panel == null or not panel.visible:
@@ -126,8 +126,8 @@ func _edit_distance_from_timeline(ctx: FilmContext) -> void:
 			"distance text is selected ('%s' of '%s')" % [selected, edit.text if edit != null else ""])
 	await _type_digits(ctx, "14")
 	await _tap_key(ctx, KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dist := _feature_distance(ctx, fid)
 	check(absf(dist - 14.0) < 0.05, "feature distance is 14 (got %.4f)" % dist)
 	var body := ""
@@ -136,14 +136,14 @@ func _edit_distance_from_timeline(ctx: FilmContext) -> void:
 			body = str(f.get("output_body", ""))
 	if body != "":
 		ctx.view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	var before := _selection_sig(ctx.view)
 	owner = ctx.main.get_viewport().gui_get_focus_owner()
 	check(owner == edit or (owner != null and spin.is_ancestor_of(owner)),
 			"distance spin still focused before Ctrl+A (got %s)" % (owner.name if owner != null else "none"))
 	check(ctx.view.selected_body == body and body != "", "a body is selected before Ctrl+A")
 	await _tap_key(ctx, KEY_A, 97, true)
-	await host.process_frame
+	await suite.process_frame
 	var after := _selection_sig(ctx.view)
 	check(after == before, "Ctrl+A does not change body selection (%s -> %s)" % [before, after])
 	if edit != null and edit.has_focus():
@@ -174,13 +174,13 @@ func _check_opaque(panel: PanelContainer, label: String) -> void:
 
 func _double_click_control(ctx: FilmContext, ctrl: Control) -> void:
 	var center := FilmUI.ensure_control_visible(ctrl)
-	await host.process_frame
+	await suite.process_frame
 	center = ctrl.get_global_rect().get_center()
 	await _pointer_click(ctx, center, false)
-	await host.process_frame
+	await suite.process_frame
 	center = ctrl.get_global_rect().get_center()
 	await _pointer_click(ctx, center, true)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _pointer_click(ctx: FilmContext, pos: Vector2, double_click: bool) -> void:
@@ -189,7 +189,7 @@ func _pointer_click(ctx: FilmContext, pos: Vector2, double_click: bool) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -197,14 +197,14 @@ func _pointer_click(ctx: FilmContext, pos: Vector2, double_click: bool) -> void:
 	down.position = pos
 	down.global_position = pos
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type_digits(ctx: FilmContext, digits: String) -> void:
@@ -223,14 +223,14 @@ func _tap_key(ctx: FilmContext, keycode: Key, unicode: int, ctrl := false) -> vo
 	ev.pressed = true
 	ev.ctrl_pressed = ctrl
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = keycode
 	rel.physical_keycode = keycode
 	rel.pressed = false
 	rel.ctrl_pressed = ctrl
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_bottom_face(ctx: FilmContext, bottom: String) -> void:
@@ -244,11 +244,11 @@ func _click_bottom_face(ctx: FilmContext, bottom: String) -> void:
 	cam.distance = 180.0
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.set_view(cam.yaw, deg_to_rad(-75.0), false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var screen: Vector2 = ctx.main.interaction._model_to_screen(mid)
 	await FilmUI.viewport_click(ctx, screen, FilmUICues.alert("Click", "Bottom face"))
-	await host.process_frame
+	await suite.process_frame
 
 
 func _face_along(ctx: FilmContext, body: String, z_sign: int) -> String:

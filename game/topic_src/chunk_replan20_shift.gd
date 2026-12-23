@@ -38,16 +38,16 @@ func _story() -> void:
 func _boot() -> FilmContext:
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	var main = main_scene.instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	ctx.clock = FilmClock.new()
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	_sm = main.sketch_mode
 	main.sketch_mode.status.connect(func(t: String) -> void: _log.append(t))
 	if main.interaction != null:
@@ -81,7 +81,7 @@ func _scene(ctx: FilmContext) -> void:
 			"wall at 40%% and circle are %.0f px apart" % wall_s.distance_to(circ_s))
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	ctx.main.interaction.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _case_plain(ctx: FilmContext) -> void:
@@ -90,8 +90,8 @@ func _case_plain(ctx: FilmContext) -> void:
 	_clear_press_log(ctx)
 	var box := _circle_box(ctx)
 	_drag(ctx.main.get_viewport(), box[0], box[1], false, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Selected 1 sketch entity"), "plain window → Selected 1 sketch entity")
 	check(not _has(_wall) and _has(_circle), "plain window drops the wall and keeps the circle")
 	var line := _last_box_press(ctx)
@@ -109,8 +109,8 @@ func _case_shift_held(ctx: FilmContext) -> void:
 	var box := _circle_box(ctx)
 	_drag(vp, box[0], box[1], true, false, false)
 	_key(vp, KEY_SHIFT, false, false, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Selected 2 sketch entities"), "Shift window → Selected 2 sketch entities")
 	check(_has(_wall) and _has(_circle), "Shift window keeps the wall and the circle")
 	var line := _last_box_press(ctx)
@@ -130,17 +130,17 @@ func _case_modifier_lag(ctx: FilmContext) -> void:
 	down.pressed = true
 	down.shift_pressed = true
 	Input.parse_input_event(down)
-	await host.process_frame
+	await suite.process_frame
 	var box := _circle_box(ctx)
 	_drag(ctx.main.get_viewport(), box[0], box[1], false, false, false)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventKey.new()
 	up.keycode = KEY_SHIFT
 	up.physical_keycode = KEY_SHIFT
 	up.pressed = false
 	up.shift_pressed = false
 	Input.parse_input_event(up)
-	await host.process_frame
+	await suite.process_frame
 	check(_saw("Selected 2 sketch entities"), "lag window → Selected 2 sketch entities")
 	check(_has(_wall), "lag window keeps the wall")
 	var line := _last_box_press(ctx)
@@ -155,11 +155,11 @@ func _case_shift_tapped(ctx: FilmContext) -> void:
 	var vp: Viewport = ctx.main.get_viewport()
 	_key(vp, KEY_SHIFT, true, true, false, false)
 	_key(vp, KEY_SHIFT, false, false, false, false)
-	await host.process_frame
+	await suite.process_frame
 	var box := _circle_box(ctx)
 	_drag(vp, box[0], box[1], false, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Selected 1 sketch entity"), "tapped Shift → Selected 1 sketch entity")
 	check(not _has(_wall), "tapped Shift drops the wall")
 	var line := _last_box_press(ctx)
@@ -174,15 +174,15 @@ func _case_ctrl_meta_and_directions(ctx: FilmContext) -> void:
 	var box := _circle_box(ctx)
 	var vp: Viewport = ctx.main.get_viewport()
 	_drag(vp, box[0], box[1], false, true, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Selected 2 sketch entities"), "Ctrl window → Selected 2 sketch entities")
 	check(_last_box_press(ctx).contains("additive=1"), "Ctrl press additive=1")
 	await _clear_then_wall(ctx)
 	_clear_press_log(ctx)
 	_drag(vp, box[0], box[1], false, false, true)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Selected 2 sketch entities"), "Meta window → Selected 2 sketch entities")
 	check(_last_box_press(ctx).contains("additive=1"), "Meta press additive=1")
 	await _clear_then_wall(ctx)
@@ -190,8 +190,8 @@ func _case_ctrl_meta_and_directions(ctx: FilmContext) -> void:
 	_key(vp, KEY_SHIFT, true, true, false, false)
 	_drag(vp, box[1], box[0], true, false, false)
 	_key(vp, KEY_SHIFT, false, false, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Selected 2 sketch entities") and _has(_wall),
 			"crossing Shift box keeps the wall")
 	await _clear_then_wall(ctx)
@@ -199,8 +199,8 @@ func _case_ctrl_meta_and_directions(ctx: FilmContext) -> void:
 	_key(vp, KEY_SHIFT, true, true, false, false)
 	_drag(vp, box[0], box[1], true, false, false)
 	_key(vp, KEY_SHIFT, false, false, false, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_saw("Selected 2 sketch entities") and _has(_wall),
 			"window Shift box keeps the wall")
 
@@ -217,7 +217,7 @@ func _case_key_trace(ctx: FilmContext) -> void:
 	_drag(vp, box[0], box[1], true, false, false)
 	ctx.main._clock_override_msec = 1001000
 	_key(vp, KEY_SHIFT, false, false, false, false)
-	await host.process_frame
+	await suite.process_frame
 	check(_log_has_pressed(SxUi.key_trace_log, "Shift", 1),
 			"[key-trace] pressed=1 (got %s)" % str(SxUi.key_trace_log))
 	check(_log_has_pressed(SxUi.key_trace_log, "Shift", 0),
@@ -253,37 +253,37 @@ func _case_shift_second_circle(ctx: FilmContext) -> void:
 	check(hole != "" and _circle != "" and hole != _circle, "two circles exist")
 	await FilmUI.select_sketch_tool(ctx, _sm, SketchMode.Tool.SELECT)
 	ctx.main.interaction.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	_log.clear()
 	var vp: Viewport = ctx.main.get_viewport()
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(-10, -25)), false)
-	await host.process_frame
+	await suite.process_frame
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(46, 36)), false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_has(_circle) and not _has(hole),
 			"first rim click selects only the first circle (got %s)" % str(_sm.selected))
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(40, 70)), true)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_has(_circle) and _has(hole),
 			"Shift+fill on the second circle keeps both (got %s)" % str(_sm.selected))
 	check(_sm.selection_actions().has("vertical"),
 			"two circles offer Vertical (got %s)" % str(_sm.selection_actions()))
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(-10, -25)), false)
-	await host.process_frame
+	await suite.process_frame
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(46, 36)), false)
-	await host.process_frame
+	await suite.process_frame
 	var sh := InputEventKey.new()
 	sh.keycode = KEY_SHIFT
 	sh.physical_keycode = KEY_SHIFT
 	sh.pressed = true
 	sh.shift_pressed = true
 	Input.parse_input_event(sh)
-	await host.process_frame
+	await suite.process_frame
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(40, 70)), false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sh.pressed = false
 	sh.shift_pressed = false
 	Input.parse_input_event(sh)
@@ -295,7 +295,7 @@ func _case_shift_release_drops_flag(ctx: FilmContext) -> void:
 	print("- Shift on press, mouse-up omits it, fill still adds (A12)")
 	await FilmUI.select_sketch_tool(ctx, _sm, SketchMode.Tool.SELECT)
 	ctx.main.interaction.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	var vp: Viewport = ctx.main.get_viewport()
 	var hole := ""
 	for id in _sm.sketch.entity_ids():
@@ -306,12 +306,12 @@ func _case_shift_release_drops_flag(ctx: FilmContext) -> void:
 				hole = str(id)
 	check(hole != "", "Ø10 hole still exists")
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(-10, -25)), false)
-	await host.process_frame
+	await suite.process_frame
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(46, 36)), false)
-	await host.process_frame
+	await suite.process_frame
 	await _click_shift_press_plain_release(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(40, 70)))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_has(_circle) and _has(hole),
 			"press-Shift / release-plain fill keeps both (got %s)" % str(_sm.selected))
 
@@ -336,30 +336,30 @@ func _case_a12_scale_rims(ctx: FilmContext) -> void:
 	check(big != "" and hole != "", "Ø130 and Ø10 exist (got %s)" % str(_sm.sketch.entity_ids()))
 	await FilmUI.select_sketch_tool(ctx, _sm, SketchMode.Tool.SELECT)
 	ctx.main.interaction.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	var vp: Viewport = ctx.main.get_viewport()
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(-90, -40)), false)
-	await host.process_frame
+	await suite.process_frame
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(-65, 0)), false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_sm.selected.size() == 1 and _has(big) and not _has(hole),
 			"Ø130 rim selects only the flange bore (got %s)" % str(_sm.selected))
 	await _click_shift_press_plain_release(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(-5, 94)))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_sm.selected.size() == 2 and _has(big) and _has(hole),
 			"Shift+Ø10 rim keeps both (got %s)" % str(_sm.selected))
 	check(_sm.selection_actions().has("vertical"),
 			"Ø130+Ø10 offer Vertical (got %s)" % str(_sm.selection_actions()))
 	_click_at(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(-65, 0)), false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_sm.selected.size() == 1 and _has(big) and not _has(hole),
 			"unshifted Ø130 rim replaces leftover pair (got %s)" % str(_sm.selected))
 	await _click_shift_press_plain_release(vp, FilmUI.sketch_uv_to_screen(ctx, Vector2(-5, 94)))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_sm.selected.size() == 2 and _has(big) and _has(hole),
 			"then Shift+Ø10 restores both (got %s)" % str(_sm.selected))
 	check(_sm.selection_actions().has("vertical"),
@@ -386,7 +386,7 @@ func _click_shift_press_plain_release(vp: Viewport, pos: Vector2) -> void:
 	down.shift_pressed = true
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
@@ -400,7 +400,7 @@ func _select_wall(ctx: FilmContext) -> void:
 	_log.clear()
 	await _click_uv_local(ctx, Vector2(-10, -25))
 	await _click_uv_local(ctx, Vector2(32, 0))
-	await host.process_frame
+	await suite.process_frame
 	var label := str(ctx.main.status_label.text)
 	check((label == "Selected 1 sketch entity" or _saw("Selected 1 sketch entity"))
 			and _has(_wall) and not _has(_circle),
@@ -411,7 +411,7 @@ func _clear_then_wall(ctx: FilmContext) -> void:
 	_log.clear()
 	await _click_uv_local(ctx, Vector2(-10, -25))
 	await _click_uv_local(ctx, Vector2(32, 0))
-	await host.process_frame
+	await suite.process_frame
 
 
 func _circle_box(ctx: FilmContext) -> Array:
@@ -516,13 +516,13 @@ func _draw_line(ctx: FilmContext, a: Vector2, b: Vector2) -> void:
 	await FilmUI.select_sketch_tool(ctx, ctx.main.sketch_mode, SketchMode.Tool.LINE)
 	await FilmUI.click_sketch(ctx, ctx.main.sketch_mode, a, "line start")
 	await FilmUI.click_sketch(ctx, ctx.main.sketch_mode, b, "line end")
-	await host.process_frame
+	await suite.process_frame
 
 
 func _draw_circle(ctx: FilmContext, center: Vector2, radius_text: String) -> void:
 	await FilmUI.select_sketch_tool(ctx, ctx.main.sketch_mode, SketchMode.Tool.CIRCLE)
 	await FilmUI.click_sketch(ctx, ctx.main.sketch_mode, center, "circle centre")
-	await host.process_frame
+	await suite.process_frame
 	var edit: LineEdit = ctx.main.sketch_chrome.find_child("DimLineEdit", true, false) as LineEdit
 	if edit == null:
 		check(false, "DimLineEdit for r%s" % radius_text)
@@ -541,16 +541,16 @@ func _draw_circle(ctx: FilmContext, center: Vector2, radius_text: String) -> voi
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 	for i in radius_text.length():
 		var ch := radius_text.unicode_at(i)
 		var code := (KEY_0 + (ch - 48)) as Key
 		_key(vp, code, true, false, false, false)
 		_key(vp, code, false, false, false, false)
-		await host.process_frame
+		await suite.process_frame
 	_key(vp, KEY_ENTER, true, false, false, false)
 	_key(vp, KEY_ENTER, false, false, false, false)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2) -> void:
@@ -576,8 +576,8 @@ func _zoom_local(ctx: FilmContext, uv: Vector2, ppm: float) -> void:
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _saw(needle: String) -> bool:

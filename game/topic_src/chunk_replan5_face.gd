@@ -62,15 +62,15 @@ func _x11_click_awaits_between_down_up(src: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -80,8 +80,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -117,8 +117,8 @@ func test_opposite_face_cut() -> void:
 		check(vr.intersects(vp) or vp.encloses(vr),
 				"Opposite face is on screen (btn %s vp %s)" % [str(vr), str(vp)])
 		await _x11_click(opp)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(str(chrome.up_to_face_id) == bottom,
 			"Opposite face stored the bottom id (got %s want %s)" % [
 				chrome.up_to_face_id, bottom])
@@ -138,9 +138,9 @@ func test_opposite_face_cut() -> void:
 	status_log.clear()
 	if ex != null:
 		await _x11_click(ex)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm == null or not sm.active, "cut Extrude left the sketch")
 	var uts_status := str(ctx.main.status_label.text)
 	check(uts_status.contains("Extrude Up To Surface 10.0000 mm"),
@@ -170,7 +170,7 @@ func test_orbit_then_front_click_and_right_cancel() -> void:
 	var vp: Viewport = ctx.main.get_viewport()
 	var drag_at := _viewport_drag_pos(ctx)
 	await _x11_middle_drag(vp, drag_at)
-	await host.process_frame
+	await suite.process_frame
 	var after_orbit := _status_blob(ctx)
 	check(not after_orbit.contains("cancelled"),
 			"middle-drag status has no cancelled (%s)" % after_orbit)
@@ -187,8 +187,8 @@ func test_orbit_then_front_click_and_right_cancel() -> void:
 		check(FilmUI.require_on_screen(ctx, face_screen, "Bottom face Front"),
 				"bottom face click is on screen")
 		await _x11_click_screen(vp, face_screen)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var after_front := _status_blob(ctx)
 	check(not after_front.contains("cancelled"),
 			"Front-view pick status has no cancelled (%s)" % after_front)
@@ -201,8 +201,8 @@ func test_orbit_then_front_click_and_right_cancel() -> void:
 	chrome.arm_face_pick()
 	status_log.clear()
 	await _x11_right_click_screen(vp, drag_at)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var after_right := _status_blob(ctx)
 	check(after_right.contains("Up To Surface face pick cancelled"),
 			"right click cancels (%s)" % after_right)
@@ -213,7 +213,7 @@ func test_dim_and_smartdim_focus() -> void:
 	print("- dim-blank click and Smart Dimension popup (log must stay quiet)")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "sketch session is open for dim")
 	await _zoom(ctx, Vector3(0, 0, 0), 140.0)
@@ -222,7 +222,7 @@ func test_dim_and_smartdim_focus() -> void:
 	check(dim != null, "DimLineEdit exists")
 	if dim != null:
 		await _x11_click(dim)
-		await host.process_frame
+		await suite.process_frame
 		check(dim.has_focus() or dim.get_parent() != null,
 				"dim-blank click reached DimLineEdit")
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
@@ -230,12 +230,12 @@ func test_dim_and_smartdim_focus() -> void:
 	await _click_uv_local(ctx, Vector2(12, 0), "Focus circle 1 rim")
 	await _click_uv_local(ctx, Vector2(50, 0), "Focus circle 2 centre")
 	await _click_uv_local(ctx, Vector2(62, 0), "Focus circle 2 rim")
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SMART_DIM)
 	await _click_uv_local(ctx, Vector2.ZERO, "Smart dim first centre")
 	await _click_uv_local(ctx, Vector2(50, 0), "Smart dim second centre")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var di := _distance_dim_index(sm)
 	check(di >= 0, "distance dimension exists for popup")
 	if di >= 0:
@@ -244,39 +244,39 @@ func test_dim_and_smartdim_focus() -> void:
 		if lp != null:
 			await _zoom_uv(ctx, lp as Vector2, 50.0)
 			await _click_uv_local(ctx, lp as Vector2, "Click dimension label")
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 	var ix: ViewportInteraction = ctx.main.interaction
 	check(ix._dim_edit_popup != null and ix._dim_edit_popup.visible,
 			"Smart Dimension popup is visible")
 	if ix._dim_edit_line != null:
 		await _x11_click(ix._dim_edit_line)
-		await host.process_frame
+		await suite.process_frame
 	await _shutdown(ctx)
 
 
 func _build_blank_and_top_circle(ctx: FilmContext) -> void:
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "ground sketch is open")
 	await _zoom(ctx, Vector3(20, 15, 0), 90.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
 	await _click_uv_local(ctx, Vector2.ZERO, "Rect corner A")
 	await _click_uv_local(ctx, Vector2(40, 30), "Rect corner B")
-	await host.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	var dist := FilmUI.distance_edit(ctx)
 	if dist != null:
 		await _x11_click(dist)
 		await _x11_type(dist.get_viewport(), "10")
-		await host.process_frame
+		await suite.process_frame
 	var ex := chrome.extrude_button()
 	if ex != null:
 		await _x11_click(ex)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var body := _first_body(ctx)
 	check(body != "", "10 mm blank exists")
 	if body == "":
@@ -287,7 +287,7 @@ func _build_blank_and_top_circle(ctx: FilmContext) -> void:
 	var top := _face_along(ctx, body, 1)
 	check(top != "", "top face exists")
 	await FilmUI.enter_sketch_on_face(ctx, body, top)
-	await host.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm != null and sm.active, "top-face sketch started")
 	if sm != null and sm.active:
@@ -295,7 +295,7 @@ func _build_blank_and_top_circle(ctx: FilmContext) -> void:
 		await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 		await _click_uv_local(ctx, Vector2(20, 15), "Hole centre")
 		await _click_uv_local(ctx, Vector2(25, 15), "Hole radius")
-		await host.process_frame
+		await suite.process_frame
 
 
 func _click_front_view(ctx: FilmContext) -> void:
@@ -304,8 +304,8 @@ func _click_front_view(ctx: FilmContext) -> void:
 	if drop == null:
 		return
 	await _x11_click(drop)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var front := _front_view_button(ctx)
 	check(front != null and front.is_visible_in_tree(), "Front view button is visible")
 	if front == null:
@@ -313,8 +313,8 @@ func _click_front_view(ctx: FilmContext) -> void:
 	# #204: a popup-rect click can land on another Orientation item.
 	# Activate the button whose text is Front.
 	await FilmUI.click_control(ctx, front, FilmUICues.alert("Front", "Front view"))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var status := ""
 	if ctx.main.status_label != null:
 		status = str(ctx.main.status_label.text)
@@ -391,23 +391,23 @@ func _pick_option(ctx: FilmContext, opt: OptionButton, index: int, desc: String)
 	if opt == null:
 		return
 	await _x11_click(opt)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var popup: PopupMenu = opt.get_popup()
 	var t0 := Time.get_ticks_msec()
 	while popup != null and not popup.visible and Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	check(popup != null and popup.visible, "%s popup is visible" % desc)
 	if popup == null or not popup.visible:
 		return
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(index)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen := _item_screen_center(popup, index)
-	await _x11_click_screen(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _x11_click_screen(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _item_screen_center(popup: PopupMenu, index: int) -> Vector2:
@@ -552,7 +552,7 @@ func _x11_middle_drag(vp: Viewport, pos: Vector2) -> void:
 	up.position = drag.position
 	up.global_position = drag.position
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_right_click_screen(vp: Viewport, pos: Vector2) -> void:
@@ -572,7 +572,7 @@ func _x11_right_click_screen(vp: Viewport, pos: Vector2) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_type(vp: Viewport, text: String) -> void:
@@ -603,7 +603,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 func _x11_click(ctrl: Control) -> void:
 	var pos := ctrl.get_global_rect().get_center()
@@ -629,6 +629,6 @@ func _x11_click_screen(vp: Viewport, pos: Vector2, double_click: bool = false) -
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 

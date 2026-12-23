@@ -6,13 +6,13 @@ extends "res://tests/lib/topic_chunk.gd"
 func run_chunk() -> void:
 	print("rung01 replan11 WP3 fillet ui")
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var view = main.view
 	var ops = main.ops_panel
 	var body: String = view.insert_primitive("box", Vector3.ZERO, Vector3(20, 10, 10))
-	await host.process_frame
+	await suite.process_frame
 	view.select_entity(body, "")
 	ops._on_picked(body, "", Vector3.ZERO)
 	check(ops._pending != OpsPanel.Pending.FILLET_EDGES, "body click does not arm fillet")

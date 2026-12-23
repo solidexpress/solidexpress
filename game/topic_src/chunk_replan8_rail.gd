@@ -21,7 +21,7 @@ func run_chunk() -> void:
 func test_rail() -> void:
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	var rail: Control = ctx.main.sketch_toolbar
 	check(sm.active and rail.is_visible_in_tree(), "sketch rail is visible in a sketch")
@@ -61,8 +61,8 @@ func test_rail() -> void:
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
 	check(sm.tool_variant == "corner", "Rect starts as the corner rectangle")
 	await _x11_click(jaw)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(sm.tool == SketchMode.Tool.RECT, "Jaw selects the Rectangle tool")
 	check(sm.tool_variant == "center_three_point", "Jaw selects the Center Three Point variant (got %s)" % sm.tool_variant)
 	check(_status_has("Jaw — click 1 centre, click 2 end of the long side, click 3 half the width"), "Jaw status explains the three clicks")
@@ -76,7 +76,7 @@ func test_rail() -> void:
 	await _click_uv(ctx, vp, Vector2.ZERO)
 	await _click_uv(ctx, vp, along * 30.0)
 	await _click_uv(ctx, vp, across * 10.0)
-	await host.process_frame
+	await suite.process_frame
 	var lines := 0
 	for id in sm.sketch.entity_ids():
 		if not sm.sketch.is_construction(id) and str(sm.sketch.entity_info(id).get("type", "")) == "line":
@@ -86,7 +86,7 @@ func test_rail() -> void:
 	check(width >= 0, "the jaw width dimension reads 20")
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Rect"))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool_variant == "corner", "Rect resets the variant to corner after Jaw")
 	await _shutdown(ctx)
 
@@ -130,15 +130,15 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	main.sketch_mode.status.connect(_on_status)
 	return ctx
@@ -148,8 +148,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:

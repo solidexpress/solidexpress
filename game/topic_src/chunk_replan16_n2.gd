@@ -22,13 +22,13 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	if main.ops_panel != null and not main.ops_panel.status.is_connected(_on_status):
 		main.ops_panel.status.connect(_on_status)
@@ -39,29 +39,29 @@ func _run() -> void:
 	var view: DocumentView = main.view
 	var vp: Viewport = main.get_viewport()
 	var body: String = view.insert_primitive("box", Vector3(80, 0, 0), Vector3(80, 80, 40))
-	await host.process_frame
+	await suite.process_frame
 	view.select_entity(body, "")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if main.has_method("_update_panel_visibility"):
 		main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 
 	var fillet: Button = main.interaction.find_child("StripFillet", true, false)
 	check(fillet != null and fillet.is_visible_in_tree(), "Fillet chip is visible")
 	await _click_control(vp, fillet)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.ops_panel._pending == OpsPanel.Pending.FILLET_EDGES, "Fillet is armed")
 	var picked := _select_two_verticals(view, body)
 	check(picked.size() == 2, "two vertical edges pending (got %d)" % picked.size())
-	await host.process_frame
+	await suite.process_frame
 
 	var strip := _strip(main)
 	var panel := _panel(main)
 	check(strip != null and strip.is_visible_in_tree(), "strip R is visible")
 	var want2 := SxUi.fmt_mm(2.0)
-	await host.process_frame
+	await suite.process_frame
 	var strip_txt := _line_text(strip)
 	var panel_txt := _line_text(panel)
 	print("  resting format strip=`%s` panel=`%s`" % [strip_txt, panel_txt])
@@ -75,9 +75,9 @@ func _run() -> void:
 	print("  strip after typing `%s`" % _line_text(strip))
 	status_log.clear()
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.ops_panel._pending == OpsPanel.Pending.FILLET_EDGES,
 			"strip Enter keeps Fillet armed")
 	check(view.selected_edges.size() == 2, "strip Enter keeps 2 edges (got %d)" % view.selected_edges.size())
@@ -91,7 +91,7 @@ func _run() -> void:
 			"strip Enter returns viewport focus (got %s)" % _owner_name(owner))
 	status_log.clear()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
+	await suite.process_frame
 	check(_label(main).contains("Top view") or _status_has("Top view"),
 			"key 3 after strip Enter is Top view (label `%s`)" % _label(main))
 	check(absf(main.camera.pitch - TOP_PITCH) < 0.01, "camera is Top after key 3")
@@ -99,16 +99,16 @@ func _run() -> void:
 	check(view.selected_edges.size() == 2, "2 edges still pending after key 3")
 
 	FilmUI.ensure_control_visible(panel)
-	await host.process_frame
+	await suite.process_frame
 	await _click_at(vp, _spin_text_pos(panel), 1)
 	await _push_char(vp, "1")
 	await _push_char(vp, "0")
 	print("  panel after typing `%s`" % _line_text(panel))
 	status_log.clear()
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.ops_panel._pending == OpsPanel.Pending.FILLET_EDGES,
 			"panel Enter keeps Fillet armed")
 	check(view.selected_edges.size() == 2, "panel Enter keeps 2 edges")
@@ -121,22 +121,22 @@ func _run() -> void:
 			"panel Enter returns viewport focus (got %s)" % _owner_name(owner))
 	status_log.clear()
 	await _push_key_local(vp, KEY_4, 52)
-	await host.process_frame
+	await suite.process_frame
 	check(_label(main).contains("Back view") or _status_has("Back view"),
 			"key 4 after panel Enter is Back view (label `%s`)" % _label(main))
 
 	# Timeline already on must not turn apply into an editor session.
 	main.show_timeline = true
 	main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 	main.interaction.return_viewport_keys()
-	await host.process_frame
+	await suite.process_frame
 	var fillets_before := _fillet_count(view)
 	status_log.clear()
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("  apply status `%s`" % _label(main))
 	check(_label(main) == APPLIED, "viewport Enter status is `%s` (got `%s`)" % [APPLIED, _label(main)])
 	check(main.ops_panel._pending == OpsPanel.Pending.NONE, "viewport Enter disarms Fillet")
@@ -148,46 +148,46 @@ func _run() -> void:
 			"committed fillet radius is 10 (got %s)" % str(_fillet_radius(view, fid)))
 	status_log.clear()
 	await _push_key_local(vp, KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_fillet_count(view) == fillets_before + 1, "Esc after apply keeps the fillet")
 	check(not _status_has("Edits cancelled"), "Esc after apply does not cancel the fillet")
 	check(is_equal_approx(_fillet_radius(view, fid), 10.0), "Esc leaves radius 10")
 	main.show_timeline = true
 	main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 	if main.timeline != null:
 		main.timeline.refresh()
-	await host.process_frame
+	await suite.process_frame
 
 	var params_btn := _row_params(main, fid)
 	check(params_btn != null and params_btn.is_visible_in_tree(), "Timeline params button is visible")
 	if params_btn != null:
 		FilmUI.ensure_control_visible(params_btn)
-		await host.process_frame
+		await suite.process_frame
 		await _click_control(vp, params_btn)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(pp != null and pp.visible, "Timeline opens the fillet editor")
 	check(str(pp._title.text).contains("fillet"), "editor title is the fillet (got `%s`)" % str(pp._title.text))
 	var radius_spin: SpinBox = pp._spin_for_key("radius")
 	check(radius_spin != null, "editor Radius spin exists")
 	if radius_spin != null:
 		FilmUI.ensure_control_visible(radius_spin)
-		await host.process_frame
+		await suite.process_frame
 		await _click_at(vp, _spin_text_pos(radius_spin), 3)
 		await _push_char(vp, "4")
 		print("  editor radius after key 4 `%s`" % _line_text(radius_spin))
 		await _push_key_local(vp, KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		owner = vp.gui_get_focus_owner()
 		check(not (owner is LineEdit) and not (owner is SpinBox),
 				"editor Radius Enter releases the field (got %s)" % _owner_name(owner))
 		status_log.clear()
 		await _push_key_local(vp, KEY_3, 51)
-		await host.process_frame
+		await suite.process_frame
 		check(_label(main).contains("Top view") or _status_has("Top view"),
 				"key 3 after editor Enter is Top view (label `%s`)" % _label(main))
 		check(is_equal_approx(_fillet_radius(view, fid), 4.0),
@@ -196,11 +196,11 @@ func _run() -> void:
 	check(cancel != null and cancel.is_visible_in_tree(), "Cancel button is visible")
 	if cancel != null:
 		FilmUI.ensure_control_visible(cancel)
-		await host.process_frame
+		await suite.process_frame
 		status_log.clear()
 		await _click_control(vp, cancel)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	print("  cancel status `%s` log=%s" % [_label(main), str(status_log)])
 	check(not pp.visible, "Cancel closes the editor")
 	check(_label(main) == "Edits cancelled" or _status_has("Edits cancelled"),
@@ -210,7 +210,7 @@ func _run() -> void:
 			"Cancel restores radius 10 (got %s)" % str(_fillet_radius(view, fid)))
 
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 
@@ -222,7 +222,7 @@ func _label(main) -> String:
 
 
 func _status_has(needle: String) -> bool:
-	if _label(host.root.get_child(0) if host.root.get_child_count() > 0 else null).contains(needle):
+	if _label(suite.root.get_child(0) if suite.root.get_child_count() > 0 else null).contains(needle):
 		return true
 	for s in status_log:
 		if s.contains(needle):
@@ -332,8 +332,8 @@ func _push_key_local(vp: Viewport, code: int, unicode: int = 0) -> void:
 		ev.pressed = pressed
 		ev.echo = false
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _push_char(vp: Viewport, ch: String) -> void:
@@ -349,7 +349,7 @@ func _click_at(vp: Viewport, pos: Vector2, times: int = 1) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	for _i in times:
 		for pressed in [true, false]:
 			var ev := InputEventMouseButton.new()
@@ -358,15 +358,15 @@ func _click_at(vp: Viewport, pos: Vector2, times: int = 1) -> void:
 			ev.position = pos
 			ev.global_position = pos
 			vp.push_input(ev)
-			await host.process_frame
-	await host.process_frame
+			await suite.process_frame
+	await suite.process_frame
 
 
 func _click_control(vp: Viewport, ctrl: Control) -> void:
 	if ctrl == null:
 		return
 	FilmUI.ensure_control_visible(ctrl)
-	await host.process_frame
+	await suite.process_frame
 	var r: Rect2 = ctrl.get_global_rect()
 	await _click_at(vp, r.get_center())
 

@@ -13,15 +13,15 @@ func run_chunk() -> void:
 	FilmUI.reset_fail_count()
 	_assert_no_cheats()
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "window is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "window is 1280×800 (got %s)" % str(suite.root.size))
 
 	await test_enter_commits_distance_14(ctx)
 	await test_click_away_then_export_thick(ctx)
@@ -60,8 +60,8 @@ func test_enter_commits_distance_14(ctx: FilmContext) -> void:
 		return
 	await _type_text(ctx.main.get_viewport(), "14")
 	await _push_key(ctx.main.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(absf(_feature_distance(ctx, fid) - 14.0) < 0.05,
 			"Enter commits distance 14 (got %.4f)" % _feature_distance(ctx, fid))
 	check(absf(_body_z(ctx, fid) - 14.0) < 0.2,
@@ -84,13 +84,13 @@ func test_click_away_then_export_thick(ctx: FilmContext) -> void:
 	if edit == null:
 		return
 	await _type_text(ctx.main.get_viewport(), "14")
-	await host.process_frame
+	await suite.process_frame
 	check(absf(_feature_distance(ctx, fid) - 10.0) < 0.05 \
 			or absf(_feature_distance(ctx, fid) - 14.0) < 0.05,
 			"typed 14 without Enter still has a live distance")
 	await _click_empty_viewport(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(absf(_feature_distance(ctx, fid) - 14.0) < 0.05,
 			"click-away commits distance 14 (got %.4f)" % _feature_distance(ctx, fid))
 	check(absf(_body_z(ctx, fid) - 14.0) < 0.2,
@@ -117,22 +117,22 @@ func test_junk_does_not_write_14(ctx: FilmContext) -> void:
 		return
 	# Drop the select-all (failed-select analogue) and type the appended junk.
 	await _push_key(ctx.main.get_viewport(), KEY_END, 0)
-	await host.process_frame
+	await suite.process_frame
 	var selected := edit.get_selected_text()
 	check(selected == "", "END leaves the distance digits unselected")
 	if edit.text.contains("."):
 		await _type_text(ctx.main.get_viewport(), "14")
 	else:
 		await _type_text(ctx.main.get_viewport(), ".014")
-	await host.process_frame
+	await suite.process_frame
 	# #200 replaces the whole distance on the next digits, so END does not
 	# append "14" onto "10". The field becomes 14 and Enter commits it.
 	var shown := str(edit.text)
 	check(shown.is_valid_float() and is_equal_approx(float(shown), 14.0),
 			"typed digits replace the distance (#200), field is 14 (got %s)" % shown)
 	await _push_key(ctx.main.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var got := _feature_distance(ctx, fid)
 	check(absf(got - 14.0) < 0.05, "replaced 14 commits (got %.4f)" % got)
 	var status := str(ctx.main.status_label.text)
@@ -154,15 +154,15 @@ func test_cancel_rolls_back_preview(ctx: FilmContext) -> void:
 		return
 	await _type_text(ctx.main.get_viewport(), "14")
 	await _push_key(ctx.main.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(absf(_feature_distance(ctx, fid) - 14.0) < 0.05, "preview distance is 14 before Cancel")
 	var cancel := _find_button(ctx.main.timeline.property_panel, "Cancel")
 	check(cancel != null and cancel.is_visible_in_tree(), "Cancel is visible")
 	if cancel != null:
 		await _click_control(cancel)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(absf(_feature_distance(ctx, fid) - 10.0) < 0.05,
 			"Cancel rolls back to distance 10 (got %.4f)" % _feature_distance(ctx, fid))
 	var status := str(ctx.main.status_label.text)
@@ -172,18 +172,18 @@ func test_cancel_rolls_back_preview(ctx: FilmContext) -> void:
 
 func _build_rect_blind_10(ctx: FilmContext) -> void:
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm.active, "sketch session is open")
 	if not sm.active:
 		return
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
-	await host.process_frame
+	await suite.process_frame
 	await _zoom_uv(ctx, Vector2(20, 8), 80.0)
 	await _click_uv_local(ctx, Vector2.ZERO, "Rect corner")
 	await _click_uv_local(ctx, Vector2(40, 16), "Rect opposite")
-	await host.process_frame
+	await suite.process_frame
 	var n := 0
 	if sm.sketch != null:
 		n = sm.sketch.entity_ids().size()
@@ -195,12 +195,12 @@ func _build_rect_blind_10(ctx: FilmContext) -> void:
 	check(sel != "" and sel == dist_edit.text,
 			"finish-bar Distance is selected (sel '%s')" % sel)
 	await _type_text(dist_edit.get_viewport(), "10")
-	await host.process_frame
+	await suite.process_frame
 	var btn: Button = ctx.main.sketch_chrome.extrude_button()
 	await _click_control(btn)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not sm.active, "finish-bar Extrude left the sketch")
 	var fid := _boss_extrude_id(ctx)
 	check(fid != "", "Blind extrude feature exists")
@@ -214,15 +214,15 @@ func _build_rect_blind_10(ctx: FilmContext) -> void:
 func _double_click_distance(ctx: FilmContext, fid: String) -> LineEdit:
 	var tl: TimelinePanel = ctx.main.timeline
 	tl.refresh()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var btn := _row_name_button(tl, fid)
 	check(btn != null and btn.is_visible_in_tree(), "extrude row name is visible")
 	if btn == null:
 		return null
 	await _double_click_control(ctx, btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var panel: PropertyPanel = tl.property_panel
 	check(panel != null and panel.visible, "double-click extrude opens the property panel")
 	if panel == null or not panel.visible:
@@ -248,8 +248,8 @@ func _show_timeline(ctx: FilmContext) -> void:
 		ctx.main._update_panel_visibility()
 		return
 	var opened: bool = await _click_menu_item(ctx, "View", 4, "View → Timeline")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(opened and ctx.main.show_timeline, "View → Timeline opened by clicking the popup row")
 
 
@@ -257,10 +257,10 @@ func _file_new(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and sm.active:
 		await FilmUI.exit_sketch(ctx)
-		await host.process_frame
+		await suite.process_frame
 	var opened: bool = await _click_menu_item(ctx, "File", 0, "File → New")
 	check(opened, "File → New was clicked at its popup rect")
-	await host.process_frame
+	await suite.process_frame
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 800:
 		var dlg: ConfirmationDialog = ctx.main.confirm_dialog
@@ -269,19 +269,19 @@ func _file_new(ctx: FilmContext) -> void:
 			if ok != null:
 				await FilmUI.click_control(ctx, ok,
 						FilmUICues.alert("OK", "Discard and make a new part"))
-			await host.process_frame
+			await suite.process_frame
 			break
-		await host.process_frame
-	await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.view.doc.body_ids().is_empty(), "File → New leaves no bodies")
 	check(not ctx.main.show_timeline, "File → New hides Timeline")
 
 
 func _export_via_dialog(ctx: FilmContext, name: String) -> String:
 	var opened: bool = await _click_menu_item(ctx, "File", 11, "File → Export 3MF")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg: FileDialog = ctx.main.file_dialog
 	check(opened and dlg != null and dlg.visible, "Export 3MF opens a FileDialog for %s" % name)
 	if dlg == null or not dlg.visible:
@@ -291,7 +291,7 @@ func _export_via_dialog(ctx: FilmContext, name: String) -> String:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 	for _i in 4:
-		await host.process_frame
+		await suite.process_frame
 	var edit: LineEdit = null
 	if dlg.has_method("get_line_edit"):
 		edit = dlg.get_line_edit()
@@ -307,13 +307,13 @@ func _export_via_dialog(ctx: FilmContext, name: String) -> String:
 	check(selected != "" and selected == edit.text,
 			"name field is fully selected (sel '%s' text '%s')" % [selected, edit.text])
 	await _type_text(edit.get_viewport(), path)
-	await host.process_frame
+	await suite.process_frame
 	var ok_btn := dlg.get_ok_button()
 	check(ok_btn != null and ok_btn.is_visible_in_tree(), "export OK is visible")
 	if ok_btn != null:
 		await FilmUI.click_control(ctx, ok_btn, FilmUICues.alert("Save", "Confirm " + name))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(FileAccess.file_exists(path), "OK writes the typed path %s" % path)
 	if dlg.visible:
 		dlg.hide()
@@ -388,7 +388,7 @@ func _row_name_button(tl: TimelinePanel, fid: String) -> Button:
 func _find_button(root: Node, text: String) -> Button:
 	if root == null:
 		return null
-	for c in host.root.find_children("*", "Button", true, false):
+	for c in suite.root.find_children("*", "Button", true, false):
 		var b := c as Button
 		if b != null and str(b.text) == text:
 			return b
@@ -444,15 +444,15 @@ func _click_popup_item(popup: PopupMenu, id: int, desc: String) -> bool:
 	if popup.has_method("scroll_to_item"):
 		popup.scroll_to_item(idx)
 	popup.reset_size()
-	await host.process_frame
+	await suite.process_frame
 	var screen: Vector2 = _item_screen_center(popup, idx)
 	var got: Array = [-1]
 	var cb := func(pressed_id: int) -> void:
 		got[0] = pressed_id
 	popup.id_pressed.connect(cb)
-	await _click_at(host.root.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await _click_at(suite.root.get_viewport(), screen)
+	await suite.process_frame
+	await suite.process_frame
 	if popup.id_pressed.is_connected(cb):
 		popup.id_pressed.disconnect(cb)
 	return got[0] == id
@@ -466,11 +466,11 @@ func _click_menu_item(ctx: FilmContext, title: String, id: int, desc: String) ->
 	if not await FilmUI.click_control(ctx, btn, {"keys": "Click", "desc": "%s menu" % title}):
 		return false
 	btn.show_popup()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 450:
-		await host.process_frame
+		await suite.process_frame
 	var popup: PopupMenu = btn.get_popup()
 	if popup == null or not popup.visible:
 		check(false, "%s popup is visible after click (%s)" % [title, desc])
@@ -496,7 +496,7 @@ func _aim_pointer(ctx: FilmContext, screen: Vector2) -> void:
 	motion.position = screen
 	motion.global_position = screen
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_at(vp: Viewport, pos: Vector2) -> void:
@@ -504,37 +504,37 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
 	down.position = pos
 	down.global_position = pos
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_control(ctrl: Control) -> void:
 	FilmUI.ensure_control_visible(ctrl)
-	await host.process_frame
+	await suite.process_frame
 	var pos := ctrl.get_global_rect().get_center()
 	await _click_at(ctrl.get_viewport(), pos)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _double_click_control(ctx: FilmContext, ctrl: Control) -> void:
 	FilmUI.ensure_control_visible(ctrl)
-	await host.process_frame
+	await suite.process_frame
 	var center := ctrl.get_global_rect().get_center()
 	await _pointer_click(ctx, center, false)
-	await host.process_frame
+	await suite.process_frame
 	center = ctrl.get_global_rect().get_center()
 	await _pointer_click(ctx, center, true)
 
@@ -545,7 +545,7 @@ func _pointer_click(ctx: FilmContext, pos: Vector2, double_click: bool) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -553,13 +553,13 @@ func _pointer_click(ctx: FilmContext, pos: Vector2, double_click: bool) -> void:
 	down.position = pos
 	down.global_position = pos
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 

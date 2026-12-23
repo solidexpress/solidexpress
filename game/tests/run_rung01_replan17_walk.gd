@@ -9,7 +9,7 @@ var w
 func _walk():
 	if w == null:
 		w = _Walk.new()
-		w.host = self
+		w.suite = self
 	return w
 
 var _uuid:

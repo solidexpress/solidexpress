@@ -25,19 +25,19 @@ func run_chunk() -> void:
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 	pass  # topic runner finishes
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	if main.sketch_mode != null and not main.sketch_mode.status.is_connected(_on_status):
 		main.sketch_mode.status.connect(_on_status)
 	return ctx
@@ -48,7 +48,7 @@ func _boot() -> FilmContext:
 func _test_n21(ctx: FilmContext) -> void:
 	print("-- N21/N26/N1a trimmed jaw at ~150 px")
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active and sm.sketch != null, "sketch is active")
 	if sm == null or sm.sketch == null:
@@ -67,8 +67,8 @@ func _test_n21(ctx: FilmContext) -> void:
 	check(lid != "", "plain Line cutter exists")
 	sm.run_solve()
 	sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _arm_tool(ctx, "ToolTrim")
 	check(sm.tool == SketchMode.Tool.TRIM, "Trim is armed")
 	status_log.clear()
@@ -77,10 +77,10 @@ func _test_n21(ctx: FilmContext) -> void:
 	check(_status_has("Trimmed open jaw"),
 			"real Trim drag → Trimmed open jaw (log tail %s)" % _tail())
 	await _zoom_head(ctx, 150.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm._redraw()
-	await host.process_frame
+	await suite.process_frame
 
 	for dim in sm.dimensions:
 		if typeof(dim) != TYPE_DICTIONARY:
@@ -195,8 +195,8 @@ func _test_n21(ctx: FilmContext) -> void:
 			on_entity += 1
 		status_log.clear()
 		await _press_screen(ctx.main.get_viewport(), at)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		var needle := "Constraint selected: %s" % kind
 		var picked := _status_has(needle)
 		print("  press %s at %s on-entity=%s log %s" % [kind, str(at), str(covered), _tail()])
@@ -373,7 +373,7 @@ func _zoom_head(ctx: FilmContext, want_px: float) -> void:
 		ev.position = target
 		ev.global_position = target
 		vp.push_input(ev)
-		await host.process_frame
+		await suite.process_frame
 		got = _head_px(ctx)
 		guard += 1
 	print("  zoomed Ø45 head to %.1f px (want %.0f ± 10) in %d notches" % [got, want_px, guard])
@@ -394,7 +394,7 @@ func _hover_coincident_vertex(ctx: FilmContext, sm: SketchMode) -> void:
 		motion.global_position = screen
 		vp.push_input(motion)
 		sm.note_pointer_screen(screen)
-		await host.process_frame
+		await suite.process_frame
 		return
 
 
@@ -404,7 +404,7 @@ func _arm_tool(ctx: FilmContext, node_name: String) -> void:
 	if btn == null:
 		return
 	await _press_screen(btn.get_viewport(), btn.get_global_rect().get_center())
-	await host.process_frame
+	await suite.process_frame
 
 
 func _drag_between(ctx: FilmContext, from_uv: Vector2, to_uv: Vector2) -> void:
@@ -418,7 +418,7 @@ func _drag_between(ctx: FilmContext, from_uv: Vector2, to_uv: Vector2) -> void:
 	motion.position = a
 	motion.global_position = a
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -430,15 +430,15 @@ func _drag_between(ctx: FilmContext, from_uv: Vector2, to_uv: Vector2) -> void:
 		m.position = a.lerp(b, float(i) / 8.0)
 		m.global_position = m.position
 		vp.push_input(m)
-		await host.process_frame
+		await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = b
 	up.global_position = b
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _press_screen(vp: Viewport, pos: Vector2) -> void:
@@ -458,7 +458,7 @@ func _press_screen(vp: Viewport, pos: Vector2) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _status_has(needle: String) -> bool:

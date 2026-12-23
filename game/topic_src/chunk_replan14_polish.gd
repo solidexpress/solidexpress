@@ -30,15 +30,15 @@ func _run() -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	if main.timeline != null:
@@ -64,8 +64,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _build_document(ctx: FilmContext) -> void:
@@ -76,19 +76,19 @@ func _build_document(ctx: FilmContext) -> void:
 	else:
 		doc.add_datum_plane(Vector3.ZERO, Vector3(0, 0, 1))
 	ctx.view.graph_changed()
-	await host.process_frame
+	await suite.process_frame
 	await FilmUI.enter_sketch(ctx)
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "setup started a sketch")
 	if sm != null and sm.sketch != null:
 		sm.sketch.add_circle(0.0, 0.0, 10.0)
 		sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	ctx.main.show_timeline = true
 	ctx.main._update_panel_visibility()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var types: PackedStringArray = PackedStringArray()
 	for f in ctx.view.doc.graph_features():
 		types.append("%s:%s" % [str(f.get("type", "")), str(f.get("name", ""))])
@@ -112,8 +112,8 @@ func _test_timeline_pencil(ctx: FilmContext) -> void:
 		return
 	status_log.clear()
 	await _click_settled(sketch_pencil)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	var rename_after_sketch := _row_line_edit(_row_for_fid(ctx, sketch_fid))
 	check(sm != null and sm.active and str(sm.editing_fid) == sketch_fid,
@@ -128,11 +128,11 @@ func _test_timeline_pencil(ctx: FilmContext) -> void:
 
 	print("- exit sketch, then 2. extrude pencil still renames")
 	await _exit_sketch_real(ctx)
-	await host.process_frame
+	await suite.process_frame
 	ctx.main.show_timeline = true
 	ctx.main._update_panel_visibility()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	extrude_row = _row_for_fid(ctx, extrude_fid)
 	extrude_pencil = _row_edit_btn(extrude_row)
 	check(extrude_pencil != null, "extrude pencil still exists after exiting the sketch")
@@ -140,16 +140,16 @@ func _test_timeline_pencil(ctx: FilmContext) -> void:
 		check(str(extrude_pencil.tooltip_text) == "Rename feature",
 				"2/4: extrude pencil tooltip is Rename feature (got `%s`)" % extrude_pencil.tooltip_text)
 		await _click_settled(extrude_pencil)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	extrude_row = _row_for_fid(ctx, extrude_fid)
 	var rename_edit := _row_line_edit(extrude_row)
 	check(rename_edit != null, "2: extrude pencil opens a rename LineEdit")
 	if rename_edit != null:
 		await _x11_type(rename_edit.get_viewport(), "boss")
 		await _x11_key(rename_edit.get_viewport(), KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var extrude_name := _feature_name(ctx, extrude_fid)
 	check(extrude_name == "boss", "2: extrude row shows the typed name (got `%s`)" % extrude_name)
 
@@ -159,25 +159,25 @@ func _test_timeline_pencil(ctx: FilmContext) -> void:
 	check(sketch_name != null, "sketch name button exists")
 	if sketch_name != null:
 		await _x11_click_local(sketch_name)
-		await host.process_frame
+		await suite.process_frame
 		await _x11_key(sketch_name.get_viewport(), KEY_F2)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	sketch_row = _row_for_fid(ctx, sketch_fid)
 	var f2_edit := _row_line_edit(sketch_row)
 	check(f2_edit != null, "3: F2 opens the rename field on the sketch row")
 	if f2_edit != null:
 		await _x11_key(f2_edit.get_viewport(), KEY_ESCAPE)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(_row_line_edit(_row_for_fid(ctx, sketch_fid)) == null, "3: Esc cancels the F2 rename")
 
 	sketch_row = _row_for_fid(ctx, sketch_fid)
 	sketch_name = _row_name_btn(sketch_row)
 	if sketch_name != null:
 		await _x11_click_right(sketch_name)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var rename_menu := _find_rename_menu(ctx)
 	check(rename_menu != null and rename_menu.visible,
 			"3: right-click shows a Rename popup")
@@ -189,15 +189,15 @@ func _test_timeline_pencil(ctx: FilmContext) -> void:
 				break
 		check(has_rename, "3: popup has a Rename item")
 		await _x11_click_popup_item(rename_menu, 0)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	sketch_row = _row_for_fid(ctx, sketch_fid)
 	check(_row_line_edit(sketch_row) != null, "3: clicking Rename opens the field")
 	var open_edit := _row_line_edit(_row_for_fid(ctx, sketch_fid))
 	if open_edit != null:
 		await _x11_key(open_edit.get_viewport(), KEY_ESCAPE)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 
 	print("- 4. tooltips")
 	sketch_row = _row_for_fid(ctx, sketch_fid)
@@ -221,21 +221,21 @@ func _test_timeline_pencil(ctx: FilmContext) -> void:
 	await _exit_sketch_real(ctx)
 	ctx.main.show_timeline = true
 	ctx.main._update_panel_visibility()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sketch_row = _row_for_fid(ctx, sketch_fid)
 	sketch_name = _row_name_btn(sketch_row)
 	if sketch_name != null:
 		await _x11_click_local(sketch_name, true)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm != null and sm.active and str(sm.editing_fid) == sketch_fid,
 			"5: double-click on the sketch name still edits it")
 	await _exit_sketch_real(ctx)
 	ctx.main.show_timeline = true
 	ctx.main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _test_open_enable(ctx: FilmContext) -> void:
@@ -244,7 +244,7 @@ func _test_open_enable(ctx: FilmContext) -> void:
 		DirAccess.remove_absolute(SAVE_PATH)
 	ctx.main.current_path = SAVE_PATH
 	ctx.main._save_current()
-	await host.process_frame
+	await suite.process_frame
 	check(FileAccess.file_exists(SAVE_PATH), "saved %s" % SAVE_PATH)
 	var feat_count: int = ctx.view.doc.graph_features().size()
 	if ctx.main.file_dialog != null:
@@ -252,8 +252,8 @@ func _test_open_enable(ctx: FilmContext) -> void:
 	status_log.clear()
 	await _open_file_menu(ctx, 1, "File → Open")
 	await _click_discard_if_any(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg := await _wait_dialog(ctx.main)
 	check(dlg != null and dlg.visible, "6: Open dialog is visible")
 	if dlg == null or not dlg.visible:
@@ -262,16 +262,16 @@ func _test_open_enable(ctx: FilmContext) -> void:
 	check(edit != null, "6: Open dialog has a filename LineEdit")
 	if edit != null:
 		await _x11_click_embedded(edit)
-		await host.process_frame
+		await suite.process_frame
 		await _x11_select_all(edit.get_viewport())
-		await host.process_frame
+		await suite.process_frame
 		var typed := ""
 		var name := SAVE_PATH.get_file()
 		for i in name.length():
 			var ch := name.substr(i, 1)
 			await _x11_type(edit.get_viewport(), ch)
 			typed += ch
-			await host.process_frame
+			await suite.process_frame
 			var ok := dlg.get_ok_button()
 			var dis := true if ok == null else ok.disabled
 			var line := "'%s' disabled=%s" % [typed, str(dis)]
@@ -283,9 +283,9 @@ func _test_open_enable(ctx: FilmContext) -> void:
 					name, str(last_ok.disabled if last_ok != null else "missing")])
 		if last_ok != null:
 			await _x11_click_embedded(last_ok)
-			await host.process_frame
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
+			await suite.process_frame
 	var opened_status := str(ctx.main.status_label.text) if ctx.main.status_label != null else ""
 	check(opened_status.contains("Opened") and opened_status.contains("sx_polish_blank.sxp"),
 			"6: status mentions Opened and the file name (got `%s`)" % opened_status)
@@ -294,7 +294,7 @@ func _test_open_enable(ctx: FilmContext) -> void:
 				ctx.view.doc.graph_features().size(), feat_count])
 	if dlg.visible:
 		dlg.hide()
-		await host.process_frame
+		await suite.process_frame
 
 	print("- 7. missing / non-.sxp names keep Open disabled")
 	if ctx.main.file_dialog != null:
@@ -309,7 +309,7 @@ func _test_open_enable(ctx: FilmContext) -> void:
 			await _x11_click_embedded(edit)
 			await _x11_select_all(edit.get_viewport())
 			await _x11_type(edit.get_viewport(), "nope.sxp")
-			await host.process_frame
+			await suite.process_frame
 			var ok_nope := dlg.get_ok_button()
 			print("  open-disabled after 'nope.sxp': %s" % str(ok_nope.disabled if ok_nope != null else "missing"))
 			check(ok_nope != null and ok_nope.disabled,
@@ -317,14 +317,14 @@ func _test_open_enable(ctx: FilmContext) -> void:
 						str(ok_nope.disabled if ok_nope != null else "missing")])
 			await _x11_select_all(edit.get_viewport())
 			await _x11_type(edit.get_viewport(), "sx_polish_blank.txt")
-			await host.process_frame
+			await suite.process_frame
 			var ok_txt := dlg.get_ok_button()
 			print("  open-disabled after 'sx_polish_blank.txt': %s" % str(
 					ok_txt.disabled if ok_txt != null else "missing"))
 			check(ok_txt != null and ok_txt.disabled,
 					"7: Open stays disabled for sx_polish_blank.txt")
 		dlg.hide()
-		await host.process_frame
+		await suite.process_frame
 
 	print("- 8. single click on the ItemList row then Open")
 	if ctx.main.file_dialog != null:
@@ -341,7 +341,7 @@ func _test_open_enable(ctx: FilmContext) -> void:
 			", ".join(_list_dialog_names(dlg))])
 		var clicked := await _click_dialog_row_once(dlg, "sx_polish_blank.sxp")
 		check(clicked, "8: found ItemList/Tree row sx_polish_blank.sxp")
-		await host.process_frame
+		await suite.process_frame
 		var name_after := _name_edit(dlg)
 		print("  name field after row click: `%s` current_file=`%s`" % [
 			str(name_after.text) if name_after != null else "?", dlg.current_file])
@@ -352,7 +352,7 @@ func _test_open_enable(ctx: FilmContext) -> void:
 			_item15_row_click_needed_second = true
 			print("  row 8 needed a second click (candidate b)")
 			await _click_dialog_row_once(dlg, "sx_polish_blank.sxp")
-			await host.process_frame
+			await suite.process_frame
 			ok_row = dlg.get_ok_button()
 			print("  open-disabled after second row click: %s" % str(
 					ok_row.disabled if ok_row != null else "missing"))
@@ -361,15 +361,15 @@ func _test_open_enable(ctx: FilmContext) -> void:
 		if ok_row != null and not ok_row.disabled:
 			status_log.clear()
 			await _x11_click_embedded(ok_row)
-			await host.process_frame
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
+			await suite.process_frame
 			var st := str(ctx.main.status_label.text) if ctx.main.status_label != null else ""
 			check(st.contains("Opened") and st.contains("sx_polish_blank.sxp"),
 					"8: Open from the row click loads the file (got `%s`)" % st)
 		if dlg.visible:
 			dlg.hide()
-			await host.process_frame
+			await suite.process_frame
 
 	print("- 9. Insert .sxp and STEP import OK handling unchanged")
 	await _assert_foreign_dialog_stays_disabled(ctx, "Insert", 10, "nope.sxp",
@@ -384,8 +384,8 @@ func _assert_foreign_dialog_stays_disabled(ctx: FilmContext, menu: String, id: i
 		await FilmUI.activate_menu_id(ctx, insert_btn, id, FilmUICues.alert("Insert", desc))
 	else:
 		await _open_file_menu(ctx, id, desc)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var dlg := await _wait_dialog(ctx.main)
 	check(dlg != null and dlg.visible, "%s dialog is visible" % desc)
 	if dlg == null or not dlg.visible:
@@ -398,14 +398,14 @@ func _assert_foreign_dialog_stays_disabled(ctx: FilmContext, menu: String, id: i
 		await _x11_click_embedded(edit)
 		await _x11_select_all(edit.get_viewport())
 		await _x11_type(edit.get_viewport(), typed)
-		await host.process_frame
+		await suite.process_frame
 	ok = dlg.get_ok_button()
 	var after := true if ok == null else ok.disabled
 	print("  %s OK disabled after '%s': %s" % [desc, typed, str(after)])
 	check(after,
 			"%s did not enable OK for a name that does not exist" % desc)
 	dlg.hide()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _fid_of(ctx: FilmContext, ftype: String) -> String:
@@ -490,24 +490,24 @@ func _exit_sketch_real(ctx: FilmContext) -> void:
 	var exit_btn := FilmUI.find_sketch_tool_button(ctx.main, "Exit Sketch")
 	if exit_btn != null and exit_btn.is_visible_in_tree():
 		await _x11_click_local(exit_btn)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	if sm.active:
 		await _x11_key(ctx.main.get_viewport(), KEY_ESCAPE)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	if sm.active:
 		await FilmUI._click_confirm_ok(ctx, "Confirm discard empty sketch")
 	if sm.active:
 		await _x11_key(ctx.main.get_viewport(), KEY_ESCAPE)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _open_file_menu(ctx: FilmContext, id: int, desc: String) -> void:
 	var file_btn := _menu_button(ctx.main, "File")
 	await FilmUI.activate_menu_id(ctx, file_btn, id, FilmUICues.alert("File", desc))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _click_discard_if_any(ctx: FilmContext) -> void:
@@ -518,14 +518,14 @@ func _click_discard_if_any(ctx: FilmContext) -> void:
 			var ok := dlg.get_ok_button()
 			if ok != null:
 				await _x11_click_embedded(ok)
-			await host.process_frame
+			await suite.process_frame
 			return
-		await host.process_frame
+		await suite.process_frame
 
 
 func _wait_dialog(main, frames: int = 10) -> FileDialog:
 	for _i in frames:
-		await host.process_frame
+		await suite.process_frame
 		var dlg: FileDialog = main.file_dialog as FileDialog
 		if dlg != null and dlg.visible:
 			return dlg
@@ -602,14 +602,14 @@ func _click_dialog_row_once(dlg: FileDialog, needle: String) -> bool:
 			if lst.has_method("ensure_current_is_visible"):
 				lst.select(i)
 				lst.ensure_current_is_visible()
-			await host.process_frame
+			await suite.process_frame
 			var rect: Rect2 = lst.get_item_rect(i)
 			var center := rect.position + rect.size * 0.5
 			var sb := _itemlist_vscroll(lst)
 			if sb != null:
 				center.y -= sb.value
 			await _x11_click_embedded_at(lst, center)
-			await host.process_frame
+			await suite.process_frame
 			return true
 	for c in dlg.find_children("*", "Tree", true, false):
 		var tree := c as Tree
@@ -623,11 +623,11 @@ func _click_dialog_row_once(dlg: FileDialog, needle: String) -> bool:
 			var text := item.get_text(0)
 			if text.to_lower() == want or text.to_lower().ends_with("/" + want):
 				tree.scroll_to_item(item)
-				await host.process_frame
+				await suite.process_frame
 				var area: Rect2 = tree.get_item_area_rect(item)
 				var local := area.position + area.size * 0.5
 				await _x11_click_embedded_at(tree, local)
-				await host.process_frame
+				await suite.process_frame
 				return true
 			item = item.get_next_in_tree()
 	return false
@@ -645,7 +645,7 @@ func _click_settled(ctrl: Control) -> void:
 		motion.position = pos
 		motion.global_position = pos
 		vp.push_input(motion)
-		await host.process_frame
+		await suite.process_frame
 		if not is_instance_valid(ctrl):
 			return
 		var now := ctrl.get_global_rect().get_center()
@@ -684,7 +684,7 @@ func _x11_click_right(ctrl: Control) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_click_screen_local(vp: Viewport, pos: Vector2, double_click: bool = false) -> void:
@@ -705,7 +705,7 @@ func _x11_click_screen_local(vp: Viewport, pos: Vector2, double_click: bool = fa
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_click_embedded(ctrl: Control) -> void:
@@ -716,7 +716,7 @@ func _x11_click_embedded(ctrl: Control) -> void:
 		var win := ctrl.get_viewport()
 		if win is Window:
 			pos = Vector2((win as Window).position) + pos
-	await _x11_click_screen_local(host.root.get_viewport(), pos)
+	await _x11_click_screen_local(suite.root.get_viewport(), pos)
 
 
 func _x11_click_embedded_at(ctrl: Control, local: Vector2, double_click: bool = false) -> void:
@@ -729,7 +729,7 @@ func _x11_click_embedded_at(ctrl: Control, local: Vector2, double_click: bool = 
 			pos = Vector2((win as Window).position) + ctrl.get_global_rect().position + local
 		else:
 			pos = ctrl.get_global_rect().position + local
-	await _x11_click_screen_local(host.root.get_viewport(), pos, double_click)
+	await _x11_click_screen_local(suite.root.get_viewport(), pos, double_click)
 
 
 func _x11_click_popup_item(popup: PopupMenu, index: int) -> void:
@@ -745,7 +745,7 @@ func _x11_click_popup_item(popup: PopupMenu, index: int) -> void:
 	var row_h := float(font_h) + float(v_sep)
 	var local := Vector2(maxf(8.0, popup.size.x * 0.5), top + row_h * (float(index) + 0.5))
 	var screen := Vector2(popup.position) + local
-	await _x11_click_screen_local(host.root.get_viewport(), screen)
+	await _x11_click_screen_local(suite.root.get_viewport(), screen)
 
 
 func _x11_key(vp: Viewport, keycode: Key) -> void:
@@ -760,7 +760,7 @@ func _x11_key(vp: Viewport, keycode: Key) -> void:
 	up.physical_keycode = keycode
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_select_all(vp: Viewport) -> void:
@@ -775,7 +775,7 @@ func _x11_select_all(vp: Viewport) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_type(vp: Viewport, text: String) -> void:
@@ -795,7 +795,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _keycode_for_unicode(ch: int) -> Key:

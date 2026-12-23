@@ -19,7 +19,7 @@ func _run() -> void:
 	if not bool(built.get("ok", false)):
 		return
 	ctx.view.graph_changed()
-	await host.process_frame
+	await suite.process_frame
 	var body: String = str(built["body"])
 	var necks := _necks(ctx.view, body, float(built["x_neck"]))
 	check(necks.size() >= 2, "two vertical neck edges (got %d)" % necks.size())
@@ -39,9 +39,9 @@ func _run() -> void:
 		check(vis, "top view neck y=%.1f sample is visible (near.z=%.3f first.z=%.3f)" % [neck["y"], near["point"].z, first_z])
 	for key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_6, KEY_7]:
 		_push_key_local(ctx.main.get_viewport(), key, false)
-		await host.create_timer(0.4).timeout
+		await suite.create_timer(0.4).timeout
 		_push_key_local(ctx.main.get_viewport(), KEY_F, false)
-		await host.create_timer(0.4).timeout
+		await suite.create_timer(0.4).timeout
 		for neck in necks:
 			var lines: Dictionary = ctx.view.doc.get_edge_lines(body)
 			var pts: PackedVector3Array = lines[neck["id"]]
@@ -150,23 +150,23 @@ func _build_wrench(doc: SxDocument) -> Dictionary:
 func _arm(ctx: FilmContext, body: String) -> void:
 	if ctx.view.selected_body == "":
 		ctx.view.select_entity(body, "")
-		await host.process_frame
+		await suite.process_frame
 	if ctx.main.ops_panel._pending != OpsPanel.Pending.FILLET_EDGES:
 		ctx.main.ops_panel.arm_or_apply_fillet()
-		await host.process_frame
+		await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800")
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800")
 	return ctx
 
 
@@ -201,4 +201,4 @@ func _push_key_local(vp: Viewport, code: Key, shift: bool) -> void:
 
 func _frames(n: int) -> void:
 	for _i in n:
-		await host.process_frame
+		await suite.process_frame

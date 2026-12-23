@@ -17,17 +17,17 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _fresh() -> Dictionary:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	var view: DocumentView = main.view
 	var body: String = view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	return {"main": main, "view": view, "doc": view.doc, "body": body,
 			"prim": view.feature_of_body(body)}
 
@@ -95,7 +95,7 @@ func _case_face() -> void:
 	check(not _inside(mesh, Vector3(-19.9, 0, 13.9)), "top rim is rounded at z=13.9")
 	check(_inside(mesh, Vector3(-19.7, 0, 9.0)), "wall is solid at z=9")
 	(c["main"] as Node).queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 ## Cuts a 8 x 4 x 2.5 pocket from the top of the box with the sketch session the
@@ -104,14 +104,14 @@ func _cut_pocket(c: Dictionary) -> void:
 	var main = c["main"]
 	var sm: SketchMode = main.sketch_mode
 	main._start_sketch_on_face(_top_face(c["doc"], str(c["body"])), str(c["body"]))
-	await host.process_frame
+	await suite.process_frame
 	sm.sketch.add_line(-4, -2, 4, -2)
 	sm.sketch.add_line(4, -2, 4, 2)
 	sm.sketch.add_line(4, 2, -4, 2)
 	sm.sketch.add_line(-4, 2, -4, -2)
 	sm.finish_extrude(2.5, "cut", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _case_all_lost() -> void:
@@ -134,7 +134,7 @@ func _case_all_lost() -> void:
 	var ext: Vector3 = (bb["max"] as Vector3) - (bb["min"] as Vector3)
 	check(absf(ext.z - 14.0) < 0.01, "body is 14 thick (got %.3f)" % ext.z)
 	(c["main"] as Node).queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _warnings(doc: SxDocument) -> PackedStringArray:
@@ -170,10 +170,10 @@ func _case_partial() -> void:
 	main.show_timeline = true
 	main._update_panel_visibility()
 	main.timeline.refresh()
-	await host.process_frame
+	await suite.process_frame
 	check(main.timeline.find_child("WarnBadge", true, false) != null, "timeline row shows a warning badge")
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _load_mesh(doc: SxDocument, body: String) -> Array:

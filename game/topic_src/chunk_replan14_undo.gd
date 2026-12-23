@@ -81,8 +81,8 @@ func test_jaw_undo_redo_line_save() -> void:
 	await _click_uv_local(ctx, HEAD, "Jaw click 1 centre")
 	await _click_uv_local(ctx, HEAD + JAW_LONG, "Jaw click 2 long side")
 	await _click_uv_local(ctx, HEAD + JAW_WIDE, "Jaw click 3 half width")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("  observed after Jaw: `%s`" % _status_text(ctx))
 	check(_status_has("Jaw committed"), "Jaw committed — … (got `%s`)" % _status_text(ctx))
 	var n1: int = sm.sketch.entity_ids().size()
@@ -132,18 +132,18 @@ func test_jaw_undo_redo_line_save() -> void:
 	await _click_uv_local(ctx, HEAD, "Jaw 2 click 1")
 	await _click_uv_local(ctx, HEAD + JAW_LONG, "Jaw 2 click 2")
 	await _click_uv_local(ctx, HEAD + JAW_WIDE, "Jaw 2 click 3")
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(vp, KEY_Z, true, false)
 	check(not _has_jaw_dims(sm), "Jaw undone before drawing a Line")
 	await _press_rail(ctx, "Line")
 	await _click_uv_local(ctx, Vector2(-8.0, -8.0), "Line start")
 	await _click_uv_local(ctx, Vector2(-8.0, 8.0), "Line end")
-	await host.process_frame
+	await suite.process_frame
 	# A focused numeric blank swallows Ctrl+Z (#200). Hand the keys back.
 	var focus_owner := vp.gui_get_focus_owner()
 	if focus_owner != null and focus_owner.has_method("release_focus"):
 		focus_owner.release_focus()
-		await host.process_frame
+		await suite.process_frame
 	status_log.clear()
 	await _push_key_local(vp, KEY_Z, true, true)
 	print("  observed redo after new Line: `%s`" % _status_text(ctx))
@@ -157,15 +157,15 @@ func test_jaw_undo_redo_line_save() -> void:
 	await _click_uv_local(ctx, HEAD, "Jaw save click 1")
 	await _click_uv_local(ctx, HEAD + JAW_LONG, "Jaw save click 2")
 	await _click_uv_local(ctx, HEAD + JAW_WIDE, "Jaw save click 3")
-	await host.process_frame
+	await suite.process_frame
 	check(_has_jaw_dims(sm), "Jaw is undoable before Save")
 	ctx.main.current_path = SAVE_PATH
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)
 	status_log.clear()
 	await _push_key_local(vp, KEY_S, true, false)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("  observed Ctrl+S: `%s` active=%s" % [_status_text(ctx), str(sm.active)])
 	check(sm.active, "Save inside a sketch keeps the session open")
 	status_log.clear()
@@ -178,14 +178,14 @@ func test_jaw_undo_redo_line_save() -> void:
 	await _click_uv_local(ctx, HEAD, "Jaw edit-menu click 1")
 	await _click_uv_local(ctx, HEAD + JAW_LONG, "Jaw edit-menu click 2")
 	await _click_uv_local(ctx, HEAD + JAW_WIDE, "Jaw edit-menu click 3")
-	await host.process_frame
+	await suite.process_frame
 	var n_before_edit: int = sm.sketch.entity_ids().size()
 	var edit_btn := _find_edit_menu(ctx.main)
 	check(edit_btn != null, "Edit menu button exists")
 	if edit_btn != null:
 		status_log.clear()
 		await FilmUI.activate_menu_id(ctx, edit_btn, 0, FilmUICues.alert("Undo", "Edit ▸ Undo"))
-		await host.process_frame
+		await suite.process_frame
 		print("  observed Edit ▸ Undo: `%s`" % _status_text(ctx))
 		check(_status_text(ctx) == "Undo: Jaw", "Edit ▸ Undo in a sketch → Undo: Jaw (got `%s`)" % _status_text(ctx))
 		check(sm.sketch.entity_ids().size() < n_before_edit, "Edit ▸ Undo removed the Jaw")
@@ -207,14 +207,14 @@ func test_coalesce_circle_hover_drag() -> void:
 	sm.snap_enabled = false
 	sm.infer_enabled = false
 	sm.fit_view()
-	await host.process_frame
+	await suite.process_frame
 	await _press_rail(ctx, "Circle")
 	var stack0 := _undo_size(sm)
 	await _click_uv_local(ctx, Vector2.ZERO, "Circle centre")
 	await _type_keys(vp, "5")
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var stack1 := _undo_size(sm)
 	print("  observed after typed Circle: `%s` stack %d→%d entities=%d" % [
 			_status_text(ctx), stack0, stack1, sm.sketch.entity_ids().size()])
@@ -234,11 +234,11 @@ func test_coalesce_circle_hover_drag() -> void:
 	await _click_uv_local(ctx, Vector2.ZERO, "Circle centre 2")
 	await _type_keys(vp, "5")
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
+	await suite.process_frame
 	var hover_n := _undo_size(sm)
 	for i in 10:
 		await _motion_uv(ctx, Vector2(float(i) * 2.0, 4.0))
-	await host.process_frame
+	await suite.process_frame
 	check(_undo_size(sm) == hover_n, "ten hover motions push no undo entry (stack %d)" % _undo_size(sm))
 
 	sm.infer_enabled = false
@@ -255,7 +255,7 @@ func test_coalesce_circle_hover_drag() -> void:
 		break
 	var drag_n := _undo_size(sm)
 	await _drag_uv(ctx, drag_from, drag_to, 8)
-	await host.process_frame
+	await suite.process_frame
 	print("  observed drag stack %d→%d from %s to %s" % [
 			drag_n, _undo_size(sm), str(drag_from), str(drag_to)])
 	check(_undo_size(sm) == drag_n + 1, "a handle drag is one undo entry (stack %d→%d)" % [drag_n, _undo_size(sm)])
@@ -283,12 +283,12 @@ func test_trim_and_dimension() -> void:
 	sm.sketch.set_construction(cl, true)
 	sm.run_solve()
 	sm._redraw()
-	await host.process_frame
+	await suite.process_frame
 	var walls_before := _wall_snapshot(sm)
 	await _press_rail(ctx, "Trim")
 	status_log.clear()
 	await _click_uv_local(ctx, SHAFT_SIDE, "Trim click")
-	await host.process_frame
+	await suite.process_frame
 	print("  observed Trim: `%s`" % _status_text(ctx))
 	check(_status_has("Trimmed open jaw"), "real Trim click → Trimmed open jaw (got `%s`)" % _status_text(ctx))
 	status_log.clear()
@@ -302,15 +302,15 @@ func test_trim_and_dimension() -> void:
 	check(width_screen != Vector2.INF, "width label is on screen for the 18 edit")
 	if width_screen != Vector2.INF:
 		await _x11_click_screen(vp, width_screen)
-		await host.process_frame
+		await suite.process_frame
 		var ix: ViewportInteraction = ctx.main.interaction
 		if ix._dim_edit_popup != null and ix._dim_edit_popup.visible and ix._dim_edit_line != null:
 			await _x11_click_screen(ix._dim_edit_line.get_viewport(),
 					ix._dim_edit_line.get_global_rect().get_center())
 			await _type_keys(ix._dim_edit_line.get_viewport(), "18")
 			await _push_key_local(ix._dim_edit_line.get_viewport(), KEY_ENTER)
-			await host.process_frame
-			await host.process_frame
+			await suite.process_frame
+			await suite.process_frame
 		print("  observed after width 18: `%s` value=%s" % [_status_text(ctx), str(_width_value(sm))])
 	status_log.clear()
 	await _push_key_local(vp, KEY_Z, true, false)
@@ -330,20 +330,20 @@ func test_exit_clears_history() -> void:
 	await _click_uv_local(ctx, HEAD, "exit Jaw 1")
 	await _click_uv_local(ctx, HEAD + JAW_LONG, "exit Jaw 2")
 	await _click_uv_local(ctx, HEAD + JAW_WIDE, "exit Jaw 3")
-	await host.process_frame
+	await suite.process_frame
 	var fid := str(sm.editing_fid)
 	await FilmUI.exit_sketch(ctx)
 	check(sm.active == false, "Exit Sketch left the session")
 	ctx.main.show_timeline = true
 	ctx.main._update_panel_visibility()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var row := _find_timeline_sketch_button(ctx.main, fid)
 	check(row != null, "timeline has a sketch row to double-click")
 	if row != null:
 		await _double_click_control(row)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(sm.active, "timeline double-click re-opens the sketch")
 	status_log.clear()
 	await _push_key_local(vp, KEY_Z, true, false)
@@ -356,12 +356,12 @@ func test_document_undo_outside_sketch() -> void:
 	print("- 10. part-mode Ctrl+Z still undoes the document")
 	var ctx := await _boot()
 	await FilmUI.place_primitive(ctx, "box")
-	await host.process_frame
+	await suite.process_frame
 	var n0: int = ctx.view.doc.body_ids().size()
 	check(n0 >= 1, "box placed (bodies=%d)" % n0)
 	status_log.clear()
 	await _push_key_local(ctx.main.get_viewport(), KEY_Z, true, false)
-	await host.process_frame
+	await suite.process_frame
 	print("  observed part-mode Ctrl+Z: `%s` bodies %d→%d" % [
 			_status_text(ctx), n0, ctx.view.doc.body_ids().size()])
 	var st := _status_text(ctx)
@@ -379,12 +379,12 @@ func test_radius_field_owns_ctrl_z() -> void:
 	var vp: Viewport = ctx.main.get_viewport()
 	sm.snap_enabled = false
 	sm.fit_view()
-	await host.process_frame
+	await suite.process_frame
 	await _press_rail(ctx, "Jaw")
 	await _click_uv_local(ctx, HEAD, "focus Jaw 1")
 	await _click_uv_local(ctx, HEAD + JAW_LONG, "focus Jaw 2")
 	await _click_uv_local(ctx, HEAD + JAW_WIDE, "focus Jaw 3")
-	await host.process_frame
+	await suite.process_frame
 	var n_jaw: int = sm.sketch.entity_ids().size()
 	await _press_rail(ctx, "Circle")
 	await _click_uv_local(ctx, Vector2(8.0, 8.0), "Radius-field circle centre")
@@ -392,11 +392,11 @@ func test_radius_field_owns_ctrl_z() -> void:
 	check(dim_edit != null, "sketch Radius field exists")
 	if dim_edit != null:
 		await _x11_click_screen(dim_edit.get_viewport(), dim_edit.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		check(dim_edit.has_focus(), "Radius field is focused")
 		status_log.clear()
 		await _push_key_local(vp, KEY_Z, true, false)
-		await host.process_frame
+		await suite.process_frame
 		print("  observed focused Ctrl+Z: `%s` entities %d→%d" % [
 				_status_text(ctx), n_jaw, sm.sketch.entity_ids().size()])
 		check(sm.sketch.entity_ids().size() >= n_jaw,
@@ -532,7 +532,7 @@ func _press_rail(ctx: FilmContext, label: String) -> void:
 	if btn == null:
 		return
 	await FilmUI.click_control(ctx, btn, FilmUICues.alert(label, "rail %s" % label))
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -549,7 +549,7 @@ func _motion_uv(ctx: FilmContext, uv: Vector2) -> void:
 	motion.position = screen
 	motion.global_position = screen
 	ctx.main.get_viewport().push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _drag_uv(ctx: FilmContext, a: Vector2, b: Vector2, steps: int) -> void:
@@ -563,7 +563,7 @@ func _drag_uv(ctx: FilmContext, a: Vector2, b: Vector2, steps: int) -> void:
 	motion.position = sa
 	motion.global_position = sa
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -571,7 +571,7 @@ func _drag_uv(ctx: FilmContext, a: Vector2, b: Vector2, steps: int) -> void:
 	down.global_position = sa
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	for i in range(1, steps + 1):
 		var t := float(i) / float(steps)
 		var p: Vector2 = sa.lerp(sb, t)
@@ -581,15 +581,15 @@ func _drag_uv(ctx: FilmContext, a: Vector2, b: Vector2, steps: int) -> void:
 		mv.relative = p - sa
 		mv.button_mask = MOUSE_BUTTON_MASK_LEFT
 		vp.push_input(mv)
-		await host.process_frame
+		await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = sb
 	up.global_position = sb
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _push_key_local(vp: Viewport, keycode: Key, ctrl := false, shift := false) -> void:
@@ -609,8 +609,8 @@ func _push_key_local(vp: Viewport, keycode: Key, ctrl := false, shift := false) 
 	up.shift_pressed = shift
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _type_keys(vp: Viewport, text: String) -> void:
@@ -633,7 +633,7 @@ func _type_keys(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _double_click_control(ctrl: Control) -> void:
@@ -658,8 +658,8 @@ func _double_click_control(ctrl: Control) -> void:
 		up.position = pos
 		up.global_position = pos
 		vp.push_input(up)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _find_edit_menu(main) -> MenuButton:
@@ -701,15 +701,15 @@ func _dim_line_edit(main) -> LineEdit:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -718,8 +718,8 @@ func _boot() -> FilmContext:
 func _boot_face_sketch() -> FilmContext:
 	var ctx := await _boot()
 	await FilmUI.place_primitive(ctx, "box")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var body: String = ctx.view.selected_body
 	if body == "":
 		var ids: PackedStringArray = ctx.view.doc.body_ids()
@@ -733,8 +733,8 @@ func _boot_face_sketch() -> FilmContext:
 	if sm != null:
 		sm.snap_enabled = false
 		sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	return ctx
 
 
@@ -742,5 +742,5 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

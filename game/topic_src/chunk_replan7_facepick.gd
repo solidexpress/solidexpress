@@ -34,22 +34,22 @@ func test_face_click_beats_hidden_pad() -> void:
 	print("- face click, hidden pad, ink click")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "ground sketch is open")
 	await _zoom(ctx, Vector3(20, 15, 0), 90.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
 	await _click_uv_local(ctx, Vector2.ZERO, "Rect corner A")
 	await _click_uv_local(ctx, Vector2(40, 30), "Rect corner B")
-	await host.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	var dist := FilmUI.distance_edit(ctx)
 	await _x11_click(dist)
 	await _x11_type(dist.get_viewport(), "10")
-	await host.process_frame
+	await suite.process_frame
 	await _x11_click(chrome.extrude_button())
 	for i in 3:
-		await host.process_frame
+		await suite.process_frame
 	var body := _first_body(ctx)
 	check(body != "", "10 mm blank exists")
 	var top := _face_along(ctx, body, 1)
@@ -64,20 +64,20 @@ func test_face_click_beats_hidden_pad() -> void:
 	check(FilmUI.require_on_screen(ctx, face_pt, "top face click"), "top face click is on screen")
 	await _x11_key(vp, KEY_ESCAPE)
 	await _x11_click_screen(vp, face_pt)
-	await host.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(not sm.active, "first click on the top face does not reopen Sketch 1")
 	check(ctx.view.selected_body == body, "first click on the top face selects the body")
 	await _x11_click_screen(vp, face_pt)
-	await host.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(not sm.active, "second click on the top face does not reopen Sketch 1")
 	check(ctx.view.selected_face == top, "second click on the top face selects the top face")
 	check(ix._strip_sketch.visible, "the selection strip offers Sketch")
 
 	await _x11_click(ix._strip_sketch)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm.active and absf(sm.plane_origin.z - 10.0) < 0.5 and sm.plane_normal().z > 0.9,
 			"Sketch from the strip opens on the top face")
@@ -85,11 +85,11 @@ func test_face_click_beats_hidden_pad() -> void:
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await _click_uv_local(ctx, Vector2(20, 15), "Hole centre")
 	await _click_uv_local(ctx, Vector2(25, 15), "Hole radius")
-	await host.process_frame
+	await suite.process_frame
 	var exit_btn := FilmUI.find_sketch_tool_button(ctx.main, "Exit Sketch")
 	await _x11_click(exit_btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(not sm.active, "Exit Sketch leaves the top sketch")
 	var sketches_mid := _sketch_feature_ids(ctx).size()
@@ -100,11 +100,11 @@ func test_face_click_beats_hidden_pad() -> void:
 	check(ctx.view.selected_face == "", "a click on empty space clears the face selection")
 	var off_ink := FilmUI.model_to_screen(ctx, Vector3(32, 6, 10))
 	await _x11_click_screen(vp, off_ink)
-	await host.process_frame
+	await suite.process_frame
 	check(not ctx.main.sketch_mode.active, "a face click away from the sketch ink does not reopen that sketch")
 	check(ctx.view.selected_body == body, "a face click away from the ink selects the body")
 	await _x11_click_screen(vp, off_ink)
-	await host.process_frame
+	await suite.process_frame
 	check(not ctx.main.sketch_mode.active, "a second click away from the ink does not reopen that sketch")
 	check(ctx.view.selected_face == top, "a second click away from the ink selects the top face")
 
@@ -112,26 +112,26 @@ func test_face_click_beats_hidden_pad() -> void:
 	var palette_sketch := FilmUI.find_palette_sketch_button(ctx.main)
 	check(palette_sketch != null, "palette Sketch button exists")
 	await _x11_click(palette_sketch)
-	await host.process_frame
+	await suite.process_frame
 	check(ctx.main.interaction._picking_sketch_host, "Sketch with nothing selected arms the host pick")
 	await _x11_click_screen(vp, off_ink)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm = ctx.main.sketch_mode
 	check(sm.active and sm.editing_fid == "", "host pick on the top face starts a new sketch, not an edit")
 	check(sm.active and absf(sm.plane_origin.z - 10.0) < 0.5 and sm.plane_normal().z > 0.9,
 			"host pick on the top face puts the new sketch on z = 10")
 	check(_sketch_feature_ids(ctx).size() == 2, "host pick adds no sketch feature before drawing")
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Exit Sketch"))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _zoom_top(ctx, Vector3(20, 15, 10), 90.0)
 	await _x11_key(vp, KEY_ESCAPE)
 
 	var on_ink := FilmUI.model_to_screen(ctx, Vector3(30, 15, 10))
 	await _x11_click_screen(vp, on_ink)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ctx.main.sketch_mode.active, "a click on the circle ink reopens the top sketch")
 	check(_sketch_feature_ids(ctx).size() == 2, "reopening adds no sketch feature")
 	await _shutdown(ctx)
@@ -139,15 +139,15 @@ func test_face_click_beats_hidden_pad() -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -157,8 +157,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -218,7 +218,7 @@ func _x11_key(vp: Viewport, code: Key) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _zoom_top(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void:
@@ -261,4 +261,4 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame

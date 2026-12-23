@@ -26,42 +26,42 @@ func _init() -> void:
 	FilmUI.reset_fail_count()
 	print("topic labels: chunk_replan12_labels")
 	var c0 = C0.new()
-	c0.host = self
+	c0.suite = self
 	await c0.run_chunk()
 	await _reset_between_chunks()
 	print("topic labels: chunk_replan14_savelabels")
 	var c1 = C1.new()
-	c1.host = self
+	c1.suite = self
 	await c1.run_chunk()
 	await _reset_between_chunks()
 	print("topic labels: chunk_replan15_shaftbadges")
 	var c2 = C2.new()
-	c2.host = self
+	c2.suite = self
 	await c2.run_chunk()
 	await _reset_between_chunks()
 	print("topic labels: chunk_replan17_glyphs")
 	var c3 = C3.new()
-	c3.host = self
+	c3.suite = self
 	await c3.run_chunk()
 	await _reset_between_chunks()
 	print("topic labels: chunk_replan19_glyphs")
 	var c4 = C4.new()
-	c4.host = self
+	c4.suite = self
 	await c4.run_chunk()
 	await _reset_between_chunks()
 	print("topic labels: chunk_replan20_glyphs")
 	var c5 = C5.new()
-	c5.host = self
+	c5.suite = self
 	await c5.run_chunk()
 	await _reset_between_chunks()
 	print("topic labels: chunk_replan20_tag")
 	var c6 = C6.new()
-	c6.host = self
+	c6.suite = self
 	await c6.run_chunk()
 	await _reset_between_chunks()
 	print("topic labels: chunk_replan20_traces")
 	var c7 = C7.new()
-	c7.host = self
+	c7.suite = self
 	await c7.run_chunk()
 	await _reset_between_chunks()
 	finish()

@@ -20,8 +20,8 @@ func test_autosave_dirty() -> void:
 	var sm: SketchMode = main.sketch_mode
 	sm.sketch.add_circle(0.0, 0.0, 10.0)
 	sm.finish_extrude(10.0, "new", "blind")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var doc = ctx.view.doc
 	check(doc.body_ids().size() == 1, "one body exists")
 	check(main._document_is_dirty(), "a fresh extrude makes the document dirty")
@@ -36,22 +36,22 @@ func test_autosave_dirty() -> void:
 	check(main._document_is_dirty(), "a second autosave still does not mark the document saved")
 
 	main._on_file_menu(0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.confirm_dialog.visible, "File > New after an autosave asks to discard unsaved changes")
 	check(doc.body_ids().size() == 1, "the body is still there while the prompt is up")
 	main.confirm_dialog.hide()
-	await host.process_frame
+	await suite.process_frame
 	check(doc.body_ids().size() == 1, "Cancel keeps the document")
 
 	var save_path := "/tmp/replan9_dirty.sxp"
 	main.current_path = save_path
 	main._save_current()
-	await host.process_frame
+	await suite.process_frame
 	check(not main._document_is_dirty(), "a real Save marks the document clean")
 	main._on_file_menu(0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not main.confirm_dialog.visible, "File > New after a real Save does not ask")
 	check(ctx.view.doc.body_ids().size() == 0, "File > New after a real Save gives an empty part")
 	if FileAccess.file_exists(save_path):
@@ -68,15 +68,15 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -86,8 +86,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -106,4 +106,4 @@ func _x11_key(vp: Viewport, keycode: Key) -> void:
 	up.physical_keycode = keycode
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

@@ -24,7 +24,7 @@ func _circle_row() -> void:
 	await _zoom(ctx, Vector3(0, 0, 0), 120.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Circle centre")
-	await host.process_frame
+	await suite.process_frame
 	var mo := _force_anchor(ctx)
 	status_log.clear()
 	await _push_esc(vp)
@@ -45,7 +45,7 @@ func _line_row() -> void:
 	await _zoom(ctx, Vector3(0, 0, 0), 120.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.LINE)
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Line first point")
-	await host.process_frame
+	await suite.process_frame
 	_force_anchor(ctx)
 	status_log.clear()
 	await _push_esc(vp)
@@ -64,7 +64,7 @@ func _rect_row() -> void:
 	await _zoom(ctx, Vector3(0, 0, 0), 120.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Rect first corner")
-	await host.process_frame
+	await suite.process_frame
 	var mo := _force_anchor(ctx)
 	status_log.clear()
 	await _push_esc(vp)
@@ -84,7 +84,7 @@ func _polygon_row() -> void:
 	await _zoom(ctx, Vector3(0, 0, 0), 120.0)
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
 	await FilmUI.click_sketch(ctx, sm, Vector2.ZERO, "Polygon centre")
-	await host.process_frame
+	await suite.process_frame
 	_force_anchor(ctx)
 	status_log.clear()
 	await _push_esc(vp)
@@ -113,13 +113,13 @@ func _last_status() -> String:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	status_log.clear()
 	listen_status(main)
@@ -130,8 +130,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _push_esc(vp: Viewport) -> void:
@@ -147,6 +147,6 @@ func _push_esc(vp: Viewport) -> void:
 	up.pressed = false
 	up.echo = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 

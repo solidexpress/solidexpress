@@ -110,8 +110,8 @@ func _push_key_local(vp: Viewport, code: int, unicode: int = 0, ctrl := false) -
 		ev.pressed = pressed
 		ev.echo = false
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _click_at(vp: Viewport, pos: Vector2) -> void:
@@ -119,7 +119,7 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -127,8 +127,8 @@ func _click_at(vp: Viewport, pos: Vector2) -> void:
 		ev.position = pos
 		ev.global_position = pos
 		vp.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _spin_arrow_pos(spin: SpinBox, up: bool) -> Vector2:
@@ -181,15 +181,15 @@ func _preview_hidden(sm: SketchMode) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	if main.ops_panel != null and not main.ops_panel.status.is_connected(_on_status):
@@ -203,19 +203,19 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _place_box(ctx: FilmContext) -> String:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	ctx.view.select_entity(body, "")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if ctx.main.has_method("_update_panel_visibility"):
 		ctx.main._update_panel_visibility()
-	await host.process_frame
+	await suite.process_frame
 	return body
 
 
@@ -225,9 +225,9 @@ func _arm_fillet_strip(ctx: FilmContext) -> void:
 	if fillet == null:
 		return
 	await FilmUI.click_control(ctx, fillet, FilmUICues.alert("Fillet", "Arm Fillet"))
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _assert_top(cam: OrbitCamera, tag: String) -> void:
@@ -283,8 +283,8 @@ func _zoom_model(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -320,8 +320,8 @@ func _part_rows() -> void:
 				"null" if arm_owner == null else arm_owner.get_class()])
 	status_log.clear()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_top(cam, "1b after arm")
 	check(main.ops_panel._pending == OpsPanel.Pending.FILLET_EDGES,
 			"1b: Fillet still armed after KEY_3")
@@ -329,20 +329,20 @@ func _part_rows() -> void:
 	print("- 2. strip ▲ then ▼, then KEY_3 is Top")
 	var before_arrows := _strip_text(main)
 	await _click_at(vp, _spin_arrow_pos(spin, true))
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _click_at(vp, _spin_arrow_pos(spin, false))
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_focus_probe(vp, "after strip arrows")
 	_observe_spin(main, "after strip arrows", spin)
 	var after_arrows := _strip_text(main)
 	status_log.clear()
 	var pitch_before_3 := cam.pitch
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_focus_probe(vp, "after KEY_3")
 	_observe_spin(main, "after KEY_3", spin)
 	print("  camera after KEY_3: pitch=%.4f (was %.4f) yaw=%.4f" % [
@@ -359,22 +359,22 @@ func _part_rows() -> void:
 
 	print("- 3. click strip text, Ctrl+A, 10 Enter, KEY_4 is Back")
 	await _click_at(vp, _spin_text_pos(spin))
-	await host.process_frame
+	await suite.process_frame
 	_focus_probe(vp, "strip text click")
 	await _push_key_local(vp, KEY_A, 0, true)
 	await _push_key_local(vp, KEY_1, 49)
 	await _push_key_local(vp, KEY_0, 48)
 	await _push_key_local(vp, KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_focus_probe(vp, "after strip 10 Enter")
 	_observe_spin(main, "after strip 10 Enter", spin)
 	_observe_spin(main, "panel after strip 10 Enter", _panel_spin(main))
 	status_log.clear()
 	await _push_key_local(vp, KEY_4, 52)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_back(cam, "3 strip typed 10 Enter")
 	check(_parses_to(_strip_text(main), 10.0),
 			"3: strip parses to 10 (got `%s`)" % _strip_text(main))
@@ -391,14 +391,14 @@ func _part_rows() -> void:
 	spin = _strip(main)
 	if spin != null:
 		await _click_at(vp, _spin_text_pos(spin))
-		await host.process_frame
+		await suite.process_frame
 		await _push_key_local(vp, KEY_A, 0, true)
 		await _push_key_local(vp, KEY_1, 49)
 		await _push_key_local(vp, KEY_0, 48)
 		await _push_key_local(vp, KEY_TAB)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	_focus_probe(vp, "after strip 10 Tab")
 	_observe_spin(main, "after strip 10 Tab", spin)
 	var tab_owner := vp.gui_get_focus_owner()
@@ -413,8 +413,8 @@ func _part_rows() -> void:
 			"3b: panel parses to 10 (got `%s`)" % _panel_text(main))
 	status_log.clear()
 	await _push_key_local(vp, KEY_4, 52)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_back(cam, "3b strip typed 10 Tab")
 	check(main.ops_panel._pending == OpsPanel.Pending.FILLET_EDGES,
 			"3b: Fillet still armed after Tab + KEY_4")
@@ -424,30 +424,30 @@ func _part_rows() -> void:
 	print("- 4. KEY_8 then KEY_3 each change the view")
 	status_log.clear()
 	await _push_key_local(vp, KEY_8, 56)
-	await host.process_frame
+	await suite.process_frame
 	check(absf(cam.pitch - deg_to_rad(-90.0)) < VIEW_EPS,
 			"4: KEY_8 is Bottom (pitch %.4f)" % cam.pitch)
 	status_log.clear()
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
+	await suite.process_frame
 	_assert_top(cam, "4 KEY_3")
 
 	print("- 5. caret in strip: KEY_3 types, camera does not move")
 	if main.ops_panel._pending != OpsPanel.Pending.FILLET_EDGES:
 		ctx.view.select_entity(body, "")
-		await host.process_frame
+		await suite.process_frame
 		await _arm_fillet_strip(ctx)
 	spin = _strip(main)
 	check(spin != null and spin.is_visible_in_tree(), "5: StripRadius visible")
 	if spin != null:
 		await _click_at(vp, _spin_text_pos(spin))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	_focus_probe(vp, "caret in strip")
 	var pitch_caret := cam.pitch
 	var text_caret := _strip_text(main)
 	await _push_key_local(vp, KEY_3, 51)
-	await host.process_frame
+	await suite.process_frame
 	_observe_spin(main, "caret KEY_3", spin)
 	check(_strip_text(main).contains("3"),
 			"5: field text contains 3 while caret is in it (got `%s`, was `%s`)" % [
@@ -458,8 +458,8 @@ func _part_rows() -> void:
 	print("- 6. empty viewport click releases the field; KEY_7 is Iso")
 	var empty := Vector2(float(ROOT_SIZE.x) - 90.0, 110.0)
 	await _click_at(vp, empty)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_focus_probe(vp, "after empty click")
 	var owner := vp.gui_get_focus_owner()
 	check(not (owner is LineEdit),
@@ -467,7 +467,7 @@ func _part_rows() -> void:
 				"null" if owner == null else owner.get_class()])
 	status_log.clear()
 	await _push_key_local(vp, KEY_7, 55)
-	await host.process_frame
+	await suite.process_frame
 	_assert_iso(cam, "6 KEY_7")
 	check(_status_has("Isometric view") or absf(cam.pitch - ISO_PITCH) < VIEW_EPS,
 			"6: Iso view (status_tail=`%s`)" % _last_status())
@@ -479,43 +479,43 @@ func _part_rows() -> void:
 	check(panel != null, "7: panel Radius exists")
 	if panel != null:
 		FilmUI.ensure_control_visible(panel)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		print("  panel rect=%s line=%s" % [
 			str(panel.get_global_rect()),
 			str(panel.get_line_edit().get_global_rect() if panel.get_line_edit() else "?")])
 		_observe_spin(main, "panel before arrows", panel)
 		await _click_at(vp, _spin_arrow_pos(panel, true))
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		await _click_at(vp, _spin_arrow_pos(panel, false))
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		_focus_probe(vp, "after panel arrows")
 		_observe_spin(main, "after panel arrows", panel)
 		var panel_after_arrows := _panel_text(main)
 		status_log.clear()
 		await _push_key_local(vp, KEY_3, 51)
-		await host.process_frame
+		await suite.process_frame
 		_assert_top(cam, "7 panel arrows")
 		check(not _panel_text(main).contains("3") or _parses_to(_panel_text(main), _text_radius(panel_after_arrows)),
 				"7: panel has no stray 3 (got `%s`)" % _panel_text(main))
 
 		await _click_at(vp, _spin_text_pos(panel))
-		await host.process_frame
+		await suite.process_frame
 		await _push_key_local(vp, KEY_A, 0, true)
 		await _push_key_local(vp, KEY_1, 49)
 		await _push_key_local(vp, KEY_0, 48)
 		await _push_key_local(vp, KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		_focus_probe(vp, "after panel 10 Enter")
 		_observe_spin(main, "after panel 10 Enter", panel)
 		status_log.clear()
 		await _push_key_local(vp, KEY_4, 52)
-		await host.process_frame
+		await suite.process_frame
 		_assert_back(cam, "7 panel typed 10 Enter")
 		check(_parses_to(_panel_text(main), 10.0),
 				"7: panel parses to 10 (got `%s`)" % _panel_text(main))
@@ -525,10 +525,10 @@ func _part_rows() -> void:
 				"7: Fillet still armed after Enter / KEY_4")
 		status_log.clear()
 		await _push_key_local(vp, KEY_8, 56)
-		await host.process_frame
+		await suite.process_frame
 		check(absf(cam.pitch - deg_to_rad(-90.0)) < VIEW_EPS, "7: KEY_8 Bottom")
 		await _push_key_local(vp, KEY_3, 51)
-		await host.process_frame
+		await suite.process_frame
 		_assert_top(cam, "7 KEY_3 after panel")
 
 	print("- 8. Esc with the field focused still clears the armed fillet")
@@ -537,12 +537,12 @@ func _part_rows() -> void:
 	spin = _strip(main)
 	if spin != null:
 		await _click_at(vp, _spin_text_pos(spin))
-		await host.process_frame
+		await suite.process_frame
 	_focus_probe(vp, "before Esc")
 	status_log.clear()
 	await _push_key_local(vp, KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_status_has("Edge pick cancelled") or _st(main).contains("Edge pick cancelled"),
 			"8: Esc says Edge pick cancelled (got `%s` log_tail=`%s`)" % [
 				_st(main), _last_status()])
@@ -562,41 +562,41 @@ func _sketch_rows() -> void:
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
 	check(sm.tool == SketchMode.Tool.POLYGON, "Polygon tool is active")
 	await _click_uv_local(ctx, Vector2.ZERO, "Polygon centre")
-	await host.process_frame
+	await suite.process_frame
 	var dim := _dim_edit(main.sketch_chrome)
 	check(dim != null, "chrome dim LineEdit exists")
 	if dim != null:
 		FilmUI.ensure_control_visible(dim)
-		await host.process_frame
+		await suite.process_frame
 		await _click_at(vp, dim.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 		await _push_key_local(vp, KEY_2, 50)
 		await _push_key_local(vp, KEY_0, 48)
 		await _push_key_local(vp, KEY_ENTER)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(sm.sketch.entity_ids().size() >= 1, "polygon committed (ids %d)" % sm.sketch.entity_ids().size())
 
 	print("- 9. Circle Radius field Ctrl+A does not select sketch entities")
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	await _click_uv_local(ctx, Vector2.ZERO, "Circle centre")
-	await host.process_frame
+	await suite.process_frame
 	check(sm.has_pending_draw_point(), "circle has a pending centre")
 	dim = _dim_edit(main.sketch_chrome)
 	check(dim != null and dim.is_visible_in_tree(), "Radius field is visible")
 	var selected_before: Array = sm.selected.duplicate()
 	if dim != null:
 		FilmUI.ensure_control_visible(dim)
-		await host.process_frame
+		await suite.process_frame
 		await _click_at(vp, dim.get_global_rect().get_center())
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		_focus_probe(vp, "circle radius click (item 5)")
 		print("  dim.has_focus=%s text=`%s` selected_text=`%s`" % [
 			str(dim.has_focus()), dim.text, dim.get_selected_text()])
 		status_log.clear()
 		await _push_key_local(vp, KEY_A, 0, true)
-		await host.process_frame
+		await suite.process_frame
 		_focus_probe(vp, "after Ctrl+A")
 		print("  after Ctrl+A: focus_text=`%s` selected=`%s` sm.selected=%s status=`%s` log=%s" % [
 			dim.text, dim.get_selected_text(), str(sm.selected), _st(main), str(status_log)])
@@ -616,13 +616,13 @@ func _sketch_rows() -> void:
 	print("- 10. Esc with the field focused drops the pending point")
 	if dim != null and not dim.has_focus():
 		await _click_at(vp, dim.get_global_rect().get_center())
-		await host.process_frame
+		await suite.process_frame
 	_focus_probe(vp, "before focused Esc")
 	check(sm.has_pending_draw_point(), "10: still has a pending point")
 	status_log.clear()
 	await _push_key_local(vp, KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	print("  after focused Esc: pending=%s preview_hidden=%s focus=%s last_status=`%s`" % [
 		str(sm.has_pending_draw_point()), str(_preview_hidden(sm)),
 		str(vp.gui_get_focus_owner()), _last_status()])
@@ -637,7 +637,7 @@ func _sketch_rows() -> void:
 	check(not (owner10 is LineEdit) or (dim != null and not dim.has_focus()),
 			"10: field no longer has focus")
 	await _push_key_local(vp, KEY_ESCAPE)
-	await host.process_frame
+	await suite.process_frame
 	print("  after second Esc: active=%s label=`%s` last_status=`%s`" % [
 		str(sm.active), _st(main), _last_status()])
 	check(not sm.active, "10: second Esc exits the sketch")
@@ -657,25 +657,25 @@ func _sketch_rows() -> void:
 		await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.LINE)
 		await _click_uv_local(ctx, Vector2.ZERO, "11 line start")
 		await _click_uv_local(ctx, Vector2(15, 0), "11 line end")
-		await host.process_frame
+		await suite.process_frame
 	check(sm.sketch.entity_ids().size() >= 1,
 			"11: sketch holds geometry so a tool drop could steal the exit")
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
 	check(sm.tool == SketchMode.Tool.CIRCLE, "11: Circle is armed")
 	await _click_uv_local(ctx, Vector2(0, 18), "Circle centre unfocused")
-	await host.process_frame
+	await suite.process_frame
 	dim = _dim_edit(main.sketch_chrome)
 	if dim != null and dim.has_focus():
 		# A canvas click is the circle's second point (the blank already
 		# shows a radius, so it commits). Blur on the finish-bar label,
 		# which is chrome and does not place geometry.
 		await _click_at(vp, _finish_label_point(main))
-		await host.process_frame
+		await suite.process_frame
 	_focus_probe(vp, "unfocused before Esc")
 	check(sm.has_pending_draw_point(), "11: pending point with field not focused")
 	status_log.clear()
 	await _push_key_local(vp, KEY_ESCAPE)
-	await host.process_frame
+	await suite.process_frame
 	check(not sm.has_pending_draw_point(), "11: first Esc drops the pending point")
 	check(_last_status() == FIRST_DROP or _status_has(FIRST_DROP),
 			"11: first Esc is First point dropped (got `%s`)" % _last_status())
@@ -683,7 +683,7 @@ func _sketch_rows() -> void:
 	check(sm.tool == SketchMode.Tool.CIRCLE, "11: Circle stays armed after the point drop")
 	var active_after_first := sm.active
 	await _push_key_local(vp, KEY_ESCAPE)
-	await host.process_frame
+	await suite.process_frame
 	print("  11 second Esc: was_active=%s now_active=%s label=`%s` last=`%s`" % [
 		str(active_after_first), str(sm.active), _st(main), _last_status()])
 	check(not sm.active, "11: second Esc exits the sketch")

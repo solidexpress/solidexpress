@@ -155,9 +155,9 @@ func _push_key_local(code: int, unicode: int = 0, ctrl := false) -> void:
 		ev.unicode = unicode if pressed else 0
 		ev.ctrl_pressed = ctrl
 		ev.pressed = pressed
-		host.root.push_input(ev)
-		await host.process_frame
-	await host.process_frame
+		suite.root.push_input(ev)
+		await suite.process_frame
+	await suite.process_frame
 
 
 func _type_text_local(text: String) -> void:
@@ -177,56 +177,56 @@ func _keycode_for_char(ch: String) -> Key:
 
 func _focus_select_all(edit: LineEdit) -> void:
 	edit.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(KEY_A, 0, true)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type_into_spin(spin: SpinBox, digits: String) -> void:
 	var edit: LineEdit = spin.get_line_edit()
 	await _focus_select_all(edit)
 	await _type_text_local(digits)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	var view: DocumentView = main.view
 	var ops = main.ops_panel
 	var body: String = view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	view.select_entity(body, "")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 	print("- 1. panel Radius 10 is the strip value (assignment and LineEdit Enter)")
 	ops.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ops._pending == OpsPanel.Pending.FILLET_EDGES, "Fillet is armed")
 	var spin := _strip(main)
 	check(spin != null and spin.is_visible_in_tree(), "StripRadius is visible while armed")
 	ops._radius_spin.value = 10
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "after panel.value=10")
 	_agree(main, 10.0, "1a assignment")
 
 	var panel_le: LineEdit = ops._radius_spin.get_line_edit()
 	await _type_into_spin(ops._radius_spin, "10")
 	panel_le.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "after panel LineEdit typed 10 Enter")
 	# Do not re-arm before this assert: arm/refresh already copies the panel
 	# into the strip. The leftover is that a panel edit while armed (or an
@@ -235,21 +235,21 @@ func _run() -> void:
 
 	print("- 7. L3: type 10 in panel (intermediate 0), Tab; strip, panel, status agree")
 	view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	if ops._pending != OpsPanel.Pending.FILLET_EDGES:
 		ops.arm_or_apply_fillet()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	ops.set_dressup_radius(1.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ops._pending == OpsPanel.Pending.FILLET_EDGES, "7: Fillet armed at 1")
 	_observe(main, "7 armed at 1")
 	_agree_armed(main, 1.0, "7 start")
 	panel_le = ops._radius_spin.get_line_edit()
 	await _focus_select_all(panel_le)
 	await _type_text_local("0")
-	await host.process_frame
+	await suite.process_frame
 	_observe(main, "7 intermediate 0")
 	# Walk: strip latched the partial 0 and never caught up. Plant that stale
 	# LineEdit so Tab-commit of 10 must overwrite it, not keep 0.0 mm.
@@ -260,61 +260,61 @@ func _run() -> void:
 			sle0.text = "0.0 mm"
 	await _focus_select_all(panel_le)
 	await _type_text_local("10")
-	await host.process_frame
+	await suite.process_frame
 	_observe(main, "7 panel typed 10 before Tab")
 	panel_le.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(KEY_TAB)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "7 after panel Tab")
 	_agree_armed(main, 10.0, "7 panel Tab 10")
 
 	print("- 8. L3: type 1.5 in the strip, Tab; strip, panel, status agree")
 	if ops._pending != OpsPanel.Pending.FILLET_EDGES:
 		view.select_entity(body, "")
-		await host.process_frame
+		await suite.process_frame
 		ops.arm_or_apply_fillet()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	spin = _strip(main)
 	check(spin != null and spin.is_visible_in_tree(), "8: StripRadius visible")
 	await _type_into_spin(spin, "1.5")
-	await host.process_frame
+	await suite.process_frame
 	_observe(main, "8 strip typed 1.5 before Tab")
 	await _push_key_local(KEY_TAB)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "8 after strip Tab")
 	_agree_armed(main, 1.5, "8 strip Tab 1.5")
 
 	print("- 9. L3: type 10 in the strip, Tab; display is 10 not 0.0; KEY_3 is Top")
 	if ops._pending != OpsPanel.Pending.FILLET_EDGES:
 		view.select_entity(body, "")
-		await host.process_frame
+		await suite.process_frame
 		ops.arm_or_apply_fillet()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	ops.set_dressup_radius(1.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	spin = _strip(main)
 	check(spin != null and spin.is_visible_in_tree(), "9: StripRadius visible")
 	check(spin.custom_minimum_size.x >= UiScale.px(110) - 0.5,
 			"9: strip R is wide enough (got %s, floor %s)" % [
 				str(spin.custom_minimum_size.x), str(UiScale.px(110))])
 	await _type_into_spin(spin, "10")
-	await host.process_frame
+	await suite.process_frame
 	_observe(main, "9 strip typed 10 before Tab")
 	await _push_key_local(KEY_TAB)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "9 after strip Tab")
 	_agree_armed(main, 10.0, "9 strip Tab 10")
-	var focus_owner: Control = host.root.gui_get_focus_owner()
+	var focus_owner: Control = suite.root.gui_get_focus_owner()
 	var focus_name := "" if focus_owner == null else str(focus_owner.name)
 	check(focus_name != "StripJaw10",
 			"9: Tab did not land on AF 10 (owner `%s`)" % focus_name)
@@ -324,8 +324,8 @@ func _run() -> void:
 	var cam: OrbitCamera = main.camera
 	var pitch_before := cam.pitch if cam != null else 0.0
 	await _push_key_local(KEY_3, 51)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(cam != null and absf(cam.pitch - deg_to_rad(90.0)) < 0.05,
 			"9: KEY_3 after strip Tab is Top (pitch %s was %s)" % [
 				str(cam.pitch) if cam != null else "?", str(pitch_before)])
@@ -339,17 +339,17 @@ func _run() -> void:
 	print("- 2. type 1.5 in the strip; field Enter commits, viewport Enter applies 1.50")
 	if ops._pending != OpsPanel.Pending.FILLET_EDGES:
 		ops.arm_or_apply_fillet()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var picked := _select_two_verticals(view, body)
 	check(picked.size() == 2, "two vertical edges selected (got %d)" % picked.size())
-	await host.process_frame
+	await suite.process_frame
 	spin = _strip(main)
 	await _type_into_spin(spin, "1.5")
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "after strip typed 1.5 Enter")
 	check(is_equal_approx(ops.dressup_radius(), 1.5),
 			"2: panel Radius is 1.5 after typing in the strip (got %s)" % str(ops.dressup_radius()))
@@ -360,42 +360,42 @@ func _run() -> void:
 	if spin.get_line_edit() != null and spin.get_line_edit().has_focus():
 		spin.get_line_edit().release_focus()
 	main.interaction.return_viewport_keys()
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "after viewport Enter at 1.5")
 	check(_st(main).contains("1.50 applied"),
 			"2: viewport Enter applies 1.50 (got `%s`)" % _st(main))
 
 	print("- 3. Esc cancels the pick; re-arm, strip and panel still 1.5")
 	view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	ops.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _push_key_local(KEY_ESCAPE)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(_st(main).contains("Edge pick cancelled"),
 			"3: Esc says Edge pick cancelled (got `%s`)" % _st(main))
 	view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	ops.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "after Esc and re-arm")
 	_agree(main, 1.5, "3 re-arm")
 
 	print("- 4. Chamfer shares the value; 0.05 and 100 do not diverge")
 	if ops._pending != OpsPanel.Pending.NONE:
 		ops.cancel_pending_pick()
-		await host.process_frame
+		await suite.process_frame
 	view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	ops.arm_or_apply_chamfer()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(ops._pending == OpsPanel.Pending.CHAMFER_EDGES, "Chamfer is armed")
 	_observe(main, "chamfer armed")
 	check(is_equal_approx(_strip(main).value, ops.dressup_radius()),
@@ -404,72 +404,72 @@ func _run() -> void:
 	var strip_le: LineEdit = _strip(main).get_line_edit()
 	if strip_le != null and strip_le.has_focus():
 		strip_le.release_focus()
-		await host.process_frame
+		await suite.process_frame
 	ops.set_dressup_radius(0.05)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "set_dressup_radius(0.05)")
 	_agree(main, 0.05, "4a min 0.05")
 	ops.set_dressup_radius(100)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "set_dressup_radius(100)")
 	_agree(main, 100.0, "4b max 100")
 
 	print("- 5. panel edit does not overwrite a focused strip; focus-exit syncs")
 	if ops._pending != OpsPanel.Pending.NONE:
 		ops.cancel_pending_pick()
-		await host.process_frame
+		await suite.process_frame
 	view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	ops.set_dressup_radius(3.0)
 	ops.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	spin = _strip(main)
 	strip_le = spin.get_line_edit()
 	strip_le.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	var mid_text := "7"
 	strip_le.text = mid_text
 	strip_le.caret_column = mid_text.length()
-	await host.process_frame
+	await suite.process_frame
 	check(strip_le.has_focus(), "5: strip LineEdit has focus")
 	ops._radius_spin.value = 12
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "panel set to 12 while strip focused")
 	check(strip_le.text == mid_text,
 			"5: focused strip text is not overwritten (got `%s`)" % strip_le.text)
 	strip_le.release_focus()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "after strip focus-exit")
 	_agree(main, 12.0, "5 focus-exit")
 
 	print("- 6. Fillet 2 edges 10.00 applied; strip, panel, timeline radius are 10")
 	if ops._pending != OpsPanel.Pending.NONE:
 		ops.cancel_pending_pick()
-		await host.process_frame
+		await suite.process_frame
 	var body2: String = view.insert_primitive("box", Vector3(80, 0, 0), Vector3(80, 80, 40))
-	await host.process_frame
+	await suite.process_frame
 	view.select_entity(body2, "")
-	await host.process_frame
+	await suite.process_frame
 	ops.set_dressup_radius(10.0)
 	ops.arm_or_apply_fillet()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	spin = _strip(main)
 	strip_le = spin.get_line_edit()
 	if strip_le != null and strip_le.has_focus():
 		strip_le.release_focus()
-		await host.process_frame
+		await suite.process_frame
 	picked = _select_two_verticals(view, body2)
 	check(picked.size() == 2, "6: two vertical edges on the second box")
-	await host.process_frame
+	await suite.process_frame
 	await _push_key_local(KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_observe(main, "after viewport Enter at 10")
 	check(_st(main).contains("Fillet 2 edges 10.00 applied"),
 			"6: status is Fillet 2 edges 10.00 applied (got `%s`)" % _st(main))
@@ -484,5 +484,5 @@ func _run() -> void:
 			"6: timeline fillet radius param is 10 (got %s, fid %s)" % [str(timeline_r), fid])
 
 	main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame

@@ -34,19 +34,19 @@ func run_chunk() -> void:
 	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
 	if ctx.main != null and is_instance_valid(ctx.main):
 		ctx.main.queue_free()
-		await host.process_frame
+		await suite.process_frame
 	pass  # topic runner finishes
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	listen_status(main)
 	return ctx
 
@@ -57,11 +57,11 @@ func _fresh_sketch(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and sm.active:
 		sm.cancel()
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	status_log.clear()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	if ctx.main.sketch_mode != null:
 		ctx.main.sketch_mode.snap_enabled = false
 
@@ -87,8 +87,8 @@ func _test_v1_v2(ctx: FilmContext) -> void:
 	check(lid != "", "V1 plain Line cutter exists")
 	sm.run_solve()
 	sm.fit_view()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	await _arm_tool(ctx, "ToolTrim")
 	check(sm.tool == SketchMode.Tool.TRIM, "V1 Trim is armed")
 	status_log.clear()
@@ -97,8 +97,8 @@ func _test_v1_v2(ctx: FilmContext) -> void:
 	check(_status_has("Trimmed open jaw"),
 			"V1 real Trim drag → Trimmed open jaw (log tail %s)" % _tail())
 	await _zoom_head(ctx, 150.0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var texts: Array[String] = []
 	var label_rects: Array[Rect2] = []
 	for entry in sm.dimension_label_screen_rects():
@@ -139,8 +139,8 @@ func _test_v1_v2(ctx: FilmContext) -> void:
 	if glyph_at != Vector2.INF:
 		status_log.clear()
 		await _x11_click_screen(ctx.main.get_viewport(), glyph_at)
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		var picked := _status_has("Constraint selected:")
 		print("  V2 glyph click log %s" % _tail())
 		check(picked, "V2 Select click on a glyph selects its constraint (log %s)" % _tail())
@@ -157,14 +157,14 @@ func _test_v3(ctx: FilmContext) -> void:
 	var a := Vector2(0.0, 0.0)
 	sm.click(a)
 	await _motion_uv(ctx, a + Vector2(40.0, 0.0))
-	await host.process_frame
+	await suite.process_frame
 	status_log.clear()
 	await _type_text(ctx.main.get_viewport(), "150")
 	await _push_key_local(ctx.main.get_viewport(), KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	sm.fit_view()
-	await host.process_frame
+	await suite.process_frame
 	var box := _geometry_aabb(sm)
 	print("  V3 slot aabb %s" % str(box))
 	var limit := 1.5 * 5.0 + 6.0
@@ -211,8 +211,8 @@ func _test_v4(ctx: FilmContext) -> void:
 	var centre := Vector2(8.0, 6.0)
 	status_log.clear()
 	await _click_uv_local(ctx, centre)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var before := str(ctx.main.status_label.text)
 	print("  V4 status before first move: %s" % before)
 	check(before == POLY_CENTRE, "V4 before the first move status is the centre-set sentence (got `%s`)" % before)
@@ -222,7 +222,7 @@ func _test_v4(ctx: FilmContext) -> void:
 	for deg in degs:
 		var tip := centre + Vector2.from_angle(deg_to_rad(deg)) * 16.0
 		await _motion_uv(ctx, tip)
-		await host.process_frame
+		await suite.process_frame
 		var verts := _preview_vertices(sm)
 		var pairs := _equal_y_pairs(verts)
 		var line := str(ctx.main.status_label.text)
@@ -231,13 +231,13 @@ func _test_v4(ctx: FilmContext) -> void:
 		check(_horizontal_flat(verts), "V4 at %.0f° preview has a horizontal flat (consecutive equal y)" % deg)
 		check(live_re.search(line) != null, "V4 at %.0f° status matches the live AF sentence (got `%s`)" % [deg, line])
 	await _type_text(ctx.main.get_viewport(), "20")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var preview: Array[Vector2] = _preview_vertices(sm)
 	print("  V4 typed preview %s" % str(preview))
 	await _push_key_local(ctx.main.get_viewport(), KEY_ENTER)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var committed_line := ""
 	for s in status_log:
 		if s == POLY_COMMIT:
@@ -268,7 +268,7 @@ func _test_v5(ctx: FilmContext) -> void:
 	sm.click(Vector2(-20.0, 70.0))
 	sm.click(Vector2(30.0, 70.0))
 	sm.fit_view()
-	await host.process_frame
+	await suite.process_frame
 	await _arm_tool(ctx, "ToolTrim")
 	check(sm.tool == SketchMode.Tool.TRIM, "V5 Trim is armed")
 	var before := ""
@@ -291,8 +291,8 @@ func _test_v5(ctx: FilmContext) -> void:
 	check(before != "" and before == after, "V5 sketch.snapshot() is identical before and after the drag")
 	status_log.clear()
 	await _push_chord(ctx.main.get_viewport(), KEY_Z, true)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var undo_line := str(ctx.main.status_label.text)
 	print("  V5 Ctrl+Z status `%s`" % undo_line)
 	check(undo_line != "Undo: Trim" and not undo_line.begins_with("Undo: Trim"),
@@ -480,7 +480,7 @@ func _zoom_head(ctx: FilmContext, want_px: float) -> void:
 		ev.position = target
 		ev.global_position = target
 		vp.push_input(ev)
-		await host.process_frame
+		await suite.process_frame
 		got = _head_px(ctx)
 		guard += 1
 	print("  zoomed Ø45 head to %.1f px (want %.0f ± 10) in %d notches" % [got, want_px, guard])
@@ -504,7 +504,7 @@ func _arm_tool(ctx: FilmContext, node_name: String) -> void:
 	if btn == null:
 		return
 	await _x11_click_screen(btn.get_viewport(), btn.get_global_rect().get_center())
-	await host.process_frame
+	await suite.process_frame
 
 
 func _drag_between(ctx: FilmContext, from_uv: Vector2, to_uv: Vector2) -> void:
@@ -518,7 +518,7 @@ func _drag_between(ctx: FilmContext, from_uv: Vector2, to_uv: Vector2) -> void:
 	motion.position = a
 	motion.global_position = a
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -530,15 +530,15 @@ func _drag_between(ctx: FilmContext, from_uv: Vector2, to_uv: Vector2) -> void:
 		m.position = a.lerp(b, float(i) / 8.0)
 		m.global_position = m.position
 		vp.push_input(m)
-		await host.process_frame
+		await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = b
 	up.global_position = b
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2) -> void:
@@ -577,7 +577,7 @@ func _push_chord(vp: Viewport, code: int, ctrl: bool, unicode: int = 0) -> void:
 		ev.echo = false
 		ev.ctrl_pressed = ctrl
 		vp.push_input(ev)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _status_has(needle: String) -> bool:

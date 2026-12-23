@@ -24,7 +24,7 @@ func _case_wheel() -> void:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 24, 12))
 	await _frames(2)
 	ctx.view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	var cam: OrbitCamera = ctx.main.camera
 	_push_key_local(ctx.main.get_viewport(), KEY_3, false)
 	check(str(ctx.main.status_label.text).contains("Top view"),
@@ -42,7 +42,7 @@ func _case_wheel() -> void:
 		check(delta <= 2.0, "same-frame notch %d moves the point %.2f px" % [notch + 1, delta])
 	check(cam.distance < dist_before - 0.01,
 			"three notches zoom in (%.2f -> %.2f)" % [dist_before, cam.distance])
-	await host.create_timer(2.0).timeout
+	await suite.create_timer(2.0).timeout
 	for notch in 3:
 		var before: Vector2 = cam.unproject_position(world)
 		_wheel(ctx.main.get_viewport(), before, true)
@@ -82,39 +82,39 @@ func _case_frame() -> void:
 	var body: String = ctx.view.insert_primitive("box", Vector3.ZERO, Vector3(40, 24, 12))
 	await _frames(2)
 	ctx.view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	_status_log.clear()
 	_push_key_local(ctx.main.get_viewport(), KEY_F, false)
-	await host.process_frame
+	await suite.process_frame
 	check(_saw("Framed selection"), "F with a body is Framed selection (got '%s')" % _status_blob())
 	ctx.view.clear_selection()
-	await host.process_frame
+	await suite.process_frame
 	_status_log.clear()
 	_push_key_local(ctx.main.get_viewport(), KEY_F, false)
-	await host.process_frame
+	await suite.process_frame
 	check(_saw("Framed all"), "F with nothing selected is Framed all (got '%s')" % _status_blob())
 	ctx.view.select_entity(body, "")
-	await host.process_frame
+	await suite.process_frame
 	var cam: OrbitCamera = ctx.main.camera
 	_status_log.clear()
 	_push_key_local(ctx.main.get_viewport(), KEY_F, true)
-	await host.process_frame
+	await suite.process_frame
 	check(_saw("Framed all"), "Shift+F is Framed all (got '%s')" % _status_blob())
 	ctx.view.clear_selection()
-	await host.process_frame
+	await suite.process_frame
 	var pose_before := cam.capture_pose()
 	_push_key_local(ctx.main.get_viewport(), KEY_F, true)
-	await host.process_frame
+	await suite.process_frame
 	var shift_pose := cam.capture_pose()
 	cam.apply_pose(pose_before)
-	await host.process_frame
+	await suite.process_frame
 	_status_log.clear()
 	var frame_btn := ctx.main.view_hud.find_child("Frame", true, false) as Button
 	check(frame_btn != null and frame_btn.is_visible_in_tree(), "HUD Frame button is visible")
 	check(frame_btn != null and frame_btn.text == "Frame", "HUD button text is Frame")
 	if frame_btn != null:
 		await FilmUI.click_control(ctx, frame_btn, FilmUICues.alert("Frame", "HUD Frame"))
-		await host.process_frame
+		await suite.process_frame
 	check(_saw("Framed all"), "HUD Frame with nothing selected is Framed all (got '%s')" % _status_blob())
 	var hud_pose := cam.capture_pose()
 	check(_pose_close(shift_pose, hud_pose),
@@ -174,20 +174,20 @@ func _push_key_local(vp: Viewport, code: Key, shift: bool) -> void:
 
 func _frames(n: int) -> void:
 	for _i in n:
-		await host.process_frame
+		await suite.process_frame
 
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, host.root.size])
+	check(suite.root.size == ROOT_SIZE, "root is %s (got %s)" % [ROOT_SIZE, suite.root.size])
 	_status_log.clear()
 	if main.camera != null and main.camera.has_signal("framed"):
 		main.camera.framed.connect(func(text: String) -> void:
@@ -199,7 +199,7 @@ func _shutdown(ctx: FilmContext) -> void:
 	await _frames(2)
 	if ctx.main != null:
 		ctx.main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _saw(fragment: String) -> bool:

@@ -60,15 +60,15 @@ func _x11_click_awaits_between_down_up(src: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	if main.sketch_mode != null and not main.sketch_mode.status.is_connected(_on_status):
 		main.sketch_mode.status.connect(_on_status)
@@ -79,8 +79,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -104,26 +104,26 @@ func test_circles_replace_and_layout() -> void:
 	print("- layout at 1280×800, then circle r=10 and r=22.5 via X11 click")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	check(sm != null and sm.active, "sketch session is open")
 	await _zoom(ctx, Vector3.ZERO, 140.0)
 
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	var rail_x := 56.0
 	if ctx.main.sketch_toolbar != null and ctx.main.sketch_toolbar.visible:
 		rail_x = ctx.main.sketch_toolbar.global_position.x + ctx.main.sketch_toolbar.size.x + 8.0
 	chrome.place_variant_row(rail_x)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	_assert_readout_layout(chrome)
 
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.CIRCLE)
-	await host.process_frame
+	await suite.process_frame
 	await _click_uv_local(ctx, Vector2.ZERO, "Circle 1 centre")
 	await _hover_uv(ctx, Vector2(8, 0))
 	var dim := _dim_edit(chrome)
@@ -133,8 +133,8 @@ func test_circles_replace_and_layout() -> void:
 		check(dim.has_focus(), "first dim click focuses DimLineEdit")
 		await _x11_type(dim.get_viewport(), "10")
 		await _x11_enter(dim.get_viewport())
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var c1 := _nth_circle(sm, 0)
 	check(c1 != "", "first circle exists")
 	if c1 != "":
@@ -152,7 +152,7 @@ func test_circles_replace_and_layout() -> void:
 		await _x11_click(dim)
 		check(dim.has_focus(), "second dim click focuses DimLineEdit")
 		await _x11_type(dim.get_viewport(), "22.5")
-		await host.process_frame
+		await suite.process_frame
 		var raw := _spin_digits(dim)
 		check(raw.contains("22.5"),
 				"second dim text parses as 22.5 (got '%s')" % dim.text)
@@ -161,8 +161,8 @@ func test_circles_replace_and_layout() -> void:
 		check(raw.is_valid_float() and absf(float(raw) - 22.5) < 0.001,
 				"stripped dim text is one float 22.5 (got '%s')" % raw)
 		await _x11_enter(dim.get_viewport())
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	var c2 := _nth_circle(sm, 1)
 	check(c2 != "", "second circle exists")
 	if c2 != "":
@@ -180,7 +180,7 @@ func test_distance_75_extrude() -> void:
 	print("- X11 click Distance, type 7.5, Extrude Blind 7.5 (no Enter)")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	await _zoom(ctx, Vector3.ZERO, 120.0)
 	await _draw_closed_rect(ctx)
@@ -193,8 +193,8 @@ func test_distance_75_extrude() -> void:
 		await _x11_click(dist)
 		check(dist.has_focus(), "Distance click focuses DistanceLineEdit")
 		await _x11_type(dist.get_viewport(), "7.5")
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		var digits := _spin_digits(dist)
 		check(digits.contains("7.5"),
 				"Distance line is 7.5 after typing (got '%s')" % dist.text)
@@ -209,9 +209,9 @@ func test_distance_75_extrude() -> void:
 	check(btn != null, "finish-bar Extrude exists")
 	if btn != null:
 		await _x11_click(btn)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var ids: PackedStringArray = ctx.view.doc.body_ids()
 	check(ids.size() == before + 1, "Extrude created one body (was %d now %d)" % [before, ids.size()])
 	if not ids.is_empty():
@@ -229,7 +229,7 @@ func test_junk_distance_does_not_extrude() -> void:
 	print("- X11 click Distance, type 20.07.5, Extrude refuses")
 	var ctx := await _boot()
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
+	await suite.process_frame
 	await _zoom(ctx, Vector3.ZERO, 120.0)
 	await _draw_closed_rect(ctx)
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
@@ -238,8 +238,8 @@ func test_junk_distance_does_not_extrude() -> void:
 	if dist != null:
 		await _x11_click(dist)
 		await _x11_type(dist.get_viewport(), "20.07.5")
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 		var digits := _spin_digits(dist)
 		check(digits == "20.07.5",
 				"first key replaced default; line is 20.07.5 (got '%s')" % dist.text)
@@ -249,9 +249,9 @@ func test_junk_distance_does_not_extrude() -> void:
 	var btn := chrome.extrude_button()
 	if btn != null:
 		await _x11_click(btn)
-	await host.process_frame
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var after_ids: PackedStringArray = ctx.view.doc.body_ids()
 	check(after_ids.size() == before_ids.size(),
 			"junk Distance does not create a body (was %d now %d)" % [
@@ -334,10 +334,10 @@ func _nth_circle(sm: SketchMode, index: int) -> String:
 func _draw_closed_rect(ctx: FilmContext) -> void:
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.RECT)
-	await host.process_frame
+	await suite.process_frame
 	await _click_uv_local(ctx, Vector2(-15, -10), "Rect corner A")
 	await _click_uv_local(ctx, Vector2(15, 10), "Rect corner B")
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -352,14 +352,14 @@ func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 	down.position = screen
 	down.global_position = screen
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = screen
 	up.global_position = screen
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _hover_uv(ctx: FilmContext, uv: Vector2) -> void:
@@ -374,7 +374,7 @@ func _aim_pointer(ctx: FilmContext, screen: Vector2) -> void:
 	motion.position = screen
 	motion.global_position = screen
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_enter(vp: Viewport) -> void:
@@ -389,7 +389,7 @@ func _x11_enter(vp: Viewport) -> void:
 	rel.pressed = false
 	rel.unicode = 0
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -411,7 +411,7 @@ func _x11_click(ctrl: Control) -> void:
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _x11_type(vp: Viewport, text: String) -> void:
@@ -442,4 +442,4 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame

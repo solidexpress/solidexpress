@@ -40,17 +40,17 @@ func test_jaw_esc_ladder() -> void:
 	await _zoom(ctx, Vector3(0, 0, 0), 120.0)
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Jaw"))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool == SketchMode.Tool.RECT and sm.tool_variant == "center_three_point", "Jaw is the active tool")
 	await _click_uv(ctx, vp, Vector2.ZERO)
 	await _click_uv(ctx, vp, Vector2(30.0, 0.0))
 	await _click_uv(ctx, vp, Vector2(0.0, 10.0))
-	await host.process_frame
+	await suite.process_frame
 	check(_profile_lines(sm) == 4, "the Jaw rectangle has four lines (got %d)" % _profile_lines(sm))
 
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.SELECT)
 	await _click_uv(ctx, vp, Vector2(0.0, 10.0))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.selected.size() == 1, "one Jaw line is selected (got %d)" % sm.selected.size())
 
 	var mo: MeasureOverlay = ctx.main.interaction.measure_overlay
@@ -67,7 +67,7 @@ func test_jaw_esc_ladder() -> void:
 			"Esc names what it dropped (log: %s)" % str(status_log))
 
 	await _x11_click(FilmUI.find_sketch_tool_button(ctx.main, "Jaw"))
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool == SketchMode.Tool.RECT, "Jaw is the active tool again")
 	status_log.clear()
 	await _x11_key(vp, KEY_ESCAPE)
@@ -100,7 +100,7 @@ func test_empty_sketch_esc_exits() -> void:
 		focus_owner.release_focus()
 	if ctx.main.interaction != null:
 		ctx.main.interaction.grab_focus()
-	await host.process_frame
+	await suite.process_frame
 	status_log.clear()
 	await _x11_key(vp, KEY_ESCAPE)
 	_note_label(ctx)
@@ -134,15 +134,15 @@ func _status_has(needle: String) -> bool:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	listen_status(main)
 	return ctx
@@ -152,8 +152,8 @@ func _boot() -> FilmContext:
 
 func _shutdown(ctx: FilmContext) -> void:
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _x11_click(ctrl: Control) -> void:
@@ -172,4 +172,4 @@ func _x11_key(vp: Viewport, keycode: Key) -> void:
 	up.physical_keycode = keycode
 	up.pressed = false
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame

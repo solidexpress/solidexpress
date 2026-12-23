@@ -17,17 +17,17 @@ func run_chunk() -> void:
 	check(not src.contains(banned_input), "test source does not call Interaction _input")
 	check(not src.contains(banned_submit), "test source does not emit submitted")
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, Vector2i(1280, 800))
 	await FilmUI.enter_sketch(ctx)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(main.sketch_mode.active, "sketch session is open")
 	await test_published_api(main)
 	await test_readout_layout(ctx)
@@ -47,8 +47,8 @@ func test_published_api(main) -> void:
 	if not chrome.has_method("focus_distance_for_typing"):
 		return
 	chrome.focus_distance_for_typing("20")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(chrome.distance_line_parses(), "seed 20 parses")
 	check(is_equal_approx(chrome._extrude_spin.value, 20.0),
 			"focus_distance_for_typing('20') stores 20 on the spin")
@@ -56,8 +56,8 @@ func test_published_api(main) -> void:
 	check(readout != null and str(readout.text).contains("20"),
 			"seed 20 updates ExtrudeReadout (%s)" % (readout.text if readout else ""))
 	chrome.focus_distance_for_typing()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var edit := chrome._extrude_spin.get_line_edit()
 	check(edit.has_focus(), "empty seed focuses Distance")
 	var sel := edit.get_selected_text()
@@ -69,15 +69,15 @@ func test_readout_layout(ctx: FilmContext) -> void:
 	print("- ExtrudeReadout vs variant chips at 1280x800")
 	var sm: SketchMode = ctx.main.sketch_mode
 	await FilmUI.select_sketch_tool(ctx, sm, SketchMode.Tool.POLYGON)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	var rail_x := 56.0
 	if ctx.main.sketch_toolbar != null and ctx.main.sketch_toolbar.visible:
 		rail_x = ctx.main.sketch_toolbar.global_position.x + ctx.main.sketch_toolbar.size.x + 8.0
 	chrome.place_variant_row(rail_x)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var readout: Label = chrome.find_child("ExtrudeReadout", true, false)
 	var variant: Control = chrome.find_child("VariantBar", true, false)
 	var btn := chrome.extrude_button()
@@ -111,15 +111,15 @@ func test_unparseable_stays_20(main) -> void:
 		check(false, "DistanceSpin exists")
 		return
 	chrome.focus_distance_for_typing("20")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	var edit := dist.get_line_edit()
 	await _click(edit)
 	await _click(edit)
-	await host.process_frame
+	await suite.process_frame
 	await _type(edit, "20.07.5")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not chrome.distance_line_parses(), "20.07.5 does not parse")
 	check(is_equal_approx(dist.value, 20.0),
 			"spin stays 20 while line is 20.07.5 (got %s)" % str(dist.value))
@@ -133,8 +133,8 @@ func test_unparseable_stays_20(main) -> void:
 	chrome.finish_requested.connect(on_finish)
 	chrome.distance_rejected.connect(on_reject)
 	await _key(edit.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(not bool(got["fired"]), "Enter on 20.07.5 does not emit finish_requested")
 	check(int(got["count"]) >= 1 and str(got["rejected"]).contains("20.07.5"),
 			"Enter on 20.07.5 emits distance_rejected (%s)" % str(got["rejected"]))
@@ -147,8 +147,8 @@ func test_unparseable_stays_20(main) -> void:
 	check(btn != null, "Extrude button exists for reject click")
 	if btn != null:
 		await _click(btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	chrome.finish_requested.disconnect(on_finish)
 	chrome.distance_rejected.disconnect(on_reject)
 	check(not bool(got["fired"]), "Extrude on 20.07.5 does not emit finish_requested")
@@ -169,21 +169,21 @@ func test_typed_distance_without_enter(main) -> void:
 		return
 	if chrome.has_method("focus_distance_for_typing"):
 		chrome.focus_distance_for_typing("20")
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(readout != null and str(readout.text).contains("20"),
 			"default readout contains 20 (%s)" % (readout.text if readout else ""))
 	var edit := dist.get_line_edit()
 	await _click(edit)
 	await _click(edit)
-	await host.process_frame
+	await suite.process_frame
 	check(edit.has_focus(), "second click leaves Distance focused")
 	var sel := edit.get_selected_text()
 	check(sel == edit.text and sel != "",
 			"second click selects all (sel '%s' text '%s')" % [sel, edit.text])
 	await _type(edit, "7.5")
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	check(readout != null and str(readout.text).contains("7.5"),
 			"readout contains 7.5 after typing (%s, line '%s')" % [
 				readout.text if readout else "", edit.text])
@@ -205,8 +205,8 @@ func test_typed_distance_without_enter(main) -> void:
 	check(btn != null, "Extrude button exists")
 	if btn != null:
 		await _click(btn)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	chrome.finish_requested.disconnect(on_finish)
 	chrome.distance_rejected.disconnect(on_reject)
 	check(bool(got["fired"]), "Extrude pressed emitted finish_requested")
@@ -228,9 +228,9 @@ func test_enter_commits_7_5(main) -> void:
 	var edit := dist.get_line_edit()
 	await _click(edit)
 	await _click(edit)
-	await host.process_frame
+	await suite.process_frame
 	await _type(edit, "7.5")
-	await host.process_frame
+	await suite.process_frame
 	var got := {"fired": false, "rejected": false}
 	var on_finish := func(_op: String, _distance: float, _end: String, _thin: float,
 			_thin_type: String, _flip: bool, _contours: Array) -> void:
@@ -240,8 +240,8 @@ func test_enter_commits_7_5(main) -> void:
 	chrome.finish_requested.connect(on_finish)
 	chrome.distance_rejected.connect(on_reject)
 	await _key(edit.get_viewport(), KEY_ENTER, 0)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	chrome.finish_requested.disconnect(on_finish)
 	chrome.distance_rejected.disconnect(on_reject)
 	check(not bool(got["fired"]), "Enter does not emit finish_requested")
@@ -266,7 +266,7 @@ func _click(ctrl: Control) -> void:
 	hover.position = pos
 	hover.global_position = pos
 	vp.push_input(hover)
-	await host.process_frame
+	await suite.process_frame
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -274,20 +274,20 @@ func _click(ctrl: Control) -> void:
 	down.global_position = pos
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
 	vp.push_input(down)
-	await host.process_frame
+	await suite.process_frame
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 	if ctrl is LineEdit:
 		var le := ctrl as LineEdit
 		if le.has_method("edit") and not le.is_editing():
 			le.edit()
-			await host.process_frame
+			await suite.process_frame
 
 
 func _type(edit: LineEdit, text: String) -> void:
@@ -310,7 +310,7 @@ func _key(vp: Viewport, code: Key, unicode: int) -> void:
 	ev.pressed = true
 	ev.echo = false
 	vp.push_input(ev)
-	await host.process_frame
+	await suite.process_frame
 	var rel := InputEventKey.new()
 	rel.keycode = code
 	rel.physical_keycode = code
@@ -318,4 +318,4 @@ func _key(vp: Viewport, code: Key, unicode: int) -> void:
 	rel.pressed = false
 	rel.echo = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame

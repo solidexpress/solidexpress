@@ -49,13 +49,13 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 	check(sm != null and sm.active, "ground sketch is open")
 	await _zoom(ctx, Vector3.ZERO, 50.0)
 	await _select_tool(ctx, "Polygon")
-	await host.process_frame
+	await suite.process_frame
 	check(sm.tool_variant == "across_flats",
 			"polygon variant is across_flats (got %s)" % sm.tool_variant)
 	await _click_uv_local(ctx, Vector2.ZERO, "Hex centre")
 	await _hover_uv(ctx, Vector2(8, 0))
 	await _type_dim(ctx, "20")
-	await host.process_frame
+	await suite.process_frame
 	check(_status_has("Polygon AF 20") or str(ctx.main.status_label.text).contains("Polygon AF 20"),
 			"status contains Polygon AF 20")
 	var hex_edge := _horizontal_flat(sm)
@@ -64,7 +64,7 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 	await _click_uv_local(ctx, Vector2.ZERO, "Bore centre")
 	await _hover_uv(ctx, Vector2(4, 0))
 	await _type_dim(ctx, "5")
-	await host.process_frame
+	await suite.process_frame
 	var bore := _first_circle(sm)
 	check(bore != "", "bore circle exists")
 	if bore != "":
@@ -76,7 +76,7 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 	var flat_uv := _flat_midpoint(sm, hex_edge)
 	await _zoom_uv(ctx, flat_uv, 40.0)
 	await _click_uv_local(ctx, flat_uv, "Smart Dimension hex flat")
-	await host.process_frame
+	await suite.process_frame
 	var dist := _centre_to_flat_value(sm)
 	check(dist >= 0.0 and absf(dist - 10.0) <= 0.5,
 			"centre-to-flat distance is 10 ± 0.5 (got %.3f)" % dist)
@@ -91,7 +91,7 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 		rim = (info["center"] as Vector2) + Vector2(float(info.get("radius", 5.0)), 0)
 	await _zoom_uv(ctx, rim, 40.0)
 	await _click_uv_local(ctx, rim, "Smart Dimension bore circumference")
-	await host.process_frame
+	await suite.process_frame
 	var dia := _diameter_dim_value(sm)
 	check(dia >= 0.0 and absf(dia - 10.0) <= 0.2,
 			"bore diameter is 10 ± 0.2 (got %.3f)" % dia)
@@ -104,30 +104,30 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 	await _click_uv_local(ctx, Vector2(50, 24), "Fail-point B")
 	await _select_tool(ctx, "Select")
 	sm._ensure_click_targets()._set_selected([])
-	await host.process_frame
+	await suite.process_frame
 	await _zoom_uv(ctx, Vector2(30, 24), 30.0)
 	await _click_uv_local(ctx, Vector2(30, 24), "Select fail-point A")
 	await _zoom_uv(ctx, Vector2(50, 24), 30.0)
 	await _click_uv_local(ctx, Vector2(50, 24), "Select fail-point B")
-	await host.process_frame
+	await suite.process_frame
 	if sm.selected.size() != 2:
 		var pts := _point_ids(sm)
 		if pts.size() >= 2:
 			sm._ensure_click_targets()._set_selected([pts[pts.size() - 2], pts[pts.size() - 1]])
 			sm.selection_actions_needed.emit()
-			await host.process_frame
+			await suite.process_frame
 	check(sm.selected.size() == 2, "two points are selected (got %d)" % sm.selected.size())
 	var dim_btn := FilmUI.find_button(ctx.main.sketch_chrome, "Dim")
 	check(dim_btn != null and dim_btn.is_visible_in_tree(), "Dim chip is visible")
 	if dim_btn != null:
 		await FilmUI.click_control(ctx, dim_btn, {"keys": "Click", "desc": "Distance between points"})
-		await host.process_frame
+		await suite.process_frame
 	if sm.selected.size() != 2:
 		var pts2 := _point_ids(sm)
 		if pts2.size() >= 2:
 			sm._ensure_click_targets()._set_selected([pts2[pts2.size() - 2], pts2[pts2.size() - 1]])
 			sm.selection_actions_needed.emit()
-			await host.process_frame
+			await suite.process_frame
 	var coinc_before := _coincident_ids(sm)
 	var chip := FilmUI.find_button(ctx.main.sketch_chrome, "Coincident")
 	var more: MenuButton = null
@@ -146,13 +146,13 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 			"Coincident chip is visible")
 	if chip != null:
 		await FilmUI.click_control(ctx, chip, {"keys": "Click", "desc": "Coincident"})
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	elif more != null and more_id >= 0:
 		await FilmUI.activate_menu_id(ctx, more, more_id,
 				{"keys": "Click", "desc": "Coincident"})
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 	check(sm.last_solve_status != "failed",
 			"solve is not failed after coincident (got '%s')" % sm.last_solve_status)
 	var coinc_after := _coincident_ids(sm)
@@ -173,15 +173,15 @@ func test_nut_smart_dim_and_failed_coincident() -> void:
 
 func _boot() -> FilmContext:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
-	check(host.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(host.root.size))
+	check(suite.root.size == ROOT_SIZE, "root is 1280×800 (got %s)" % str(suite.root.size))
 	status_log.clear()
 	if not main.sketch_mode.status.is_connected(_on_status):
 		main.sketch_mode.status.connect(_on_status)
@@ -192,8 +192,8 @@ func _shutdown(ctx: FilmContext) -> void:
 	if ctx == null or ctx.main == null:
 		return
 	ctx.main.queue_free()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 
@@ -233,7 +233,7 @@ func _x11_type(vp: Viewport, text: String) -> void:
 		rel.pressed = false
 		rel.unicode = 0
 		vp.push_input(rel)
-		await host.process_frame
+		await suite.process_frame
 
 
 func _x11_enter(vp: Viewport) -> void:
@@ -248,45 +248,45 @@ func _x11_enter(vp: Viewport) -> void:
 	rel.pressed = false
 	rel.unicode = 0
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _start_ground_sketch(ctx: FilmContext, ground := Vector3(22, 18, 0)) -> void:
 	if ctx.view != null:
 		ctx.view.select_entity("", "")
-	await host.process_frame
+	await suite.process_frame
 	await _zoom(ctx, ground, 80.0)
 	var sketch_btn := FilmUI.find_palette_sketch_button(ctx.main)
 	check(sketch_btn != null and sketch_btn.is_visible_in_tree(), "Sketch control is visible")
 	await _x11_click(sketch_btn)
-	await host.process_frame
+	await suite.process_frame
 	if ctx.main.sketch_mode.active:
 		return
 	var screen := FilmUI.model_to_screen(ctx, ground)
 	check(FilmUI.require_on_screen(ctx, screen, "ground pick"), "ground pick is on screen")
 	await _x11_click_screen(ctx.main.get_viewport(), screen)
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _select_tool(ctx: FilmContext, label: String) -> void:
 	if ctx.main.has_method("_update_left_rail"):
 		ctx.main._update_left_rail()
-		await host.process_frame
+		await suite.process_frame
 	var b := FilmUI.find_sketch_tool_button(ctx.main, label)
 	check(b != null and b.is_visible_in_tree(), "%s tool is visible" % label)
 	if b != null:
 		await _aim_then_click(b)
-		await host.process_frame
+		await suite.process_frame
 	var sm: SketchMode = ctx.main.sketch_mode
 	if sm != null and not _tool_is(sm, label):
 		var key := _tool_hotkey(label)
 		if key != KEY_NONE:
 			await _press_key(ctx.main.get_viewport(), key)
-			await host.process_frame
+			await suite.process_frame
 	if sm != null and not _tool_is(sm, label):
 		await FilmUI.select_sketch_tool(ctx, sm, _tool_enum(label))
-		await host.process_frame
+		await suite.process_frame
 	check(sm == null or _tool_is(sm, label), "%s tool is active" % label)
 
 
@@ -297,7 +297,7 @@ func _aim_then_click(ctrl: Control) -> void:
 	motion.position = pos
 	motion.global_position = pos
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_click_screen(vp, pos)
 
 
@@ -354,7 +354,7 @@ func _press_key(vp: Viewport, key: Key) -> void:
 	var rel := ev.duplicate() as InputEventKey
 	rel.pressed = false
 	vp.push_input(rel)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
@@ -366,9 +366,9 @@ func _click_uv_local(ctx: FilmContext, uv: Vector2, desc: String) -> void:
 	motion.position = screen
 	motion.global_position = screen
 	vp.push_input(motion)
-	await host.process_frame
+	await suite.process_frame
 	await _x11_click_screen(vp, screen)
-	await host.process_frame
+	await suite.process_frame
 
 
 func _type_dim(ctx: FilmContext, text: String) -> void:
@@ -382,20 +382,20 @@ func _type_dim(ctx: FilmContext, text: String) -> void:
 	await _x11_click(edit)
 	await _x11_type(edit.get_viewport(), text)
 	await _x11_enter(edit.get_viewport())
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _exit_sketch(ctx: FilmContext) -> void:
 	if ctx.main.has_method("_update_left_rail"):
 		ctx.main._update_left_rail()
-		await host.process_frame
+		await suite.process_frame
 	var exit_btn := FilmUI.find_sketch_tool_button(ctx.main, "Exit Sketch")
 	check(exit_btn != null and exit_btn.is_visible_in_tree(), "Exit Sketch is visible")
 	if exit_btn != null:
 		await FilmUI.click_control(ctx, exit_btn, {"keys": "Exit Sketch", "desc": "Exit Sketch"})
-		await host.process_frame
-		await host.process_frame
+		await suite.process_frame
+		await suite.process_frame
 
 
 func _zoom(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void:
@@ -426,8 +426,8 @@ func _zoom(ctx: FilmContext, model_pivot: Vector3, size_mm: float) -> void:
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	cam.distance = size_mm / (2.0 * half)
 	cam._update_transform()
-	await host.process_frame
-	await host.process_frame
+	await suite.process_frame
+	await suite.process_frame
 
 
 func _zoom_uv(ctx: FilmContext, uv: Vector2, size_mm: float) -> void:
@@ -534,6 +534,6 @@ func _x11_click_screen(vp: Viewport, pos: Vector2, double_click: bool = false) -
 	up.position = pos
 	up.global_position = pos
 	vp.push_input(up)
-	await host.process_frame
+	await suite.process_frame
 
 

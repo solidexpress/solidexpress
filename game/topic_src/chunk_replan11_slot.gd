@@ -14,30 +14,30 @@ func run_chunk() -> void:
 	pass  # topic runner finishes
 func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
-	host.root.add_child(main)
-	await host.process_frame
-	await host.process_frame
+	suite.root.add_child(main)
+	await suite.process_frame
+	await suite.process_frame
 	var ctx := FilmContext.new()
 	ctx.main = main
 	ctx.view = main.view
-	ctx.tree = host
+	ctx.tree = suite
 	await FilmUI.ensure_test_viewport(ctx, ROOT_SIZE)
 	var view: DocumentView = main.view
 	var sm: SketchMode = main.sketch_mode
 	var doc: SxDocument = view.doc
 
 	var body: String = view.insert_primitive("box", Vector3.ZERO, Vector3(40, 20, 10))
-	await host.process_frame
+	await suite.process_frame
 	var top := _top_face(doc, body)
 
 	main._start_sketch_on_face("no-such-face", body)
-	await host.process_frame
+	await suite.process_frame
 	var bad_status := str(main.status_label.text)
 	check(not sm.active and bad_status.contains("Could not measure"),
 			"bad face does not begin (active=%s status=%s)" % [sm.active, bad_status])
 
 	main._start_sketch_on_face(top, body)
-	await host.process_frame
+	await suite.process_frame
 	var face_status := str(main.status_label.text)
 	check(sm.active and face_status.contains("Sketch on face") and face_status.contains("+Z"),
 			"top face starts a +Z session (active=%s status=%s)" % [sm.active, face_status])
@@ -52,7 +52,7 @@ func _run() -> void:
 	sm.sketch.add_line(4, 2, -4, 2)
 	sm.sketch.add_line(-4, 2, -4, -2)
 	sm.finish_extrude(2.5, "cut", "blind")
-	await host.process_frame
+	await suite.process_frame
 	var cut_status := str(main.status_label.text)
 	var sketch_fid := _sketch_fid_with_support(doc)
 	var sketch_params := _feature_params(doc, sketch_fid)
@@ -69,7 +69,7 @@ func _run() -> void:
 		params = parsed
 	params["c"] = 14
 	doc.graph_set_params(prim, JSON.stringify(params))
-	await host.process_frame
+	await suite.process_frame
 	var sk: SxSketch = doc.graph_get_sketch(sketch_fid)
 	var origin_z := 0.0
 	if sk != null:
@@ -84,7 +84,7 @@ func _run() -> void:
 	check(_inside(mesh, Vector3(0, 0, 11.0)), "mesh is inside at (0,0,11.0)")
 
 	main._start_sketch_on_ground()
-	await host.process_frame
+	await suite.process_frame
 	var ground_status := str(main.status_label.text)
 	var after_params := _feature_params(doc, sketch_fid)
 	check(sm.support_host == "" and ground_status.contains("Sketch on ground (XY)")
@@ -93,7 +93,7 @@ func _run() -> void:
 				sm.support_host, ground_status])
 
 	main.queue_free()
-	await host.process_frame
+	await suite.process_frame
 
 
 func _top_face(doc: SxDocument, body: String) -> String:
