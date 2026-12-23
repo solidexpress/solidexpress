@@ -105,5 +105,7 @@ Redundant / Too many unknowns.
   stays true (status ≠ Failed).
 - `run_rung01_replan12_fillet.gd` asserted exact warning lists; relative
   `boolean fuzz 0.0001` made it the only Godot red (278/1). Filtered like
-  the kernel named_warnings helper. Suite now 19/0. First after-F1
-  confirm_all stopped during walks 1–4; restarting a clean gate.
+  the kernel named_warnings helper. Suite now 19/0.
+- Walk 7 A26: zero/silent fuse_wedge IsDone with a 4 µm T-junction,
+  3MF mesh-open (2 edges). Try 2: skip below `min(0.01, 1e-4×size)` and
+  require closed shells. Neck/final 3MF closed; volume 38979.723.

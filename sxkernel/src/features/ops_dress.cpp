@@ -535,7 +535,17 @@ struct NeckFillet {
     static constexpr double UNIFY_LIN = 1e-6;
     static constexpr double UNIFY_ANG = 1e-4;
     // Walk 7 A26: R30 on the 17° ellipse crotch leaves a 4 µm T-junction.
-    // Fuzzy retries are 1e-6 × size silent, then relative (was 0.01 absolute).
+    // Zero/silent fuzz IsDone with a mesh-open solid (2 edges). The first
+    // warned relative step (1e-4 × size) covers 4 µm; it is a warning.
+    static bool shells_closed(const TopoDS_Shape& s) {
+        if (s.IsNull()) return false;
+        int n = 0;
+        for (TopExp_Explorer ex(s, TopAbs_SHELL); ex.More(); ex.Next()) {
+            ++n;
+            if (!BRep_Tool::IsClosed(TopoDS::Shell(ex.Current()))) return false;
+        }
+        return n >= 1;
+    }
 
     static TopoDS_Shape aabb_of(const TopoDS_Shape& body, bool slack_y) {
         Bnd_Box box;
@@ -685,7 +695,15 @@ struct NeckFillet {
         TopoDS_Shape fused;
         double used = 0.0;
         bool done = false;
-        for (double fz : fuzzy_ladder(size)) {
+        // 4 µm T-junction: 0 / silent IsDone but 3MF mesh-open. Old fuse used
+        // 0.01 mm; keep that as a warned floor, capped at 1e-4 × size.
+        auto steps = fuzzy_ladder(size);
+        const double tjunction = std::min(0.01, 1.0e-4 * size);
+        if (tjunction > silent) steps.push_back(tjunction);
+        std::sort(steps.begin(), steps.end());
+        steps.erase(std::unique(steps.begin(), steps.end()), steps.end());
+        for (double fz : steps) {
+            if (tjunction > silent && fz + 1.0e-18 < tjunction) continue;
             BRepAlgoAPI_Fuse fuse(shape, add);
             if (fz > 0.0) fuse.SetFuzzyValue(fz);
             fuse.Build();
@@ -702,6 +720,7 @@ struct NeckFillet {
                     continue;
             }
             if (std::abs(shape::volume(cand)) < v0 + MIN_VOLUME) continue;
+            if (!shells_closed(cand)) continue;
             fused = cand;
             used = fz;
             done = true;
@@ -717,10 +736,13 @@ struct NeckFillet {
         // as edges of that face (A28), not as a foreign coplanar cap.
         try {
             ShapeUpgrade_UnifySameDomain unif(fused, true, true, true);
-            unif.SetLinearTolerance(UNIFY_LIN);
+            unif.SetLinearTolerance(std::max(UNIFY_LIN, used));
             unif.SetAngularTolerance(UNIFY_ANG);
             unif.Build();
-            if (!unif.Shape().IsNull()) fused = keep_valid(unif.Shape(), fused);
+            if (!unif.Shape().IsNull()) {
+                const TopoDS_Shape u = unif.Shape();
+                if (shape::is_valid(u) && shells_closed(u)) fused = u;
+            }
         } catch (...) {
         }
         if (!shape::is_valid(fused)) return false;
