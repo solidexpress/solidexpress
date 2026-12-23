@@ -95,7 +95,7 @@ func trim_at(pos2: Vector2) -> bool:
 	if alive.size() != sm.selected.size():
 		sm._ensure_click_targets()._set_selected(alive)
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	sm.status.emit("Trimmed")
 	return true
 

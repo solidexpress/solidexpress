@@ -828,7 +828,7 @@ func _trim_open_jaw(pos2: Vector2) -> bool:
 	var empty_ids: Array[String] = []
 	sm._ensure_click_targets()._set_selected(empty_ids)
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	sm._trim_jaw_done_in_drag = true
 	sm._hide_infer_hint()
 	# Pre-trim region picks ([0,1] on the face) skip seal at Extrude and

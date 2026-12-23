@@ -218,7 +218,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 		res = run_solve()
 		sm.status.emit(last_relation_note)
 		sm._redraw()
-		sm._redraw_selected()
+		sm._ensure_contour()._redraw_selected()
 		return "failed"
 	# Only name a leftover as redundant when the constraint just added is in
 	# that set. A prior Tangent leftover must not overwrite "Vertical".
@@ -232,7 +232,7 @@ func constrain(type: String, value: float = 0.0) -> String:
 		var empty_ids: Array[String] = []
 		sm._ensure_click_targets()._set_selected(empty_ids)
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	return res["status"]
 
 
@@ -294,7 +294,7 @@ func toggle_construction_selected() -> void:
 	else:
 		sm.status.emit("Construction " + ("on" if any_on else "off"))
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 
 
 

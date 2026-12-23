@@ -39,7 +39,7 @@ func fillet_selected(radius: float) -> String:
 	sm._undo_note("Fillet")
 	sm.run_solve()
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	return arc_id
 
 
@@ -61,7 +61,7 @@ func offset_selected(distance: float) -> Array:
 	sm._undo_note("Offset")
 	sm.run_solve()
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	var out: Array = []
 	for id in new_ids:
 		out.append(id)

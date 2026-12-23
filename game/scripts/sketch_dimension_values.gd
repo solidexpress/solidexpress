@@ -151,7 +151,7 @@ func _reject_dimension_step(snap: String, dims_before: Array) -> void:
 	sm.dimensions = dims_before
 	sm.run_solve()
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	sm._ensure_label_layout()._rebuild_dimension_labels()
 	sm.status.emit("Dimension rejected — constraints could not be satisfied")
 
@@ -210,7 +210,7 @@ func set_dimension_value(index: int, value_or_expr: Variant) -> String:
 		if not sm.view.doc.graph_update_sketch(sm.editing_fid, sm.sketch):
 			if sm._reload_editing_sketch():
 				sm._redraw()
-				sm._redraw_selected()
+				sm._ensure_contour()._redraw_selected()
 				sm._ensure_label_layout()._rebuild_dimension_labels()
 				return res["status"]
 			sm._end_sketch_session()
@@ -221,7 +221,7 @@ func set_dimension_value(index: int, value_or_expr: Variant) -> String:
 		if sm.sketch.has_method("snapshot"):
 			sm._edit_baseline = sm.sketch.snapshot()
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	sm._ensure_label_layout()._rebuild_dimension_labels()
 	return res["status"]
 

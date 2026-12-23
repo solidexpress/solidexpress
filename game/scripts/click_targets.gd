@@ -90,7 +90,7 @@ func _set_picks(picks: Array) -> void:
 		ids.append(sid)
 		sm.selected_roles.append(role)
 	sm.selected = ids
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	sm._ensure_label_layout()._rebuild_constraint_glyphs()
 	sm.selection_changed.emit(sm.selected)
 	sm.selection_actions_needed.emit()

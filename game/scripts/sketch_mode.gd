@@ -1299,7 +1299,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		distance = -absf(distance)
 	# Up To Surface with nothing picked must not extrude the host face.
 	# Do not read view.selected_face — that face is the sketch itself.
-	if end == "to_face" and _up_to_face_id() == "":
+	if end == "to_face" and _ensure_contour()._up_to_face_id() == "":
 		_refuse_extrude("Up To Surface needs a face")
 		return
 	var symmetric := end == "midplane"
@@ -1309,7 +1309,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		_reassert_camera()
 		return
 	var vol_before := _body_volume(view.body_of_feature(target_fid)) if op == "cut" else -1.0
-	var to_face_id := _up_to_face_id() if end == "to_face" else ""
+	var to_face_id := _ensure_contour()._up_to_face_id() if end == "to_face" else ""
 	var ex_fid: String = view.doc.graph_add_extrude(
 		sk_fid, distance, symmetric, op, target_fid if op != "new" else "", end,
 		thin_thickness, thin_type, flip_side, selected_contours, to_face_id,
@@ -1674,18 +1674,9 @@ func _graph_error_suffix() -> String:
 	if err == "":
 		return ""
 	return " — " + err
-func _up_to_face_id() -> String:
-	return _ensure_contour()._up_to_face_id()
 
 func up_to_surface_depth() -> float:
 	return _ensure_contour().up_to_surface_depth()
-
-func _sync_contour_bar() -> void:
-	return _ensure_contour()._sync_contour_bar()
-
-func _contour_geom_sig() -> String:
-	return _ensure_contour()._contour_geom_sig()
-
 
 
 func _sketch_chrome() -> SketchContextChrome:
@@ -1693,8 +1684,6 @@ func _sketch_chrome() -> SketchContextChrome:
 	if tree == null:
 		return null
 	return tree.root.find_child("SketchContextChrome", true, false) as SketchContextChrome
-func _store_up_to_face(ex_fid: String) -> void:
-	return _ensure_contour()._store_up_to_face(ex_fid)
 
 
 
@@ -1704,7 +1693,7 @@ func _finish_feature(sk_fid: String, feat_fid: String, op: String, fail_msg: Str
 		# so the next attempt does not start over, and surface last_graph_error.
 		_refuse_extrude(fail_msg + _graph_error_suffix())
 		return
-	_store_up_to_face(feat_fid)
+	_ensure_contour()._store_up_to_face(feat_fid)
 	var body_id: String
 	if op == "new":
 		body_id = view.body_of_feature(feat_fid)
@@ -2644,8 +2633,6 @@ func toggle_construction_selected() -> void:
 	return _ensure_constrain().toggle_construction_selected()
 
 
-func _redraw_selected() -> void:
-	return _ensure_contour()._redraw_selected()
 
 const CONTOUR_COLORS := [
 	Color(0.20, 0.65, 1.00),
@@ -2668,58 +2655,6 @@ func contour_label(index: int) -> String:
 func contour_highlight_state() -> Dictionary:
 	return _ensure_contour().contour_highlight_state()
 
-func _contour_tag_anchor(region: Dictionary, text: String) -> Vector2:
-	return _ensure_contour()._contour_tag_anchor(region, text)
-
-func _all_contour_loops() -> Array:
-	return _ensure_contour()._all_contour_loops()
-
-func _contour_tag_outside(outer: PackedVector2Array, text: String, loops: Array,
-		centre: Vector2) -> Vector2:
-	return _ensure_contour()._contour_tag_outside(outer, text, loops, centre)
-
-func _contour_tag_screen_rect(anchor: Vector2, text: String) -> Rect2:
-	return _ensure_contour()._contour_tag_screen_rect(anchor, text)
-
-func _loops_screen_clearance(loops: Array, rect: Rect2) -> float:
-	return _ensure_contour()._loops_screen_clearance(loops, rect)
-
-func _sketch_point_screen(p: Vector2) -> Vector2:
-	return _ensure_contour()._sketch_point_screen(p)
-
-func _contour_regions() -> Array:
-	return _ensure_contour()._contour_regions()
-
-func _contour_bar_visible() -> bool:
-	return _ensure_contour()._contour_bar_visible()
-
-func _contour_is_on(index: int) -> bool:
-	return _ensure_contour()._contour_is_on(index)
-
-func _redraw_contour_highlight() -> void:
-	return _ensure_contour()._redraw_contour_highlight()
-
-func _append_outline(lines: PackedVector2Array, cols: PackedColorArray,
-		loop: PackedVector2Array, col: Color) -> bool:
-	return _ensure_contour()._append_outline(lines, cols, loop, col)
-
-func _inset_loop(loop: PackedVector2Array, dist: float) -> PackedVector2Array:
-	return _ensure_contour()._inset_loop(loop, dist)
-
-func _contour_fill_triangles(outer: PackedVector2Array, holes: Array) -> PackedVector2Array:
-	return _ensure_contour()._contour_fill_triangles(outer, holes)
-
-func _contour_polygons(outer: PackedVector2Array, holes: Array) -> Array:
-	return _ensure_contour()._contour_polygons(outer, holes)
-
-func _bridge_hole(outer: PackedVector2Array, hole: PackedVector2Array) -> PackedVector2Array:
-	return _ensure_contour()._bridge_hole(outer, hole)
-
-func _triangulate_loop(poly: PackedVector2Array) -> PackedVector2Array:
-	return _ensure_contour()._triangulate_loop(poly)
-
-func _loop_area(poly: PackedVector2Array) -> float:
-	return _ensure_contour()._loop_area(poly)
 
 func click(pos2: Vector2) -> void:
 	return _ensure_draw().click(pos2)
@@ -3187,7 +3122,7 @@ func delete_selected_constraint() -> bool:
 			dimensions.remove_at(i)
 	run_solve()
 	_redraw()
-	_redraw_selected()
+	_ensure_contour()._redraw_selected()
 	status.emit("Constraint removed")
 	return true
 
@@ -3223,7 +3158,7 @@ func _redraw() -> void:
 		return
 	if sketch == null:
 		return
-	_sync_contour_bar()
+	_ensure_contour()._sync_contour_bar()
 	_prune_orphan_dimensions()
 	var im := ImmediateMesh.new()
 	var has := false
