@@ -48,7 +48,14 @@ Wrapper commits (one library each): ClickTargets 34, JawTrim 44, SmartDim 23,
 Draw 26, Constrain 26, Trim 9, Contour 22, Ops 9, DimensionValues 14,
 SnapInfer 17, TutorialRepairs 26, ViewFraming 1, CommandBus 5 (call public
 names). Remaining SM private wrappers are live internals (`_refuse_extrude`,
-camera). sketch_mode **3067**.
+camera). sketch_mode **3066**.
+
+### Step 11-e metrics ratchet
+
+`replan_suites` 124 → **0**. `test_lines` 107025 → **56444**.
+`largest_gd_lines` 5854 (VI). `files_over_target` 2 → **1**.
+`tutorial_hits_total` 502 → **374**. sketch_mode 4079 → **3066**.
+`tools/metrics-ratchet.json` rewritten; `--check` ok.
 
 ### Step 11-d ClickTargets wrappers
 
