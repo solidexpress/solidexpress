@@ -1213,7 +1213,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		return
 	if not active:
 		return
-	var distance_refusal := _ensure_command_bus()._extrude_distance_refusal(distance, end)
+	var distance_refusal := _ensure_command_bus().extrude_distance_refusal(distance, end)
 	if distance_refusal != "":
 		_refuse_extrude(distance_refusal)
 		return
@@ -1306,7 +1306,7 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 		arm_refusal_exit_ladder()
 		_reassert_camera()
 		return
-	var vol_before := _ensure_command_bus()._body_volume(view.body_of_feature(target_fid)) if op == "cut" else -1.0
+	var vol_before := _ensure_command_bus().body_volume(self, view.body_of_feature(target_fid)) if op == "cut" else -1.0
 	var to_face_id := _ensure_contour()._up_to_face_id() if end == "to_face" else ""
 	var ex_fid: String = view.doc.graph_add_extrude(
 		sk_fid, distance, symmetric, op, target_fid if op != "new" else "", end,
@@ -1319,10 +1319,10 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 	# instead of committing it. Name that the same as the rollback path so
 	# an off-body contour is inspectable.
 	if ex_fid == "" and op == "cut" and _graph_error_text().contains("boolean failed"):
-		_refuse_extrude(_ensure_command_bus()._cut_refusal(vol_before, vol_before))
+		_refuse_extrude(_ensure_command_bus().cut_refusal(vol_before, vol_before))
 		return
 	if ex_fid != "" and op == "cut" and vol_before > 0.0:
-		var vol_after := _ensure_command_bus()._body_volume(view.body_of_feature(target_fid))
+		var vol_after := _ensure_command_bus().body_volume(self, view.body_of_feature(target_fid))
 		# Host-face Blind in the air (wrong ±Z handle face) pokes ~25 mm³ and
 		# leaves the recess. Flip the travel and retry before refusing. Stay
 		# under a real pocket (8×4×2.5 = 80) so rung-1 slot/fillet cuts stand.
@@ -1334,8 +1334,8 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 				thin_thickness, thin_type, not flip_side, selected_contours, to_face_id,
 				draft_deg, draft_inward)
 			if ex_fid != "":
-				vol_after = _ensure_command_bus()._body_volume(view.body_of_feature(target_fid))
-		var refuse := _ensure_command_bus()._cut_refusal(vol_before, vol_after)
+				vol_after = _ensure_command_bus().body_volume(self, view.body_of_feature(target_fid))
+		var refuse := _ensure_command_bus().cut_refusal(vol_before, vol_after)
 		if refuse != "":
 			if ex_fid != "":
 				view.doc.graph_remove(ex_fid)
@@ -1343,11 +1343,11 @@ func finish_extrude(distance: float, op: String = "new", end: String = "blind",
 			_refuse_extrude(refuse)
 			return
 	if ex_fid != "" and op != "new":
-		var open_reason := _ensure_command_bus()._open_shell_reason(view.body_of_feature(target_fid))
+		var open_reason := _ensure_command_bus().open_shell_reason(self, view.body_of_feature(target_fid))
 		if open_reason != "":
 			view.doc.graph_remove(ex_fid)
 			view.refresh()
-			_refuse_extrude(_ensure_command_bus()._open_shell_refusal(op, open_reason))
+			_refuse_extrude(_ensure_command_bus().open_shell_refusal(op, open_reason))
 			return
 	var fail_msg := "Extrude failed — is the profile closed?"
 	_finish_feature(sk_fid, ex_fid, op, fail_msg)
@@ -1358,23 +1358,8 @@ const CUT_MAX_REMOVED_FRACTION := 0.5
 const CUT_MIN_REMOVED_MM3 := 1e-3
 
 
-func _extrude_distance_refusal(distance: float, end: String) -> String:
-	return _ensure_command_bus().extrude_distance_refusal(distance, end)
-
 func _refuse_extrude(msg: String) -> void:
 	_ensure_command_bus().refuse_extrude(self, msg)
-
-func _body_volume(body_id: String) -> float:
-	return _ensure_command_bus().body_volume(self, body_id)
-
-func _open_shell_reason(body_id: String) -> String:
-	return _ensure_command_bus().open_shell_reason(self, body_id)
-
-func _open_shell_refusal(op: String, reason: String) -> String:
-	return _ensure_command_bus().open_shell_refusal(op, reason)
-
-func _cut_refusal(before: float, after: float) -> String:
-	return _ensure_command_bus().cut_refusal(before, after)
 
 
 ## Finish the sketch and revolve. The axis is the selected line when one is

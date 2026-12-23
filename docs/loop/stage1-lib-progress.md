@@ -44,6 +44,12 @@ Tests and product now call `sm._ensure_label_layout()._foo()`. Removed
 91 unused host wrappers. Kept public `dimension_label_screen_rects`,
 `constraint_glyph_screen_rects`, `glyph_debug`. sketch_mode **3791** lines.
 
+Wrapper commits (one library each): ClickTargets 34, JawTrim 44, SmartDim 23,
+Draw 26, Constrain 26, Trim 9, Contour 22, Ops 9, DimensionValues 14,
+SnapInfer 17, TutorialRepairs 26, ViewFraming 1, CommandBus 5 (call public
+names). Remaining SM private wrappers are live internals (`_refuse_extrude`,
+camera). sketch_mode **3067**.
+
 ### Step 11-d ClickTargets wrappers
 
 Tests and product call `sm._ensure_click_targets()._foo()`. Removed 34

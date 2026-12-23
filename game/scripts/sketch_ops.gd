@@ -412,7 +412,7 @@ func _offset_click(uv: Vector2) -> void:
 	ctx.support_normal = sm.support_normal
 	ctx.ensure_feature = sm._ensure_sketch_feature
 	ctx.adopt = sm._adopt_converted_sketch
-	ctx.nearest_entity = sm._nearest_entity_at
+	ctx.nearest_entity = sm._ensure_click_targets()._nearest_entity_at
 	ctx.pick_tol = sm._ensure_click_targets()._pick_tolerance()
 	ctx.selected = sm.selected.duplicate()
 	ctx.commit = func(label: String) -> void:

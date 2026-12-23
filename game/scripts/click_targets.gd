@@ -1558,8 +1558,8 @@ func _dimension_blocks_curve(p2: Vector2) -> bool:
 	var hit = vi.sketch_mode.dimension_hit(p2)
 	if hit < 0:
 		return false
-	if vi.sketch_mode.has_method("_dimension_claims_click"):
-		return bool(vi.sketch_mode._dimension_claims_click(p2, hit))
+	if vi.sketch_mode.has_method("_ensure_click_targets"):
+		return bool(vi.sketch_mode._ensure_click_targets()._dimension_claims_click(p2, hit))
 	return true
 
 func _click_hits_pad() -> bool:
