@@ -9,9 +9,9 @@ CommandBus failure log `{ids, state}` (Stage 1 step 9, empty until this pass).
 
 ## SetFuzzyValue sites (`grep -n SetFuzzyValue sxkernel`)
 
-Product (13 call sites; brief said 12):
+Product at start (13 call sites; brief said 12):
 
-| File | Line | Today |
+| File | Line | Start |
 |---|---:|---|
 | `sxkernel/src/sketch_regions.cpp` | 197 | `1e-6` absolute |
 | `sxkernel/src/sketch_region_faces.cpp` | 202 | `0.05` absolute |
@@ -29,37 +29,76 @@ Product (13 call sites; brief said 12):
 
 Test-only: `sxkernel/tests/test_rung06_sweep.cpp:127`.
 
-Ladders that feed those `fuzzy` args (absolute mm, not size-relative):
+After F1-a (11 product sites; ladders collapsed the five `0.05` region-face
+calls into helpers). Every product site takes `fuzzy_ladder` (0, 1e-6×size
+silent, then 1e-5/1e-4/1e-3×size warned). No absolute 0.05 / 0.01 / 0.1.
 
-- `HonestBoolean` `kLargeFuzz[] = {1e-4, 1e-3, 0.05, 0.1}` (`ops_boolean.cpp`)
-- `ExtrudeFuse::FUZZIES[] = {0, 1e-7, 1e-4, 1e-3, 0.05, 0.1}` (`ops_solid.cpp`)
-- `SweepFuse::FUZZIES[] = {0, 1e-4, 1e-3, 0.05}` (`ops_sweep.cpp`)
-- cut path `cut_fuzzies[] = {1e-4, 1e-7, 1e-3, 0.05, 0.1, 0.0}` (`ops_solid.cpp`)
+| File | Line | After |
+|---|---:|---|
+| `sketch_region_faces.cpp` | 189 | fuse helper ladder |
+| `sketch_region_faces.cpp` | 236 | splitter helper ladder |
+| `sketch_region_faces.cpp` | 252 | cut helper ladder |
+| `sketch_regions.cpp` | 205 | splitter ladder |
+| `ops_boolean.cpp` | 79, 91 | `fuzzy` from `fuzzy_ladder` |
+| `ops_dress.cpp` | 690 | fillet-wedge ladder |
+| `ops_solid.cpp` | 243, 262 | `fuzzy` from `fuzzy_ladder` |
+| `ops_sweep.cpp` | 193, 207 | `fuzzy` from `fuzzy_ladder` |
 
-`HonestBoolean::silent_limit` is already `1e-6 × bbox_diag`. Large absolute
-retries still run; `0.05` gap test expects a `"0.05"` warning.
+Sketch splitters do not take the first `IsDone` (zero/silent fuzz can
+succeed with missing T-junction faces). They keep the ladder result with
+the most interior faces, tie-break smaller fuzz.
 
 ## Baseline (gates 1–4) — start commit `4557dbfc`
 
-Kernel / Godot / walks recorded on this VM after OCCT 8.0.1 + Godot 4.7-stable
-install (image snapshot had neither).
+Recorded in `build/confirm-f1-baseline/` before product edits. Kernel binary
+was the start-commit build.
 
 | Gate | Count | Notes |
 |---|---|---|
-| 1 Kernel | *pending* | `make test-kernel` |
+| 1 Kernel | **526/0** (12133) + sxvoice **8/0** | confirm_all `kernel.log` |
 | 2 Godot full | skip until confirm_all | 10K was **278/0** |
 | 3 Lint + ratchet | **282** suites ok (102 ci, 176 full, 4 known-red); ratchet **ok** (10 checked); lint_rung01_e2e clean | start commit |
-| 4 8-walk confirm | *pending* | `SX_WALK_JOBS=2`, 1280×800, checkpoint OFF |
+| 4 8-walk confirm | *running* `SX_WALK_JOBS=2` | 10K **77/44/46/32/36/46/46/48** |
 | 5 Critique | — | after product change |
 | 6 Side-effect snapshots | match start | no product change at baseline |
 
 10K recorded (same kernel SHA as this start): kernel **526/0** (12133),
 walks **77/44/46/32/36/46/46/48**, critique **9/10**.
 
-- F1, cut branch from `4557dbfc`
+## After F1-a/b/c (kernel)
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **534/0** (12178) + sxvoice **8/0** | +8 honesty cases |
+| determinism | **4/0** (512) | same or better |
+
+New result fields (`sx::OpResult` / `SolveResult::to_json`): `state`, `ids`,
+`message`, `solver`. Named states: Okay / Inconsistent / Didn't converge /
+Redundant / Too many unknowns.
 
 ## Intended behaviour changes
 
-Results that used to succeed silently through large absolute fuzz may now
-carry a warning (or a named failure if still over the cap). Listed as they
-show up.
+- Two 10 mm boxes with a **0.05 mm gap** no longer merge (named
+  `Didn't converge` + operand body ids). A **0.01 mm gap** still fuses with
+  a `boolean fuzz <relative>` warning (not absolute `0.05`).
+- Fillet/wedge rebuilds that need fuzz above 1e-6×size write `boolean fuzz`
+  on the feature. Geometry tests still pass; `test_rung01_replan12_fillet`
+  ignores those warnings when asserting lost-edge messages.
+- DogLeg-first solve; on Failed/leftover Converged, one LM retry. Failed
+  stays Failed. `solver` records who won (or last attempted).
+
+## Sub-moves
+
+- F1-a bounded fuzz: done (11 product SetFuzzyValue sites).
+- F1-b LM retry: done.
+- F1-c result ids/state + CommandBus `note_kernel`: done (Godot suites after
+  baseline confirm_all).
+- F1-d diagnostics UI: not this pass.
+
+## Findings
+
+- Brief said 12 SetFuzzyValue sites; tree had 13 product + 1 test.
+- First-success ladder at 0/silent dropped walk-7 T-junction contours
+  (n=2 instead of 3). Splitters now pick max interior-face count.
+- Duplicate Horizontal reports GCS Redundant while `SolveResult::ok()`
+  stays true (status ≠ Failed).

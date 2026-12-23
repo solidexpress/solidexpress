@@ -25,6 +25,7 @@ func _run() -> void:
 	_check_table(bus)
 	_check_typed_args(bus)
 	_check_failure_log_shape(bus)
+	_check_failure_log_kernel(bus)
 	await _check_commands(ctx, bus)
 	await _check_batch_rollback(ctx, bus)
 	ctx.main.queue_free()
@@ -86,6 +87,26 @@ func _check_failure_log_shape(bus: CommandBus) -> void:
 	check(e.has("ids") and e["ids"] is Array, "failure ids array")
 	check(e.has("state") and typeof(e["state"]) == TYPE_STRING, "failure state string")
 	check(str(e.get("command", "")) == "not_a_command", "failure command name")
+	check((e["ids"] as Array).is_empty(), "unknown command has empty ids")
+	check(str(e.get("state", "")) == "", "unknown command has empty state")
+
+
+func _check_failure_log_kernel(bus: CommandBus) -> void:
+	print("- failure log copies kernel ids/state")
+	bus.failure_log.clear()
+	var kernel := {
+		"state": "Redundant",
+		"ids": PackedStringArray(["aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"]),
+		"message": "Redundant",
+	}
+	var r := bus.note_kernel("sketch.solve", kernel)
+	check(not bool(r.get("ok", true)), "note_kernel fails")
+	check(bus.failure_log.size() >= 1, "kernel failure_log grew")
+	var e: Dictionary = bus.failure_log[bus.failure_log.size() - 1]
+	check(str(e.get("state", "")) == "Redundant", "kernel state Redundant")
+	check((e["ids"] as Array).size() == 1, "kernel ids present")
+	check(str((e["ids"] as Array)[0]).begins_with("aaaaaaaa-"), "kernel id copied")
+	check(str(e.get("command", "")) == "sketch.solve", "kernel command name")
 
 
 func _check_commands(ctx: FilmContext, bus: CommandBus) -> void:

@@ -261,8 +261,10 @@ public:
     // regenerate. index = -1 (or the timeline size) rolls to end. Undoable.
     bool graph_set_rollback(int index);
     int graph_rollback() const;
-    // Returns {ok: bool, error: String}.
+    // Returns {ok, error, ids, state, message, solver}.
     godot::Dictionary graph_regenerate();
+    // Last OpResult from regenerate / apply_graph_edit (survives revert).
+    godot::Dictionary graph_last_result() const;
 
     // --- variables (equations table) ---
     // Upsert / remove a named expression. Both are undoable. set_variable and
@@ -485,6 +487,7 @@ private:
     std::string last_failed_fid_;
     std::string last_graph_error_;
     std::string last_export_error_;
+    godot::Dictionary last_op_result_;
     sx::CommandStack stack_;
 };
 
