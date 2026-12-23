@@ -103,3 +103,7 @@ Redundant / Too many unknowns.
   (n=2 instead of 3). Splitters now pick max interior-face count.
 - Duplicate Horizontal reports GCS Redundant while `SolveResult::ok()`
   stays true (status ≠ Failed).
+- `run_rung01_replan12_fillet.gd` asserted exact warning lists; relative
+  `boolean fuzz 0.0001` made it the only Godot red (278/1). Filtered like
+  the kernel named_warnings helper. Suite now 19/0. First after-F1
+  confirm_all stopped during walks 1–4; restarting a clean gate.
