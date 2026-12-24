@@ -183,9 +183,8 @@ func _frame() -> void:
 func _paint(ids: Array) -> void:
 	if main == null:
 		return
-	var sm = main.get("sketch_mode")
-	if sm != null:
-		sm._ensure_click_targets().set_failing_ids(ids)
+	# Overlay through DocumentView / the model ClickTargets only. Creating
+	# SketchMode's ClickTargets from here stole wall-press hits (topic_labels).
 	var vi = main.get("interaction")
 	if vi != null and vi.has_method("_ensure_click_targets"):
 		vi._ensure_click_targets().set_failing_ids(ids)
@@ -231,8 +230,10 @@ func _panel_sync() -> void:
 	var now := false
 	if panel is Control:
 		now = (panel as Control).visible
-	if now != was and main.has_method("_apply_chrome_docks"):
-		main._apply_chrome_docks()
+	if now != was:
+		var layout = main.get("panel_layout")
+		if layout != null and layout.has_method("reflow"):
+			layout.reflow(main)
 
 
 func _item(entry: Dictionary, ids: Array) -> Dictionary:

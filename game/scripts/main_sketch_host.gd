@@ -21,9 +21,11 @@ func _on_sketch_solve(dofs: int, solve_status: String, conflicts: int) -> void:
 		_on_sketch_selection_chips()
 		return
 	var named := _Diagnostics.named_solve_state(main.sketch_mode) if main.sketch_mode != null else ""
+	# Chip stays ! / OK / n so the sketch rail width and walk chrome stay put.
+	# Named solver state is the tooltip (F3-c).
 	if named in ["Inconsistent", "Didn't converge", "Redundant", "Too many unknowns"] \
 			or conflicts > 0 or solve_status == "failed":
-		main.dof_label.text = named if named != "" else "!"
+		main.dof_label.text = "!"
 		main.dof_label.tooltip_text = named if named != "" else "Inconsistent"
 		main.dof_label.add_theme_color_override("font_color", Color(0.95, 0.3, 0.25))
 	elif dofs == 0:
@@ -32,7 +34,7 @@ func _on_sketch_solve(dofs: int, solve_status: String, conflicts: int) -> void:
 		main.dof_label.add_theme_color_override("font_color", Color(0.35, 0.85, 0.45))
 	else:
 		main.dof_label.text = "%d" % dofs
-		main.dof_label.tooltip_text = "Under-defined"
+		main.dof_label.tooltip_text = named if named != "" else "Under-defined"
 		main.dof_label.add_theme_color_override("font_color", Color(0.55, 0.75, 1.0))
 	_on_sketch_selection_chips()
 

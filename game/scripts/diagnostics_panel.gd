@@ -11,7 +11,9 @@ func _ready() -> void:
 	name = "Diagnostics"
 	visible = false
 	custom_minimum_size = Vector2(280, 72)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	# IGNORE so a leftover/full-rect panel cannot eat sketch wall/label clicks.
+	# Buttons below use STOP so the list remains clickable when shown.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 8)
 	margin.add_theme_constant_override("margin_right", 8)
@@ -35,8 +37,10 @@ func sync_from(host) -> void:
 		child.queue_free()
 	if host == null or host.items.is_empty():
 		visible = false
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		return
 	visible = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for item in host.items:
 		_add_row(item)
 
@@ -51,11 +55,13 @@ func _add_row(item: Dictionary) -> void:
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btn.tooltip_text = text
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.pressed.connect(func() -> void: _on_item(item))
 	row.add_child(btn)
 	if bool(item.get("can_remove", false)):
 		var rm := Button.new()
 		rm.text = "Remove constraint"
+		rm.mouse_filter = Control.MOUSE_FILTER_STOP
 		rm.pressed.connect(func() -> void: _on_remove(item))
 		row.add_child(rm)
 	_list.add_child(row)
