@@ -1,6 +1,6 @@
 # Loop docs
 
-Priority order: [`docs/plan/ROADMAP.md`](../plan/ROADMAP.md). Training ladder: [`docs/plan/ladder.md`](../plan/ladder.md). Stage 1: [`stage1-callgraph.md`](stage1-callgraph.md), [`stage1-lib-progress.md`](stage1-lib-progress.md). F1 kernel honesty: [`foundation-f1-progress.md`](foundation-f1-progress.md). F2 ExactValue: [`foundation-f2-progress.md`](foundation-f2-progress.md). F3 diagnostics UI: [`foundation-f3-progress.md`](foundation-f3-progress.md).
+Priority order: [`docs/plan/ROADMAP.md`](../plan/ROADMAP.md). Training ladder: [`docs/plan/ladder.md`](../plan/ladder.md). Stage 1: [`stage1-callgraph.md`](stage1-callgraph.md), [`stage1-lib-progress.md`](stage1-lib-progress.md). F1 kernel honesty: [`foundation-f1-progress.md`](foundation-f1-progress.md). F2 ExactValue: [`foundation-f2-progress.md`](foundation-f2-progress.md). F3 diagnostics UI: [`foundation-f3-progress.md`](foundation-f3-progress.md). F4 SelectByRule: [`foundation-f4-progress.md`](foundation-f4-progress.md).
 
 What remains here is the live contract, not the per-round plans:
 

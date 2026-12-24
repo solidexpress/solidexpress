@@ -25,6 +25,8 @@ const SELECTED_BODY_COLOR := Color(0.55, 0.68, 0.9)
 const SELECTED_FACE_COLOR := Color(1.0, 0.76, 0.03)
 const HOVER_BODY_COLOR := Color(0.78, 0.84, 0.92)
 const HOVER_FACE_COLOR := Color(0.45, 0.78, 0.95)
+## Select-by-rule live preview. Distinct from hover, selection gold, and F3 red.
+const PREVIEW_TINT := Color(0.12, 0.78, 0.72)
 const MATE_ANCHOR_COLOR := Color(0.35, 0.85, 0.45)
 const EDGE_COLOR := Color(0.22, 0.24, 0.28)
 const FAILING_COLOR := Color(0.95, 0.3, 0.25)
@@ -63,6 +65,9 @@ var last_pick_point := Vector3.ZERO
 var hovered_body := ""
 var hovered_face := ""
 var hovered_edge := ""
+## Live Select… preview (not committed). Cleared on menu hide.
+var preview_faces: Array[String] = []
+var preview_edges: Array[String] = []
 var display_mode := DisplayMode.SHADED_EDGES
 var _scenic_reflections := false
 ## Presentation-only body albedo/emission (films). a=0 means off.
@@ -119,6 +124,8 @@ var _selected_body_material: ShaderMaterial
 var _selected_face_material: ShaderMaterial
 var _hover_body_material: ShaderMaterial
 var _hover_face_material: ShaderMaterial
+var _preview_face_material: ShaderMaterial
+var _preview_edge_material: StandardMaterial3D
 var _mate_anchor_material: ShaderMaterial
 ## First face of an armed mate pick — stays tinted green until the second
 ## pick so users can see the anchor (AssemblyPanel sets/clears this).
@@ -152,6 +159,11 @@ func _ready() -> void:
 	_selected_face_material = _make_material(SELECTED_FACE_COLOR, 0.45)
 	_hover_body_material = _make_material(HOVER_BODY_COLOR)
 	_hover_face_material = _make_material(HOVER_FACE_COLOR, 0.2)
+	_preview_face_material = _make_material(PREVIEW_TINT, 0.35)
+	_preview_edge_material = StandardMaterial3D.new()
+	_preview_edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_preview_edge_material.albedo_color = PREVIEW_TINT
+	_preview_edge_material.no_depth_test = true
 	_mate_anchor_material = _make_material(MATE_ANCHOR_COLOR, 0.45)
 	_edge_material = StandardMaterial3D.new()
 	_edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -2088,6 +2100,22 @@ func clear_hover() -> void:
 	set_hover("", "", "")
 
 
+func set_preview_refs(faces: Array, edges: Array) -> void:
+	preview_faces.assign(faces)
+	preview_edges.assign(edges)
+	_apply_selection_materials()
+	_highlight_edge()
+
+
+func clear_preview_refs() -> void:
+	if preview_faces.is_empty() and preview_edges.is_empty():
+		return
+	preview_faces.clear()
+	preview_edges.clear()
+	_apply_selection_materials()
+	_highlight_edge()
+
+
 ## Red overlay on failing face/edge/body ids. No-op when the set is unchanged.
 func set_failing_ids(ids: Array) -> void:
 	var next: Array = []
@@ -2100,6 +2128,34 @@ func set_failing_ids(ids: Array) -> void:
 	failing_ids = next
 	_apply_selection_materials()
 	_highlight_edge()
+
+
+func apply_topo_ids(ids: PackedStringArray) -> void:
+	var faces: Array[String] = []
+	var edges: Array[String] = []
+	var body := ""
+	for raw in ids:
+		var info: Dictionary = doc.resolve_topo_ref(str(raw)) if doc.has_method("resolve_topo_ref") else {}
+		if info.is_empty():
+			continue
+		var kind := str(info.get("kind", ""))
+		var eid := str(info.get("id", ""))
+		body = str(info.get("body", body))
+		if kind == "face":
+			faces.append(eid)
+		elif kind == "edge":
+			edges.append(eid)
+	selected_body = body
+	selected_faces.assign(faces)
+	selected_edges.assign(edges)
+	selected_face = faces.back() if not faces.is_empty() else ""
+	selected_edge = edges.back() if not edges.is_empty() else ""
+	selected_bodies.clear()
+	if body != "" and faces.is_empty() and edges.is_empty():
+		selected_bodies.assign([body])
+	_apply_selection_materials()
+	_highlight_edge()
+	selection_changed.emit(selected_body, selected_face)
 
 
 ## Card markdown of the innermost selected entity ("" if nothing selected).
@@ -3013,11 +3069,17 @@ func _append_world_ribbon(im: ImmediateMesh, cam: Camera3D, a: Vector3, b: Vecto
 
 
 func _highlight_edge() -> void:
-	# Failing edges stay red; otherwise selected edges win, else hover.
+	# F3 failing red wins over Select… cyan preview. Preview otherwise
+	# wins while the submenu is open (does not replace committed arrays).
 	var failing_edges: Array[String] = []
-	var targets: Array[String] = selected_edges.duplicate()
-	if targets.is_empty() and selected_edge != "":
-		targets.append(selected_edge)
+	var targets: Array[String] = []
+	var use_preview := not preview_edges.is_empty()
+	if use_preview:
+		targets.append_array(preview_edges)
+	else:
+		targets.append_array(selected_edges)
+		if targets.is_empty() and selected_edge != "":
+			targets.append(selected_edge)
 	var use_hover := targets.is_empty() and hovered_edge != ""
 	if use_hover:
 		targets.append(hovered_edge)
@@ -3054,6 +3116,8 @@ func _highlight_edge() -> void:
 		_edge_highlight.mesh = im
 		if not failing_edges.is_empty():
 			_edge_highlight.material_override = _failing_edge_overlay
+		elif use_preview:
+			_edge_highlight.material_override = _preview_edge_material
 		elif use_hover:
 			_edge_highlight.material_override = _hover_edge_material
 		else:
@@ -3083,8 +3147,10 @@ func _apply_selection_materials() -> void:
 			var face_here := faces[i] if i < faces.size() else ""
 			var face_selected: bool = face_here != "" \
 				and (face_here == selected_face or selected_faces.has(face_here))
-			var face_hovered: bool = face_here != "" and face_here == hovered_face \
+			var face_preview: bool = face_here != "" and preview_faces.has(face_here) \
 				and not face_selected
+			var face_hovered: bool = face_here != "" and face_here == hovered_face \
+				and not face_selected and not face_preview
 			var body_hovered: bool = body_id == hovered_body and hovered_face == "" \
 				and hovered_edge == "" and not whole_body_selected and not face_selected
 			var mat: Material
@@ -3113,6 +3179,11 @@ func _apply_selection_materials() -> void:
 					mat = _selected_face_material
 			elif face_here != "" and face_here == mate_anchor_face:
 				mat = _mate_anchor_material
+			elif face_preview:
+				if clip:
+					mat = _make_section_material(PREVIEW_TINT, PREVIEW_TINT, 0.3)
+				else:
+					mat = _preview_face_material
 			elif face_hovered:
 				if clip:
 					mat = _make_section_material(HOVER_FACE_COLOR)

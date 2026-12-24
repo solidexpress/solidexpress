@@ -413,6 +413,14 @@ public:
     godot::String graph_add_frame(const godot::PackedVector3Array& path, double profile_w,
                                   double profile_h);
     godot::Array run_query(const godot::String& query) const;
+    // F4 stable refs + select_rule + selector grammar
+    godot::PackedStringArray list_topo_refs() const;
+    godot::String encode_topo_ref(const godot::String& id) const;
+    godot::Dictionary resolve_topo_ref(const godot::String& text) const;
+    godot::PackedStringArray valid_select_rules(const godot::PackedStringArray& seeds) const;
+    godot::Dictionary select_rule(const godot::PackedStringArray& seeds, const godot::String& rule,
+                                  const godot::Dictionary& params) const;
+    godot::Dictionary eval_selector(const godot::String& query) const;
     godot::String card_digest(const godot::String& fid) const;
     int apply_rule(const godot::String& when, const godot::String& then);
     double crank_slider_x(double crank, double rod, double theta) const;

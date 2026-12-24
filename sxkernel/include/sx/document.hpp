@@ -225,6 +225,13 @@ public:
     // Ids released by the last replace_body_shape (What's Wrong rematch).
     const std::vector<EntityId>& last_released_ids() const { return last_released_; }
 
+    // F4-a: snapshot final body topology before a feature-graph replay, then
+    // rematch the rebuilt solids onto those ids so face/edge/vertex UUIDs
+    // survive parametric edits (replay otherwise assigns ephemeral ids).
+    void capture_topo_snapshot();
+    void rebind_topo_snapshot();
+    void discard_topo_snapshot();
+
     // PDM-lite version notes (Wave 4.6). Persisted as pdm.json.
     void add_pdm_entry(const std::string& message);
     const std::vector<std::pair<std::string, uint64_t>>& pdm_entries() const { return pdm_; }
@@ -262,6 +269,11 @@ private:
     std::vector<CosmeticWeld> welds_;
     std::vector<Sketch3D> sketches3d_;
     std::vector<EntityId> last_released_;
+    struct TopoSnap {
+        TopoDS_Shape shape;
+        std::map<EntityKind, std::vector<EntityId>> ids;
+    };
+    std::map<EntityId, TopoSnap> topo_snap_;
     std::vector<std::pair<std::string, uint64_t>> pdm_;
     PrintSetup print_setup_;
     std::unique_ptr<CardRegistry> cards_;

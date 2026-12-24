@@ -322,6 +322,13 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("graph_add_frame", "path", "profile_w", "profile_h"),
                          &SxDocument::graph_add_frame);
     ClassDB::bind_method(D_METHOD("run_query", "query"), &SxDocument::run_query);
+    ClassDB::bind_method(D_METHOD("list_topo_refs"), &SxDocument::list_topo_refs);
+    ClassDB::bind_method(D_METHOD("encode_topo_ref", "id"), &SxDocument::encode_topo_ref);
+    ClassDB::bind_method(D_METHOD("resolve_topo_ref", "text"), &SxDocument::resolve_topo_ref);
+    ClassDB::bind_method(D_METHOD("valid_select_rules", "seeds"), &SxDocument::valid_select_rules);
+    ClassDB::bind_method(D_METHOD("select_rule", "seeds", "rule", "params"),
+                         &SxDocument::select_rule, DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("eval_selector", "query"), &SxDocument::eval_selector);
     ClassDB::bind_method(D_METHOD("card_digest", "fid"), &SxDocument::card_digest);
     ClassDB::bind_method(D_METHOD("apply_rule", "when", "then"), &SxDocument::apply_rule);
     ClassDB::bind_method(D_METHOD("crank_slider_x", "crank", "rod", "theta"),

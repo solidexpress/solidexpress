@@ -1,5 +1,5 @@
 {
- "largest_gd_lines": 5854,
+ "largest_gd_lines": 5823,
  "files_over_target": 1,
  "tutorial_hits_total": 374,
  "test_lines": 56461,
@@ -7,6 +7,6 @@
  "failure_shot_bytes": 0,
  "tracked_film_bytes": 0,
  "lines:game/scripts/sketch_mode.gd": 3066,
- "lines:game/scripts/viewport_interaction.gd": 5854,
+ "lines:game/scripts/viewport_interaction.gd": 5823,
  "lines:game/scripts/main.gd": 2676
 }
