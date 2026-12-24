@@ -23,13 +23,13 @@ A27 instances 2, mates 4 (Fixed + 3 coincident); A28 kernel/godot/lint green.
 
 ## Confirm
 
-`SX_WALK_JOBS=2 tools/confirm_all.sh` (checkpoint OFF, 1280×800) — see the
-latest `build/confirm-r09` (or successor) SUMMARY after the gate run on this
-tip.
+`SX_WALK_JOBS=2 SX_CONFIRM_DIR=build/confirm-r09b tools/confirm_all.sh`
+(checkpoint OFF, 1280×800) on `7150f3bb`: **exit 0**.
 
-Prior confirm-r09 (tip `aaedc8da`, before walk-9 edge/lip fixes): walks 1–8
-PASS 77/44/46/32/36/46/46/48; walk 9 blocked at A14. That is **not** the
-pass-gate run.
+- kernel 549 cases / 12448 assertions (+ sxvoice 8/1)
+- Godot 171/0; lint_suites 175; `test_check_rung09.py` 15/15
+- walks 77 / 44 / 46 / 32 / 36 / 46 / 46 / 48 / **35** (walk 9 64C 60K)
+- checkers: t2_base 3/3, t2_fillet 7/7, t2_shell 9/9, t2_rim_cut 11/11, final 11/11
 
 ## Critique
 
