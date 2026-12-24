@@ -1197,6 +1197,13 @@ int SxDocument::auto_dimension() {
     }
     return 0;
 }
+int SxDocument::add_weak_dims() {
+    for (auto it = doc_->graph().timeline().rbegin(); it != doc_->graph().timeline().rend(); ++it) {
+        if (it->type == sx::FeatureType::Sketch && it->sketch)
+            return sx::add_weak_length_dims(*it->sketch);
+    }
+    return 0;
+}
 Array SxDocument::propose_chips() const {
     Array out;
     for (auto it = doc_->graph().timeline().rbegin(); it != doc_->graph().timeline().rend(); ++it) {

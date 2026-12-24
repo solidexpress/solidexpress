@@ -6,6 +6,7 @@ const _Diagnostics := preload("res://scripts/diagnostics.gd")
 
 var host: Node
 var last_relation_note := ""
+var live_auto_define := false
 
 
 func bind(node: Node) -> void:
@@ -514,14 +515,37 @@ func run_solve() -> Dictionary:
 		sm._ensure_tutorial_repairs()._restore_c_head_geometry(c_head)
 	elif sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._ensure_tutorial_repairs()._front_c_ring_present():
 		sm._ensure_tutorial_repairs()._ensure_c_pad_recipe()
+	if live_auto_define:
+		_add_live_weak_dims()
 	return res
 
+
+func set_auto_define_live(on: bool) -> void:
+	live_auto_define = on
+	if on:
+		_add_live_weak_dims()
+		run_solve()
+		host.status.emit("Auto-define live — weak dims; type a value to strengthen")
+	else:
+		host.status.emit("Auto-define off")
+
+
+func _add_live_weak_dims() -> int:
+	var sm = host
+	if sm.view == null or sm.view.doc == null:
+		return 0
+	if not sm.view.doc.has_method("add_weak_dims"):
+		return 0
+	return int(sm.view.doc.add_weak_dims())
 
 
 func auto_define() -> int:
 	var sm = host
 	if sm.sketch == null:
 		return 0
+	if not live_auto_define:
+		set_auto_define_live(true)
+		return _add_live_weak_dims()
 	var n = 0
 	for cid in sm.sketch.constraint_ids():
 		var info: Dictionary = sm.sketch.constraint_info(cid)
@@ -530,7 +554,11 @@ func auto_define() -> int:
 				n += 1
 	run_solve()
 	sm._redraw()
-	sm.status.emit("Auto-define promoted %d dim(s) — DOF %d" % [n, sm.last_dofs])
+	var conflicts = sm.last_conflicting.size()
+	if conflicts > 0:
+		sm.status.emit("Auto-define promoted %d — %d conflict(s) in What's Wrong" % [n, conflicts])
+	else:
+		sm.status.emit("Auto-define promoted %d dim(s) — DOF %d" % [n, sm.last_dofs])
 	return n
 
 

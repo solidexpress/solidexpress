@@ -367,6 +367,7 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("weld_list"), &SxDocument::weld_list);
     ClassDB::bind_method(D_METHOD("diagnose_feature", "fid"), &SxDocument::diagnose_feature);
     ClassDB::bind_method(D_METHOD("auto_dimension"), &SxDocument::auto_dimension);
+    ClassDB::bind_method(D_METHOD("add_weak_dims"), &SxDocument::add_weak_dims);
     ClassDB::bind_method(D_METHOD("propose_chips"), &SxDocument::propose_chips);
     ClassDB::bind_method(D_METHOD("graph_add_user_csink", "target_fid", "pos", "diameter", "depth",
                                   "cs_diameter"),

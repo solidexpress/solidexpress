@@ -195,6 +195,22 @@ TEST_CASE("auto-dimension promotes weak dims", "[parked][autodim]") {
     CHECK_FALSE(chips.empty());
 }
 
+TEST_CASE("live auto-define adds weak lengths; typed stay strong", "[rung09][autodim]") {
+    Sketch sk;
+    auto a = sk.add_line(0, 0, 40, 0);
+    auto b = sk.add_line(40, 0, 40, 20);
+    CHECK(add_weak_length_dims(sk) == 2);
+    int weak = 0;
+    for (const auto& c : sk.constraints())
+        if (c.weak && c.type == ConstraintType::Distance) ++weak;
+    CHECK(weak == 2);
+    CHECK(add_weak_length_dims(sk) == 0);
+    sk.set_constraint_weak(sk.constraints()[0].id, false);
+    CHECK(auto_dimension(sk) == 1);
+    (void)a;
+    (void)b;
+}
+
 TEST_CASE("user csink recipe cuts a plate", "[parked][user]") {
     Document doc;
     Feature prim;

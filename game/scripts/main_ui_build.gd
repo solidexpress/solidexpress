@@ -661,9 +661,11 @@ func _build_sketch_chrome(ui: CanvasLayer) -> void:
 			rows.add_child(jaw)
 			main._compact_sketch_rail_button(jaw)
 	var auto_def =  UIIcons.button("solve", "Auto Dim",
-		"Auto-define — promote weak dims until DOF 0")
+		"Auto-define live — weak dims on each solve; type a value to strengthen; click again to promote")
 	auto_def.name = "AutoDefine"
-	auto_def.pressed.connect(func() -> void: main.sketch_mode.auto_define())
+	auto_def.toggle_mode = true
+	auto_def.toggled.connect(func(on: bool) -> void:
+		main.sketch_mode._ensure_constrain().set_auto_define_live(on))
 	rows.add_child(auto_def)
 	main._compact_sketch_rail_button(auto_def)
 	var tail_sep =  HSeparator.new()
