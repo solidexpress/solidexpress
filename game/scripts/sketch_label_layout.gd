@@ -98,7 +98,7 @@ func _point_line_label_value(ids: Array) -> float:
 	if line_id == "" or point_id == "":
 		return -1.0
 	var li: Dictionary = sm.sketch.entity_info(line_id)
-	var p = sm._point_xy({"entity": point_id, "role": "center"})
+	var p = sm._ensure_smart_dim()._point_xy({"entity": point_id, "role": "center"})
 	return SketchGeom.point_line_distance(p, li["start"], li["end"])
 
 
@@ -110,9 +110,9 @@ func _dimension_display_value(dim: Dictionary) -> float:
 	# Angle and diameter must win over measured_value: two lines report the
 	# endpoint gap, and a circle reports radius, neither of which is the dim.
 	if type == "angle" and ids.size() >= 2 and sm.sketch != null:
-		var signed = sm._lines_signed_angle(str(ids[0]), str(ids[1]))
-		if sm._dimension_is_jaw_angle(dim):
-			return rad_to_deg(sm._normalize_jaw_angle_rad(signed))
+		var signed = sm._ensure_smart_dim()._lines_signed_angle(str(ids[0]), str(ids[1]))
+		if sm._ensure_jaw_trim()._dimension_is_jaw_angle(dim):
+			return rad_to_deg(sm._ensure_jaw_trim()._normalize_jaw_angle_rad(signed))
 		return rad_to_deg(signed)
 	if type == "diameter" and not ids.is_empty() and sm.sketch != null:
 		var dinfo: Dictionary = sm.sketch.entity_info(str(ids[0]))
@@ -228,7 +228,7 @@ func _dimension_label_pos2(dim: Dictionary) -> Variant:
 		var ia: Dictionary = sm.sketch.entity_info(str(ids[0]))
 		var ib: Dictionary = sm.sketch.entity_info(str(ids[1]))
 		if str(ia.get("type", "")) == "line" and str(ib.get("type", "")) == "line":
-			var hit = sm._line_line_intersect(ia["start"], ia["end"] - ia["start"], ib["start"], ib["end"] - ib["start"])
+			var hit = sm._ensure_trim()._line_line_intersect(ia["start"], ia["end"] - ia["start"], ib["start"], ib["end"] - ib["start"])
 			var da: Vector2 = (ia["end"] - ia["start"]).normalized()
 			var db: Vector2 = (ib["end"] - ib["start"]).normalized()
 			var bis = da + db
@@ -260,11 +260,11 @@ func _dimension_label_pos2(dim: Dictionary) -> Variant:
 			a = li["start"]
 			b = li["end"]
 	elif ids.size() >= 2:
-		var pair = sm._closest_endpoints(str(ids[0]), str(ids[1]))
+		var pair = sm._ensure_constrain()._closest_endpoints(str(ids[0]), str(ids[1]))
 		if pair.size() != 2:
 			return null
-		a = sm._endpoint_pos(str(ids[0]), pair[0])
-		b = sm._endpoint_pos(str(ids[1]), pair[1])
+		a = sm._ensure_constrain()._endpoint_pos(str(ids[0]), pair[0])
+		b = sm._ensure_constrain()._endpoint_pos(str(ids[1]), pair[1])
 	else:
 		return null
 	var mid = (a + b) * 0.5
@@ -281,7 +281,7 @@ func _dimension_label_pos2(dim: Dictionary) -> Variant:
 func _dimension_label_text(dim: Dictionary) -> String:
 	var sm = host
 	var shown = snappedf(_dimension_display_value(dim), 0.0001)
-	var text = sm._format_dimension(shown)
+	var text = sm._ensure_dimension_values()._format_dimension(shown)
 	var kind = str(dim.get("type", ""))
 	if kind == "diameter":
 		text = "Ø" + text
@@ -420,7 +420,7 @@ func _rebuild_dimension_labels() -> void:
 	_clear_dimension_labels()
 	if sm._dimension_labels == null or sm.sketch == null:
 		return
-	sm._sync_missing_radius_records()
+	sm._ensure_dimension_values()._sync_missing_radius_records()
 	sm._dimension_labels.visible = sm.dimensions_visible
 	# Save re-entry holds the camera and the live callouts. Re-resolving the
 	# overlap at the restored zoom still slides 20 and 45° by a few pixels
@@ -445,7 +445,7 @@ func _rebuild_dimension_labels() -> void:
 			var kept_text = _dimension_label_text(dim)
 			if str(dim.get("type", "")) == "angle":
 				var kept_shown = snappedf(_dimension_display_value(dim), 0.01)
-				kept_text = sm._format_dimension(kept_shown) + "°"
+				kept_text = sm._ensure_dimension_values()._format_dimension(kept_shown) + "°"
 			dim["label_text"] = kept_text
 			sm.dimensions[i] = dim
 			continue
@@ -462,7 +462,7 @@ func _rebuild_dimension_labels() -> void:
 		if str(dim.get("type", "")) == "angle":
 			# 45.0001° from a 45° degree constraint is the same label.
 			var shown = snappedf(_dimension_display_value(dim), 0.01)
-			text = sm._format_dimension(shown) + "°"
+			text = sm._ensure_dimension_values()._format_dimension(shown) + "°"
 		dim["label_pos"] = pos
 		dim["label_stack"] = stack
 		dim["label_text"] = text
@@ -736,12 +736,12 @@ func _radius_label_on_own_rim(index: int, pos2: Vector2) -> bool:
 	if ids.is_empty():
 		return false
 	var eid = str(ids[0])
-	if sm._nearest_entity_at(pos2) != eid:
+	if sm._ensure_click_targets()._nearest_entity_at(pos2) != eid:
 		return false
 	var lp: Variant = _dimension_label_pos2(dim)
 	if lp != null:
 		var to_letters = pos2.distance_to(lp as Vector2)
-		var to_curve = sm._entity_distance(sm.sketch.entity_info(eid), pos2)
+		var to_curve = sm._ensure_click_targets()._entity_distance(sm.sketch.entity_info(eid), pos2)
 		if to_letters < to_curve:
 			return false
 	return true
@@ -1783,7 +1783,7 @@ func _constraint_anchor(cinfo: Dictionary) -> Variant:
 		"point_on_line", "parallel", "perpendicular", "equal", "horizontal", "vertical":
 			# Two endpoints: the badge sits between them (the mean below).
 			# A line still sits beside the line. Two centres stay hidden (T14).
-			if not (str(cinfo.get("type", "")) == "vertical" and sm._is_point_pair(refs)):
+			if not (str(cinfo.get("type", "")) == "vertical" and sm._ensure_click_targets()._is_point_pair(refs)):
 				var line_info = _line_ref_info(refs)
 				if not line_info.is_empty():
 					return _nudge_off_line(line_info)
@@ -2282,7 +2282,7 @@ func _coincident_glyph_visible(cid: String, cinfo: Dictionary) -> bool:
 	# The pointer can move from the vertex onto the badge in one click.
 	# Keep is only refreshed while rebuilding, so a badge more than the
 	# hover radius from its vertex would hide before that click lands.
-	if cid != "" and sm._pointer_on_glyph(cid):
+	if cid != "" and sm._ensure_click_targets()._pointer_on_glyph(cid):
 		return true
 	if cid != "" and cid == sm.selected_constraint:
 		return true
@@ -2301,7 +2301,7 @@ func _coincident_glyph_visible(cid: String, cinfo: Dictionary) -> bool:
 		if not (pos is Vector2):
 			continue
 		var p: Vector2 = pos
-		if sm._point_on_selected_vertex(p):
+		if sm._ensure_click_targets()._point_on_selected_vertex(p):
 			return true
 		if cam != null and sm._pointer_screen != Vector2.INF:
 			var screen = cam.unproject_position(sm.to_global(sm.to_model(p)))

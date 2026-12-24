@@ -163,7 +163,7 @@ func _chip_offset_still_works(ctx: FilmContext) -> void:
 	check(not ext.is_empty(), "external circle still present for chip path")
 	if ext.is_empty():
 		return
-	sm._set_selected([str(ext[0]["id"])])
+	sm._ensure_click_targets()._set_selected([str(ext[0]["id"])])
 	await process_frame
 	var chrome: SketchContextChrome = ctx.main.sketch_chrome
 	chrome.show_selection_actions(sm.selection_actions(), Vector2(200, 120))

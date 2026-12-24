@@ -1,7 +1,6 @@
 # Loop docs
 
-Priority order: [`docs/plan/ROADMAP.md`](../plan/ROADMAP.md). F1 kernel honesty:
-[`foundation-f1-progress.md`](foundation-f1-progress.md).
+Priority order: [`docs/plan/ROADMAP.md`](../plan/ROADMAP.md). Training ladder: [`docs/plan/ladder.md`](../plan/ladder.md). Stage 1: [`stage1-callgraph.md`](stage1-callgraph.md), [`stage1-lib-progress.md`](stage1-lib-progress.md). F1 kernel honesty: [`foundation-f1-progress.md`](foundation-f1-progress.md).
 
 What remains here is the live contract, not the per-round plans:
 

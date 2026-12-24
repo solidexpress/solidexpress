@@ -221,7 +221,7 @@ func _drawn_label(sm: SketchMode, needle: String) -> Dictionary:
 	var cam := sm.get_viewport().get_camera_3d()
 	if cam == null or sm._dimension_labels == null:
 		return {}
-	var k := sm._label_px_scale(cam)
+	var k := sm._ensure_label_layout()._label_px_scale(cam)
 	var font: Font = ThemeDB.fallback_font
 	for child in sm._dimension_labels.get_children():
 		if not (child is Label3D):
@@ -255,7 +255,7 @@ func _feature_screen(ctx: FilmContext, sm: SketchMode, type: String) -> Vector2:
 	for dim in sm.dimensions:
 		if typeof(dim) != TYPE_DICTIONARY or str(dim.get("type", "")) != type:
 			continue
-		if not sm._is_jaw_callout(dim):
+		if not sm._ensure_label_layout()._is_jaw_callout(dim):
 			continue
 		var ids: Array = dim.get("ids", [])
 		if ids.is_empty() or sm.sketch == null:
@@ -284,7 +284,7 @@ func _dim_index(sm: SketchMode, needle: String) -> int:
 		var dim: Dictionary = sm.dimensions[i]
 		var text := str(dim.get("label_text", ""))
 		if text == "":
-			text = sm._dimension_label_text(dim)
+			text = sm._ensure_label_layout()._dimension_label_text(dim)
 		if _label_matches(text, needle):
 			return i
 	return -1

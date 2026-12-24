@@ -65,7 +65,7 @@ func _check_typed_dim(main, sm: SketchMode, chrome: SketchContextChrome, text: S
 		id = sm.sketch.add_circle(0, 0, 10)
 	else:
 		id = sm.sketch.add_line(0, 0, 40, 0)
-	sm._set_selected([id])
+	sm._ensure_click_targets()._set_selected([id])
 	var before: PackedStringArray = sm.sketch.constraint_ids()
 	chrome._on_dim_text_submitted(text)
 	await process_frame

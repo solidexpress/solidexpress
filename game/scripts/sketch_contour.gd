@@ -286,7 +286,7 @@ func _contour_tag_outside(outer: PackedVector2Array, text: String, loops: Array,
 func _contour_tag_screen_rect(anchor: Vector2, text: String) -> Rect2:
 	var sm = host
 	var sp = sm.camera.unproject_position(sm.to_global(sm._to3(anchor)))
-	var size = sm._dimension_label_size_px(text) * sm._label_px_scale(sm.camera)
+	var size = sm._ensure_label_layout()._dimension_label_size_px(text) * sm._ensure_label_layout()._label_px_scale(sm.camera)
 	return Rect2(sp - size * 0.5, size)
 
 

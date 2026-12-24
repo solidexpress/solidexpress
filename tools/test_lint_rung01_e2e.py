@@ -39,7 +39,7 @@ class LintRung01E2ETests(unittest.TestCase):
         self.assertIn("5 replan21 scripts are clean", proc.stdout)
 
     def test_forbidden_token_exits_1_with_file_line(self) -> None:
-        src = (TESTS / "run_rung01_replan3_blank.gd").read_text(encoding="utf-8")
+        src = (ROOT / "game" / "topic_src" / "chunk_replan3_blank.gd").read_text(encoding="utf-8")
         for name, needle in NEEDLES:
             with self.subTest(needle=needle), tempfile.TemporaryDirectory() as tmp:
                 d = Path(tmp)

@@ -1,6 +1,6 @@
 # Feature landing protocol
 
-Merge checklist, chrome budget, and **film slate for Waves 0–4**. Product sequence and tool picks stay in [roadmap.md](roadmap.md) and [../survey/tool-approaches.md](../survey/tool-approaches.md). This file is how each row becomes visible UI plus a movie that illustrates the benefit.
+Merge checklist, chrome budget, and **film slate for Waves 0–4**. Product sequence and tool picks stay in [ROADMAP.md](ROADMAP.md) and [../survey/tool-approaches.md](../survey/tool-approaches.md). This file is how each row becomes visible UI plus a movie that illustrates the benefit.
 
 A fresh agent should read this instead of relying on chat. If you invent later work, add a row here (film + chrome) and in the roadmap — see [README.md](README.md).
 

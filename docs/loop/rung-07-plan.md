@@ -255,7 +255,7 @@ Every WP **keeps rungs 1–6 green**: walks 77/77, 44/44, 46/46, 32/32, 36/36, 4
 ## BUILD agent rules
 
 - One commit per WP: `Rung 7 WP<n>: <title>`. Push after each commit. Do not open a PR.
-- **Revert.** If that WP's cheap check is still red after two honest attempts, `git revert` the commit, write one line in `docs/plan/roadmap.md` §12 naming the check, and continue. Do not loosen a tolerance, drop a `--only`, or edit the tier to get green.
+- **Revert.** If that WP's cheap check is still red after two honest attempts, `git revert` the commit, write one line in `docs/plan/ROADMAP.md` §12 naming the check, and continue. Do not loosen a tolerance, drop a `--only`, or edit the tier to get green.
 - No new third-party dependency. PlaneGCS `ArcOfEllipse`, `PointOnEllipse`, `PointOnCircle` in `thirdparty/planegcs` are already in-tree.
 
 Cheap checks (not the full pass):
@@ -343,7 +343,7 @@ Expected delta: about +220 lines of test. Product 0 if green on first try.
 
 Check: C-one `--only 'rung07_boss.suite'` passes. Then C-one `rung06_draft.suite` or a rung-1 extrude suite (mid-plane / merge unchanged). `check_rung05.py` / `check_rung06.py` are not re-run here (WP10).
 
-Revert: revert the test commit if it stays red after two product-fix attempts in this WP; then park the glue in `roadmap.md` §12. Do not fake the C.
+Revert: revert the test commit if it stays red after two product-fix attempts in this WP; then park the glue in `ROADMAP.md` §12. Do not fake the C.
 
 ### WP6 — Convert circular arcs + Offset Arc chains
 

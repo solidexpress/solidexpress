@@ -29,10 +29,10 @@ func measured_value(ids: Array = []) -> float:
 			"circle", "arc":
 				return info["radius"]
 	elif sel.size() == 2:
-		var pair = sm._closest_endpoints(str(sel[0]), str(sel[1]))
+		var pair = sm._ensure_constrain()._closest_endpoints(str(sel[0]), str(sel[1]))
 		if pair.size() == 2:
-			return sm._endpoint_pos(str(sel[0]), pair[0]).distance_to(
-				sm._endpoint_pos(str(sel[1]), pair[1]))
+			return sm._ensure_constrain()._endpoint_pos(str(sel[0]), pair[0]).distance_to(
+				sm._ensure_constrain()._endpoint_pos(str(sel[1]), pair[1]))
 	return 0.0
 
 
@@ -41,7 +41,7 @@ func _record_dimension(type: String, ids: Array, value: float, cid: String = "",
 		callout: String = "") -> void:
 	var sm = host
 	if type == "angle" and callout == "jaw_angle":
-		value = sm._normalize_jaw_angle_rad(value)
+		value = sm._ensure_jaw_trim()._normalize_jaw_angle_rad(value)
 	var id_list: Array = []
 	for id in ids:
 		id_list.append(str(id))
@@ -151,8 +151,8 @@ func _reject_dimension_step(snap: String, dims_before: Array) -> void:
 	sm.dimensions = dims_before
 	sm.run_solve()
 	sm._redraw()
-	sm._redraw_selected()
-	sm._rebuild_dimension_labels()
+	sm._ensure_contour()._redraw_selected()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	sm.status.emit("Dimension rejected — constraints could not be satisfied")
 
 
@@ -210,8 +210,8 @@ func set_dimension_value(index: int, value_or_expr: Variant) -> String:
 		if not sm.view.doc.graph_update_sketch(sm.editing_fid, sm.sketch):
 			if sm._reload_editing_sketch():
 				sm._redraw()
-				sm._redraw_selected()
-				sm._rebuild_dimension_labels()
+				sm._ensure_contour()._redraw_selected()
+				sm._ensure_label_layout()._rebuild_dimension_labels()
 				return res["status"]
 			sm._end_sketch_session()
 			sm._emit_discard_status()
@@ -221,8 +221,8 @@ func set_dimension_value(index: int, value_or_expr: Variant) -> String:
 		if sm.sketch.has_method("snapshot"):
 			sm._edit_baseline = sm.sketch.snapshot()
 	sm._redraw()
-	sm._redraw_selected()
-	sm._rebuild_dimension_labels()
+	sm._ensure_contour()._redraw_selected()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	return res["status"]
 
 
@@ -263,7 +263,7 @@ func _restore_driving_angles() -> void:
 		if ids.size() < 2:
 			continue
 		var want = float(dim.get("value", 0.0))
-		var got = sm._lines_signed_angle(str(ids[0]), str(ids[1]))
+		var got = sm._ensure_smart_dim()._lines_signed_angle(str(ids[0]), str(ids[1]))
 		var err = absf(got - want)
 		err = minf(err, absf(err - TAU))
 		if err > deg_to_rad(0.05):
@@ -282,7 +282,7 @@ func _restore_dimensions_from_sketch() -> void:
 		return
 	var prior: Array = sm.dimensions.duplicate(true)
 	sm.dimensions = _merge_dimension_records(_dimension_records_from_sketch(), prior)
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 
 
 
@@ -336,9 +336,9 @@ func _dimension_record_from_cid(cid: String) -> Dictionary:
 		"value": value,
 		"cid": cid,
 	}
-	if t == "angle" and sm._ids_are_jaw_angle(ids):
+	if t == "angle" and sm._ensure_jaw_trim()._ids_are_jaw_angle(ids):
 		rec["callout"] = "jaw_angle"
-		rec["value"] = sm._normalize_jaw_angle_rad(value)
+		rec["value"] = sm._ensure_jaw_trim()._normalize_jaw_angle_rad(value)
 	return rec
 
 
@@ -384,7 +384,7 @@ func _merge_dimension_records(built: Array, kept: Array) -> Array:
 			merged["ids"] = rec["ids"]
 			merged["value"] = rec["value"]
 			if str(merged.get("callout", "")) == "jaw_angle":
-				merged["value"] = sm._normalize_jaw_angle_rad(float(rec["value"]))
+				merged["value"] = sm._ensure_jaw_trim()._normalize_jaw_angle_rad(float(rec["value"]))
 			merged["cid"] = cid
 			out.append(merged)
 			if cid != "":
@@ -403,7 +403,7 @@ func reapply_dimension_records(kept: Array) -> void:
 	if sm.sketch == null:
 		return
 	sm.dimensions = _merge_dimension_records(_dimension_records_from_sketch(), kept)
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	sm._label_restack_hold = 0
 
 

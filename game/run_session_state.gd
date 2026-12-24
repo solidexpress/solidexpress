@@ -83,7 +83,7 @@ func _isolation(ctx: FilmContext) -> void:
 	if sm.sketch != null and sm.sketch.has_method("add_elliptical_arc"):
 		sm.sketch.add_elliptical_arc(
 				0.0, 0.0, 27.5, 25.0, 0.0, deg_to_rad(-153.0), deg_to_rad(153.0))
-	sm.call("_rearm_c_head_from_sketch")
+	sm._ensure_tutorial_repairs()._rearm_c_head_from_sketch()
 	if sm.sketch != null:
 		var ids: PackedStringArray = sm.sketch.entity_ids()
 		if ids.size() > 0:

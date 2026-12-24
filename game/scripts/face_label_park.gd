@@ -7,7 +7,7 @@ extends RefCounted
 static func park(sm, cam: Camera3D, k: float) -> void:
 	if k < 1e-6 or sm.host_face_id == "" or sm.view == null or sm.view.doc == null:
 		return
-	var face: Rect2 = sm._host_face_screen_rect(cam)
+	var face: Rect2 = sm._ensure_label_layout()._host_face_screen_rect(cam)
 	if face.size.x < 4.0 or face.size.y < 4.0:
 		return
 	var placed: Array[Rect2] = []
@@ -15,7 +15,7 @@ static func park(sm, cam: Camera3D, k: float) -> void:
 		var dim: Dictionary = sm.dimensions[i]
 		if typeof(dim) != TYPE_DICTIONARY:
 			continue
-		var rect: Rect2 = sm._projected_label_rect(dim, cam, k)
+		var rect: Rect2 = sm._ensure_label_layout()._projected_label_rect(dim, cam, k)
 		var centre: Vector2 = rect.get_center()
 		if not face.has_point(centre):
 			placed.append(rect)
@@ -24,7 +24,7 @@ static func park(sm, cam: Camera3D, k: float) -> void:
 		var push := exit_clear_of_labels(centre, face, dim, prev, cam, k, placed, sm)
 		dim["label_clamp"] = prev + Vector2(push.x / k, -push.y / k)
 		sm.dimensions[i] = dim
-		placed.append(sm._projected_label_rect(dim, cam, k))
+		placed.append(sm._ensure_label_layout()._projected_label_rect(dim, cam, k))
 
 
 static func face_exits(centre: Vector2, face: Rect2) -> Array:
@@ -47,7 +47,7 @@ static func exit_clear_of_labels(centre: Vector2, face: Rect2, dim: Dictionary,
 			fallback = push
 		var trial := dim.duplicate()
 		trial["label_clamp"] = prev + Vector2(push.x / k, -push.y / k)
-		var rect: Rect2 = sm._projected_label_rect(trial, cam, k)
+		var rect: Rect2 = sm._ensure_label_layout()._projected_label_rect(trial, cam, k)
 		var clash := false
 		for other in placed:
 			if rect.intersects(other):

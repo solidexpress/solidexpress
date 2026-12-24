@@ -49,8 +49,8 @@ func _check_five_sketches(ctx: FilmContext) -> void:
 		var sm := await _open_sketch(ctx)
 		builders[i].call(sm)
 		sm.sketch.solve()
-		sm._rebuild_dimension_labels()
-		sm._rebuild_constraint_glyphs()
+		sm._ensure_label_layout()._rebuild_dimension_labels()
+		sm._ensure_label_layout()._rebuild_constraint_glyphs()
 		for _f in 3:
 			await process_frame
 		var cold := _dump_hits(sm)
@@ -77,10 +77,10 @@ func _check_tight_space(ctx: FilmContext) -> void:
 	var sm := await _open_sketch(ctx)
 	_sk_rect(sm)
 	sm.sketch.solve()
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	await process_frame
 	if sm.dimensions.size() >= 2:
-		var p0 := sm._dimension_pad_px(0)
+		var p0 := sm._ensure_label_layout()._dimension_pad_px(0)
 		check(p0 >= 1.0 and p0 <= 8.0, "live pad in [1,8] (%.3f)" % p0)
 	sm.cancel()
 	await process_frame
@@ -115,7 +115,7 @@ func _check_fps_pick(ctx: FilmContext) -> void:
 	var sm := await _open_sketch(ctx)
 	_sk_rect(sm)
 	sm.sketch.solve()
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	await process_frame
 	var ix: ViewportInteraction = ctx.main.interaction
 	var pts: Array[Vector2] = [Vector2(0, 0), Vector2(20, 0), Vector2(40, 10), Vector2(10, 20)]
@@ -168,9 +168,9 @@ func _sk_rect(sm: SketchMode) -> void:
 	sk.add_constraint("vertical", [_ref(r, "self")], 0)
 	sk.add_constraint("vertical", [_ref(l, "self")], 0)
 	var cid: String = sk.add_constraint("distance", [_ref(b, "start"), _ref(b, "end")], 40.0)
-	sm._record_dimension("distance", [b, b], 40.0, cid)
+	sm._ensure_dimension_values()._record_dimension("distance", [b, b], 40.0, cid)
 	var cid2: String = sk.add_constraint("distance", [_ref(r, "start"), _ref(r, "end")], 20.0)
-	sm._record_dimension("distance", [r, r], 20.0, cid2)
+	sm._ensure_dimension_values()._record_dimension("distance", [r, r], 20.0, cid2)
 
 
 func _sk_circles(sm: SketchMode) -> void:
@@ -178,7 +178,7 @@ func _sk_circles(sm: SketchMode) -> void:
 	var a: String = sk.add_circle(0, 0, 10)
 	var b: String = sk.add_circle(30, 0, 8)
 	var cid: String = sk.add_constraint("distance", [_ref(a, "center"), _ref(b, "center")], 30.0)
-	sm._record_dimension("distance", [a, b], 30.0, cid)
+	sm._ensure_dimension_values()._record_dimension("distance", [a, b], 30.0, cid)
 
 
 func _sk_hv_glyphs(sm: SketchMode) -> void:
@@ -207,7 +207,7 @@ func _sk_triangle(sm: SketchMode) -> void:
 	sk.add_constraint("coincident", [_ref(b, "end"), _ref(c, "start")], 0)
 	sk.add_constraint("coincident", [_ref(c, "end"), _ref(a, "start")], 0)
 	var cid: String = sk.add_constraint("distance", [_ref(a, "start"), _ref(a, "end")], 30.0)
-	sm._record_dimension("distance", [a, a], 30.0, cid)
+	sm._ensure_dimension_values()._record_dimension("distance", [a, a], 30.0, cid)
 
 
 func _dump_hits(sm: SketchMode) -> Dictionary:
@@ -251,7 +251,7 @@ func _hover_every_label(sm: SketchMode) -> void:
 			elif info.has("center"):
 				uv = info["center"]
 			sm.hover(uv)
-			sm._set_hovered_dimension(uv)
+			sm._ensure_click_targets()._set_hovered_dimension(uv)
 	if sm.dimensions.is_empty() and sm.sketch != null:
 		sm.hover(Vector2(5, 5))
 

@@ -404,7 +404,7 @@ func test_construction_chip(ctx: FilmContext, main) -> void:
 	await FilmUI.click_sketch(ctx, sm, Vector2(5, 0), "Select line")
 	await ctx.tree.process_frame
 	if sm.selected.is_empty() and sm.sketch.entity_ids().size() > 0:
-		sm._set_selected([sm.sketch.entity_ids()[0]])
+		sm._ensure_click_targets()._set_selected([sm.sketch.entity_ids()[0]])
 		sm.selection_actions_needed.emit()
 		await ctx.tree.process_frame
 	main._on_sketch_selection_chips()

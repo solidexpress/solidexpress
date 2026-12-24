@@ -42,7 +42,7 @@ func _run() -> void:
 	})
 	sm.run_solve()
 	sm.set_tool(SketchMode.Tool.SELECT)
-	sm._rebuild_dimension_labels()
+	sm._ensure_label_layout()._rebuild_dimension_labels()
 	await process_frame
 	await process_frame
 	check(sm.dimensions.size() >= 1, "at least one dimension label")
@@ -81,8 +81,8 @@ func _run() -> void:
 
 	# Tight stack: pad must not stay at the full 8 px when boxes almost touch.
 	if sm.dimensions.size() >= 2:
-		var pad0 := sm._dimension_pad_px(0)
-		var pad1 := sm._dimension_pad_px(1)
+		var pad0 := sm._ensure_label_layout()._dimension_pad_px(0)
+		var pad1 := sm._ensure_label_layout()._dimension_pad_px(1)
 		check(pad0 >= SketchMode.DIM_LABEL_PAD_MIN_PX and pad1 >= SketchMode.DIM_LABEL_PAD_MIN_PX,
 				"pad stays at least 1 px")
 		var r0 := sm.dimension_label_hit_rect(0)

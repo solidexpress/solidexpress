@@ -339,7 +339,7 @@ Plain `unittest` (like `test_check_rung01.py`), no kernel, no app. Correct parts
 
 Written down here so it is not repeated in chat.
 
-- **Front/Right/Top datum planes** (a Front-plane sketch, a Right-plane sketch). Needed by later rungs; the frame decision above avoids them. Owner when needed: `docs/plan/roadmap.md`.
+- **Front/Right/Top datum planes** (a Front-plane sketch, a Right-plane sketch). Needed by later rungs; the frame decision above avoids them. Owner when needed: `docs/plan/ROADMAP.md`.
 - **Silhouette edges** (the PDF's "left-most vertical edge" is the visible silhouette in the PDF's view; here it is the face's own tangent edge). A true silhouette projection (HLR) is not built.
 - **Hidden-line display** toggle (PDF "Hidden Lines Visible"): not needed, edges are picked by id.
 - **Hole located from an edge that moves** (dimension to the `y = W − 10` edge): the cue chain would regenerate it, but the walk does not cover it; a future row once an edge-follow row is wanted.

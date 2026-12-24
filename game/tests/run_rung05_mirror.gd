@@ -217,7 +217,7 @@ func _pattern_eight(ctx: FilmContext) -> void:
 	var seed := _seed_id(sm)
 	check(seed != "", "Ø10 is selectable for pattern")
 	if seed != "":
-		sm._set_selected([seed])
+		sm._ensure_click_targets()._set_selected([seed])
 	if sm.pattern_ui != null:
 		sm.pattern_ui.reset_centre()
 	var count := _spin(ctx, "PatternCount")

@@ -365,7 +365,7 @@ func _show_dim_edit(index: int) -> void:
 	if vi.measure_overlay != null:
 		vi.measure_overlay.set_sketch_measure_blocked(true)
 	var dim: Dictionary = vi.sketch_mode.dimensions[index]
-	vi._dim_edit_line.text = String.num(vi.sketch_mode._dimension_display_value(dim), 3)
+	vi._dim_edit_line.text = String.num(vi.sketch_mode._ensure_label_layout()._dimension_display_value(dim), 3)
 	var at = Vector2i(vi.get_viewport().get_mouse_position()) + Vector2i(8, 8)
 	var win = vi.get_window()
 	if win != null:

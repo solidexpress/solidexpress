@@ -264,7 +264,7 @@ func _project_click(ctx: FilmContext, model: Vector3, desc: String) -> void:
 
 func _type_label(ctx: FilmContext, index: int, text: String) -> bool:
 	var sm: SketchMode = ctx.main.sketch_mode
-	var lp: Variant = sm._dimension_label_pos2(sm.dimensions[index])
+	var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[index])
 	check(lp != null, "label %d has a position" % index)
 	if lp == null:
 		return false
@@ -379,13 +379,13 @@ func _dim_index_for(sm: SketchMode, a: String, b: String) -> int:
 func _label_texts(sm: SketchMode) -> String:
 	var parts: PackedStringArray = []
 	for dim in sm.dimensions:
-		parts.append(sm._dimension_label_text(dim))
+		parts.append(sm._ensure_label_layout()._dimension_label_text(dim))
 	return ", ".join(parts)
 
 
 func _label_has(sm: SketchMode, text: String) -> bool:
 	for dim in sm.dimensions:
-		if sm._dimension_label_text(dim) == text:
+		if sm._ensure_label_layout()._dimension_label_text(dim) == text:
 			return true
 	return false
 

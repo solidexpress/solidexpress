@@ -49,7 +49,7 @@ func _axis_and_silhouette(ctx: FilmContext) -> void:
 	var di := _silhouette_dim_index(sm)
 	check(di >= 0, "line-to-silhouette distance exists")
 	if di >= 0:
-		var lp: Variant = sm._dimension_label_pos2(sm.dimensions[di])
+		var lp: Variant = sm._ensure_label_layout()._dimension_label_pos2(sm.dimensions[di])
 		if lp != null:
 			await FilmSteps.click_uv(ctx, lp as Vector2, "Edit 10", SPAN)
 			await process_frame
@@ -88,7 +88,7 @@ func _inter_sketch(ctx: FilmContext) -> void:
 	var before := sm.sketch.entity_ids().size()
 	var eid: String = sm.sketch.add_circle(snapped.x, snapped.y, 5.0)
 	check(eid != "", "circle added")
-	sm._coincident_ellipse_to_path(eid, snapped)
+	sm._ensure_snap_infer()._coincident_ellipse_to_path(eid, snapped)
 	if not _has_coincident(sm, eid):
 		var pin := sm.sketch.add_point(snapped.x, snapped.y)
 		sm.sketch.add_constraint("fix", [{"entity": pin, "role": "self"}], 0.0)

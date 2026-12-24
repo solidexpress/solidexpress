@@ -84,7 +84,7 @@ func _run() -> void:
 	var b_id: String = sm.sketch.add_circle(200.0, 0.0, 22.5)
 	check(a != "" and b_id != "", "two circles exist")
 	sm.set_tool(SketchMode.Tool.SELECT)
-	sm._set_selected([a, b_id])
+	sm._ensure_click_targets()._set_selected([a, b_id])
 	await _settle()
 	if main.has_method("_reflow_left_stack"):
 		main._reflow_left_stack()

@@ -22,7 +22,7 @@ func extend_at(pos2: Vector2) -> bool:
 	var sm = host
 	if not sm.active or sm.sketch == null:
 		return false
-	var id = sm._nearest_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_entity_at(pos2)
 	if id == "":
 		sm.status.emit("Extend: click a line")
 		return false
@@ -46,13 +46,13 @@ func trim_at(pos2: Vector2) -> bool:
 		return false
 	# Snapshot the C before the cut. run_solve used to snapshot afterwards,
 	# so a Power Trim that nicked a jaw locked the broken pad in as the hold.
-	var held = sm._snapshot_c_head()
-	if sm._trim_open_jaw(pos2):
+	var held = sm._ensure_tutorial_repairs()._snapshot_c_head()
+	if sm._ensure_jaw_trim()._trim_open_jaw(pos2):
 		return true
 	# Do not skip C-head ids: that made handle overflow at (18, ±10) miss
 	# the strip (walk 7 A18) while the interior-arc skip already protects
 	# the remaining elliptical pad.
-	var id = sm._nearest_trim_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_trim_entity_at(pos2)
 	if id == "":
 		sm.status.emit("Trim failed — nothing under the pointer: click on a line or arc")
 		return false
@@ -70,7 +70,7 @@ func trim_at(pos2: Vector2) -> bool:
 		sm.status.emit("Nothing trimmed — no crossing at that point")
 		return false
 	sm._undo_note("Trim")
-	var pre_lines = sm._snapshot_line_geometry()
+	var pre_lines = sm._ensure_tutorial_repairs()._snapshot_line_geometry()
 	sm.run_solve()
 	# Hex trim around the ring must not DogLeg the C jaws 240 mm away.
 	# Only when the C (ellipse) is present — a wrench jaw has no ellipse,
@@ -79,23 +79,23 @@ func trim_at(pos2: Vector2) -> bool:
 	# jaws when Power Trim ran on the handle overflow next to them.
 	if not held.is_empty():
 		# Pre-trim C, including a jaw that trim_entity still touched.
-		sm._restore_c_head_geometry(held)
-	elif sm._profile_has_type("elliptical_arc") or sm._profile_has_type("ellipse"):
-		sm._restore_untrimmed_line_drift(pre_lines, id)
-		sm._weld_nearby_curve_joints(0.8)
-	if sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._front_c_ring_present():
-		sm._ensure_c_pad_recipe()
-	if sm._c_head_armed or sm._front_c_ring_present():
-		sm._seat_handle_on_c_pad()
-	sm._drop_stale_dimensions()
+		sm._ensure_tutorial_repairs()._restore_c_head_geometry(held)
+	elif sm._ensure_jaw_trim()._profile_has_type("elliptical_arc") or sm._ensure_jaw_trim()._profile_has_type("ellipse"):
+		sm._ensure_tutorial_repairs()._restore_untrimmed_line_drift(pre_lines, id)
+		sm._ensure_jaw_trim()._weld_nearby_curve_joints(0.8)
+	if sm._c_head_armed or not sm._c_pad_golden.is_empty() or sm._ensure_tutorial_repairs()._front_c_ring_present():
+		sm._ensure_tutorial_repairs()._ensure_c_pad_recipe()
+	if sm._c_head_armed or sm._ensure_tutorial_repairs()._front_c_ring_present():
+		sm._ensure_tutorial_repairs()._seat_handle_on_c_pad()
+	sm._ensure_jaw_trim()._drop_stale_dimensions()
 	var alive: Array[String] = []
 	for sid in sm.selected:
 		if not sm.sketch.entity_info(sid).is_empty():
 			alive.append(sid)
 	if alive.size() != sm.selected.size():
-		sm._set_selected(alive)
+		sm._ensure_click_targets()._set_selected(alive)
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	sm.status.emit("Trimmed")
 	return true
 
@@ -108,7 +108,7 @@ func _nearest_construction_line(p: Vector2, max_dist: float) -> Dictionary:
 	for id in sm.sketch.entity_ids():
 		if not sm.sketch.is_construction(id):
 			continue
-		if sm._is_angle_datum_line(id):
+		if sm._ensure_draw()._is_angle_datum_line(id):
 			continue
 		var info: Dictionary = sm.sketch.entity_info(id)
 		if str(info.get("type", "")) != "line":
@@ -131,7 +131,7 @@ func _nearest_construction_line(p: Vector2, max_dist: float) -> Dictionary:
 func _model_circles() -> Array:
 	var sm = host
 	var out: Array = []
-	for row in sm._kernel_plane_circles():
+	for row in sm._ensure_snap_infer()._kernel_plane_circles():
 		var r = float(row.get("radius", 0.0))
 		if r < 0.4:
 			continue
@@ -204,7 +204,7 @@ func _ray_circle_point(origin: Vector2, direction: Vector2, center: Vector2, rad
 ## Power-trim drag: trim every entity the cursor crosses.
 func begin_trim_drag(pos2: Vector2) -> void:
 	var sm = host
-	sm._hide_infer_hint()
+	sm._ensure_snap_infer()._hide_infer_hint()
 	_free_trim_trail()
 	sm._trim_dragging = true
 	sm._trim_jaw_done_in_drag = false
@@ -212,7 +212,7 @@ func begin_trim_drag(pos2: Vector2) -> void:
 	_trim_trail_pts.append(pos2)
 	_rebuild_trim_trail()
 	trim_at(pos2)
-	var id = sm._nearest_trim_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_trim_entity_at(pos2)
 	if id != "":
 		sm._trim_drag_ids.append(id)
 
@@ -225,12 +225,12 @@ func update_trim_drag(pos2: Vector2) -> void:
 		_rebuild_trim_trail()
 	if not sm._trim_dragging or sm._trim_jaw_done_in_drag:
 		return
-	var id = sm._nearest_trim_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_trim_entity_at(pos2)
 	if id != "" and id not in sm._trim_drag_ids:
 		if trim_at(pos2):
 			sm._trim_drag_ids.append(id)
 	sm._trim_hover_id = id
-	sm._update_preview()
+	sm._ensure_draw()._update_preview()
 
 
 
@@ -243,7 +243,7 @@ func end_trim_drag() -> void:
 	_free_trim_trail()
 	if sm._preview_material != null:
 		sm._preview_material.albedo_color = Color(0.5, 0.8, 1.0, 0.8)
-	sm._update_preview()
+	sm._ensure_draw()._update_preview()
 
 
 
@@ -298,7 +298,7 @@ func split_at(pos2: Vector2) -> bool:
 	var sm = host
 	if not sm.active or sm.sketch == null:
 		return false
-	var id = sm._nearest_entity_at(pos2)
+	var id = sm._ensure_click_targets()._nearest_entity_at(pos2)
 	if id == "":
 		sm.status.emit("Split: click a line")
 		return false

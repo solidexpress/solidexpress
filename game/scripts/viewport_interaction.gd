@@ -3558,7 +3558,7 @@ func _update_sketch_measure(pos2: Vector2) -> void:
 		return
 	if sketch_mode.tool != SketchMode.Tool.SELECT:
 		return
-	var eid: String = sketch_mode._nearest_entity_at(pos2)
+	var eid: String = sketch_mode._ensure_click_targets()._nearest_entity_at(pos2)
 	if eid == "":
 		# Also try pierce points as measure anchors.
 		var best_d := SketchMode.PICK_TOLERANCE

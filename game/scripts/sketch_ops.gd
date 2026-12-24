@@ -39,7 +39,7 @@ func fillet_selected(radius: float) -> String:
 	sm._undo_note("Fillet")
 	sm.run_solve()
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	return arc_id
 
 
@@ -61,7 +61,7 @@ func offset_selected(distance: float) -> Array:
 	sm._undo_note("Offset")
 	sm.run_solve()
 	sm._redraw()
-	sm._redraw_selected()
+	sm._ensure_contour()._redraw_selected()
 	var out: Array = []
 	for id in new_ids:
 		out.append(id)
@@ -295,7 +295,7 @@ func set_spline_handle_mode(mode: String) -> void:
 	var sm = host
 	sm.spline_edit.set_mode(mode)
 	sm._redraw()
-	sm._update_preview()
+	sm._ensure_draw()._update_preview()
 	if sm.selected.size() == 1:
 		var info: Dictionary = sm.sketch.entity_info(sm.selected[0])
 		if info.get("type", "") == "spline":
@@ -307,7 +307,7 @@ func toggle_spline_comb() -> bool:
 	var sm = host
 	var on = sm.spline_edit.toggle_comb()
 	sm._redraw()
-	sm._update_preview()
+	sm._ensure_draw()._update_preview()
 	sm.status.emit("Curvature comb " + ("on" if on else "off"))
 	return on
 
@@ -412,8 +412,8 @@ func _offset_click(uv: Vector2) -> void:
 	ctx.support_normal = sm.support_normal
 	ctx.ensure_feature = sm._ensure_sketch_feature
 	ctx.adopt = sm._adopt_converted_sketch
-	ctx.nearest_entity = sm._nearest_entity_at
-	ctx.pick_tol = sm._pick_tolerance()
+	ctx.nearest_entity = sm._ensure_click_targets()._nearest_entity_at
+	ctx.pick_tol = sm._ensure_click_targets()._pick_tolerance()
 	ctx.selected = sm.selected.duplicate()
 	ctx.commit = func(label: String) -> void:
 		sm._undo_note(label)
@@ -430,7 +430,7 @@ func _pattern_centre_click(uv: Vector2) -> void:
 	var sm = host
 	if sm.pattern_ui == null or sm.sketch == null:
 		return
-	if sm.pattern_ui.pick_centre(sm.sketch, uv, sm._pick_tolerance()):
+	if sm.pattern_ui.pick_centre(sm.sketch, uv, sm._ensure_click_targets()._pick_tolerance()):
 		sm.status.emit("Pattern centre at (%.4f, %.4f)" % [sm.pattern_ui.centre.x, sm.pattern_ui.centre.y])
 	else:
 		sm.status.emit("Pattern centre is the origin")

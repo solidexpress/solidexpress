@@ -246,7 +246,7 @@ Every WP **keeps rungs 1–7 green**: walks 77/77, 44/44, 46/46, 32/32, 36/36, 4
 - Walks are **resumable from any row** while fixing (`--from` / checkpoints). A **final FULL clean pass of every walk for all rungs from row 1** is required before calling the rung a pass. Do not declare pass on a restored mid-walk.
 - After **3 failed fix attempts** a row is logged as a finding in `docs/loop/rung-08-failing.md` and the agent moves on. A **final sweep** retries every finding once.
 - **Test-and-fix** (after the walk exists and is red) runs as a **fresh agent given only** `docs/loop/rung-08-failing.md` (plus the plan/checklist it names). The BUILD agent writes that file when handing off; it starts empty of findings.
-- **Revert.** If that WP's cheap check is still red after two honest attempts, `git revert` the commit, write one line in `docs/plan/roadmap.md` §14 naming the check, and continue. Do not loosen a tolerance, drop a `--only`, or edit the tier to get green.
+- **Revert.** If that WP's cheap check is still red after two honest attempts, `git revert` the commit, write one line in `docs/plan/ROADMAP.md` §14 naming the check, and continue. Do not loosen a tolerance, drop a `--only`, or edit the tier to get green.
 - No new third-party dependency.
 
 Cheap checks (not the full pass):
@@ -611,7 +611,7 @@ Expected delta: about +280 lines of test. Product 0 if green on first try.
 
 Check: C-one `--only 'rung08_bolted.suite'` passes. Then C-one `rung08_mate.suite` (two-instance path unchanged). `check_rung05.py` / `check_rung07.py` are not re-run here (WP11).
 
-Revert: revert the test commit if it stays red after two product-fix attempts in this WP; then park the glue in `roadmap.md` §14. Do not fake the ×8 with Pattern around joint.
+Revert: revert the test commit if it stays red after two product-fix attempts in this WP; then park the glue in `ROADMAP.md` §14. Do not fake the ×8 with Pattern around joint.
 
 ### WP8 — Wrench mates (Tangent)
 

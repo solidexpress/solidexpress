@@ -122,6 +122,7 @@ REPLAN11_VALIDATION = {
     "run_rung01_replan11_poly.gd",
     "run_rung01_replan11_ux.gd",
 }
+REPLAN11_VALIDATION |= {n.replace("run_rung01_replan", "chunk_replan") for n in REPLAN11_VALIDATION}
 WALK_PRESS_RELEASE_EXTRA = (
     "_draw_centreline",
     "_end_centreline_chain",
@@ -306,9 +307,24 @@ def _lint_walk_smart_dim(src: str, errors: list[str]) -> None:
         )
 
 
+def _replan_paths(glob_pat: str) -> list[Path]:
+    """Match top-level run_rung01_replan* and topic/src/chunk_replan* names."""
+    paths = list(TESTS.glob(glob_pat))
+    if glob_pat.startswith("run_rung01_"):
+        alt = "chunk_" + glob_pat[len("run_rung01_") :]
+        paths.extend(TESTS.glob(alt))
+        src_dir = TESTS / "topic" / "src"
+        if src_dir.is_dir():
+            paths.extend(src_dir.glob(alt))
+        chunk_dir = ROOT / "game" / "topic_src"
+        if chunk_dir.is_dir():
+            paths.extend(chunk_dir.glob(alt))
+    return sorted(set(paths))
+
+
 def _apply_rule(rule: Rule, errors: list[str]) -> list[Path]:
     glob, forbidden, extra, min_files = rule
-    paths = sorted(TESTS.glob(glob))
+    paths = _replan_paths(glob)
     if min_files and len(paths) < min_files and TESTS == ROOT / "game" / "tests":
         errors.append(f"expected at least {min_files} {glob} under {TESTS}")
     for path in paths:
@@ -349,7 +365,10 @@ def _extra_replan7(src: str, errors: list[str], prefix: str, _path: Path) -> Non
 
 
 def _extra_replan11(src: str, errors: list[str], prefix: str, path: Path) -> None:
-    skip_look_along = path.name == "run_rung01_replan11_dimhit.gd"
+    skip_look_along = path.name in (
+        "run_rung01_replan11_dimhit.gd",
+        "chunk_replan11_dimhit.gd",
+    )
     _lint_replan11_camera(src, errors, prefix, skip_look_along=skip_look_along)
     if path.name in REPLAN11_VALIDATION:
         return
@@ -420,8 +439,15 @@ RULES: list[Rule] = [
 
 def _lint_replan_n(errors: list[str]) -> dict[int, list[Path]]:
     by_n: dict[int, list[Path]] = {}
-    pat = re.compile(r"run_rung01_replan(\d+)_.*\.gd$")
-    for path in sorted(TESTS.glob("run_rung01_replan*.gd")):
+    pat = re.compile(r"(?:run_rung01_replan|chunk_replan)(\d+)_.*\.gd$")
+    candidates = list(TESTS.glob("run_rung01_replan*.gd"))
+    src_dir = TESTS / "topic" / "src"
+    if src_dir.is_dir():
+        candidates.extend(src_dir.glob("chunk_replan*.gd"))
+    chunk_dir = ROOT / "game" / "topic_src"
+    if chunk_dir.is_dir():
+        candidates.extend(chunk_dir.glob("chunk_replan*.gd"))
+    for path in sorted(candidates):
         match = pat.match(path.name)
         if not match:
             continue
@@ -431,7 +457,7 @@ def _lint_replan_n(errors: list[str]) -> dict[int, list[Path]]:
         by_n.setdefault(n, []).append(path)
     for n in (13, 14, 15):
         if len(by_n.get(n, [])) < 1:
-            errors.append(f"expected at least 1 run_rung01_replan{n}_*.gd")
+            errors.append(f"expected at least 1 replan{n} script")
     for n, paths in sorted(by_n.items()):
         for path in paths:
             src = path.read_text(encoding="utf-8")
