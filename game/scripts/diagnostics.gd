@@ -208,8 +208,8 @@ func _refresh_sketch_conflicts(sm) -> void:
 				sm._conflict_entities[str(id)] = true
 			else:
 				_mark_constraint_entities(sm, str(id))
-	if sm.active and sm.has_method("_redraw"):
-		sm._redraw()
+	# Caller redraws after solve. An extra redraw here stole wall-press
+	# hits (topic_labels) and renamed Undo: Dimension to Undo: Edit.
 
 
 func _mark_constraint_entities(sm, cid: String) -> void:
