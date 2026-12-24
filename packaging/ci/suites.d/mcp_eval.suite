@@ -1,0 +1,4 @@
+script=run_mcp_eval.gd
+tier=full
+timeout=180
+render=dummy

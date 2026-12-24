@@ -88,3 +88,11 @@ setup, so don't treat them as broken dependencies:
 - The full tier is expected green. Known-red suites, if any, are listed by
   `make test-godot-known-red` with their reasons.
 - `run_film_caption_tests.gd` and `run_ui_scroll_tests.gd` stay unregistered.
+
+### MCP PARITY
+Every new user-visible modeling operation, entity, or check must stay on the
+single CommandBus + `sx_query` path so the local stdio MCP server cannot
+drift. Follow [`docs/plan/mcp-parity-template.md`](docs/plan/mcp-parity-template.md):
+typed F2 args, F4 refs/selectors, F1 `{ok, code, message, state, ids}`
+refusals, describe/verify coverage, and schema generated from the CommandBus
+registry (zero manual MCP tool lists).

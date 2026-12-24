@@ -1,0 +1,4 @@
+script=run_mcp_parity.gd
+tier=ci
+timeout=120
+render=dummy
