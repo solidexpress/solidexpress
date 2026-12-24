@@ -40,6 +40,8 @@ def main() -> int:
         "feature.extrude",
         "verify",
         "describe",
+        "command.search",
+        "command.suggest",
     ):
         if name not in bus and name not in mcp_gd:
             fail("command %s not registered" % name)

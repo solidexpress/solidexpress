@@ -1,0 +1,4 @@
+script=run_command_ux.gd
+tier=ci
+timeout=120
+render=dummy
