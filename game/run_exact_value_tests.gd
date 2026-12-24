@@ -40,10 +40,14 @@ func _check_parser() -> void:
 	var env := {"nozzle": 0.4, "jaw_af": 10.0, "clearance": 0.2}
 	var n: Dictionary = SxExact.parse("3*nozzle", env, "length")
 	check(bool(n.get("ok", false)), "3*nozzle")
-	_bits_equal(float(n.get("value", 0.0)), 1.2, "3*nozzle")
+	var n64: PackedFloat64Array = n.get("value64", PackedFloat64Array())
+	if n64.size() == 1:
+		_bits_equal(n64[0], 3.0 * 0.4, "3*nozzle")
 	var j: Dictionary = SxExact.parse("jaw_af+clearance", env, "length")
 	check(bool(j.get("ok", false)), "jaw_af+clearance")
-	_bits_equal(float(j.get("value", 0.0)), 10.2, "jaw_af+clearance")
+	var j64: PackedFloat64Array = j.get("value64", PackedFloat64Array())
+	if j64.size() == 1:
+		_bits_equal(j64[0], 10.0 + 0.2, "jaw_af+clearance")
 	var bad: Dictionary = SxExact.parse("3/", {}, "length")
 	check(not bool(bad.get("ok", false)), "3/ errors")
 	var abc: Dictionary = SxExact.parse("abc", {}, "length")

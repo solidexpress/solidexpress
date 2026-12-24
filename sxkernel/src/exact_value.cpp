@@ -147,6 +147,8 @@ struct Parser {
     }
 
     double term() {
+        // Glued units bind to the whole product/quotient: "3/8in" is (3/8) in,
+        // not 3/(8 in).
         double v = factor();
         for (;;) {
             skip();
@@ -162,7 +164,8 @@ struct Parser {
             } else
                 break;
         }
-        return v;
+        std::string u = try_unit();
+        return apply_unit(v, u);
     }
 
     double factor() {
@@ -252,15 +255,7 @@ struct Parser {
                 double mixed = 0.0;
                 if (try_mixed(v, mixed)) v = mixed;
             }
-            // Glued unit, no space required: 3mm, 3", 3in.
-            size_t before = i;
-            std::string u;
-            if (i < s.size() && !std::isspace(static_cast<unsigned char>(s[i])) && s[i] != '+' &&
-                s[i] != '-' && s[i] != '*' && s[i] != '/' && s[i] != ')') {
-                u = try_unit();
-                if (u.empty()) i = before;
-            }
-            return apply_unit(v, u);
+            return v;
         }
 
         if (is_ident_start(static_cast<unsigned char>(s[i]))) {
