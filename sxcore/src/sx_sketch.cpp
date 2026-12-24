@@ -9,10 +9,14 @@
 #include <cmath>
 #include <map>
 
+#include "sx/describe.hpp"
 #include "sx/exactness.hpp"
 #include "sx/sketch_json.hpp"
 #include "sx/sketch_regions.hpp"
 #include "sx/sketch_tools.hpp"
+#include "sx/solver.hpp"
+
+#include <cstdio>
 
 #include <nlohmann/json.hpp>
 
@@ -596,9 +600,22 @@ Array SxSketch::contour_outlines() const {
         d["min"] = Vector2(region.min[0], region.min[1]);
         d["size"] = Vector2(region.size[0], region.size[1]);
         d["center"] = Vector2(region.center[0], region.center[1]);
+        d["centroid"] = Vector2(region.center[0], region.center[1]);
+        char rid[64];
+        std::snprintf(rid, sizeof rid, "R:%d:%d:%d", static_cast<int>(out.size()),
+                      static_cast<int>(std::lround(region.center[0] * 100.0)),
+                      static_cast<int>(std::lround(region.center[1] * 100.0)));
+        d["id"] = String(rid);
         out.push_back(d);
     }
     return out;
+}
+
+String SxSketch::describe_json() const {
+    if (!sketch_) return String("{}");
+    sx::SolveResult solved;
+    if (solver_) solved = solver_->solve(*sketch_);
+    return to_gd(sx::describe_sketch(*sketch_, &solved).dump());
 }
 
 int SxSketch::region_at(double u, double v) const {
@@ -735,6 +752,7 @@ void SxSketch::_bind_methods() {
     ClassDB::bind_method(D_METHOD("fully_define"), &SxSketch::fully_define);
     ClassDB::bind_method(D_METHOD("contour_count"), &SxSketch::contour_count);
     ClassDB::bind_method(D_METHOD("contour_outlines"), &SxSketch::contour_outlines);
+    ClassDB::bind_method(D_METHOD("describe_json"), &SxSketch::describe_json);
     ClassDB::bind_method(D_METHOD("region_at", "u", "v"), &SxSketch::region_at);
     ClassDB::bind_method(D_METHOD("exactness_report"), &SxSketch::exactness_report);
     ClassDB::bind_method(D_METHOD("snapshot"), &SxSketch::snapshot);

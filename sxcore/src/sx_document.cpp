@@ -386,6 +386,14 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_print_min_wall", "mm"), &SxDocument::set_print_min_wall);
     ClassDB::bind_method(D_METHOD("thread_table"), &SxDocument::thread_table);
     ClassDB::bind_method(D_METHOD("thread_spec", "designation"), &SxDocument::thread_spec);
+    ClassDB::bind_method(D_METHOD("describe_model_json"), &SxDocument::describe_model_json);
+    ClassDB::bind_method(D_METHOD("describe_face_json", "id"), &SxDocument::describe_face_json);
+    ClassDB::bind_method(D_METHOD("describe_edge_json", "id"), &SxDocument::describe_edge_json);
+    ClassDB::bind_method(D_METHOD("verify_spec_json", "spec_json"), &SxDocument::verify_spec_json);
+    ClassDB::bind_method(D_METHOD("fillet_dry_run_json", "body_id", "edge_ids"),
+                         &SxDocument::fillet_dry_run_json, DEFVAL(PackedStringArray()));
+    ClassDB::bind_method(D_METHOD("shell_dry_run_json", "body_id"),
+                         &SxDocument::shell_dry_run_json);
 }
 
 }  // namespace sx_godot

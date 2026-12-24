@@ -480,6 +480,15 @@ public:
     godot::Array thread_table() const;
     godot::Dictionary thread_spec(const godot::String& designation) const;
 
+    // F5 describe / verify / dry-run (JSON text; GDScript parses).
+    godot::String describe_model_json() const;
+    godot::String describe_face_json(const godot::String& id) const;
+    godot::String describe_edge_json(const godot::String& id) const;
+    godot::String verify_spec_json(const godot::String& spec_json) const;
+    godot::String fillet_dry_run_json(const godot::String& body_id,
+                                      const godot::PackedStringArray& edge_ids) const;
+    godot::String shell_dry_run_json(const godot::String& body_id) const;
+
 protected:
     static void _bind_methods();
 
