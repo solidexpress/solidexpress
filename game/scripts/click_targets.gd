@@ -10,6 +10,8 @@ var _pointer_additive := false
 ## Cluster-only (ViewportInteraction).
 var _cached_sketch_tools: Control
 var _last_hover_key := ""
+## F3 failing-id overlay. Hover never changes these ids or label_hit_rect.
+var failing_ids: Array = []
 var _rmb_orbiting := false
 var _rmb_press_pos := Vector2.ZERO
 var _rmb_pressed := false
@@ -18,6 +20,20 @@ var _rmb_start_pose: Dictionary = {}
 
 func bind(node: Node) -> void:
 	host = node
+
+
+func set_failing_ids(ids: Array) -> void:
+	var next: Array = []
+	for id in ids:
+		var s := str(id)
+		if s != "" and not next.has(s):
+			next.append(s)
+	if str(next) == str(failing_ids):
+		return
+	failing_ids = next
+	var view = host.get("view") if host != null else null
+	if view != null and view.has_method("set_failing_ids"):
+		view.set_failing_ids(next)
 
 
 ## Hit area slightly larger than the text, shrunk when neighbours are close.

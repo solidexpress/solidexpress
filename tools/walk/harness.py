@@ -283,6 +283,9 @@ class Walk:
             "evidence": evidence,
             "status": self.st.get("status", ""),
         }
+        if str(verdict).startswith("FAIL"):
+            fail_ids, fail_state = self._failure_ids_state()
+            self.attach_kernel_failure(rec, fail_ids, fail_state)
         if record:
             self.rows.append(rec)
         prefix = "resume-replay " if not record else ""
@@ -338,6 +341,26 @@ class Walk:
                 f"{' and '.join(covers)} cover target {click}",
                 kind="runner-gap",
             )
+
+    @staticmethod
+    def attach_kernel_failure(rec: dict, ids, state) -> dict:
+        if str(rec.get("verdict", "")).startswith("FAIL"):
+            rec["ids"] = list(ids or [])
+            rec["state"] = str(state or "")
+        return rec
+
+    def _failure_ids_state(self) -> tuple[list, str]:
+        """CommandBus failure_log ids + named state for a FAIL row."""
+        try:
+            st = self.d.state(filter="failure_log,diagnostics")
+        except SxError:
+            return [], ""
+        log = list((st or {}).get("failure_log") or [])
+        diag = (st or {}).get("diagnostics") or {}
+        last = log[-1] if log else {}
+        ids = list(last.get("ids") or diag.get("ids") or [])
+        state = str(last.get("state") or diag.get("state") or "")
+        return ids, state
 
     def _dump_state_snapshot(self, rid: str) -> None:
         dest = self.out / "state" / f"{rid}.json"

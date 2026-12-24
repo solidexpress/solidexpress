@@ -97,10 +97,23 @@ numbers for this branch.
 
 ## Sub-moves
 
-- F3-a red overlay: pending (after baseline confirm).
-- F3-b diagnostics panel: pending.
-- F3-c sketch colour / HUD: pending.
-- F3-d walk report ids+state: pending.
+- F3-a red overlay: ClickTargets.set_failing_ids + DocumentView red
+  materials. SessionState `diagnostics` skip-esc reset door.
+- F3-b diagnostics panel: DiagnosticsPanel in PanelLayout `tr` prio 35.
+  CommandBus `sketch.remove_constraint`. ops_panel fillet/boolean/shell
+  `note_kernel`.
+- F3-c colour grammar: constrained token follows canvas (near-white /
+  black). HUD tooltip named state; chip stays OK / n / named-conflict
+  so walks still see `OK`.
+- F3-d FAIL recs: `Walk.attach_kernel_failure` + bridge `failure_log`.
+  Unit: `tools/test_walk_failure_report.py`.
+
+## Iteration
+
+- Kernel after F3: **534/0** (12178) + sxvoice 8/1 — same as baseline.
+- lint_suites **171** ok (80 ci, 87 full, 4 known-red); ratchet ok.
+- `run_diagnostics.gd` 43/0; `run_command_bus.gd` 44/0.
+- `test_walk_failure_report.py` 2/0.
 
 ## Findings
 
@@ -108,5 +121,7 @@ numbers for this branch.
   exists. F2 is orthogonal.
 - Duplicate Horizontal can be GCS Redundant while `ok()` is true — F3
   must colour redundant/conflict even when the solve is not Failed.
-- `fillet` CommandBus always `_ok()` today; overlay will stay empty
-  unless dress-up / boolean / shell note `graph_last_result`.
+- `fillet` CommandBus still returns `_ok()` on arm; dress-up failure
+  calls `note_kernel` from ops_panel so overlay/log still fill.
+- Redundant-only GCS (ok() true, dofs 0) is not painted red so walks
+  keep `OK`; conflicting/failed still overlay.
