@@ -116,7 +116,12 @@ numbers for this branch.
 - `run_diagnostics.gd` 48/0; `run_command_bus.gd` 44/0; topic_labels 604/0;
   topic_saveload 525/0.
 - `test_walk_failure_report.py` 2/0.
-- Full gate: `SX_WALK_JOBS=2 SX_CONFIRM_DIR=build/confirm-f3-gate`.
+- Full gate `build/confirm-f3-gate` **EXIT 0**: kernel **534/0** (12178) +
+  sxvoice 8/1; Godot **167/0** (baseline 166 + diagnostics); lint_suites
+  171; walks **77/44/46/32/36/46/46/48** FAIL 0. Critique **9/10**
+  (walk 7 A21 C **1495.6** ring **275.2** handle **3999.2**; final bbox
+  **281.450×54.590×10**; A34 vol **38973.761** watertight — same as
+  baseline). Tip `fa6d4911`.
 
 ## Findings
 
