@@ -1,5 +1,8 @@
 class_name MainUiBuild
 extends RefCounted
+
+const _Diagnostics := preload("res://scripts/diagnostics.gd")
+const _DiagnosticsPanel := preload("res://scripts/diagnostics_panel.gd")
 ## UI shell build, theme, status, slicer/drawing dialogs. Main keeps same-name wrappers.
 
 var host: Node
@@ -566,6 +569,10 @@ func _build_floating_panels(ui: CanvasLayer) -> void:
 	main.variables_panel.status.connect(_on_status)
 	main.panel_layout = PanelLayout.new()
 	main.panel_layout.bind(main)
+	var diag_panel = _DiagnosticsPanel.new()
+	diag_panel.name = "Diagnostics"
+	ui.add_child(diag_panel)
+	_Diagnostics.of(main)
 	main._apply_chrome_docks()
 
 

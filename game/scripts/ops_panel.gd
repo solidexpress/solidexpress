@@ -15,6 +15,7 @@ signal dressup_radius_changed(value: float)
 signal sketch_requested
 
 const _MirrorFeatures := preload("res://scripts/mirror_features.gd")
+const _Diagnostics := preload("res://scripts/diagnostics.gd")
 
 enum Pending { NONE, BOOLEAN, MEASURE, HOLE, HOLE_WIZARD, HEX_PLACE, HOLE_MOVE,
 		LINEAR, CIRCULAR, MIRROR, FILLET_EDGES, CHAMFER_EDGES }
@@ -1105,6 +1106,7 @@ func _apply_dressup(fillet: bool) -> void:
 	else:
 		ok = view.doc.chamfer_edges(targets, value)
 	if ok:
+		_note_op_ok()
 		_dressup_from_face = false
 		view.graph_changed()
 		# Committed. Do not open the feature editor — the next Esc must not
@@ -1119,8 +1121,10 @@ func _apply_dressup(fillet: bool) -> void:
 	else:
 		if fillet:
 			status.emit(_fillet_refusal_status(value, targets.size()))
+			_note_op_fail("fillet", Array(targets), value)
 		else:
 			status.emit("%s r=%.2f too large for selected edge(s) — reduce Radius, Enter again" % [name, value])
+			_note_op_fail("chamfer", Array(targets), value)
 		_pending = Pending.FILLET_EDGES if fillet else Pending.CHAMFER_EDGES
 		_pending_body = view.selected_body
 		_pending_fid = view.feature_of_body(view.selected_body)
@@ -1513,7 +1517,17 @@ func _offset() -> void:
 
 
 func _shell() -> void:
+	var before := ""
+	if view != null and view.doc != null and view.doc.has_method("last_graph_error"):
+		before = str(view.doc.last_graph_error())
 	interaction.apply_shell_thickness(_thickness_spin.value)
+	var after := ""
+	if view != null and view.doc != null and view.doc.has_method("last_graph_error"):
+		after = str(view.doc.last_graph_error())
+	if after != "" and after != before:
+		_note_op_fail("shell", [view.selected_face, view.selected_body])
+	elif after == "":
+		_note_op_ok()
 
 
 func _draft() -> bool:
@@ -2761,8 +2775,10 @@ func _resolve_pending(body: String, face: String, point: Vector3) -> void:
 			if view.boolean_bodies(_pending_first, body, _boolean_op):
 				view.select_entity(_pending_first, "")
 				status.emit("Boolean %s applied" % _boolean_op)
+				_note_op_ok()
 			else:
 				status.emit("Boolean %s failed" % _boolean_op)
+				_note_op_fail("boolean", [_pending_first, body])
 		Pending.MEASURE:
 			var second := face if face != "" else body
 			if second == "" or second == _pending_first:
@@ -3176,3 +3192,41 @@ func _nearest_edge(body_id: String, point: Vector3) -> String:
 			best_d = d
 			best_e = eid
 	return best_e
+
+
+func _note_op_ok() -> void:
+	var bus := _diag_bus()
+	if bus != null and bus.main != null:
+		_Diagnostics.of(bus.main).clear()
+
+
+func _note_op_fail(command: String, extra_ids: Array = [], radius: float = -1.0) -> void:
+	var kernel := {}
+	if view != null and view.doc != null:
+		if view.doc.has_method("graph_last_result"):
+			kernel = view.doc.graph_last_result()
+		if str(kernel.get("message", "")) == "" and view.doc.has_method("last_graph_error"):
+			kernel["message"] = str(view.doc.last_graph_error())
+	var have: Array = []
+	if kernel.has("ids"):
+		if kernel["ids"] is PackedStringArray:
+			for x in kernel["ids"]:
+				have.append(str(x))
+		elif kernel["ids"] is Array:
+			have = kernel["ids"]
+	if have.is_empty() and extra_ids.size() > 0:
+		kernel["ids"] = extra_ids
+	if radius > 0.0:
+		kernel["radius"] = radius
+	var bus := _diag_bus()
+	if bus == null:
+		return
+	bus.note_kernel(command, kernel)
+	if bus.main != null:
+		_Diagnostics.of(bus.main).ingest_bus(bus)
+
+
+func _diag_bus() -> CommandBus:
+	if interaction != null:
+		return interaction._ensure_command_bus()
+	return null

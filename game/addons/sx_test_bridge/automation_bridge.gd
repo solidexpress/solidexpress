@@ -4,6 +4,7 @@ extends Node
 ## focus, shields, popups, hover and drop dispositions match a person at the UI.
 
 const ViewportExport := preload("res://scripts/viewport_export.gd")
+const _Diagnostics := preload("res://scripts/diagnostics.gd")
 
 const DEFAULT_PORT := 47321
 
@@ -2368,6 +2369,30 @@ func _state_full() -> Dictionary:
 		"mates": _mates_state(view),
 		"hidden_bodies": _hidden_bodies(view),
 		"panels": _panels_state(main),
+		"failure_log": _failure_log(main),
+		"diagnostics": _diagnostics_state(main),
+	}
+
+
+func _failure_log(main: Node) -> Array:
+	if main == null:
+		return []
+	var bus = main.get("command_bus")
+	if bus == null:
+		return []
+	return bus.failure_log.duplicate(true)
+
+
+func _diagnostics_state(main: Node) -> Dictionary:
+	var d = _Diagnostics.current
+	if d == null or d.main != main:
+		d = _Diagnostics.of(main) if main != null else null
+	if d == null:
+		return {"ids": [], "state": "", "items": []}
+	return {
+		"ids": d.overlay_ids.duplicate(),
+		"state": d.named_state,
+		"items": d.items.duplicate(true),
 	}
 
 

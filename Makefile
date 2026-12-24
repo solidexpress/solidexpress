@@ -79,6 +79,7 @@ test-tools:
 	python3 tools/test_lint_suites.py
 	python3 tools/test_lint_rung01_e2e.py
 	python3 tools/test_walk_registry.py
+	python3 tools/test_walk_failure_report.py
 	python3 tools/test_failure_shots.py
 	python3 tools/test_ci_failure_summary.py
 	python3 tools/test_publish_demo_movies.py

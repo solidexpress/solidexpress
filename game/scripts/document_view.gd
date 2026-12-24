@@ -27,6 +27,7 @@ const HOVER_BODY_COLOR := Color(0.78, 0.84, 0.92)
 const HOVER_FACE_COLOR := Color(0.45, 0.78, 0.95)
 const MATE_ANCHOR_COLOR := Color(0.35, 0.85, 0.45)
 const EDGE_COLOR := Color(0.22, 0.24, 0.28)
+const FAILING_COLOR := Color(0.95, 0.3, 0.25)
 const DATUM_PLANE_COLOR := Color(0.35, 0.55, 0.85, 0.22)
 const DATUM_AXIS_COLOR := Color(0.85, 0.35, 0.2)
 const DATUM_POINT_COLOR := Color(0.2, 0.7, 0.45)
@@ -129,6 +130,9 @@ var _edge_material: StandardMaterial3D
 var _selected_edge_material: StandardMaterial3D
 var _hover_edge_material: StandardMaterial3D
 var _selected_edge_overlay: StandardMaterial3D
+var _failing_edge_overlay: StandardMaterial3D
+var _failing_face_material: ShaderMaterial
+var failing_ids: Array = []
 var _wireframe_hidden_material: StandardMaterial3D
 var _datum_plane_material: StandardMaterial3D
 var _datum_axis_material: StandardMaterial3D
@@ -164,6 +168,11 @@ func _ready() -> void:
 	_selected_edge_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_selected_edge_overlay.albedo_color = SELECTED_FACE_COLOR
 	_selected_edge_overlay.no_depth_test = true
+	_failing_edge_overlay = StandardMaterial3D.new()
+	_failing_edge_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_failing_edge_overlay.albedo_color = FAILING_COLOR
+	_failing_edge_overlay.no_depth_test = true
+	_failing_face_material = _make_material(FAILING_COLOR, 0.45)
 	_wireframe_hidden_material = StandardMaterial3D.new()
 	_wireframe_hidden_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_wireframe_hidden_material.albedo_color = Color(0, 0, 0, 0)
@@ -2079,6 +2088,20 @@ func clear_hover() -> void:
 	set_hover("", "", "")
 
 
+## Red overlay on failing face/edge/body ids. No-op when the set is unchanged.
+func set_failing_ids(ids: Array) -> void:
+	var next: Array = []
+	for id in ids:
+		var s := str(id)
+		if s != "" and not next.has(s):
+			next.append(s)
+	if str(next) == str(failing_ids):
+		return
+	failing_ids = next
+	_apply_selection_materials()
+	_highlight_edge()
+
+
 ## Card markdown of the innermost selected entity ("" if nothing selected).
 func selection_card() -> String:
 	if selected_edge != "":
@@ -2990,13 +3013,23 @@ func _append_world_ribbon(im: ImmediateMesh, cam: Camera3D, a: Vector3, b: Vecto
 
 
 func _highlight_edge() -> void:
-	# Selected edges win; otherwise show the hovered edge.
+	# Failing edges stay red; otherwise selected edges win, else hover.
+	var failing_edges: Array[String] = []
 	var targets: Array[String] = selected_edges.duplicate()
 	if targets.is_empty() and selected_edge != "":
 		targets.append(selected_edge)
 	var use_hover := targets.is_empty() and hovered_edge != ""
 	if use_hover:
 		targets.append(hovered_edge)
+	if doc != null:
+		for body_id in _body_nodes:
+			var lines: Dictionary = doc.get_edge_lines(body_id)
+			for id in failing_ids:
+				var s := str(id)
+				if lines.has(s) and not failing_edges.has(s):
+					failing_edges.append(s)
+					if not targets.has(s):
+						targets.append(s)
 	if targets.is_empty():
 		_edge_highlight.mesh = null
 		return
@@ -3019,8 +3052,12 @@ func _highlight_edge() -> void:
 	if have_any:
 		im.surface_end()
 		_edge_highlight.mesh = im
-		_edge_highlight.material_override = _hover_edge_material if use_hover \
-				else _selected_edge_overlay
+		if not failing_edges.is_empty():
+			_edge_highlight.material_override = _failing_edge_overlay
+		elif use_hover:
+			_edge_highlight.material_override = _hover_edge_material
+		else:
+			_edge_highlight.material_override = _selected_edge_overlay
 	else:
 		_edge_highlight.mesh = null
 
@@ -3057,6 +3094,16 @@ func _apply_selection_materials() -> void:
 					mat = _make_section_material(Color(0, 0, 0, 0))
 				else:
 					mat = _wireframe_hidden_material
+			elif face_here != "" and failing_ids.has(face_here):
+				if clip:
+					mat = _make_section_material(FAILING_COLOR, FAILING_COLOR, 0.35)
+				else:
+					mat = _failing_face_material
+			elif body_id != "" and failing_ids.has(body_id) and not face_selected:
+				if clip:
+					mat = _make_section_material(FAILING_COLOR, FAILING_COLOR, 0.35)
+				else:
+					mat = _failing_face_material
 			elif face_selected:
 				if clip:
 					mat = _make_section_material(

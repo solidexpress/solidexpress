@@ -91,12 +91,7 @@ func run(name: String, args: Dictionary = {}) -> Dictionary:
 	last_diff = {"before": before, "after": after, "paths": _changed_paths(before, after)}
 	var result := _normalize(name, raw)
 	if not bool(result.get("ok", false)):
-		failure_log.append({
-			"command": name,
-			"message": str(result.get("message", "")),
-			"ids": result.get("ids", []),
-			"state": str(result.get("state", "")),
-		})
+		_append_failure(name, result)
 	var st := str(result.get("status", ""))
 	if st != "":
 		last_status = st
@@ -247,6 +242,7 @@ func _register_all() -> void:
 	_register("loft", "Sketch", "Loft", "part", Callable(self, "_apply_loft"), [_arg("ruled", "bool")])
 	_register("sweep", "Sketch", "Sweep", "part", Callable(self, "_apply_sweep"), [_arg("contact", "bool")])
 	_register("fillet", "Model", "Fillet", "part", Callable(self, "_apply_fillet"))
+	_register("sketch.remove_constraint", "Sketch", "Remove constraint", "none", Callable(self, "_apply_remove_constraint"), [_arg("id", "id")])
 	_register("chamfer", "Model", "Chamfer", "part", Callable(self, "_apply_chamfer"))
 	_register("boolean", "Model", "Boolean", "part", Callable(self, "_apply_boolean"), [_arg("op", "enum")])
 	_register("hole", "Model", "O", "part", Callable(self, "_apply_hole"))
@@ -389,12 +385,7 @@ func _fail(name: String, message: String, args: Dictionary = {}) -> Dictionary:
 		"state": state,
 		"args": args,
 	}
-	failure_log.append({
-		"command": name,
-		"message": message,
-		"ids": ids,
-		"state": state,
-	})
+	_append_failure(name, r)
 	last_result = r
 	return r
 
@@ -406,7 +397,29 @@ func note_kernel(command: String, kernel: Dictionary) -> Dictionary:
 	var state := str(kernel.get("state", ""))
 	var message := str(kernel.get("message", state))
 	var extra := {"ids": ids, "state": state}
+	if kernel.has("radius"):
+		extra["radius"] = kernel["radius"]
 	return _fail(command, message, extra)
+
+
+func _append_failure(name: String, result: Dictionary) -> void:
+	var rec := {
+		"command": name,
+		"message": str(result.get("message", "")),
+		"ids": _ids_of(result.get("ids", [])),
+		"state": str(result.get("state", "")),
+	}
+	var args: Variant = result.get("args", {})
+	if args is Dictionary and (args as Dictionary).has("radius"):
+		rec["radius"] = float((args as Dictionary)["radius"])
+	if not failure_log.is_empty():
+		var last: Dictionary = failure_log[failure_log.size() - 1]
+		if str(last.get("command", "")) == rec["command"] \
+				and str(last.get("message", "")) == rec["message"] \
+				and str(last.get("state", "")) == rec["state"] \
+				and str(last.get("ids", [])) == str(rec["ids"]):
+			return
+	failure_log.append(rec)
 
 
 func _ids_of(raw: Variant) -> Array:
@@ -683,6 +696,17 @@ func _apply_fillet(_args: Dictionary) -> Dictionary:
 		vi._sync_strip_dressup_radius()
 	else:
 		vi.status.emit("Fillet: open Modify panel")
+	return _ok()
+
+
+func _apply_remove_constraint(args: Dictionary) -> Dictionary:
+	var sm := _sm()
+	var id := str(args.get("id", ""))
+	if sm == null or sm.sketch == null or id == "":
+		return _fail("sketch.remove_constraint", "no constraint")
+	sm.selected_constraint = id
+	if not sm.delete_selected_constraint():
+		return _fail("sketch.remove_constraint", "could not remove", {"ids": [id]})
 	return _ok()
 
 
