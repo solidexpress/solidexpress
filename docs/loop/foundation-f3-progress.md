@@ -1,0 +1,112 @@
+# Foundation F3 — diagnostics UI
+
+Pass P17. Branch `cursor/foundation-f3-diagnostics-ui-20261224-d1b3`
+from F1 tip `675610ed` (PR #304 still open; F2 PR #305 also open).
+Prerequisite payload is F1 (`OpResult` / `SolveResult` / CommandBus
+`failure_log` `{ids, state}`). ExactValue is unused by this pass.
+No PR. Do not merge. Do not edit `docs/plan/STATUS.md` or `VERSION`.
+
+Sources: steal-this-matrix Q2; critique-9plus #14/#20; ux-teardown
+§4/§5/§9; F1 named states.
+
+## Audit (start commit, no product edits)
+
+### F1 failure payload
+
+- Kernel `sx::OpResult::to_json`: `state`, `ids`, `message`, `solver`.
+  Named states: Okay / Inconsistent / Didn't converge / Redundant /
+  Too many unknowns (`sxkernel/src/result.cpp`).
+- `SolveResult` adds `status`, `dofs`, `residual`, `conflicting`,
+  `redundant`.
+- GDExtension: `SxSketch.solve()` and `SxDocument.graph_last_result()`
+  copy those fields. `apply_graph_edit` failure stores `last_op_result_`.
+- CommandBus `failure_log` entries: `{command, message, ids, state}`.
+  `note_kernel()` is the F1 copy door. `sketch_constrain.run_solve`
+  calls it only when `status == "failed"` (Redundant-while-Success
+  stays off the log).
+- Fillet / boolean / shell CommandBus applies currently return `_ok()`
+  even when `graph_add_*` fails; ops_panel writes status text only.
+  F3 must `note_kernel` those sites so the overlay/panel see ids.
+
+### ClickTargets / highlight
+
+- `ClickTargets.label_hit_rect` is hover-independent (Label Click Rule).
+- 3D hover/select overlay is `DocumentView.set_hover` + `_highlight_edge`
+  (selected/hover materials; no failing-id set). No red overlay path.
+- Sketch conflict colour already uses `_conflict_entities` →
+  `COLOR_CONFLICT` in `_entity_draw_color` (conflicting constraints
+  only; redundant ids are not tinted).
+
+### PanelLayout
+
+- `_collect` slots: TopChrome, StatusBar, LeftStack, SelectionStrip,
+  ViewHud (edge); Assembly, Timeline, Variables (float).
+- No Diagnostics slot. Overlap + target-clear tests live in
+  `tests/run_panel_layout_tests.gd` (1280×800 and 1024×700).
+
+### Sketch colour / HUD
+
+- Under-defined: `COLOR_ENTITY` blue `(0.25, 0.55, 1.0)`.
+- Fully defined (whole-sketch DOF 0): `COLOR_CONSTRAINED` near-white
+  `(0.92, 0.94, 0.96)` — dark/charcoal canvas only; no light-theme black.
+- Conflict: `COLOR_CONFLICT` red.
+- HUD chip (`main_sketch_host._on_sketch_solve`): `—` / `!` / `OK` /
+  dof count. Walks treat zero as `OK` or `0` (`walk/chrome.py`).
+  Named solver states are not shown.
+
+### Walk reports
+
+- `walk/harness.py` FAIL recs: row, verdict, evidence, status, clauses.
+  No `ids` / `state` from CommandBus. Bridge `_state_full` has no
+  `failure_log` key. Failure PNGs stay out of git.
+
+### Session reset
+
+- `SessionState.reset` ORDER: sketch_mode, viewport_interaction,
+  ops_panel, main_tool_state, sx_ui. Diagnostics overlay must register
+  here (document reasons + suite boot).
+
+## Baseline (gates 1–4) — start commit `675610ed`
+
+Kernel binary is this start-commit build. OCCT 8.0.1 at
+`~/.local/opt/occt-8.0.1` (VM had no `/opt` install).
+
+| Gate | Count | Notes |
+|---|---|---|
+| 1 Kernel | **534/0** (12178) + sxvoice **8 assertions / 1 case** | `make test-kernel` |
+| 2 Godot full | confirm_all (no extra `make test-godot`) | `build/confirm-f3-baseline/` |
+| 3 Lint + ratchet | lint_suites **170** ok (79 ci, 87 full, 4 known-red); lint_e2e clean; ratchet **ok** (10 checked) | start commit |
+| 4 8-walk confirm | running `SX_WALK_JOBS=2` | checkpoint off; 1280×800 |
+
+F1 recorded Godot 278/0 and walks 77/44/46/32/36/46/46/48 FAIL 0 on
+this same kernel SHA family. Confirm_all will freeze the Godot/walk
+numbers for this branch.
+
+## Intended behaviour (this pass)
+
+- Red, non-flickering overlay on failing face/edge/vertex/constraint
+  ids via ClickTargets / DocumentView highlight; hover does not grow
+  hit rects; SessionState reset clears overlay.
+- PanelLayout Diagnostics panel: plain-word why + click-to-focus /
+  Remove constraint via CommandBus.
+- Sketch colour grammar: blue / black-or-near-white / red; HUD named
+  states without OCCT enum names. Walk `dof_zero()` must still treat
+  fully-defined as zero.
+- Walk FAIL recs include non-empty `ids` and named `state` when the
+  CommandBus log has them.
+
+## Sub-moves
+
+- F3-a red overlay: pending (after baseline confirm).
+- F3-b diagnostics panel: pending.
+- F3-c sketch colour / HUD: pending.
+- F3-d walk report ids+state: pending.
+
+## Findings
+
+- F1 and F2 are not merged; F3 is stacked on F1 so the failure payload
+  exists. F2 is orthogonal.
+- Duplicate Horizontal can be GCS Redundant while `ok()` is true — F3
+  must colour redundant/conflict even when the solve is not Failed.
+- `fillet` CommandBus always `_ok()` today; overlay will stay empty
+  unless dress-up / boolean / shell note `graph_last_result`.
