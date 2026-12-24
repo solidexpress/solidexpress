@@ -497,7 +497,13 @@ func run_solve() -> Dictionary:
 	if sm.has_method("_ensure_command_bus"):
 		var d_bus: CommandBus = sm._ensure_command_bus()
 		if d_bus != null and d_bus.main != null:
-			_Diagnostics.of(d_bus.main).ingest_solve(sm)
+			var failed := str(sm.last_solve_status) == "failed" or sm.last_conflicting.size() > 0
+			if failed:
+				_Diagnostics.of(d_bus.main).ingest_solve(sm)
+			elif _Diagnostics.current != null and str(_Diagnostics.current.named_state) != "":
+				var st := str(_Diagnostics.current.named_state)
+				if st in ["Inconsistent", "Didn't converge", "Redundant", "Too many unknowns", "Under-defined"]:
+					_Diagnostics.current.clear()
 	# A Converged leftover above 1e-6 is not applied. Snap coincident line
 	# ends so a 2×40 mm rectangle still closes for contour chips.
 	if sm.last_solve_status == "failed":
