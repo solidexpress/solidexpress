@@ -50,8 +50,8 @@ func open_context(vi: Node, screen_pos: Vector2) -> void:
 	if menu == null:
 		return
 	menu.clear()
-	var view = vi.view
-	var has := view != null and view.selected_body != ""
+	var view = vi.get("view")
+	var has: bool = view != null and str(view.selected_body) != ""
 	if has:
 		menu.add_item("Fillet", 1)
 		menu.add_item("Chamfer", 16)
@@ -123,7 +123,7 @@ func _on_rule_focused(id: int) -> void:
 	var idx := id - RULE_ID0
 	if idx < 0 or idx >= _rules.size():
 		return
-	var view = _host.view if _host != null else null
+	var view = _host.get("view") if _host != null else null
 	if view == null or view.doc == null:
 		return
 	var r: Dictionary = view.doc.select_rule(_seeds, str(_rules[idx]), {})
@@ -147,7 +147,7 @@ func _on_rule_pressed(id: int) -> void:
 	if idx < 0 or idx >= _rules.size():
 		return
 	_clear_preview()
-	var bus: CommandBus = _host._ensure_command_bus() if _host != null else null
+	var bus: CommandBus = _host.call("_ensure_command_bus") if _host != null else null
 	if bus == null:
 		return
 	bus.run("select_by_rule", {"rule": str(_rules[idx]), "seeds": _seeds})
@@ -161,6 +161,6 @@ func _clear_preview() -> void:
 	if not _preview_on:
 		return
 	_preview_on = false
-	var view = _host.view if _host != null else null
+	var view = _host.get("view") if _host != null else null
 	if view != null:
 		view.clear_preview_refs()

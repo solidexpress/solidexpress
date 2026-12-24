@@ -96,8 +96,8 @@ func _run() -> void:
 
 	bus.run("fillet")
 	await process_frame
-	var ops = vi.ops_panel
-	var prefill := view.selected_edges.size()
+	var ops: Node = vi.ops_panel
+	var prefill: int = view.selected_edges.size()
 	check(prefill >= 4, "Fillet sees pre-filled edges")
 	if ops != null and ops.has_method("_round_targets"):
 		check(ops._round_targets().size() >= 4, "Fillet targets pre-filled")
@@ -105,14 +105,14 @@ func _run() -> void:
 	var top: Dictionary = bus.run("select_by_query", {"query": "top faces"})
 	check(bool(top.get("ok", false)), "select_by_query top faces")
 	check(view.selected_faces.size() >= 1, "top faces selected")
-	var top_ids: PackedStringArray = view.selected_faces.duplicate()
+	var top_ids: Array = view.selected_faces.duplicate()
 
 	var holes: Dictionary = bus.run("select_by_query", {"query": "holes Ø10"})
 	check(bool(holes.get("ok", false)), "select_by_query holes Ø10")
 	check(view.selected_faces.size() >= 1, "hole faces selected")
 
 	var feats: Array = doc.graph_features()
-	var params := {}
+	var params: Dictionary = {}
 	for feat in feats:
 		if str(feat.get("id", "")) == box_fid:
 			var raw: Variant = feat.get("params", {})
