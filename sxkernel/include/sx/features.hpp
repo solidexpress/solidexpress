@@ -18,6 +18,7 @@
 
 #include "features/cue_memory.h"
 #include "sx/ids.hpp"
+#include "sx/result.hpp"
 #include "sx/sketch.hpp"
 #include "sx/variables.hpp"
 
@@ -145,6 +146,9 @@ public:
     const EntityId& last_failed_feature() const { return last_failed_; }
     const std::string& last_error() const { return last_error_; }
 
+    const OpResult& last_result() const { return last_result_; }
+    void set_last_result(OpResult r) { last_result_ = std::move(r); }
+
     // Non-fatal notes from the last regenerate: (feature id, message). A fillet
     // that lost some of its edges on a rebuild still builds and says so here.
     const std::vector<std::pair<std::string, std::string>>& warnings() const {
@@ -174,6 +178,7 @@ private:
     int rollback_index_ = -1;
     EntityId last_failed_;
     std::string last_error_;
+    OpResult last_result_;
     std::vector<std::pair<std::string, std::string>> warnings_;
     // Body ids created by the last regenerate. Needed so bodies belonging to
     // features that were since removed from the timeline still get cleaned up.

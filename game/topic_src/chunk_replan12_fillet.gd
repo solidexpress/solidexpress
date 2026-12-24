@@ -138,9 +138,7 @@ func _case_all_lost() -> void:
 
 
 func _warnings(doc: SxDocument) -> PackedStringArray:
-	if not doc.has_method("graph_warnings"):
-		return PackedStringArray()
-	return doc.call("graph_warnings")
+	return PackedStringArray(Array(doc.graph_warnings()).filter(func(w): return not str(w).contains("boolean fuzz")))
 
 
 func _case_partial() -> void:

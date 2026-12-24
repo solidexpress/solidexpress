@@ -214,6 +214,7 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("graph_set_rollback", "index"), &SxDocument::graph_set_rollback);
     ClassDB::bind_method(D_METHOD("graph_rollback"), &SxDocument::graph_rollback);
     ClassDB::bind_method(D_METHOD("graph_regenerate"), &SxDocument::graph_regenerate);
+    ClassDB::bind_method(D_METHOD("graph_last_result"), &SxDocument::graph_last_result);
     ClassDB::bind_method(D_METHOD("set_variable", "name", "expr"), &SxDocument::set_variable);
     ClassDB::bind_method(D_METHOD("remove_variable", "name"), &SxDocument::remove_variable);
     ClassDB::bind_method(D_METHOD("last_graph_error"), &SxDocument::last_graph_error);

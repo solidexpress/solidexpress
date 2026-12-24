@@ -49,6 +49,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <sstream>
 #include <utility>
 
 #include "sx/shape_utils.hpp"
@@ -533,13 +534,18 @@ struct NeckFillet {
     static constexpr double VOID_ANGLE_MIN_RAD = 100.0 * M_PI / 180.0;
     static constexpr double UNIFY_LIN = 1e-6;
     static constexpr double UNIFY_ANG = 1e-4;
-    // Walk 7 A26: R30 on the 17° ellipse crotch leaves a 4 µm T-junction on
-    // z=±3 (3 faces, 3MF n=4 at (22.935,10.02)). The Z-edge is 3.6 µm off
-    // vertical after trim+fuse; a square-Z wedge misses that stub. Same
-    // fuzzy as sketch fuse. Do not weaken mesh_edges_closed. Iso A34 3MF
-    // 38979.7 / BRep 38987.5 is that filled gap (f001 Iso combo), not a
-    // 0.01-vs-0.005 weld halo — fuzzy 0.005 still 38979.723.
-    static constexpr double FUSE_FUZZY_MM = 0.01;
+    // Walk 7 A26: R30 on the 17° ellipse crotch leaves a 4 µm T-junction.
+    // Zero/silent fuzz IsDone with a mesh-open solid (2 edges). The first
+    // warned relative step (1e-4 × size) covers 4 µm; it is a warning.
+    static bool shells_closed(const TopoDS_Shape& s) {
+        if (s.IsNull()) return false;
+        int n = 0;
+        for (TopExp_Explorer ex(s, TopAbs_SHELL); ex.More(); ex.Next()) {
+            ++n;
+            if (!BRep_Tool::IsClosed(TopoDS::Shell(ex.Current()))) return false;
+        }
+        return n >= 1;
+    }
 
     static TopoDS_Shape aabb_of(const TopoDS_Shape& body, bool slack_y) {
         Bnd_Box box;
@@ -634,7 +640,7 @@ struct NeckFillet {
     }
 
     static bool fuse_wedge(const TopoDS_Shape& shape, const TopoDS_Edge& edge, double radius,
-                           TopoDS_Shape& out) {
+                           TopoDS_Shape& out, std::string* fuzz_warn = nullptr) {
         gp_Pnt a, b;
         double z0 = 0, z1 = 0;
         if (!is_neck(edge, radius, a, b, z0, z1)) return false;
@@ -683,30 +689,60 @@ struct NeckFillet {
         if (shape::volume(add) < 0.0) add.Reverse();
         add = clip_add(shape, add);
         if (add.IsNull() || shape::volume(add) < MIN_VOLUME) return false;
-        BRepAlgoAPI_Fuse fuse(shape, add);
-        fuse.SetFuzzyValue(FUSE_FUZZY_MM);
-        fuse.Build();
-        if (!fuse.IsDone()) return false;
-        TopoDS_Shape fused = fuse.Shape();
-        if (fused.IsNull()) return false;
-        if (!shape::is_valid(fused)) {
-            std::string report;
-            TopoDS_Shape healed = interop::heal_shape(fused, &report);
-            if (!healed.IsNull() && (shape::is_valid(healed) ||
-                                    (shape::count(healed).solids >= 1 &&
-                                     shape::volume(healed) > shape::volume(shape) + MIN_VOLUME)))
-                fused = healed;
-            else
-                return false;
+        const double size = std::max(shape_bbox_diag(shape), shape_bbox_diag(add));
+        const double silent = bounded_fuzzy(size);
+        const double v0 = std::abs(shape::volume(shape));
+        TopoDS_Shape fused;
+        double used = 0.0;
+        bool done = false;
+        // 4 µm T-junction: 0 / silent IsDone but 3MF mesh-open. Old fuse used
+        // 0.01 mm; keep that as a warned floor, capped at 1e-4 × size.
+        auto steps = fuzzy_ladder(size);
+        const double tjunction = std::min(0.01, 1.0e-4 * size);
+        if (tjunction > silent) steps.push_back(tjunction);
+        std::sort(steps.begin(), steps.end());
+        steps.erase(std::unique(steps.begin(), steps.end()), steps.end());
+        for (double fz : steps) {
+            if (tjunction > silent && fz + 1.0e-18 < tjunction) continue;
+            BRepAlgoAPI_Fuse fuse(shape, add);
+            if (fz > 0.0) fuse.SetFuzzyValue(fz);
+            fuse.Build();
+            if (!fuse.IsDone() || fuse.Shape().IsNull()) continue;
+            TopoDS_Shape cand = fuse.Shape();
+            if (!shape::is_valid(cand)) {
+                std::string report;
+                TopoDS_Shape healed = interop::heal_shape(cand, &report);
+                if (!healed.IsNull() && (shape::is_valid(healed) ||
+                                        (shape::count(healed).solids >= 1 &&
+                                         shape::volume(healed) > v0 + MIN_VOLUME)))
+                    cand = healed;
+                else
+                    continue;
+            }
+            if (std::abs(shape::volume(cand)) < v0 + MIN_VOLUME) continue;
+            if (!shells_closed(cand)) continue;
+            fused = cand;
+            used = fz;
+            done = true;
+            break;
+        }
+        if (!done) return false;
+        if (fuzz_warn && used > silent) {
+            std::ostringstream os;
+            os << kBooleanFuzzWarning << used;
+            *fuzz_warn = os.str();
         }
         // Merge the wedge cap with the handle top so Convert sees R30/R20 arcs
         // as edges of that face (A28), not as a foreign coplanar cap.
         try {
             ShapeUpgrade_UnifySameDomain unif(fused, true, true, true);
-            unif.SetLinearTolerance(UNIFY_LIN);
+            unif.SetLinearTolerance(std::max(UNIFY_LIN, used));
             unif.SetAngularTolerance(UNIFY_ANG);
             unif.Build();
-            if (!unif.Shape().IsNull()) fused = keep_valid(unif.Shape(), fused);
+            if (!unif.Shape().IsNull()) {
+                const TopoDS_Shape u = unif.Shape();
+                if (shape::is_valid(u) && shells_closed(u)) fused = u;
+            }
         } catch (...) {
         }
         if (!shape::is_valid(fused)) return false;
@@ -781,7 +817,7 @@ struct NeckFillet {
     }
 
     static bool fuse_wedges(const TopoDS_Shape& shape, const std::vector<TopoDS_Edge>& edges,
-                            double radius, TopoDS_Shape& out) {
+                            double radius, TopoDS_Shape& out, std::string* fuzz_warn = nullptr) {
         TopoDS_Shape acc = shape;
         bool any = false;
         // Rematch after each fuse: the first R30 wedge replaces the other
@@ -797,7 +833,7 @@ struct NeckFillet {
             bool step = false;
             for (const auto& edge : mapped) {
                 TopoDS_Shape next;
-                if (!fuse_wedge(acc, edge, radius, next)) continue;
+                if (!fuse_wedge(acc, edge, radius, next, fuzz_warn)) continue;
                 acc = next;
                 any = true;
                 step = true;
@@ -1128,10 +1164,12 @@ bool apply_fillet_chamfer(ApplyCtx& ctx) {
         bool have = false;
         if (neck) {
             TopoDS_Shape recovered;
-            if (NeckFillet::fuse_wedges(tb->shape, necks, asked, recovered)) {
+            std::string fuzz_warn;
+            if (NeckFillet::fuse_wedges(tb->shape, necks, asked, recovered, &fuzz_warn)) {
                 result = recovered;
                 have = true;
                 ctx.graph.add_warning(ctx.feature.id, ctx.feature.name + ": fillet wedge");
+                if (!fuzz_warn.empty()) ctx.graph.add_warning(ctx.feature.id, fuzz_warn);
             }
         }
         if (!have) {
@@ -1139,13 +1177,15 @@ bool apply_fillet_chamfer(ApplyCtx& ctx) {
                 tb->shape, NeckFillet::edge_mids(resolved), asked);
             if (!rematched.empty()) {
                 TopoDS_Shape recovered;
-                if (NeckFillet::fuse_wedges(tb->shape, rematched, asked, recovered)) {
+                std::string fuzz_warn;
+                if (NeckFillet::fuse_wedges(tb->shape, rematched, asked, recovered, &fuzz_warn)) {
                     result = recovered;
                     have = true;
                     necks = rematched;
                     neck = true;
                     ctx.graph.add_warning(ctx.feature.id,
                                           ctx.feature.name + ": fillet rematch wedge");
+                    if (!fuzz_warn.empty()) ctx.graph.add_warning(ctx.feature.id, fuzz_warn);
                 }
             }
         }
