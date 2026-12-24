@@ -109,6 +109,7 @@ func populate(menu: PopupMenu, view) -> void:
 		return
 	_submenu = PopupMenu.new()
 	_submenu.name = "SelectByRule"
+	_submenu.visible = false
 	menu.add_child(_submenu)
 	for i in _rules.size():
 		var rule := str(_rules[i])

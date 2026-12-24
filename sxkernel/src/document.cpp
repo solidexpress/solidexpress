@@ -145,6 +145,7 @@ void Document::capture_topo_snapshot() {
 void Document::discard_topo_snapshot() { topo_snap_.clear(); }
 
 void Document::rebind_topo_snapshot() {
+    if (topo_snap_.empty()) return;
     std::vector<EntityId> released;
     for (auto& b : bodies_) {
         if (!b) continue;
