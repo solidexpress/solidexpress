@@ -20,6 +20,10 @@ struct ProposeChip {
 // Promote every weak dimension to strong. Returns how many promoted.
 int auto_dimension(Sketch& sketch);
 
+// Add a weak length Distance on every line that has none. Typed values
+// (set_constraint_weak false) stay strong. Returns how many added.
+int add_weak_length_dims(Sketch& sketch);
+
 // Near-parallel / near-perpendicular / near-equal line pairs as chips.
 std::vector<ProposeChip> propose_on_select(const Sketch& sketch,
                                            const std::vector<EntityId>& selected);

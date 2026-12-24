@@ -1,4 +1,4 @@
-"""Independent tutorial-section checkpoints for walks 1, 4, 6, 7, and 8.
+"""Independent tutorial-section checkpoints for walks 1, 4, 6, 7, 8, and 9.
 
 Full-chain confirm_all stays the pass gate (checkpoint mode OFF).
 `--subsections` loads the previous section's known-good .sxp and scores
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from sxdrive import SxError
 from walk.harness import RowAbort
-from walk.registry import CANONICAL_ROWS, RUNG4_ROWS, RUNG6_ROWS, RUNG7_ROWS, RUNG8_ROWS
+from walk.registry import CANONICAL_ROWS, RUNG4_ROWS, RUNG6_ROWS, RUNG7_ROWS, RUNG8_ROWS, RUNG9_ROWS
 
 
 @dataclass(frozen=True)
@@ -45,6 +45,7 @@ _R4 = RUNG4_ROWS
 _R6 = RUNG6_ROWS
 _R7 = RUNG7_ROWS
 _R8 = RUNG8_ROWS
+_R9 = RUNG9_ROWS
 
 # Tutorial sections from the rung checklists. Walks 1/4/8 match the
 # documented chunks so an early miss cannot cascade.
@@ -244,6 +245,67 @@ SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
             "final.sxp",
             load="bolted.sxp",
             checker=("final", "assembly.3mf"),
+        ),
+    ),
+    "rung09": (
+        Subsection(
+            "t2_base",
+            _slice(_R9, "N1", "A5"),
+            "t2_base.sxp",
+            bodies=1,
+            checker=("t2_base", "t2_base.3mf"),
+        ),
+        Subsection(
+            "t2_fillet",
+            _slice(_R9, "A6", "A8"),
+            "t2_fillet.sxp",
+            load="t2_base.sxp",
+            bodies=1,
+            checker=("t2_fillet", "t2_fillet.3mf"),
+        ),
+        Subsection(
+            "t2_shell",
+            _slice(_R9, "A9", "A11"),
+            "t2_shell.sxp",
+            load="t2_fillet.sxp",
+            bodies=1,
+            checker=("t2_shell", "t2_shell.3mf"),
+        ),
+        Subsection(
+            "t2_rim_cut",
+            _slice(_R9, "A12", "A15"),
+            "t2_rim_cut.sxp",
+            load="t2_shell.sxp",
+            reenter=True,
+            bodies=1,
+            checker=("t2_rim_cut", "t2_rim_cut.3mf"),
+        ),
+        Subsection(
+            "asm_insert",
+            _slice(_R9, "A16", "A19"),
+            "asm_insert.sxp",
+            load="t2_rim_cut.sxp",
+            instances=2,
+            checker=("asm_insert", "asm_insert.json"),
+        ),
+        Subsection(
+            "asm_mates",
+            _slice(_R9, "A20", "A23"),
+            "asm_mates.sxp",
+            load="asm_insert.sxp",
+            checker=("asm_mates", "asm_mates.json"),
+        ),
+        Subsection(
+            "export",
+            _slice(_R9, "A24", "A26"),
+            "asm_mates.sxp",
+            load="asm_mates.sxp",
+        ),
+        Subsection(
+            "floor",
+            _slice(_R9, "A27", "A28"),
+            "asm_mates.sxp",
+            load="asm_mates.sxp",
         ),
     ),
 }

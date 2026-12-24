@@ -183,6 +183,8 @@ func set_dimension_value(index: int, value_or_expr: Variant) -> String:
 			return "failed"
 		dim = sm.dimensions[index]
 	# Resolve expressions from document variables before solve.
+	if sm.sketch.has_method("set_constraint_weak"):
+		sm.sketch.set_constraint_weak(cid, false)
 	if sm.view != null and sm.view.doc != null:
 		var env2 = {}
 		for entry in sm.view.doc.list_variables():
@@ -335,6 +337,8 @@ func _dimension_record_from_cid(cid: String) -> Dictionary:
 		"ids": ids,
 		"value": value,
 		"cid": cid,
+		"driving": bool(info.get("driving", true)),
+		"weak": bool(info.get("weak", false)),
 	}
 	if t == "angle" and sm._ensure_jaw_trim()._ids_are_jaw_angle(ids):
 		rec["callout"] = "jaw_angle"

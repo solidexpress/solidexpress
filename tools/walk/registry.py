@@ -90,6 +90,18 @@ RUNG8_ROWS = [
     "A26", "A27", "A28", "A29", "A30", "A31", "L7", "A32", "A33", "A34", "N4", "A35", "A36", "A37",
 ]
 
+# Lesson 2 assembly (rung 9). Order is the checklist, not import order.
+RUNG9_ROWS = [
+    "N1", "A1", "A2", "L1", "A3", "N2", "A4", "A5",
+    "A6", "L2", "A7", "A8",
+    "A9", "A10", "A11",
+    "A12", "L3", "A13", "A14", "A15",
+    "A16", "L4", "A17", "A18", "A19",
+    "A20", "A21", "A22", "A23",
+    "A24", "A25", "A26",
+    "A27", "N3", "A28",
+]
+
 # Lesson 1 parts (rung 3). Order is the checklist, not import order.
 RUNG3_ROWS = [
     "N1", "A1", "A2", "L1", "A3", "N2", "A4", "A5",
@@ -180,6 +192,22 @@ _RUNG_SPEC = {
         "report_title": "rung-08 walk",
         "checkpoint_after": (),
     },
+    "rung09": {
+        "checker": "check_rung09.py",
+        "checkpoints": {
+            2: "t2_base.sxp",
+            3: "t2_fillet.sxp",
+            4: "t2_shell.sxp",
+            5: "t2_rim_cut.sxp",
+            6: "asm_insert.sxp",
+            7: "asm_mates.sxp",
+            8: "asm_mates.sxp",
+        },
+        "canonical": RUNG9_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "rung-09 walk",
+        "checkpoint_after": (),
+    },
 }
 
 
@@ -237,3 +265,4 @@ RUNG5: Rung | None = None
 RUNG6: Rung | None = None
 RUNG7: Rung | None = None
 RUNG8: Rung | None = None
+RUNG9: Rung | None = None

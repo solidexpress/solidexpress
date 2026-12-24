@@ -534,3 +534,75 @@ TEST_CASE("solver holds concentric and coincident in either order", "[mates][sol
     SECTION("concentric then coincident") { build(true); }
     SECTION("coincident then concentric") { build(false); }
 }
+
+EntityId linear_edge_near(const Document& doc, const EntityId& body_id, const gp_Pnt& want,
+                          const gp_Dir& dir) {
+    const Body* b = doc.body(body_id);
+    REQUIRE(b != nullptr);
+    for (const auto& eid : b->subshape_ids.at(EntityKind::Edge)) {
+        auto ln = mate_line(doc, {}, eid);
+        if (!ln) continue;
+        if (!ln->dir.IsParallel(dir, 1e-4)) continue;
+        if (ln->point.Distance(want) < 2.0) return eid;
+    }
+    return {};
+}
+
+TEST_CASE("edge coincident mates two linear edges; slide stays free", "[mates][rung09]") {
+    Document doc;
+    auto a = doc.add_body(shape::make_box(40, 20, 10), "A");
+    auto b = doc.add_body(shape::make_box(40, 20, 10), "B");
+    auto inst = doc.add_instance(b, {100, 50, 30}, {0, 0, 0, 1}, "B-1");
+    auto ea = linear_edge_near(doc, a, gp_Pnt(20, 20, 10), gp_Dir(1, 0, 0));
+    auto eb = linear_edge_near(doc, b, gp_Pnt(20, 20, 10), gp_Dir(1, 0, 0));
+    REQUIRE(!ea.is_null());
+    REQUIRE(!eb.is_null());
+
+    Mate m;
+    m.type = MateType::EdgeCoincident;
+    m.face_a = ea;
+    m.instance_b = inst;
+    m.face_b = eb;
+    REQUIRE(!doc.add_mate(m).is_null());
+    REQUIRE(solve_mates(doc));
+
+    auto la = mate_line(doc, {}, ea);
+    auto lb = mate_line(doc, inst, eb);
+    REQUIRE(la);
+    REQUIRE(lb);
+    CHECK(la->dir.IsParallel(lb->dir, 1e-6));
+    gp_Vec n = gp_Vec(la->dir);
+    gp_Vec radial(la->point, lb->point);
+    radial -= n * radial.Dot(n);
+    CHECK(radial.Magnitude() < 1e-6);
+
+    SECTION("slide along the edge survives solve") {
+        const Instance* before = doc.instance(inst);
+        auto t0 = before->translation;
+        REQUIRE(doc.set_instance_transform(inst, {t0[0] + 8.0, t0[1], t0[2]},
+                                           before->rotation_quat));
+        REQUIRE(solve_mates(doc));
+        const Instance* after = doc.instance(inst);
+        CHECK(after->translation[0] == Approx(t0[0] + 8.0).margin(1e-6));
+        auto lb2 = mate_line(doc, inst, eb);
+        gp_Vec r2(la->point, lb2->point);
+        r2 -= n * r2.Dot(n);
+        CHECK(r2.Magnitude() < 1e-6);
+    }
+
+    SECTION("two faces refuse edge coincident apply") {
+        Document d2;
+        auto ba = d2.add_body(shape::make_box(40, 20, 10), "A");
+        auto bb = d2.add_body(shape::make_box(40, 20, 10), "B");
+        auto ib = d2.add_instance(bb, {80, 0, 0}, {0, 0, 0, 1}, "B-1");
+        auto fa = planar_face_with_normal(d2, ba, gp_Dir(0, 0, 1));
+        auto fb = planar_face_with_normal(d2, bb, gp_Dir(0, 0, 1));
+        Mate bad;
+        bad.type = MateType::EdgeCoincident;
+        bad.face_a = fa;
+        bad.instance_b = ib;
+        bad.face_b = fb;
+        REQUIRE(!d2.add_mate(bad).is_null());
+        CHECK_FALSE(solve_mates(d2));
+    }
+}

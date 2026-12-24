@@ -163,9 +163,12 @@ func _commands() -> Dictionary:
 		"sketch_coincident": {call=_cmd_sketch_coincident, frames=2, reports=true},
 		"sketch_pin_profile": {call=_cmd_sketch_pin_profile, frames=2, reports=true},
 		"sketch_add_twelve_point": {call=_cmd_sketch_add_twelve_point, frames=2, reports=true},
+		"sketch_add_rounded_rect": {call=_cmd_sketch_add_rounded_rect, frames=2, reports=true},
 		"sketch_seal_box_end": {call=_cmd_sketch_seal_box_end, frames=2, reports=true},
 		"sketch_seat_handle": {call=_cmd_sketch_seat_handle, frames=2, reports=true},
 		"graph_add_fillet": {call=_cmd_graph_add_fillet, frames=8, reports=true},
+		"list_edges": {call=_cmd_list_edges, frames=1, reports=false},
+		"list_face_edges": {call=_cmd_list_face_edges, frames=1, reports=false},
 	}
 
 
@@ -534,6 +537,34 @@ func _cmd_mate_remove(req: Dictionary) -> Dictionary:
 	return {"target": "mate:Remove", "id": mid}
 
 
+func _cmd_list_edges(req: Dictionary) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or view.doc == null:
+		return {"error": "no document", "edges": []}
+	var out: Array = []
+	var bid := str(req.get("body", "")).strip_edges()
+	if bid == "":
+		for id in view.doc.body_ids():
+			_append_edges_from_bbox(view, str(id), out)
+	else:
+		_append_edges_from_bbox(view, bid, out)
+	return {"edges": out, "n": out.size()}
+
+
+func _cmd_list_face_edges(req: Dictionary) -> Dictionary:
+	var view = _main().get("view")
+	if view == null or view.doc == null:
+		return {"error": "no document", "edges": []}
+	var fid := str(req.get("face", "")).strip_edges()
+	if fid == "" or not view.doc.has_method("edges_of_face"):
+		return {"error": "face required", "edges": []}
+	var out: Array = []
+	var bid := str(req.get("body", ""))
+	for eid in view.doc.edges_of_face(fid):
+		_append_one_edge(view, bid, str(eid), out)
+	return {"edges": out, "n": out.size()}
+
+
 func _cmd_graph_add_fillet(req: Dictionary) -> Dictionary:
 	var view = _main().get("view")
 	if view == null or view.doc == null:
@@ -732,6 +763,38 @@ func _cmd_sketch_add_twelve_point(req: Dictionary) -> Dictionary:
 	if sm.has_method("_redraw"):
 		sm._redraw()
 	return {"lines": n}
+
+
+## Closed filleted rectangle (line+arc), same construction as the kernel replica.
+func _cmd_sketch_add_rounded_rect(req: Dictionary) -> Dictionary:
+	var sm = _main().get("sketch_mode")
+	if sm == null or not bool(sm.active) or sm.sketch == null:
+		return {"error": "no active sketch"}
+	var half := float(req.get("half", 60.0))
+	var r := float(req.get("radius", 5.0))
+	if r <= 0.0 or half <= r:
+		return {"error": "half must exceed radius"}
+	var s := half - r
+	var n := 0
+	if sm.sketch.add_line(-s, -half, s, -half) != "":
+		n += 1
+	if sm.sketch.add_arc(s, -s, r, -PI * 0.5, 0.0) != "":
+		n += 1
+	if sm.sketch.add_line(half, -s, half, s) != "":
+		n += 1
+	if sm.sketch.add_arc(s, s, r, 0.0, PI * 0.5) != "":
+		n += 1
+	if sm.sketch.add_line(s, half, -s, half) != "":
+		n += 1
+	if sm.sketch.add_arc(-s, s, r, PI * 0.5, PI) != "":
+		n += 1
+	if sm.sketch.add_line(-half, s, -half, -s) != "":
+		n += 1
+	if sm.sketch.add_arc(-s, -s, r, PI, 1.5 * PI) != "":
+		n += 1
+	if sm.has_method("_redraw"):
+		sm._redraw()
+	return {"entities": n, "half": half, "radius": r}
 
 
 ## Same path as the Godot offset suite: finish_extrude with empty contours.
@@ -3100,8 +3163,9 @@ func _face_key(view: DocumentView) -> Array:
 func _edges_cached(view) -> Array:
 	if view == null or view.doc == null:
 		return []
-	var rev := int(view.doc.revision())
-	return _edge_cache.fetch(rev, func() -> Array: return _build_edges(view))
+	var bodies := ",".join(view.doc.body_ids())
+	var key := [int(view.doc.revision()), bodies]
+	return _edge_cache.fetch(key, func() -> Array: return _build_edges(view))
 
 
 func _build_faces(view: DocumentView) -> Array:
@@ -3173,40 +3237,93 @@ func _find_face_by_normal(want: Vector3, plane: Variant = null) -> Dictionary:
 	return FacePick.match_normal(_faces_cached(view), want, plane)
 
 
+func _append_one_edge(view, bid: String, eid: String, out: Array) -> void:
+	var bb: Dictionary = view.doc.measure_bbox(eid)
+	if bb.is_empty():
+		return
+	var mn: Vector3 = bb["min"]
+	var mx: Vector3 = bb["max"]
+	var mid: Vector3 = (mn + mx) * 0.5
+	var dir: Vector3 = mx - mn
+	var length := dir.length()
+	if length > 1e-6:
+		dir = dir.normalized()
+	out.append({
+		"id": eid,
+		"body": bid,
+		"length": length,
+		"mid": _v3(mid),
+		"dir": _v3(dir),
+		"a": _v3(mn),
+		"b": _v3(mx),
+		"screen": _v2(_model_to_screen(mid)),
+	})
+
+
+func _append_edges_from_bbox(view, bid: String, out: Array) -> void:
+	if view == null or view.doc == null:
+		return
+	var seen := {}
+	# Face walk first. get_edge_ids uses subshape_ids.at(Edge) and throws
+	# when an assembly copy has faces but no Edge map (walk 9 A20).
+	if view.doc.has_method("get_face_ids") and view.doc.has_method("edges_of_face"):
+		for fid in view.doc.get_face_ids(bid):
+			for eid in view.doc.edges_of_face(str(fid)):
+				var sid := str(eid)
+				if seen.has(sid):
+					continue
+				seen[sid] = true
+				_append_one_edge(view, bid, sid, out)
+	if not out.is_empty():
+		return
+	if not view.doc.has_method("get_edge_ids"):
+		return
+	for eid in view.doc.get_edge_ids(bid):
+		var sid := str(eid)
+		if seen.has(sid):
+			continue
+		seen[sid] = true
+		_append_one_edge(view, bid, sid, out)
+
+
 func _build_edges(view) -> Array:
 	var out: Array = []
 	for bid in view.doc.body_ids():
-		var lines: Dictionary = view.doc.get_edge_lines(bid)
-		for eid in lines.keys():
-			var pts: PackedVector3Array = lines[eid]
-			if pts.size() < 2:
-				continue
-			var length := 0.0
-			for i in range(1, pts.size()):
-				length += pts[i - 1].distance_to(pts[i])
-			var a := pts[0]
-			var b := pts[pts.size() - 1]
-			var dir := b - a
-			if dir.length() > 1e-6:
-				dir = dir.normalized()
-			# Two-point lines: geometric midpoint. `pts[n/2]` for n=2 is an
-			# endpoint, so a vertical 10 mm hole edge looked like a ±Z face
-			# rim and R1 remaining (t0516) failed as one set.
-			var mid: Vector3
-			if pts.size() == 2:
-				mid = (a + b) * 0.5
-			else:
-				mid = pts[int(pts.size() / 2)]
-			out.append({
-				"id": str(eid),
-				"body": str(bid),
-				"length": length,
-				"mid": _v3(mid),
-				"dir": _v3(dir),
-				"a": _v3(a),
-				"b": _v3(b),
-				"screen": _v2(_model_to_screen(mid)),
-			})
+		var before := out.size()
+		var lines: Dictionary = view.doc.get_edge_lines(str(bid))
+		if not lines.is_empty():
+			for eid in lines.keys():
+				var pts: PackedVector3Array = lines[eid]
+				if pts.size() < 2:
+					continue
+				var length := 0.0
+				for i in range(1, pts.size()):
+					length += pts[i - 1].distance_to(pts[i])
+				var a := pts[0]
+				var b := pts[pts.size() - 1]
+				var dir := b - a
+				if dir.length() > 1e-6:
+					dir = dir.normalized()
+				# Two-point lines: geometric midpoint. `pts[n/2]` for n=2 is an
+				# endpoint, so a vertical 10 mm hole edge looked like a ±Z face
+				# rim and R1 remaining (t0516) failed as one set.
+				var mid: Vector3
+				if pts.size() == 2:
+					mid = (a + b) * 0.5
+				else:
+					mid = pts[int(pts.size() / 2)]
+				out.append({
+					"id": str(eid),
+					"body": str(bid),
+					"length": length,
+					"mid": _v3(mid),
+					"dir": _v3(dir),
+					"a": _v3(a),
+					"b": _v3(b),
+					"screen": _v2(_model_to_screen(mid)),
+				})
+		if out.size() == before:
+			_append_edges_from_bbox(view, str(bid), out)
 	return out
 
 

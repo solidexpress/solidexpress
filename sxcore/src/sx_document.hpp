@@ -318,7 +318,8 @@ public:
     bool set_instance_fixed(const godot::String& id, bool fixed);
 
     // --- assembly mates (closed-form placement; solve moves instance_b) ---
-    // type: "fixed" | "plane_coincident" | "plane_parallel" | "concentric" | "tangent" | "fastened".
+    // type: "fixed" | "plane_coincident" | "plane_parallel" | "concentric" |
+    //       "tangent" | "fastened" | "edge_coincident".
     // instance_a may be "" for a grounded body reference. Returns the mate id or "".
     godot::String add_mate(const godot::String& type, const godot::String& instance_a,
                            const godot::String& face_a, const godot::String& instance_b,
@@ -461,6 +462,7 @@ public:
     // --- queries / What's Wrong ---
     godot::Dictionary diagnose_feature(const godot::String& fid) const;
     int auto_dimension();
+    int add_weak_dims();
     godot::Array propose_chips() const;
     godot::String graph_add_user_csink(const godot::String& target_fid, const godot::Vector3& pos,
                                        double diameter, double depth, double cs_diameter);

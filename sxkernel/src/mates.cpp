@@ -1,11 +1,17 @@
 #include "sx/mates.hpp"
 
+#include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepGProp.hxx>
 #include <BRepTools.hxx>
+#include <GProp_GProps.hxx>
+#include <GeomAbs_CurveType.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <TopoDS.hxx>
+#include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include <gp_Ax2.hxx>
+#include <gp_Lin.hxx>
 #include <gp_Quaternion.hxx>
 #include <gp_Trsf.hxx>
 #include <gp_Vec.hxx>
@@ -29,6 +35,7 @@ const char* to_string(MateType t) {
         case MateType::Concentric: return "concentric";
         case MateType::Tangent: return "tangent";
         case MateType::Fastened: return "fastened";
+        case MateType::EdgeCoincident: return "edge_coincident";
     }
     return "unknown";
 }
@@ -40,6 +47,7 @@ MateType mate_type_from_string(const std::string& s) {
     if (s == "concentric") return MateType::Concentric;
     if (s == "tangent") return MateType::Tangent;
     if (s == "fastened") return MateType::Fastened;
+    if (s == "edge_coincident") return MateType::EdgeCoincident;
     throw std::invalid_argument("unknown mate type: " + s);
 }
 
@@ -133,6 +141,24 @@ std::optional<MateAxis> mate_axis(const Document& doc, const EntityId& instance,
     if (surf.GetType() != GeomAbs_Cylinder) return std::nullopt;
     gp_Ax1 ax = surf.Cylinder().Axis();
     return MateAxis{ax.Location(), ax.Direction()};
+}
+
+std::optional<MateAxis> mate_line(const Document& doc, const EntityId& instance,
+                                  const EntityId& edge) {
+    TopoDS_Shape s = doc.resolve(edge);
+    if (s.IsNull() || s.ShapeType() != TopAbs_EDGE) return std::nullopt;
+    if (!instance.is_null()) {
+        const Instance* inst = doc.instance(instance);
+        if (!inst) return std::nullopt;
+        s = s.Moved(TopLoc_Location(transform_of(*inst)));
+    }
+    const TopoDS_Edge te = TopoDS::Edge(s);
+    BRepAdaptor_Curve curve(te);
+    if (curve.GetType() != GeomAbs_Line) return std::nullopt;
+    gp_Lin ln = curve.Line();
+    GProp_GProps props;
+    BRepGProp::LinearProperties(te, props);
+    return MateAxis{props.CentreOfMass(), ln.Direction()};
 }
 
 std::optional<MateConnector> implicit_connector(const Document& doc,
@@ -320,6 +346,26 @@ bool apply_mate(Document& doc, const Mate& m) {
             gp_Trsf corr = rotation_about(b->point, b->dir, target);
             // After rotation b->point is unchanged; translate its radial
             // offset from axis A to zero (axial slide stays free).
+            gp_Vec v(b->point, a->point);
+            gp_Vec axial = gp_Vec(a->dir) * v.Dot(gp_Vec(a->dir));
+            gp_Trsf shift;
+            shift.SetTranslation(v - axial);
+            return move_instance(doc, m.instance_b, shift * corr);
+        }
+        case MateType::EdgeCoincident: {
+            auto a = mate_line(doc, m.instance_a, m.face_a);
+            auto b = mate_line(doc, m.instance_b, m.face_b);
+            if (!a || !b) {
+                log::error("mate " + m.name + ": linear edges required");
+                return false;
+            }
+            gp_Dir target = a->dir;
+            if (m.flip) {
+                if (gp_Vec(b->dir).Dot(gp_Vec(target)) > 0.0) target.Reverse();
+            } else if (gp_Vec(b->dir).Dot(gp_Vec(target)) < 0.0) {
+                target.Reverse();
+            }
+            gp_Trsf corr = rotation_about(b->point, b->dir, target);
             gp_Vec v(b->point, a->point);
             gp_Vec axial = gp_Vec(a->dir) * v.Dot(gp_Vec(a->dir));
             gp_Trsf shift;

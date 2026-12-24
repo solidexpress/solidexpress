@@ -193,8 +193,61 @@ func _resolve_sources(ctx: Context, uv: Vector2) -> PackedStringArray:
 		return out
 	var one := _resolve_source(ctx, uv)
 	if one != "":
-		return PackedStringArray([one])
+		return _expand_chain(ctx, one)
 	return PackedStringArray()
+
+
+## One click offsets a connected line/arc loop (Convert then Offset on a rim).
+## Circles stay a single entity. Endpoint join 0.05 mm matches contour_faces.
+func _expand_chain(ctx: Context, start: String) -> PackedStringArray:
+	var info0: Dictionary = ctx.sketch.entity_info(start)
+	if str(info0.get("type", "")) == "circle":
+		return PackedStringArray([start])
+	var seen := {}
+	var order: Array[String] = []
+	var queue: Array[String] = [start]
+	seen[start] = true
+	while not queue.is_empty():
+		var cur: String = queue.pop_front()
+		order.append(cur)
+		var ends := _entity_ends(ctx, cur)
+		if ends.is_empty():
+			continue
+		for other_id in ctx.sketch.entity_ids():
+			var oid := str(other_id)
+			if seen.has(oid):
+				continue
+			var inf: Dictionary = ctx.sketch.entity_info(oid)
+			var kind := str(inf.get("type", ""))
+			if not KINDS.has(kind) or kind == "circle":
+				continue
+			if _ends_touch(ends, _entity_ends(ctx, oid)):
+				seen[oid] = true
+				queue.append(oid)
+	var out := PackedStringArray()
+	for id in order:
+		out.append(id)
+	return out
+
+
+func _entity_ends(ctx: Context, id: String) -> Array:
+	var inf: Dictionary = ctx.sketch.entity_info(id)
+	var a: Variant = inf.get("start")
+	var b: Variant = inf.get("end")
+	if a is Vector2 and b is Vector2:
+		return [a, b]
+	return []
+
+
+func _ends_touch(a: Array, b: Array) -> bool:
+	const JOIN := 0.05
+	for p in a:
+		if not (p is Vector2):
+			continue
+		for q in b:
+			if q is Vector2 and (p as Vector2).distance_to(q as Vector2) <= JOIN:
+				return true
+	return false
 
 
 func _resolve_source(ctx: Context, uv: Vector2) -> String:

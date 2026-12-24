@@ -529,7 +529,7 @@ func _rebuild_dimension_geometry() -> void:
 		if ids.is_empty():
 			continue
 		var col = _Diagnostics.constrained_color(_canvas_is_light()) if sm.last_dofs == 0 and sm.last_solve_status != "failed" else SketchMode.COLOR_ENTITY
-		if not bool(dim.get("driving", true)):
+		if not bool(dim.get("driving", true)) or bool(dim.get("weak", false)):
 			col = SketchMode.COLOR_DIM_DRIVEN
 		var a: Variant = _dim_witness_a(dim)
 		var b: Variant = _dim_witness_b(dim)

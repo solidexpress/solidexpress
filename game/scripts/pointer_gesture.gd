@@ -386,7 +386,9 @@ func _on_press(pos: Vector2) -> void:
 			vi.view.select_instance(iid)
 		# Mate-armed: the click is a face pick, not a drag (fixed or floating).
 		if vi.assembly_panel != null and vi.assembly_panel.mate_armed():
-			vi.assembly_panel.offer_instance_face(iid, str(ihit.get("face", "")))
+			vi.view.last_pick_point = ihit.get("point", vi.view.last_pick_point)
+			vi.assembly_panel.offer_instance_pick(iid, str(ihit.get("face", "")),
+					ihit.get("point", Vector3.ZERO))
 			vi._press_empty = false
 			return
 		# Fixed restraint (SolidWorks Fix): select but do not arm a drag.

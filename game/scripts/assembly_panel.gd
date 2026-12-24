@@ -74,7 +74,8 @@ func _ready() -> void:
 	_type_option.name = "MateType"
 	_type_option.tooltip_text = "How the two faces relate: a mate locks degrees of freedom, a joint leaves one free to drag"
 	_type_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for t in ["fastened", "plane_coincident", "plane_parallel", "concentric", "tangent", "fixed"]:
+	for t in ["fastened", "plane_coincident", "plane_parallel", "concentric", "tangent",
+			"edge_coincident", "fixed"]:
 		_type_option.add_item(t)
 	for t in JOINT_TYPES:
 		_type_option.add_item(t)
@@ -360,7 +361,7 @@ func _arm_mate() -> void:
 	_mate_instance_a = ""
 	view.mate_anchor_face = ""
 	refresh_lists()
-	status.emit("Mate: click two faces")
+	status.emit("Mate: click two edges" if _is_edge_mate() else "Mate: click two faces")
 
 
 func _on_selection_changed(_body: String, face: String) -> void:
@@ -377,21 +378,77 @@ func _on_selection_changed(_body: String, face: String) -> void:
 
 
 ## Viewport (and tests) deliver an instance face. `instance_id` is "" for ground.
+func _is_edge_mate() -> bool:
+	if _type_option == null:
+		return false
+	return _type_option.get_item_text(_type_option.selected) == "edge_coincident"
+
+
+func _geom_id_for_pick(instance_id: String, face_id: String, point: Vector3) -> String:
+	if not _is_edge_mate():
+		return face_id
+	var body := ""
+	if instance_id == "":
+		body = view.selected_body
+	else:
+		for inst in view.doc.instance_list():
+			if str(inst.get("id", "")) == instance_id:
+				body = str(inst.get("source_body", ""))
+				break
+	if body == "":
+		return ""
+	var local := point
+	if instance_id != "":
+		var node: MeshInstance3D = view.instance_node(instance_id)
+		if node != null:
+			local = node.transform.affine_inverse() * point
+	return _nearest_linear_edge(body, local)
+
+
+func _nearest_linear_edge(body_id: String, point: Vector3) -> String:
+	if body_id == "" or view == null or view.doc == null:
+		return ""
+	var lines: Dictionary = view.doc.get_edge_lines(body_id)
+	var best_d := 1e30
+	var best_e := ""
+	for eid in lines:
+		var pts: PackedVector3Array = lines[eid]
+		if pts.size() < 2:
+			continue
+		var a: Vector3 = pts[0]
+		var b: Vector3 = pts[pts.size() - 1]
+		if a.distance_to(b) < 1e-6:
+			continue
+		var mid: Vector3 = view.edge_midpoint(body_id, str(eid))
+		var d: float = mid.distance_squared_to(point)
+		d = minf(d, a.distance_squared_to(point))
+		d = minf(d, b.distance_squared_to(point))
+		if d < best_d:
+			best_d = d
+			best_e = str(eid)
+	return best_e
+
+
 func offer_instance_face(instance_id: String, face_id: String) -> void:
+	offer_instance_pick(instance_id, face_id, view.last_pick_point)
+
+
+func offer_instance_pick(instance_id: String, face_id: String, point: Vector3) -> void:
 	if not _mate_armed:
 		return
-	if face_id == "":
-		status.emit("Mate: click two faces")
+	var geom := _geom_id_for_pick(instance_id, face_id, point)
+	if geom == "":
+		status.emit("Mate: click two edges" if _is_edge_mate() else "Mate: click two faces")
 		return
 	if _mate_face_a == "":
 		_mate_instance_a = instance_id
-		_mate_face_a = face_id
-		view.mate_anchor_face = face_id
-		status.emit("Mate: click second face")
+		_mate_face_a = geom
+		view.mate_anchor_face = geom
+		status.emit("Mate: click second edge" if _is_edge_mate() else "Mate: click second face")
 		return
-	if instance_id == _mate_instance_a and face_id == _mate_face_a:
+	if instance_id == _mate_instance_a and geom == _mate_face_a:
 		return
-	_finish_mate(_mate_instance_a, _mate_face_a, instance_id, face_id)
+	_finish_mate(_mate_instance_a, _mate_face_a, instance_id, geom)
 
 
 func _resolve_mate_b(body: String, face_b: String) -> void:
@@ -404,7 +461,7 @@ func _resolve_mate_b(body: String, face_b: String) -> void:
 
 func _finish_mate(instance_a: String, face_a: String, instance_b: String, face_b: String) -> void:
 	if face_a == "" or face_b == "":
-		status.emit("Mate: click two faces")
+		status.emit("Mate: click two edges" if _is_edge_mate() else "Mate: click two faces")
 		return
 	# Kernel moves instance_b. A ground second pick with an instance first pick
 	# swaps so the instance is the moving side.
@@ -430,8 +487,9 @@ func _finish_mate(instance_a: String, face_a: String, instance_b: String, face_b
 	_mate_instance_a = ""
 	view.mate_anchor_face = ""
 	if mid == "":
-		_mate_error = "%s rejected — %s needs matching face types" % \
-				["Joint" if is_joint else "Mate", mtype]
+		_mate_error = "%s rejected — %s needs matching %s" % [
+			"Joint" if is_joint else "Mate", mtype,
+			"edges" if mtype == "edge_coincident" else "face types"]
 		refresh_lists()
 		status.emit("Mate failed")
 		return

@@ -1,0 +1,3 @@
+script=run_rung09_asm.gd
+tier=full
+timeout=120

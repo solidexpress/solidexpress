@@ -36,6 +36,31 @@ int auto_dimension(Sketch& sketch) {
     return n;
 }
 
+int add_weak_length_dims(Sketch& sketch) {
+    auto has_length = [&](const EntityId& line) {
+        for (const auto& c : sketch.constraints()) {
+            if (c.type != ConstraintType::Distance || c.refs.size() < 2) continue;
+            if (c.refs[0].entity == line && c.refs[1].entity == line) return true;
+        }
+        return false;
+    };
+    int n = 0;
+    const auto ents = sketch.entities();
+    for (const auto& e : ents) {
+        if (e.type != SketchEntityType::Line) continue;
+        if (has_length(e.id)) continue;
+        const double L = line_len(sketch, e);
+        if (L < 1e-6) continue;
+        const auto id = sketch.add_constraint(
+            ConstraintType::Distance,
+            {{e.id, PointRole::Start}, {e.id, PointRole::End}}, L);
+        if (id.is_null()) continue;
+        sketch.set_constraint_weak(id, true);
+        ++n;
+    }
+    return n;
+}
+
 std::vector<ProposeChip> propose_on_select(const Sketch& sketch,
                                            const std::vector<EntityId>& selected) {
     std::vector<const SketchEntity*> lines;
