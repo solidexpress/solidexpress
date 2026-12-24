@@ -28,6 +28,7 @@ _HEADLESS = {
     6: {"unit": "tools/test_check_rung06.py", "unit_key": "unit_rung06", "log": "a36"},
     7: {"unit": "tools/test_check_rung07.py", "unit_key": "unit_rung07", "log": "a37"},
     8: {"unit": "tools/test_check_rung08.py", "unit_key": "unit_rung08", "log": "a37"},
+    9: {"unit": "tools/test_check_rung09.py", "unit_key": "unit_rung09", "log": "a28"},
 }
 
 
@@ -484,7 +485,7 @@ class WalkChrome:
         n = self._rung()
         if n == 2:
             return [50, self.width() * 0.5, 25]
-        if n == 3:
+        if n in (3, 9):
             return [0, 0, self.height() * 0.5]
         if n == 5:
             return [0, 0, self.mm("L0") * 0.5]

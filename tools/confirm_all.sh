@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One pass: build, kernel, python checks, headless Godot suites, seven walks.
+# One pass: build, kernel, python checks, headless Godot suites, nine walks.
 # Each headless command is written once under SX_CONFIRM_DIR. The walks read
 # those logs (A15 / A25 / A26) instead of launching the suite again.
 #
@@ -124,8 +124,8 @@ if ! [[ "${WALK_JOBS}" =~ ^[1-9][0-9]*$ ]]; then
   echo "SX_WALK_JOBS must be a positive integer (got ${WALK_JOBS})" >&2
   exit 1
 fi
-if (( WALK_JOBS > 8 )); then
-  WALK_JOBS=8
+if (( WALK_JOBS > 9 )); then
+  WALK_JOBS=9
 fi
 
 stop_xvfb() {
@@ -158,6 +158,7 @@ WALKS=(
   "6 :26 47326"
   "7 :27 47327"
   "8 :28 47328"
+  "9 :29 47329"
 )
 
 if (( WALK_JOBS == 1 )); then
@@ -191,6 +192,7 @@ if [[ -f "${OUT}/xvfb-25.pid" ]]; then kill "$(cat "${OUT}/xvfb-25.pid")" 2>/dev
 if [[ -f "${OUT}/xvfb-26.pid" ]]; then kill "$(cat "${OUT}/xvfb-26.pid")" 2>/dev/null || true; fi
 if [[ -f "${OUT}/xvfb-27.pid" ]]; then kill "$(cat "${OUT}/xvfb-27.pid")" 2>/dev/null || true; fi
 if [[ -f "${OUT}/xvfb-28.pid" ]]; then kill "$(cat "${OUT}/xvfb-28.pid")" 2>/dev/null || true; fi
+if [[ -f "${OUT}/xvfb-29.pid" ]]; then kill "$(cat "${OUT}/xvfb-29.pid")" 2>/dev/null || true; fi
 
 python3 - "${OUT}" <<'PY'
 import sys
@@ -280,6 +282,12 @@ rows = [
     check_tail("walk7", "check-final-final.txt"),
     f"rung8 {summary('walk8')}",
     check_tail("walk8", "check-final-final.txt"),
+    f"rung9 {summary('walk9')}",
+    check_tail("walk9", "check-t2_base-t2_base.txt"),
+    check_tail("walk9", "check-t2_fillet-t2_fillet.txt"),
+    check_tail("walk9", "check-t2_shell-t2_shell.txt"),
+    check_tail("walk9", "check-t2_rim_cut-t2_rim_cut.txt"),
+    check_tail("walk9", "check-final-final.txt"),
 ]
 print("\n".join(rows))
 PY

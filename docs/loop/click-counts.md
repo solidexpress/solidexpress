@@ -17,6 +17,7 @@ Not a pass/fail ratchet.
 | 6 | 46 | 46 |
 | 7 | 46 | 46 |
 | 8 | 48 | 48 |
+| 9 | 35 | 35 |
 
 ## Live totals (input-trace)
 

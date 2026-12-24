@@ -150,6 +150,28 @@ FROZEN_CHUNKS_08 = {
     6: FROZEN_ROWS_08[34:48],
 }
 
+# 35 checklist ids. Chunks follow t2_base / fillet / shell / rim / insert / mates / export / floor.
+FROZEN_ROWS_09 = [
+    "N1", "A1", "A2", "L1", "A3", "N2", "A4", "A5",
+    "A6", "L2", "A7", "A8",
+    "A9", "A10", "A11",
+    "A12", "L3", "A13", "A14", "A15",
+    "A16", "L4", "A17", "A18", "A19",
+    "A20", "A21", "A22", "A23",
+    "A24", "A25", "A26",
+    "A27", "N3", "A28",
+]
+FROZEN_CHUNKS_09 = {
+    1: FROZEN_ROWS_09[0:8],
+    2: FROZEN_ROWS_09[8:12],
+    3: FROZEN_ROWS_09[12:15],
+    4: FROZEN_ROWS_09[15:20],
+    5: FROZEN_ROWS_09[20:25],
+    6: FROZEN_ROWS_09[25:29],
+    7: FROZEN_ROWS_09[29:32],
+    8: FROZEN_ROWS_09[32:35],
+}
+
 
 class WalkRegistryTests(unittest.TestCase):
     def test_frozen_id_list_is_registry_order(self) -> None:
@@ -274,6 +296,20 @@ class WalkRegistryTests(unittest.TestCase):
         self.assertEqual(rung.checkpoints[3], "pin.sxp")
         self.assertEqual(rung.checkpoints[5], "pipes.sxp")
         self.assertEqual(rung.checkpoints[6], "bolted.sxp")
+
+    def test_rung9_rows_and_chunks(self) -> None:
+        rung = getattr(registry, "RUNG9", None)
+        self.assertIsNotNone(rung, "rung 9 has no rows")
+        self.assertEqual(list(rung.rows), FROZEN_ROWS_09)
+        self.assertEqual({n: list(rows) for n, rows in rung.chunks.items()}, FROZEN_CHUNKS_09)
+        self.assertEqual(len(FROZEN_ROWS_09), 35)
+        for rid in FROZEN_ROWS_09:
+            self.assertIn(rid, rung.handlers)
+            self.assertTrue(callable(rung.handlers[rid]))
+            self.assertEqual(rung.handlers[rid].__name__, "row_" + rid)
+        self.assertEqual(rung.checker, "check_rung09.py")
+        self.assertEqual(rung.checkpoints[2], "t2_base.sxp")
+        self.assertEqual(rung.checkpoints[5], "t2_rim_cut.sxp")
 
     def test_gate_walks_the_check_table(self) -> None:
         self.assertEqual(list(CHECKS), ["mode", "sketch", "bodies", "bbox", "timeline", "finish_bar"])
@@ -505,6 +541,16 @@ class WalkRegistryTests(unittest.TestCase):
         self.assertIn("rung01", SUBSECTIONS)
         self.assertIn("rung04", SUBSECTIONS)
         self.assertIn("rung08", SUBSECTIONS)
+
+        r9 = for_rung("rung09")
+        self.assertEqual(
+            [s.name for s in r9],
+            ["t2_base", "t2_fillet", "t2_shell", "t2_rim_cut", "asm_insert", "asm_mates", "export", "floor"],
+        )
+        self.assertEqual(r9[1].load, "t2_base.sxp")
+        covered9 = [rid for spec in r9 for rid in spec.rows]
+        self.assertEqual(covered9, list(registry.RUNG9.rows))
+        self.assertIn("rung09", SUBSECTIONS)
 
     def test_cli_rung_dry_run_matches_frozen(self) -> None:
         import io
