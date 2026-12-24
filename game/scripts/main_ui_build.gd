@@ -701,6 +701,7 @@ func _build_sketch_chrome(ui: CanvasLayer) -> void:
 	main.dim_value.max_value = 10000
 	main.dim_value.step = 0.0
 	main.dim_value.custom_arrow_step = 0.5
+	main.dim_value.set_meta("sx_exact_kind", "length")
 	main.dim_value.value = 10
 	rows.add_child(main.dim_value)
 	main.extrude_distance = SpinBox.new()

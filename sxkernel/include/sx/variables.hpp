@@ -2,11 +2,7 @@
 // Global variables / equations table: named expressions that feature params
 // can reference (SolidWorks-style equations).
 //
-// Grammar (recursive descent):
-//   expr   = term { ('+'|'-') term }
-//   term   = factor { ('*'|'/') factor }
-//   factor = '-' factor | primary
-//   primary = number | ident | '(' expr ')'
+// Grammar lives in exact_value.hpp (one parser for variables, dims, and fields).
 
 #include <nlohmann/json.hpp>
 
@@ -47,7 +43,7 @@ double eval_expression(const std::string& expr,
 // Read a numeric feature param. Accepted forms:
 // - plain JSON number
 // - string starting with '=' evaluated as an expression against `env`
-// - plain numeric string (e.g. "12.5", with optional surrounding whitespace)
+// - typed number / unit / fraction / expression (parse_exact, length → mm)
 double num_param(const nlohmann::json& params, const char* key, double def,
                  const std::map<std::string, double>& env);
 

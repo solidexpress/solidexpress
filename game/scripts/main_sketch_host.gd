@@ -38,6 +38,18 @@ func _on_sketch_solve(dofs: int, solve_status: String, conflicts: int) -> void:
 		main.dof_label.add_theme_color_override("font_color", Color(0.55, 0.75, 1.0))
 	_on_sketch_selection_chips()
 
+func _attach_dim_expr(main) -> void:
+	if main == null or main.sketch_mode == null or main.sketch_chrome == null:
+		return
+	var text := str(main.sketch_chrome.last_committed_text).strip_edges()
+	if text == "" or text.is_valid_float():
+		return
+	var dims: Array = main.sketch_mode.dimensions
+	if dims.is_empty():
+		return
+	main.sketch_mode.set_dimension_value(dims.size() - 1, text)
+
+
 func _apply_constraint(type: String, value: float) -> void:
 	var main = host
 	var result =  main.sketch_mode.constrain(type, value)
@@ -73,6 +85,7 @@ func _apply_dimension(value: float = NAN) -> void:
 			kind = "radius"
 	main.dim_value.value = v
 	_apply_constraint(kind, v)
+	_attach_dim_expr(main)
 
 func _on_sketch_selection(ids: Array) -> void:
 	var main = host

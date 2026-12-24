@@ -65,6 +65,7 @@ func build(parent: Control) -> void:
 	_angle_spin.step = 0.0
 	_angle_spin.custom_arrow_step = 1.0
 	_angle_spin.suffix = "°"
+	_angle_spin.set_meta("sx_exact_kind", "angle")
 	_angle_spin.value = angle_deg
 	_angle_spin.custom_minimum_size = Vector2(UiScale.px(100), 0)
 	_angle_spin.set_meta("sx_auto", "pattern:Angle")
@@ -114,11 +115,17 @@ func pull_fields() -> void:
 				_count_spin.set_value_no_signal(float(typed))
 		count = int(_count_spin.value)
 	if _angle_spin != null:
-		var parsed: Variant = SxUi.parsed_spin_value(_angle_spin)
-		if parsed != null:
-			_angle_spin.set_value_no_signal(float(parsed))
-			angle_deg = float(parsed)
+		var parsed: Dictionary = ExactField.parse_spin(_angle_spin, ExactField.active_env(), "angle")
+		if bool(parsed.get("ok", false)):
+			var v := float(parsed.get("value", angle_deg))
+			var keep := _angle_spin.step
+			_angle_spin.step = 0.0
+			_angle_spin.set_value_no_signal(v)
+			_angle_spin.step = keep
+			angle_deg = v
+			ExactField.clear_error(_angle_spin)
 		else:
+			ExactField.show_error(_angle_spin, str(parsed.get("error", "bad number")))
 			angle_deg = float(_angle_spin.value)
 
 

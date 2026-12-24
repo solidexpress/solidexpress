@@ -73,6 +73,10 @@ func _check_typed_args(bus: CommandBus) -> void:
 	var dist: Dictionary = schema[0]
 	check(str(dist.get("kind", "")) == "length", "distance kind=length")
 	check(str(dist.get("unit", "")) == "mm", "distance unit=mm")
+	var coerced: Dictionary = bus._coerce_typed_args(spec, {"distance": "3/8 in"})
+	check(not coerced.has("error"), "distance 3/8 in parses")
+	var cargs: Dictionary = coerced.get("args", {})
+	check(float(cargs.get("distance", 0.0)) == (3.0 / 8.0) * 25.4, "distance 3/8 in is 9.525 mm")
 	var rev: Dictionary = bus._handlers.get("revolve", {})
 	var rschema: Array = rev.get("args_schema", [])
 	check(not rschema.is_empty() and str(rschema[0].get("kind", "")) == "angle", "revolve angle kind")

@@ -28,6 +28,7 @@ func bind(node: Node) -> void:
 	_handlers.clear()
 	_register_all()
 	_rebind_input_queue()
+	ExactField.env_provider = Callable(self, "_exact_env")
 
 
 func register(spec: Dictionary) -> void:
@@ -73,7 +74,10 @@ func run(name: String, args: Dictionary = {}) -> Dictionary:
 	var apply: Callable = spec.get("apply", Callable())
 	if not apply.is_valid():
 		return _fail(name, "no apply", args)
-	var packed: Dictionary = args.duplicate()
+	var coerced := _coerce_typed_args(spec, args)
+	if coerced.has("error"):
+		return _fail(name, str(coerced.get("error", "bad number")), args)
+	var packed: Dictionary = coerced.get("args", args.duplicate())
 	packed["_command"] = name
 	_run_depth += 1
 	applying = true
@@ -167,6 +171,42 @@ func _register(name: String, context: String, keys: String, undo: String, apply:
 
 func _arg(name: String, kind: String, unit: String = "") -> Dictionary:
 	return {"name": name, "kind": kind, "unit": unit}
+
+
+func _exact_env() -> Dictionary:
+	if main != null and main.get("view") != null:
+		return ExactField.env_from_doc(main.view.doc)
+	return {}
+
+
+func _coerce_typed_args(spec: Dictionary, args: Dictionary) -> Dictionary:
+	var out: Dictionary = args.duplicate()
+	var env := ExactField.active_env()
+	for field in spec.get("args_schema", []):
+		if typeof(field) != TYPE_DICTIONARY:
+			continue
+		var n := str(field.get("name", ""))
+		var kind := str(field.get("kind", ""))
+		if n == "" or not out.has(n):
+			continue
+		if kind != "length" and kind != "angle":
+			continue
+		var v: Variant = out[n]
+		if typeof(v) != TYPE_STRING:
+			continue
+		var parse_kind := "length" if kind == "length" else "angle"
+		var r: Dictionary = ExactField.parse(str(v), env, parse_kind)
+		if not bool(r.get("ok", false)):
+			return {"error": str(r.get("error", "bad number"))}
+		var val := float(r.get("value", 0.0))
+		var unit := str(field.get("unit", ""))
+		if kind == "angle" and unit == "rad":
+			var named := str(r.get("unit", "deg"))
+			if named != "rad":
+				val = deg_to_rad(val)
+		out[n] = val
+		out[n + "_text"] = str(r.get("text", v))
+	return {"args": out}
 
 
 func _register_all() -> void:

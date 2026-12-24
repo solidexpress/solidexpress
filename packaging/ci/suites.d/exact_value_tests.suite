@@ -1,0 +1,4 @@
+script=run_exact_value_tests.gd
+tier=ci
+timeout=90
+render=dummy
