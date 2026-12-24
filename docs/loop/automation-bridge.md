@@ -59,7 +59,7 @@ Stable ids (node meta `sx_auto`) cover the sketch rail (`rail:Circle`, `rail:Jaw
 | `insert:NewPart` | Insert → New Part. Starts an in-context component (Edit Component on). Next origin-plane pick (Front) sketches on that part. Not the 20×20 in-context pad. |
 | `edit:Component` | Toggle Edit Component off (finalize) or refuse if nothing is being edited. Banner CheckButton `edit:Component`. |
 | `state.edit_component` | `{on, pending, instance, source}` — in-context New Part session. |
-| `mate:Add` | Add a mate by ids: `type`, `instance_a` ("" = ground), `face_a`, `instance_b`, `face_b`, optional `offset` (default 0), `flip`, `name`. Concentric offset 0 is valid. `type=tangent` is cylinder-to-plane (axis ∥ plane, distance = radius). Empty `face_b` / `instance_b` refuses. Solves after add. Reply `mate_id` is the mate uuid (`id` is the JSON-RPC request id). |
+| `mate:Add` | Add a mate by ids: `type`, `instance_a` ("" = ground), `face_a`, `instance_b`, `face_b`, optional `offset` (default 0), `flip`, `name`. Concentric offset 0 is valid. `type=tangent` is cylinder-to-plane (axis ∥ plane, distance = radius). `type=edge_coincident` is two **linear edges** (ids in `face_a`/`face_b`); leftover slide along the edge is free until later mates. Empty `face_b` / `instance_b` refuses. Two faces must not silently take the edge type. Solves after add. Reply `mate_id` is the mate uuid (`id` is the JSON-RPC request id). |
 | `mate:Solve` | Re-apply every mate (`solve_mates`). |
 | `mate:Remove:<id>` | Delete one mate by uuid (`mate_id` / `state.mates[].id`, not the request id). |
 | `state.instances` | Component instances: `id`, `name`, `source_body`, `source_path`, `translation`, `rotation_axis`, `rotation_angle_deg`, `fixed`. |

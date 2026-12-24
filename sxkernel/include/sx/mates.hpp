@@ -36,6 +36,7 @@ enum class MateType {
     Concentric,       // cylindrical face axes colinear (axial slide free)
     Tangent,          // cylinder axis ∥ plane, axis-to-plane distance = radius
     Fastened,         // Onshape-style: implicit connectors, all 6 DOF
+    EdgeCoincident,   // linear edges colinear; slide along the edge stays free
 };
 
 // Local frame inferred from a face (Onshape implicit mate connector).
@@ -93,6 +94,11 @@ std::optional<MatePlane> mate_plane(const Document& doc, const EntityId& instanc
                                     const EntityId& face);
 std::optional<MateAxis> mate_axis(const Document& doc, const EntityId& instance,
                                   const EntityId& face);
+
+// World-space line of a linear edge under the instance placement. Nullopt
+// when the id is missing or not a line (faces must not silently match).
+std::optional<MateAxis> mate_line(const Document& doc, const EntityId& instance,
+                                  const EntityId& edge);
 
 // Moves instance_b so the mate is satisfied (A stays put). Returns false when
 // references are invalid or geometry is of the wrong type.
