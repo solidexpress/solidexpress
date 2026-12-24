@@ -65,7 +65,6 @@ func ingest_solve(sm) -> void:
 		if named_state != "" and overlay_ids.size() > 0 and not _is_sketch_state(named_state):
 			return
 		clear()
-		_refresh_sketch_conflicts(sm)
 		return
 	var state := named_solve_state(sm)
 	var ids: Array = conflicted.duplicate()
@@ -224,9 +223,15 @@ func _panel_sync() -> void:
 	if main == null:
 		return
 	var panel: Node = main.find_child("Diagnostics", true, false)
+	var was := false
+	if panel is Control:
+		was = (panel as Control).visible
 	if panel != null and panel.has_method("sync_from"):
 		panel.sync_from(self)
-	if main.has_method("_apply_chrome_docks"):
+	var now := false
+	if panel is Control:
+		now = (panel as Control).visible
+	if now != was and main.has_method("_apply_chrome_docks"):
 		main._apply_chrome_docks()
 
 
