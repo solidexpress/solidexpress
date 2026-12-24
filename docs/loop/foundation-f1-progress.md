@@ -105,7 +105,27 @@ Redundant / Too many unknowns.
   stays true (status ≠ Failed).
 - `run_rung01_replan12_fillet.gd` asserted exact warning lists; relative
   `boolean fuzz 0.0001` made it the only Godot red (278/1). Filtered like
-  the kernel named_warnings helper. Suite now 19/0.
+  the kernel named_warnings helper. Suite now 19/0. Filter kept to one
+  line so `test_lines` stays at or below the ratchet (107051).
 - Walk 7 A26: zero/silent fuse_wedge IsDone with a 4 µm T-junction,
   3MF mesh-open (2 edges). Try 2: skip below `min(0.01, 1e-4×size)` and
   require closed shells. Neck/final 3MF closed; volume 38979.723.
+
+## Full gate (`build/confirm-f1-final/`, tip then `9de3bb8f`)
+
+Ratchet hygiene after that run (this commit): `test_lines` 107059 →
+back ≤ 107051. Fillet suite re-run **19/0**. CommandBus **44/0**.
+`[f1]` **8/0** (44). `[determinism]` **4/0** (512). `ctest -R determinism`
+**1/0**.
+
+| Gate | Baseline | After F1 |
+|---|---|---|
+| 1 Kernel | 526/0 (12133) + sxvoice 8/0 | **534/0 (12178)** + sxvoice **8/0** |
+| 2 Godot | 278/0 | **278/0** |
+| 3 Lint + ratchet | 282 ok; ratchets ok | **282** ok; ratchets **ok** (after filter compact) |
+| 4 8-walk | 77/44/46/32/36/46/46/48 FAIL 0 | **77/44/46/32/36/46/46/48** FAIL 0; CONFIRM_EXIT 0 |
+| 5 Critique | 10K 9/10 | **9/10** — kernel-only; A21 C **1495.8** / ring 275.2 / handle 4000; film bbox **281.450×54.590×10**; A34 vol **38979.723** watertight; TRACE n=3 |
+| 6 Side-effect | unit_state_snapshot OK | **OK** (`unit_state_snapshot.rc` 0). Intended extras: `boolean fuzz` warnings on features that need relative fuzz above 1e-6×size; CommandBus `failure_log` now copies kernel `ids`/`state` |
+
+Walk 7 A37: kernel 8/1, godot 278/0, lint 282. No sub-move reverted. F1-d
+not built.

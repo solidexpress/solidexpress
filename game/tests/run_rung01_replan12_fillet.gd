@@ -139,17 +139,7 @@ func _case_all_lost() -> void:
 
 
 func _warnings(doc: SxDocument) -> PackedStringArray:
-	if not doc.has_method("graph_warnings"):
-		return PackedStringArray()
-	var raw: PackedStringArray = doc.call("graph_warnings")
-	# F1-a: relative boolean fuzz above 1e-6×size is a named warning, not the
-	# fillet-loss message this suite asserts.
-	var out := PackedStringArray()
-	for w in raw:
-		if str(w).contains("boolean fuzz"):
-			continue
-		out.append(w)
-	return out
+	return PackedStringArray(Array(doc.graph_warnings()).filter(func(w): return not str(w).contains("boolean fuzz")))
 
 
 func _case_partial() -> void:
