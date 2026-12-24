@@ -252,9 +252,10 @@ static func parsed_spin_value(spin: SpinBox, raw: String = "") -> Variant:
 		elif text.ends_with(suffix):
 			text = text.substr(0, text.length() - suffix.length())
 	text = text.strip_edges().replace(",", ".")
-	if not text.is_valid_float():
+	var parsed: Dictionary = ExactField.parse(text, {}, _spin_kind(spin))
+	if not bool(parsed.get("ok", false)):
 		return null
-	var v := float(text)
+	var v := float(parsed.get("value", NAN))
 	if is_nan(v) or is_inf(v):
 		return null
 	return v
@@ -266,6 +267,15 @@ static func spin_number(spin: SpinBox) -> float:
 	if parsed != null:
 		return float(parsed)
 	return spin.value if spin != null else 0.0
+
+
+static func _spin_kind(spin: SpinBox) -> String:
+	if spin != null and spin.has_meta("sx_exact_kind"):
+		return str(spin.get_meta("sx_exact_kind"))
+	var suffix := str(spin.suffix).strip_edges() if spin != null else ""
+	if suffix == "°" or suffix == "deg":
+		return "angle"
+	return "length"
 
 
 static func compact_number(v: float) -> String:

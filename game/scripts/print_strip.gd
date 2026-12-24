@@ -97,7 +97,12 @@ func _mini_spin(parent: Container, label: String, lo: float, hi: float, step: fl
 	var spin := SpinBox.new()
 	SxUi.configure_spin(spin, lo, hi, step, value)
 	spin.suffix = suffix
+	spin.set_meta("sx_exact_kind", "angle" if suffix == "°" else "length")
 	spin.custom_minimum_size = Vector2(72, 0)
+	var edit := spin.get_line_edit()
+	if edit != null:
+		edit.text_submitted.connect(func(_t: String) -> void:
+			ExactField.commit(spin, ExactField.active_env(), str(spin.get_meta("sx_exact_kind"))))
 	box.add_child(spin)
 	return spin
 

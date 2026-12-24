@@ -5,6 +5,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include "sx_document.hpp"
+#include "sx_exact.hpp"
 #include "sx_ffmpeg_movie_writer.hpp"
 #include "sx_interop.hpp"
 #include "sx_measure.hpp"
@@ -21,6 +22,7 @@ static void initialize_sxcore(ModuleInitializationLevel p_level) {
 		return;
 	}
 	ClassDB::register_class<sx_godot::SxDocument>();
+	ClassDB::register_class<sx_godot::SxExact>();
 	ClassDB::register_class<sx_godot::SxMeasure>();
 	ClassDB::register_class<sx_godot::SxInterop>();
 	ClassDB::register_class<sx_godot::SxSketch>();

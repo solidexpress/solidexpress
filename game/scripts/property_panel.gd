@@ -652,9 +652,14 @@ func _parse_spin_text(spin: SpinBox, raw: String) -> Variant:
 		elif text.ends_with(suffix):
 			text = text.substr(0, text.length() - suffix.length())
 	text = text.strip_edges().replace(",", ".")
-	if not text.is_valid_float():
+	var suf := str(spin.suffix).strip_edges()
+	var kind := "angle" if suf == "°" or suf == "deg" else "length"
+	var parsed: Dictionary = ExactField.parse(text, ExactField.active_env(), kind)
+	if not bool(parsed.get("ok", false)):
+		ExactField.show_error(spin, str(parsed.get("error", "bad number")))
 		return null
-	var v := float(text)
+	ExactField.clear_error(spin)
+	var v := float(parsed.get("value", NAN))
 	if is_nan(v) or is_inf(v):
 		return null
 	return v
