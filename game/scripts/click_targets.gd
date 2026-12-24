@@ -1161,9 +1161,12 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 				vi.set_meta("sx_rmb_radial", true)
 			else:
 				var travel: float = mb.position.distance_to(vi._rmb_press_pos)
+				# 12 px is still a context click (CLICK_SLOP). Orbit starts at 56.
+				# Flick lives in the band above a sloppy click so walks/films
+				# that jitter 12–22 px still get the RMB menu.
 				var radial_ok: bool = bool(vi.get_meta("sx_rmb_radial", false)) \
 						and not vi._rmb_orbiting \
-						and travel >= ViewportInteraction.CLICK_SLOP \
+						and travel >= 28.0 \
 						and travel < 56.0
 				if radial_ok:
 					var q: InputQueue = vi._ensure_input_queue()

@@ -428,6 +428,9 @@ static func app(vi: ViewportInteraction, item: Dictionary) -> bool:
 			if (ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER) and not sketching:
 				if SxUi.numeric_field_focused(vi.get_viewport()):
 					return false
+				if vi.ops_panel != null and vi.ops_panel.has_method("waiting_enter") \
+						and vi.ops_panel.waiting_enter():
+					return false
 				if vi._ensure_command_bus().run_handled("command.repeat"):
 					vi.get_viewport().set_input_as_handled()
 					return true

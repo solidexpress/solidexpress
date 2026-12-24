@@ -1236,6 +1236,10 @@ func _apply_command_palette(_args: Dictionary) -> Dictionary:
 
 
 func _apply_command_repeat(_args: Dictionary) -> Dictionary:
+	var vi := _vi()
+	if vi != null and vi.ops_panel != null and vi.ops_panel.has_method("waiting_enter") \
+			and vi.ops_panel.waiting_enter():
+		return _ok({"handled": false, "message": "op waiting for Enter"})
 	var nxt := chains.next_chain(self)
 	if nxt != "":
 		chains.pending = ""

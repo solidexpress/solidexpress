@@ -2148,6 +2148,13 @@ func _apply_hole_wizard() -> bool:
 	return ok
 
 
+## Viewport Enter must apply this op, not repeat last / finish-sketch Extrude.
+func waiting_enter() -> bool:
+	return _pending == Pending.FILLET_EDGES \
+			or _pending == Pending.CHAMFER_EDGES \
+			or _pending == Pending.HOLE_WIZARD
+
+
 ## Enter commits Hole Wizard when armed; returns true if handled.
 func try_commit_pending() -> bool:
 	if _pending == Pending.HOLE_WIZARD:

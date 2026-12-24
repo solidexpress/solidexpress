@@ -20,6 +20,10 @@ func note(name: String, args: Dictionary, undo: String, ok: bool) -> void:
 		return
 	if name == "sketch.exit" or name == "sketch.action":
 		pending = "rail.extrude"
+	elif name != "command.repeat" and name != "rail.extrude" and name != "feature.extrude":
+		# Arming Fillet / Chamfer / Hole must not leave finish-sketch → Extrude
+		# sitting on the next Enter.
+		pending = ""
 	if REPEATABLE.has(name) or undo == "part":
 		last_name = name
 		last_args = args.duplicate(true)
