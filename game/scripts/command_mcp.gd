@@ -667,7 +667,7 @@ func _feature_fillet(args: Dictionary) -> Dictionary:
 	if edges.is_empty():
 		return bus.refuse("feature.fillet", "no edges")
 	var radius := float(args.get("radius", 1.0))
-	var fid := view.feature_of_body(view.selected_body)
+	var fid: String = str(view.feature_of_body(view.selected_body))
 	var new_fid: String = doc.graph_add_fillet(fid, edges, radius) if fid != "" else ""
 	if new_fid == "":
 		var err := str(doc.last_graph_error())
@@ -689,7 +689,7 @@ func _feature_chamfer(args: Dictionary) -> Dictionary:
 		return bus.refuse("feature.chamfer", "no document")
 	var edges := _resolve_edges(args)
 	var dist := float(args.get("distance", args.get("radius", 1.0)))
-	var fid := view.feature_of_body(view.selected_body)
+	var fid: String = str(view.feature_of_body(view.selected_body))
 	var new_fid: String = doc.graph_add_chamfer(fid, edges, dist) if fid != "" else ""
 	if new_fid == "":
 		return bus.refuse("feature.chamfer", str(doc.last_graph_error()), {"ids": edges})
@@ -712,7 +712,7 @@ func _feature_shell(args: Dictionary) -> Dictionary:
 	if faces.is_empty():
 		return bus.refuse("feature.shell", "Shell needs a planar face — nothing added", {"code": "shell.planar"})
 	var mm := float(args.get("thickness", args.get("mm", 1.0)))
-	var fid := view.feature_of_body(view.selected_body)
+	var fid: String = str(view.feature_of_body(view.selected_body))
 	var added: String = doc.graph_add_shell(fid, faces, mm) if fid != "" else ""
 	if added == "":
 		return bus.refuse("feature.shell", str(doc.last_graph_error()), {"ids": faces})
@@ -732,7 +732,7 @@ func _feature_pat_lin(args: Dictionary) -> Dictionary:
 	var view = bus._view()
 	if view == null or view.doc == null or view.selected_body == "":
 		return bus.refuse("feature.pattern_linear", "select a body")
-	var fid := view.feature_of_body(view.selected_body)
+	var fid: String = str(view.feature_of_body(view.selected_body))
 	var dir := Vector3(1, 0, 0)
 	var id: String = view.doc.graph_add_linear_pattern(fid, dir, float(args.get("spacing", 10.0)),
 			int(args.get("count", 2)))
@@ -746,7 +746,7 @@ func _feature_pat_cir(args: Dictionary) -> Dictionary:
 	var view = bus._view()
 	if view == null or view.doc == null:
 		return bus.refuse("feature.pattern_circular", "no document")
-	var fid := view.feature_of_body(view.selected_body)
+	var fid: String = str(view.feature_of_body(view.selected_body))
 	var id: String = view.doc.graph_add_circular_pattern(fid, Vector3.ZERO, Vector3(0, 0, 1),
 			int(args.get("count", 4)), TAU)
 	if id == "":
@@ -759,7 +759,7 @@ func _feature_mirror(_args: Dictionary) -> Dictionary:
 	var view = bus._view()
 	if view == null or view.doc == null:
 		return bus.refuse("feature.mirror", "no document")
-	var fid := view.feature_of_body(view.selected_body)
+	var fid: String = str(view.feature_of_body(view.selected_body))
 	var id: String = view.doc.graph_add_mirror(fid, Vector3.ZERO, Vector3(1, 0, 0), PackedStringArray(), PackedFloat64Array())
 	if id == "":
 		return bus.refuse("feature.mirror", str(view.doc.last_graph_error()))

@@ -409,9 +409,18 @@ nlohmann::json describe_document(const Document& doc) {
         if (f.type == FeatureType::Sketch && f.sketch) {
             fj["sketch"] = describe_sketch(*f.sketch);
             const auto& p = f.params;
-            fj["host_face"] = p.value("host_face", "");
-            fj["host_plane"] = p.value("plane_origin", nlohmann::json());
-            fj["offset"] = p.value("offset", 0.0);
+            fj["host_face"] = "";
+            if (p.contains("host_face") && p["host_face"].is_string()) {
+                fj["host_face"] = p["host_face"].get<std::string>();
+            }
+            fj["host_plane"] = nlohmann::json();
+            if (p.contains("plane_origin") && !p["plane_origin"].is_null()) {
+                fj["host_plane"] = p["plane_origin"];
+            }
+            fj["offset"] = 0.0;
+            if (p.contains("offset") && p["offset"].is_number()) {
+                fj["offset"] = p["offset"].get<double>();
+            }
         }
         for (const auto& w : doc.graph().warnings()) {
             if (w.first == f.id.str()) fj["warning"] = w.second;

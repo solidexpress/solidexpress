@@ -87,7 +87,7 @@ func _refusals(_ctx: FilmContext, bus: CommandBus) -> void:
 	if bodies.size() > 0 and bodies[0] is Dictionary:
 		for e in bodies[0].get("edges", []):
 			if e is Dictionary:
-				edge_ids.append(str(e.get("ref", e.get("id", ""))))
+				edge_ids.append(str(e.get("id", "")))
 	var dry: Dictionary = bus.run("feature.fillet_dry_run", {"edges": edge_ids})
 	check(bool(dry.get("ok", false)), "fillet_dry_run")
 	check(float(dry.get("max_radius", 0.0)) > 0.0, "max_radius")

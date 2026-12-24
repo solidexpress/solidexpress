@@ -348,8 +348,9 @@ String SxDocument::graph_add_dressup(bool fillet, const String& target_fid,
     // resolve_topo_shape; Godot JSON round-trips would turn ints into floats.
     nlohmann::json edges = nlohmann::json::array();
     for (int i = 0; i < edge_ids.size(); ++i) {
-        const std::string edge_s = to_std(edge_ids[i]);
-        auto ref = doc_->find_subshape(parse_id(edge_ids[i]));
+        auto eid = parse_id(edge_ids[i]);
+        const std::string edge_s = eid.is_null() ? to_std(edge_ids[i]) : eid.str();
+        auto ref = doc_->find_subshape(eid);
         if (ref && ref->kind == sx::EntityKind::Edge) {
             edges.push_back(edge_s);
             continue;
