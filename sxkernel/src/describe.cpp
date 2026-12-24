@@ -409,9 +409,9 @@ nlohmann::json describe_document(const Document& doc) {
         if (f.type == FeatureType::Sketch && f.sketch) {
             fj["sketch"] = describe_sketch(*f.sketch);
             const auto& p = f.params;
-            fj["host_face"] = p.contains("host_face") ? p["host_face"] : "";
-            fj["host_plane"] = p.contains("plane_origin") ? p["plane_origin"] : nlohmann::json();
-            fj["offset"] = p.contains("offset") ? p["offset"] : 0.0;
+            fj["host_face"] = p.value("host_face", "");
+            fj["host_plane"] = p.value("plane_origin", nlohmann::json());
+            fj["offset"] = p.value("offset", 0.0);
         }
         for (const auto& w : doc.graph().warnings()) {
             if (w.first == f.id.str()) fj["warning"] = w.second;

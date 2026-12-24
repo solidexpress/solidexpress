@@ -54,8 +54,9 @@ TEST_CASE("describe: box faces and edges are typed", "[describe]") {
     int lines = 0;
     for (const auto& e : b["edges"]) {
         CHECK(e["curve"] == "line");
-        CHECK(e["length"] == Approx(10.0).margin(1e-6) || e["length"] == Approx(20.0).margin(1e-6) ||
-              e["length"] == Approx(30.0).margin(1e-6));
+        const double len = e["length"].get<double>();
+        CHECK((len == Approx(10.0).margin(1e-6) || len == Approx(20.0).margin(1e-6) ||
+               len == Approx(30.0).margin(1e-6)));
         CHECK(e["adjacent_faces"].size() == 2);
         lines++;
     }
