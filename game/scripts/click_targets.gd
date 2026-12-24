@@ -1160,8 +1160,8 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 				vi._rmb_start_pose = vi.camera.capture_pose() if vi.camera != null else {}
 				vi.set_meta("sx_rmb_radial", true)
 			else:
-				var travel := mb.position.distance_to(vi._rmb_press_pos)
-				var radial_ok := bool(vi.get_meta("sx_rmb_radial", false)) \
+				var travel: float = mb.position.distance_to(vi._rmb_press_pos)
+				var radial_ok: bool = bool(vi.get_meta("sx_rmb_radial", false)) \
 						and not vi._rmb_orbiting \
 						and travel >= ViewportInteraction.CLICK_SLOP \
 						and travel < 56.0
@@ -1200,7 +1200,7 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 	elif event is InputEventMouseMotion:
 		var mm = event as InputEventMouseMotion
 		if vi._rmb_pressed:
-			var dist := mm.position.distance_to(vi._rmb_press_pos)
+			var dist: float = mm.position.distance_to(vi._rmb_press_pos)
 			if dist >= 56.0:
 				vi.set_meta("sx_rmb_radial", false)
 			if not vi._rmb_orbiting and dist >= 56.0:

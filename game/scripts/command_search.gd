@@ -72,17 +72,25 @@ static func fuzzy_score(query: String, name: String, desc: String) -> int:
 	var q := query.strip_edges().to_lower()
 	if q == "":
 		return 1
+	var n := name.to_lower()
 	var hay := ("%s %s" % [name, desc]).to_lower()
-	if hay.begins_with(q) or name.to_lower().begins_with(q):
-		return 200
-	if name.to_lower() == q:
+	if n == q:
 		return 250
+	var tail := n.get_slice(".", n.get_slice_count(".") - 1)
+	if tail == q:
+		return 240
+	if tail.begins_with(q):
+		return 220
+	if n.begins_with(q) and not n.contains("."):
+		return 200
+	if n.contains(q):
+		return 140
 	if hay.contains(q):
-		return 120
-	if _subseq(q, name.to_lower()):
-		return 80
+		return 100
+	if _subseq(q, n):
+		return 60
 	if _subseq(q, hay):
-		return 40
+		return 30
 	return 0
 
 

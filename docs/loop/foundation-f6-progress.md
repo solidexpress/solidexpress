@@ -13,6 +13,16 @@ Rebinding F to the command palette would fail those walks. Palette live key is
 **`/`** (and CommandBus `command.palette`). F stays Frame. Slash is ignored in
 text/number fields.
 
+## Sub-moves (landed)
+
+- F6-a: `command.search` / `command.suggest` / `command.palette`; `/` opens
+  PanelLayout palette; F stays `view.fit`.
+- F6-b: `Keymap` from `CommandRegistry.TABLE`; rail/HUD/strip tooltips;
+  `command.repeat` + line↔tangent arc via `sketch.tool.arc` on an open chain.
+- F6-c: S-key pie `MarkingMenu`; short right-drag `radial.flick` via InputQueue
+  (orbit still starts after 56 px).
+- F6-d: `command_ux` 41/0; `mcp_parity` 132/0; kernel 554/0; lint 178.
+
 ## Sub-moves
 
 - F6-a: fuzzy palette + selection suggestions (`command.search` / `command.suggest`)
