@@ -38,6 +38,7 @@
 #include "sx/dxf.hpp"
 #include "sx/exactness.hpp"
 #include "sx/fea.hpp"
+#include "sx/result.hpp"
 #include "sx/joints.hpp"
 #include "sx/pdf.hpp"
 #include "sx/print.hpp"
@@ -79,6 +80,17 @@
 using namespace godot;
 
 namespace sx_godot {
+
+static Dictionary op_result_to_dict(const sx::OpResult& r) {
+    Dictionary out;
+    out["state"] = to_gd(sx::to_string(r.state));
+    PackedStringArray ids;
+    for (const auto& id : r.ids) ids.push_back(to_gd(id.str()));
+    out["ids"] = ids;
+    out["message"] = to_gd(r.message);
+    out["solver"] = to_gd(r.solver);
+    return out;
+}
 
 String SxDocument::card_markdown(const String& entity_id) const {
     const sx::Card* c = doc_->cards().find(parse_id(entity_id));
@@ -149,6 +161,7 @@ bool SxDocument::apply_graph_edit(const std::string& label,
         const sx::EntityId failed = doc_->graph().last_failed_feature();
         last_failed_fid_ = failed.is_null() ? std::string() : failed.str();
         last_graph_error_ = err;
+        last_op_result_ = op_result_to_dict(doc_->graph().last_result());
         doc_->set_graph(sx::FeatureGraph::from_json(before));
         doc_->graph().regenerate(*doc_, nullptr);
         doc_->restore_revision(rev0);
@@ -156,6 +169,7 @@ bool SxDocument::apply_graph_edit(const std::string& label,
     }
     last_failed_fid_.clear();
     last_graph_error_.clear();
+    last_op_result_ = op_result_to_dict(doc_->graph().last_result());
     // Snapshot AFTER regenerate so minted pattern output_bodies / heal reports
     // round-trip. push_executed: regenerate already ran — do not re-execute
     // (that would mint a second set of pattern body ids and orphan the first).
@@ -490,6 +504,7 @@ Dictionary SxDocument::graph_regenerate() {
     Dictionary out;
     std::string err;
     bool ok = doc_->graph().regenerate(*doc_, &err);
+    last_op_result_ = op_result_to_dict(doc_->graph().last_result());
     if (ok) {
         last_failed_fid_.clear();
         last_graph_error_.clear();
@@ -500,7 +515,14 @@ Dictionary SxDocument::graph_regenerate() {
     }
     out["ok"] = ok;
     out["error"] = to_gd(err);
+    out["ids"] = last_op_result_.get("ids", PackedStringArray());
+    out["state"] = last_op_result_.get("state", String());
+    out["message"] = last_op_result_.get("message", String());
+    out["solver"] = last_op_result_.get("solver", String());
     return out;
+}
+Dictionary SxDocument::graph_last_result() const {
+    return last_op_result_;
 }
 bool SxDocument::graph_set_rollback(int index) {
     return apply_graph_edit("rollback", [&] {
@@ -523,10 +545,12 @@ bool SxDocument::set_variable(const String& name, const String& expr) {
         const sx::EntityId failed = doc_->graph().last_failed_feature();
         last_failed_fid_ = failed.is_null() ? std::string() : failed.str();
         last_graph_error_ = err;
+        last_op_result_ = op_result_to_dict(doc_->graph().last_result());
         if (!err.empty()) sx::log::error(std::string("set variable: ") + err);
     } else {
         last_failed_fid_.clear();
         last_graph_error_.clear();
+        last_op_result_ = op_result_to_dict(doc_->graph().last_result());
     }
     stack_.push(*doc_, std::make_unique<sx::GraphSnapshotCommand>(
         "set variable", std::move(before), std::move(after)));

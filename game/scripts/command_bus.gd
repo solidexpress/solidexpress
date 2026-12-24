@@ -378,23 +378,46 @@ func _ok(extra: Dictionary = {}) -> Dictionary:
 
 
 func _fail(name: String, message: String, args: Dictionary = {}) -> Dictionary:
+	var ids: Array = _ids_of(args.get("ids", []))
+	var state := str(args.get("state", ""))
 	var r := {
 		"ok": false,
 		"handled": true,
 		"command": name,
 		"message": message,
-		"ids": [],
-		"state": "",
+		"ids": ids,
+		"state": state,
 		"args": args,
 	}
 	failure_log.append({
 		"command": name,
 		"message": message,
-		"ids": [],
-		"state": "",
+		"ids": ids,
+		"state": state,
 	})
 	last_result = r
 	return r
+
+
+## Copy kernel OpResult / SolveResult fields (ids, named state) into the
+## failure log. F3 diagnostics UI reads this; this pass only produces data.
+func note_kernel(command: String, kernel: Dictionary) -> Dictionary:
+	var ids: Array = _ids_of(kernel.get("ids", []))
+	var state := str(kernel.get("state", ""))
+	var message := str(kernel.get("message", state))
+	var extra := {"ids": ids, "state": state}
+	return _fail(command, message, extra)
+
+
+func _ids_of(raw: Variant) -> Array:
+	var ids: Array = []
+	if raw is PackedStringArray:
+		for x in raw:
+			ids.append(str(x))
+	elif raw is Array:
+		for x in raw:
+			ids.append(str(x))
+	return ids
 
 
 func _normalize(name: String, raw: Variant) -> Dictionary:

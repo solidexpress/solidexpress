@@ -163,7 +163,15 @@ TopoDS_Shape draft_prism_profile(const TopoDS_Shape& profile, const gp_Vec& trav
 // SweepFuse uses: fuzzy retries, then cut the overlap out of the tool
 // and fuse the remainder.
 struct ExtrudeFuse {
-    static constexpr double FUZZIES[] = {0.0, 1.0e-7, 1.0e-4, 1.0e-3, 0.05, 0.1};
+    static std::vector<double> fuzzies_for(const TopoDS_Shape& a, const TopoDS_Shape& b) {
+        auto steps = fuzzy_ladder(a, b);
+        const double silent = HonestBoolean::silent_limit(a, b);
+        if (1.0e-7 < silent) {
+            auto it = std::find(steps.begin(), steps.end(), 0.0);
+            if (it != steps.end()) steps.insert(std::next(it), 1.0e-7);
+        }
+        return steps;
+    }
 
     static bool usable(const TopoDS_Shape& s) { return HonestBoolean::usable(s); }
 
@@ -291,7 +299,7 @@ struct ExtrudeFuse {
         auto take = [&](const TopoDS_Shape& a, const TopoDS_Shape& b, double fuzzy) {
             return consider(body, b, run_fuse(a, b, fuzzy));
         };
-        for (double fuzzy : FUZZIES) {
+        for (double fuzzy : fuzzies_for(body, tool)) {
             TopoDS_Shape m = take(body, tool, fuzzy);
             if (!m.IsNull()) {
                 if (warning && fuzzy > silent) {
@@ -311,7 +319,7 @@ struct ExtrudeFuse {
                 return m;
             }
         }
-        for (double fuzzy : FUZZIES) {
+        for (double fuzzy : fuzzies_for(body, tool)) {
             TopoDS_Shape outside = run_cut(tool, body, fuzzy);
             if (!usable(outside)) outside = run_cut(right, left, fuzzy);
             if (!usable(outside)) continue;
@@ -724,16 +732,16 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                                    && ExtrudeFuse::shells_closed(s)
                                    && v0 - std::abs(shape::volume(s)) > 1e-3;
                         };
-                        // 1e-4 first (rung-7 closed-3MF recipe). Fuzzy 0 often
-                        // "succeeds" as an open shell the UI then refuses.
-                        // That 1e-4 is the preferred cut, not a large-fuzz
-                        // fallback, so it sits in the silent band even on
-                        // small boxes (silent_limit ~5e-5 on a 40 mm plate).
-                        const double cut_fuzzies[] = {1.0e-4, 1.0e-7, 1.0e-3, 0.05, 0.1, 0.0};
+                        // Preferred 1e-4 stays first when it is still inside
+                        // the silent cap (rung-7 ~280 mm). On small boxes it
+                        // is a warned retry, not a silent 0.05 absolute.
+                        auto cut_fuzzies = ExtrudeFuse::fuzzies_for(target_s, tool_s);
                         const double preferred = 1.0e-4;
-                        const double silent =
-                                std::max(HonestBoolean::silent_limit(target_s, tool_s),
-                                         preferred);
+                        const double silent = HonestBoolean::silent_limit(target_s, tool_s);
+                        cut_fuzzies.erase(std::remove(cut_fuzzies.begin(), cut_fuzzies.end(),
+                                                      preferred),
+                                          cut_fuzzies.end());
+                        cut_fuzzies.insert(cut_fuzzies.begin(), preferred);
                         for (double fuzzy : cut_fuzzies) {
                             TopoDS_Shape m = ExtrudeFuse::run_cut(target_s, tool_s, fuzzy);
                             if (!cut_ok(m)) continue;

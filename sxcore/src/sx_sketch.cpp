@@ -530,11 +530,16 @@ Dictionary SxSketch::solve() {
     }
     out["dofs"] = res.dofs;
     out["residual"] = res.residual;
-    PackedStringArray conflicting, redundant;
+    PackedStringArray conflicting, redundant, ids;
     for (const auto& id : res.conflicting) conflicting.push_back(to_gd(id.str()));
     for (const auto& id : res.redundant) redundant.push_back(to_gd(id.str()));
+    for (const auto& id : res.ids) ids.push_back(to_gd(id.str()));
     out["conflicting"] = conflicting;
     out["redundant"] = redundant;
+    out["ids"] = ids;
+    out["state"] = to_gd(sx::to_string(res.state));
+    out["message"] = to_gd(res.message);
+    out["solver"] = to_gd(res.solver);
     return out;
 }
 

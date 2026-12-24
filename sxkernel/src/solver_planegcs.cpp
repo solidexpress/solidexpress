@@ -751,18 +751,38 @@ SolveResult PlaneGCSBackendImpl::solve(Sketch& sketch) {
 
     x.sys.declareUnknowns(unknowns);
     x.sys.initSolution();
+    const std::vector<double> seed = x.arena.block;
+    auto residual_of = [&]() {
+        double residual = 0.0;
+        for (int t = 1; t <= tag; ++t) {
+            double err = x.sys.calculateConstraintErrorByTag(t);
+            if (std::isfinite(err)) residual = std::max(residual, std::abs(err));
+        }
+        return residual;
+    };
+    auto accept_of = [](int st, double residual) {
+        return st == GCS::Success || (st == GCS::Converged && residual <= 1e-6);
+    };
+
     int status = x.sys.solve(true, GCS::DogLeg);
-    double residual = 0.0;
-    for (int t = 1; t <= tag; ++t) {
-        double err = x.sys.calculateConstraintErrorByTag(t);
-        if (std::isfinite(err)) residual = std::max(residual, std::abs(err));
-    }
-    result.residual = residual;
+    result.solver = "DogLeg";
+    double residual = residual_of();
     // Converged means the error was minimized, not zeroed. A leftover
     // residual above 1e-6 is a failed sketch, not a solution. Do not apply
     // it (and do not add a BFGS fallback that returns Converged).
-    const bool accept = status == GCS::Success
-        || (status == GCS::Converged && residual <= 1e-6);
+    bool accept = accept_of(status, residual);
+    if (!accept && (status == GCS::Failed || status == GCS::Converged)) {
+        x.arena.block = seed;
+        x.sys.initSolution();
+        status = x.sys.solve(true, GCS::LevenbergMarquardt);
+        result.solver = "LevenbergMarquardt";
+        residual = residual_of();
+        accept = accept_of(status, residual);
+        // Last attempted solver is LM. Failed stays Failed — never remap
+        // GCS Failed onto Converged.
+        result.solver = "LevenbergMarquardt";
+    }
+    result.residual = residual;
     if (accept) {
         x.sys.applySolution();
         for (auto& [idx, p] : x.by_index) sketch.param_mut(idx) = *p;
@@ -782,6 +802,32 @@ SolveResult PlaneGCSBackendImpl::solve(Sketch& sketch) {
     };
     for (int t : conflicting) result.conflicting.push_back(tag_to_id(t));
     for (int t : redundant) result.redundant.push_back(tag_to_id(t));
+    std::sort(result.conflicting.begin(), result.conflicting.end());
+    std::sort(result.redundant.begin(), result.redundant.end());
+    result.conflicting.erase(
+        std::unique(result.conflicting.begin(), result.conflicting.end()), result.conflicting.end());
+    result.redundant.erase(
+        std::unique(result.redundant.begin(), result.redundant.end()), result.redundant.end());
+
+    if (!result.conflicting.empty()) {
+        result.state = ResultState::Inconsistent;
+        result.ids = result.conflicting;
+        result.message = "Inconsistent";
+    } else if (!result.redundant.empty()) {
+        result.state = ResultState::Redundant;
+        result.ids = result.redundant;
+        result.message = "Redundant";
+    } else if (accept) {
+        result.state = ResultState::Okay;
+        result.ids.clear();
+        result.message.clear();
+    } else if (result.dofs < 0) {
+        result.state = ResultState::TooManyUnknowns;
+        result.message = "Too many unknowns";
+    } else {
+        result.state = ResultState::DidntConverge;
+        result.message = "Didn't converge";
+    }
 
     // Creo-style weak dims yield: if the solve failed, drop any conflicting
     // weak constraint and re-solve (Inventor Relax / conflict yield).

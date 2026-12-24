@@ -25,8 +25,10 @@ func _run() -> void:
 	_check_table(bus)
 	_check_typed_args(bus)
 	_check_failure_log_shape(bus)
+	_check_failure_log_kernel(bus)
 	await _check_commands(ctx, bus)
 	await _check_batch_rollback(ctx, bus)
+	await _check_failure_log_live_solve(ctx, bus)
 	ctx.main.queue_free()
 	await process_frame
 
@@ -90,6 +92,53 @@ func _check_failure_log_shape(bus: CommandBus) -> void:
 	check(e.has("ids") and e["ids"] is Array, "failure ids array")
 	check(e.has("state") and typeof(e["state"]) == TYPE_STRING, "failure state string")
 	check(str(e.get("command", "")) == "not_a_command", "failure command name")
+	check((e["ids"] as Array).is_empty(), "unknown command has empty ids")
+	check(str(e.get("state", "")) == "", "unknown command has empty state")
+
+
+func _check_failure_log_kernel(bus: CommandBus) -> void:
+	print("- failure log copies kernel ids/state")
+	bus.failure_log.clear()
+	var kernel := {
+		"state": "Redundant",
+		"ids": PackedStringArray(["aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"]),
+		"message": "Redundant",
+	}
+	var r := bus.note_kernel("sketch.solve", kernel)
+	check(not bool(r.get("ok", true)), "note_kernel fails")
+	check(bus.failure_log.size() >= 1, "kernel failure_log grew")
+	var e: Dictionary = bus.failure_log[bus.failure_log.size() - 1]
+	check(str(e.get("state", "")) == "Redundant", "kernel state Redundant")
+	check((e["ids"] as Array).size() == 1, "kernel ids present")
+	check(str((e["ids"] as Array)[0]).begins_with("aaaaaaaa-"), "kernel id copied")
+	check(str(e.get("command", "")) == "sketch.solve", "kernel command name")
+
+
+func _check_failure_log_live_solve(ctx: FilmContext, bus: CommandBus) -> void:
+	print("- live failed solve copies kernel ids/state")
+	var sm: SketchMode = ctx.main.sketch_mode
+	if sm == null or not sm.active:
+		check(sm.begin_on_plane(Vector3.ZERO, Vector3.RIGHT, Vector3.UP), "begin for live solve")
+		await process_frame
+	bus.failure_log.clear()
+	if sm.sketch == null:
+		check(false, "live sketch")
+		return
+	var lid: String = sm.sketch.add_line(0.0, 0.0, 10.0, 0.0)
+	var refs: Array = [
+		{"entity": lid, "role": "start"},
+		{"entity": lid, "role": "end"},
+	]
+	sm.sketch.add_constraint("distance", refs, 10.0)
+	sm.sketch.add_constraint("distance", refs, 20.0)
+	var res: Dictionary = sm.run_solve()
+	check(str(res.get("status", "")) == "failed", "live solve failed")
+	var state := str(res.get("state", ""))
+	check(state == "Didn't converge" or state == "Inconsistent", "live named state")
+	check(bus.failure_log.size() >= 1, "live failure_log grew")
+	var e: Dictionary = bus.failure_log[bus.failure_log.size() - 1]
+	check(str(e.get("state", "")) == state, "live log state matches")
+	check(str(e.get("command", "")) == "sketch.solve", "live log command")
 
 
 func _check_commands(ctx: FilmContext, bus: CommandBus) -> void:

@@ -12,13 +12,15 @@
 #include <sstream>
 #include <vector>
 
+#include "sx/bounded_fuzzy.hpp"
 #include "sx/interop.hpp"
 #include "sx/shape_utils.hpp"
 
 namespace sx::feature_ops {
 namespace {
 
-constexpr double kLargeFuzz[] = {1.0e-4, 1.0e-3, 0.05, 0.1};
+// Large absolute fuzz (0.05 / 0.1) is wrong for inch or metre models.
+// Retry values come from fuzzy_ladder (1e-6 × size silent, then relative).
 // GlueShift/Full is the named fuse path for pads that only share a face
 // (6 mm handle onto 10 mm heads). Glue on Cut can pass BRepCheck and still
 // mesh-open (jaw Up-To-Surface). Cuts stay GlueOff.
@@ -132,7 +134,6 @@ bool take(HonestBoolean& out, bool cutting, const TopoDS_Shape& a, const TopoDS_
 HonestBoolean run_ladder(bool cutting, const TopoDS_Shape& a, const TopoDS_Shape& b) {
     HonestBoolean out;
     const double silent = HonestBoolean::silent_limit(a, b);
-    const double first[] = {0.0, silent};
     const BOPAlgo_GlueEnum* glues = cutting ? kCutGlue : kFuseGlue;
     const int nglue = cutting ? 1 : 3;
     auto try_glues = [&](double fuzzy, const char* extra) {
@@ -141,15 +142,17 @@ HonestBoolean run_ladder(bool cutting, const TopoDS_Shape& a, const TopoDS_Shape
         }
         return false;
     };
-    for (double fuzzy : first) {
-        if (try_glues(fuzzy, nullptr)) return out;
-    }
-    for (double fuzzy : kLargeFuzz) {
-        if (fuzzy <= silent) continue;
+    for (double fuzzy : fuzzy_ladder(a, b)) {
+        if (fuzzy <= silent) {
+            if (try_glues(fuzzy, nullptr)) return out;
+            continue;
+        }
         std::ostringstream os;
         os << kBooleanFuzzWarning << fuzzy;
         if (try_glues(fuzzy, os.str().c_str())) return out;
     }
+    out.result.state = ResultState::DidntConverge;
+    out.result.message = "boolean failed";
     return out;
 }
 
@@ -158,7 +161,7 @@ HonestBoolean run_ladder(bool cutting, const TopoDS_Shape& a, const TopoDS_Shape
 double HonestBoolean::bbox_diag(const TopoDS_Shape& s) { return bbox_diag_of(s); }
 
 double HonestBoolean::silent_limit(const TopoDS_Shape& a, const TopoDS_Shape& b) {
-    return 1.0e-6 * std::max(bbox_diag_of(a), bbox_diag_of(b));
+    return bounded_fuzzy(a, b);
 }
 
 bool HonestBoolean::usable(const TopoDS_Shape& s) {
@@ -209,8 +212,25 @@ bool apply_boolean(ApplyCtx& ctx) {
         return true;
     } else
         hb = HonestBoolean::fuse(tb->shape, ob->shape);
-    if (!HonestBoolean::usable(hb.shape)) return ctx.fail("boolean failed");
-    if (!hb.warning.empty()) ctx.graph.add_warning(ctx.feature.id, hb.warning);
+    if (!HonestBoolean::usable(hb.shape)) {
+        std::vector<EntityId> ids = hb.result.ids;
+        if (ids.empty()) {
+            if (!target.is_null()) ids.push_back(target);
+            if (!tool.is_null()) ids.push_back(tool);
+        }
+        const ResultState st = hb.result.state == ResultState::Okay
+                                   ? ResultState::DidntConverge
+                                   : hb.result.state;
+        const std::string msg = hb.result.message.empty() ? "boolean failed" : hb.result.message;
+        return ctx.fail(msg, st, std::move(ids));
+    }
+    if (!hb.warning.empty()) {
+        ctx.graph.add_warning(ctx.feature.id, hb.warning);
+        OpResult note;
+        note.state = ResultState::Okay;
+        note.message = hb.warning;
+        ctx.graph.set_last_result(std::move(note));
+    }
     ctx.doc.replace_body_shape(target, hb.shape);
     ctx.doc.remove_body(tool);
     return true;

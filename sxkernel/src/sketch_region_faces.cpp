@@ -36,6 +36,7 @@
 #include <Geom_Ellipse.hxx>
 #include <ShapeExtend_WireData.hxx>
 #include <ShapeFix_Wire.hxx>
+#include "sx/bounded_fuzzy.hpp"
 #include "sx/occt_types.hpp"
 #include <gp_Ax2.hxx>
 #include <gp_Circ.hxx>
@@ -182,6 +183,79 @@ TopoDS_Shape largest_face_below(const TopoDS_Shape& shape, double below) {
     return best;
 }
 
+bool fuse_with_bounded_fuzzy(TopoDS_Shape& a, const TopoDS_Shape& b) {
+    for (double f : fuzzy_ladder(a, b)) {
+        BRepAlgoAPI_Fuse fuse(a, b);
+        if (f > 0.0) fuse.SetFuzzyValue(f);
+        fuse.Build();
+        if (fuse.IsDone() && !fuse.Shape().IsNull()) {
+            a = fuse.Shape();
+            return true;
+        }
+    }
+    return false;
+}
+
+int count_split_interior(const TopoDS_Shape& split, const Bnd_Box& pad_box, double span) {
+    if (split.IsNull() || pad_box.IsVoid()) return 0;
+    double px0, py0, pz0, px1, py1, pz1;
+    pad_box.Get(px0, py0, pz0, px1, py1, pz1);
+    const double tolb = std::max(1e-4, span * 1e-4);
+    int n = 0;
+    for (TopExp_Explorer ex(split, TopAbs_FACE); ex.More(); ex.Next()) {
+        TopoDS_Face f = TopoDS::Face(ex.Current());
+        Bnd_Box fb;
+        BRepBndLib::Add(f, fb);
+        if (fb.IsVoid()) continue;
+        double fx0, fy0, fz0, fx1, fy1, fz1;
+        fb.Get(fx0, fy0, fz0, fx1, fy1, fz1);
+        int hits = 0;
+        if (std::abs(fx0 - px0) < tolb) ++hits;
+        if (std::abs(fy0 - py0) < tolb) ++hits;
+        if (std::abs(fz0 - pz0) < tolb) ++hits;
+        if (std::abs(fx1 - px1) < tolb) ++hits;
+        if (std::abs(fy1 - py1) < tolb) ++hits;
+        if (std::abs(fz1 - pz1) < tolb) ++hits;
+        if (hits >= 4) continue;
+        if (shape::area(f) < 1e-8) continue;
+        ++n;
+    }
+    return n;
+}
+
+TopoDS_Shape split_with_bounded_fuzzy(const sx::occt::ShapeList& args,
+                                      const sx::occt::ShapeList& tools, double diag,
+                                      const Bnd_Box& pad_box, double span) {
+    TopoDS_Shape best;
+    int best_n = -1;
+    double best_f = 1e300;
+    for (double f : fuzzy_ladder(diag)) {
+        BRepAlgoAPI_Splitter retry;
+        retry.SetArguments(args);
+        retry.SetTools(tools);
+        if (f > 0.0) retry.SetFuzzyValue(f);
+        retry.Build();
+        if (!retry.IsDone()) continue;
+        const int n = count_split_interior(retry.Shape(), pad_box, span);
+        if (n > best_n || (n == best_n && f < best_f)) {
+            best = retry.Shape();
+            best_n = n;
+            best_f = f;
+        }
+    }
+    return best_n > 0 ? best : TopoDS_Shape{};
+}
+
+TopoDS_Shape cut_with_bounded_fuzzy(const TopoDS_Shape& a, const TopoDS_Shape& b) {
+    for (double f : fuzzy_ladder(a, b)) {
+        BRepAlgoAPI_Cut cut(a, b);
+        if (f > 0.0) cut.SetFuzzyValue(f);
+        cut.Build();
+        if (cut.IsDone() && !cut.Shape().IsNull()) return cut.Shape();
+    }
+    return {};
+}
+
 // Nested interior wires that overlap (two AF hexes, leftover 12-point
 // triangles) do not punch through MakeFace. Fuse the hole faces first so
 // a sequential cut cannot nibble the ring wall, then cut once.
@@ -198,17 +272,12 @@ TopoDS_Shape cut_holes_from_outer(const gp_Pln& pln, const TopoDS_Wire& outer,
             cutter = hf;
             continue;
         }
-        BRepAlgoAPI_Fuse fuse(cutter, hf);
-        fuse.SetFuzzyValue(0.05);
-        fuse.Build();
-        if (fuse.IsDone() && !fuse.Shape().IsNull()) cutter = fuse.Shape();
+        if (!fuse_with_bounded_fuzzy(cutter, hf)) continue;
     }
     if (cutter.IsNull()) return {};
-    BRepAlgoAPI_Cut cut(outer_face, cutter);
-    cut.SetFuzzyValue(0.05);
-    cut.Build();
-    if (!cut.IsDone() || cut.Shape().IsNull()) return {};
-    TopoDS_Shape ring = largest_face_below(cut.Shape(), outer_area);
+    TopoDS_Shape ring_cut = cut_with_bounded_fuzzy(outer_face, cutter);
+    if (ring_cut.IsNull()) return {};
+    TopoDS_Shape ring = largest_face_below(ring_cut, outer_area);
     if (ring.IsNull() || std::abs(shape::area(ring)) >= outer_area - 1e-4) return {};
     return ring;
 }
@@ -343,15 +412,16 @@ std::vector<TopoDS_Shape> contours_by_planar_split(const gp_Pln& pln, const gp_A
         return {};
     }
 
-    BRepAlgoAPI_Splitter splitter;
     sx::occt::ShapeList args, tools;
     args.Append(pad.Face());
-    splitter.SetArguments(args);
     for (const auto& e : edges) tools.Append(e);
-    splitter.SetTools(tools);
-    splitter.SetFuzzyValue(0.05);
-    splitter.Build();
-    if (!splitter.IsDone()) {
+    Bnd_Box pad_box_pre;
+    BRepBndLib::Add(pad.Face(), pad_box_pre);
+    double diag = shape_bbox_diag(pad.Face());
+    for (const auto& e : edges) diag = std::max(diag, shape_bbox_diag(e));
+    TopoDS_Shape split_shape =
+        split_with_bounded_fuzzy(args, tools, diag, pad_box_pre, span);
+    if (split_shape.IsNull()) {
         if (err) *err = "planar contour split failed";
         return {};
     }
@@ -365,7 +435,7 @@ std::vector<TopoDS_Shape> contours_by_planar_split(const gp_Pln& pln, const gp_A
     std::vector<TopoDS_Face> simple_faces;
     std::vector<TopoDS_Wire> wires;
     std::vector<TopoDS_Shape> split_faces;
-    for (TopExp_Explorer ex(splitter.Shape(), TopAbs_FACE); ex.More(); ex.Next())
+    for (TopExp_Explorer ex(split_shape, TopAbs_FACE); ex.More(); ex.Next())
         split_faces.push_back(ex.Current());
     sort_faces_by_area(split_faces);
     for (const auto& sh : split_faces) {
@@ -595,10 +665,7 @@ std::vector<TopoDS_Shape> punch_recovered_into_circles(
             cutter = hf;
             continue;
         }
-        BRepAlgoAPI_Fuse fuse(cutter, hf);
-        fuse.SetFuzzyValue(0.05);
-        fuse.Build();
-        if (fuse.IsDone() && !fuse.Shape().IsNull()) cutter = fuse.Shape();
+        if (!fuse_with_bounded_fuzzy(cutter, hf)) continue;
     }
     if (cutter.IsNull()) return faces;
     for (auto& f : faces) {
@@ -612,11 +679,9 @@ std::vector<TopoDS_Shape> punch_recovered_into_circles(
         }
         if (!on_circ) continue;
         const double before = std::abs(shape::area(f));
-        BRepAlgoAPI_Cut cut(f, cutter);
-        cut.SetFuzzyValue(0.05);
-        cut.Build();
-        if (!cut.IsDone() || cut.Shape().IsNull()) continue;
-        TopoDS_Shape ring = largest_face_below(cut.Shape(), before);
+        TopoDS_Shape punched = cut_with_bounded_fuzzy(f, cutter);
+        if (punched.IsNull()) continue;
+        TopoDS_Shape ring = largest_face_below(punched, before);
         if (!ring.IsNull() && std::abs(shape::area(ring)) < before - 1e-4) f = ring;
     }
     sort_faces_by_area(faces);

@@ -480,6 +480,12 @@ func run_solve() -> Dictionary:
 	sm.last_solve_status = res["status"]
 	sm.last_conflicting = Array(res.get("conflicting", PackedStringArray()))
 	sm.last_redundant = Array(res.get("redundant", PackedStringArray()))
+	# F1-c: failed solves write named state + ids onto CommandBus.failure_log.
+	# Redundant-while-Success stays off the log (ok() is still true).
+	if str(res.get("status", "")) == "failed" and sm.has_method("_ensure_command_bus"):
+		var bus: CommandBus = sm._ensure_command_bus()
+		if bus != null:
+			bus.note_kernel("sketch.solve", res)
 	sm._conflict_entities.clear()
 	for cid in sm.last_conflicting:
 		var cinfo: Dictionary = sm.sketch.constraint_info(str(cid))

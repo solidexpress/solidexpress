@@ -136,7 +136,9 @@ bool apply_path(ApplyCtx& ctx) {
 struct SweepFuse {
     static constexpr double XMAX_TIE_MM = 0.5;
     static constexpr double MIN_VOLUME = 1.0e-3;
-    static constexpr double FUZZIES[] = {0.0, 1.0e-4, 1.0e-3, 0.05};
+    static std::vector<double> fuzzies_for(const TopoDS_Shape& a, const TopoDS_Shape& b) {
+        return fuzzy_ladder(a, b);
+    }
 
     static bool usable(const TopoDS_Shape& s) { return HonestBoolean::usable(s); }
 
@@ -188,7 +190,7 @@ struct SweepFuse {
         tools.Append(b);
         opf.SetArguments(args);
         opf.SetTools(tools);
-        opf.SetFuzzyValue(fuzzy);
+        if (fuzzy > 0.0) opf.SetFuzzyValue(fuzzy);
         opf.Build();
         if (opf.IsDone() && usable(opf.Shape())) return opf.Shape();
         return {};
@@ -202,7 +204,7 @@ struct SweepFuse {
         tools.Append(b);
         opc.SetArguments(args);
         opc.SetTools(tools);
-        opc.SetFuzzyValue(fuzzy);
+        if (fuzzy > 0.0) opc.SetFuzzyValue(fuzzy);
         opc.Build();
         if (opc.IsDone() && usable(opc.Shape())) return opc.Shape();
         return {};
@@ -226,7 +228,7 @@ struct SweepFuse {
                 *warning = os.str();
             }
         };
-        for (double fuzzy : FUZZIES) {
+        for (double fuzzy : fuzzies_for(body, ribbon)) {
             TopoDS_Shape m = run_fuse(body, ribbon, fuzzy);
             if (keeps_target(body, ribbon, m)) {
                 note(fuzzy);
@@ -238,7 +240,7 @@ struct SweepFuse {
                 return m;
             }
         }
-        for (double fuzzy : FUZZIES) {
+        for (double fuzzy : fuzzies_for(body, ribbon)) {
             TopoDS_Shape outside = run_cut(ribbon, body, fuzzy);
             if (!usable(outside)) outside = run_cut(right, left, fuzzy);
             if (!usable(outside)) continue;
