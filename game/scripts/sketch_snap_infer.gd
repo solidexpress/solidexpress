@@ -52,10 +52,15 @@ func _snap_radius() -> float:
 ## (a) entity endpoints, (b) line midpoints, circle/arc centers, sketch (0,0)
 ## and projected circular-edge centres, (c) H/V alignment to the last
 ## in-progress tool point. When snap_enabled is false, returns p unchanged.
+## Ctrl (SOLIDWORKS suppress) skips snap/inference without turning the tools off.
+func _suppress_held() -> bool:
+	return Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+
+
 func snap_point(p: Vector2) -> Vector2:
 	var sm = host
 	sm._snap_marker = null
-	if not snap_enabled or sm.sketch == null:
+	if not snap_enabled or sm.sketch == null or _suppress_held():
 		return p
 	var rad = _snap_radius()
 	# (a) endpoints
@@ -77,6 +82,7 @@ func snap_point(p: Vector2) -> Vector2:
 	found = false
 	var centers: Array[Vector2] = [Vector2.ZERO]
 	centers.append_array(_model_circle_centers())
+	centers.append_array(_model_pierce_points())
 	for id in sm.sketch.entity_ids():
 		for mp in _snap_mid_centers(id):
 			centers.append(mp)
@@ -266,6 +272,20 @@ func _kernel_plane_circles() -> Array:
 	return sm.view.doc.circles_on_plane(sm.plane.origin, sm.plane.x, sm.plane.y)
 
 
+## Vertices and edge pierces of the solid on this sketch plane (F4 refs).
+func _model_pierce_points() -> Array[Vector2]:
+	var sm = host
+	var out: Array[Vector2] = []
+	if sm.view == null or sm.view.doc == null or sm.plane == null:
+		return out
+	if not sm.view.doc.has_method("pierce_uvs"):
+		return out
+	var uvs: PackedVector2Array = sm.view.doc.pierce_uvs(sm.plane.origin, sm.plane.x, sm.plane.y)
+	for uv in uvs:
+		out.append(uv)
+	return out
+
+
 
 func _snap_endpoints(id: String) -> Array[Vector2]:
 	var sm = host
@@ -359,7 +379,7 @@ func _infer_line(lid: String, a: Vector2, b: Vector2, pin_tangent: bool = false)
 	var sm = host
 	if lid == "":
 		return
-	if not sm.infer_enabled:
+	if not sm.infer_enabled or _suppress_held():
 		SketchOriginAnchor.pin_line_through_origin(sm.sketch, lid)
 		return
 	# Pin after H/V+solve. Fix-first froze a 0.3 mm off-axis origin line
