@@ -84,6 +84,7 @@ record unit_rung05 python3 tools/test_check_rung05.py &
 record unit_rung06 python3 tools/test_check_rung06.py &
 record unit_rung07 python3 tools/test_check_rung07.py &
 record unit_rung08 python3 tools/test_check_rung08.py &
+record unit_rung09 python3 tools/test_check_rung09.py &
 record unit_state_snapshot python3 tools/test_state_snapshot.py &
 record unit_sx_exact python3 tools/test_sx_exact.py &
 record registry python3 tools/test_walk_registry.py &
@@ -246,6 +247,7 @@ rows = [
     f"unit_rung06 {rc('unit_rung06')}",
     f"unit_rung07 {rc('unit_rung07')}",
     f"unit_rung08 {rc('unit_rung08')}",
+    f"unit_rung09 {rc('unit_rung09')}",
     f"unit_sx_exact {rc('unit_sx_exact')}",
     f"registry {rc('registry')}",
     f"unit_walk_poll {rc('unit_walk_poll')}",
