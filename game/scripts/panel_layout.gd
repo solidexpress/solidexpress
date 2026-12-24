@@ -204,7 +204,8 @@ func _collect() -> Array:
 	_add_float(out, "Assembly", m.get("assembly_panel"), "br", 55, true)
 	_add_float(out, "Timeline", m.get("timeline"), "tl", 50, true)
 	_add_float(out, "Variables", m.get("variables_panel"), "tr", 40, true)
-	_add_float(out, "Diagnostics", _named(m, "Diagnostics"), "tr", 35, true)
+	# Diagnostics is docked by Diagnostics._dock_panel so showing it cannot
+	# shove Variables/Timeline onto sketch wall-press samples (topic_labels).
 	return out
 
 

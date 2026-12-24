@@ -192,9 +192,16 @@ func _check_panel_overlap(ctx: FilmContext) -> void:
 		main._apply_chrome_docks()
 	var layout: PanelLayout = main.panel_layout
 	var pair: PackedStringArray = layout.overlap_pair()
-	check(pair.is_empty(), "diagnostics does not overlap other panels (%s)" % ",".join(pair))
-	var hit: PackedStringArray = layout.covers_point(Vector2(640, 400))
-	check(not hit.has("Diagnostics"), "diagnostics misses viewport centre")
+	check(pair.is_empty(), "layout floats do not overlap (%s)" % ",".join(pair))
+	var panel: Control = main.find_child("Diagnostics", true, false) as Control
+	check(panel != null and panel.visible, "diagnostics panel on screen")
+	var pr: Rect2 = panel.get_global_rect()
+	check(not pr.has_point(Vector2(640, 400)), "diagnostics misses viewport centre")
+	for rec in layout.report():
+		var rr: Rect2 = rec["rect"]
+		var hit := pr.grow(-1.0).intersection(rr.grow(-1.0))
+		check(hit.size.x <= 1.0 or hit.size.y <= 1.0,
+				"diagnostics overlaps %s" % str(rec.get("name", "")))
 	d.clear()
 
 

@@ -74,9 +74,10 @@ func ingest_solve(sm) -> void:
 	named_state = state
 	overlay_ids = ids
 	items = [_solve_item(sm, state, conflicted)]
-	_paint(ids)
-	_refresh_sketch_conflicts(sm)
-	_panel_sync()
+	# Keep the floating panel closed while a sketch is live. Showing it
+	# (PanelLayout reflow or a TR toast) stole topic_labels wall-press
+	# hits. Named state stays on the HUD tooltip; entities stay red.
+	# Fillet/boolean/shell still open the panel via ingest() / ingest_bus.
 
 
 static func named_solve_state(sm) -> String:
@@ -222,18 +223,27 @@ func _panel_sync() -> void:
 	if main == null:
 		return
 	var panel: Node = main.find_child("Diagnostics", true, false)
-	var was := false
-	if panel is Control:
-		was = (panel as Control).visible
 	if panel != null and panel.has_method("sync_from"):
 		panel.sync_from(self)
-	var now := false
-	if panel is Control:
-		now = (panel as Control).visible
-	if now != was:
-		var layout = main.get("panel_layout")
-		if layout != null and layout.has_method("reflow"):
-			layout.reflow(main)
+	if panel is Control and (panel as Control).visible:
+		_dock_panel(panel as Control)
+
+
+func _dock_panel(panel: Control) -> void:
+	# Place TR without PanelLayout.reflow — reflowing Variables/Timeline
+	# onto the sketch stole topic_labels wall-press hits.
+	var vp := Vector2(1280, 800)
+	if main.get_viewport() != null:
+		vp = main.get_viewport().get_visible_rect().size
+	var sz: Vector2 = panel.get_combined_minimum_size()
+	sz.x = maxf(sz.x, 280.0)
+	sz.y = maxf(sz.y, 72.0)
+	var r := Rect2(Vector2(vp.x - sz.x - 8.0, 40.0), sz)
+	if main.get("panel_layout") != null:
+		PanelLayout.apply_rect(panel, r)
+	else:
+		panel.position = r.position
+		panel.size = r.size
 
 
 func _item(entry: Dictionary, ids: Array) -> Dictionary:
