@@ -1,5 +1,7 @@
 #include "sx/variables.hpp"
 
+#include "sx/exact_value.hpp"
+
 #include <cctype>
 #include <functional>
 #include <set>
@@ -10,115 +12,9 @@ using nlohmann::json;
 namespace sx {
 namespace {
 
-using Lookup = std::function<double(const std::string&)>;
-
-struct Parser {
-    const std::string& s;
-    Lookup lookup;
-    size_t i = 0;
-
-    Parser(const std::string& expr, Lookup lu) : s(expr), lookup(std::move(lu)) {}
-
-    void skip() {
-        while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i]))) ++i;
-    }
-
-    [[noreturn]] void error(const std::string& msg) const {
-        throw std::runtime_error("expression error: " + msg + " at pos " +
-                                 std::to_string(i));
-    }
-
-    double parse() {
-        skip();
-        double v = expr();
-        skip();
-        if (i != s.size()) error("unexpected trailing input");
-        return v;
-    }
-
-    double expr() {
-        double v = term();
-        for (;;) {
-            skip();
-            if (i < s.size() && s[i] == '+') {
-                ++i;
-                v += term();
-            } else if (i < s.size() && s[i] == '-') {
-                ++i;
-                v -= term();
-            } else
-                break;
-        }
-        return v;
-    }
-
-    double term() {
-        double v = factor();
-        for (;;) {
-            skip();
-            if (i < s.size() && s[i] == '*') {
-                ++i;
-                v *= factor();
-            } else if (i < s.size() && s[i] == '/') {
-                ++i;
-                double d = factor();
-                if (d == 0.0) error("division by zero");
-                v /= d;
-            } else
-                break;
-        }
-        return v;
-    }
-
-    double factor() {
-        skip();
-        if (i < s.size() && s[i] == '-') {
-            ++i;
-            return -factor();
-        }
-        return primary();
-    }
-
-    double primary() {
-        skip();
-        if (i >= s.size()) error("unexpected end of expression");
-
-        if (s[i] == '(') {
-            ++i;
-            double v = expr();
-            skip();
-            if (i >= s.size() || s[i] != ')') error("expected ')'");
-            ++i;
-            return v;
-        }
-
-        if (std::isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.') {
-            size_t start = i;
-            while (i < s.size() &&
-                   (std::isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.'))
-                ++i;
-            try {
-                return std::stod(s.substr(start, i - start));
-            } catch (...) {
-                error("invalid number");
-            }
-        }
-
-        if (std::isalpha(static_cast<unsigned char>(s[i])) || s[i] == '_') {
-            size_t start = i;
-            ++i;
-            while (i < s.size() &&
-                   (std::isalnum(static_cast<unsigned char>(s[i])) || s[i] == '_'))
-                ++i;
-            return lookup(s.substr(start, i - start));
-        }
-
-        error("unexpected character");
-    }
-};
-
-double eval_with_lookup(const std::string& expr, Lookup lookup) {
-    return Parser(expr, std::move(lookup)).parse();
+double eval_with_lookup(const std::string& expr,
+                        const std::function<double(const std::string&)>& lookup) {
+    return eval_exact_expr(expr, lookup, ExactKind::Scalar);
 }
 
 void resolve_value(json& j, const std::map<std::string, double>& env) {
@@ -228,20 +124,9 @@ double num_param(const json& params, const char* key, double def,
         if (!s.empty() && s[0] == '=') return eval_expression(s.substr(1), env);
         // Accept plain numeric strings (e.g. "12.5") as numbers.
         // We require full consumption (ignoring trailing whitespace).
-        try {
-            size_t pos = 0;
-            double val = std::stod(s, &pos);
-            // Skip any trailing whitespace
-            while (pos < s.size() &&
-                   std::isspace(static_cast<unsigned char>(s[pos]))) {
-                ++pos;
-            }
-            if (pos == s.size()) return val;
-        } catch (...) {
-            // fallthrough to error below
-        }
-        throw std::runtime_error(std::string("param '") + key +
-                                 "' string must be a number or start with '=' for expression");
+        auto parsed = parse_exact(s, env, ExactKind::Length);
+        if (parsed.ok) return parsed.value;
+        throw std::runtime_error(std::string("param '") + key + "': " + parsed.error);
     }
     throw std::runtime_error(std::string("param '") + key + "' is not numeric");
 }

@@ -60,6 +60,8 @@ var _draft_spin: SpinBox
 var _contour_bar: HBoxContainer
 var _selected_contours: Array = []  # int indices; empty = all
 var _dim_spin: SpinBox
+## Last text ExactField accepted from DimSpin / hidden dim_value.
+var last_committed_text := ""
 var _extrude_btn: Button
 var _distance_label: Label
 var _extrude_readout: Label
@@ -207,6 +209,7 @@ func _build_finish_bar() -> void:
 	# SpinBox cannot park the caret at column 0.
 	_dim_spin.update_on_text_changed = true
 	_dim_spin.tooltip_text = "Distance / radius — tracks the rubber-band while drawing; type to lock, Enter commits"
+	_dim_spin.set_meta("sx_exact_kind", "length")
 	_fit_spin(_dim_spin)
 	_radius_label = Label.new()
 	_radius_label.name = "RadiusLabel"
@@ -360,6 +363,7 @@ func _build_finish_bar() -> void:
 	_thin_spin.value = 0
 	_thin_spin.suffix = "mm"
 	_thin_spin.tooltip_text = "Thin wall (0 = solid closed profile)"
+	_thin_spin.set_meta("sx_exact_kind", "length")
 	_fit_spin(_thin_spin)
 	_thin_spin.value_changed.connect(func(_v: float) -> void: _refresh_thin_badge())
 	_finish_end_row.add_child(_thin_spin)
@@ -394,6 +398,7 @@ func _build_finish_bar() -> void:
 	_draft_spin.value = 15
 	_draft_spin.suffix = "°"
 	_draft_spin.tooltip_text = "Draft angle (degrees, inward)"
+	_draft_spin.set_meta("sx_exact_kind", "angle")
 	_fit_spin(_draft_spin)
 	_finish_end_row.add_child(_draft_spin)
 	_apply_draft_visibility()
@@ -1196,27 +1201,36 @@ func _on_dim_focus_exited() -> void:
 
 
 func _on_dim_text_submitted(raw: String) -> void:
-	var parsed: Variant = _parse_dim_text(raw)
-	if parsed == null:
+	var body := _strip_spin_chrome(_dim_spin, raw)
+	var parsed: Dictionary = ExactField.parse(body, ExactField.active_env(), "length")
+	if not bool(parsed.get("ok", false)):
 		# Do not call apply() and do not emit dim_submitted. SpinBox still
 		# parses the same signal on a deferred connection and would store a
 		# truncated number; put the previous value back after that.
 		var keep := _dim_last_good if _dim_last_good >= 0.0 else (
 				_dim_spin.value if _dim_spin != null else 0.0)
 		_dim_rejecting = true
+		if _dim_spin != null:
+			ExactField.show_error(_dim_spin, str(parsed.get("error", "bad number")))
 		dim_rejected.emit(raw)
 		_restore_rejected_dim.call_deferred(keep)
 		return
 	if _dim_spin == null:
 		return
-	_dim_last_good = float(parsed)
+	ExactField.clear_error(_dim_spin)
+	var v := float(parsed.get("value", 0.0))
+	last_committed_text = str(parsed.get("text", body))
+	_dim_last_good = v
 	_dim_syncing = true
-	_dim_spin.value = float(parsed)
+	var keep_step := _dim_spin.step
+	_dim_spin.step = 0.0
+	_dim_spin.value = v
+	_dim_spin.step = keep_step
 	_dim_syncing = false
 	# value_changed is skipped while syncing, and the slot radius is the blank
 	# before the first centre (no single-DOF preview yet).
-	_apply_slot_radius(float(parsed))
-	dim_submitted.emit(float(parsed))
+	_apply_slot_radius(v)
+	dim_submitted.emit(v)
 	release_dim_focus()
 	_hand_keys_to_viewport()
 
@@ -1238,6 +1252,10 @@ func _parse_dim_text(raw: String) -> Variant:
 
 func _parse_spin_text(spin: SpinBox, raw: String) -> Variant:
 	return SxUi.parsed_spin_value(spin, raw)
+
+
+func _strip_spin_chrome(spin: SpinBox, raw: String) -> String:
+	return ExactField.strip_chrome(spin, raw)
 
 
 ## Across-flats reads the typed length as AF. Circle keeps a radius number; the

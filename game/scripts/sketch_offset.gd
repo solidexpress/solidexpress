@@ -73,6 +73,7 @@ func build(parent: Control) -> void:
 	_distance_spin.custom_arrow_step = 0.1
 	_distance_spin.value = distance
 	_distance_spin.suffix = "mm"
+	_distance_spin.set_meta("sx_exact_kind", "length")
 	_distance_spin.custom_minimum_size = Vector2(UiScale.px(120), 0)
 	_distance_spin.set_meta("sx_auto", "offset:Distance")
 	_distance_spin.value_changed.connect(_on_distance)
@@ -233,10 +234,9 @@ func _pull_typed_distance() -> void:
 	# Prefer the LineEdit so a typed 2.54 lands as 2.54, not the last
 	# committed SpinBox value. Programmatic value=0 (rung-7 refuse) syncs
 	# the LineEdit in _on_distance so leftover "5" cannot revive 5 mm.
-	var parsed: Variant = SxUi.parsed_spin_value(_distance_spin)
-	if parsed != null:
-		_distance_spin.set_value_no_signal(float(parsed))
-		distance = float(parsed)
+	var parsed: Dictionary = ExactField.commit(_distance_spin, ExactField.active_env(), "length")
+	if bool(parsed.get("ok", false)):
+		distance = float(parsed.get("value", distance))
 		return
 	distance = _distance_spin.value
 
