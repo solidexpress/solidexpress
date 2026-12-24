@@ -2761,8 +2761,6 @@ func _sketch_state(sm) -> Dictionary:
 			var info: Dictionary = sm.sketch.entity_info(id)
 			info["id"] = str(id)
 			entities.append(_jsonify(info))
-			if entities.size() >= 80:
-				break
 		if sm.sketch.has_method("constraint_ids"):
 			for cid in sm.sketch.constraint_ids():
 				var cinfo: Dictionary = sm.sketch.constraint_info(str(cid))

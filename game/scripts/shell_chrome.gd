@@ -221,6 +221,18 @@ func _refuse(message: String) -> void:
 		_field.text = _mm_text(_last_mm)
 	status.emit(message)
 	_release_field()
+	var tree := get_tree()
+	if tree == null:
+		return
+	var main := tree.root.find_child("Main", true, false)
+	if main != null and main.has_method("_ensure_command_bus"):
+		var bus: CommandBus = main._ensure_command_bus()
+		var extra := {}
+		if message.contains("planar"):
+			extra["code"] = "shell.planar"
+		elif message.contains("half the"):
+			extra["code"] = "shell.thickness"
+		bus.refuse("shell", message, extra)
 
 
 ## A focused thickness LineEdit swallows KEY_K before section toggle.

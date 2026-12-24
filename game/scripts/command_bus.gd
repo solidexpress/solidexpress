@@ -14,8 +14,10 @@ var running_name := ""
 var last_result: Dictionary = {}
 var last_diff: Dictionary = {}
 var last_status := ""
-## {command, message, ids, state} — ids/state filled by pass F1.
+## {command, message, ids, state, code} — ids/state from F1; code from F5.
 var failure_log: Array = []
+## Last structured refusal produced during apply(); apply returns this instead of _ok().
+var _pending_refusal: Dictionary = {}
 ## Sketch entity clipboard (moved off SketchMode).
 var _entity_clipboard: Array = []
 var _entity_clipboard_cut := false
@@ -25,6 +27,7 @@ var _context_menu: PopupMenu
 var _sel_undo: Array = []
 ## Last committed topo ids (next-tool pre-fill).
 var last_select_ids: PackedStringArray = PackedStringArray()
+var mcp
 
 
 func bind(node: Node) -> void:
@@ -127,10 +130,26 @@ func run_batch(cmds: Array) -> Dictionary:
 		if str(spec.get("undo", "none")) != "none":
 			undo_n += 1
 	if failed == "":
-		return {"ok": true, "count": n_ok, "rolled_back": false}
+		return {"ok": true, "count": n_ok, "rolled_back": false, "failed_index": -1}
+	var err: Dictionary = last_result.duplicate(true)
 	for _i in undo_n:
 		run("undo", {})
-	return {"ok": false, "count": n_ok, "rolled_back": true, "failed": failed}
+	return {
+		"ok": false,
+		"count": n_ok,
+		"rolled_back": true,
+		"failed": failed,
+		"failed_index": n_ok,
+		"error": err,
+		"code": str(err.get("code", "batch.failed")),
+		"message": str(err.get("message", failed)),
+		"state": str(err.get("state", "")),
+		"ids": err.get("ids", []),
+	}
+
+
+func run_commands(cmds: Array) -> Dictionary:
+	return run_batch(cmds)
 
 
 func try_key(event: InputEventKey, context: String) -> bool:
@@ -298,6 +317,14 @@ func _register_all() -> void:
 	_register("rail.loft", "Sketch", "Rail Loft", "part", Callable(self, "_apply_rail_loft"))
 	_register("view.backdrop", "View", "Backdrop", "none", Callable(self, "_apply_backdrop"), [_arg("id", "enum")])
 	_register("view.temp_axes", "View", "Temp axes", "none", Callable(self, "_apply_temp_axes"))
+	_register("run_commands", "Model", "run_commands", "part", Callable(self, "_apply_run_commands"), [
+		_arg("commands", "list"),
+	])
+	_register("history.list", "Model", "history.list", "none", Callable(self, "_apply_history_list"))
+	if mcp == null:
+		mcp = (load("res://scripts/command_mcp.gd") as Script).new()
+	mcp.bind(self)
+	_maybe_start_mcp_stdio()
 
 
 func _sm() -> SketchMode:
@@ -381,14 +408,62 @@ func _diff_nested(a: Variant, b: Variant, path: String, out: PackedStringArray) 
 
 
 func _ok(extra: Dictionary = {}) -> Dictionary:
-	var out := {"ok": true, "handled": true, "ids": [], "state": ""}
+	_pending_refusal = {}
+	var out := {"ok": true, "handled": true, "ids": [], "state": "", "code": ""}
 	out.merge(extra, true)
 	return out
+
+
+func _code_of(name: String, message: String, state: String) -> String:
+	if state != "":
+		return state.to_lower().replace(" ", "_").replace("'", "")
+	var m := message.to_lower()
+	if m.contains("50%") or m.contains("would remove"):
+		return "cut.fraction"
+	if m.contains("open shell"):
+		return "cut.open_shell"
+	if m.contains("whole body") or m.contains("removed nothing"):
+		return "cut.empty"
+	if m.contains("limit") and m.contains("fillet"):
+		return "fillet.limit"
+	if m.contains("planar face"):
+		return "shell.planar"
+	if m.contains("half the") and m.contains("shell"):
+		return "shell.thickness"
+	if m.contains("one face") or (m.contains("mate") and m.contains("two")):
+		return "mate.incomplete"
+	if name != "":
+		return "%s.failed" % name
+	return "command.failed"
+
+
+func refuse(command: String, message: String, extra: Dictionary = {}) -> Dictionary:
+	var args: Dictionary = extra.duplicate()
+	if not args.has("code") or str(args.get("code", "")) == "":
+		args["code"] = _code_of(command, message, str(args.get("state", "")))
+	return _fail(command, message, args)
+
+
+func take_refusal() -> Dictionary:
+	if _pending_refusal.is_empty():
+		return {}
+	var r: Dictionary = _pending_refusal.duplicate(true)
+	_pending_refusal = {}
+	return r
+
+
+func _finish_apply(_command: String, extra: Dictionary = {}) -> Dictionary:
+	if not _pending_refusal.is_empty():
+		return take_refusal()
+	return _ok(extra)
 
 
 func _fail(name: String, message: String, args: Dictionary = {}) -> Dictionary:
 	var ids: Array = _ids_of(args.get("ids", []))
 	var state := str(args.get("state", ""))
+	var code := str(args.get("code", ""))
+	if code == "":
+		code = _code_of(name, message, state)
 	var r := {
 		"ok": false,
 		"handled": true,
@@ -396,8 +471,10 @@ func _fail(name: String, message: String, args: Dictionary = {}) -> Dictionary:
 		"message": message,
 		"ids": ids,
 		"state": state,
+		"code": code,
 		"args": args,
 	}
+	_pending_refusal = r
 	_append_failure(name, r)
 	last_result = r
 	return r
@@ -421,6 +498,7 @@ func _append_failure(name: String, result: Dictionary) -> void:
 		"message": str(result.get("message", "")),
 		"ids": _ids_of(result.get("ids", [])),
 		"state": str(result.get("state", "")),
+		"code": str(result.get("code", "")),
 	}
 	var args: Variant = result.get("args", {})
 	if args is Dictionary and (args as Dictionary).has("radius"):
@@ -457,11 +535,13 @@ func _normalize(name: String, raw: Variant) -> Dictionary:
 			d["ids"] = []
 		if not d.has("state"):
 			d["state"] = ""
+		if not d.has("code"):
+			d["code"] = "" if bool(d.get("ok", true)) else _code_of(name, str(d.get("message", "")), str(d.get("state", "")))
 		d["command"] = name
 		return d
 	if raw is bool:
-		return {"ok": raw, "handled": true, "command": name, "ids": [], "state": ""}
-	return {"ok": true, "handled": true, "command": name, "value": raw, "ids": [], "state": ""}
+		return {"ok": raw, "handled": true, "command": name, "ids": [], "state": "", "code": "" if raw else "%s.failed" % name}
+	return {"ok": true, "handled": true, "command": name, "value": raw, "ids": [], "state": "", "code": ""}
 
 
 func _emit_status(text: String) -> void:
@@ -762,7 +842,7 @@ func _apply_extrude(args: Dictionary) -> Dictionary:
 			args.get("selected_contours", []),
 			float(args.get("draft_deg", 0.0)),
 			bool(args.get("draft_inward", true)))
-	return _ok()
+	return _finish_apply("extrude")
 
 
 func _apply_revolve(args: Dictionary) -> Dictionary:
@@ -770,7 +850,7 @@ func _apply_revolve(args: Dictionary) -> Dictionary:
 	if sm == null:
 		return _fail("revolve", "no sketch")
 	sm.finish_revolve(float(args.get("angle", TAU)), str(args.get("op", "new")))
-	return _ok()
+	return _finish_apply("revolve")
 
 
 func _apply_loft(args: Dictionary) -> Dictionary:
@@ -789,8 +869,8 @@ func _apply_fillet(_args: Dictionary) -> Dictionary:
 		vi.ops_panel.arm_or_apply_fillet()
 		vi._sync_strip_dressup_radius()
 	else:
-		vi.status.emit("Fillet: open Modify panel")
-	return _ok()
+		return refuse("fillet", "Fillet: open Modify panel")
+	return _finish_apply("fillet")
 
 
 func _apply_remove_constraint(args: Dictionary) -> Dictionary:
@@ -810,20 +890,22 @@ func _apply_chamfer(_args: Dictionary) -> Dictionary:
 		vi.ops_panel.arm_or_apply_chamfer()
 		vi._sync_strip_dressup_radius()
 	else:
-		vi.status.emit("Chamfer: open Modify panel")
-	return _ok()
+		return refuse("chamfer", "Chamfer: open Modify panel")
+	return _finish_apply("chamfer")
 
 
 func _apply_boolean(args: Dictionary) -> Dictionary:
 	_vi()._ctx_boolean(str(args.get("op", "fuse")))
-	return _ok()
+	return _finish_apply("boolean")
 
 
 func _apply_hole(_args: Dictionary) -> Dictionary:
 	var ops = main.get("ops_panel")
 	if ops == null:
-		return _ok({"handled": false})
-	return _ok({"handled": bool(ops._apply_hole())})
+		return refuse("hole", "Hole: no panel")
+	if not bool(ops._apply_hole()):
+		return _finish_apply("hole") if not _pending_refusal.is_empty() else refuse("hole", "Hole failed")
+	return _ok({"handled": true})
 
 
 func _apply_hole_place(_args: Dictionary) -> Dictionary:
@@ -842,7 +924,7 @@ func _apply_hole_wizard(_args: Dictionary) -> Dictionary:
 
 func _apply_shell(args: Dictionary) -> Dictionary:
 	_vi().apply_shell_thickness(float(args.get("mm", 0.0)))
-	return _ok()
+	return _finish_apply("shell")
 
 
 func _apply_section(_args: Dictionary) -> Dictionary:
@@ -1067,6 +1149,28 @@ func _apply_temp_axes(_args: Dictionary) -> Dictionary:
 	return _ok()
 
 
+func _apply_run_commands(args: Dictionary) -> Dictionary:
+	return run_batch(args.get("commands", []))
+
+
+func _apply_history_list(_args: Dictionary) -> Dictionary:
+	var labels: PackedStringArray = PackedStringArray()
+	var redo: PackedStringArray = PackedStringArray()
+	var rev := 0
+	var sm := _sm()
+	var view = _view()
+	if sm != null and sm.active and sm.has_method("undo_labels"):
+		labels = sm.undo_labels()
+	elif view != null and view.doc != null:
+		if view.doc.has_method("undo_labels"):
+			labels = view.doc.undo_labels()
+		if view.doc.has_method("redo_labels"):
+			redo = view.doc.redo_labels()
+		if view.doc.has_method("revision"):
+			rev = int(view.doc.revision())
+	return _ok({"undo": labels, "redo": redo, "revision": rev})
+
+
 func has_entity_clipboard() -> bool:
 	return not _entity_clipboard.is_empty()
 
@@ -1105,6 +1209,7 @@ func refuse_extrude(sm: SketchMode, msg: String) -> void:
 		sm.status.emit(msg)
 	sm.arm_refusal_exit_ladder()
 	sm._reassert_camera()
+	refuse("extrude", msg, {"state": "Inconsistent"})
 
 
 func body_volume(sm: SketchMode, body_id: String) -> float:
@@ -1146,3 +1251,16 @@ func cut_refusal(before: float, after: float) -> String:
 	if removed > before * SketchMode.CUT_MAX_REMOVED_FRACTION:
 		return "Cut would remove %d%% of the body — the contour covers most of it. Nothing was cut." % int(round(100.0 * removed / before))
 	return ""
+
+
+func _maybe_start_mcp_stdio() -> void:
+	if main == null or OS.get_environment("SX_MCP") != "1":
+		return
+	if main.get_node_or_null("McpStdio") != null:
+		return
+	var scr: Script = load("res://scripts/mcp_stdio.gd") as Script
+	if scr == null:
+		return
+	var host: Node = scr.new()
+	host.name = "McpStdio"
+	main.add_child(host)

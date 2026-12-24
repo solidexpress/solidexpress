@@ -1371,7 +1371,7 @@ func finish_revolve(angle: float = TAU, op: String = "new") -> void:
 		return
 	var cut_tgt := _boolean_target_fid()
 	if op != "new" and cut_tgt == "":
-		status.emit("No target body — sketch on a face to cut/fuse")
+		status.emit("No target body — sketch on a face to cut/fuse"); _ensure_command_bus().refuse("revolve", "No target body — sketch on a face to cut/fuse", {"state": "Inconsistent"})
 		return
 	if cut_tgt != "":
 		target_fid = cut_tgt

@@ -461,7 +461,11 @@ func _resolve_mate_b(body: String, face_b: String) -> void:
 
 func _finish_mate(instance_a: String, face_a: String, instance_b: String, face_b: String) -> void:
 	if face_a == "" or face_b == "":
-		status.emit("Mate: click two edges" if _is_edge_mate() else "Mate: click two faces")
+		var msg := "Mate: click two edges" if _is_edge_mate() else "Mate: click two faces"
+		status.emit(msg)
+		var main := get_tree().root.find_child("Main", true, false) if get_tree() != null else null
+		if main != null and main.has_method("_ensure_command_bus"):
+			main._ensure_command_bus().refuse("assembly.mate", msg, {"code": "mate.incomplete"})
 		return
 	# Kernel moves instance_b. A ground second pick with an instance first pick
 	# swaps so the instance is the moving side.
