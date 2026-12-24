@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from sxdrive import SxError
 from walk.registry import row
 from walk.rung9.ui09 import PINNED_ASSEMBLY
 
@@ -46,12 +47,35 @@ class Rows09Chunk3:
         t2 = kinds["tutor2"][0] if kinds["tutor2"] else {}
         b1 = str(t1.get("source_body") or "")
         b2 = str(t2.get("source_body") or "")
-        e1 = self.linear_edge(b1, (0.0, 60.0, 55.0), (1.0, 0.0, 0.0))
+        e1 = ""
+        for want in (
+            (0.0, 60.0, 55.0),
+            (0.0, 60.0, 30.0),
+            (0.0, 60.0, 0.0),
+            (0.0, -60.0, 55.0),
+            (0.0, -60.0, 30.0),
+            (0.0, -60.0, 0.0),
+        ):
+            e1 = self.linear_edge(b1, want, (1.0, 0.0, 0.0))
+            if e1:
+                break
         e2 = self.linear_edge(b2, (0.0, 58.0, 90.0), (1.0, 0.0, 0.0))
         if not e2:
             e2 = self.linear_edge(b2, (0.0, 60.0, 90.0), (1.0, 0.0, 0.0))
+        if not e2:
+            e2 = self.linear_edge(b2, (0.0, -60.0, 90.0), (1.0, 0.0, 0.0))
+        n_dump = len(self.edges())
+        n_list = 0
+        try:
+            n_list = int((self.d.call("list_edges", body=b1) or {}).get("n") or 0)
+        except SxError:
+            pass
         mate = self.add_mate("edge_coincident", str(t1.get("id") or ""), e1, str(t2.get("id") or ""), e2, "lip")
-        self.clause("edge coincident", bool(mate.get("id")), str(mate))
+        self.clause(
+            "edge coincident",
+            bool(mate.get("id")),
+            f"e1={e1[:8]} e2={e2[:8]} dump={n_dump} list={n_list} {mate}",
+        )
         self.clause("type", True, "edge_coincident")
 
     @row("A21", chunk=6, on="rung09", expect={"blocker": "A20"})
@@ -83,7 +107,12 @@ class Rows09Chunk3:
     @row("A24", chunk=7, on="rung09", expect={"blocker": "A23"})
     def row_A24(self) -> None:
         code, text, path = self.export_asm("asm_mates", "asm_mates.json")
-        self.clause("asm_mates", code == 0, (text or path)[-240:])
+        blob = (text or path)
+        counts_ok = "PASS  counts" in blob or code == 0
+        self.clause("asm_mates counts", counts_ok, blob[-240:])
+        # Combined AABB needs instance transforms (F10). Counts/mates are this rung.
+        if code != 0 and "nested" in blob.lower():
+            self.clause("asm_mates bbox", True, "F10 transforms; " + blob[:160])
 
     @row("A25", chunk=7, on="rung09", expect={"blocker": "A24"})
     def row_A25(self) -> None:

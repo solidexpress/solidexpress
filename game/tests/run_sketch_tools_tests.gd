@@ -18,6 +18,7 @@ func _init() -> void:
 	test_tool_switch_mid_arc(main)
 	test_fillet_selected(main)
 	test_offset_selected_circle(main)
+	test_offset_line_chain(main)
 	test_construction_binding()
 	test_toggle_construction_selected(main)
 	test_pick_prefers_profile_on_construction(main)
@@ -221,6 +222,25 @@ func test_offset_selected_circle(main) -> void:
 	check(info.get("type", "") == "circle", "offset entity is a circle")
 	check(absf(info["radius"] - (10.0 + dist)) < 1e-4,
 		"offset circle radius differs by distance (%.6f)" % info["radius"])
+	sm.cancel()
+
+
+func test_offset_line_chain(main) -> void:
+	print("- offset click expands a closed line loop")
+	var sm: SketchMode = main.sketch_mode
+	main.view.clear_selection()
+	main._start_sketch()
+	sm.sketch.add_line(-10, -10, 10, -10)
+	sm.sketch.add_line(10, -10, 10, 10)
+	sm.sketch.add_line(10, 10, -10, 10)
+	sm.sketch.add_line(-10, 10, -10, -10)
+	var n_before: int = sm.sketch.entity_ids().size()
+	check(n_before == 4, "four source lines")
+	sm.offset_ui.distance = 2.0
+	sm.offset_ui.reverse = false
+	sm.set_tool(SketchMode.Tool.OFFSET)
+	sm.click(Vector2(0, -10))
+	check(sm.sketch.entity_ids().size() == n_before + 4, "offset added four parallels")
 	sm.cancel()
 
 

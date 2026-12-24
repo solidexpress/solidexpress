@@ -559,7 +559,9 @@ PackedStringArray SxDocument::get_face_ids(const String& body_id) const {
     PackedStringArray out;
     const sx::Body* b = doc_->body(parse_id(body_id));
     if (!b) return out;
-    for (const auto& fid : b->subshape_ids.at(sx::EntityKind::Face))
+    auto it = b->subshape_ids.find(sx::EntityKind::Face);
+    if (it == b->subshape_ids.end()) return out;
+    for (const auto& fid : it->second)
         out.push_back(to_gd(fid.str()));
     return out;
 }
@@ -573,7 +575,9 @@ PackedStringArray SxDocument::get_edge_ids(const String& body_id) const {
     PackedStringArray out;
     const sx::Body* b = doc_->body(parse_id(body_id));
     if (!b) return out;
-    for (const auto& eid : b->subshape_ids.at(sx::EntityKind::Edge))
+    auto it = b->subshape_ids.find(sx::EntityKind::Edge);
+    if (it == b->subshape_ids.end()) return out;
+    for (const auto& eid : it->second)
         out.push_back(to_gd(eid.str()));
     return out;
 }

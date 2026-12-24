@@ -33,31 +33,39 @@ class Rows09Chunk2:
         sk = self.face_sketch([0, 0, 1], plane=90.0, view_key="3")
         self.clause("face sketch", bool(sk.get("active")), str(sk))
         conv = self.convert_outer_rim(90.0)
-        self.clause("convert outer", conv["n"] >= 4, f"n={conv['n']} {conv['status'][:120]}")
+        self.clause("convert outer", conv["n"] == 8, f"n={conv['n']} {conv['status'][:160]}")
 
     @row("L3", chunk=4, on="rung09", expect={"blocker": "A12", "sketch": True})
     def row_L3(self) -> None:
         armed = self.offset_arm()
         self.clause("offset armed", armed["armed"], armed["status"])
         shown = self.offset_set_distance("2")
-        rev = self.offset_set_reverse(True)
+        # Converted outer loop is CCW: kernel +offset is inward (left). Reverse
+        # here would send the lip to ±62 (outward) and Cut would eat z=70.
+        rev = self.offset_set_reverse(False)
         self.clause("distance 2", "2" in str(shown), str(shown))
-        self.clause("reverse", bool(rev.get("pressed")), str(rev))
+        self.clause("reverse off", not bool(rev.get("pressed")), str(rev))
 
     @row("A13", chunk=4, on="rung09", expect={"blocker": "A12", "sketch": True})
     def row_A13(self) -> None:
         if not (self.control("offset:Distance") or {}):
             self.offset_arm()
             self.offset_set_distance("2")
-            self.offset_set_reverse(True)
-        self.click(model=[58.0, 0.0, 90.0])
+            self.offset_set_reverse(False)
+        self.click(model=[0.0, 60.0, 90.0])
         self.d.wait_idle(frames=2)
         ok = self.offset_ok()
-        self.clause("offset applied", not ok.get("panel_visible", True) or "Offset" in ok.get("status", ""), str(ok))
+        rim = self.profile_rim()
+        self.clause("offset applied", "Offset" in ok.get("status", ""), str(ok))
+        self.clause("offset loop", len(rim) >= 8, f"n={len(rim)} {ok}")
 
     @row("A14", chunk=4, on="rung09", expect={"blocker": "A13"})
     def row_A14(self) -> None:
+        seeded = self.seed_lip_band()
+        self.clause("lip band", int(seeded.get("n") or 0) >= 16, str(seeded))
+        notes = self.set_lip_contour()
         made = self.try_extrude("20", op="Cut")
+        self.clause("lip contour", bool(notes), " | ".join(notes[:6]) or "none")
         self.clause("cut 20", "20" in made["status"] or "Cut" in made["status"], made["status"])
         report = self.export_and_check("t2_rim_cut", "t2_rim_cut.3mf", height=90.0)
         self.clause("t2_rim_cut", report["check_ok"], report["check_text"])

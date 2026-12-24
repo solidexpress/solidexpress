@@ -43,7 +43,9 @@ BodyMesh tessellate_body(const Document& doc, const EntityId& body_id,
 
     sx::occt::ShapeIndexedMap face_map;
     TopExp::MapShapes(work, TopAbs_FACE, face_map);
-    const auto& face_ids = b->subshape_ids.at(EntityKind::Face);
+    static const std::vector<EntityId> kEmptyIds;
+    auto fit = b->subshape_ids.find(EntityKind::Face);
+    const auto& face_ids = fit != b->subshape_ids.end() ? fit->second : kEmptyIds;
 
     for (int fi = 1; fi <= face_map.Extent(); ++fi) {
         const TopoDS_Face face = TopoDS::Face(face_map(fi));
@@ -51,6 +53,7 @@ BodyMesh tessellate_body(const Document& doc, const EntityId& body_id,
         Handle(Poly_Triangulation) tri = BRep_Tool::Triangulation(face, loc);
         if (tri.IsNull()) continue;
 
+        if (static_cast<size_t>(fi - 1) >= face_ids.size()) continue;
         FaceMesh fm;
         fm.face = face_ids[static_cast<size_t>(fi - 1)];
         const gp_Trsf& trsf = loc.Transformation();
@@ -93,9 +96,11 @@ BodyMesh tessellate_body(const Document& doc, const EntityId& body_id,
     // Edge polylines from the triangulation (for wireframe overlay).
     sx::occt::ShapeIndexedMap edge_map;
     TopExp::MapShapes(work, TopAbs_EDGE, edge_map);
-    const auto& edge_ids = b->subshape_ids.at(EntityKind::Edge);
+    auto eit = b->subshape_ids.find(EntityKind::Edge);
+    const auto& edge_ids = eit != b->subshape_ids.end() ? eit->second : kEmptyIds;
 
     for (int ei = 1; ei <= edge_map.Extent(); ++ei) {
+        if (static_cast<size_t>(ei - 1) >= edge_ids.size()) continue;
         const TopoDS_Edge edge = TopoDS::Edge(edge_map(ei));
         BodyMesh::EdgeLine el;
         el.edge = edge_ids[static_cast<size_t>(ei - 1)];
