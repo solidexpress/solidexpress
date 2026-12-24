@@ -13,7 +13,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <limits>
+#include <string>
 
 namespace sx::naming {
 
@@ -110,7 +112,31 @@ double match_cost(const Signature& a, const Signature& b) {
 // width costs roughly 1.5.
 constexpr double kMaxCost = 2.0;
 
+int qint(double v, double scale) {
+    return static_cast<int>(std::lround(v / scale));
+}
+
+void canon_dir(std::array<double, 3>& d) {
+    if (d[0] < -1e-12 || (std::abs(d[0]) <= 1e-12 && d[1] < -1e-12) ||
+        (std::abs(d[0]) <= 1e-12 && std::abs(d[1]) <= 1e-12 && d[2] < 0)) {
+        d[0] = -d[0];
+        d[1] = -d[1];
+        d[2] = -d[2];
+    }
+}
+
 }  // namespace
+
+std::string quantized_key(const Signature& s, EntityKind kind) {
+    std::array<double, 3> d = s.dir;
+    canon_dir(d);
+    char buf[160];
+    std::snprintf(buf, sizeof(buf), "%d|%d|%d,%d,%d|%d|%d,%d,%d",
+                  static_cast<int>(kind), s.geom_type, qint(s.center[0], 0.01),
+                  qint(s.center[1], 0.01), qint(s.center[2], 0.01), qint(s.size, 0.01),
+                  qint(d[0], 1e-4), qint(d[1], 1e-4), qint(d[2], 1e-4));
+    return buf;
+}
 
 std::vector<Signature> signatures(const TopoDS_Shape& shape, EntityKind kind) {
     sx::occt::ShapeIndexedMap map;
@@ -156,10 +182,40 @@ MatchResult match_subshapes(const TopoDS_Shape& old_shape,
                 double c = match_cost(old_sigs[o], new_sigs[n]);
                 if (c < kMaxCost) pairs.push_back({c, o, n});
             }
-        std::sort(pairs.begin(), pairs.end(),
-                  [](const Pair& a, const Pair& b) { return a.cost < b.cost; });
+        std::vector<std::string> new_keys;
+        new_keys.reserve(new_sigs.size());
+        for (const auto& sig : new_sigs) new_keys.push_back(quantized_key(sig, kind));
+        std::vector<std::string> old_keys;
+        old_keys.reserve(n_old);
+        for (size_t o = 0; o < n_old; ++o) old_keys.push_back(quantized_key(old_sigs[o], kind));
+        std::stable_sort(pairs.begin(), pairs.end(),
+                         [&](const Pair& a, const Pair& b) {
+                             if (a.cost != b.cost) return a.cost < b.cost;
+                             if (a.old_idx != b.old_idx) return a.old_idx < b.old_idx;
+                             return new_keys[a.new_idx] < new_keys[b.new_idx];
+                         });
 
         std::vector<bool> old_used(n_old, false), new_used(new_sigs.size(), false);
+        // Exact quantized-key survivors first (creation-history: lowest old_idx).
+        std::vector<size_t> exact_old;
+        for (size_t o = 0; o < n_old; ++o) exact_old.push_back(o);
+        std::stable_sort(exact_old.begin(), exact_old.end());
+        for (size_t o : exact_old) {
+            int hits = 0;
+            size_t hit_n = 0;
+            for (size_t n = 0; n < new_sigs.size(); ++n) {
+                if (new_used[n]) continue;
+                if (old_keys[o] == new_keys[n]) {
+                    ++hits;
+                    hit_n = n;
+                }
+            }
+            if (hits == 1) {
+                old_used[o] = true;
+                new_used[hit_n] = true;
+                ids[hit_n] = it->second[o];
+            }
+        }
         for (const auto& p : pairs) {
             if (old_used[p.old_idx] || new_used[p.new_idx]) continue;
             old_used[p.old_idx] = true;

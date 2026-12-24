@@ -1225,6 +1225,11 @@ bool FeatureGraph::regenerate(Document& doc, std::string* err) {
     // (and their cards) stable. Bodies whose features are gone or suppressed
     // are removed up front; generated_ covers features removed from the
     // timeline since the last regenerate.
+    //
+    // F4-a: replay still assigns ephemeral ids at each replace_body_shape
+    // (primitive → fillet → hole). Snapshot the live finals first and rebind
+    // after a successful pass so UI/MCP refs survive a dimension edit.
+    doc.capture_topo_snapshot();
     std::map<std::string, double> env;
     last_failed_ = {};
     last_error_.clear();
@@ -1235,6 +1240,7 @@ bool FeatureGraph::regenerate(Document& doc, std::string* err) {
     } catch (const std::exception& e) {
         if (err) *err = e.what();
         last_error_ = e.what();
+        doc.discard_topo_snapshot();
         return false;
     }
     // Rollback treats features past the bar exactly like suppressed ones.
@@ -1280,6 +1286,7 @@ bool FeatureGraph::regenerate(Document& doc, std::string* err) {
                 last_result_.state = ResultState::DidntConverge;
             if (last_result_.message.empty()) last_result_.message = last_error_;
             log::error("regenerate stopped at feature " + f.name);
+            doc.discard_topo_snapshot();
             // Stale bodies of features after the failure point would show the
             // previous generation's geometry; drop them.
             bool past_failure = false;
@@ -1299,6 +1306,7 @@ bool FeatureGraph::regenerate(Document& doc, std::string* err) {
     }
     // Selections made after this regen name the ids that exist now. Remember
     // them so a later rollback (a refused fillet) can still resolve that pick.
+    doc.rebind_topo_snapshot();
     cues_.remember_live_edges(*this, doc);
     return true;
 }

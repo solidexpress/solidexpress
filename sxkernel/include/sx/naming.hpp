@@ -32,6 +32,10 @@ struct Signature {
                                               // zero when not meaningful
 };
 
+// Deterministic sort key: quantized geometry (0.01 mm / 1e-4 dir) plus kind.
+// Used to order refs and to break naming-match ties without TopExp order.
+std::string quantized_key(const Signature& s, EntityKind kind);
+
 // Signatures for all subshapes of `kind` in TopExp::MapShapes order (1-based
 // map index i corresponds to element i-1).
 std::vector<Signature> signatures(const TopoDS_Shape& shape, EntityKind kind);

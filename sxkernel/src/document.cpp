@@ -134,6 +134,36 @@ void Document::replace_body_shape(const EntityId& body_id, const TopoDS_Shape& s
     bump_revision();
 }
 
+void Document::capture_topo_snapshot() {
+    topo_snap_.clear();
+    for (const auto& b : bodies_) {
+        if (!b) continue;
+        topo_snap_[b->id] = TopoSnap{b->shape, b->subshape_ids};
+    }
+}
+
+void Document::discard_topo_snapshot() { topo_snap_.clear(); }
+
+void Document::rebind_topo_snapshot() {
+    std::vector<EntityId> released;
+    for (auto& b : bodies_) {
+        if (!b) continue;
+        auto it = topo_snap_.find(b->id);
+        if (it == topo_snap_.end()) continue;
+        auto match = naming::match_subshapes(it->second.shape, it->second.ids, b->shape);
+        for (const auto& [kind, ids] : b->subshape_ids)
+            for (const auto& id : ids) subshape_index_.erase(id);
+        for (const auto& id : match.released) cards_->erase(id);
+        b->subshape_ids = std::move(match.ids);
+        register_subshapes(*b, /*fresh_ids=*/false);
+        regenerate_cards_for_body(*b);
+        released.insert(released.end(), match.released.begin(), match.released.end());
+    }
+    last_released_ = std::move(released);
+    topo_snap_.clear();
+    bump_revision();
+}
+
 bool Document::set_body_material(const EntityId& body_id, const std::string& material) {
     Body* b = body_mut(body_id);
     if (!b || !materials::find(material)) return false;
