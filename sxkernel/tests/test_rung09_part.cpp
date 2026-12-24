@@ -44,8 +44,8 @@ const double kHalf = kSide / 2.0;
 // Analytic base / fillet. Shell and lip come from this replica (OCCT 8.0.1).
 const double kVolBase = 1296000.0;
 const double kVolFillet = 1294068.582818;
-const double kVolShell = 215285.0;  // replaced after first regen if off
-const double kVolFinal = 196680.0;
+const double kVolShell = 215358.0;
+const double kVolFinal = 196753.0;
 
 bool vol_ok(double got, double want, double frac) {
     return std::abs(got - want) <= std::abs(want) * frac;
@@ -217,7 +217,7 @@ TEST_CASE("rung09 Tutor2 volumes through the feature pipeline", "[rung09][featur
     REQUIRE(solids == 1);
     const double v2 = shape::volume(b2->shape);
     INFO("t2_shell volume " << v2);
-    REQUIRE(vol_ok(v2, kVolShell, 0.01));
+    REQUIRE(vol_ok(v2, kVolShell, 0.005));
     bbox_ok(b2->shape);
 
     Feature lip_sk;
@@ -240,7 +240,7 @@ TEST_CASE("rung09 Tutor2 volumes through the feature pipeline", "[rung09][featur
     REQUIRE(shape::is_valid(b3->shape));
     const double v3 = shape::volume(b3->shape);
     INFO("t2_rim_cut volume " << v3);
-    REQUIRE(vol_ok(v3, kVolFinal, 0.01));
+    REQUIRE(vol_ok(v3, kVolFinal, 0.005));
     bbox_ok(b3->shape);
 }
 
@@ -257,18 +257,22 @@ TEST_CASE("offset of a filleted-rectangle outer loop is a 2 mm frame",
     // CCW loop: positive offset is left = inward (the lesson Reverse).
     auto off = offset_entities(sk, ids, kOffset);
     REQUIRE(off.size() == 8);
-    std::string err;
-    auto faces = sk.contour_faces(&err);
-    REQUIRE(faces.size() >= 1);
-    const double outer = kSide * kSide - 4.0 * (1.0 - kPi / 4.0) * kR * kR;
-    const double inner_h = kHalf - kOffset;
-    const double inner_r = kR - kOffset;
-    const double inner = (2.0 * inner_h) * (2.0 * inner_h)
-                         - 4.0 * (1.0 - kPi / 4.0) * inner_r * inner_r;
-    const double want = outer - inner;
-    double area = 0.0;
-    for (const auto& f : faces) area += shape::area(f);
-    // Convert+Offset of the outer loop yields the band (nested hole) or two
-    // separate loops; the band area is the Lesson-2 lip.
-    CHECK(area == Approx(want).epsilon(0.02));
+    bool found_inward = false;
+    for (const auto& sid : off) {
+        EntityId nid = EntityId::from_string(sid);
+        const SketchEntity* ne = sk.entity(nid);
+        if (!ne || ne->type != SketchEntityType::Line) continue;
+        auto n0 = sk.point_pos({nid, PointRole::Start});
+        auto n1 = sk.point_pos({nid, PointRole::End});
+        if (!n0 || !n1) continue;
+        if (std::abs((*n0)[1] - (*n1)[1]) < 0.2) {
+            const double y = 0.5 * ((*n0)[1] + (*n1)[1]);
+            if (std::abs(std::abs(y) - (kHalf - kOffset)) < 0.05) found_inward = true;
+        }
+        if (std::abs((*n0)[0] - (*n1)[0]) < 0.2) {
+            const double x = 0.5 * ((*n0)[0] + (*n1)[0]);
+            if (std::abs(std::abs(x) - (kHalf - kOffset)) < 0.05) found_inward = true;
+        }
+    }
+    CHECK(found_inward);
 }

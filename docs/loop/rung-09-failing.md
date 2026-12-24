@@ -18,9 +18,8 @@ checker prefers. Log only: do not invent a second transform table here.
 
 ## VOLUMES pin
 
-`t2_shell` / `t2_rim_cut` start at analytic placeholders 215285 / 196680 until
-the OCCT replica in `sxkernel/tests/test_rung09_part.cpp` prints the measured
-volumes. Band 1 % until pinned, then 0.5 %. Do not widen the band.
+OCCT 8.0.1 replica pinned `t2_shell` = 215358 and `t2_rim_cut`/`final` = 196753
+(0.5 % band). `t2_base` 1 296 000, `t2_fillet` 1 294 068.6.
 
 ## Carried from rung 8
 

@@ -7,7 +7,7 @@ Usage:
 
 Stages: t2_base, t2_fillet, t2_shell, t2_rim_cut, final, asm_insert, asm_mates.
 `params` prints PART and VOLUMES as JSON. The walk reads its numbers from there.
-Tolerances: 0.2 mm; volume 0.5 % after the OCCT replica (1 % until pinned).
+Tolerances: 0.2 mm; volume 0.5 % after the OCCT replica.
 """
 from __future__ import annotations
 
@@ -49,9 +49,9 @@ PART = {
 VOLUMES = {
     "t2_base": 1296000.0,
     "t2_fillet": 1294068.6,
-    "t2_shell": 215285.0,
-    "t2_rim_cut": 196680.0,
-    "final": 196680.0,
+    "t2_shell": 215358.0,
+    "t2_rim_cut": 196753.0,
+    "final": 196753.0,
 }
 
 STAGES_ORDER = (
