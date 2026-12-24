@@ -1,0 +1,4 @@
+script=run_select_by_rule.gd
+tier=ci
+timeout=90
+render=dummy

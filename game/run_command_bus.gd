@@ -44,6 +44,8 @@ func _check_table(bus: CommandBus) -> void:
 	check(bus.has_command("redo"), "redo")
 	check(bus.has_command("extrude"), "extrude")
 	check(bus.has_command("fillet"), "fillet")
+	check(bus.has_command("select_by_rule"), "select_by_rule")
+	check(bus.has_command("select_by_query"), "select_by_query")
 	check(bus.has_command("file.save"), "file.save")
 	var q: InputQueue = ctx_queue(bus)
 	if q != null:

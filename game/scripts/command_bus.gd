@@ -21,6 +21,10 @@ var _entity_clipboard: Array = []
 var _entity_clipboard_cut := false
 ## Viewport context menu (moved off ViewportInteraction).
 var _context_menu: PopupMenu
+## Selection undo stack for select_by_rule / select_by_query.
+var _sel_undo: Array = []
+## Last committed topo ids (next-tool pre-fill).
+var last_select_ids: PackedStringArray = PackedStringArray()
 
 
 func bind(node: Node) -> void:
@@ -64,6 +68,8 @@ func describe(name: String) -> String:
 
 
 func run(name: String, args: Dictionary = {}) -> Dictionary:
+	if name != "select_by_rule" and name != "select_by_query" and name != "undo":
+		_sel_undo.clear()
 	var spec: Dictionary = _handlers.get(name, {})
 	if spec.is_empty():
 		return _fail(name, "unknown command", args)
@@ -222,6 +228,13 @@ func _register_all() -> void:
 	_register("paste", "Model", "Ctrl+V", "auto", Callable(self, "_apply_paste"))
 	_register("paste_special", "Model", "Ctrl+Shift+V", "part", Callable(self, "_apply_paste_special"))
 	_register("select_all", "Model", "Ctrl+A", "none", Callable(self, "_apply_select_all"))
+	_register("select_by_rule", "Model", "Select by rule", "none", Callable(self, "_apply_select_by_rule"), [
+		_arg("rule", "enum"),
+		_arg("seeds", "ids"),
+	])
+	_register("select_by_query", "Model", "Select by query", "none", Callable(self, "_apply_select_by_query"), [
+		_arg("query", "text"),
+	])
 	_register("delete", "Model", "Del / Backspace", "auto", Callable(self, "_apply_delete"))
 	_register("file.save", "File", "Ctrl+S", "none", Callable(self, "_apply_file_save"))
 	_register("file.open", "File", "Ctrl+O", "none", Callable(self, "_apply_file_open"))
@@ -453,7 +466,88 @@ func _emit_status(text: String) -> void:
 		main._on_status(text)
 
 
+func _capture_selection() -> Dictionary:
+	var view = _view()
+	if view == null:
+		return {}
+	return {
+		"body": str(view.selected_body),
+		"face": str(view.selected_face),
+		"edge": str(view.selected_edge),
+		"faces": view.selected_faces.duplicate(),
+		"edges": view.selected_edges.duplicate(),
+		"bodies": view.selected_bodies.duplicate(),
+	}
+
+
+func _restore_selection(snap: Dictionary) -> void:
+	var view = _view()
+	if view == null or snap.is_empty():
+		return
+	view.selected_body = str(snap.get("body", ""))
+	view.selected_face = str(snap.get("face", ""))
+	view.selected_edge = str(snap.get("edge", ""))
+	view.selected_faces.assign(snap.get("faces", []))
+	view.selected_edges.assign(snap.get("edges", []))
+	view.selected_bodies.assign(snap.get("bodies", []))
+	view._apply_selection_materials()
+	view._highlight_edge()
+	view.selection_changed.emit(view.selected_body, view.selected_face)
+
+
+func _commit_select_ids(ids: PackedStringArray) -> Dictionary:
+	var view = _view()
+	if view == null:
+		return _fail("select", "no view")
+	_sel_undo.append(_capture_selection())
+	view.apply_topo_ids(ids)
+	last_select_ids = ids
+	var ops = _vi().ops_panel if _vi() != null else null
+	if ops != null and ops.has_method("_emit_armed_dressup_status"):
+		ops._emit_armed_dressup_status()
+	var vi := _vi()
+	if vi != null:
+		vi._refresh_selection_strip()
+	return _ok({"status": "Selected %d" % ids.size(), "ids": ids})
+
+
+func _apply_select_by_rule(args: Dictionary) -> Dictionary:
+	var view = _view()
+	if view == null or view.doc == null:
+		return _fail("select_by_rule", "no document")
+	var seeds: PackedStringArray = PackedStringArray()
+	var raw: Variant = args.get("seeds", [])
+	if raw is PackedStringArray:
+		seeds = raw
+	elif raw is Array:
+		for s in raw:
+			seeds.append(str(s))
+	if seeds.is_empty():
+		var sm := SelectMenu.new()
+		seeds = sm.seeds_from_view(view)
+	var rule := str(args.get("rule", ""))
+	var r: Dictionary = view.doc.select_rule(seeds, rule, args.get("params", {}))
+	if not bool(r.get("ok", false)):
+		return _fail("select_by_rule", str(r.get("message", "select_rule failed")), r)
+	return _commit_select_ids(r.get("ids", PackedStringArray()))
+
+
+func _apply_select_by_query(args: Dictionary) -> Dictionary:
+	var view = _view()
+	if view == null or view.doc == null:
+		return _fail("select_by_query", "no document")
+	var q := str(args.get("query", ""))
+	var r: Dictionary = view.doc.eval_selector(q)
+	if not bool(r.get("ok", false)):
+		return _fail("select_by_query", str(r.get("message", "selector failed")), r)
+	return _commit_select_ids(r.get("ids", PackedStringArray()))
+
+
 func _apply_undo(_args: Dictionary) -> Dictionary:
+	if not _sel_undo.is_empty():
+		_restore_selection(_sel_undo.pop_back())
+		last_select_ids = PackedStringArray()
+		return _ok({"status": "Undo selection"})
 	var m := main
 	var sm := _sm()
 	if sm != null and sm.active:

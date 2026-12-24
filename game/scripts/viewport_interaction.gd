@@ -5011,45 +5011,14 @@ func _selection_strip_panel_pad_v() -> float:
 
 
 func _open_context_menu(screen_pos: Vector2) -> void:
-	if _context_menu == null:
-		return
-	_context_menu.clear()
-	var has := view != null and view.selected_body != ""
-	if has:
-		_context_menu.add_item("Fillet", 1)
-		_context_menu.add_item("Chamfer", 16)
-		if view.selected_face != "":
-			_context_menu.add_item("Sketch on face…", 2)
-			_context_menu.add_item("Set as active plane", 8)
-			_context_menu.add_item("Look at face", 6)
-			_context_menu.add_item("Push/Pull (drag orange arrow)", 7)
-		_context_menu.add_item("Hide", 3)
-		_context_menu.add_item("Isolate", 4)
-		_context_menu.add_separator()
-		_context_menu.add_item("Cut", 20)
-		_context_menu.add_item("Copy", 21)
-		_context_menu.add_item("Paste", 22)
-		_context_menu.add_item("Paste Special…", 23)
-		_context_menu.add_separator()
-		_context_menu.add_item("Delete", 5)
-		_context_menu.add_item("Fit selection", 12)
-	else:
-		_context_menu.add_item("Set Active Plane… (click face)", 14)
-		if _active_plane_custom:
-			_context_menu.add_item("Reset Active Plane (ground)", 15)
-		if view.has_clipboard():
-			_context_menu.add_item("Paste", 22)
-			_context_menu.add_item("Paste Special…", 23)
-			_context_menu.add_separator()
-		_context_menu.add_item("Fit all", 10)
-		_context_menu.add_item("Unhide all", 11)
-		_context_menu.add_item("Orientation… (Space)", 13)
-	var global_pos := get_global_transform_with_canvas() * screen_pos
-	_context_menu.position = Vector2i(global_pos)
-	_context_menu.popup()
+	_ensure_click_targets()._select_menu().open_context(self, screen_pos)
 
 
 func _on_context_id(id: int) -> void:
+	_ensure_click_targets()._select_menu().on_context_id(self, id)
+
+
+func _on_context_id_core(id: int) -> void:
 	match id:
 		1: _ctx_fillet()
 		16: _ctx_chamfer()

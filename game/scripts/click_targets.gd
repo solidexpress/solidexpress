@@ -14,10 +14,18 @@ var _rmb_orbiting := false
 var _rmb_press_pos := Vector2.ZERO
 var _rmb_pressed := false
 var _rmb_start_pose: Dictionary = {}
+var _select_menu_svc: SelectMenu
 
 
 func bind(node: Node) -> void:
 	host = node
+
+
+func _select_menu() -> SelectMenu:
+	if _select_menu_svc == null:
+		_select_menu_svc = SelectMenu.new()
+		_select_menu_svc.bind(host)
+	return _select_menu_svc
 
 
 ## Hit area slightly larger than the text, shrunk when neighbours are close.
