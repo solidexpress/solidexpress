@@ -88,6 +88,7 @@ record unit_state_snapshot python3 tools/test_state_snapshot.py &
 record unit_sx_exact python3 tools/test_sx_exact.py &
 record registry python3 tools/test_walk_registry.py &
 record unit_walk_poll python3 tools/test_walk_poll.py &
+record unit_walk_failure python3 tools/test_walk_failure_report.py &
 record godot env GODOT_BIN="${GODOT}" packaging/ci/run_suites.sh --tier full --keep-going --jobs "${JOBS}" &
 wait
 

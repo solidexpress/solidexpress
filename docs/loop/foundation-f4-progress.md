@@ -1,13 +1,9 @@
 # Foundation F4 — stable refs + SelectByRule
 
-Pass P18. Branch `cursor/foundation-f4-select-by-rule-20261224-46a7` from
-`origin/main` `c0116e82` (F2 ExactValue merge #305). No PR. Do not merge.
-Do not edit `docs/plan/STATUS.md` or `VERSION`.
-
-Prerequisite said F1–F3 merged. F1 (#304) and F2 (#305) are on this main.
-F3 (`cursor/foundation-f3-diagnostics-ui-20261224-d1b3`) is **not** on main
-(based on F1, no F2). F4-d preview tint is a separate cyan overlay so it
-will not clobber F3 red diagnostics when that lands.
+Pass P18. Branch `cursor/foundation-f4-select-by-rule-20261224-46a7`.
+Merged `origin/main` `e899ef7d` (F3 #306) with a regular merge (no rebase).
+Keep F3 red overlay **and** F4 cyan Select… preview (red wins on edges).
+No new PR. Do not merge. Do not edit `docs/plan/STATUS.md` or `VERSION`.
 
 Sources: ROADMAP F4; ADR-002 UUIDs; F2 `parse_exact`; ClickTargets / CommandBus
 / PanelLayout; naming v3.2 signatures.

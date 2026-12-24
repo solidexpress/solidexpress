@@ -187,7 +187,7 @@ class WalkChrome:
         return str(self.refresh("dof").get("dof", "")).strip()
 
     def dof_zero(self) -> bool:
-        return self.dof_text() in ("OK", "0")
+        return self.dof_text() in ("OK", "0", "Okay", "Fully defined")
 
     def esc_editor(self) -> dict:
         dim = self.dims()[-1] if self.dims() else None

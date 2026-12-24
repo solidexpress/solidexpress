@@ -1,5 +1,7 @@
 class_name SketchLabelLayout
 extends RefCounted
+
+const _Diagnostics := preload("res://scripts/diagnostics.gd")
 ## Dimension-label and constraint-glyph layout. Receives SketchMode as a Node
 ## host (parent labels / meshes) and reads shared state through that host:
 ## SketchSession plus camera, dimensions, glyph anchors, view and free_rect.
@@ -80,8 +82,19 @@ func _entity_draw_color(info: Dictionary, id: String = "") -> Color:
 	# Fully-constrained sketches draw near-white (per-entity DOF isn't reported
 	# by the solver yet, so the whole sketch flips together).
 	if sm.last_dofs == 0 and sm.last_solve_status != "failed":
-		return SketchMode.COLOR_CONSTRAINED
+		return _Diagnostics.constrained_color(_canvas_is_light())
 	return SketchMode.COLOR_ENTITY
+
+
+func _canvas_is_light() -> bool:
+	var sm = host
+	var view = sm.get("view") if sm != null else null
+	if view == null:
+		return false
+	var world = view.get_world_3d()
+	if world == null or world.environment == null:
+		return false
+	return _Diagnostics.is_light_canvas(world.environment.background_color)
 
 
 
@@ -515,7 +528,7 @@ func _rebuild_dimension_geometry() -> void:
 		var ids: Array = dim.get("ids", [])
 		if ids.is_empty():
 			continue
-		var col = SketchMode.COLOR_CONSTRAINED if sm.last_dofs == 0 and sm.last_solve_status != "failed" else SketchMode.COLOR_ENTITY
+		var col = _Diagnostics.constrained_color(_canvas_is_light()) if sm.last_dofs == 0 and sm.last_solve_status != "failed" else SketchMode.COLOR_ENTITY
 		if not bool(dim.get("driving", true)):
 			col = SketchMode.COLOR_DIM_DRIVEN
 		var a: Variant = _dim_witness_a(dim)

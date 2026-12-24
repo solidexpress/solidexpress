@@ -1,5 +1,7 @@
 class_name SketchConstrain
 extends RefCounted
+
+const _Diagnostics := preload("res://scripts/diagnostics.gd")
 ## Constraint verbs and the PlaneGCS solve path. Signals stay on SketchMode.
 
 var host: Node
@@ -492,6 +494,18 @@ func run_solve() -> Dictionary:
 		for ref in cinfo.get("refs", []):
 			sm._conflict_entities[str(ref["entity"])] = true
 	sm.solve_updated.emit(sm.last_dofs, sm.last_solve_status, sm.last_conflicting.size())
+	# Use the Diagnostics bound at UI build. Do not _ensure_command_bus on
+	# the success path — that rebinds the input queue and drops wall-press
+	# / °-label hits (topic_labels).
+	var diag = _Diagnostics.current
+	if diag != null:
+		var failed = str(sm.last_solve_status) == "failed" or sm.last_conflicting.size() > 0
+		if failed:
+			diag.ingest_solve(sm)
+		elif str(diag.named_state) != "":
+			var st := str(diag.named_state)
+			if st in ["Inconsistent", "Didn't converge", "Redundant", "Too many unknowns", "Under-defined"]:
+				diag.clear()
 	# A Converged leftover above 1e-6 is not applied. Snap coincident line
 	# ends so a 2×40 mm rectangle still closes for contour chips.
 	if sm.last_solve_status == "failed":

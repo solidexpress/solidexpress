@@ -7,6 +7,7 @@ extends RefCounted
 enum Reason { NEW, OPEN, ESC, LEAVE_SKETCH, SUITE_BOOT }
 
 const ORDER: PackedStringArray = [
+	"diagnostics",
 	"sketch_mode",
 	"viewport_interaction",
 	"ops_panel",
