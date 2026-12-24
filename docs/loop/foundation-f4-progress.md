@@ -61,12 +61,37 @@ plus existing cases now counted in this binary.)
 - lint_suites: **172** (was 171; +select_by_rule).
 - ratchet: `largest_gd_lines` / VI **5854 → 5823**.
 
+## Gate result (`SX_WALK_JOBS=2`, checkpoint OFF, 1280×800)
+
+`tools/confirm_all.sh` `build/confirm-f4b` **CONFIRM_RC:0**
+2026-12-24T12:51:21Z–14:27:53Z. Tip `b315d092`.
+
+| Gate | Baseline F2 | F4 |
+|---|---|---|
+| 1 Kernel | 533/0 (12179) + sxvoice 8/0 | **545/0** (12369) + sxvoice 8/0 |
+| 2 Godot full | 167/0 | **168/0** (+`select_by_rule`) |
+| 3 Lint + ratchet | 171; VI 5854 | **172**; VI **5823** |
+| 4 8-walk | 77/44/46/32/36/46/46/48 | **same PASS** FAIL 0 |
+| 5 Critique | 9/10 | **9/10** (walk7 A21 C **1495.6**, ring **275.2**, handle **3999.2**; Select… valid-rules only; cyan preview; `label_hit_rect` unchanged) |
+| 6 Side-effects | F2 ledger | Intended: selection via `select_by_rule`/`select_by_query`; extra `bump_revision` only after a non-empty rematch. No new leftover rows. |
+
+Walk 1 **77**; walk 2 **44** (isolated ping flake on the first confirm was two Godots racing `game/`; confirm-f4b clean); walk 3 **46**; walk 4 **32**; walk 5 **36**; walk 6 **46**; walk 7 **46**; walk 8 **48**.
+
+## Intended behaviour changes
+
+- Compact refs `F:/E:/V:<uuid>` survive parametric rebuild via final-body rematch.
+- `select_rule` / `valid_select_rules` / selector grammar (`top faces`, `holes Ø10`, F2 units).
+- CommandBus `select_by_rule` / `select_by_query`; RMB Select…; hover preview cyan; Fillet pre-fill.
+
 ## Findings
 
 - Feature replay naming matches consecutive shapes, not previous finals.
   F4-a rematch is the stable-ref layer the brief asked for.
+- `rebind_topo_snapshot` must **not** `bump_revision` on an empty snapshot
+  (first regen): that refresh ate typed sketch dims (topic Circle r=5, AF 20).
 - Lowest-Z edge after all-edge fillet + hole can be a rim that goes blind
   when height grows; the `[topo][refs]` test pins a bottom **line**.
 - F3 not on main; preview uses `PREVIEW_TINT` (0.12, 0.78, 0.72).
 - Cloud image has no `/opt/occt-8.0.1`; local prefix
   `~/.local/opt/occt-8.0.1`. Godot 4.7-stable fetched to `tools/godot/godot`.
+- No PR (brief). Do not merge.
