@@ -497,7 +497,7 @@ func run_solve() -> Dictionary:
 	if sm.has_method("_ensure_command_bus"):
 		var d_bus: CommandBus = sm._ensure_command_bus()
 		if d_bus != null and d_bus.main != null:
-			var failed := str(sm.last_solve_status) == "failed" or sm.last_conflicting.size() > 0
+			var failed = str(sm.last_solve_status) == "failed" or sm.last_conflicting.size() > 0
 			if failed:
 				_Diagnostics.of(d_bus.main).ingest_solve(sm)
 			elif _Diagnostics.current != null and str(_Diagnostics.current.named_state) != "":
