@@ -13,6 +13,7 @@
 #include "sx/drawing_doc.hpp"
 #include "sx/features.hpp"
 #include "sx/instances.hpp"
+#include "sx/aki.hpp"
 #include "sx/joints.hpp"
 #include "sx/log.hpp"
 #include "sx/mates.hpp"
@@ -97,6 +98,9 @@ bool save_sxp(const Document& doc, const std::string& path, std::string* err) {
     json joints_json = json::array();
     for (const auto& j : doc.joints()) joints_json.push_back(j);
 
+    json couplers_json = json::array();
+    for (const auto& c : doc.couplers()) couplers_json.push_back(c);
+
     json configs_json;
     configs_json["active"] = doc.active_configuration();
     configs_json["configurations"] = json::array();
@@ -114,6 +118,7 @@ bool save_sxp(const Document& doc, const std::string& path, std::string* err) {
     ok = ok && add("mates.json", mates_json.dump(2));
     ok = ok && add("connectors.json", connectors_json.dump(2));
     ok = ok && add("joints.json", joints_json.dump(2));
+    ok = ok && add("couplers.json", couplers_json.dump(2));
     ok = ok && add("configurations.json", configs_json.dump(2));
     ok = ok && add("xrefs.json", json(doc.contexts()).dump(2));
     ok = ok && add("drawings.json", json(doc.drawing_sheets()).dump(2));
@@ -349,6 +354,21 @@ bool load_sxp(Document& doc, const std::string& path, std::string* err) {
             }
         } catch (const std::exception& e) {
             log::warn(std::string("sxp: ignoring bad joints.json: ") + e.what());
+        }
+    }
+
+    std::string couplers_text = read_entry(zip, "couplers.json", &found);
+    if (found) {
+        try {
+            json cj = json::parse(couplers_text);
+            for (const auto& jc : cj) {
+                Coupler c = jc.get<Coupler>();
+                if (c.id.is_null()) c.id = EntityId::generate();
+                if (!doc.joint(c.driver) || !doc.joint(c.driven)) continue;
+                doc.restore_coupler(std::move(c));
+            }
+        } catch (const std::exception& e) {
+            log::warn(std::string("sxp: ignoring bad couplers.json: ") + e.what());
         }
     }
 

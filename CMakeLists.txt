@@ -44,6 +44,16 @@ endif()
 add_library(sx_json INTERFACE)
 target_include_directories(sx_json INTERFACE thirdparty)
 
+# --- simcore (MIT OR Apache-2.0): zero-GPL kinematics + mesh clearance FFI ---
+# Pin v0.5.0 / ca6d4816. Builds simcore-ffi via cargo; OCCT stays out of simcore.
+include(FetchContent)
+FetchContent_Declare(simcore
+    GIT_REPOSITORY https://github.com/snadrus/simcore.git
+    GIT_TAG        ca6d4816
+    GIT_SHALLOW    FALSE
+)
+FetchContent_MakeAvailable(simcore)
+
 # --- vendored: PlaneGCS (LGPL-2.1+, MUST stay a shared library) ---
 file(GLOB PLANEGCS_SOURCES thirdparty/planegcs/*.cpp)
 add_library(planegcs SHARED ${PLANEGCS_SOURCES})

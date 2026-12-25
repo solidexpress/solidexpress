@@ -472,6 +472,13 @@ func _build_card_ops_assembly(ui: CanvasLayer) -> void:
 			main.camera.pivot = model_space.to_global(node.position)
 			main.camera._update_transform()
 			_on_status("Instance focused"))
+	var inter := InterferencePanel.new()
+	inter.name = "InterferencePanel"
+	inter.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	inter.visible = false
+	ui.add_child(inter)
+	inter.fit_requested.connect(func(pair: Dictionary) -> void:
+		main._ensure_command_bus().run("asm.fit_check_view", pair))
 
 
 ## ViewHud, mouse bindings, and HUD frame.

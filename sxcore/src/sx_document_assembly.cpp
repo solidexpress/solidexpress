@@ -38,6 +38,7 @@
 #include "sx/dxf.hpp"
 #include "sx/exactness.hpp"
 #include "sx/fea.hpp"
+#include "sx/aki.hpp"
 #include "sx/joints.hpp"
 #include "sx/pdf.hpp"
 #include "sx/print.hpp"
@@ -191,6 +192,9 @@ Array SxDocument::mate_list() const {
         d["face_b"] = m.face_b.is_null() ? String() : to_gd(m.face_b.str());
         d["offset"] = m.offset;
         d["flip"] = m.flip;
+        d["limit_min"] = m.limit_min;
+        d["limit_max"] = m.limit_max;
+        d["has_limits"] = m.has_limits;
         d["name"] = to_gd(m.name);
         out.push_back(d);
     }
@@ -264,10 +268,144 @@ bool SxDocument::remove_joint(const String& id) {
 bool SxDocument::set_joint_value(const String& id, double value) {
     auto jid = parse_id(id);
     if (jid.is_null() || !doc_->set_joint_value(jid, value)) return false;
-    const sx::Joint* j = doc_->joint(jid);
-    return j != nullptr && sx::apply_joint(*doc_, *j, j->value);
+    sx::apply_couplers(*doc_, jid);
+    return sx::solve_aki(*doc_);
 }
 int SxDocument::solve_joints() { return sx::solve_joints(*doc_); }
+bool SxDocument::solve_aki() { return sx::solve_aki(*doc_); }
+bool SxDocument::set_joint_limits(const String& id, double min, double max, bool enabled) {
+    return doc_->set_joint_limits(parse_id(id), min, max, enabled);
+}
+bool SxDocument::set_mate_limits(const String& id, double min, double max, bool enabled) {
+    return doc_->set_mate_limits(parse_id(id), min, max, enabled);
+}
+String SxDocument::add_as_built_joint(const String& type, const String& instance_a,
+                                      const String& face_a, const String& instance_b,
+                                      const String& face_b, const String& name) {
+    sx::JointType jt;
+    try {
+        jt = sx::joint_type_from_string(to_std(type));
+    } catch (const std::exception&) {
+        return {};
+    }
+    auto ca = sx::implicit_connector(*doc_, parse_id(instance_a), parse_id(face_a));
+    auto cb = sx::implicit_connector(*doc_, sx::EntityId{}, parse_id(face_b));
+    if (!ca || !cb) return {};
+    cb->instance = parse_id(instance_b);
+    auto id = sx::add_as_built_joint(*doc_, jt, *ca, *cb, to_std(name));
+    return id.is_null() ? String() : to_gd(id.str());
+}
+String SxDocument::add_coupler(const String& driver, const String& driven, double ratio,
+                              const String& mode, const String& name) {
+    sx::Coupler c;
+    try {
+        c.mode = sx::coupler_mode_from_string(to_std(mode));
+    } catch (const std::exception&) {
+        return {};
+    }
+    c.driver = parse_id(driver);
+    c.driven = parse_id(driven);
+    c.ratio = ratio;
+    c.name = to_std(name);
+    auto id = doc_->add_coupler(std::move(c));
+    if (id.is_null()) return {};
+    sx::apply_couplers(*doc_);
+    sx::solve_joints(*doc_);
+    return to_gd(id.str());
+}
+bool SxDocument::set_coupler(const String& id, double ratio, const String& mode) {
+    auto cid = parse_id(id);
+    sx::Coupler* c = doc_->coupler_mut(cid);
+    if (!c) return false;
+    try {
+        c->mode = sx::coupler_mode_from_string(to_std(mode));
+    } catch (const std::exception&) {
+        return false;
+    }
+    c->ratio = ratio;
+    sx::apply_couplers(*doc_);
+    return sx::solve_aki(*doc_);
+}
+bool SxDocument::remove_coupler(const String& id) {
+    return doc_->remove_coupler(parse_id(id));
+}
+Array SxDocument::coupler_list() const {
+    Array out;
+    for (const auto& c : doc_->couplers()) {
+        Dictionary d;
+        d["id"] = to_gd(c.id.str());
+        d["driver"] = to_gd(c.driver.str());
+        d["driven"] = to_gd(c.driven.str());
+        d["ratio"] = c.ratio;
+        d["mode"] = to_gd(sx::to_string(c.mode));
+        d["name"] = to_gd(c.name);
+        out.push_back(d);
+    }
+    return out;
+}
+static Dictionary clash_pair_dict(const sx::ClashPair& p) {
+    Dictionary d;
+    d["a"] = to_gd(p.a.str());
+    d["b"] = to_gd(p.b.str());
+    d["class"] = to_gd(sx::to_string(p.cls));
+    d["distance_mm"] = p.distance_mm;
+    d["clash"] = p.clash;
+    d["point_a"] = Vector3(p.point_a[0], p.point_a[1], p.point_a[2]);
+    d["point_b"] = Vector3(p.point_b[0], p.point_b[1], p.point_b[2]);
+    return d;
+}
+Dictionary SxDocument::aki_interference(double ignore_smaller_than_mm,
+                                        double fit_tolerance_mm) const {
+    auto r = sx::instance_interference(*doc_, ignore_smaller_than_mm, fit_tolerance_mm);
+    Dictionary out;
+    Array pairs;
+    for (const auto& p : r.pairs) pairs.push_back(clash_pair_dict(p));
+    out["pairs"] = pairs;
+    out["fit_tolerance_mm"] = r.fit_tolerance_mm;
+    out["ignore_smaller_than_mm"] = r.ignore_smaller_than_mm;
+    return out;
+}
+Dictionary SxDocument::aki_clearance(const String& a, const String& b) const {
+    auto p = sx::instance_clearance(*doc_, parse_id(a), parse_id(b));
+    if (!p) return {};
+    return clash_pair_dict(*p);
+}
+Dictionary SxDocument::aki_sweep(const String& joint, double from, double to) const {
+    auto s = sx::sweep_joint(*doc_, parse_id(joint), from, to, 1e-3);
+    Dictionary out;
+    out["joint"] = to_gd(s.joint.str());
+    out["from"] = s.from;
+    out["to"] = s.to;
+    out["message"] = to_gd(s.message);
+    if (s.first_contact) {
+        Dictionary ev;
+        ev["parameter"] = s.first_contact->parameter;
+        ev["driven_parameter"] = s.first_contact->driven_parameter;
+        ev["pair"] = clash_pair_dict(s.first_contact->pair);
+        out["first_contact"] = ev;
+    }
+    return out;
+}
+Dictionary SxDocument::aki_fit_check() const {
+    auto r = sx::instance_interference(*doc_, 0.0, 0.5);
+    Dictionary out;
+    if (r.pairs.empty()) return out;
+    const sx::ClashPair* best = &r.pairs[0];
+    for (const auto& p : r.pairs) {
+        if (p.distance_mm < best->distance_mm) best = &p;
+    }
+    out["pair"] = clash_pair_dict(*best);
+    Vector3 a(best->point_a[0], best->point_a[1], best->point_a[2]);
+    Vector3 b(best->point_b[0], best->point_b[1], best->point_b[2]);
+    Vector3 mid = (a + b) * 0.5;
+    Vector3 n = b - a;
+    if (n.length_squared() < 1e-12) n = Vector3(1, 0, 0);
+    n.normalize();
+    out["point"] = mid;
+    out["normal"] = n;
+    out["gap_mm"] = best->distance_mm;
+    return out;
+}
 int SxDocument::explode_assembly(double factor) { return sx::explode(*doc_, factor); }
 bool SxDocument::is_exploded() const { return sx::is_exploded(*doc_); }
 PackedStringArray SxDocument::pattern_instance(const String& instance, int count,

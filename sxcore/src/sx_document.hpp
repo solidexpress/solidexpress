@@ -345,6 +345,21 @@ public:
     // Drives the free degree of freedom (radians or mm) and re-poses the part.
     bool set_joint_value(const godot::String& id, double value);
     int solve_joints();
+    bool solve_aki();
+    bool set_joint_limits(const godot::String& id, double min, double max, bool enabled);
+    bool set_mate_limits(const godot::String& id, double min, double max, bool enabled);
+    godot::String add_as_built_joint(const godot::String& type, const godot::String& instance_a,
+                                     const godot::String& face_a, const godot::String& instance_b,
+                                     const godot::String& face_b, const godot::String& name);
+    godot::String add_coupler(const godot::String& driver, const godot::String& driven, double ratio,
+                              const godot::String& mode, const godot::String& name);
+    bool set_coupler(const godot::String& id, double ratio, const godot::String& mode);
+    bool remove_coupler(const godot::String& id);
+    godot::Array coupler_list() const;
+    godot::Dictionary aki_interference(double ignore_smaller_than_mm, double fit_tolerance_mm) const;
+    godot::Dictionary aki_clearance(const godot::String& a, const godot::String& b) const;
+    godot::Dictionary aki_sweep(const godot::String& joint, double from, double to) const;
+    godot::Dictionary aki_fit_check() const;
 
     // Exploded view: factor 0 collapses back to the assembled placement.
     int explode_assembly(double factor);

@@ -6,7 +6,7 @@ const FilmUI = preload("res://tests/lib/film_ui.gd")
 const ROOT_SIZE := Vector2i(1280, 800)
 
 const MODELING_PREFIXES := [
-	"sketch.", "feature.", "document.", "assembly.", "measure.", "print.",
+	"sketch.", "feature.", "document.", "assembly.", "asm.", "measure.", "print.",
 	"view.", "select", "export", "import", "verify", "describe", "snapshot",
 	"diagnose", "new_document", "run_commands", "history.", "undo", "redo",
 	"body.",
@@ -78,6 +78,15 @@ func _check_registry(bus: CommandBus) -> void:
 	check(bus.has_command("sketch.spline_mode"), "sketch.spline_mode")
 	check(bus.has_command("sketch.spline_comb"), "sketch.spline_comb")
 	check(bus.has_command("sketch.convert_edges"), "sketch.convert_edges")
+	check(bus.has_command("asm.joint_limits"), "asm.joint_limits")
+	check(bus.has_command("asm.mate_limits"), "asm.mate_limits")
+	check(bus.has_command("asm.coupler"), "asm.coupler")
+	check(bus.has_command("asm.coupler_edit"), "asm.coupler_edit")
+	check(bus.has_command("asm.as_built_joint"), "asm.as_built_joint")
+	check(bus.has_command("asm.interference"), "asm.interference")
+	check(bus.has_command("asm.clearance"), "asm.clearance")
+	check(bus.has_command("asm.sweep"), "asm.sweep")
+	check(bus.has_command("asm.fit_check_view"), "asm.fit_check_view")
 	check(missing_schema.is_empty(), "modeling commands have args_schema (%s)" % ",".join(missing_schema))
 	var listed: Dictionary = {}
 	for spec in bus.entries():

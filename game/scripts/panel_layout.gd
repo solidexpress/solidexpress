@@ -202,6 +202,7 @@ func _collect() -> Array:
 	# it with apply_rect dropped those anchors (visual_ux HUD 5 fails).
 	_add_edge(out, "ViewHud", m.get("view_hud"), "br", 85)
 	_add_float(out, "Assembly", m.get("assembly_panel"), "br", 55, true)
+	_add_float(out, "Interference", _named(m, "InterferencePanel"), "tr", 45, true)
 	_add_float(out, "Timeline", m.get("timeline"), "tl", 50, true)
 	_add_float(out, "Variables", m.get("variables_panel"), "tr", 40, true)
 	var pal: Control = _named(m, "CommandPalette")

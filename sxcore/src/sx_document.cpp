@@ -263,6 +263,24 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("remove_joint", "id"), &SxDocument::remove_joint);
     ClassDB::bind_method(D_METHOD("set_joint_value", "id", "value"), &SxDocument::set_joint_value);
     ClassDB::bind_method(D_METHOD("solve_joints"), &SxDocument::solve_joints);
+    ClassDB::bind_method(D_METHOD("solve_aki"), &SxDocument::solve_aki);
+    ClassDB::bind_method(D_METHOD("set_joint_limits", "id", "min", "max", "enabled"),
+                         &SxDocument::set_joint_limits);
+    ClassDB::bind_method(D_METHOD("set_mate_limits", "id", "min", "max", "enabled"),
+                         &SxDocument::set_mate_limits);
+    ClassDB::bind_method(D_METHOD("add_as_built_joint", "type", "instance_a", "face_a", "instance_b",
+                                  "face_b", "name"),
+                         &SxDocument::add_as_built_joint);
+    ClassDB::bind_method(D_METHOD("add_coupler", "driver", "driven", "ratio", "mode", "name"),
+                         &SxDocument::add_coupler);
+    ClassDB::bind_method(D_METHOD("set_coupler", "id", "ratio", "mode"), &SxDocument::set_coupler);
+    ClassDB::bind_method(D_METHOD("remove_coupler", "id"), &SxDocument::remove_coupler);
+    ClassDB::bind_method(D_METHOD("coupler_list"), &SxDocument::coupler_list);
+    ClassDB::bind_method(D_METHOD("aki_interference", "ignore_smaller_than_mm", "fit_tolerance_mm"),
+                         &SxDocument::aki_interference, DEFVAL(0.0), DEFVAL(0.5));
+    ClassDB::bind_method(D_METHOD("aki_clearance", "a", "b"), &SxDocument::aki_clearance);
+    ClassDB::bind_method(D_METHOD("aki_sweep", "joint", "from", "to"), &SxDocument::aki_sweep);
+    ClassDB::bind_method(D_METHOD("aki_fit_check"), &SxDocument::aki_fit_check);
     ClassDB::bind_method(D_METHOD("explode_assembly", "factor"), &SxDocument::explode_assembly);
     ClassDB::bind_method(D_METHOD("is_exploded"), &SxDocument::is_exploded);
     ClassDB::bind_method(D_METHOD("pattern_instance", "instance", "count", "total_angle"),

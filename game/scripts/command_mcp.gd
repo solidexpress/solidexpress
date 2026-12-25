@@ -134,6 +134,22 @@ func _register_all() -> void:
 	_r("assembly.remove_mate", "Model", "part", "_asm_unmate", [_a("id", "id")])
 	_r("assembly.describe", "Model", "none", "_asm_describe")
 	_r("assembly.edit_component", "Model", "part", "_asm_edit")
+	_r("asm.joint_limits", "Model", "part", "_asm_joint_limits", [
+		_a("id", "id"), _a("min", "length", "mm"), _a("max", "length", "mm")])
+	_r("asm.mate_limits", "Model", "part", "_asm_mate_limits", [
+		_a("id", "id"), _a("min", "length", "mm"), _a("max", "length", "mm")])
+	_r("asm.coupler", "Model", "part", "_asm_coupler", [
+		_a("driver", "id"), _a("driven", "id"), _a("ratio", "number"), _a("mode", "enum")])
+	_r("asm.coupler_edit", "Model", "part", "_asm_coupler_edit", [
+		_a("id", "id"), _a("ratio", "number"), _a("mode", "enum")])
+	_r("asm.as_built_joint", "Model", "part", "_asm_as_built", [
+		_a("type", "enum"), _a("a", "id"), _a("b", "id")])
+	_r("asm.interference", "Model", "none", "_asm_interference", [
+		_a("ignore_smaller_than", "length", "mm"), _a("fit_tolerance", "length", "mm")])
+	_r("asm.clearance", "Model", "none", "_asm_clearance", [_a("a", "id"), _a("b", "id")])
+	_r("asm.sweep", "Model", "none", "_asm_sweep", [
+		_a("joint", "id"), _a("from", "number"), _a("to", "number")])
+	_r("asm.fit_check_view", "View", "none", "_asm_fit_check")
 	_r("view.set", "View", "none", "_view_set", [_a("view", "enum")])
 	_r("view.fit", "View", "none", "_view_fit")
 	_r("view.section", "View", "none", "_view_section", [_a("plane", "enum")])
@@ -1149,7 +1165,7 @@ func _asm_solve(_args: Dictionary) -> Dictionary:
 	var doc = _doc()
 	if doc == null:
 		return bus.refuse("assembly.solve", "no document")
-	var ok: bool = doc.solve_mates()
+	var ok: bool = doc.solve_aki() if doc.has_method("solve_aki") else doc.solve_mates()
 	return bus._ok({"solved": ok}) if ok else bus.refuse("assembly.solve", "solve failed")
 
 
@@ -1167,6 +1183,144 @@ func _asm_describe(_args: Dictionary) -> Dictionary:
 
 func _asm_edit(_args: Dictionary) -> Dictionary:
 	return bus._apply_edit_component(_args)
+
+
+func _asm_joint_limits(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("asm.joint_limits", "no document")
+	var id := str(args.get("id", ""))
+	if id == "":
+		return bus.refuse("asm.joint_limits", "joint required", {"code": "joint.missing"})
+	if not doc.set_joint_limits(id, float(args.get("min", 0.0)), float(args.get("max", 0.0)), true):
+		return bus.refuse("asm.joint_limits", "unknown joint", {"code": "joint.missing", "ids": [id]})
+	doc.solve_aki()
+	return bus._ok({"id": id})
+
+
+func _asm_mate_limits(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("asm.mate_limits", "no document")
+	var id := str(args.get("id", ""))
+	if id == "":
+		return bus.refuse("asm.mate_limits", "mate required", {"code": "mate.missing"})
+	if not doc.set_mate_limits(id, float(args.get("min", 0.0)), float(args.get("max", 0.0)), true):
+		return bus.refuse("asm.mate_limits", "unknown mate", {"code": "mate.missing", "ids": [id]})
+	doc.solve_aki()
+	return bus._ok({"id": id})
+
+
+func _asm_coupler(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("asm.coupler", "no document")
+	var driver := str(args.get("driver", ""))
+	var driven := str(args.get("driven", ""))
+	if driver == "" or driven == "":
+		return bus.refuse("asm.coupler", "driver and driven joints required",
+			{"code": "coupler.incomplete", "ids": [driver, driven]})
+	var cid: String = doc.add_coupler(driver, driven, float(args.get("ratio", 1.0)),
+			str(args.get("mode", "rot_to_trans")), str(args.get("name", "")))
+	if cid == "":
+		return bus.refuse("asm.coupler", "coupler rejected", {"code": "coupler.failed", "ids": [driver, driven]})
+	return bus._ok({"id": cid})
+
+
+func _asm_coupler_edit(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("asm.coupler_edit", "no document")
+	var id := str(args.get("id", ""))
+	if not doc.set_coupler(id, float(args.get("ratio", 1.0)), str(args.get("mode", "rot_to_trans"))):
+		return bus.refuse("asm.coupler_edit", "unknown coupler", {"code": "coupler.missing", "ids": [id]})
+	return bus._ok({"id": id})
+
+
+func _asm_as_built(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("asm.as_built_joint", "no document")
+	var a := str(args.get("a", ""))
+	var b := str(args.get("b", ""))
+	if a == "" or b == "":
+		return bus.refuse("asm.as_built_joint", "pick two faces", {"code": "joint.incomplete", "ids": [a, b]})
+	var jid: String = doc.add_as_built_joint(str(args.get("type", "revolute")),
+			str(args.get("instance_a", "")), a, str(args.get("instance_b", "")), b,
+			str(args.get("name", "")))
+	if jid == "":
+		return bus.refuse("asm.as_built_joint", "as-built joint rejected", {"code": "joint.failed", "ids": [a, b]})
+	if view != null:
+		view.refresh()
+	return bus._ok({"id": jid})
+
+
+func _asm_interference(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("asm.interference", "no document")
+	var r: Dictionary = doc.aki_interference(
+			float(args.get("ignore_smaller_than", 0.0)),
+			float(args.get("fit_tolerance", 0.5)))
+	var panel = _interference_panel()
+	if panel != null:
+		panel.show_report(r)
+	return bus._ok(r)
+
+
+func _asm_clearance(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("asm.clearance", "no document")
+	var a := str(args.get("a", ""))
+	var b := str(args.get("b", ""))
+	if a == "" or b == "":
+		return bus.refuse("asm.clearance", "two instances required", {"code": "clearance.incomplete", "ids": [a, b]})
+	var r: Dictionary = doc.aki_clearance(a, b)
+	if r.is_empty():
+		return bus.refuse("asm.clearance", "clearance failed", {"code": "clearance.failed", "ids": [a, b]})
+	return bus._ok(r)
+
+
+func _asm_sweep(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("asm.sweep", "no document")
+	var jid := str(args.get("joint", ""))
+	if jid == "":
+		return bus.refuse("asm.sweep", "joint required", {"code": "joint.missing"})
+	return bus._ok(doc.aki_sweep(jid, float(args.get("from", 0.0)), float(args.get("to", 0.0))))
+
+
+func _asm_fit_check(_args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	var doc = _doc()
+	if doc == null or view == null:
+		return bus.refuse("asm.fit_check_view", "no document")
+	var r: Dictionary = doc.aki_fit_check()
+	if r.is_empty():
+		return bus.refuse("asm.fit_check_view", "no instance pair", {"code": "fit.empty"})
+	view.set_section_plane(r.get("point", Vector3.ZERO), r.get("normal", Vector3.RIGHT))
+	var cam = bus.main.get("camera") if bus.main != null else null
+	if cam != null and cam.has_method("frame_contents"):
+		cam.frame_contents()
+	var vf = bus.main.get("view_framing") if bus.main != null else null
+	if vf != null and vf.has_method("frame_fit_gap"):
+		vf.frame_fit_gap(r.get("point", Vector3.ZERO), r.get("normal", Vector3.RIGHT), float(r.get("gap_mm", 0.0)))
+	var panel = _interference_panel()
+	if panel != null:
+		panel.show_fit(r)
+	return bus._ok(r)
+
+
+func _interference_panel() -> Node:
+	if bus.main == null:
+		return null
+	var ui = bus.main.get_node_or_null("UI")
+	if ui == null:
+		return null
+	return ui.find_child("InterferencePanel", true, false)
 
 
 func _view_set(args: Dictionary) -> Dictionary:

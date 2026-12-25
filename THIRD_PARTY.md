@@ -14,5 +14,6 @@ Policy: **never GPL/AGPL**. LGPL is allowed with dynamic linking only. Every dep
 | nlohmann/json | 3.12.0 | MIT | Header-only (vendored) | github.com/nlohmann/json | Manifest/feature-graph JSON. |
 | Catch2 | 2.13.10 (single header) | BSL-1.0 | Test-only (vendored) | github.com/catchorg/Catch2 | Kernel unit tests. |
 | whisper.cpp | optional (`thirdparty/whisper.cpp`) | MIT | **Separate** static lib into `sxvoice` only | github.com/ggml-org/whisper.cpp | Offline STT. Enabled with `-DSX_BUILD_VOICE=ON` when vendored. Model weights (`tools/whisper/*.bin`) are not committed. |
+| simcore | **0.5.0** (`ca6d4816`) via CMake FetchContent | MIT OR Apache-2.0 | Static `simcore::ffi` (`libsimcore_ffi.a`) into `sxkernel` | [snadrus/simcore](https://github.com/snadrus/simcore) | Shared kinematics + mesh BVH / clearance / bisection. OCCT stays out; AKI tessellates B-rep and calls `simcore.h`. Needs Rust ≥1.85 (`cargo`). |
 
 Known banned (GPL) libraries we must NOT use: libdxfrw, Gmsh, CalculiX, Netgen-GPL variants, Qt (policy: Godot UI only).
