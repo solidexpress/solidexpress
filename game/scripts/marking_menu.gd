@@ -19,7 +19,7 @@ func _ready() -> void:
 	transparent_bg = true
 	_host = Control.new()
 	_host.name = "Pie"
-	_host.custom_minimum_size = Vector2(240, 240)
+	_host.custom_minimum_size = Vector2(360, 360)
 	add_child(_host)
 
 
@@ -31,7 +31,8 @@ func show_for(screen_pos: Vector2, verbs: PackedStringArray, picks: Array = []) 
 	var n := _verbs.size()
 	if n < 4:
 		n = maxi(n, 1)
-	var radius := 78.0
+	var nslot := mini(_verbs.size(), 8)
+	var radius := 118.0
 	var i := 0
 	for v in _verbs:
 		if i >= 8:
@@ -45,9 +46,9 @@ func show_for(screen_pos: Vector2, verbs: PackedStringArray, picks: Array = []) 
 			hide()
 			verb_picked.emit(verb)
 		)
-		var ang := TAU * float(i) / float(mini(_verbs.size(), 8)) - PI / 2.0
-		b.position = Vector2(120, 120) + Vector2.from_angle(ang) * radius - Vector2(36, 12)
-		b.custom_minimum_size = Vector2(72, 24)
+		var ang := TAU * float(i) / float(nslot) - PI / 2.0
+		b.custom_minimum_size = Vector2(96, 26)
+		b.position = Vector2(180, 180) + Vector2.from_angle(ang) * radius - Vector2(48, 13)
 		_host.add_child(b)
 		i += 1
 	if recents.size() > 0:
@@ -60,7 +61,7 @@ func show_for(screen_pos: Vector2, verbs: PackedStringArray, picks: Array = []) 
 			hide()
 			verb_picked.emit(recent)
 		)
-		rb.position = Vector2(84, 108)
+		rb.position = Vector2(144, 168)
 		_host.add_child(rb)
 	if not _picks.is_empty():
 		var y := 200.0
@@ -78,10 +79,10 @@ func show_for(screen_pos: Vector2, verbs: PackedStringArray, picks: Array = []) 
 			pb.position = Vector2(20, y)
 			_host.add_child(pb)
 			y += 26.0
-	var sz := Vector2(240, maxf(240.0, 200.0 + 26.0 * _picks.size()))
+	var sz := Vector2(360, maxf(360.0, 220.0 + 26.0 * _picks.size()))
 	_host.custom_minimum_size = sz
 	size = Vector2i(sz)
-	position = Vector2i(screen_pos) - Vector2i(120, 120)
+	position = Vector2i(screen_pos) - Vector2i(180, 180)
 	popup()
 
 

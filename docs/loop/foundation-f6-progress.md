@@ -13,21 +13,46 @@ Rebinding F to the command palette would fail those walks. Palette live key is
 **`/`** (and CommandBus `command.palette`). F stays Frame. Slash is ignored in
 text/number fields.
 
-## Sub-moves (landed)
+## Sub-moves
 
 - F6-a: `command.search` / `command.suggest` / `command.palette`; `/` opens
   PanelLayout palette; F stays `view.fit`.
 - F6-b: `Keymap` from `CommandRegistry.TABLE`; rail/HUD/strip tooltips;
   `command.repeat` + line↔tangent arc via `sketch.tool.arc` on an open chain.
-- F6-c: S-key pie `MarkingMenu`; short right-drag `radial.flick` via InputQueue
-  (orbit still starts after 56 px).
-- F6-d: `command_ux` 41/0; `mcp_parity` 132/0; kernel 554/0; lint 178.
-- Walks 1–3 red: extra Shell + Enter → Iso. Flick now S-chord or pie-open
-  only. Enter consumes only finish-sketch pending, not last view.iso.
+  Viewport Enter applies fillet/chamfer first; finish-sketch → Extrude only if
+  `chains.pending` is still set.
+- F6-c: S-key pie `MarkingMenu`; `radial.flick` only with S held or pie open
+  (bare RMB stays context <56 px / orbit ≥56).
+- F6-d: `command_ux` + MCP parity + confirm_all + critique frames.
 
-## Sub-moves
+## Gate result (`SX_WALK_JOBS=2`, checkpoint OFF, 1280×800)
 
-- F6-a: fuzzy palette + selection suggestions (`command.search` / `command.suggest`)
-- F6-b: keymap table tooltips + chains (finish→Extrude, repeat last, line↔arc)
-- F6-c: S-key radial + right-drag flick via InputQueue
-- F6-d: `command_ux` suite, MCP parity, confirm_all, critique
+`SX_CONFIRM_DIR=/tmp/sx-confirm-f6b` **CONFIRM_EXIT:0**. Tip after this note.
+No PR. Do not merge.
+
+| Gate | F5 | F6 |
+|---|---|---|
+| 1 Kernel | 554/0 (12537) + sxvoice 8/1 | **554/0** (12537) + sxvoice 8/1 |
+| 2 Godot full | 173/0 | **174/0** (+`command_ux`) |
+| 3 Lint + ratchet | 177 suites | **178** suites; ratchet ok (down-only) |
+| 4 9-walk | 77/44/46/32/36/46/46/48/35 | **same PASS** FAIL 0 |
+| 5 Critique | 9/10 | **9/10** (palette `/`; S-key pie; walk1 wrench 289C/443K; walk7 vol 8/8; walk9 t2_shell 9/9) |
+| 6 Side-effects | F5 MCP | `/` palette when not in a field; F still Frame; S in sketch still Select; bare RMB not a flick |
+
+Walk 1 **77** 289C 443K; 2 **44**; 3 **46**; 4 **32**; 5 **36**; 6 **46**;
+7 **46** 362C 203K; 8 **48**; 9 **35**.
+
+### MCP
+
+- CommandBus / MCP names: **152** (`python3 tools/test_mcp_parity.py`).
+- `test_mcp_parity` (Godot, confirm full tier): in 174/0.
+- New: `command.search`, `command.suggest`, `command.palette`, `command.repeat`,
+  `command.chain_line_arc`, `radial.flick`.
+
+## Findings
+
+- First confirm (`/tmp/sx-confirm-f6`) failed films/walks: Enter repeated
+  Extrude/view.iso; RMB 28–56 px fired Shell. Fixed: Enter after `_gui_key`;
+  flick is S-chord.
+- Palette empty-selection list is alphabetical (`assembly.describe` first).
+  Face/edge ranking is covered by `command_ux` / `command.suggest`.
