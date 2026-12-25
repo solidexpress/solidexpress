@@ -90,6 +90,7 @@ record unit_sx_exact python3 tools/test_sx_exact.py &
 record registry python3 tools/test_walk_registry.py &
 record unit_walk_poll python3 tools/test_walk_poll.py &
 record unit_walk_failure python3 tools/test_walk_failure_report.py &
+record ratchet python3 tools/metrics.py --repo . --check tools/metrics-ratchet.json &
 record godot env GODOT_BIN="${GODOT}" packaging/ci/run_suites.sh --tier full --keep-going --jobs "${JOBS}" &
 wait
 
@@ -253,6 +254,7 @@ rows = [
     f"unit_sx_exact {rc('unit_sx_exact')}",
     f"registry {rc('registry')}",
     f"unit_walk_poll {rc('unit_walk_poll')}",
+    f"ratchet {rc('ratchet')} {last_match('ratchet', 'ratchet')}",
     f"godot {rc('godot')} {last_match('godot', 'suites:')}",
     f"rung1 {summary('walk1')}",
     check_tail("walk1", "check-blank-blank.txt"),
@@ -290,4 +292,23 @@ rows = [
     check_tail("walk9", "check-final-final.txt"),
 ]
 print("\n".join(rows))
+
+must = [
+    "build", "kernel", "lint_suites", "lint_e2e", "godot", "ratchet",
+    "unit_rung02", "unit_rung03", "unit_rung04", "unit_rung05",
+    "unit_rung06", "unit_rung07", "unit_rung08", "unit_rung09",
+    "unit_sx_exact", "unit_state_snapshot", "registry",
+    "unit_walk_poll", "unit_walk_failure",
+]
+bad = [n for n in must if rc(n) != "0"]
+for i in range(1, 10):
+    if rc(f"walk{i}") != "0":
+        bad.append(f"walk{i}")
+    sm = summary(f"walk{i}")
+    if sm.startswith("0 rows") or sm == "missing":
+        bad.append(f"walk{i}-empty")
+print("CONFIRM_EXIT:%d" % (1 if bad else 0))
+if bad:
+    print("FAILED: " + ", ".join(bad))
+    sys.exit(1)
 PY
