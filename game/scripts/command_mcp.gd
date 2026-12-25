@@ -1263,7 +1263,7 @@ func _asm_interference(args: Dictionary) -> Dictionary:
 	var r: Dictionary = doc.aki_interference(
 			float(args.get("ignore_smaller_than", 0.0)),
 			float(args.get("fit_tolerance", 0.5)))
-	var panel := _interference_panel()
+	var panel = _interference_panel()
 	if panel != null:
 		panel.show_report(r)
 	return bus._ok(r)
@@ -1308,13 +1308,13 @@ func _asm_fit_check(_args: Dictionary) -> Dictionary:
 	var vf = bus.main.get("view_framing") if bus.main != null else null
 	if vf != null and vf.has_method("frame_fit_gap"):
 		vf.frame_fit_gap(r.get("point", Vector3.ZERO), r.get("normal", Vector3.RIGHT), float(r.get("gap_mm", 0.0)))
-	var panel := _interference_panel()
+	var panel = _interference_panel()
 	if panel != null:
 		panel.show_fit(r)
 	return bus._ok(r)
 
 
-func _interference_panel():
+func _interference_panel() -> Node:
 	if bus.main == null:
 		return null
 	var ui = bus.main.get_node_or_null("UI")
