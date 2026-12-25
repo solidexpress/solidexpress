@@ -40,6 +40,28 @@ struct SketchSerde {
             e.external = je.value("external", false);
             e.projected_from = je.value("projected_from", "");
             for (const auto& idx : je.at("params")) e.params.push_back(idx.get<size_t>());
+            if (e.type == SketchEntityType::Spline && je.contains("native_spline")) {
+                const auto& jn = je["native_spline"];
+                SketchSplineNative n;
+                n.degree = jn.value("degree", 3);
+                n.periodic = jn.value("periodic", false);
+                if (jn.contains("poles")) {
+                    for (const auto& jp : jn["poles"])
+                        n.poles.push_back({jp.at(0).get<double>(), jp.at(1).get<double>()});
+                }
+                if (jn.contains("knots")) {
+                    for (const auto& k : jn["knots"]) n.knots.push_back(k.get<double>());
+                }
+                if (jn.contains("multiplicities")) {
+                    for (const auto& m : jn["multiplicities"]) n.multiplicities.push_back(m.get<int>());
+                }
+                if (jn.contains("weights")) {
+                    for (const auto& w : jn["weights"]) n.weights.push_back(w.get<double>());
+                }
+                n.ok = n.poles.size() >= 2 && n.knots.size() == n.multiplicities.size() &&
+                       !n.knots.empty();
+                e.native_spline = std::move(n);
+            }
             sk.entities_.push_back(std::move(e));
         }
 
@@ -117,6 +139,19 @@ json sketch_to_json(const Sketch& sk) {
         je["external"] = e.external;
         je["projected_from"] = e.projected_from;
         je["params"] = e.params;
+        if (e.type == SketchEntityType::Spline && e.native_spline.ok &&
+            e.native_spline.poles.size() >= 2) {
+            json jn;
+            jn["degree"] = e.native_spline.degree;
+            jn["periodic"] = e.native_spline.periodic;
+            json poles = json::array();
+            for (const auto& p : e.native_spline.poles) poles.push_back({p[0], p[1]});
+            jn["poles"] = poles;
+            jn["knots"] = e.native_spline.knots;
+            jn["multiplicities"] = e.native_spline.multiplicities;
+            if (!e.native_spline.weights.empty()) jn["weights"] = e.native_spline.weights;
+            je["native_spline"] = jn;
+        }
         entities.push_back(je);
     }
     j["entities"] = entities;

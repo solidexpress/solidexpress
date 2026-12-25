@@ -21,7 +21,7 @@ Stage 1 splits and F1–F7, then gates.
 | WP | Status | Note |
 |---|---|---|
 | L7 | code | overlay/pick/pad use kernel polyline; Fix locks all fits; 100-param interpolant |
-| S1 | code | Convert resample until interpolant ≤ 1e-6 at 100 params; MCP `sketch_add_external_edge` |
+| S1 | gate | Convert copies BSpline/Bezier poles (`native_spline`); interpolant resample cannot hit 1e-6 (Runge). Kernel `[convert][spline]` 3/0 |
 | S2 | code | fit/pole + dir/mag tangent handles; line+arc tangent pin; comb; MCP; N fit points |
 | L2 | code | Path/Sweep/Rib/Thin/Loft-open use `sketch_exact_wire`; polyline + `"approximated path"` |
 | L3 | code | guided loft 1e-6 DistShapeShape; refuse missing guide |
@@ -38,3 +38,6 @@ Stage 1 splits and F1–F7, then gates.
 - View tess stays 0.2/0.35 (walk perf). Print mesh is 0.01 mm / 0.1 rad.
 - Convert click still uses `get_edge_lines` for hit-test; apply is kernel.
 - OCCT 8.0.1 built into `~/.local/opt/occt-8.0.1` (this VM has no `/opt/occt`).
+- Kernel **560/0** (12806). Convert of interpolating BSpline/Bezier keeps
+  `native_spline` poles/knots so `spline_edge` matches the model edge; user
+  fit-point/tangent edits drop native and return to GeomAPI_Interpolate.
