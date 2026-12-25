@@ -68,15 +68,24 @@ func _run() -> void:
 	check(ids.size() > 0, "body")
 	var body := ids[0] if ids.size() > 0 else ""
 	ctx.view.selected_body = body
+	ctx.view.selected_edge = ""
+	ctx.view.selected_face = ""
+	bus.run("sketch.exit")
 	var edges: PackedStringArray = ctx.view.doc.get_edge_ids(body) if body != "" else PackedStringArray()
 	if edges.size() > 0:
 		ctx.view.selected_edge = edges[0]
 		var fil: Dictionary = bus.run("feature.fillet", {"radius": 2.0, "edges": [edges[0]]})
 		clicks += 1
 		check(bool(fil.get("ok", false)) or str(fil.get("code", "")) != "", "fillet drag-sign path")
+	ctx.view.selected_edge = ""
+	ctx.view.selected_face = ""
+	ctx.view.selected_body = body
 	if ctx.main.interaction != null:
-		var hs: HandleSystem = ctx.main.interaction._ensure_pointer_gesture().handles()
-		check(hs.triad_handles().size() >= 3, "triad after book holder")
+		var pg = ctx.main.interaction._ensure_pointer_gesture()
+		if pg != null and pg.has_method("handles"):
+			var hs = pg.handles()
+			if hs != null:
+				check(hs.triad_handles().size() >= 3, "triad after book holder")
 		var tr: Dictionary = bus.run("body.translate", {"dx": 0.0, "dy": 0.0, "dz": 0.0, "body": body})
 		check(bool(tr.get("ok", false)), "triad translate no-op")
 

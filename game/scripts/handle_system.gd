@@ -184,7 +184,9 @@ func open_exact() -> void:
 			commit_exact(t))
 	_exact.visible = true
 	_exact.mouse_filter = Control.MOUSE_FILTER_STOP
-	var at := ruler.pill_rect.position if ruler.pill_rect.size != Vector2.ZERO else vi._press_pos
+	var at: Vector2 = vi._press_pos
+	if ruler.pill_rect.size != Vector2.ZERO:
+		at = ruler.pill_rect.position
 	_exact.position = at
 	_exact.text = str(last_value)
 	_exact.grab_focus()
@@ -282,20 +284,21 @@ func draw(canvas: CanvasItem) -> void:
 	if vi == null or canvas == null:
 		return
 	if session == "press_pull" or session == "region_pull":
-		var a := vi._model_to_screen(_center)
-		var t := vi._model_to_screen(_center + _axis * last_value)
+		var a: Vector2 = vi._model_to_screen(_center)
+		var t: Vector2 = vi._model_to_screen(_center + _axis * last_value)
 		ruler.draw_on(canvas, a, t, Color(1.0, 0.72, 0.2, 0.95))
 		return
 	if session == "dressup":
-		var a2 := vi._model_to_screen(_center)
-		var t2 := vi._model_to_screen(_center + _axis * last_value)
+		var a2: Vector2 = vi._model_to_screen(_center)
+		var t2: Vector2 = vi._model_to_screen(_center + _axis * last_value)
 		var col := Color(0.35, 0.85, 0.45) if last_value >= 0.0 else Color(0.95, 0.55, 0.2)
 		ruler.draw_on(canvas, a2, t2, col)
 		return
 	if session == "triad_t" or session == "triad_r":
-		var a3 := vi._model_to_screen(_center)
+		var a3: Vector2 = vi._model_to_screen(_center)
 		var tip := _center + _axis.normalized() * (last_value if session == "triad_t" else 12.0)
-		ruler.draw_on(canvas, a3, vi._model_to_screen(tip), Color(1.0, 0.85, 0.25))
+		var t3: Vector2 = vi._model_to_screen(tip)
+		ruler.draw_on(canvas, a3, t3, Color(1.0, 0.85, 0.25))
 		return
 	_draw_idle(canvas)
 
@@ -309,8 +312,9 @@ func _draw_idle(canvas: CanvasItem) -> void:
 		canvas.draw_circle(p, 5.0, Color(1, 1, 1, 0.55), false, 1.0)
 	var region := _region_pull_anchor()
 	if not region.is_empty():
-		_draw_arrow(canvas, vi._model_to_screen(region["anchor"]),
-				vi._model_to_screen(region["point"]), Color(1.0, 0.76, 0.03, 0.95), "Press-Pull")
+		var ra: Vector2 = vi._model_to_screen(region["anchor"])
+		var rt: Vector2 = vi._model_to_screen(region["point"])
+		_draw_arrow(canvas, ra, rt, Color(1.0, 0.76, 0.03, 0.95), "Press-Pull")
 	for h in triad_handles():
 		var c: Vector2 = vi._model_to_screen(h["center"])
 		var t: Vector2 = vi._model_to_screen(h["point"])

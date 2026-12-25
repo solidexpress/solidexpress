@@ -118,7 +118,7 @@ func _check_triad(ctx: FilmContext, bus: CommandBus) -> void:
 	ctx.view.selected_body = body
 	var ix = ctx.main.interaction
 	if ix != null and ix.has_method("_ensure_pointer_gesture"):
-		var hs: HandleSystem = ix._ensure_pointer_gesture().handles()
+		var hs: HandleSystem = ix._ensure_pointer_gesture().handles() as HandleSystem
 		check(hs.triad_handles().size() == 6, "compact triad 3+3")
 		hs.begin_drag(hs.triad_handles()[0], Vector2(100, 100), {
 			"start_pos": Vector2(100, 100), "current_pos": Vector2(100, 100),
@@ -140,19 +140,35 @@ func _check_dressup(ctx: FilmContext, bus: CommandBus) -> void:
 	ctx.view.selected_edge = edges[0]
 	var fil: Dictionary = bus.run("feature.fillet", {"radius": 2.0, "edges": [edges[0]]})
 	check(bool(fil.get("ok", false)), "fillet + sign")
-	var ch_edge := edges[1] if edges.size() > 1 else edges[0]
-	ctx.view.selected_edge = ch_edge
-	var ch: Dictionary = bus.run("feature.chamfer", {"distance": 1.5, "edges": [ch_edge]})
+	var body2 := _box(ctx, bus, 30, 30, 30)
+	ctx.view.selected_body = body2
+	var edges2: PackedStringArray = ctx.view.doc.get_edge_ids(body2)
+	check(edges2.size() > 0, "chamfer edges")
+	ctx.view.selected_edge = edges2[0]
+	var ch: Dictionary = bus.run("feature.chamfer", {"distance": 1.5, "edges": [edges2[0]]})
 	check(bool(ch.get("ok", false)), "chamfer - sign")
+	bus.run("document.new", {"kind": "part"})
+	var cyl: Dictionary = bus.run("run_commands", {"commands": [
+		{"name": "sketch.start", "args": {"plane": "Front"}},
+		{"name": "sketch.circle", "args": {"center": [0, 0], "radius": 6.0}},
+		{"name": "feature.extrude", "args": {"distance": 12.0, "op": "new"}},
+	]})
+	check(bool(cyl.get("ok", false)), "cylinder for eyedrop")
+	ctx.view.refresh()
+	var cyl_ids: PackedStringArray = ctx.view.doc.body_ids()
+	var cyl_body := cyl_ids[0] if cyl_ids.size() > 0 else ""
 	var cyl_face := ""
-	for fid in ctx.view.doc.get_face_ids(body):
-		var raw: Variant = JSON.parse_string(ctx.view.doc.describe_face_json(fid)) if ctx.view.doc.has_method("describe_face_json") else {}
-		if raw is Dictionary and raw.get("radius") != null and float(raw.get("radius", 0.0)) > 0.0:
-			cyl_face = fid
-			break
-	if cyl_face != "":
-		var eye: Dictionary = bus.run("feature.eyedropper", {"face": cyl_face})
-		check(bool(eye.get("ok", false)), "eyedropper radius")
-		check(float(eye.get("radius", 0.0)) > 0.0, "copied radius")
-	else:
-		check(true, "no cylindrical face to eyedrop (fillet may have failed)")
+	if cyl_body != "":
+		for fid in ctx.view.doc.get_face_ids(cyl_body):
+			if not ctx.view.doc.has_method("describe_face_json"):
+				break
+			var raw: Variant = JSON.parse_string(ctx.view.doc.describe_face_json(fid))
+			if raw is Dictionary:
+				var rr := float(raw.get("radius", raw.get("R", 0.0)))
+				if rr > 0.0:
+					cyl_face = fid
+					break
+	check(cyl_face != "", "cylindrical face")
+	var eye: Dictionary = bus.run("feature.eyedropper", {"face": cyl_face})
+	check(bool(eye.get("ok", false)), "eyedropper radius")
+	check(float(eye.get("radius", 0.0)) > 0.0, "copied radius")

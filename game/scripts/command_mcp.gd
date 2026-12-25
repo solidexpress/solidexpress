@@ -861,13 +861,26 @@ func _feature_move_face(args: Dictionary) -> Dictionary:
 
 
 func _feature_eyedropper(args: Dictionary) -> Dictionary:
-	var vi := bus._vi()
-	if vi == null:
-		return bus.refuse("feature.eyedropper", "no viewport")
+	var view = bus._view()
 	var face := str(args.get("face", ""))
-	if face == "" and bus._view() != null:
-		face = str(bus._view().selected_face)
-	var r: float = vi._ensure_pointer_gesture().handles().try_eyedropper(face)
+	if face == "" and view != null:
+		face = str(view.selected_face)
+	if view == null or view.doc == null or face == "":
+		return bus.refuse("feature.eyedropper", "no face")
+	var r := 0.0
+	if view.doc.has_method("describe_face_json"):
+		var parsed: Variant = JSON.parse_string(view.doc.describe_face_json(face))
+		if parsed is Dictionary and parsed.get("radius") != null:
+			r = float(parsed.get("radius", 0.0))
+	var vi := bus._vi()
+	if vi != null:
+		var pg = vi._ensure_pointer_gesture()
+		if pg != null and pg.has_method("handles"):
+			var hs = pg.handles()
+			if hs != null:
+				var copied: float = hs.try_eyedropper(face)
+				if copied > r:
+					r = copied
 	if r <= 1e-12:
 		return bus.refuse("feature.eyedropper", "no radius on face", {"ids": [face]})
 	return bus._ok({"radius": r, "face": face})
