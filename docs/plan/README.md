@@ -8,6 +8,7 @@ Agents have limited context. **Do not keep “we should do this later” only in
 | How a feature must land (chrome budget, L1–L5, film id, slices) | [landing-protocol.md](landing-protocol.md) |
 | What has already shipped | [STATUS.md](STATUS.md) |
 | Architecture, licenses, `SolverBackend`, cards | [implementation-plan.md](implementation-plan.md) |
+| MCP / CommandBus contract for later passes | [mcp-parity-template.md](mcp-parity-template.md) |
 | What the market ships | [../survey/README.md](../survey/README.md) |
 | How peers make actions visible | [../survey/interaction-patterns.md](../survey/interaction-patterns.md) |
 

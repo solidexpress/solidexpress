@@ -1,0 +1,1039 @@
+class_name CommandMcp
+extends RefCounted
+## Extra CommandBus verbs for ID/selector modeling, verify, and MCP. Thin
+## wrappers over SxDocument + SketchMode. Schema is registered here so the
+## MCP wrapper can list tools without a second command path.
+
+var bus: CommandBus
+
+
+func bind(owner: CommandBus) -> void:
+	bus = owner
+	_register_all()
+
+
+func _r(name: String, ctx: String, undo: String, apply: String, schema: Array = [], desc: String = "") -> void:
+	bus._register(name, ctx, name, undo, Callable(self, apply), schema, desc)
+
+
+func _a(name: String, kind: String, unit: String = "") -> Dictionary:
+	return bus._arg(name, kind, unit)
+
+
+func _register_all() -> void:
+	_r("document.new", "File", "none", "_document_new", [_a("kind", "enum")], "New part or assembly")
+	_r("document.open", "File", "none", "_document_open", [_a("path", "text")])
+	_r("document.save", "File", "none", "_document_save", [_a("path", "text")])
+	_r("export", "File", "none", "_export", [_a("format", "enum"), _a("path", "text"), _a("body", "id")])
+	_r("import", "File", "part", "_import", [_a("path", "text")])
+	_r("select", "Model", "none", "_select", [_a("ids", "ids"), _a("selector", "text")])
+	_r("select.describe", "Model", "none", "_select_describe")
+	_r("select.preview", "Model", "none", "_select_preview", [_a("selector", "text")])
+	_r("sketch.start", "Sketch", "auto", "_sketch_start", [_a("plane", "text"), _a("offset", "length", "mm")])
+	_r("sketch.exit", "Sketch", "auto", "_sketch_exit")
+	_r("sketch.edit", "Sketch", "auto", "_sketch_edit", [_a("sketch", "id")])
+	_r("sketch.add", "Sketch", "auto", "_sketch_add", [_a("kind", "enum"), _a("construction", "bool")])
+	_r("sketch.constrain", "Sketch", "auto", "_sketch_constrain", [_a("type", "enum"), _a("refs", "list")])
+	_r("sketch.dimension", "Sketch", "auto", "_sketch_dimension", [
+		_a("type", "enum"), _a("refs", "list"), _a("value", "length", "mm"), _a("expr", "text")])
+	_r("sketch.edit_dimension", "Sketch", "auto", "_sketch_edit_dimension", [
+		_a("id", "id"), _a("value", "length", "mm")])
+	_r("sketch.delete", "Sketch", "auto", "_sketch_delete", [_a("ids", "ids")])
+	_r("sketch.construction", "Sketch", "none", "_sketch_construction")
+	_r("sketch.rectangle", "Sketch", "auto", "_sketch_rectangle", [
+		_a("p1", "point"), _a("p2", "point"), _a("center", "point"),
+		_a("width", "length", "mm"), _a("height", "length", "mm")])
+	_r("sketch.circle", "Sketch", "auto", "_sketch_circle", [
+		_a("center", "point"), _a("diameter", "length", "mm"), _a("radius", "length", "mm")])
+	_r("sketch.profile", "Sketch", "auto", "_sketch_profile", [_a("points", "list")])
+	_r("sketch.polygon", "Sketch", "auto", "_sketch_polygon", [
+		_a("center", "point"), _a("sides", "int"), _a("radius", "length", "mm")])
+	_r("sketch.slot", "Sketch", "auto", "_sketch_slot", [
+		_a("p1", "point"), _a("p2", "point"), _a("width", "length", "mm")])
+	_r("sketch.trim", "Sketch", "auto", "_sketch_trim", [_a("id", "id"), _a("u", "length", "mm"), _a("v", "length", "mm")])
+	_r("sketch.offset", "Sketch", "auto", "_sketch_offset", [_a("ids", "ids"), _a("distance", "length", "mm")])
+	_r("sketch.convert_edges", "Sketch", "auto", "_sketch_convert", [_a("edges", "ids")])
+	_r("sketch.mirror", "Sketch", "auto", "_sketch_mirror", [_a("ids", "ids"), _a("axis", "id")])
+	_r("sketch.pattern_linear", "Sketch", "auto", "_sketch_pat_lin", [
+		_a("ids", "ids"), _a("dx", "length", "mm"), _a("dy", "length", "mm"), _a("count", "int")])
+	_r("sketch.pattern_circular", "Sketch", "auto", "_sketch_pat_cir", [
+		_a("ids", "ids"), _a("cx", "length", "mm"), _a("cy", "length", "mm"), _a("count", "int")])
+	_r("sketch.fillet_corner", "Sketch", "auto", "_sketch_fillet_corner", [
+		_a("a", "id"), _a("b", "id"), _a("radius", "length", "mm")])
+	_r("sketch.fully_define", "Sketch", "auto", "_sketch_fully_define")
+	_r("sketch.auto_dimension", "Sketch", "auto", "_sketch_fully_define")
+	_r("sketch.describe", "Sketch", "none", "_sketch_describe")
+	_r("feature.extrude", "Sketch", "part", "_feature_extrude", [
+		_a("distance", "length", "mm"), _a("op", "enum"), _a("end", "enum"),
+		_a("sketch", "id"), _a("regions", "list"), _a("symmetric", "bool"),
+		_a("thin", "length", "mm"), _a("draft", "angle", "deg")])
+	_r("feature.revolve", "Sketch", "part", "_feature_revolve", [_a("angle", "angle", "rad"), _a("op", "enum")])
+	_r("feature.sweep", "Sketch", "part", "_feature_sweep", [_a("contact", "bool")])
+	_r("feature.loft", "Sketch", "part", "_feature_loft", [_a("ruled", "bool")])
+	_r("feature.fillet", "Model", "part", "_feature_fillet", [
+		_a("radius", "length", "mm"), _a("edges", "ids"), _a("selector", "text")])
+	_r("feature.chamfer", "Model", "part", "_feature_chamfer", [
+		_a("distance", "length", "mm"), _a("edges", "ids"), _a("selector", "text")])
+	_r("feature.shell", "Model", "part", "_feature_shell", [
+		_a("thickness", "length", "mm"), _a("faces", "ids"), _a("selector", "text")])
+	_r("feature.hole", "Model", "part", "_feature_hole", [
+		_a("face", "id"), _a("diameter", "length", "mm"), _a("depth", "length", "mm"), _a("type", "enum")])
+	_r("feature.boolean", "Model", "part", "_feature_boolean", [_a("op", "enum")])
+	_r("feature.pattern_linear", "Model", "part", "_feature_pat_lin", [
+		_a("spacing", "length", "mm"), _a("count", "int")])
+	_r("feature.pattern_circular", "Model", "part", "_feature_pat_cir", [_a("count", "int")])
+	_r("feature.mirror", "Model", "part", "_feature_mirror")
+	_r("feature.edit_params", "Model", "part", "_feature_edit_params", [_a("feature", "id"), _a("params", "text")])
+	_r("feature.suppress", "Model", "part", "_feature_suppress", [_a("feature", "id"), _a("suppressed", "bool")])
+	_r("feature.delete", "Model", "part", "_feature_delete", [_a("feature", "id")])
+	_r("feature.fillet_dry_run", "Model", "none", "_fillet_dry_run", [_a("edges", "ids")])
+	_r("feature.shell_dry_run", "Model", "none", "_shell_dry_run")
+	_r("feature.cut_preview", "Model", "none", "_cut_preview", [_a("distance", "length", "mm")])
+	_r("diagnose", "Model", "none", "_diagnose", [_a("feature", "id")])
+	_r("measure.distance", "Model", "none", "_measure_distance", [_a("a", "id"), _a("b", "id")])
+	_r("measure.angle", "Model", "none", "_measure_angle", [_a("a", "id"), _a("b", "id")])
+	_r("measure.edge_length", "Model", "none", "_measure_edge", [_a("edge", "id")])
+	_r("measure.mass", "Model", "none", "_measure_mass", [_a("body", "id")])
+	_r("measure.interference", "Model", "none", "_measure_inter", [_a("a", "id"), _a("b", "id")])
+	_r("assembly.insert", "Model", "part", "_asm_insert", [_a("path", "text")])
+	_r("assembly.duplicate", "Model", "part", "_asm_dup")
+	_r("assembly.set_fixed", "Model", "part", "_asm_fixed", [_a("id", "id"), _a("fixed", "bool")])
+	_r("assembly.transform", "Model", "part", "_asm_xform", [_a("id", "id")])
+	_r("assembly.mate", "Model", "part", "_asm_mate", [
+		_a("type", "enum"), _a("a", "id"), _a("b", "id"), _a("offset", "length", "mm"), _a("flip", "bool")])
+	_r("assembly.solve", "Model", "part", "_asm_solve")
+	_r("assembly.remove_mate", "Model", "part", "_asm_unmate", [_a("id", "id")])
+	_r("assembly.describe", "Model", "none", "_asm_describe")
+	_r("assembly.edit_component", "Model", "part", "_asm_edit")
+	_r("view.set", "View", "none", "_view_set", [_a("view", "enum")])
+	_r("view.fit", "View", "none", "_view_fit")
+	_r("view.section", "View", "none", "_view_section", [_a("plane", "enum")])
+	_r("view.capture", "View", "none", "_view_capture", [_a("path", "text"), _a("fit", "bool")])
+	_r("print.setup", "Model", "none", "_print_setup", [
+		_a("bed", "list"), _a("nozzle", "length", "mm"), _a("min_wall", "length", "mm")])
+	_r("body.set_material", "Model", "none", "_body_material", [_a("body", "id"), _a("material", "text")])
+	_r("describe", "Model", "none", "_describe")
+	_r("snapshot", "Model", "none", "_snapshot")
+	_r("verify", "Model", "none", "_verify", [_a("spec", "text")])
+	_r("new_document", "File", "none", "_document_new", [_a("kind", "enum")])
+	_r("view_capture", "View", "none", "_view_capture", [_a("path", "text"), _a("fit", "bool")])
+	_r("screenshot", "View", "none", "_view_capture", [_a("path", "text"), _a("fit", "bool")])
+
+
+func _doc():
+	var view = bus._view()
+	if view == null:
+		return null
+	return view.doc
+
+
+func _need_doc() -> Dictionary:
+	if _doc() == null:
+		return bus.refuse("document", "no document")
+	return {}
+
+
+func _vec3(v: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if v is Vector3:
+		return v
+	if v is Array and (v as Array).size() >= 3:
+		return Vector3(float(v[0]), float(v[1]), float(v[2]))
+	if v is Dictionary:
+		return Vector3(float(v.get("x", 0.0)), float(v.get("y", 0.0)), float(v.get("z", 0.0)))
+	return fallback
+
+
+func _vec2(v: Variant, fallback: Vector2 = Vector2.ZERO) -> Vector2:
+	if v is Vector2:
+		return v
+	if v is Array and (v as Array).size() >= 2:
+		return Vector2(float(v[0]), float(v[1]))
+	if v is Dictionary:
+		return Vector2(float(v.get("x", 0.0)), float(v.get("y", 0.0)))
+	return fallback
+
+
+func _ids(raw: Variant) -> PackedStringArray:
+	var out := PackedStringArray()
+	if raw is PackedStringArray:
+		return raw
+	if raw is Array:
+		for x in raw:
+			out.append(str(x))
+	elif str(raw) != "":
+		out.append(str(raw))
+	return out
+
+
+func _parse_json(text: String) -> Dictionary:
+	if text == "":
+		return {}
+	var v: Variant = JSON.parse_string(text)
+	return v if v is Dictionary else {}
+
+
+func _document_new(args: Dictionary) -> Dictionary:
+	var kind := str(args.get("kind", "part"))
+	if kind == "assembly":
+		bus.main._do_new_assembly()
+	else:
+		bus.main._do_new()
+	return bus._ok({"kind": kind})
+
+
+func _document_open(args: Dictionary) -> Dictionary:
+	var path := str(args.get("path", ""))
+	if path == "":
+		return bus.refuse("document.open", "path required")
+	var view = bus._view()
+	if view == null or view.doc == null:
+		return bus.refuse("document.open", "no document")
+	if not view.doc.load(path):
+		return bus.refuse("document.open", "load failed")
+	view.refresh()
+	return bus._ok({"path": path})
+
+
+func _document_save(args: Dictionary) -> Dictionary:
+	var path := str(args.get("path", ""))
+	var view = bus._view()
+	if view == null or view.doc == null:
+		return bus.refuse("document.save", "no document")
+	if path == "":
+		bus.main._save_current()
+		return bus._ok()
+	if not view.doc.save(path):
+		return bus.refuse("document.save", "save failed")
+	return bus._ok({"path": path})
+
+
+func _export(args: Dictionary) -> Dictionary:
+	var path := str(args.get("path", ""))
+	var fmt := str(args.get("format", "step")).to_lower()
+	var doc = _doc()
+	if doc == null or path == "":
+		return bus.refuse("export", "path and format required")
+	var ok := false
+	match fmt:
+		"step":
+			ok = doc.export_step(path)
+		"stl":
+			ok = doc.export_stl(path, true)
+		"3mf":
+			var body := str(args.get("body", ""))
+			ok = doc.export_3mf_for_body(body, path) if body != "" else doc.export_3mf(path)
+		"gltf":
+			ok = doc.export_gltf(path)
+		_:
+			return bus.refuse("export", "unknown format")
+	if not ok:
+		return bus.refuse("export", str(doc.last_export_error()) if doc.has_method("last_export_error") else "export failed")
+	return bus._ok({"path": path, "format": fmt})
+
+
+func _import(args: Dictionary) -> Dictionary:
+	var path := str(args.get("path", ""))
+	var doc = _doc()
+	if doc == null or path == "":
+		return bus.refuse("import", "path required")
+	var ids: PackedStringArray
+	if path.to_lower().ends_with(".stl"):
+		ids = doc.import_stl(path)
+	else:
+		ids = doc.import_step(path)
+	if ids.is_empty():
+		return bus.refuse("import", "import failed")
+	bus._view().refresh()
+	return bus._ok({"ids": ids})
+
+
+func _select(args: Dictionary) -> Dictionary:
+	var selector := str(args.get("selector", args.get("query", "")))
+	if selector != "":
+		return bus.run("select_by_query", {"query": selector})
+	var ids := _ids(args.get("ids", []))
+	if ids.is_empty():
+		return bus.refuse("select", "ids or selector required")
+	return bus._commit_select_ids(ids)
+
+
+func _select_describe(_args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null or view.doc == null:
+		return bus.refuse("select.describe", "no document")
+	var ids: Array = []
+	if view.selected_face != "":
+		ids.append(view.selected_face)
+	for f in view.selected_faces:
+		if str(f) != "" and not ids.has(str(f)):
+			ids.append(str(f))
+	if view.selected_edge != "":
+		ids.append(view.selected_edge)
+	for e in view.selected_edges:
+		if str(e) != "" and not ids.has(str(e)):
+			ids.append(str(e))
+	var items: Array = []
+	for id in ids:
+		var raw := ""
+		if str(id).begins_with("E:") or view.doc.get_edge_ids(view.selected_body).has(id):
+			raw = view.doc.describe_edge_json(id) if view.doc.has_method("describe_edge_json") else "{}"
+		else:
+			raw = view.doc.describe_face_json(id) if view.doc.has_method("describe_face_json") else "{}"
+		var parsed: Variant = JSON.parse_string(raw)
+		items.append(parsed if parsed is Dictionary else {"id": id})
+	return bus._ok({"items": items})
+
+
+func _select_preview(args: Dictionary) -> Dictionary:
+	var q := str(args.get("selector", args.get("query", "")))
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("select.preview", "no document")
+	var r: Dictionary = doc.eval_selector(q)
+	if not bool(r.get("ok", false)):
+		return bus.refuse("select.preview", str(r.get("message", "selector failed")), r)
+	return bus._ok({"ids": r.get("ids", PackedStringArray()), "preview": true})
+
+
+func _sketch_start(args: Dictionary) -> Dictionary:
+	var sm := bus._sm()
+	if sm == null:
+		return bus.refuse("sketch.start", "no sketch mode")
+	var plane := str(args.get("plane", "Front"))
+	if plane == "datum" or plane == "":
+		plane = "Front"
+	var row: Dictionary = OriginPlanes.row(plane.capitalize())
+	if row.is_empty() and OriginPlanes.row(plane).is_empty():
+		var view = bus._view()
+		if view != null and str(args.get("plane", "")).begins_with("F"):
+			# Face ref: sketch on that face via existing begin-on-face path if present.
+			pass
+		if row.is_empty():
+			row = OriginPlanes.row("Front")
+	var origin: Vector3 = row.get("pick", Vector3.ZERO) * 0.0
+	var off := float(args.get("offset", 0.0))
+	if off != 0.0:
+		origin += (row["normal"] as Vector3) * off
+	if not sm.begin_on_plane(origin, row["x"], row["y"]):
+		return bus.refuse("sketch.start", "could not start sketch")
+	var view = bus._view()
+	if view != null and str(view.selected_body) != "" and view.has_method("feature_of_body"):
+		sm.target_fid = view.feature_of_body(view.selected_body)
+	return bus._ok({"plane": str(row.get("name", plane))})
+
+
+func _sketch_exit(_args: Dictionary) -> Dictionary:
+	var sm := bus._sm()
+	if sm == null or not sm.active:
+		return bus.refuse("sketch.exit", "not sketching")
+	if sm.has_method("exit_sketch"):
+		sm.exit_sketch()
+	elif sm.has_method("save_and_exit"):
+		sm.save_and_exit()
+	return bus._ok()
+
+
+func _sketch_edit(args: Dictionary) -> Dictionary:
+	var fid := str(args.get("sketch", args.get("id", "")))
+	if fid == "" or not bus.main.has_method("_edit_sketch_feature"):
+		return bus.refuse("sketch.edit", "sketch id required")
+	bus.main._edit_sketch_feature(fid)
+	return bus._ok({"sketch": fid})
+
+
+func _live_sketch():
+	var sm := bus._sm()
+	if sm == null or sm.sketch == null:
+		return null
+	return sm.sketch
+
+
+func _sketch_add(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.add", "not sketching")
+	var kind := str(args.get("kind", args.get("type", "line")))
+	var id := ""
+	match kind:
+		"line":
+			var a := _vec2(args.get("p1", args.get("start", [0, 0])))
+			var b := _vec2(args.get("p2", args.get("end", [10, 0])))
+			id = sk.add_line(a.x, a.y, b.x, b.y)
+		"circle":
+			var c := _vec2(args.get("center", [0, 0]))
+			var r := float(args.get("radius", 0.0))
+			if args.has("diameter"):
+				r = float(args.get("diameter")) * 0.5
+			id = sk.add_circle(c.x, c.y, r)
+		"point":
+			var p := _vec2(args.get("p", args.get("center", [0, 0])))
+			id = sk.add_point(p.x, p.y)
+		"arc":
+			var c2 := _vec2(args.get("center", [0, 0]))
+			id = sk.add_arc(c2.x, c2.y, float(args.get("radius", 5.0)),
+					float(args.get("start_angle", 0.0)), float(args.get("end_angle", PI)))
+		"ellipse":
+			var c3 := _vec2(args.get("center", [0, 0]))
+			id = sk.add_ellipse(c3.x, c3.y, float(args.get("rx", 10.0)), float(args.get("ry", 5.0)),
+					float(args.get("angle", 0.0)))
+		"spline":
+			var pts := PackedVector2Array()
+			for raw in args.get("points", []):
+				pts.append(_vec2(raw))
+			id = sk.add_spline(pts)
+		_:
+			return bus.refuse("sketch.add", "unknown kind " + kind)
+	if bool(args.get("construction", false)) and id != "":
+		sk.set_construction(id, true)
+	bus._sm().run_solve()
+	bus._sm()._redraw()
+	return bus._ok({"id": id, "kind": kind})
+
+
+func _refs_array(raw: Variant) -> Array:
+	var out: Array = []
+	if raw is Array:
+		for item in raw:
+			if item is Dictionary:
+				out.append(item)
+			else:
+				out.append({"entity": str(item), "role": "self"})
+	return out
+
+
+func _sketch_constrain(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.constrain", "not sketching")
+	var cid: String = sk.add_constraint(str(args.get("type", "coincident")), _refs_array(args.get("refs", [])),
+			float(args.get("value", 0.0)))
+	if cid == "":
+		return bus.refuse("sketch.constrain", "constraint failed")
+	bus._sm().run_solve()
+	return bus._ok({"id": cid})
+
+
+func _sketch_dimension(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.dimension", "not sketching")
+	var typ := str(args.get("type", "distance"))
+	var val := float(args.get("value", 0.0))
+	var cid: String = sk.add_constraint(typ, _refs_array(args.get("refs", [])), val)
+	if cid == "":
+		return bus.refuse("sketch.dimension", "dimension failed")
+	if str(args.get("expr", "")) != "" and sk.has_method("set_constraint_expr"):
+		sk.set_constraint_expr(cid, str(args.get("expr")))
+	bus._sm().run_solve()
+	return bus._ok({"id": cid})
+
+
+func _sketch_edit_dimension(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	var id := str(args.get("id", ""))
+	if sk == null or id == "":
+		return bus.refuse("sketch.edit_dimension", "id required")
+	if not sk.set_constraint_value(id, float(args.get("value", 0.0))):
+		return bus.refuse("sketch.edit_dimension", "could not set value", {"ids": [id]})
+	bus._sm().run_solve()
+	return bus._ok({"id": id})
+
+
+func _sketch_delete(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.delete", "not sketching")
+	var n := 0
+	for id in _ids(args.get("ids", [])):
+		if sk.remove_entity(id):
+			n += 1
+	bus._sm().run_solve()
+	bus._sm()._redraw()
+	return bus._ok({"count": n})
+
+
+func _sketch_construction(_args: Dictionary) -> Dictionary:
+	return bus._apply_construction(_args)
+
+
+func _sketch_rectangle(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.rectangle", "not sketching")
+	var p1 := _vec2(args.get("p1", Vector2.ZERO))
+	var p2 := _vec2(args.get("p2", Vector2.ZERO))
+	if args.has("center") and args.has("width"):
+		var c := _vec2(args.get("center"))
+		var w := float(args.get("width"))
+		var h := float(args.get("height", w))
+		p1 = Vector2(c.x - w * 0.5, c.y - h * 0.5)
+		p2 = Vector2(c.x + w * 0.5, c.y + h * 0.5)
+	var x0 := minf(p1.x, p2.x)
+	var x1 := maxf(p1.x, p2.x)
+	var y0 := minf(p1.y, p2.y)
+	var y1 := maxf(p1.y, p2.y)
+	var a: String = sk.add_line(x0, y0, x1, y0)
+	var b: String = sk.add_line(x1, y0, x1, y1)
+	var c: String = sk.add_line(x1, y1, x0, y1)
+	var d: String = sk.add_line(x0, y1, x0, y0)
+	sk.add_constraint("horizontal", [{"entity": a, "role": "self"}], 0.0)
+	sk.add_constraint("horizontal", [{"entity": c, "role": "self"}], 0.0)
+	sk.add_constraint("vertical", [{"entity": b, "role": "self"}], 0.0)
+	sk.add_constraint("vertical", [{"entity": d, "role": "self"}], 0.0)
+	sk.add_constraint("coincident", [{"entity": a, "role": "end"}, {"entity": b, "role": "start"}], 0.0)
+	sk.add_constraint("coincident", [{"entity": b, "role": "end"}, {"entity": c, "role": "start"}], 0.0)
+	sk.add_constraint("coincident", [{"entity": c, "role": "end"}, {"entity": d, "role": "start"}], 0.0)
+	sk.add_constraint("coincident", [{"entity": d, "role": "end"}, {"entity": a, "role": "start"}], 0.0)
+	if bool(args.get("constrained", true)):
+		sk.add_constraint("distance", [{"entity": a, "role": "start"}, {"entity": a, "role": "end"}], x1 - x0)
+		sk.add_constraint("distance", [{"entity": d, "role": "start"}, {"entity": d, "role": "end"}], y1 - y0)
+	bus._sm().run_solve()
+	bus._sm()._redraw()
+	return bus._ok({"ids": [a, b, c, d]})
+
+
+func _sketch_circle(args: Dictionary) -> Dictionary:
+	args["kind"] = "circle"
+	return _sketch_add(args)
+
+
+func _sketch_profile(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.profile", "not sketching")
+	var pts: Array = args.get("points", [])
+	if pts.size() < 2:
+		return bus.refuse("sketch.profile", "need two points")
+	var ids: Array = []
+	for i in range(pts.size() - 1):
+		var a := _vec2(pts[i])
+		var b := _vec2(pts[i + 1])
+		ids.append(sk.add_line(a.x, a.y, b.x, b.y))
+	if bool(args.get("close", true)):
+		var s := _vec2(pts[0])
+		var e := _vec2(pts[pts.size() - 1])
+		ids.append(sk.add_line(e.x, e.y, s.x, s.y))
+	bus._sm().run_solve()
+	bus._sm()._redraw()
+	return bus._ok({"ids": ids})
+
+
+func _sketch_polygon(args: Dictionary) -> Dictionary:
+	var n := int(args.get("sides", 6))
+	var c := _vec2(args.get("center", [0, 0]))
+	var r := float(args.get("radius", 10.0))
+	var pts: Array = []
+	for i in n:
+		var ang := TAU * float(i) / float(n)
+		pts.append(Vector2(c.x + r * cos(ang), c.y + r * sin(ang)))
+	return _sketch_profile({"points": pts, "close": true})
+
+
+func _sketch_slot(args: Dictionary) -> Dictionary:
+	var a := _vec2(args.get("p1", [0, 0]))
+	var b := _vec2(args.get("p2", [20, 0]))
+	var w := float(args.get("width", 6.0))
+	var dir := (b - a).normalized()
+	var n := Vector2(-dir.y, dir.x) * (w * 0.5)
+	return _sketch_profile({"points": [a + n, b + n, b - n, a - n], "close": true})
+
+
+func _sketch_trim(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.trim", "not sketching")
+	var ok: bool = sk.trim_entity(str(args.get("id", "")), float(args.get("u", 0.0)), float(args.get("v", 0.0)))
+	bus._sm().run_solve()
+	return bus._ok({"ok": ok}) if ok else bus.refuse("sketch.trim", "trim failed")
+
+
+func _sketch_offset(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.offset", "not sketching")
+	var made: PackedStringArray = sk.offset_entities(_ids(args.get("ids", [])), float(args.get("distance", 1.0)))
+	bus._sm().run_solve()
+	return bus._ok({"ids": made})
+
+
+func _sketch_convert(args: Dictionary) -> Dictionary:
+	var sm := bus._sm()
+	var view = bus._view()
+	if sm == null or view == null or view.doc == null:
+		return bus.refuse("sketch.convert_edges", "no sketch")
+	var fid := str(sm.editing_fid)
+	var n: int = view.doc.convert_edges(fid, _ids(args.get("edges", [])))
+	return bus._ok({"count": n})
+
+
+func _sketch_mirror(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.mirror", "not sketching")
+	var made: PackedStringArray = sk.mirror_entities(_ids(args.get("ids", [])), str(args.get("axis", "")))
+	bus._sm().run_solve()
+	return bus._ok({"ids": made})
+
+
+func _sketch_pat_lin(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.pattern_linear", "not sketching")
+	var made: PackedStringArray = sk.pattern_entities(_ids(args.get("ids", [])),
+			float(args.get("dx", 10.0)), float(args.get("dy", 0.0)), int(args.get("count", 2)))
+	bus._sm().run_solve()
+	return bus._ok({"ids": made})
+
+
+func _sketch_pat_cir(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.pattern_circular", "not sketching")
+	var made: PackedStringArray = sk.circular_pattern_entities(_ids(args.get("ids", [])),
+			float(args.get("cx", 0.0)), float(args.get("cy", 0.0)), int(args.get("count", 4)), TAU)
+	bus._sm().run_solve()
+	return bus._ok({"ids": made})
+
+
+func _sketch_fillet_corner(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.fillet_corner", "not sketching")
+	var id: String = sk.fillet_corner(str(args.get("a", "")), str(args.get("b", "")),
+			float(args.get("radius", 1.0)))
+	if id == "":
+		return bus.refuse("sketch.fillet_corner", "fillet failed")
+	bus._sm().run_solve()
+	return bus._ok({"id": id})
+
+
+func _sketch_fully_define(_args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.fully_define", "not sketching")
+	var n: int = sk.fully_define()
+	var res: Dictionary = bus._sm().run_solve()
+	return bus._ok({"added": n, "dof": int(res.get("dofs", -1)), "solve": res})
+
+
+func _sketch_describe(_args: Dictionary) -> Dictionary:
+	return bus._ok(SxQuery.sketch_describe(bus.main))
+
+
+func _feature_extrude(args: Dictionary) -> Dictionary:
+	if args.has("regions"):
+		args["selected_contours"] = args.get("regions")
+	if args.has("thin"):
+		args["thin_thickness"] = args.get("thin")
+	if args.has("draft"):
+		args["draft_deg"] = args.get("draft")
+	return bus._apply_extrude(args)
+
+
+func _feature_revolve(args: Dictionary) -> Dictionary:
+	return bus._apply_revolve(args)
+
+
+func _feature_sweep(args: Dictionary) -> Dictionary:
+	return bus._apply_sweep(args)
+
+
+func _feature_loft(args: Dictionary) -> Dictionary:
+	return bus._apply_loft(args)
+
+
+func _resolve_edges(args: Dictionary) -> PackedStringArray:
+	var ids := _ids(args.get("edges", []))
+	var sel := str(args.get("selector", ""))
+	if sel != "" and _doc() != null:
+		var r: Dictionary = _doc().eval_selector(sel)
+		if bool(r.get("ok", false)):
+			ids = r.get("ids", PackedStringArray())
+	if ids.is_empty():
+		var view = bus._view()
+		if view != null:
+			ids = PackedStringArray(view.selected_edges)
+			if ids.is_empty() and view.selected_edge != "":
+				ids = PackedStringArray([view.selected_edge])
+	return ids
+
+
+func _feature_fillet(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	var doc = _doc()
+	if view == null or doc == null:
+		return bus.refuse("feature.fillet", "no document")
+	var edges := _resolve_edges(args)
+	if edges.is_empty():
+		return bus.refuse("feature.fillet", "no edges")
+	var radius := float(args.get("radius", 1.0))
+	var fid: String = str(view.feature_of_body(view.selected_body))
+	var new_fid: String = doc.graph_add_fillet(fid, edges, radius) if fid != "" else ""
+	if new_fid == "":
+		var err := str(doc.last_graph_error())
+		var extra := {"ids": edges, "code": "fillet.limit"}
+		if doc.has_method("fillet_dry_run_json"):
+			var dry: Variant = JSON.parse_string(doc.fillet_dry_run_json(view.selected_body, edges))
+			if dry is Dictionary:
+				extra["max_radius"] = dry.get("max_radius", 0.0)
+				extra["limiting_edge"] = dry.get("limiting_edge", "")
+		return bus.refuse("feature.fillet", err if err != "" else "fillet failed", extra)
+	view.graph_changed()
+	return bus._ok({"id": new_fid})
+
+
+func _feature_chamfer(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	var doc = _doc()
+	if view == null or doc == null:
+		return bus.refuse("feature.chamfer", "no document")
+	var edges := _resolve_edges(args)
+	var dist := float(args.get("distance", args.get("radius", 1.0)))
+	var fid: String = str(view.feature_of_body(view.selected_body))
+	var new_fid: String = doc.graph_add_chamfer(fid, edges, dist) if fid != "" else ""
+	if new_fid == "":
+		return bus.refuse("feature.chamfer", str(doc.last_graph_error()), {"ids": edges})
+	view.graph_changed()
+	return bus._ok({"id": new_fid})
+
+
+func _feature_shell(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	var doc = _doc()
+	if view == null or doc == null:
+		return bus.refuse("feature.shell", "no document")
+	var faces := _ids(args.get("faces", []))
+	if str(args.get("selector", "")) != "":
+		var r: Dictionary = doc.eval_selector(str(args.get("selector")))
+		if bool(r.get("ok", false)):
+			faces = r.get("ids", faces)
+	if faces.is_empty() and view.selected_face != "":
+		faces = PackedStringArray([view.selected_face])
+	if faces.is_empty():
+		return bus.refuse("feature.shell", "Shell needs a planar face — nothing added", {"code": "shell.planar"})
+	var mm := float(args.get("thickness", args.get("mm", 1.0)))
+	var fid: String = str(view.feature_of_body(view.selected_body))
+	var added: String = doc.graph_add_shell(fid, faces, mm) if fid != "" else ""
+	if added == "":
+		return bus.refuse("feature.shell", str(doc.last_graph_error()), {"ids": faces})
+	view.graph_changed()
+	return bus._ok({"id": added})
+
+
+func _feature_hole(args: Dictionary) -> Dictionary:
+	return bus._apply_hole(args)
+
+
+func _feature_boolean(args: Dictionary) -> Dictionary:
+	return bus._apply_boolean(args)
+
+
+func _feature_pat_lin(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null or view.doc == null or view.selected_body == "":
+		return bus.refuse("feature.pattern_linear", "select a body")
+	var fid: String = str(view.feature_of_body(view.selected_body))
+	var dir := Vector3(1, 0, 0)
+	var id: String = view.doc.graph_add_linear_pattern(fid, dir, float(args.get("spacing", 10.0)),
+			int(args.get("count", 2)))
+	if id == "":
+		return bus.refuse("feature.pattern_linear", str(view.doc.last_graph_error()))
+	view.graph_changed()
+	return bus._ok({"id": id})
+
+
+func _feature_pat_cir(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null or view.doc == null:
+		return bus.refuse("feature.pattern_circular", "no document")
+	var fid: String = str(view.feature_of_body(view.selected_body))
+	var id: String = view.doc.graph_add_circular_pattern(fid, Vector3.ZERO, Vector3(0, 0, 1),
+			int(args.get("count", 4)), TAU)
+	if id == "":
+		return bus.refuse("feature.pattern_circular", str(view.doc.last_graph_error()))
+	view.graph_changed()
+	return bus._ok({"id": id})
+
+
+func _feature_mirror(_args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null or view.doc == null:
+		return bus.refuse("feature.mirror", "no document")
+	var fid: String = str(view.feature_of_body(view.selected_body))
+	var id: String = view.doc.graph_add_mirror(fid, Vector3.ZERO, Vector3(1, 0, 0), PackedStringArray(), PackedFloat64Array())
+	if id == "":
+		return bus.refuse("feature.mirror", str(view.doc.last_graph_error()))
+	view.graph_changed()
+	return bus._ok({"id": id})
+
+
+func _feature_edit_params(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	var fid := str(args.get("feature", args.get("id", "")))
+	if doc == null or fid == "":
+		return bus.refuse("feature.edit_params", "feature id required")
+	var raw := str(args.get("params", "{}"))
+	if not doc.graph_set_params(fid, raw):
+		return bus.refuse("feature.edit_params", str(doc.last_graph_error()), {"ids": [fid]})
+	bus._view().graph_changed()
+	return bus._ok({"id": fid})
+
+
+func _feature_suppress(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	var fid := str(args.get("feature", ""))
+	if doc == null or fid == "":
+		return bus.refuse("feature.suppress", "feature id required")
+	doc.graph_set_suppressed(fid, bool(args.get("suppressed", true)))
+	bus._view().graph_changed()
+	return bus._ok({"id": fid})
+
+
+func _feature_delete(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	var fid := str(args.get("feature", ""))
+	if doc == null or fid == "":
+		return bus.refuse("feature.delete", "feature id required")
+	if not doc.graph_remove(fid):
+		return bus.refuse("feature.delete", "could not delete", {"ids": [fid]})
+	bus._view().graph_changed()
+	return bus._ok({"id": fid})
+
+
+func _fillet_dry_run(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null or view.doc == null or not view.doc.has_method("fillet_dry_run_json"):
+		return bus.refuse("feature.fillet_dry_run", "unavailable")
+	var raw: String = view.doc.fillet_dry_run_json(view.selected_body, _resolve_edges(args))
+	var parsed: Variant = JSON.parse_string(raw)
+	return bus._ok(parsed if parsed is Dictionary else {"raw": raw})
+
+
+func _shell_dry_run(_args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null or view.doc == null or not view.doc.has_method("shell_dry_run_json"):
+		return bus.refuse("feature.shell_dry_run", "unavailable")
+	var raw: String = view.doc.shell_dry_run_json(view.selected_body)
+	var parsed: Variant = JSON.parse_string(raw)
+	return bus._ok(parsed if parsed is Dictionary else {"raw": raw})
+
+
+func _cut_preview(_args: Dictionary) -> Dictionary:
+	var sm := bus._sm()
+	if sm == null or sm.view == null:
+		return bus.refuse("feature.cut_preview", "no sketch")
+	var body := sm.view.body_of_feature(sm.target_fid) if sm.target_fid != "" else sm.view.selected_body
+	var before := bus.body_volume(sm, body)
+	return bus._ok({
+		"volume_before": before,
+		"max_removed_fraction": SketchMode.CUT_MAX_REMOVED_FRACTION,
+		"would_refuse": false,
+	})
+
+
+func _diagnose(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("diagnose", "no document")
+	var fid := str(args.get("feature", ""))
+	var diag: Dictionary = doc.diagnose_feature(fid) if doc.has_method("diagnose_feature") else {}
+	var warns: PackedStringArray = doc.graph_warnings() if doc.has_method("graph_warnings") else PackedStringArray()
+	return bus._ok({"diagnose": diag, "warnings": warns})
+
+
+func _measure_distance(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("measure.distance", "no document")
+	return bus._ok(doc.measure_distance(str(args.get("a", "")), str(args.get("b", ""))))
+
+
+func _measure_angle(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("measure.angle", "no document")
+	return bus._ok({"radians": doc.measure_face_angle(str(args.get("a", "")), str(args.get("b", "")))})
+
+
+func _measure_edge(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("measure.edge_length", "no document")
+	return bus._ok({"length": doc.measure_edge_length(str(args.get("edge", args.get("id", ""))))})
+
+
+func _measure_mass(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("measure.mass", "no document")
+	var body := str(args.get("body", view.selected_body if view != null else ""))
+	return bus._ok(doc.measure_mass(body))
+
+
+func _measure_inter(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("measure.interference", "no document")
+	return bus._ok({"volume": doc.interference_volume(str(args.get("a", "")), str(args.get("b", "")))})
+
+
+func _asm_insert(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null or view.doc == null:
+		return bus.refuse("assembly.insert", "no document")
+	var r: Dictionary = view.doc.insert_sxp(str(args.get("path", "")), Vector3.ZERO)
+	if not bool(r.get("ok", false)):
+		return bus.refuse("assembly.insert", str(r.get("error", "insert failed")))
+	view.refresh()
+	return bus._ok(r)
+
+
+func _asm_dup(_args: Dictionary) -> Dictionary:
+	return bus.run("copy")
+
+
+func _asm_fixed(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("assembly.set_fixed", "no document")
+	doc.set_instance_fixed(str(args.get("id", "")), bool(args.get("fixed", true)))
+	return bus._ok()
+
+
+func _asm_xform(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("assembly.transform", "no document")
+	var t: Vector3 = _vec3(args.get("translation", Vector3.ZERO))
+	doc.set_instance_transform(str(args.get("id", "")), t, Vector3(0, 0, 1), 0.0)
+	return bus._ok()
+
+
+func _asm_mate(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("assembly.mate", "no document")
+	var a := str(args.get("a", ""))
+	var b := str(args.get("b", ""))
+	if a == "" or b == "":
+		return bus.refuse("assembly.mate", "Mate: click two faces", {"code": "mate.incomplete", "ids": [a, b]})
+	var mid: String = doc.add_mate(str(args.get("type", "plane_coincident")),
+			str(args.get("instance_a", "")), a, str(args.get("instance_b", "")), b,
+			float(args.get("offset", 0.0)), bool(args.get("flip", false)), str(args.get("name", "")))
+	if mid == "":
+		return bus.refuse("assembly.mate", "mate rejected", {"code": "mate.failed", "ids": [a, b]})
+	doc.solve_mates()
+	bus._view().refresh()
+	return bus._ok({"id": mid})
+
+
+func _asm_solve(_args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("assembly.solve", "no document")
+	var ok: bool = doc.solve_mates()
+	return bus._ok({"solved": ok}) if ok else bus.refuse("assembly.solve", "solve failed")
+
+
+func _asm_unmate(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("assembly.remove_mate", "no document")
+	doc.remove_mate(str(args.get("id", "")))
+	return bus._ok()
+
+
+func _asm_describe(_args: Dictionary) -> Dictionary:
+	return bus._ok(SxQuery.assembly_describe(bus.main))
+
+
+func _asm_edit(_args: Dictionary) -> Dictionary:
+	return bus._apply_edit_component(_args)
+
+
+func _view_set(args: Dictionary) -> Dictionary:
+	var cam = bus.main.get("camera") if bus.main != null else null
+	var name := str(args.get("view", args.get("id", "iso")))
+	if cam != null and cam.has_method("apply_standard_view_id"):
+		if not cam.apply_standard_view_id(name, false):
+			return bus.refuse("view.set", "unknown view")
+	return bus._ok({"view": name})
+
+
+func _view_fit(_args: Dictionary) -> Dictionary:
+	var cam = bus.main.get("camera") if bus.main != null else null
+	if cam != null and cam.has_method("frame_contents"):
+		cam.frame_contents()
+	return bus._ok()
+
+
+func _view_section(args: Dictionary) -> Dictionary:
+	return bus._apply_section_plane(args)
+
+
+func _view_capture(args: Dictionary) -> Dictionary:
+	if bool(args.get("fit", true)):
+		_view_fit({})
+	if str(args.get("view", "")) != "":
+		_view_set({"view": args.get("view")})
+	if str(args.get("section", "")) != "":
+		_view_section({"plane": args.get("section")})
+	var path := str(args.get("path", OS.get_cache_dir().path_join("sx-mcp-capture.png")))
+	var vp := bus.main.get_viewport() if bus.main != null else null
+	if vp == null:
+		return bus.refuse("view.capture", "no viewport")
+	var img: Image = vp.get_texture().get_image()
+	if img == null:
+		return bus.refuse("view.capture", "no image")
+	img.save_png(path)
+	return bus._ok({"path": path})
+
+
+func _print_setup(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.setup", "no document")
+	var setup: Dictionary = doc.print_setup() if doc.has_method("print_setup") else {}
+	if args.has("min_wall"):
+		setup["min_wall"] = float(args.get("min_wall"))
+	if args.has("nozzle"):
+		setup["nozzle_mm"] = float(args.get("nozzle"))
+	if args.has("bed") and args.get("bed") is Array:
+		var bed: Array = args.get("bed")
+		if bed.size() >= 2:
+			setup["bed_x"] = float(bed[0])
+			setup["bed_y"] = float(bed[1])
+		if bed.size() >= 3:
+			setup["bed_z"] = float(bed[2])
+	if doc.has_method("set_print_setup"):
+		doc.set_print_setup(setup)
+	return bus._ok(setup)
+
+
+func _body_material(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	var view = bus._view()
+	if doc == null:
+		return bus.refuse("body.set_material", "no document")
+	var body := str(args.get("body", view.selected_body if view != null else ""))
+	if not doc.set_body_material(body, str(args.get("material", "PLA"))):
+		return bus.refuse("body.set_material", "unknown material")
+	return bus._ok({"body": body})
+
+
+func _describe(_args: Dictionary) -> Dictionary:
+	return bus._ok(SxQuery.describe(bus.main))
+
+
+func _snapshot(_args: Dictionary) -> Dictionary:
+	return bus._ok(SxQuery.state_snapshot(bus.main))
+
+
+func _verify(args: Dictionary) -> Dictionary:
+	var spec: Variant = args.get("spec", {})
+	if spec is String:
+		spec = _parse_json(str(spec))
+	if not (spec is Dictionary):
+		spec = {}
+	return bus._ok(SxQuery.verify(bus.main, spec))

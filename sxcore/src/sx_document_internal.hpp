@@ -18,8 +18,12 @@ inline std::string to_std(const godot::String& s) { return s.utf8().get_data(); 
 inline godot::String to_gd(const std::string& s) { return godot::String::utf8(s.c_str()); }
 
 inline sx::EntityId parse_id(const godot::String& s) {
+    std::string t = to_std(s);
+    if (t.size() > 2 && t[1] == ':' && (t[0] == 'F' || t[0] == 'E' || t[0] == 'V')) {
+        t = t.substr(2);
+    }
     try {
-        return sx::EntityId::from_string(to_std(s));
+        return sx::EntityId::from_string(t);
     } catch (...) {
         return {};
     }

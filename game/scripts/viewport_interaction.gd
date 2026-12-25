@@ -5339,7 +5339,7 @@ func _ctx_boolean(op: String) -> void:
 	if _dispatch_command("boolean", {"op": op}):
 		return
 	if view == null or view.selected_bodies.size() < 2:
-		status.emit("%s needs two or more bodies selected" % op.capitalize())
+		status.emit("%s needs two or more bodies selected" % op.capitalize()); _ensure_command_bus().refuse("boolean", "%s needs two or more bodies selected" % op.capitalize(), {"code": "boolean.selection"})
 		return
 	var primary: String = view.selected_body
 	if primary == "":
@@ -5353,7 +5353,7 @@ func _ctx_boolean(op: String) -> void:
 		if view.boolean_bodies(primary, tool, op):
 			ok_count += 1
 		else:
-			status.emit("Boolean %s failed on tool %s" % [op, str(tool).left(8)])
+			status.emit("Boolean %s failed on tool %s" % [op, str(tool).left(8)]); _ensure_command_bus().refuse("boolean", "Boolean %s failed on tool %s" % [op, str(tool).left(8)], {"ids": [str(tool)]})
 			view.select_entity(primary, "")
 			return
 	view.select_entity(primary, "")

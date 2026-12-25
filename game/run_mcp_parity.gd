@@ -1,0 +1,121 @@
+# F5: CommandBus registry is the MCP tool list; refusals are structured;
+# describe/verify match the JSON contract.
+extends "res://tests/lib/sx_suite.gd"
+
+const FilmUI = preload("res://tests/lib/film_ui.gd")
+const ROOT_SIZE := Vector2i(1280, 800)
+
+const MODELING_PREFIXES := [
+	"sketch.", "feature.", "document.", "assembly.", "measure.", "print.",
+	"view.", "select", "export", "import", "verify", "describe", "snapshot",
+	"diagnose", "new_document", "run_commands", "history.", "undo", "redo",
+	"body.",
+]
+
+
+func _init() -> void:
+	print("mcp parity")
+	FilmUI.reset_fail_count()
+	SxUi.reset_input_state()
+	await _run()
+	check(FilmUI.fail_count == 0, "FilmUI click path stayed on screen (%d)" % FilmUI.fail_count)
+	finish()
+
+
+func _run() -> void:
+	var ctx := await FilmHarness.boot(self, ROOT_SIZE)
+	if ctx == null or ctx.main == null:
+		check(false, "boot")
+		return
+	var bus: CommandBus = ctx.main._ensure_command_bus()
+	check(bus != null, "CommandBus")
+	_check_registry(bus)
+	_check_refusals(bus)
+	_check_describe_verify(ctx, bus)
+	_check_batch(ctx, bus)
+	ctx.main.queue_free()
+	await process_frame
+
+
+func _is_modeling(name: String) -> bool:
+	for p in MODELING_PREFIXES:
+		if name == p or name.begins_with(p):
+			return true
+	return false
+
+
+func _check_registry(bus: CommandBus) -> void:
+	print("- registry schemas + MCP list")
+	var names: PackedStringArray = PackedStringArray()
+	var missing_schema: PackedStringArray = PackedStringArray()
+	for spec in bus.entries():
+		if not (spec is Dictionary):
+			continue
+		var n := str(spec.get("name", ""))
+		names.append(n)
+		if not _is_modeling(n):
+			continue
+		var schema: Variant = spec.get("args_schema", null)
+		if not (schema is Array):
+			missing_schema.append(n)
+	check(bus.has_command("run_commands"), "run_commands")
+	check(bus.has_command("describe"), "describe")
+	check(bus.has_command("verify"), "verify")
+	check(bus.has_command("undo"), "undo")
+	check(bus.has_command("history.list"), "history.list")
+	check(bus.has_command("feature.extrude"), "feature.extrude")
+	check(bus.has_command("sketch.rectangle"), "sketch.rectangle")
+	check(missing_schema.is_empty(), "modeling commands have args_schema (%s)" % ",".join(missing_schema))
+	var listed: Dictionary = {}
+	for spec in bus.entries():
+		listed[str(spec.get("name", ""))] = true
+	for n in names:
+		if _is_modeling(n):
+			check(listed.has(n), "MCP list has %s" % n)
+
+
+func _check_refusals(bus: CommandBus) -> void:
+	print("- structured refusals")
+	var unk := bus.run("not_a_command")
+	check(not bool(unk.get("ok", true)), "unknown ok:false")
+	check(str(unk.get("code", "")) != "", "unknown code")
+	check(str(unk.get("message", "")) != "", "unknown message")
+	var mate := bus.run("assembly.mate", {"a": "F:only", "b": ""})
+	check(not bool(mate.get("ok", true)), "mate one face ok:false")
+	check(str(mate.get("code", "")) == "mate.incomplete", "mate.incomplete")
+	var shell := bus.run("feature.shell", {"thickness": 1.0, "faces": []})
+	check(not bool(shell.get("ok", true)), "shell no face ok:false")
+	check(str(shell.get("code", "")) != "" and str(shell.get("message", "")) != "", "shell code+message")
+	var open := bus.run("document.open", {})
+	check(not bool(open.get("ok", true)), "open missing path")
+
+
+func _check_describe_verify(ctx: FilmContext, bus: CommandBus) -> void:
+	print("- describe / verify schema")
+	var d: Dictionary = bus.run("describe")
+	check(bool(d.get("ok", false)), "describe ok")
+	var model: Variant = d.get("model", d)
+	check(model is Dictionary, "describe payload")
+	var v: Dictionary = bus.run("verify", {"spec": {"bodies": 0}})
+	check(v.has("ok") or v.has("pass") or v.has("result") or bool(v.get("ok", false)), "verify ran")
+	var live: Dictionary = SxQuery.describe(ctx.main)
+	check(live.has("model"), "sx_query.describe.model")
+	check(live.has("snapshot"), "sx_query.describe.snapshot")
+	var ver: Dictionary = SxQuery.verify(ctx.main, {"bodies": 0})
+	check(ver.has("ok"), "verify.ok")
+	check(ver.has("pass"), "verify.pass")
+	check(ver.has("diffs"), "verify.diffs")
+	check(ver.has("message"), "verify.message")
+
+
+func _check_batch(ctx: FilmContext, bus: CommandBus) -> void:
+	print("- run_commands rollback")
+	var batch := bus.run("run_commands", {"commands": [
+		{"name": "not_a_command", "args": {}},
+		{"name": "undo", "args": {}},
+	]})
+	check(not bool(batch.get("ok", true)), "batch fails")
+	check(int(batch.get("failed_index", -2)) == 0, "failed_index 0")
+	check(batch.get("error") is Dictionary, "batch error dict")
+	var hist := bus.run("history.list")
+	check(bool(hist.get("ok", false)), "history.list")

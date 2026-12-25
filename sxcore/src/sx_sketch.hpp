@@ -94,6 +94,7 @@ public:
     // One Dictionary per region, same order as contour_count / contour_faces:
     // outer, holes, area, min, size, center. Empty when the kernel call fails.
     godot::Array contour_outlines() const;
+    godot::String describe_json() const;
     int region_at(double u, double v) const;
 
     // Kernel exactness JSON for this sketch (entity types + geometry).
