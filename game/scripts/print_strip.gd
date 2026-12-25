@@ -18,6 +18,7 @@ var _overhang_deg: SpinBox
 var _bed_x: SpinBox
 var _bed_y: SpinBox
 var _mesh: SpinBox
+var _mesh_angular := 0.1
 var _syncing := false
 
 # Wired in by main.gd
@@ -127,6 +128,7 @@ func sync_from_doc() -> void:
 		_bed_y.value = float(s.get("bed_y", 220.0))
 	if _mesh:
 		_mesh.value = float(s.get("mesh_linear", 0.01))
+	_mesh_angular = float(s.get("mesh_angular", 0.1))
 	_syncing = false
 	_apply_bed_size()
 
@@ -142,6 +144,7 @@ func _push_setup() -> void:
 		"bed_x": _bed_x.value,
 		"bed_y": _bed_y.value,
 		"mesh_linear": _mesh.value,
+		"mesh_angular": _mesh_angular,
 	}
 	view.doc.set_print_setup(d)
 	_apply_bed_size()

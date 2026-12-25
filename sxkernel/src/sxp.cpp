@@ -250,7 +250,8 @@ bool load_sxp(Document& doc, const std::string& path, std::string* err) {
         try {
             doc.set_graph(FeatureGraph::from_json(json::parse(features_text)));
         } catch (const std::exception& e) {
-            log::warn(std::string("sxp: ignoring bad features.json: ") + e.what());
+            if (err) *err = e.what();
+            return false;
         }
     }
 

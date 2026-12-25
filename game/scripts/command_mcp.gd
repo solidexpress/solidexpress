@@ -32,7 +32,10 @@ func _register_all() -> void:
 	_r("sketch.start", "Sketch", "auto", "_sketch_start", [_a("plane", "text"), _a("offset", "length", "mm")])
 	_r("sketch.exit", "Sketch", "auto", "_sketch_exit")
 	_r("sketch.edit", "Sketch", "auto", "_sketch_edit", [_a("sketch", "id")])
-	_r("sketch.add", "Sketch", "auto", "_sketch_add", [_a("kind", "enum"), _a("construction", "bool")])
+	_r("sketch.add", "Sketch", "auto", "_sketch_add", [
+		_a("kind", "enum"), _a("construction", "bool"), _a("points", "list"),
+		_a("p1", "point"), _a("p2", "point"), _a("center", "point"),
+		_a("radius", "length", "mm"), _a("rx", "length", "mm"), _a("ry", "length", "mm")])
 	_r("sketch.constrain", "Sketch", "auto", "_sketch_constrain", [_a("type", "enum"), _a("refs", "list")])
 	_r("sketch.dimension", "Sketch", "auto", "_sketch_dimension", [
 		_a("type", "enum"), _a("refs", "list"), _a("value", "length", "mm"), _a("expr", "text")])
@@ -53,6 +56,15 @@ func _register_all() -> void:
 	_r("sketch.trim", "Sketch", "auto", "_sketch_trim", [_a("id", "id"), _a("u", "length", "mm"), _a("v", "length", "mm")])
 	_r("sketch.offset", "Sketch", "auto", "_sketch_offset", [_a("ids", "ids"), _a("distance", "length", "mm")])
 	_r("sketch.convert_edges", "Sketch", "auto", "_sketch_convert", [_a("edges", "ids")])
+	_r("sketch.spline_set_fit", "Sketch", "auto", "_sketch_spline_set_fit", [
+		_a("id", "id"), _a("index", "int"), _a("x", "length", "mm"), _a("y", "length", "mm")])
+	_r("sketch.spline_set_pole", "Sketch", "auto", "_sketch_spline_set_pole", [
+		_a("id", "id"), _a("index", "int"), _a("x", "length", "mm"), _a("y", "length", "mm")])
+	_r("sketch.spline_set_tangent", "Sketch", "auto", "_sketch_spline_set_tangent", [
+		_a("id", "id"), _a("end", "enum"), _a("tx", "length", "mm"), _a("ty", "length", "mm"),
+		_a("enabled", "bool")])
+	_r("sketch.spline_mode", "Sketch", "none", "_sketch_spline_mode", [_a("mode", "enum")])
+	_r("sketch.spline_comb", "Sketch", "none", "_sketch_spline_comb", [_a("on", "bool")])
 	_r("sketch.mirror", "Sketch", "auto", "_sketch_mirror", [_a("ids", "ids"), _a("axis", "id")])
 	_r("sketch.pattern_linear", "Sketch", "auto", "_sketch_pat_lin", [
 		_a("ids", "ids"), _a("dx", "length", "mm"), _a("dy", "length", "mm"), _a("count", "int")])
@@ -127,7 +139,8 @@ func _register_all() -> void:
 	_r("view.section", "View", "none", "_view_section", [_a("plane", "enum")])
 	_r("view.capture", "View", "none", "_view_capture", [_a("path", "text"), _a("fit", "bool")])
 	_r("print.setup", "Model", "none", "_print_setup", [
-		_a("bed", "list"), _a("nozzle", "length", "mm"), _a("min_wall", "length", "mm")])
+		_a("bed", "list"), _a("nozzle", "length", "mm"), _a("min_wall", "length", "mm"),
+		_a("mesh_linear", "length", "mm"), _a("mesh_angular", "angle", "rad")])
 	_r("body.set_material", "Model", "none", "_body_material", [_a("body", "id"), _a("material", "text")])
 	_r("describe", "Model", "none", "_describe")
 	_r("snapshot", "Model", "none", "_snapshot")
@@ -241,6 +254,8 @@ func _export(args: Dictionary) -> Dictionary:
 			ok = doc.export_3mf_for_body(body, path) if body != "" else doc.export_3mf(path)
 		"gltf":
 			ok = doc.export_gltf(path)
+		"dxf":
+			ok = doc.export_drawing_dxf(path) if doc.has_method("export_drawing_dxf") else false
 		_:
 			return bus.refuse("export", "unknown format")
 	if not ok:
@@ -256,6 +271,11 @@ func _import(args: Dictionary) -> Dictionary:
 	var ids: PackedStringArray
 	if path.to_lower().ends_with(".stl"):
 		ids = doc.import_stl(path)
+	elif path.to_lower().ends_with(".dxf"):
+		var fid := str(doc.import_dxf(path)) if doc.has_method("import_dxf") else ""
+		if fid == "":
+			return bus.refuse("import", "DXF import failed")
+		ids = PackedStringArray([fid])
 	else:
 		ids = doc.import_step(path)
 	if ids.is_empty():
@@ -579,8 +599,81 @@ func _sketch_convert(args: Dictionary) -> Dictionary:
 	if sm == null or view == null or view.doc == null:
 		return bus.refuse("sketch.convert_edges", "no sketch")
 	var fid := str(sm.editing_fid)
-	var n: int = view.doc.convert_edges(fid, _ids(args.get("edges", [])))
-	return bus._ok({"count": n})
+	if fid == "":
+		return bus.refuse("sketch.convert_edges", "no sketch")
+	var ids: PackedStringArray = PackedStringArray()
+	for e in _ids(args.get("edges", [])):
+		var added := str(view.doc.sketch_add_external_edge(fid, e))
+		if added == "":
+			return bus.refuse("sketch.convert_edges", "Convert: edge type not supported",
+					{"code": "convert.unsupported", "ids": [e]})
+		ids.append(added)
+	if sm.sketch != null:
+		sm.run_solve()
+		sm._redraw()
+	return bus._ok({"ids": ids, "count": ids.size()})
+
+
+func _sketch_spline_set_fit(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.spline_set_fit", "not sketching")
+	var id := str(args.get("id", ""))
+	var ok: bool = sk.set_spline_fit_point(id, int(args.get("index", 0)),
+			float(args.get("x", 0.0)), float(args.get("y", 0.0)))
+	if not ok:
+		return bus.refuse("sketch.spline_set_fit", "fit point not set", {"ids": [id]})
+	bus._sm().run_solve()
+	bus._sm()._redraw()
+	return bus._ok({"id": id})
+
+
+func _sketch_spline_set_pole(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.spline_set_pole", "not sketching")
+	var id := str(args.get("id", ""))
+	var ok: bool = sk.set_spline_pole(id, int(args.get("index", 0)),
+			float(args.get("x", 0.0)), float(args.get("y", 0.0)))
+	if not ok:
+		return bus.refuse("sketch.spline_set_pole", "pole not set", {"ids": [id]})
+	bus._sm().run_solve()
+	bus._sm()._redraw()
+	return bus._ok({"id": id})
+
+
+func _sketch_spline_set_tangent(args: Dictionary) -> Dictionary:
+	var sk = _live_sketch()
+	if sk == null:
+		return bus.refuse("sketch.spline_set_tangent", "not sketching")
+	var id := str(args.get("id", ""))
+	var at_start := str(args.get("end", "start")) != "end"
+	var enabled := bool(args.get("enabled", true))
+	var ok: bool = sk.set_spline_end_tangent(id, at_start, float(args.get("tx", 0.0)),
+			float(args.get("ty", 0.0)), enabled)
+	if not ok:
+		return bus.refuse("sketch.spline_set_tangent", "tangent not set", {"ids": [id]})
+	bus._sm().run_solve()
+	bus._sm()._redraw()
+	return bus._ok({"id": id})
+
+
+func _sketch_spline_mode(args: Dictionary) -> Dictionary:
+	var sm := bus._sm()
+	if sm == null:
+		return bus.refuse("sketch.spline_mode", "not sketching")
+	sm.set_spline_handle_mode(str(args.get("mode", "fit")))
+	return bus._ok({"mode": sm.spline_handle_mode()})
+
+
+func _sketch_spline_comb(args: Dictionary) -> Dictionary:
+	var sm := bus._sm()
+	if sm == null:
+		return bus.refuse("sketch.spline_comb", "not sketching")
+	var want := bool(args.get("on", true))
+	if sm.spline_edit.comb_on != want:
+		sm.toggle_spline_comb()
+	return bus._ok({"on": sm.spline_edit.comb_on})
 
 
 func _sketch_mirror(args: Dictionary) -> Dictionary:
@@ -1130,6 +1223,10 @@ func _print_setup(args: Dictionary) -> Dictionary:
 			setup["bed_y"] = float(bed[1])
 		if bed.size() >= 3:
 			setup["bed_z"] = float(bed[2])
+	if args.has("mesh_linear"):
+		setup["mesh_linear"] = float(args.get("mesh_linear"))
+	if args.has("mesh_angular"):
+		setup["mesh_angular"] = float(args.get("mesh_angular"))
 	if doc.has_method("set_print_setup"):
 		doc.set_print_setup(setup)
 	return bus._ok(setup)

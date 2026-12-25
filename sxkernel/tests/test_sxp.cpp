@@ -4,8 +4,11 @@
 #include <cstdio>
 #include <string>
 
+#include <miniz.h>
+
 #include "sx/cards.hpp"
 #include "sx/document.hpp"
+#include "sx/features.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sxp.hpp"
 
@@ -48,6 +51,48 @@ TEST_CASE("sxp save/load round trip preserves bodies, ids and cards", "[sxp]") {
     const Card* bc = loaded.cards().find(box_id);
     REQUIRE(bc != nullptr);
     REQUIRE(bc->notes == "primary housing block");
+}
+
+TEST_CASE("load_sxp unknown feature type is a named error", "[sxp][l11]") {
+    TmpFile src("unknown-feat-src.sxp");
+    TmpFile f("unknown-feat.sxp");
+    Document doc;
+    Feature skf;
+    skf.type = FeatureType::Sketch;
+    skf.name = "S";
+    skf.sketch = std::make_shared<Sketch>("S");
+    skf.sketch->add_line(0, 0, 10, 0);
+    doc.graph().add(std::move(skf));
+    std::string err;
+    REQUIRE(save_sxp(doc, src.path, &err));
+
+    mz_zip_archive in = {};
+    REQUIRE(mz_zip_reader_init_file(&in, src.path.c_str(), 0));
+    mz_zip_archive out = {};
+    REQUIRE(mz_zip_writer_init_file(&out, f.path.c_str(), 0));
+    const mz_uint n = mz_zip_reader_get_num_files(&in);
+    for (mz_uint i = 0; i < n; ++i) {
+        char name[512];
+        mz_zip_reader_get_filename(&in, i, name, sizeof(name));
+        size_t sz = 0;
+        void* p = mz_zip_reader_extract_to_heap(&in, i, &sz, 0);
+        REQUIRE(p != nullptr);
+        std::string body(static_cast<char*>(p), sz);
+        mz_free(p);
+        if (std::string(name) == "features.json") {
+            auto pos = body.find("\"sketch\"");
+            REQUIRE(pos != std::string::npos);
+            body.replace(pos, 8, "\"wormhole_pad\"");
+        }
+        REQUIRE(mz_zip_writer_add_mem(&out, name, body.data(), body.size(), MZ_DEFAULT_COMPRESSION));
+    }
+    REQUIRE(mz_zip_writer_finalize_archive(&out));
+    mz_zip_writer_end(&out);
+    mz_zip_reader_end(&in);
+
+    Document loaded;
+    REQUIRE_FALSE(load_sxp(loaded, f.path, &err));
+    REQUIRE(err.find("wormhole_pad") != std::string::npos);
 }
 
 TEST_CASE("load_sxp fails cleanly on nonsense", "[sxp]") {

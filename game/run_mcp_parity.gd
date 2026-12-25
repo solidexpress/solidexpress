@@ -72,6 +72,12 @@ func _check_registry(bus: CommandBus) -> void:
 	check(bus.has_command("body.translate"), "body.translate")
 	check(bus.has_command("body.rotate"), "body.rotate")
 	check(bus.has_command("feature.eyedropper"), "feature.eyedropper")
+	check(bus.has_command("sketch.spline_set_fit"), "sketch.spline_set_fit")
+	check(bus.has_command("sketch.spline_set_pole"), "sketch.spline_set_pole")
+	check(bus.has_command("sketch.spline_set_tangent"), "sketch.spline_set_tangent")
+	check(bus.has_command("sketch.spline_mode"), "sketch.spline_mode")
+	check(bus.has_command("sketch.spline_comb"), "sketch.spline_comb")
+	check(bus.has_command("sketch.convert_edges"), "sketch.convert_edges")
 	check(missing_schema.is_empty(), "modeling commands have args_schema (%s)" % ",".join(missing_schema))
 	var listed: Dictionary = {}
 	for spec in bus.entries():
