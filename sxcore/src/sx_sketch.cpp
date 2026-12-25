@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <exception>
 #include <map>
 
 #include "sx/describe.hpp"
@@ -237,9 +238,14 @@ Dictionary SxSketch::entity_info(const String& id) const {
         case sx::SketchEntityType::Spline: {
             out["type"] = "spline";
             Array pts;
-            for (const auto& fp : sketch_->spline_fit_points(e->id))
+            PackedFloat64Array fits64;
+            for (const auto& fp : sketch_->spline_fit_points(e->id)) {
                 pts.push_back(Vector2(fp[0], fp[1]));
+                fits64.push_back(fp[0]);
+                fits64.push_back(fp[1]);
+            }
             out["fit_points"] = pts;
+            out["fit_points64"] = fits64;
             out["point_count"] = static_cast<int>(pts.size());
             if (!pts.is_empty()) {
                 out["start"] = pts[0];
@@ -635,21 +641,34 @@ String SxSketch::snapshot() const {
 }
 
 bool SxSketch::restore(const String& json_text) {
-    if (!sketch_) return false;
+    last_restore_error_.clear();
+    if (!sketch_) {
+        last_restore_error_ = "no sketch";
+        return false;
+    }
     nlohmann::json j;
     try {
         j = nlohmann::json::parse(to_std(json_text));
-    } catch (...) {
+    } catch (const std::exception& e) {
+        last_restore_error_ = std::string("invalid sketch JSON: ") + e.what();
         return false;
     }
     try {
         auto restored = sx::sketch_from_json(j);
-        if (!restored) return false;
+        if (!restored) {
+            last_restore_error_ = "empty sketch";
+            return false;
+        }
         adopt(restored);
         return true;
-    } catch (...) {
+    } catch (const std::exception& e) {
+        last_restore_error_ = e.what();
         return false;
     }
+}
+
+String SxSketch::last_restore_error() const {
+    return to_gd(last_restore_error_);
 }
 
 String SxSketch::project_line_edge(const Vector3& a, const Vector3& b, const String& edge_id) {
@@ -757,6 +776,7 @@ void SxSketch::_bind_methods() {
     ClassDB::bind_method(D_METHOD("exactness_report"), &SxSketch::exactness_report);
     ClassDB::bind_method(D_METHOD("snapshot"), &SxSketch::snapshot);
     ClassDB::bind_method(D_METHOD("restore", "json"), &SxSketch::restore);
+    ClassDB::bind_method(D_METHOD("last_restore_error"), &SxSketch::last_restore_error);
     ClassDB::bind_method(D_METHOD("project_line_edge", "a", "b", "edge_id"),
                          &SxSketch::project_line_edge);
     ClassDB::bind_method(D_METHOD("project_circle_edge", "center", "radius", "edge_id"),

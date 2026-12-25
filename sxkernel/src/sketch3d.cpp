@@ -11,6 +11,7 @@
 #include <BRep_Tool.hxx>
 #include <GeomAPI_IntCS.hxx>
 #include <GeomAPI_ProjectPointOnSurf.hxx>
+#include <GeomConvert.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <Geom_BezierCurve.hxx>
 #include <Geom_BSplineCurve.hxx>
@@ -18,6 +19,7 @@
 #include <Geom_Curve.hxx>
 #include <Geom_Ellipse.hxx>
 #include <Geom_Plane.hxx>
+#include <Standard_Failure.hxx>
 #include <TopExp.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
@@ -431,39 +433,102 @@ EntityId dispatch_fitted(Sketch* sketch, const BRepAdaptor_Curve& curve, const S
     return project_fitted_arc(sketch, curve, plane, edge);
 }
 
+Handle(Geom_BSplineCurve) as_bspline(const BRepAdaptor_Curve& curve) {
+    if (curve.GetType() == GeomAbs_BSplineCurve) {
+        Handle(Geom_BSplineCurve) bs = curve.BSpline();
+        if (bs.IsNull()) return {};
+        Handle(Geom_BSplineCurve) copy = Handle(Geom_BSplineCurve)::DownCast(bs->Copy());
+        const double t0 = curve.FirstParameter();
+        const double t1 = curve.LastParameter();
+        if (copy.IsNull()) return {};
+        if (t0 > copy->FirstParameter() + 1e-12 || t1 < copy->LastParameter() - 1e-12) {
+            try {
+                copy->Segment(t0, t1);
+            } catch (const Standard_Failure&) {
+                return bs;
+            }
+        }
+        return copy;
+    }
+    if (curve.GetType() == GeomAbs_BezierCurve) {
+        Handle(Geom_BezierCurve) bz = curve.Bezier();
+        if (bz.IsNull()) return {};
+        return GeomConvert::CurveToBSplineCurve(bz);
+    }
+    return {};
+}
+
+void push_unique_uv(std::vector<std::array<double, 2>>& fits, const std::array<double, 2>& uv) {
+    if (!fits.empty()) {
+        const double du = uv[0] - fits.back()[0];
+        const double dv = uv[1] - fits.back()[1];
+        if (du * du + dv * dv < 1e-18) return;
+    }
+    fits.push_back(uv);
+}
+
+std::vector<std::array<double, 2>> sample_curve_uv(const BRepAdaptor_Curve& curve,
+                                                   const SketchPlane& plane, int n) {
+    const double t0 = curve.FirstParameter();
+    const double t1 = curve.LastParameter();
+    std::vector<std::array<double, 2>> fits;
+    if (n < 2) return fits;
+    fits.reserve(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i) {
+        const double t = t0 + (t1 - t0) * (static_cast<double>(i) / (n - 1));
+        push_unique_uv(fits, curve_uv(plane, curve.Value(t)));
+    }
+    return fits;
+}
+
+SketchSplineNative native_uv(const Handle(Geom_BSplineCurve)& bs, const SketchPlane& plane) {
+    SketchSplineNative n;
+    if (bs.IsNull() || bs->NbPoles() < 2 || bs->NbKnots() < 2) return n;
+    n.degree = bs->Degree();
+    n.periodic = bs->IsPeriodic();
+    n.ok = true;
+    for (int i = 1; i <= bs->NbPoles(); ++i) {
+        const gp_Pnt p = bs->Pole(i);
+        n.poles.push_back(curve_uv(plane, p));
+        n.weights.push_back(bs->Weight(i));
+    }
+    for (int i = 1; i <= bs->NbKnots(); ++i) {
+        n.knots.push_back(bs->Knot(i));
+        n.multiplicities.push_back(bs->Multiplicity(i));
+    }
+    return n;
+}
+
+std::vector<std::array<double, 2>> knot_uv(const Handle(Geom_BSplineCurve)& bs,
+                                           const SketchPlane& plane) {
+    std::vector<std::array<double, 2>> fits;
+    if (bs.IsNull()) return fits;
+    const double t0 = bs->FirstParameter();
+    const double t1 = bs->LastParameter();
+    for (int i = 1; i <= bs->NbKnots(); ++i) {
+        const double t = std::clamp(bs->Knot(i), t0, t1);
+        push_unique_uv(fits, curve_uv(plane, bs->Value(t)));
+    }
+    return fits;
+}
+
 // True freeform: in-plane BSpline/Bezier that is not a line or circle.
+// Copy poles/knots (WP-S1) so spline_edge matches the model edge within 1e-6.
 EntityId project_spline(Sketch* sketch, const BRepAdaptor_Curve& curve, const SketchPlane& plane,
                         const std::string& edge) {
     const double t0 = curve.FirstParameter();
     const double t1 = curve.LastParameter();
     if (std::abs(t1 - t0) < 1e-12) return {};
-    int n = 8;
-    if (curve.GetType() == GeomAbs_BSplineCurve) {
-        Handle(Geom_BSplineCurve) bs = curve.BSpline();
-        if (!bs.IsNull()) n = std::max(8, bs->NbPoles());
-    } else if (curve.GetType() == GeomAbs_BezierCurve) {
-        Handle(Geom_BezierCurve) bz = curve.Bezier();
-        if (!bz.IsNull()) n = std::max(8, bz->NbPoles());
-    } else {
-        return {};
-    }
-    n = std::min(n, 64);
-    std::vector<std::array<double, 2>> fits;
-    fits.reserve(static_cast<size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        const double t = t0 + (t1 - t0) * (static_cast<double>(i) / (n - 1));
-        const gp_Pnt p = curve.Value(t);
-        const auto uv = curve_uv(plane, p);
-        if (!fits.empty()) {
-            const double du = uv[0] - fits.back()[0];
-            const double dv = uv[1] - fits.back()[1];
-            if (du * du + dv * dv < 1e-18) continue;
-        }
-        fits.push_back(uv);
-    }
-    if (fits.size() < 2) return {};
+    Handle(Geom_BSplineCurve) bs = as_bspline(curve);
+    if (bs.IsNull()) return {};
+    SketchSplineNative native = native_uv(bs, plane);
+    if (!native.ok) return {};
+    std::vector<std::array<double, 2>> fits = knot_uv(bs, plane);
+    if (fits.size() < 2)
+        fits = sample_curve_uv(curve, plane, std::max(4, bs->NbPoles()));
     const EntityId added = sketch->project_spline_edge(fits, edge);
     if (added.is_null()) return {};
+    sketch->set_native_spline(added, std::move(native));
     sketch->set_construction(added, true);
     return added;
 }
@@ -595,8 +660,13 @@ bool update_from_curve(Sketch& sketch, const EntityId& id, const BRepAdaptor_Cur
         return sketch.update_projected_ellipse(id, uc[0], uc[1], R, R * cosang, angle);
     }
     if (e->type == SketchEntityType::Spline) {
-        auto fits = spline_fit_uv(curve, plane);
-        return sketch.update_projected_spline(id, fits);
+        Handle(Geom_BSplineCurve) bs = as_bspline(curve);
+        std::vector<std::array<double, 2>> fits =
+            bs.IsNull() ? spline_fit_uv(curve, plane) : knot_uv(bs, plane);
+        if (fits.size() < 2) fits = spline_fit_uv(curve, plane);
+        if (!sketch.update_projected_spline(id, fits)) return false;
+        if (!bs.IsNull()) sketch.set_native_spline(id, native_uv(bs, plane));
+        return true;
     }
     return false;
 }

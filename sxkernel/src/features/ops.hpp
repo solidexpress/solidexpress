@@ -129,6 +129,8 @@ TopoDS_Shape sweep_along_spine(const TopoDS_Shape& face, const TopoDS_Wire& spin
 TopoDS_Shape rib_along_wire(const TopoDS_Wire& spine, double thickness, double height,
                             const gp_Dir& dir, std::string* err = nullptr);
 inline constexpr const char* kApproxPathWarning = "approximated path";
+TopoDS_Shape draft_prism_profile(const TopoDS_Shape& profile, const gp_Vec& travel,
+                                 double draft_deg, bool inward, double poke_back = 0.0);
 inline constexpr const char* kBooleanFuzzWarning = "boolean fuzz ";
 inline constexpr double kHonestKeepRatio = 0.999999;  // 99.9999 % of expected
 

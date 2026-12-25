@@ -1274,6 +1274,9 @@ std::vector<std::string> pattern_entities(Sketch& s,
                                  std::hypot(dx, dy), true);
             } else if (typ == SketchEntityType::Ellipse) {
                 nid = s.add_ellipse(p0 + ox, p1 + oy, p2, p3, p4);
+                s.add_constraint(ConstraintType::Distance,
+                                 {{nid, PointRole::Center}, {prev, PointRole::Center}},
+                                 std::hypot(dx, dy), true);
             } else if (typ == SketchEntityType::Spline) {
                 auto fits = s.spline_fit_points(id);
                 for (auto& fp : fits) {
@@ -1281,6 +1284,9 @@ std::vector<std::string> pattern_entities(Sketch& s,
                     fp[1] += oy;
                 }
                 nid = s.add_spline(fits);
+                s.add_constraint(ConstraintType::Distance,
+                                 {{nid, PointRole::Start}, {prev, PointRole::Start}},
+                                 std::hypot(dx, dy), true);
             } else {
                 nid = s.add_arc(p0 + ox, p1 + oy, p2, p3, p4);
                 s.add_constraint(ConstraintType::Equal,
@@ -1296,45 +1302,169 @@ std::vector<std::string> pattern_entities(Sketch& s,
 
 namespace {
 
-// Snapshot of a seed circle. Pointers into Sketch::entities_ dangle after add_*.
-struct CircleSeed {
+Vec2 rot_about(Vec2 p, Vec2 o, double ca, double sa) {
+    double dx = p.x - o.x;
+    double dy = p.y - o.y;
+    return {o.x + dx * ca - dy * sa, o.y + dx * sa + dy * ca};
+}
+
+// Snapshot before add_* — entity pointers dangle after copies.
+struct PatternSeed {
     EntityId id;
-    double x = 0;
-    double y = 0;
-    double r = 0;
+    SketchEntityType type = SketchEntityType::Circle;
+    bool construction = false;
+    double x = 0, y = 0, r = 0;
+    double sa = 0, ea = 0;
+    double rx = 0, ry = 0, ang = 0;
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    std::vector<std::array<double, 2>> fits;
 };
 
-using CircularCopyFn = bool (*)(Sketch&, const CircleSeed&, Vec2, double, double,
-                                EntityId, EntityId, std::vector<std::string>&);
+Vec2 seed_ref(const PatternSeed& seed) {
+    if (seed.type == SketchEntityType::Line) return {seed.x0, seed.y0};
+    if (seed.type == SketchEntityType::Spline && !seed.fits.empty())
+        return {seed.fits.front()[0], seed.fits.front()[1]};
+    return {seed.x, seed.y};
+}
 
-bool copy_circle(Sketch& s, const CircleSeed& seed, Vec2 origin, double ca,
-                 double sa, EntityId layout, EntityId seed_ray,
-                 std::vector<std::string>& out) {
-    double dx = seed.x - origin.x;
-    double dy = seed.y - origin.y;
-    double nx = origin.x + dx * ca - dy * sa;
-    double ny = origin.y + dx * sa + dy * ca;
-    EntityId copy = s.add_circle(nx, ny, seed.r);
-    s.add_constraint(ConstraintType::Equal,
-                     {{copy, PointRole::Self}, {seed.id, PointRole::Self}});
-    EntityId ray = s.add_line(origin.x, origin.y, nx, ny);
+PointRole seed_ref_role(SketchEntityType t) {
+    if (t == SketchEntityType::Line || t == SketchEntityType::Spline)
+        return PointRole::Start;
+    if (t == SketchEntityType::Point) return PointRole::Self;
+    return PointRole::Center;
+}
+
+void attach_pattern_ray(Sketch& s, EntityId copy, PointRole copy_role, Vec2 origin,
+                        Vec2 tip, EntityId layout, EntityId seed_ray, double ang) {
+    EntityId ray = s.add_line(origin.x, origin.y, tip.x, tip.y);
     s.set_construction(ray, true);
     s.add_constraint(ConstraintType::Coincident,
                      {{ray, PointRole::Start}, {layout, PointRole::Center}});
-    s.add_constraint(ConstraintType::Coincident,
-                     {{ray, PointRole::End}, {copy, PointRole::Center}});
-    s.add_constraint(ConstraintType::Equal,
-                     {{ray, PointRole::Self}, {seed_ray, PointRole::Self}});
-    const double ang = std::atan2(sa, ca);
+    s.add_constraint(ConstraintType::Coincident, {{ray, PointRole::End}, {copy, copy_role}});
+    s.add_constraint(ConstraintType::Equal, {{ray, PointRole::Self}, {seed_ray, PointRole::Self}});
     s.add_constraint(ConstraintType::Angle,
                      {{seed_ray, PointRole::Self}, {ray, PointRole::Self}}, ang, true);
+}
+
+bool copy_pattern_seed(Sketch& s, const PatternSeed& seed, Vec2 origin, double ca, double sa,
+                       EntityId layout, EntityId seed_ray, std::vector<std::string>& out) {
+    const double ang = std::atan2(sa, ca);
+    EntityId copy;
+    Vec2 tip;
+    PointRole role = seed_ref_role(seed.type);
+    switch (seed.type) {
+        case SketchEntityType::Circle: {
+            Vec2 c = rot_about({seed.x, seed.y}, origin, ca, sa);
+            copy = s.add_circle(c.x, c.y, seed.r);
+            s.add_constraint(ConstraintType::Equal,
+                             {{copy, PointRole::Self}, {seed.id, PointRole::Self}});
+            tip = c;
+            break;
+        }
+        case SketchEntityType::Arc: {
+            Vec2 c = rot_about({seed.x, seed.y}, origin, ca, sa);
+            copy = s.add_arc(c.x, c.y, seed.r, seed.sa + ang, seed.ea + ang);
+            s.add_constraint(ConstraintType::Equal,
+                             {{copy, PointRole::Self}, {seed.id, PointRole::Self}});
+            tip = c;
+            break;
+        }
+        case SketchEntityType::Ellipse: {
+            Vec2 c = rot_about({seed.x, seed.y}, origin, ca, sa);
+            copy = s.add_ellipse(c.x, c.y, seed.rx, seed.ry, seed.ang + ang);
+            tip = c;
+            break;
+        }
+        case SketchEntityType::EllipticalArc: {
+            Vec2 c = rot_about({seed.x, seed.y}, origin, ca, sa);
+            copy = s.add_elliptical_arc(c.x, c.y, seed.rx, seed.ry, seed.ang + ang, seed.sa,
+                                        seed.ea);
+            tip = c;
+            break;
+        }
+        case SketchEntityType::Line: {
+            Vec2 a = rot_about({seed.x0, seed.y0}, origin, ca, sa);
+            Vec2 b = rot_about({seed.x1, seed.y1}, origin, ca, sa);
+            copy = s.add_line(a.x, a.y, b.x, b.y);
+            tip = a;
+            break;
+        }
+        case SketchEntityType::Point: {
+            Vec2 p = rot_about({seed.x, seed.y}, origin, ca, sa);
+            copy = s.add_point(p.x, p.y);
+            tip = p;
+            break;
+        }
+        case SketchEntityType::Spline: {
+            auto fits = seed.fits;
+            for (auto& fp : fits) {
+                Vec2 r = rot_about({fp[0], fp[1]}, origin, ca, sa);
+                fp[0] = r.x;
+                fp[1] = r.y;
+            }
+            copy = s.add_spline(fits);
+            tip = fits.empty() ? origin : Vec2{fits.front()[0], fits.front()[1]};
+            break;
+        }
+        default:
+            return false;
+    }
+    if (copy.is_null()) return false;
+    if (seed.construction) s.set_construction(copy, true);
+    attach_pattern_ray(s, copy, role, origin, tip, layout, seed_ray, ang);
     out.push_back(copy.str());
     return true;
 }
 
-const std::unordered_map<SketchEntityType, CircularCopyFn> kCircularKinds = {
-    {SketchEntityType::Circle, copy_circle},
-};
+bool snapshot_pattern_seed(Sketch& s, const SketchEntity& e, PatternSeed& seed) {
+    seed.id = e.id;
+    seed.type = e.type;
+    seed.construction = e.construction;
+    switch (e.type) {
+        case SketchEntityType::Circle:
+            seed.x = s.param(e.params[0]);
+            seed.y = s.param(e.params[1]);
+            seed.r = s.param(e.params[2]);
+            return true;
+        case SketchEntityType::Arc:
+            seed.x = s.param(e.params[0]);
+            seed.y = s.param(e.params[1]);
+            seed.r = s.param(e.params[2]);
+            seed.sa = s.param(e.params[3]);
+            seed.ea = s.param(e.params[4]);
+            return true;
+        case SketchEntityType::Ellipse:
+        case SketchEntityType::EllipticalArc: {
+            auto ax = s.ellipse_axes(e.id);
+            if (!ax) return false;
+            seed.x = (*ax)[0];
+            seed.y = (*ax)[1];
+            seed.rx = (*ax)[2];
+            seed.ry = (*ax)[3];
+            seed.ang = (*ax)[4];
+            if (e.type == SketchEntityType::EllipticalArc && e.params.size() >= 7) {
+                seed.sa = s.param(e.params[5]);
+                seed.ea = s.param(e.params[6]);
+            }
+            return true;
+        }
+        case SketchEntityType::Line:
+            seed.x0 = s.param(e.params[0]);
+            seed.y0 = s.param(e.params[1]);
+            seed.x1 = s.param(e.params[2]);
+            seed.y1 = s.param(e.params[3]);
+            return true;
+        case SketchEntityType::Point:
+            seed.x = s.param(e.params[0]);
+            seed.y = s.param(e.params[1]);
+            return true;
+        case SketchEntityType::Spline:
+            seed.fits = s.spline_fit_points(e.id);
+            return seed.fits.size() >= 2;
+        default:
+            return false;
+    }
+}
 
 }  // namespace
 
@@ -1346,24 +1476,21 @@ std::vector<std::string> circular_pattern_entities(
         return out;
     }
 
-    std::vector<CircleSeed> seeds;
+    std::vector<PatternSeed> seeds;
     seeds.reserve(entity_ids.size());
     for (const std::string& sid : entity_ids) {
         EntityId id = EntityId::from_string(sid);
         const SketchEntity* e = s.entity(id);
-        if (!e || kCircularKinds.find(e->type) == kCircularKinds.end()) continue;
-        CircleSeed seed;
-        seed.id = id;
-        seed.x = s.param(e->params[0]);
-        seed.y = s.param(e->params[1]);
-        seed.r = s.param(e->params[2]);
-        seeds.push_back(seed);
+        if (!e) continue;
+        PatternSeed seed;
+        if (!snapshot_pattern_seed(s, *e, seed)) continue;
+        seeds.push_back(std::move(seed));
     }
     if (seeds.empty()) return out;
 
     Vec2 origin{cx, cy};
-    const CircleSeed& first = seeds.front();
-    double pitch = std::hypot(first.x - cx, first.y - cy);
+    Vec2 first_ref = seed_ref(seeds.front());
+    double pitch = hypot2(sub(first_ref, origin));
     if (pitch <= k_eps) return out;
 
     EntityId layout = s.add_circle(cx, cy, pitch);
@@ -1371,18 +1498,18 @@ std::vector<std::string> circular_pattern_entities(
     s.add_constraint(ConstraintType::Fix, {{layout, PointRole::Center}});
 
     const double step = total_angle / static_cast<double>(count);
-    for (const CircleSeed& seed : seeds) {
-        EntityId this_ray = s.add_line(cx, cy, seed.x, seed.y);
+    for (const PatternSeed& seed : seeds) {
+        Vec2 ref = seed_ref(seed);
+        EntityId this_ray = s.add_line(cx, cy, ref.x, ref.y);
         s.set_construction(this_ray, true);
         s.add_constraint(ConstraintType::Coincident,
                          {{this_ray, PointRole::Start}, {layout, PointRole::Center}});
         s.add_constraint(ConstraintType::Coincident,
-                         {{this_ray, PointRole::End}, {seed.id, PointRole::Center}});
-        auto it = kCircularKinds.find(SketchEntityType::Circle);
+                         {{this_ray, PointRole::End}, {seed.id, seed_ref_role(seed.type)}});
         for (int i = 1; i < count; ++i) {
             double ang = step * static_cast<double>(i);
-            it->second(s, seed, origin, std::cos(ang), std::sin(ang), layout,
-                       this_ray, out);
+            copy_pattern_seed(s, seed, origin, std::cos(ang), std::sin(ang), layout, this_ray,
+                              out);
         }
     }
     return out;

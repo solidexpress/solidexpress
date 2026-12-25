@@ -616,6 +616,8 @@ func _entity_distance(info: Dictionary, p: Vector2) -> float:
 			return absf(p.distance_to(info["center"]) - info["radius"])
 		"ellipse", "elliptical_arc":
 			return SketchEllipse.distance(info, p)
+		"spline":
+			return SketchGeom.polyline_distance(p, info.get("polyline", info.get("fit_points", [])))
 		"point":
 			return p.distance_to(info["position"])
 	return INF
@@ -653,6 +655,8 @@ func closest_on_entity(eid: String, pos2: Vector2) -> Vector2:
 			return c + d.normalized() * r
 		"ellipse", "elliptical_arc":
 			return SketchEllipse.closest(info, pos2)
+		"spline":
+			return SketchGeom.polyline_closest(pos2, info.get("polyline", info.get("fit_points", [])))
 		"point":
 			return info["position"]
 	return pos2

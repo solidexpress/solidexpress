@@ -105,6 +105,20 @@ TEST_CASE("spline interpolate: solver geom matches kernel at 100 parameters",
     }
 }
 
+TEST_CASE("spline interpolate: Fix locks every fit point", "[spline][interpolate]") {
+    Sketch sk;
+    const EntityId id = sk.add_spline(kZigzag);
+    sk.add_constraint(ConstraintType::Fix, {{id, PointRole::Self}}, 0.0, true);
+    auto solver = make_planegcs_backend();
+    REQUIRE(solver->solve(sk).ok());
+    const auto after = sk.spline_fit_points(id);
+    REQUIRE(after.size() == kZigzag.size());
+    for (size_t i = 0; i < kZigzag.size(); ++i) {
+        CHECK(after[i][0] == kZigzag[i][0]);
+        CHECK(after[i][1] == kZigzag[i][1]);
+    }
+}
+
 TEST_CASE("spline interpolate: save/load fit points bit-identical", "[spline][interpolate]") {
     Sketch sk;
     const EntityId id = sk.add_spline(kZigzag);

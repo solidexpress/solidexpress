@@ -25,6 +25,18 @@ enum class SketchEntityType { Point, Line, Circle, Arc, Spline, Ellipse, Ellipti
 // Which point of an entity a constraint references.
 enum class PointRole { Self, Start, End, Center, MinorStart, MinorEnd };
 
+// Exact Converted BSpline/Bezier (poles/knots). Empty => GeomAPI_Interpolate
+// through fit points (user-drawn splines, WP-L7).
+struct SketchSplineNative {
+    std::vector<std::array<double, 2>> poles;
+    std::vector<double> knots;
+    std::vector<int> multiplicities;
+    std::vector<double> weights;
+    int degree = 3;
+    bool periodic = false;
+    bool ok = false;
+};
+
 struct SketchEntity {
     EntityId id;
     SketchEntityType type = SketchEntityType::Point;
@@ -41,6 +53,7 @@ struct SketchEntity {
     //   Ellipse:[cx, cy, f1x, f1y, radmin]  GCS native; rx/ry/angle derived
     //   EllipticalArc: ellipse native + [sa, ea, sx, sy, ex, ey]
     std::vector<size_t> params;
+    SketchSplineNative native_spline;
 };
 
 enum class ConstraintType {
@@ -202,7 +215,9 @@ public:
     SplineGeom spline_geom(const EntityId& id) const;
     // UV interpolant for live preview (same GeomAPI_Interpolate, XY plane).
     static std::vector<std::array<double, 2>> interpolate_samples(
-        const std::vector<std::array<double, 2>>& fit_points, int n = 64);
+        const std::vector<std::array<double, 2>>& fit_points, int n = 64,
+        const std::optional<std::array<double, 2>>& start_t = std::nullopt,
+        const std::optional<std::array<double, 2>>& end_t = std::nullopt);
     bool set_spline_fit_point(const EntityId& id, int index, double x, double y);
     bool set_spline_pole(const EntityId& id, int index, double x, double y);
     // End tangent in sketch UV. `enabled` false drops the Load() pin (C2 end).
@@ -302,9 +317,11 @@ public:
     EntityId project_arc_edge(const std::array<double, 3>& center, double radius,
                               const std::array<double, 3>& a, const std::array<double, 3>& b,
                               double span, const std::string& edge_id);
-    // In-plane BSpline/Bezier Convert: interpolating fit points in sketch UV.
+    // In-plane BSpline/Bezier Convert: fit points on the edge (editing) plus
+    // optional exact poles/knots so spline_edge matches the model within 1e-6.
     EntityId project_spline_edge(const std::vector<std::array<double, 2>>& fit_points,
                                  const std::string& edge_id);
+    bool set_native_spline(const EntityId& id, SketchSplineNative native);
     EntityId project_ellipse_edge(double cx, double cy, double rx, double ry, double angle,
                                   const std::string& edge_id);
     EntityId project_elliptical_arc_edge(double cx, double cy, double rx, double ry, double angle,

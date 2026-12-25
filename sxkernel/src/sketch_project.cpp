@@ -75,6 +75,17 @@ EntityId Sketch::project_spline_edge(const std::vector<std::array<double, 2>>& f
     return id;
 }
 
+bool Sketch::set_native_spline(const EntityId& id, SketchSplineNative native) {
+    SketchEntity* e = entity_mut(id);
+    if (!e || e->type != SketchEntityType::Spline) return false;
+    if (!native.ok || native.poles.size() < 2 || native.knots.empty() ||
+        native.knots.size() != native.multiplicities.size())
+        return false;
+    e->native_spline = std::move(native);
+    ++revision_;
+    return true;
+}
+
 EntityId Sketch::project_ellipse_edge(double cx, double cy, double rx, double ry, double angle,
                                       const std::string& edge_id) {
     EntityId id = add_ellipse(cx, cy, rx, ry, angle);

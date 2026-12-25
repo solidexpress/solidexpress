@@ -250,6 +250,8 @@ func _collect_ink(sk: SxSketch) -> Array:
 				ink.append({"k": "circle", "c": info["center"], "r": float(info["radius"])})
 			"ellipse", "elliptical_arc":
 				ink.append({"k": "ellipse", "info": info})
+			"spline":
+				ink.append({"k": "poly", "pts": info.get("polyline", info.get("fit_points", []))})
 			_:
 				pass
 	return ink
@@ -268,6 +270,8 @@ func _ink_distance(ink: Array, p: Vector2) -> float:
 			d = p.distance_to(a + ab * t)
 		elif str(seg["k"]) == "ellipse":
 			d = SketchEllipse.distance(seg["info"], p)
+		elif str(seg["k"]) == "poly":
+			d = SketchGeom.polyline_distance(p, seg.get("pts", []))
 		else:
 			d = absf(p.distance_to(seg["c"] as Vector2) - float(seg["r"]))
 		best = minf(best, d)

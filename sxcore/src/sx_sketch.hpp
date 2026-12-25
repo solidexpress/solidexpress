@@ -12,6 +12,7 @@
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
 #include <memory>
+#include <string>
 
 #include "sx/sketch.hpp"
 #include "sx/solver.hpp"
@@ -103,6 +104,7 @@ public:
     // JSON snapshot for in-sketch undo. Entity and constraint ids are preserved.
     godot::String snapshot() const;
     bool restore(const godot::String& json);
+    godot::String last_restore_error() const;
 
     godot::String project_line_edge(const godot::Vector3& a, const godot::Vector3& b,
                                     const godot::String& edge_id);
@@ -122,6 +124,7 @@ protected:
 private:
     std::shared_ptr<sx::Sketch> sketch_;
     std::unique_ptr<sx::SolverBackend> solver_;
+    std::string last_restore_error_;
 };
 
 }  // namespace sx_godot

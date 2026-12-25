@@ -84,6 +84,8 @@ bool sketch_has_closed_region(const Sketch& sk) {
     return !sk.profile_face_selected({}, &ignored).IsNull();
 }
 
+}  // namespace
+
 // LocOpe_DPrism of one planar face. Height is the slant (axial / cos);
 // its sign follows the geometric plane normal (face Reverse is ignored).
 // Positive angle shrinks the far section when Height is positive; negative
@@ -157,6 +159,8 @@ TopoDS_Shape draft_prism_profile(const TopoDS_Shape& profile, const gp_Vec& trav
     }
     return result;
 }
+
+namespace {
 
 // Adjacent pads that only share a side face (spanner handle 6 mm onto
 // heads 10 mm) fail a default Fuse and leave an open shell. Same ladder

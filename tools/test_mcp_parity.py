@@ -45,6 +45,8 @@ def main() -> int:
         "feature.press_pull",
         "feature.move_face",
         "body.translate",
+        "sketch.spline_set_fit",
+        "sketch.convert_edges",
     ):
         if name not in bus and name not in mcp_gd:
             fail("command %s not registered" % name)

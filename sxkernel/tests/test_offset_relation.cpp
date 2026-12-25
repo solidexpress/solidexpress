@@ -88,3 +88,24 @@ TEST_CASE("thin line-arc-line has a cylindrical face", "[thin][l8]") {
     }
     CHECK(cyl);
 }
+
+TEST_CASE("circular pattern copies a line, ellipse, and spline", "[pattern][l8]") {
+    Sketch sk;
+    auto ln = sk.add_line(10, 0, 14, 0);
+    auto ell = sk.add_ellipse(10, 0, 3, 1.5, 0.0);
+    auto spl = sk.add_spline({{10, 2}, {12, 4}, {14, 2}});
+    const double two_pi = 2 * 3.14159265358979323846;
+    auto ids = circular_pattern_entities(sk, {ln.str(), ell.str(), spl.str()}, 0, 0, 4, two_pi);
+    REQUIRE(ids.size() == 9);
+    int lines = 0, ellipses = 0, splines = 0;
+    for (const auto& sid : ids) {
+        const SketchEntity* e = sk.entity(EntityId::from_string(sid));
+        REQUIRE(e != nullptr);
+        if (e->type == SketchEntityType::Line) ++lines;
+        else if (e->type == SketchEntityType::Ellipse) ++ellipses;
+        else if (e->type == SketchEntityType::Spline) ++splines;
+    }
+    CHECK(lines == 3);
+    CHECK(ellipses == 3);
+    CHECK(splines == 3);
+}

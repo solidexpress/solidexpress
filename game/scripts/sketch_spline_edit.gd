@@ -28,6 +28,13 @@ static func point_count(info: Dictionary) -> int:
 	return int(info.get("point_count", (info.get("fit_points", []) as Array).size()))
 
 
+static func _dir_mark(origin: Vector2, tan: Vector2) -> Vector2:
+	var mag := tan.length()
+	if mag < 1e-9:
+		return origin
+	return origin + tan * clampf(2.0 / mag, 0.2, 0.5)
+
+
 func hit(info: Dictionary, pos2: Vector2, tol: float) -> Dictionary:
 	if str(info.get("type", "")) != "spline":
 		return {}
@@ -51,13 +58,21 @@ func hit(info: Dictionary, pos2: Vector2, tol: float) -> Dictionary:
 	var et: Vector2 = info.get("end", Vector2.ZERO) as Vector2
 	var ts: Vector2 = info.get("start_tangent", Vector2.ZERO) as Vector2
 	var te: Vector2 = info.get("end_tangent", Vector2.ZERO) as Vector2
+	var d_ts_dir: float = pos2.distance_to(_dir_mark(st, ts))
+	if d_ts_dir <= best_d:
+		best_d = d_ts_dir
+		best = "tan_start_dir"
 	var d_ts: float = pos2.distance_to(st + ts)
 	if d_ts <= best_d:
 		best_d = d_ts
-		best = "tan_start"
+		best = "tan_start_mag"
+	var d_te_dir: float = pos2.distance_to(_dir_mark(et, te))
+	if d_te_dir <= best_d:
+		best_d = d_te_dir
+		best = "tan_end_dir"
 	var d_te: float = pos2.distance_to(et + te)
 	if d_te <= best_d:
-		best = "tan_end"
+		best = "tan_end_mag"
 	if best == "":
 		return {}
 	return {"part": best}
@@ -77,13 +92,33 @@ static func apply_drag(orig: Dictionary, part: String, pos2: Vector2) -> Diction
 		var j := int(part.substr(5))
 		out["pole_index"] = j
 		out["pole_pos"] = pos2
-	elif part == "tan_start":
+	elif part == "tan_start" or part == "tan_start_mag":
 		var st: Vector2 = orig.get("start", Vector2.ZERO) as Vector2
 		out["start_tangent"] = pos2 - st
 		out["tangent_start_on"] = true
-	elif part == "tan_end":
+	elif part == "tan_start_dir":
+		var st2: Vector2 = orig.get("start", Vector2.ZERO) as Vector2
+		var old: Vector2 = orig.get("start_tangent", Vector2.ZERO) as Vector2
+		var mag := old.length()
+		if mag < 1e-6:
+			mag = st2.distance_to(pos2)
+		var dir := pos2 - st2
+		if dir.length() > 1e-9:
+			out["start_tangent"] = dir.normalized() * mag
+		out["tangent_start_on"] = true
+	elif part == "tan_end" or part == "tan_end_mag":
 		var et: Vector2 = orig.get("end", Vector2.ZERO) as Vector2
 		out["end_tangent"] = pos2 - et
+		out["tangent_end_on"] = true
+	elif part == "tan_end_dir":
+		var et2: Vector2 = orig.get("end", Vector2.ZERO) as Vector2
+		var old2: Vector2 = orig.get("end_tangent", Vector2.ZERO) as Vector2
+		var mag2 := old2.length()
+		if mag2 < 1e-6:
+			mag2 = et2.distance_to(pos2)
+		var dir2 := pos2 - et2
+		if dir2.length() > 1e-9:
+			out["end_tangent"] = dir2.normalized() * mag2
 		out["tangent_end_on"] = true
 	return out
 
