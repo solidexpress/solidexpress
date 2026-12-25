@@ -41,6 +41,7 @@
 #include "sx/joints.hpp"
 #include "sx/pdf.hpp"
 #include "sx/print.hpp"
+#include "sx/print_profile.hpp"
 #include "sx/query.hpp"
 #include "sx/rules.hpp"
 #include "sx/sheet_metal.hpp"
@@ -59,8 +60,12 @@
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
+#include <godot_cpp/variant/variant.hpp>
+
+#include <nlohmann/json.hpp>
 
 #include "sx/cards.hpp"
 #include "sx/context.hpp"
@@ -102,7 +107,62 @@ static Dictionary report_to_dict(const sx::PrintReport& r) {
         }
         d["overhang_face_area"] = over_by_face;
     }
+    d["support_area_pct"] = r.support_area_pct;
+    d["overhang_face_count"] = r.overhang_face_count;
+    Array walls;
+    for (const auto& v : r.wall_violations) {
+        Dictionary w;
+        w["body"] = to_gd(v.body.str());
+        w["face"] = to_gd(v.face.str());
+        w["thickness_mm"] = v.thickness_mm;
+        w["position"] = Vector3(v.position[0], v.position[1], v.position[2]);
+        walls.push_back(w);
+    }
+    d["wall_violations"] = walls;
+    Array beds;
+    for (const auto& b : r.bed_faces) {
+        Dictionary bf;
+        bf["body"] = to_gd(b.body.str());
+        bf["face"] = to_gd(b.face.str());
+        bf["area_mm2"] = b.area_mm2;
+        bf["stability"] = b.stability;
+        beds.push_back(bf);
+    }
+    d["bed_faces"] = beds;
+    Array clr;
+    for (const auto& c : r.clearance) {
+        Dictionary p;
+        p["a"] = to_gd(c.a.str());
+        p["b"] = to_gd(c.b.str());
+        p["class"] = to_gd(c.cls);
+        p["distance_mm"] = c.distance_mm;
+        clr.push_back(p);
+    }
+    d["clearance"] = clr;
     return d;
+}
+
+static Variant json_to_variant(const nlohmann::json& j) {
+    if (j.is_object()) {
+        Dictionary d;
+        for (auto it = j.begin(); it != j.end(); ++it)
+            d[to_gd(it.key())] = json_to_variant(it.value());
+        return d;
+    }
+    if (j.is_array()) {
+        Array a;
+        for (const auto& x : j) a.push_back(json_to_variant(x));
+        return a;
+    }
+    if (j.is_string()) return to_gd(j.get<std::string>());
+    if (j.is_boolean()) return j.get<bool>();
+    if (j.is_number_integer()) return static_cast<int64_t>(j.get<int64_t>());
+    if (j.is_number()) return j.get<double>();
+    return Variant();
+}
+
+static Dictionary profile_to_dict(const sx::PrinterFitProfile& p) {
+    return json_to_variant(sx::fit_profile_public_json(p));
 }
 Dictionary SxDocument::print_analyze(const String& body_id) {
     sx::EntityId id = parse_id(body_id);
@@ -194,6 +254,116 @@ bool SxDocument::export_3mf_for_body(const String& body_id, const String& path) 
 }
 String SxDocument::last_export_error() const {
     return to_gd(last_export_error_);
+}
+
+Array SxDocument::list_fit_profiles() const {
+    Array out;
+    for (const auto& p : doc_->fit_profiles()) out.push_back(profile_to_dict(p));
+    return out;
+}
+Dictionary SxDocument::get_fit_profile(const String& id) const {
+    const std::string want = to_std(id);
+    if (want.empty()) return profile_to_dict(doc_->active_fit_profile());
+    for (const auto& p : doc_->fit_profiles()) {
+        if (p.id == want) return profile_to_dict(p);
+    }
+    return {};
+}
+bool SxDocument::set_fit_profile(const Dictionary& profile) {
+    sx::PrinterFitProfile p = doc_->active_fit_profile();
+    auto str = [&](const char* k) -> std::string {
+        if (!profile.has(k)) return {};
+        return to_std(String(profile[k]));
+    };
+    auto num = [&](const char* k, double& dst) {
+        if (profile.has(k)) dst = double(profile[k]);
+    };
+    if (profile.has("id")) p.id = str("id");
+    if (profile.has("printer")) p.printer = str("printer");
+    if (profile.has("filament")) p.filament = str("filament");
+    if (profile.has("label")) p.label = str("label");
+    num("press_mm", p.press_mm);
+    num("snug_mm", p.snug_mm);
+    num("slide_mm", p.slide_mm);
+    num("free_mm", p.free_mm);
+    num("press", p.press_mm);
+    num("snug", p.snug_mm);
+    num("slide", p.slide_mm);
+    num("free", p.free_mm);
+    num("hole_compensation_mm", p.hole_compensation_mm);
+    num("first_layer_chamfer_mm", p.first_layer_chamfer_mm);
+    num("overhang_limit_deg", p.overhang_limit_deg);
+    num("max_bridge_mm", p.max_bridge_mm);
+    num("min_wall_mm", p.min_wall_mm);
+    num("nozzle_mm", p.nozzle_mm);
+    num("layer_height_mm", p.layer_height_mm);
+    if (profile.has("fits_per_side_mm") && profile["fits_per_side_mm"].get_type() == Variant::DICTIONARY) {
+        Dictionary f = profile["fits_per_side_mm"];
+        if (f.has("press")) p.press_mm = double(f["press"]);
+        if (f.has("snug")) p.snug_mm = double(f["snug"]);
+        if (f.has("slide")) p.slide_mm = double(f["slide"]);
+        if (f.has("free")) p.free_mm = double(f["free"]);
+    }
+    if (profile.has("activate") && bool(profile["activate"]) == false) {
+        return doc_->upsert_fit_profile(p, false);
+    }
+    if (!p.id.empty() && p.id != doc_->active_fit_profile_id()) {
+        doc_->upsert_fit_profile(p, false);
+        return doc_->set_active_fit_profile(p.id, true);
+    }
+    return doc_->upsert_fit_profile(p, true);
+}
+Dictionary SxDocument::print_check_overhangs(double overhang_deg) {
+    auto r = sx::print_check_overhangs(*doc_, overhang_deg);
+    return report_to_dict(r);
+}
+Dictionary SxDocument::print_check_min_wall(double min_wall_mm) {
+    return report_to_dict(sx::print_check_min_wall(*doc_, min_wall_mm));
+}
+Array SxDocument::print_detect_bed_faces() const {
+    Array out;
+    for (const auto& b : sx::print_detect_bed_faces(*doc_)) {
+        Dictionary d;
+        d["body"] = to_gd(b.body.str());
+        d["face"] = to_gd(b.face.str());
+        d["area_mm2"] = b.area_mm2;
+        d["stability"] = b.stability;
+        d["normal"] = Vector3(b.normal[0], b.normal[1], b.normal[2]);
+        d["centroid"] = Vector3(b.centroid[0], b.centroid[1], b.centroid[2]);
+        out.push_back(d);
+    }
+    return out;
+}
+Array SxDocument::print_check_clearance() const {
+    Array out;
+    for (const auto& c : sx::print_check_clearance(*doc_)) {
+        Dictionary d;
+        d["a"] = to_gd(c.a.str());
+        d["b"] = to_gd(c.b.str());
+        d["class"] = to_gd(c.cls);
+        d["distance_mm"] = c.distance_mm;
+        out.push_back(d);
+    }
+    return out;
+}
+bool SxDocument::print_set_orientation(const Variant& rot_or_face) {
+    if (rot_or_face.get_type() == Variant::STRING) {
+        return sx::print_set_orientation_face(*doc_, parse_id(String(rot_or_face)));
+    }
+    std::array<double, 9> rot{};
+    if (rot_or_face.get_type() == Variant::PACKED_FLOAT64_ARRAY) {
+        PackedFloat64Array a = rot_or_face;
+        if (a.size() < 9) return false;
+        for (int i = 0; i < 9; ++i) rot[static_cast<size_t>(i)] = a[i];
+        return sx::print_set_orientation_rot(*doc_, rot);
+    }
+    if (rot_or_face.get_type() == Variant::ARRAY) {
+        Array a = rot_or_face;
+        if (a.size() < 9) return false;
+        for (int i = 0; i < 9; ++i) rot[static_cast<size_t>(i)] = double(a[i]);
+        return sx::print_set_orientation_rot(*doc_, rot);
+    }
+    return false;
 }
 
 }  // namespace sx_godot

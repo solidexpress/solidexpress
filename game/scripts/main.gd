@@ -1328,6 +1328,30 @@ func _on_print_analyze() -> void:
 		card_panel.text = view.selection_card() + "\n\n" + digest
 
 
+func _on_print_checks() -> void:
+	var panel = find_child("PrintChecksPanel", true, false)
+	if panel == null:
+		return
+	panel.visible = not panel.visible
+	if panel.visible and panel.has_method("refresh"):
+		panel.view = view
+		panel.refresh()
+	if panel_layout != null:
+		panel_layout.reflow()
+
+
+func _on_print_fit() -> void:
+	var panel = find_child("PrintFitPanel", true, false)
+	if panel == null:
+		return
+	panel.visible = not panel.visible
+	if panel.visible and panel.has_method("sync_from_doc"):
+		panel.view = view
+		panel.sync_from_doc()
+	if panel_layout != null:
+		panel_layout.reflow()
+
+
 func _on_print_orient() -> void:
 	if _dispatch_command("print.orient"):
 		return

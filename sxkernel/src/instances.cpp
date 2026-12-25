@@ -38,6 +38,7 @@ void to_json(nlohmann::json& j, const Instance& inst) {
                        {"translation", arr3_to_json(inst.translation)},
                        {"rotation_quat", arr4_to_json(inst.rotation_quat)},
                        {"name", inst.name},
+                       {"material", inst.material},
                        {"fixed", inst.fixed},
                        {"source_path", inst.source_path},
                        {"assembled_translation", arr3_to_json(inst.assembled_translation)},
@@ -50,6 +51,7 @@ void from_json(const nlohmann::json& j, Instance& inst) {
     inst.translation = arr3_from_json(j.at("translation"));
     inst.rotation_quat = arr4_from_json(j.at("rotation_quat"));
     inst.name = j.at("name").get<std::string>();
+    inst.material = j.value("material", "");
     // Optional for older .sxp archives.
     inst.fixed = j.value("fixed", false);
     inst.source_path = j.value("source_path", "");

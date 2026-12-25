@@ -231,6 +231,10 @@ func _build_top_menus(ui: CanvasLayer) -> void:
 	main.print_strip.orient_requested.connect(main._on_print_orient)
 	if main.print_strip.has_signal("create_requested"):
 		main.print_strip.create_requested.connect(func() -> void: main._on_mode_menu(0))
+	if main.print_strip.has_signal("checks_requested"):
+		main.print_strip.checks_requested.connect(main._on_print_checks)
+	if main.print_strip.has_signal("fit_requested"):
+		main.print_strip.fit_requested.connect(main._on_print_fit)
 
 
 ## Interaction overlay, left stack, and mode overlays.
@@ -479,6 +483,18 @@ func _build_card_ops_assembly(ui: CanvasLayer) -> void:
 	ui.add_child(inter)
 	inter.fit_requested.connect(func(pair: Dictionary) -> void:
 		main._ensure_command_bus().run("asm.fit_check_view", pair))
+	var checks := PrintChecksPanel.new()
+	checks.name = "PrintChecksPanel"
+	checks.visible = false
+	checks.view = main.view
+	ui.add_child(checks)
+	checks.bed_face_picked.connect(func(face_id: String) -> void:
+		main._ensure_command_bus().run("print.set_orientation", {"face": face_id}))
+	var fitp := PrintFitPanel.new()
+	fitp.name = "PrintFitPanel"
+	fitp.visible = false
+	fitp.view = main.view
+	ui.add_child(fitp)
 
 
 ## ViewHud, mouse bindings, and HUD frame.

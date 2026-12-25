@@ -157,6 +157,29 @@ func _register_all() -> void:
 	_r("print.setup", "Model", "none", "_print_setup", [
 		_a("bed", "list"), _a("nozzle", "length", "mm"), _a("min_wall", "length", "mm"),
 		_a("mesh_linear", "length", "mm"), _a("mesh_angular", "angle", "rad")])
+	_r("print.get_fit_profile", "Model", "none", "_print_get_fit", [_a("id", "text")])
+	_r("print.set_fit_profile", "Model", "none", "_print_set_fit", [
+		_a("id", "text"), _a("press_mm", "length", "mm"), _a("snug_mm", "length", "mm"),
+		_a("slide_mm", "length", "mm"), _a("free_mm", "length", "mm"),
+		_a("hole_compensation_mm", "length", "mm"), _a("min_wall_mm", "length", "mm"),
+		_a("nozzle_mm", "length", "mm"), _a("layer_height_mm", "length", "mm"),
+		_a("overhang_limit_deg", "angle", "deg"), _a("max_bridge_mm", "length", "mm"),
+		_a("first_layer_chamfer_mm", "length", "mm"), _a("filament", "text"),
+		_a("printer", "text")])
+	_r("print.list_fit_profiles", "Model", "none", "_print_list_fit")
+	_r("print.check_overhangs", "Model", "none", "_print_check_overhangs", [
+		_a("threshold_deg", "angle", "deg")])
+	_r("print.check_min_wall", "Model", "none", "_print_check_min_wall", [
+		_a("min_wall_mm", "length", "mm")])
+	_r("print.detect_bed_faces", "Model", "none", "_print_detect_bed")
+	_r("print.check_clearance", "Model", "none", "_print_check_clearance")
+	_r("print.set_orientation", "Model", "none", "_print_set_orientation", [
+		_a("face", "id"), _a("rot", "list")])
+	_r("export.threemf", "File", "none", "_export_threemf", [_a("path", "text"), _a("body", "id")])
+	_r("material.list", "Model", "none", "_material_list")
+	_r("material.get", "Model", "none", "_material_get", [_a("id", "text")])
+	_r("material.assign", "Model", "none", "_material_assign", [
+		_a("body", "id"), _a("instance", "id"), _a("material", "text")])
 	_r("body.set_material", "Model", "none", "_body_material", [_a("body", "id"), _a("material", "text")])
 	_r("describe", "Model", "none", "_describe")
 	_r("snapshot", "Model", "none", "_snapshot")
@@ -1359,6 +1382,121 @@ func _view_capture(args: Dictionary) -> Dictionary:
 		return bus.refuse("view.capture", "no image")
 	img.save_png(path)
 	return bus._ok({"path": path})
+
+
+func _print_get_fit(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.get_fit_profile", "no document")
+	var id := str(args.get("id", ""))
+	var d: Dictionary = doc.get_fit_profile(id)
+	if d.is_empty():
+		return bus.refuse("print.get_fit_profile", "unknown profile", {"code": "fit.unknown", "ids": [id]})
+	return bus._ok(d)
+
+
+func _print_set_fit(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.set_fit_profile", "no document")
+	if not doc.set_fit_profile(args):
+		return bus.refuse("print.set_fit_profile", "invalid profile", {"code": "fit.invalid"})
+	return bus._ok(doc.get_fit_profile(""))
+
+
+func _print_list_fit(_args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.list_fit_profiles", "no document")
+	return bus._ok({"profiles": doc.list_fit_profiles()})
+
+
+func _print_check_overhangs(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.check_overhangs", "no document")
+	var deg := float(args.get("threshold_deg", -1.0))
+	var r: Dictionary = doc.print_check_overhangs(deg)
+	return bus._ok(r)
+
+
+func _print_check_min_wall(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.check_min_wall", "no document")
+	return bus._ok(doc.print_check_min_wall(float(args.get("min_wall_mm", -1.0))))
+
+
+func _print_detect_bed(_args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.detect_bed_faces", "no document")
+	return bus._ok({"faces": doc.print_detect_bed_faces()})
+
+
+func _print_check_clearance(_args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.check_clearance", "no document")
+	return bus._ok({"pairs": doc.print_check_clearance()})
+
+
+func _print_set_orientation(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.set_orientation", "no document")
+	var ok := false
+	if str(args.get("face", "")) != "":
+		ok = doc.print_set_orientation(str(args.get("face")))
+	elif args.get("rot") != null:
+		ok = doc.print_set_orientation(args.get("rot"))
+	if not ok:
+		return bus.refuse("print.set_orientation", "need face or rot", {"code": "orient.incomplete"})
+	return bus._ok(doc.print_setup())
+
+
+func _export_threemf(args: Dictionary) -> Dictionary:
+	args = args.duplicate()
+	args["format"] = "3mf"
+	return _export(args)
+
+
+func _material_list(_args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("material.list", "no document")
+	return bus._ok({"materials": doc.material_list()})
+
+
+func _material_get(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("material.get", "no document")
+	var id := str(args.get("id", ""))
+	var card: Dictionary = doc.material_card(id)
+	if card.is_empty():
+		return bus.refuse("material.get", "unknown material", {"code": "material.unknown", "ids": [id]})
+	return bus._ok(card)
+
+
+func _material_assign(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	var view = bus._view()
+	if doc == null:
+		return bus.refuse("material.assign", "no document")
+	var mat := str(args.get("material", "PLA"))
+	var inst := str(args.get("instance", ""))
+	var body := str(args.get("body", view.selected_body if view != null else ""))
+	if inst != "":
+		if not doc.set_instance_material(inst, mat):
+			return bus.refuse("material.assign", "unknown material or instance",
+				{"code": "material.unknown", "ids": [inst]})
+		return bus._ok({"instance": inst, "material": mat})
+	if body == "":
+		return bus.refuse("material.assign", "body or instance required", {"code": "material.incomplete"})
+	if not doc.set_body_material(body, mat):
+		return bus.refuse("material.assign", "unknown material", {"code": "material.unknown", "ids": [body]})
+	return bus._ok({"body": body, "material": mat})
 
 
 func _print_setup(args: Dictionary) -> Dictionary:

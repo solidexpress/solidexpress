@@ -9,7 +9,7 @@ const MODELING_PREFIXES := [
 	"sketch.", "feature.", "document.", "assembly.", "asm.", "measure.", "print.",
 	"view.", "select", "export", "import", "verify", "describe", "snapshot",
 	"diagnose", "new_document", "run_commands", "history.", "undo", "redo",
-	"body.",
+	"body.", "material.",
 ]
 
 
@@ -87,6 +87,18 @@ func _check_registry(bus: CommandBus) -> void:
 	check(bus.has_command("asm.clearance"), "asm.clearance")
 	check(bus.has_command("asm.sweep"), "asm.sweep")
 	check(bus.has_command("asm.fit_check_view"), "asm.fit_check_view")
+	check(bus.has_command("print.get_fit_profile"), "print.get_fit_profile")
+	check(bus.has_command("print.set_fit_profile"), "print.set_fit_profile")
+	check(bus.has_command("print.list_fit_profiles"), "print.list_fit_profiles")
+	check(bus.has_command("print.check_overhangs"), "print.check_overhangs")
+	check(bus.has_command("print.check_min_wall"), "print.check_min_wall")
+	check(bus.has_command("print.detect_bed_faces"), "print.detect_bed_faces")
+	check(bus.has_command("print.check_clearance"), "print.check_clearance")
+	check(bus.has_command("print.set_orientation"), "print.set_orientation")
+	check(bus.has_command("export.threemf"), "export.threemf")
+	check(bus.has_command("material.list"), "material.list")
+	check(bus.has_command("material.get"), "material.get")
+	check(bus.has_command("material.assign"), "material.assign")
 	check(missing_schema.is_empty(), "modeling commands have args_schema (%s)" % ",".join(missing_schema))
 	var listed: Dictionary = {}
 	for spec in bus.entries():

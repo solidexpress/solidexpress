@@ -73,6 +73,9 @@ struct Mate {
     EntityId face_b;
     double offset = 0.0;  // PlaneCoincident/Distance: signed gap along A's normal
                           // Angle: degrees between face normals
+    // Named fit (press/snug/slide/free). When set, Distance/Coincident gap is
+    // 2 × PrinterFitProfile per-side clearance (both faces).
+    std::string fit;
     bool flip = false;    // PlaneCoincident: align normals instead of opposing
                           // Tangent: opposite side of the plane
     double limit_min = 0.0;

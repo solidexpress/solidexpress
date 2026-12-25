@@ -51,6 +51,7 @@
 #include "sx/curves.hpp"
 #include "sx/document.hpp"
 #include "sx/interop.hpp"
+#include "sx/print_profile.hpp"
 #include "sx/log.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sheet_metal.hpp"
@@ -767,10 +768,17 @@ bool apply_thread(ApplyCtx& ctx) {
                 EntityId target = find_feature_body("target");
                 const Body* tb = doc.body(target);
                 if (!tb) return fail("missing target body");
-                const double major_radius = num_param(params, "major_radius", 0.0, env);
+                double major_radius = num_param(params, "major_radius", 0.0, env);
                 const double pitch = num_param(params, "pitch", 0.0, env);
                 const double turns = num_param(params, "turns", 0.0, env);
-                const double depth = num_param(params, "depth", pitch * 0.6, env);
+                double depth = num_param(params, "depth", pitch * 0.6, env);
+                if (params.contains("fit") && params["fit"].is_string()) {
+                    if (auto named = parse_fit_class(params["fit"].get<std::string>())) {
+                        const auto& prof = doc.active_fit_profile();
+                        const double extra = prof.fit_mm(*named) + prof.hole_compensation_mm;
+                        depth += extra;
+                    }
+                }
                 const double angle_deg = num_param(params, "profile_angle_deg", 60.0, env);
                 gp_Ax2 axis(pnt_from(params.at("axis_point")),
                            dir_from(params.at("axis_dir")));

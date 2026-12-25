@@ -24,6 +24,7 @@
 
 #include "sx/document.hpp"
 #include "sx/instances.hpp"
+#include "sx/print_profile.hpp"
 #include "sx/log.hpp"
 
 namespace sx {
@@ -65,6 +66,7 @@ void to_json(nlohmann::json& j, const Mate& m) {
         {"instance_b", m.instance_b.is_null() ? "" : m.instance_b.str()},
         {"face_b", m.face_b.is_null() ? "" : m.face_b.str()},
         {"offset", m.offset},
+        {"fit", m.fit},
         {"flip", m.flip},
         {"limit_min", m.limit_min},
         {"limit_max", m.limit_max},
@@ -85,6 +87,7 @@ void from_json(const nlohmann::json& j, Mate& m) {
     m.instance_b = id_or_null(j.value("instance_b", ""));
     m.face_b = id_or_null(j.value("face_b", ""));
     m.offset = j.value("offset", 0.0);
+    m.fit = j.value("fit", "");
     m.flip = j.value("flip", false);
     m.limit_min = j.value("limit_min", 0.0);
     m.limit_max = j.value("limit_max", 0.0);
@@ -246,6 +249,15 @@ bool move_instance(Document& doc, const EntityId& instance_id, const gp_Trsf& co
 
 }  // namespace
 
+namespace {
+double mate_linear_offset(const Document& doc, const Mate& m) {
+    if (m.fit.empty()) return m.offset;
+    auto f = parse_fit_class(m.fit);
+    if (!f) return m.offset;
+    return 2.0 * doc.active_fit_profile().fit_mm(*f);
+}
+}  // namespace
+
 bool apply_mate(Document& doc, const Mate& m) {
     if (m.type == MateType::Fixed) return doc.instance(m.instance_b) != nullptr;
     if (m.instance_b.is_null() || !doc.instance(m.instance_b)) {
@@ -266,7 +278,7 @@ bool apply_mate(Document& doc, const Mate& m) {
             gp_Dir target = m.flip ? a->normal : a->normal.Reversed();
             gp_Trsf corr = rotation_about(b->point, b->normal, target);
             double gap = gp_Vec(a->point, b->point).Dot(gp_Vec(a->normal));
-            double want = m.offset;
+            double want = mate_linear_offset(doc, m);
             if (m.has_limits) {
                 if (m.type == MateType::Distance && gap >= m.limit_min && gap <= m.limit_max)
                     want = gap;  // DOF inside the stop band
@@ -365,7 +377,7 @@ bool apply_mate(Document& doc, const Mate& m) {
             gp_Pnt plane_pt = pl.point.Transformed(cyl_on_b ? gp_Trsf() : corr);
             gp_Vec n_now = cyl_on_b ? n : gp_Vec(rot_to);
             double d = gp_Vec(plane_pt, axis_pt).Dot(n_now);
-            double want = (m.flip ? -R : R) + m.offset;
+            double want = (m.flip ? -R : R) + mate_linear_offset(doc, m);
             gp_Trsf shift;
             shift.SetTranslation(n_now * (want - d));
             return move_instance(doc, m.instance_b, shift * corr);
@@ -436,7 +448,7 @@ bool apply_mate(Document& doc, const Mate& m) {
                 gp_Trsf spin = rotation_about(ob, gp_Dir(xb_in), gp_Dir(xa_in));
                 corr = spin * corr;
             }
-            gp_Pnt dest = oa.Translated(gp_Vec(za) * m.offset);
+            gp_Pnt dest = oa.Translated(gp_Vec(za) * mate_linear_offset(doc, m));
             gp_Trsf shift;
             shift.SetTranslation(gp_Vec(ob, dest));
             return move_instance(doc, m.instance_b, shift * corr);

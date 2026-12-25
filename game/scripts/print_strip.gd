@@ -6,6 +6,8 @@ extends PanelContainer
 signal analyze_requested
 signal orient_requested
 signal create_requested
+signal checks_requested
+signal fit_requested
 
 var _digest: Label
 var _analyze: Button
@@ -47,6 +49,14 @@ func _ready() -> void:
 	_orient.name = "PrintOrient"
 	_orient.pressed.connect(func() -> void: orient_requested.emit())
 	row.add_child(_orient)
+	var checks := UIIcons.button("area", "Checks", "Overhang paint, min wall, bed faces")
+	checks.name = "PrintChecks"
+	checks.pressed.connect(func() -> void: checks_requested.emit())
+	row.add_child(checks)
+	var fit := UIIcons.button("nozzle", "Fit", "Printer fit profile — millimetres per side")
+	fit.name = "PrintFit"
+	fit.pressed.connect(func() -> void: fit_requested.emit())
+	row.add_child(fit)
 	_thickness_toggle = CheckBox.new()
 	_thickness_toggle.name = "ThicknessPaint"
 	_thickness_toggle.text = "Thickness"

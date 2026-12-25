@@ -139,7 +139,7 @@ func test_materials(main) -> void:
 	print("- body material and mass")
 	var body: String = main.view.insert_primitive("box", Vector3.ZERO)
 	var mats: Array = main.view.doc.material_list()
-	check(mats.size() == 13, "material table exposed (%d entries)" % mats.size())
+	check(mats.size() >= 13, "material table exposed (%d entries)" % mats.size())
 	check(str(main.view.doc.body_material(body)) == "Unspecified", "default material")
 
 	check(main.view.doc.set_body_material(body, "PLA"), "assign PLA")

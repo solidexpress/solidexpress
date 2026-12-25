@@ -25,6 +25,7 @@
 #include "sx/joints.hpp"
 #include "sx/mates.hpp"
 #include "sx/print.hpp"
+#include "sx/print_profile.hpp"
 #include "sx/sketch3d.hpp"
 #include "sx/xref.hpp"
 
@@ -73,8 +74,9 @@ public:
     void replace_body_shape(const EntityId& body, const TopoDS_Shape& shape);
     // Renames a body and refreshes its cards (body + face titles).
     bool rename_body(const EntityId& body, const std::string& name);
-    // Material must be a name from materials::standard().
+    // Material must be a name or id from materials::standard() / simcore.
     bool set_body_material(const EntityId& body, const std::string& material);
+    bool set_instance_material(const EntityId& instance, const std::string& material);
     bool remove_body(const EntityId& body);
 
     const Body* body(const EntityId& id) const;
@@ -257,6 +259,15 @@ public:
     void set_print_setup(PrintSetup s);
     void restore_print_setup(PrintSetup s);
 
+    // Printer + filament fit profiles. Active profile drives hole/thread/mate
+    // named fits and print-check thresholds. Changing it regenerates the graph.
+    const std::vector<PrinterFitProfile>& fit_profiles() const { return fit_profiles_; }
+    const PrinterFitProfile& active_fit_profile() const;
+    const std::string& active_fit_profile_id() const { return active_fit_profile_id_; }
+    bool set_active_fit_profile(const std::string& id, bool regenerate = true);
+    bool upsert_fit_profile(PrinterFitProfile p, bool regenerate = true);
+    void restore_fit_profiles(std::vector<PrinterFitProfile> profiles, std::string active_id);
+
 private:
     void register_subshapes(Body& b, bool fresh_ids);
     void regenerate_cards_for_body(const Body& b);
@@ -292,6 +303,8 @@ private:
     std::map<EntityId, TopoSnap> topo_snap_;
     std::vector<std::pair<std::string, uint64_t>> pdm_;
     PrintSetup print_setup_;
+    std::vector<PrinterFitProfile> fit_profiles_;
+    std::string active_fit_profile_id_;
     std::unique_ptr<CardRegistry> cards_;
     std::unique_ptr<FeatureGraph> graph_;
     uint64_t revision_ = 0;
