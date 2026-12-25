@@ -84,6 +84,7 @@ bool apply_path(ApplyCtx& ctx) {
                 std::string mode = params.value("mode", "join_endpoints");
                 json path = json::array();
                 std::vector<json> sketch_polys;
+                std::vector<TopoDS_Wire> exact_wires;
                 for (const auto& js : params["sketches"]) {
                     EntityId sketch_fid = EntityId::from_string(js.get<std::string>());
                     const Feature* skf = feature(sketch_fid);
@@ -91,8 +92,11 @@ bool apply_path(ApplyCtx& ctx) {
                         return fail("missing sketch for path");
                     json pl = sketch_ordered_polyline(*skf->sketch);
                     if (pl.size() >= 2) sketch_polys.push_back(std::move(pl));
+                    TopoDS_Wire w = sketch_exact_wire(*skf->sketch);
+                    if (!w.IsNull()) exact_wires.push_back(w);
                 }
                 if (sketch_polys.empty()) return fail("path sketches have insufficient geometry");
+                bool approximated = false;
                 if (mode == "bridge_spline") {
                     std::vector<gp_Pnt> controls;
                     for (const auto& pl : sketch_polys) {
@@ -114,20 +118,29 @@ bool apply_path(ApplyCtx& ctx) {
                     }
                     TopoDS_Wire exact = interpolate_wire(uniq);
                     if (!exact.IsNull()) {
-                        path = sample_wire_polyline(exact, 8);
+                        path = sample_wire_polyline(exact, 32);
                     } else {
-                        ctx.graph.add_warning(f.id, std::string(kApproxPathWarning));
+                        approximated = true;
                         path = densify_catmull(uniq);
                     }
                 } else {
-                    // join_endpoints / composite: sketch order + endpoint join (not global NN).
-                    path = sketch_polys[0];
-                    for (size_t i = 1; i < sketch_polys.size(); ++i)
-                        path = join_polylines(std::move(path), sketch_polys[i]);
+                    if (exact_wires.size() == params["sketches"].size()) {
+                        TopoDS_Wire joined = join_exact_wires(exact_wires);
+                        if (!joined.IsNull()) path = sample_wire_polyline(joined, 32);
+                    }
+                    if (path.size() < 2) {
+                        approximated = true;
+                        path = sketch_polys[0];
+                        for (size_t i = 1; i < sketch_polys.size(); ++i)
+                            path = join_polylines(std::move(path), sketch_polys[i]);
+                    }
                 }
                 if (path.size() < 2) return fail("path rebuild produced <2 points");
-                path = simplify_path_polyline(path);
-                if (path.size() < 2) return fail("path rebuild produced <2 points");
+                if (approximated) {
+                    ctx.graph.add_warning(f.id, std::string(kApproxPathWarning));
+                    path = simplify_path_polyline(path);
+                    if (path.size() < 2) return fail("path rebuild produced <2 points");
+                }
                 f.params["path"] = path;
                 return true;
             
@@ -363,6 +376,7 @@ bool apply_sweep(ApplyCtx& ctx) {
                     if (!gf || !gf->sketch) return fail("missing guide sketch");
                     guide_wire = sketch_exact_wire(*gf->sketch);
                     if (guide_wire.IsNull()) {
+                        ctx.graph.add_warning(f.id, std::string(kApproxPathWarning));
                         guide_path = sketch_ordered_polyline(*gf->sketch);
                         if (!guide_path.is_array() || guide_path.size() < 2)
                             return fail("guide needs >=2 points");
@@ -543,10 +557,12 @@ bool apply_loft(ApplyCtx& ctx) {
                     }
                     if (face_shape.IsNull())
                         face_shape = skf->sketch->profile_face(&perr);
-                    if (face_shape.IsNull())
-                        return fail("profile " + std::to_string(i) + ": " + perr);
                     TopoDS_Wire wire;
-                    if (face_shape.ShapeType() == TopAbs_FACE) {
+                    if (face_shape.IsNull()) {
+                        wire = sketch_exact_wire(*skf->sketch, /*closed=*/false);
+                        if (wire.IsNull())
+                            return fail("profile " + std::to_string(i) + ": " + perr);
+                    } else if (face_shape.ShapeType() == TopAbs_FACE) {
                         wire = BRepTools::OuterWire(TopoDS::Face(face_shape));
                     } else {
                         wire = sketch_exact_wire(*skf->sketch, /*closed=*/true);
@@ -599,7 +615,7 @@ bool apply_loft(ApplyCtx& ctx) {
                             TopoDS_Vertex v = BRepBuilderAPI_MakeVertex(c.Value(u)).Vertex();
                             BRepExtrema_DistShapeShape dist(v, solid);
                             if (!dist.IsDone() || dist.NbSolution() < 1) return false;
-                            if (dist.Value() > 1e-4) return false;
+                            if (dist.Value() > 1e-6) return false;
                         }
                     }
                     return true;
@@ -635,6 +651,7 @@ bool apply_loft(ApplyCtx& ctx) {
                         if (!gf || !gf->sketch) return fail("missing guide sketch");
                         TopoDS_Wire gw = sketch_exact_wire(*gf->sketch);
                         if (gw.IsNull()) {
+                            ctx.graph.add_warning(f.id, std::string(kApproxPathWarning));
                             json pl = sketch_ordered_polyline(*gf->sketch);
                             if (pl.is_array() && pl.size() >= 2) {
                                 try {

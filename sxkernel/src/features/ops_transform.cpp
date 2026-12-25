@@ -112,7 +112,13 @@ bool build_pad_tool(ApplyCtx& ctx, const Feature& src, const nlohmann::json& par
             t.SetTranslation(dir * (-dist / 2.0));
             profile = BRepBuilderAPI_Transform(face, t, true).Shape();
         }
-        out = BRepPrimAPI_MakePrism(profile, dir * dist).Shape();
+        const double draft_deg = num_param(params, "draft_deg", 0.0, ctx.env);
+        const bool draft_inward = params.value("draft_inward", true);
+        if (std::abs(draft_deg) > 1e-9) {
+            out = draft_prism_profile(profile, dir * dist, draft_deg, draft_inward, 0.0);
+        } else {
+            out = BRepPrimAPI_MakePrism(profile, dir * dist).Shape();
+        }
     } else {
         const auto& pl = skf->sketch->plane();
         auto at = [&](double u, double v) {
