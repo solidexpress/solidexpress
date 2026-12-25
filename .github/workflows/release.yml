@@ -39,6 +39,9 @@ jobs:
             libfreetype-dev libfontconfig-dev rapidjson-dev \
             libx11-dev libxi-dev libxext-dev libxmu-dev libgl1-mesa-dev
 
+      - name: Rust toolchain (simcore::ffi)
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Cache OCCT ${{ env.OCCT_VERSION }}
         uses: actions/cache@v4
         with:
@@ -121,6 +124,9 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
           submodules: recursive
+
+      - name: Rust toolchain (simcore::ffi)
+        uses: dtolnay/rust-toolchain@stable
 
       # Bump key when vcpkg packages/triplet change; sync EXPECTED_VCPKG_WIN_CACHE_KEY in scripts/release/test_windows_vcpkg_cache_key.py
       - name: Cache vcpkg binary packages
@@ -293,6 +299,9 @@ jobs:
         env:
           HOMEBREW_NO_REQUIRE_TAP_TRUST: "1"
         run: brew install cmake ninja eigen boost tbb freetype rapidjson
+
+      - name: Rust toolchain (simcore::ffi)
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Cache OCCT ${{ env.OCCT_VERSION }}
         uses: actions/cache@v4

@@ -189,6 +189,9 @@ jobs:
 
       - uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Rust toolchain (simcore::ffi)
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Restore project vcpkg root
         shell: bash
         run: |
