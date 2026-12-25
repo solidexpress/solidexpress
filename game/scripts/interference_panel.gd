@@ -11,7 +11,6 @@ var _report: Dictionary = {}
 
 
 func _ready() -> void:
-	name = "Interference"
 	visible = false
 	custom_minimum_size = Vector2(260, 80)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

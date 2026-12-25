@@ -120,9 +120,9 @@ TEST_CASE("oracle 3: Ø12 pin in Ø12.5 bore = 0.25 mm", "[aki][oracle]") {
 
 TEST_CASE("oracle 4: revolute flap stop at 90°", "[aki][oracle]") {
     Document doc;
-    // Wall occupies x≤0, y≥0 so a thin +X flap first penetrates at 90°.
-    auto wall = doc.add_body(shape::make_box(10, 20, 12, {{-10, 0, 0}}), "Wall");
-    auto flap = doc.add_body(shape::make_box(20, 0.002, 10, {{0, -0.001, 0}}), "Flap");
+    // Flap in y≤0 along +X; wall in x≤0, y≥0.5. First contact at 90° (Y axis).
+    auto wall = doc.add_body(shape::make_box(10, 19.5, 12, {{-10, 0.5, 0}}), "Wall");
+    auto flap = doc.add_body(shape::make_box(20, 2, 10, {{0, -2, 0}}), "Flap");
     auto wi = doc.add_instance(wall, {0, 0, 0}, {0, 0, 0, 1}, "Wall-1");
     REQUIRE(doc.set_instance_fixed(wi, true));
     auto fi = doc.add_instance(flap, {0, 0, 0}, {0, 0, 0, 1}, "Flap-1");
@@ -139,7 +139,7 @@ TEST_CASE("oracle 4: revolute flap stop at 90°", "[aki][oracle]") {
     REQUIRE(solve_aki(doc));
 
     auto study = sweep_joint(doc, jid, 0.0, 120.0 * kPi / 180.0, 1e-3);
-    REQUIRE(study.first_contact);
+    if (!study.first_contact) FAIL(study.message);
     const double deg = study.first_contact->parameter * 180.0 / kPi;
     CHECK(deg == Approx(90.0).margin(0.01));
 }
@@ -213,7 +213,7 @@ TEST_CASE("as-built joint does not shift the instance", "[aki]") {
 TEST_CASE("distance mate honors min/max stops", "[aki]") {
     Document doc;
     auto base = doc.add_body(shape::make_box(40, 40, 10), "Base");
-    auto block = doc.add_body(shape::make_box(10, 10, 10, {{0, 0, 40}}), "Block");
+    auto block = doc.add_body(shape::make_box(10, 10, 10, {{0, 0, 80}}), "Block");
     auto inst = doc.add_instance(block, {0, 0, 0}, {0, 0, 0, 1}, "Block-1");
     auto top = planar_face(doc, base, gp_Dir(0, 0, 1));
     auto bot = planar_face(doc, block, gp_Dir(0, 0, -1));
@@ -230,7 +230,7 @@ TEST_CASE("distance mate honors min/max stops", "[aki]") {
     REQUIRE(solve_mates(doc));
     // Offset clamped to 54; block bottom sits at z=10+54.
     gp_Trsf t = transform_of(*doc.instance(inst));
-    gp_Pnt p(0, 0, 40);
+    gp_Pnt p(0, 0, 80);
     p.Transform(t);
     CHECK(p.Z() == Approx(10.0 + 54.0).margin(0.05));
 }

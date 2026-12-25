@@ -344,31 +344,53 @@ InterferenceReport instance_interference(const Document& doc, double ignore_smal
                           {"bodies", bodies}};
     ScBuf buf;
     const std::string payload = req.dump();
-    const int rc = simcore_mesh_clearance_batch(payload.c_str(), nullptr, &buf);
-    if (rc != SIMCORE_OK) return report;
-    try {
-        auto j = nlohmann::json::parse(buf.str());
-        nlohmann::json result = j.contains("result") ? j["result"] : j;
-        if (result.contains("pairs") && result["pairs"].is_array()) {
-            for (const auto& p : result["pairs"]) {
-                ClashPair pair = pair_from_json(p);
-                if (auto gap = concentric_cylinder_gap(doc, pair.a, pair.b)) {
-                    pair.distance_mm = *gap;
-                    pair.cls = classify_gap(pair.distance_mm, pair.clash, fit_tolerance_mm);
-                    pair.clash = pair.cls == PairClass::Clash;
+    const int rc = simcore_mesh_clearance_batch(payload.c_str(), nullptr, &buf.b);
+    bool used_batch = false;
+    if (rc == SIMCORE_OK) {
+        try {
+            auto j = nlohmann::json::parse(buf.str());
+            nlohmann::json result = j.contains("result") ? j["result"] : j;
+            if (result.contains("pairs") && result["pairs"].is_array()) {
+                for (const auto& p : result["pairs"]) {
+                    ClashPair pair = pair_from_json(p);
+                    if (auto gap = concentric_cylinder_gap(doc, pair.a, pair.b)) {
+                        pair.distance_mm = *gap;
+                        pair.cls = classify_gap(pair.distance_mm, pair.clash, fit_tolerance_mm);
+                        pair.clash = pair.cls == PairClass::Clash;
+                    }
+                    report.pairs.push_back(pair);
                 }
+                used_batch = !report.pairs.empty() || sorted.size() < 2;
+            }
+        } catch (...) {
+        }
+    }
+    if (!used_batch) {
+        for (size_t i = 0; i < sorted.size(); ++i) {
+            for (size_t j = i + 1; j < sorted.size(); ++j) {
+                std::vector<double> va, vb;
+                std::vector<uint32_t> ta, tb;
+                if (!instance_mesh(doc, *sorted[i], kLin, kAng, va, ta) ||
+                    !instance_mesh(doc, *sorted[j], kLin, kAng, vb, tb))
+                    continue;
+                double dist = 0.0;
+                int32_t clash = 0;
+                if (simcore_mesh_clearance(va.data(), va.size() / 3, ta.data(), ta.size() / 3,
+                                           vb.data(), vb.size() / 3, tb.data(), tb.size() / 3,
+                                           &dist, &clash) != SIMCORE_OK)
+                    continue;
+                ClashPair pair;
+                pair.a = sorted[i]->id;
+                pair.b = sorted[j]->id;
+                pair.distance_mm = dist;
+                pair.clash = clash != 0;
+                if (auto gap = concentric_cylinder_gap(doc, pair.a, pair.b))
+                    pair.distance_mm = *gap;
+                pair.cls = classify_gap(pair.distance_mm, pair.clash, fit_tolerance_mm);
+                pair.clash = pair.cls == PairClass::Clash;
                 report.pairs.push_back(pair);
             }
         }
-        if (result.contains("ignored_pairs") && result["ignored_pairs"].is_array()) {
-            for (const auto& p : result["ignored_pairs"]) {
-                if (!p.is_array() || p.size() < 2) continue;
-                report.ignored.emplace_back(EntityId::from_string(p[0].get<std::string>()),
-                                            EntityId::from_string(p[1].get<std::string>()));
-            }
-        }
-    } catch (...) {
-        return report;
     }
     std::sort(report.pairs.begin(), report.pairs.end(), [](const ClashPair& a, const ClashPair& b) {
         if (a.a.str() != b.a.str()) return a.a.str() < b.a.str();
@@ -403,7 +425,7 @@ std::optional<ClashPair> instance_clearance(const Document& doc, const EntityId&
     if (simcore_mesh_clearance_detail(va.data(), va.size() / 3, ia_tris.data(),
                                       ia_tris.size() / 3, vb.data(), vb.size() / 3,
                                       ib_tris.data(), ib_tris.size() / 3, nullptr,
-                                      &dbuf) != SIMCORE_OK)
+                                      &dbuf.b) != SIMCORE_OK)
         return std::nullopt;
     try {
         auto j = nlohmann::json::parse(dbuf.str());
