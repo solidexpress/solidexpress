@@ -132,7 +132,13 @@ class Rows03Chunk5:
         self.d.wait_idle(frames=4)
         self.d.wait_idle(frames=8)
         cap = self.pixel_is(WALL_POINT, CAP_COLOUR, tol=6)
-        self.clause("cap colour", cap["ok"], f"got={cap['got']} want={cap['want']}")
+        vis = cap["got"] is None
+        self.clause(
+            "cap colour",
+            cap["ok"],
+            f"got={cap['got']} want={cap['want']}",
+            needs_visual=vis,
+        )
         removed = self.pixel_at(REMOVED_POINT)
         # Removed half should be darker / background-ish versus the cap.
         if removed is None or cap["got"] is None:
@@ -141,7 +147,12 @@ class Rows03Chunk5:
             rem_sum = sum(removed)
             cap_sum = sum(cap["got"])
             removed_ok = rem_sum < cap_sum
-        self.clause("removed is background", removed_ok, f"removed={removed} cap={cap['got']}")
+        self.clause(
+            "removed is background",
+            removed_ok,
+            f"removed={removed} cap={cap['got']}",
+            needs_visual=vis or removed is None,
+        )
         size = self.window_size()
         outline = ((-60, -60, 0), (60, 60, 55), (-60, 60, 30), (60, -60, 30))
         notes = []
@@ -160,7 +171,13 @@ class Rows03Chunk5:
         self.clause("section off", not bool(section.get("on")), str(section))
         self.clause("button released", not toggled["pressed"], str(toggled["button"]))
         wall = self.pixel_is(WALL_POINT, CAP_COLOUR, tol=6)
-        self.clause("shading back", not wall["ok"], f"got={wall['got']} (not cap)")
+        vis = wall["got"] is None
+        self.clause(
+            "shading back",
+            not wall["ok"],
+            f"got={wall['got']} (not cap)",
+            needs_visual=vis,
+        )
 
     @row("N11", chunk=5, on="rung03", expect={"blocker": "A24", "part": True})
     def row_N11(self) -> None:
