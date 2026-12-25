@@ -5,6 +5,7 @@
 #include <godot_cpp/core/class_db.hpp>
 
 #include <cctype>
+#include <cstdio>
 #include "sx/section_cap.hpp"
 #include "sx/commands_boolean.hpp"
 #include "sx/commands_draft.hpp"
@@ -739,6 +740,9 @@ String SxDocument::graph_add_direct_edit(const String& target_fid, const String&
     bool ok = apply_graph_edit("direct edit", [&] {
         sx::Feature f;
         f.type = sx::FeatureType::DirectEdit;
+        char label[64];
+        std::snprintf(label, sizeof(label), "Move face %.1f mm", distance);
+        f.name = label;
         f.params = {{"target", to_std(target_fid)},
                     {"kind", to_std(kind)},
                     {"face", to_std(face_id)},
@@ -784,6 +788,9 @@ String SxDocument::graph_add_push_pull(const String& target_fid, const String& f
     bool ok = apply_graph_edit("push/pull", [&] {
         sx::Feature f;
         f.type = sx::FeatureType::DirectEdit;
+        char label[64];
+        std::snprintf(label, sizeof(label), "Move face %.1f mm", distance);
+        f.name = label;
         f.params = {{"target", to_std(target_fid)},
                     {"kind", "push_pull"},
                     {"face", to_std(face_id)},

@@ -229,6 +229,12 @@ func bind_app_host(main: Node) -> void:
 		bind_action("app.unhandled", Callable(main, "_iq_handle_app_unhandled"))
 
 
+## Start-vs-current in the last (or given) queued item. Independent of FPS.
+func drag_delta(item: Dictionary = {}) -> Vector2:
+	var it: Dictionary = item if not item.is_empty() else last_item
+	return DragRuler.pointer_delta(it)
+
+
 static func _event_pos(event: InputEvent) -> Vector2:
 	if event is InputEventMouse:
 		return (event as InputEventMouse).position

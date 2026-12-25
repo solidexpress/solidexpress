@@ -89,6 +89,23 @@ func _register_all() -> void:
 	_r("feature.fillet_dry_run", "Model", "none", "_fillet_dry_run", [_a("edges", "ids")])
 	_r("feature.shell_dry_run", "Model", "none", "_shell_dry_run")
 	_r("feature.cut_preview", "Model", "none", "_cut_preview", [_a("distance", "length", "mm")])
+	_r("feature.press_pull", "Model", "part", "_feature_press_pull", [
+		_a("distance", "length", "mm"), _a("face", "id"), _a("op", "enum"),
+		_a("sketch", "id"), _a("regions", "list")],
+		"Press-Pull a sketch region or planar face")
+	_r("feature.move_face", "Model", "part", "_feature_move_face", [
+		_a("distance", "length", "mm"), _a("face", "id"), _a("selector", "text")],
+		"Offset a planar face; recorded as Move face")
+	_r("feature.eyedropper", "Model", "none", "_feature_eyedropper", [
+		_a("face", "id")],
+		"Copy fillet/chamfer radius from a face")
+	_r("body.translate", "Model", "part", "_body_translate", [
+		_a("dx", "length", "mm"), _a("dy", "length", "mm"), _a("dz", "length", "mm"),
+		_a("body", "id")])
+	_r("body.rotate", "Model", "part", "_body_rotate", [
+		_a("angle", "angle", "rad"), _a("body", "id")])
+	_r("handle.exact", "Model", "part", "_handle_exact", [
+		_a("value", "length", "mm"), _a("text", "text")])
 	_r("diagnose", "Model", "none", "_diagnose", [_a("feature", "id")])
 	_r("measure.distance", "Model", "none", "_measure_distance", [_a("a", "id"), _a("b", "id")])
 	_r("measure.angle", "Model", "none", "_measure_angle", [_a("a", "id"), _a("b", "id")])
@@ -798,6 +815,113 @@ func _feature_delete(args: Dictionary) -> Dictionary:
 		return bus.refuse("feature.delete", "could not delete", {"ids": [fid]})
 	bus._view().graph_changed()
 	return bus._ok({"id": fid})
+
+
+func _feature_press_pull(args: Dictionary) -> Dictionary:
+	var sm := bus._sm()
+	var dist := float(args.get("distance", 0.0))
+	if sm != null and bool(sm.active):
+		var op := str(args.get("op", "new"))
+		if dist < 0.0 and op == "new":
+			op = "cut"
+			dist = absf(dist)
+		if args.has("regions"):
+			args["selected_contours"] = args.get("regions")
+		return bus._apply_extrude({
+			"distance": dist,
+			"op": op,
+			"end": str(args.get("end", "blind")),
+			"selected_contours": args.get("selected_contours", args.get("regions", [])),
+		})
+	return _feature_move_face(args)
+
+
+func _feature_move_face(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null or view.doc == null:
+		return bus.refuse("feature.move_face", "no document")
+	var face := str(args.get("face", ""))
+	if face == "" and str(args.get("selector", "")) != "":
+		var r: Dictionary = view.doc.eval_selector(str(args.get("selector")))
+		if bool(r.get("ok", false)):
+			var ids: PackedStringArray = r.get("ids", PackedStringArray())
+			if ids.size() > 0:
+				face = ids[0]
+	if face == "":
+		face = str(view.selected_face)
+	if face == "":
+		return bus.refuse("feature.move_face", "no face", {"code": "face.missing"})
+	var dist := float(args.get("distance", 0.0))
+	view.selected_face = face
+	if view.body_of_face(face) != "":
+		view.selected_body = view.body_of_face(face)
+	if not view.push_pull_selected(dist):
+		return bus.refuse("feature.move_face", "Press-Pull failed", {"ids": [face]})
+	return bus._ok({"face": face, "distance": dist})
+
+
+func _feature_eyedropper(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	var face := str(args.get("face", ""))
+	if face == "" and view != null:
+		face = str(view.selected_face)
+	if view == null or view.doc == null or face == "":
+		return bus.refuse("feature.eyedropper", "no face")
+	var r := 0.0
+	if view.doc.has_method("describe_face_json"):
+		var parsed: Variant = JSON.parse_string(view.doc.describe_face_json(face))
+		if parsed is Dictionary and parsed.get("radius") != null:
+			r = float(parsed.get("radius", 0.0))
+	var vi := bus._vi()
+	if vi != null:
+		var pg = vi._ensure_pointer_gesture()
+		if pg != null and pg.has_method("handles"):
+			var hs = pg.handles()
+			if hs != null:
+				var copied: float = hs.try_eyedropper(face)
+				if copied > r:
+					r = copied
+	if r <= 1e-12:
+		return bus.refuse("feature.eyedropper", "no radius on face", {"ids": [face]})
+	return bus._ok({"radius": r, "face": face})
+
+
+func _body_translate(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null:
+		return bus.refuse("body.translate", "no document")
+	var body := str(args.get("body", view.selected_body))
+	if body != "":
+		view.selected_body = body
+	var delta := Vector3(float(args.get("dx", 0.0)), float(args.get("dy", 0.0)),
+			float(args.get("dz", 0.0)))
+	if not view.move_selected(delta):
+		return bus.refuse("body.translate", "move failed")
+	return bus._ok({"delta": [delta.x, delta.y, delta.z]})
+
+
+func _body_rotate(args: Dictionary) -> Dictionary:
+	var view = bus._view()
+	if view == null:
+		return bus.refuse("body.rotate", "no document")
+	var body := str(args.get("body", view.selected_body))
+	if body != "":
+		view.selected_body = body
+	var axis := _vec3(args.get("axis", [0, 0, 1]), Vector3(0, 0, 1))
+	var ang := float(args.get("angle", 0.0))
+	var c: Vector3 = view.selection_bbox().get("center", Vector3.ZERO) if not view.selection_bbox().is_empty() else Vector3.ZERO
+	if not view.rotate_selected(c, axis, ang):
+		return bus.refuse("body.rotate", "rotate failed")
+	return bus._ok({"angle": ang})
+
+
+func _handle_exact(args: Dictionary) -> Dictionary:
+	var vi := bus._vi()
+	if vi == null:
+		return bus.refuse("handle.exact", "no viewport")
+	var hs: HandleSystem = vi._ensure_pointer_gesture().handles()
+	var text := str(args.get("text", args.get("value", "")))
+	return hs.commit_exact(text)
 
 
 func _fillet_dry_run(args: Dictionary) -> Dictionary:

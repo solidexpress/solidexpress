@@ -42,6 +42,9 @@ def main() -> int:
         "describe",
         "command.search",
         "command.suggest",
+        "feature.press_pull",
+        "feature.move_face",
+        "body.translate",
     ):
         if name not in bus and name not in mcp_gd:
             fail("command %s not registered" % name)

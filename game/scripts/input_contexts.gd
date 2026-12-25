@@ -138,6 +138,9 @@ static func preamble(vi: ViewportInteraction, item: Dictionary) -> bool:
 
 static func view_early(vi: ViewportInteraction, item: Dictionary) -> bool:
 	var event := item["event"] as InputEvent
+	if vi._ensure_pointer_gesture().handles().try_tab(event):
+		vi.get_viewport().set_input_as_handled()
+		return true
 	# Camera first — before Control STOP panels so orbit works over docks, and
 	# before place so Alt+drag / two-finger pan don't commit a solid.
 	# Never steal wheel / two-finger pan from ScrollContainers; pinch always zooms.

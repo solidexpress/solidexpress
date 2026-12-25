@@ -1,0 +1,4 @@
+script=run_book_holder.gd
+tier=full
+timeout=180
+render=dummy

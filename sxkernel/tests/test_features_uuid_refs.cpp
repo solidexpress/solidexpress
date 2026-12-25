@@ -129,3 +129,45 @@ TEST_CASE("featops: push_pull feature grows a box face", "[featops][pushpull]") 
     REQUIRE(graph.regenerate(doc, &err));
     REQUIRE(shape::volume(doc.body(body_id)->shape) == Approx(1500.0).epsilon(1e-3));
 }
+
+TEST_CASE("featops: move_face kind records an editable direct edit", "[featops][moveface]") {
+    Document doc;
+    FeatureGraph graph;
+
+    Feature box;
+    box.type = FeatureType::Primitive;
+    box.params = {{"kind", "box"}, {"a", 10.0}, {"b", 10.0}, {"c", 10.0}};
+    auto box_fid = graph.add(std::move(box));
+
+    std::string err;
+    REQUIRE(graph.regenerate(doc, &err));
+    EntityId body_id = graph.feature(box_fid)->output_body;
+    const Body* b = doc.body(body_id);
+    REQUIRE(b != nullptr);
+
+    EntityId top_face;
+    for (const auto& fid : b->subshape_ids.at(EntityKind::Face)) {
+        if (shape::describe_face(doc.resolve(fid)).find("normal (0, 0, 1)") != std::string::npos) {
+            top_face = fid;
+            break;
+        }
+    }
+    REQUIRE(!top_face.is_null());
+
+    Feature mv;
+    mv.type = FeatureType::DirectEdit;
+    mv.name = "Move face 3.0 mm";
+    mv.params = {{"target", box_fid.str()},
+                 {"kind", "move_face"},
+                 {"face", top_face.str()},
+                 {"distance", 3.0}};
+    auto mv_fid = graph.add(std::move(mv));
+
+    REQUIRE(graph.regenerate(doc, &err));
+    REQUIRE(graph.feature(mv_fid)->name.find("Move face") != std::string::npos);
+    REQUIRE(shape::volume(doc.body(body_id)->shape) == Approx(1300.0).epsilon(1e-3));
+
+    graph.feature(mv_fid)->params["distance"] = 5.0;
+    REQUIRE(graph.regenerate(doc, &err));
+    REQUIRE(shape::volume(doc.body(body_id)->shape) == Approx(1500.0).epsilon(1e-3));
+}
