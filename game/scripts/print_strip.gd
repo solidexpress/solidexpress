@@ -185,3 +185,30 @@ func _on_bed_toggled(on: bool) -> void:
 	if bed_ghost != null:
 		bed_ghost.visible = on
 		_apply_bed_size()
+
+
+func toggle_checks() -> void:
+	_toggle_panel("PrintChecksPanel", "refresh")
+
+
+func toggle_fit() -> void:
+	_toggle_panel("PrintFitPanel", "sync_from_doc")
+
+
+func _toggle_panel(panel_name: String, method: String) -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	var panel = tree.root.find_child(panel_name, true, false)
+	if panel == null:
+		return
+	panel.visible = not panel.visible
+	if panel.visible:
+		panel.view = view
+		if panel.has_method(method):
+			panel.call(method)
+	var host: Node = self
+	while host != null and not ("panel_layout" in host):
+		host = host.get_parent()
+	if host != null and host.panel_layout != null:
+		host.panel_layout.reflow()

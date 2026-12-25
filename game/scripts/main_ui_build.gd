@@ -232,9 +232,9 @@ func _build_top_menus(ui: CanvasLayer) -> void:
 	if main.print_strip.has_signal("create_requested"):
 		main.print_strip.create_requested.connect(func() -> void: main._on_mode_menu(0))
 	if main.print_strip.has_signal("checks_requested"):
-		main.print_strip.checks_requested.connect(main._on_print_checks)
+		main.print_strip.checks_requested.connect(main.print_strip.toggle_checks)
 	if main.print_strip.has_signal("fit_requested"):
-		main.print_strip.fit_requested.connect(main._on_print_fit)
+		main.print_strip.fit_requested.connect(main.print_strip.toggle_fit)
 
 
 ## Interaction overlay, left stack, and mode overlays.
