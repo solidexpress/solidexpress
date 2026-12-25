@@ -1,0 +1,4 @@
+script=run_handles.gd
+tier=ci
+timeout=180
+render=dummy
