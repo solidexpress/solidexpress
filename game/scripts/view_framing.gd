@@ -128,6 +128,18 @@ func _on_sketch_camera_moved() -> void:
 	sm._ensure_label_layout()._rebuild_constraint_glyphs()
 
 
+func frame_fit_gap(point: Vector3, normal: Vector3, gap_mm: float) -> void:
+	var camera := _cam()
+	if camera == null:
+		return
+	camera.pivot = point
+	if camera.has_method("look_along_model_normal"):
+		camera.look_along_model_normal(normal)
+	if camera.has_method("frame_contents"):
+		camera.frame_contents()
+	_emit_status("Fit gap %.3f mm" % gap_mm)
+
+
 func _frame_new_body() -> void:
 	var camera := _cam()
 	if camera == null:

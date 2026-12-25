@@ -21,6 +21,7 @@
 #include "sx/entity.hpp"
 #include "sx/ids.hpp"
 #include "sx/instances.hpp"
+#include "sx/aki.hpp"
 #include "sx/joints.hpp"
 #include "sx/mates.hpp"
 #include "sx/print.hpp"
@@ -174,7 +175,21 @@ public:
     bool set_joint_value(const EntityId& id, double value);
     const std::vector<Joint>& joints() const { return joints_; }
     const Joint* joint(const EntityId& id) const;
+    Joint* joint_mut(const EntityId& id);
+    bool set_joint_limits(const EntityId& id, double min, double max, bool enabled);
     void restore_joint(Joint&& j);
+
+    // --- couplers (screw / gear / rack) ---
+    EntityId add_coupler(Coupler c);
+    bool remove_coupler(const EntityId& id);
+    const std::vector<Coupler>& couplers() const { return couplers_; }
+    const Coupler* coupler(const EntityId& id) const;
+    Coupler* coupler_mut(const EntityId& id);
+    void restore_coupler(Coupler&& c);
+
+    const Mate* mate(const EntityId& id) const;
+    Mate* mate_mut(const EntityId& id);
+    bool set_mate_limits(const EntityId& id, double min, double max, bool enabled);
 
     // --- configurations (named snapshots of the variable table) ---
     // Saving captures the graph's current variable expressions under `name`
@@ -262,6 +277,7 @@ private:
     std::vector<Mate> mates_;
     std::vector<MateConnector> connectors_;
     std::vector<Joint> joints_;
+    std::vector<Coupler> couplers_;
     std::vector<Configuration> configurations_;
     std::string active_configuration_;
     std::vector<ContextSnapshot> contexts_;

@@ -10,6 +10,7 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
+#include <gp_Ax1.hxx>
 #include <gp_Ax2.hxx>
 #include <gp_Lin.hxx>
 #include <gp_Quaternion.hxx>
@@ -36,6 +37,8 @@ const char* to_string(MateType t) {
         case MateType::Tangent: return "tangent";
         case MateType::Fastened: return "fastened";
         case MateType::EdgeCoincident: return "edge_coincident";
+        case MateType::Distance: return "distance";
+        case MateType::Angle: return "angle";
     }
     return "unknown";
 }
@@ -48,6 +51,8 @@ MateType mate_type_from_string(const std::string& s) {
     if (s == "tangent") return MateType::Tangent;
     if (s == "fastened") return MateType::Fastened;
     if (s == "edge_coincident") return MateType::EdgeCoincident;
+    if (s == "distance") return MateType::Distance;
+    if (s == "angle") return MateType::Angle;
     throw std::invalid_argument("unknown mate type: " + s);
 }
 
@@ -61,6 +66,9 @@ void to_json(nlohmann::json& j, const Mate& m) {
         {"face_b", m.face_b.is_null() ? "" : m.face_b.str()},
         {"offset", m.offset},
         {"flip", m.flip},
+        {"limit_min", m.limit_min},
+        {"limit_max", m.limit_max},
+        {"has_limits", m.has_limits},
         {"name", m.name},
     };
 }
@@ -78,6 +86,9 @@ void from_json(const nlohmann::json& j, Mate& m) {
     m.face_b = id_or_null(j.value("face_b", ""));
     m.offset = j.value("offset", 0.0);
     m.flip = j.value("flip", false);
+    m.limit_min = j.value("limit_min", 0.0);
+    m.limit_max = j.value("limit_max", 0.0);
+    m.has_limits = j.value("has_limits", false);
     m.name = j.value("name", "");
 }
 
@@ -244,6 +255,7 @@ bool apply_mate(Document& doc, const Mate& m) {
     // Fix restraint: skip transforms (instance stays where it was placed).
     if (doc.instance(m.instance_b)->fixed) return true;
     switch (m.type) {
+        case MateType::Distance:
         case MateType::PlaneCoincident: {
             auto a = mate_plane(doc, m.instance_a, m.face_a);
             auto b = mate_plane(doc, m.instance_b, m.face_b);
@@ -253,12 +265,40 @@ bool apply_mate(Document& doc, const Mate& m) {
             }
             gp_Dir target = m.flip ? a->normal : a->normal.Reversed();
             gp_Trsf corr = rotation_about(b->point, b->normal, target);
-            // b->point is the rotation center, so it is unmoved; close the
-            // gap along A's normal to the requested offset.
             double gap = gp_Vec(a->point, b->point).Dot(gp_Vec(a->normal));
+            double want = m.offset;
+            if (m.has_limits) {
+                if (m.type == MateType::Distance && gap >= m.limit_min && gap <= m.limit_max)
+                    want = gap;  // DOF inside the stop band
+                else
+                    want = std::clamp(want, m.limit_min, m.limit_max);
+            }
             gp_Trsf shift;
-            shift.SetTranslation(gp_Vec(a->normal) * (m.offset - gap));
+            shift.SetTranslation(gp_Vec(a->normal) * (want - gap));
             return move_instance(doc, m.instance_b, shift * corr);
+        }
+        case MateType::Angle: {
+            auto a = mate_plane(doc, m.instance_a, m.face_a);
+            auto b = mate_plane(doc, m.instance_b, m.face_b);
+            if (!a || !b) {
+                log::error("mate " + m.name + ": planar faces required");
+                return false;
+            }
+            gp_Vec na(a->normal);
+            gp_Vec nb(b->normal);
+            double current = std::atan2(na.Crossed(nb).Magnitude(), na.Dot(nb)) * 180.0 / M_PI;
+            if (na.Dot(nb) < 0.0 && !m.flip) current = 180.0 - current;
+            double want = m.offset;
+            if (m.has_limits) want = std::clamp(want, m.limit_min, m.limit_max);
+            gp_Vec axis = na.Crossed(nb);
+            if (axis.Magnitude() < 1e-12) {
+                axis = na.Crossed(gp_Vec(1, 0, 0));
+                if (axis.Magnitude() < 1e-12) axis = na.Crossed(gp_Vec(0, 1, 0));
+            }
+            gp_Trsf spin;
+            spin.SetRotation(gp_Ax1(b->point, gp_Dir(axis)),
+                             (want - current) * M_PI / 180.0);
+            return move_instance(doc, m.instance_b, spin);
         }
         case MateType::PlaneParallel: {
             // Align normals (orientation only); leave translation free — the

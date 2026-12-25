@@ -1,0 +1,4 @@
+script=run_interference_tests.gd
+tier=ci
+timeout=120
+render=dummy

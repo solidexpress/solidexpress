@@ -18,7 +18,8 @@ const BODY_CMDS := [
 	"feature.shell", "shell", "hole", "fillet", "feature.fillet", "boolean",
 ]
 const INSTANCE_CMDS := [
-	"assembly.mate", "assembly.edit_component", "ctx.triball", "ctx.hide",
+	"assembly.mate", "assembly.edit_component", "asm.interference", "asm.sweep",
+	"asm.fit_check_view", "ctx.triball", "ctx.hide",
 ]
 
 

@@ -39,6 +39,9 @@ jobs:
             libfreetype-dev libfontconfig-dev rapidjson-dev \
             libx11-dev libxi-dev libxext-dev libxmu-dev libgl1-mesa-dev
 
+      - name: Rust toolchain (simcore::ffi)
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Setup OCCT
         uses: ./.github/actions/setup-occt
         with:
@@ -83,6 +86,9 @@ jobs:
           HOMEBREW_NO_REQUIRE_TAP_TRUST: "1"
         run: brew install cmake ninja eigen boost tbb freetype rapidjson
 
+      - name: Rust toolchain (simcore::ffi)
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Setup OCCT
         uses: ./.github/actions/setup-occt
         with:
@@ -125,6 +131,9 @@ jobs:
             libfreetype-dev libfontconfig-dev rapidjson-dev \
             libx11-dev libxi-dev libxext-dev libxmu-dev libgl1-mesa-dev \
             mesa-vulkan-drivers
+
+      - name: Rust toolchain (simcore::ffi)
+        uses: dtolnay/rust-toolchain@stable
 
       # check_rung01.py and the wrench jaw AF/angle readback import numpy.
       # Ubuntu's python is externally managed, so install into that interpreter.
@@ -191,6 +200,9 @@ jobs:
             libfreetype-dev libfontconfig-dev rapidjson-dev \
             libx11-dev libxi-dev libxext-dev libxmu-dev libgl1-mesa-dev \
             mesa-vulkan-drivers
+
+      - name: Rust toolchain (simcore::ffi)
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Install checker Python dependencies
         run: |

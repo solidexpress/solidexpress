@@ -37,6 +37,8 @@ enum class MateType {
     Tangent,          // cylinder axis ∥ plane, axis-to-plane distance = radius
     Fastened,         // Onshape-style: implicit connectors, all 6 DOF
     EdgeCoincident,   // linear edges colinear; slide along the edge stays free
+    Distance,         // planar gap = offset; optional min/max hard stops
+    Angle,            // planar angle (deg) = offset; optional min/max hard stops
 };
 
 // Local frame inferred from a face (Onshape implicit mate connector).
@@ -69,9 +71,13 @@ struct Mate {
     EntityId face_a;
     EntityId instance_b;  // the moved side; must be an instance
     EntityId face_b;
-    double offset = 0.0;  // PlaneCoincident: signed gap along A's normal
+    double offset = 0.0;  // PlaneCoincident/Distance: signed gap along A's normal
+                          // Angle: degrees between face normals
     bool flip = false;    // PlaneCoincident: align normals instead of opposing
                           // Tangent: opposite side of the plane
+    double limit_min = 0.0;
+    double limit_max = 0.0;
+    bool has_limits = false;
     std::string name;
 };
 

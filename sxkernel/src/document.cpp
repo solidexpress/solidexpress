@@ -625,9 +625,94 @@ const Joint* Document::joint(const EntityId& id) const {
     return nullptr;
 }
 
+Joint* Document::joint_mut(const EntityId& id) {
+    for (auto& j : joints_) {
+        if (j.id == id) return &j;
+    }
+    return nullptr;
+}
+
+bool Document::set_joint_limits(const EntityId& id, double min, double max, bool enabled) {
+    Joint* j = joint_mut(id);
+    if (!j) return false;
+    j->limit_min = min;
+    j->limit_max = max;
+    j->has_limits = enabled;
+    if (enabled) j->value = std::clamp(j->value, min, max);
+    bump_revision();
+    return true;
+}
+
 void Document::restore_joint(Joint&& j) {
     joints_.push_back(std::move(j));
     bump_revision();
+}
+
+EntityId Document::add_coupler(Coupler c) {
+    if (!joint(c.driver) || !joint(c.driven)) return {};
+    if (c.driver == c.driven) return {};
+    if (c.id.is_null()) c.id = EntityId::generate();
+    if (c.name.empty())
+        c.name = std::string("coupler ") + std::to_string(couplers_.size() + 1);
+    const EntityId id = c.id;
+    couplers_.push_back(std::move(c));
+    bump_revision();
+    return id;
+}
+
+bool Document::remove_coupler(const EntityId& id) {
+    for (size_t i = 0; i < couplers_.size(); ++i) {
+        if (couplers_[i].id == id) {
+            couplers_.erase(couplers_.begin() + static_cast<long>(i));
+            bump_revision();
+            return true;
+        }
+    }
+    return false;
+}
+
+const Coupler* Document::coupler(const EntityId& id) const {
+    for (const auto& c : couplers_) {
+        if (c.id == id) return &c;
+    }
+    return nullptr;
+}
+
+Coupler* Document::coupler_mut(const EntityId& id) {
+    for (auto& c : couplers_) {
+        if (c.id == id) return &c;
+    }
+    return nullptr;
+}
+
+void Document::restore_coupler(Coupler&& c) {
+    couplers_.push_back(std::move(c));
+    bump_revision();
+}
+
+const Mate* Document::mate(const EntityId& id) const {
+    for (const auto& m : mates_) {
+        if (m.id == id) return &m;
+    }
+    return nullptr;
+}
+
+Mate* Document::mate_mut(const EntityId& id) {
+    for (auto& m : mates_) {
+        if (m.id == id) return &m;
+    }
+    return nullptr;
+}
+
+bool Document::set_mate_limits(const EntityId& id, double min, double max, bool enabled) {
+    Mate* m = mate_mut(id);
+    if (!m) return false;
+    m->limit_min = min;
+    m->limit_max = max;
+    m->has_limits = enabled;
+    if (enabled) m->offset = std::clamp(m->offset, min, max);
+    bump_revision();
+    return true;
 }
 
 Document::Configuration* find_configuration(std::vector<Document::Configuration>& configs,

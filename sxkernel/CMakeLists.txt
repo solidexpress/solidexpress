@@ -45,6 +45,7 @@ target_link_libraries(sxkernel
         miniz
         sx_json
         planegcs
+        simcore::ffi
 )
 
 add_executable(sx_exact cli/sx_exact.cpp)

@@ -25,9 +25,11 @@
 #include <gp_Pnt.hxx>
 #include <gp_Vec.hxx>
 
+#include "sx/aki.hpp"
 #include "sx/document.hpp"
 #include "sx/entity.hpp"
 #include "sx/features.hpp"
+#include "sx/joints.hpp"
 #include "sx/mates.hpp"
 #include "sx/materials.hpp"
 #include "sx/measure.hpp"
@@ -450,7 +452,30 @@ nlohmann::json describe_document(const Document& doc) {
                          {"flip", m.flip}});
     }
     out["mates"] = mates;
+    nlohmann::json joints = nlohmann::json::array();
+    for (const auto& j : doc.joints()) {
+        joints.push_back({{"id", j.id.str()},
+                          {"name", j.name},
+                          {"type", to_string(j.type)},
+                          {"value", j.value},
+                          {"limit_min", j.limit_min},
+                          {"limit_max", j.limit_max},
+                          {"has_limits", j.has_limits},
+                          {"instance_b", j.b.instance.is_null() ? "" : j.b.instance.str()}});
+    }
+    out["joints"] = joints;
+    nlohmann::json couplers = nlohmann::json::array();
+    for (const auto& c : doc.couplers()) {
+        couplers.push_back({{"id", c.id.str()},
+                            {"name", c.name},
+                            {"driver", c.driver.str()},
+                            {"driven", c.driven.str()},
+                            {"ratio", c.ratio},
+                            {"mode", to_string(c.mode)}});
+    }
+    out["couplers"] = couplers;
     out["mate_count"] = static_cast<int>(doc.mates().size());
+    out["joint_count"] = static_cast<int>(doc.joints().size());
     out["instance_count"] = static_cast<int>(doc.instances().size());
     return out;
 }
