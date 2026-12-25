@@ -3,6 +3,7 @@ extends RefCounted
 ## Pointer press / drag / release / box / abandon / swallow. ViewportInteraction keeps same-name wrappers and emits click_disposition / status.
 
 var host: Node
+var handle_system: HandleSystem
 
 var _drag_pp_applied := 0.0
 var _drag_start_mouse := Vector2.ZERO
@@ -34,6 +35,16 @@ var state := State.IDLE
 
 func bind(node: Node) -> void:
 	host = node
+	if handle_system == null:
+		handle_system = HandleSystem.new()
+		handle_system.bind(node)
+
+
+func handles() -> HandleSystem:
+	if handle_system == null:
+		handle_system = HandleSystem.new()
+		handle_system.bind(host)
+	return handle_system
 
 
 func _wire_post_finish_guard() -> void:
@@ -92,6 +103,9 @@ func cancel_stack() -> bool:
 	if vi.triball != null and (vi.triball.active or vi.triball.visible):
 		vi.triball.cancel()
 		vi.status.emit("TriBall cancelled")
+		acted = true
+	if handles().busy():
+		handles().cancel()
 		acted = true
 	var had_sel = vi.view != null and (vi.view.selected_body != "" \
 			or vi.view.selection_size() > 0 or vi.view.selected_instance != "")
@@ -429,6 +443,17 @@ func _on_press(pos: Vector2) -> void:
 			vi.queue_redraw()
 		return
 
+	var hs = handles()
+	if hs.pill_hit(pos):
+		hs.open_exact()
+		vi._press_empty = false
+		return
+	var hpick: Dictionary = hs.pick(pos)
+	if not hpick.is_empty():
+		var q = vi._ensure_input_queue() if vi.has_method("_ensure_input_queue") else null
+		hs.begin_drag(hpick, pos, q.last_item if q != null else {})
+		vi._press_empty = false
+		return
 	var rotate_handle = vi._pick_rotate_grip(pos)
 	if not rotate_handle.is_empty():
 		_begin_rotate(rotate_handle, pos)
@@ -528,6 +553,11 @@ func _on_drag(pos: Vector2) -> void:
 	else:
 		state = State.DRAGGING
 	vi._press_travel = maxf(vi._press_travel, pos.distance_to(vi._press_pos))
+	var hs_drag = handles()
+	if hs_drag.busy():
+		var q_drag = vi._ensure_input_queue() if vi.has_method("_ensure_input_queue") else null
+		hs_drag.update_drag(pos, q_drag.last_item if q_drag != null else {})
+		return
 	if vi.triball != null and vi.triball.active and vi.triball._dragging:
 		var ray = vi._model_ray(pos)
 		var hit: Dictionary = vi.view.pick_info(ray[0], ray[1])
@@ -619,6 +649,11 @@ func _on_drag(pos: Vector2) -> void:
 				target = snap["delta"]
 			else:
 				vi._move_snap_active = {}
+			var mstep = DragRuler.step_from_camera(vi.camera)
+			target = Vector3(
+					DragRuler.snap_value(target.x, mstep),
+					DragRuler.snap_value(target.y, mstep),
+					DragRuler.snap_value(target.z, mstep))
 			vi._apply_live_move(target)
 			vi._update_transport_measure(pos)
 			var lock_hint = ""
@@ -636,16 +671,22 @@ func _on_drag(pos: Vector2) -> void:
 		ViewportInteraction.DragMode.ROTATE_BODY:
 			var ang = vi._angle_about_axis(pos, vi._rotate_axis, vi._rotate_center)
 			_rotate_angle = wrapf(ang - _rotate_start_angle, -PI, PI)
+			var deg = rad_to_deg(_rotate_angle)
+			var astep = DragRuler.step_from_camera(vi.camera, true)
+			deg = DragRuler.snap_value(deg, astep)
+			_rotate_angle = deg_to_rad(deg)
 			vi._apply_live_rotate(_rotate_angle)
-			vi.status.emit("Rotate %s: %.1f°" % [vi._axis_label(vi._rotate_axis),
-					rad_to_deg(_rotate_angle)])
+			vi.status.emit("Rotate %s: %s" % [vi._axis_label(vi._rotate_axis),
+					DragRuler.format_deg(deg, astep)])
 			vi.queue_redraw()
 		ViewportInteraction.DragMode.PUSH_PULL:
 			var d = vi._push_pull_distance(pos)
+			var step = DragRuler.step_from_camera(vi.camera)
+			d = DragRuler.snap_value(d, step)
 			vi._pp_preview_dist = d
 			var tip = vi._drag_start_point + vi._drag_normal * d
 			vi._pp_badge_screen = vi._model_to_screen(tip)
-			vi.status.emit("Push/pull: %.1f mm (release to apply)" % d)
+			vi.status.emit("Press-Pull %s (release to apply)" % DragRuler.format_mm(d, step))
 			vi.queue_redraw()
 		ViewportInteraction.DragMode.RESIZE_BODY:
 			vi._update_resize_drag(pos)
@@ -686,7 +727,8 @@ func box_colours(crossing: bool) -> Dictionary:
 ## True while a body/face mod or camera drag is active.
 func _is_modifying() -> bool:
 	var vi = host
-	return vi._drag_mode != ViewportInteraction.DragMode.NONE or vi._pending_body_move or vi._pending_instance_move
+	return vi._drag_mode != ViewportInteraction.DragMode.NONE or vi._pending_body_move \
+			or vi._pending_instance_move or handles().busy()
 
 
 ## Measure chrome stays up during place and body move (same marks); other mods hide it.
@@ -715,6 +757,17 @@ func _on_release(pos: Vector2) -> void:
 		vi._additive_click = false
 		vi._press_empty = false
 		vi._press_travel = 0.0
+		return
+	var hs_rel = handles()
+	if hs_rel.busy():
+		var q_rel = vi._ensure_input_queue() if vi.has_method("_ensure_input_queue") else null
+		hs_rel.update_drag(pos, q_rel.last_item if q_rel != null else {})
+		hs_rel.end_drag()
+		vi._box_drag = false
+		vi._additive_click = false
+		vi._press_empty = false
+		vi._press_travel = 0.0
+		vi._drag_mode = ViewportInteraction.DragMode.NONE
 		return
 	# Trackpads often jitter past a few pixels during a "click". Treat small travel
 	# as a click for select / deselect; real empty-orbit needs more motion.
@@ -836,12 +889,24 @@ func _on_release(pos: Vector2) -> void:
 				vi.queue_redraw()
 				return
 			var dist = vi._push_pull_distance(pos)
+			var pstep = DragRuler.step_from_camera(vi.camera)
+			dist = DragRuler.snap_value(dist, pstep)
 			if absf(dist) > 1e-3:
-				if vi.view.push_pull_selected(dist):
-					vi.status.emit("Push/pull %.1f mm applied" % dist)
+				var bus = vi._ensure_command_bus() if vi.has_method("_ensure_command_bus") else null
+				var applied := false
+				if bus != null:
+					var r: Dictionary = bus.run("feature.press_pull", {
+						"distance": dist,
+						"face": vi.view.selected_face,
+					})
+					applied = bool(r.get("ok", false))
+				elif vi.view.push_pull_selected(dist):
+					applied = true
+				if applied:
+					vi.status.emit("Press-Pull %s applied" % DragRuler.format_mm(dist, pstep))
 					vi._show_precision_after_drag(dist, "Δ push")
 				else:
-					vi.status.emit("Push/pull failed (planar faces only for now)")
+					vi.status.emit("Press-Pull failed (planar faces only for now)")
 			vi._pp_preview_dist = 0.0
 			vi._drag_mode = ViewportInteraction.DragMode.NONE
 			vi._box_drag = false
@@ -967,6 +1032,7 @@ func _on_release(pos: Vector2) -> void:
 			elif vi.view.selected_face != "":
 				level = "face"
 				picked_id = vi.view.selected_face
+				handles().try_eyedropper(picked_id)
 			vi.status.emit("Selected %s %s" % [level, picked_id.left(8)])
 	elif not vi._additive_click:
 		# Deselect keeps PropertyPanel live-preview edits (no OK button).

@@ -2317,11 +2317,22 @@ func push_pull_selected(distance: float) -> bool:
 	var face := selected_face
 	var body := selected_body
 	var info := feature_info(body)
+	var target_fid := feature_of_body(body)
+	if target_fid == "" and not info.is_empty():
+		target_fid = str(info.get("id", ""))
+	if target_fid != "" and doc.has_method("graph_add_push_pull"):
+		var de := doc.graph_add_push_pull(target_fid, face, distance)
+		if de != "":
+			if doc.has_method("graph_rename_no_undo"):
+				doc.graph_rename_no_undo(de, "Move face %.1f mm" % distance)
+			_after_mutation()
+			select_entity(body, "")
+			return true
 	if not info.is_empty() and str(info.get("type", "")).begins_with("import"):
 		var conn: Dictionary = doc.implicit_connector("", face)
 		var dir: Vector3 = conn.get("z_dir", Vector3.UP) if not conn.is_empty() else Vector3.UP
-		var de := doc.graph_add_direct_edit(str(info["id"]), "push_pull", face, distance, dir)
-		if de != "":
+		var de2 := doc.graph_add_direct_edit(str(info["id"]), "push_pull", face, distance, dir)
+		if de2 != "":
 			_after_mutation()
 			select_entity(body, "")
 			return true

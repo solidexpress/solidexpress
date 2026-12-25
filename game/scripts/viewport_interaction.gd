@@ -3606,7 +3606,6 @@ func box_colours(crossing: bool) -> Dictionary:
 	return _ensure_pointer_gesture().box_colours(crossing)
 
 
-
 func _draw() -> void:
 	if (_drag_mode == DragMode.BOX_SELECT or _sketch_box_active) and _box_rect.size != Vector2.ZERO:
 		var cols: Dictionary = box_colours(_sketch_box_active and _sketch_box_crossing)
@@ -3615,6 +3614,7 @@ func _draw() -> void:
 	_draw_selection_gizmos()
 	if _drag_mode == DragMode.PUSH_PULL and absf(_pp_preview_dist) > 1e-3:
 		_draw_push_pull_preview()
+	_ensure_pointer_gesture().handles().draw(self)
 	# Measure chrome last so it sits above other 2D/3D viewport chrome.
 	_draw_measure_overlay()
 
@@ -5646,7 +5646,7 @@ func _draw_pull_handle() -> void:
 	var t: Vector2 = _model_to_screen(pull["point"])
 	var col2 := Color(1.0, 0.76, 0.03, 0.95)
 	_draw_stretch_arrow(a, t, col2)
-	draw_string(ThemeDB.fallback_font, t + Vector2(8, -8), "Pull", HORIZONTAL_ALIGNMENT_LEFT, -1, UiScale.body(), col2)
+	draw_string(ThemeDB.fallback_font, t + Vector2(8, -8), "Press-Pull", HORIZONTAL_ALIGNMENT_LEFT, -1, UiScale.body(), col2)
 
 
 ## Stretch / pull: single chevron pointing away from the face.
