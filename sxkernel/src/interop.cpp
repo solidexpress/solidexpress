@@ -243,7 +243,19 @@ PrintTriMesh collect_print_mesh_for_body(const Document& doc, const EntityId& bo
 }
 
 void append_ascii_num(std::ostream& out, double v) {
-    out << std::setprecision(17) << v;
+    // snprintf + write: headed lavapipe/LLVM corrupts iostream num_put
+    // (`_M_insert<double>` / codecvt) during 3MF export.
+    char buf[64];
+    const int n = std::snprintf(buf, sizeof(buf), "%.17g", v);
+    if (n > 0)
+        out.write(buf, static_cast<std::streamsize>(std::min(n, static_cast<int>(sizeof(buf) - 1))));
+}
+
+void append_ascii_u32(std::ostream& out, unsigned v) {
+    char buf[16];
+    const int n = std::snprintf(buf, sizeof(buf), "%u", v);
+    if (n > 0)
+        out.write(buf, static_cast<std::streamsize>(std::min(n, static_cast<int>(sizeof(buf) - 1))));
 }
 
 bool write_stl_from_mesh(const PrintTriMesh& mesh, const std::string& path, bool binary,
@@ -513,11 +525,12 @@ std::string color_hex(const std::array<float, 3>& c) {
 
 std::string trsf_attr(const gp_Trsf& t) {
     std::ostringstream ss;
-    ss << std::setprecision(17);
-    ss << t.Value(1, 1) << " " << t.Value(1, 2) << " " << t.Value(1, 3) << " " << t.Value(1, 4)
-       << " " << t.Value(2, 1) << " " << t.Value(2, 2) << " " << t.Value(2, 3) << " " << t.Value(2, 4)
-       << " " << t.Value(3, 1) << " " << t.Value(3, 2) << " " << t.Value(3, 3) << " "
-       << t.Value(3, 4);
+    for (int r = 1; r <= 3; ++r) {
+        for (int c = 1; c <= 4; ++c) {
+            if (r > 1 || c > 1) ss << ' ';
+            append_ascii_num(ss, t.Value(r, c));
+        }
+    }
     return ss.str();
 }
 
@@ -596,16 +609,22 @@ std::vector<MfObject> collect_mf_objects(const Document& doc) {
 
 std::string model_header(const PrintSetup& ps) {
     std::ostringstream model;
-    model << std::setprecision(17);
     model << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
           << "<model unit=\"millimeter\" xml:lang=\"en-US\" "
           << "xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\" "
           << "xmlns:m=\"http://schemas.microsoft.com/3dmanufacturing/material/2015/02\" "
           << "xmlns:sx=\"https://solid.express/3mf/2026\">\n"
-          << "  <metadata name=\"sx:bed\">" << ps.bed_x << "x" << ps.bed_y << "x" << ps.bed_z
-          << "</metadata>\n"
-          << "  <metadata name=\"sx:layer\">" << ps.layer_height << "</metadata>\n"
-          << "  <metadata name=\"sx:min_wall\">" << ps.min_wall << "</metadata>\n";
+          << "  <metadata name=\"sx:bed\">";
+    append_ascii_num(model, ps.bed_x);
+    model << "x";
+    append_ascii_num(model, ps.bed_y);
+    model << "x";
+    append_ascii_num(model, ps.bed_z);
+    model << "</metadata>\n  <metadata name=\"sx:layer\">";
+    append_ascii_num(model, ps.layer_height);
+    model << "</metadata>\n  <metadata name=\"sx:min_wall\">";
+    append_ascii_num(model, ps.min_wall);
+    model << "</metadata>\n";
     return model.str();
 }
 
@@ -653,13 +672,23 @@ bool write_3mf_zip(const std::string& path, const std::string& xml, std::string*
 void write_mesh_xml(std::ostringstream& model, const TriMesh& mesh) {
     model << "      <mesh>\n        <vertices>\n";
     for (size_t i = 0; i + 2 < mesh.positions.size(); i += 3) {
-        model << "          <vertex x=\"" << mesh.positions[i] << "\" y=\"" << mesh.positions[i + 1]
-              << "\" z=\"" << mesh.positions[i + 2] << "\"/>\n";
+        model << "          <vertex x=\"";
+        append_ascii_num(model, mesh.positions[i]);
+        model << "\" y=\"";
+        append_ascii_num(model, mesh.positions[i + 1]);
+        model << "\" z=\"";
+        append_ascii_num(model, mesh.positions[i + 2]);
+        model << "\"/>\n";
     }
     model << "        </vertices>\n        <triangles>\n";
     for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-        model << "          <triangle v1=\"" << mesh.indices[i] << "\" v2=\"" << mesh.indices[i + 1]
-              << "\" v3=\"" << mesh.indices[i + 2] << "\"/>\n";
+        model << "          <triangle v1=\"";
+        append_ascii_u32(model, mesh.indices[i]);
+        model << "\" v2=\"";
+        append_ascii_u32(model, mesh.indices[i + 1]);
+        model << "\" v3=\"";
+        append_ascii_u32(model, mesh.indices[i + 2]);
+        model << "\"/>\n";
     }
     model << "        </triangles>\n      </mesh>\n";
 }
@@ -862,27 +891,43 @@ bool export_3mf_for_body(const Document& doc, const EntityId& body, const std::s
             return false;
         }
         std::ostringstream model;
-        model << std::setprecision(17);
         model << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
               << "<model unit=\"millimeter\" "
               << "xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\" "
               << "xmlns:m=\"http://schemas.microsoft.com/3dmanufacturing/material/2015/02\" "
               << "xmlns:sx=\"https://solid.express/3mf/2026\">\n"
-              << "  <metadata name=\"sx:bed\">" << ps.bed_x << "x" << ps.bed_y << "x"
-              << ps.bed_z << "</metadata>\n"
-              << "  <metadata name=\"sx:layer\">" << ps.layer_height << "</metadata>\n"
-              << "  <metadata name=\"sx:min_wall\">" << ps.min_wall << "</metadata>\n"
+              << "  <metadata name=\"sx:bed\">";
+        append_ascii_num(model, ps.bed_x);
+        model << "x";
+        append_ascii_num(model, ps.bed_y);
+        model << "x";
+        append_ascii_num(model, ps.bed_z);
+        model << "</metadata>\n  <metadata name=\"sx:layer\">";
+        append_ascii_num(model, ps.layer_height);
+        model << "</metadata>\n  <metadata name=\"sx:min_wall\">";
+        append_ascii_num(model, ps.min_wall);
+        model << "</metadata>\n"
               << "  <resources>\n    <object id=\"1\" type=\"model\">\n      <mesh>\n"
               << "        <vertices>\n";
         for (size_t i = 0; i + 2 < mesh.positions.size(); i += 3) {
             const auto p = xform(mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]);
-            model << "          <vertex x=\"" << p[0] << "\" y=\"" << p[1] << "\" z=\""
-                  << p[2] << "\"/>\n";
+            model << "          <vertex x=\"";
+            append_ascii_num(model, p[0]);
+            model << "\" y=\"";
+            append_ascii_num(model, p[1]);
+            model << "\" z=\"";
+            append_ascii_num(model, p[2]);
+            model << "\"/>\n";
         }
         model << "        </vertices>\n        <triangles>\n";
         for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-            model << "          <triangle v1=\"" << mesh.indices[i] << "\" v2=\""
-                  << mesh.indices[i + 1] << "\" v3=\"" << mesh.indices[i + 2] << "\"/>\n";
+            model << "          <triangle v1=\"";
+            append_ascii_u32(model, mesh.indices[i]);
+            model << "\" v2=\"";
+            append_ascii_u32(model, mesh.indices[i + 1]);
+            model << "\" v3=\"";
+            append_ascii_u32(model, mesh.indices[i + 2]);
+            model << "\"/>\n";
         }
         model << "        </triangles>\n      </mesh>\n    </object>\n  </resources>\n"
               << "  <build><item objectid=\"1\"/></build>\n</model>\n";

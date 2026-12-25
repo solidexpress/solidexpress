@@ -93,10 +93,15 @@ class Walk:
         lib = str(Path(prefix) / "lib")
         if Path(lib).is_dir():
             env["LD_LIBRARY_PATH"] = lib + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
-        # OCCT TBB constructors + Mesa lavapipe ICD init SIGSEGV on headed
-        # Godot unless lavapipe is already in the process (dlopen constructor
-        # order). Preload the ICD when present; dummy/headless suites omit this.
-        _preload_lavapipe(env)
+        # Lavapipe + OCCT/TBB corrupts libstdc++ num_put (3MF/SXP export SIGSEGV).
+        # CPU-only boxes (no DRM render node) use Godot's dummy renderer so
+        # walks keep X11 clicks without loading LLVM/Vulkan.
+        software = not any(Path("/dev/dri").glob("renderD*"))
+        if software:
+            extra = ["--rendering-driver", "dummy"]
+        else:
+            extra = []
+            _preload_lavapipe(env)
         self._input_off = 0
         self.log_fp = open(self.out / "input-trace.log", "w", buffering=1)
         if self.app is not None:
@@ -104,7 +109,7 @@ class Walk:
             cmd = [str(self.app), "--resolution", self.resolution]
             cwd = str(self.app.parent)
         else:
-            cmd = [str(self.godot), "--path", str(self.repo / "game"), "--resolution", self.resolution]
+            cmd = [str(self.godot), "--path", str(self.repo / "game"), "--resolution", self.resolution, *extra]
             cwd = str(self.repo)
         self.proc = subprocess.Popen(
             cmd,
