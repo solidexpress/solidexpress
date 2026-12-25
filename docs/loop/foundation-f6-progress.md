@@ -22,9 +22,8 @@ text/number fields.
 - F6-c: S-key pie `MarkingMenu`; short right-drag `radial.flick` via InputQueue
   (orbit still starts after 56 px).
 - F6-d: `command_ux` 41/0; `mcp_parity` 132/0; kernel 554/0; lint 178.
-- Enter steal: `command.repeat` yields when fillet/chamfer/hole wait for
-  Enter; finish-sketch pending clears on other verbs. RMB flick band 28–56 px
-  so 12–22 px jitter stays context menu (film_candlestick extra Shell).
+- Walks 1–3 red: extra Shell + Enter → Iso. Flick now S-chord or pie-open
+  only. Enter consumes only finish-sketch pending, not last view.iso.
 
 ## Sub-moves
 

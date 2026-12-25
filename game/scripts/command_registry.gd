@@ -31,7 +31,7 @@ const TABLE: Array[Dictionary] = [
 	{"keys": "Space", "context": "View", "desc": "Orientation panel (views / fit / named view)", "command": "view.orient"},
 	{"keys": "Right-click", "context": "Model", "desc": "Selection context menu (Fillet / Active plane / Look at / Hide / Delete)"},
 	{"keys": "S", "context": "Model", "desc": "Radial marking menu with recents and direction memory", "command": "marking"},
-	{"keys": "Right-flick", "context": "Model", "desc": "Radial slot in that direction (short right-drag; longer drag still orbits)", "command": "radial.flick"},
+	{"keys": "Right-flick", "context": "Model", "desc": "Radial slot in that direction (S held + short right-drag; longer drag still orbits)", "command": "radial.flick"},
 	{"keys": "Rotate arcs / Pull tip", "context": "Model", "desc": "Rotate about X/Y/Z or push/pull selected face"},
 	{"keys": "/", "context": "Model", "desc": "Command palette — fuzzy search, suggestions for this selection", "command": "command.palette"},
 	{"keys": "/", "context": "Sketch", "desc": "Command palette — fuzzy search", "command": "command.palette"},

@@ -24,7 +24,7 @@ func note(name: String, args: Dictionary, undo: String, ok: bool) -> void:
 		# Arming Fillet / Chamfer / Hole must not leave finish-sketch → Extrude
 		# sitting on the next Enter.
 		pending = ""
-	if REPEATABLE.has(name) or undo == "part":
+	if REPEATABLE.has(name):
 		last_name = name
 		last_args = args.duplicate(true)
 		last_args.erase("event")

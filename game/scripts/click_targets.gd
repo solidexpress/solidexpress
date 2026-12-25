@@ -1161,13 +1161,16 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 				vi.set_meta("sx_rmb_radial", true)
 			else:
 				var travel: float = mb.position.distance_to(vi._rmb_press_pos)
-				# 12 px is still a context click (CLICK_SLOP). Orbit starts at 56.
-				# Flick lives in the band above a sloppy click so walks/films
-				# that jitter 12–22 px still get the RMB menu.
+				# Bare RMB is context (<56 px) or orbit (≥56). Flick only when
+				# S is held or the S-key pie is already open — otherwise walk
+				# camera nudges in the 28–56 band fired Shell / Frame.
+				var pie_open: bool = vi.marking_menu != null and vi.marking_menu.visible
+				var s_chord: bool = Input.is_key_pressed(KEY_S)
 				var radial_ok: bool = bool(vi.get_meta("sx_rmb_radial", false)) \
 						and not vi._rmb_orbiting \
 						and travel >= 28.0 \
-						and travel < 56.0
+						and travel < 56.0 \
+						and (s_chord or pie_open)
 				if radial_ok:
 					var q: InputQueue = vi._ensure_input_queue()
 					if q != null and q.has_action("radial.flick"):
