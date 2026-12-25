@@ -204,6 +204,8 @@ func _collect() -> Array:
 	_add_float(out, "Assembly", m.get("assembly_panel"), "br", 55, true)
 	_add_float(out, "Timeline", m.get("timeline"), "tl", 50, true)
 	_add_float(out, "Variables", m.get("variables_panel"), "tr", 40, true)
+	var pal: Control = _named(m, "CommandPalette")
+	_add_float(out, "CommandPalette", pal, "top", 95, false)
 	# Diagnostics is docked by Diagnostics._dock_panel so showing it cannot
 	# shove Variables/Timeline onto sketch wall-press samples (topic_labels).
 	return out

@@ -28,6 +28,8 @@ var _sel_undo: Array = []
 ## Last committed topo ids (next-tool pre-fill).
 var last_select_ids: PackedStringArray = PackedStringArray()
 var mcp
+var chains: CommandChains = CommandChains.new()
+var command_palette: CommandPalette
 
 
 func bind(node: Node) -> void:
@@ -106,6 +108,12 @@ func run(name: String, args: Dictionary = {}) -> Dictionary:
 		last_status = st
 		_emit_status(st)
 	last_result = result
+	var undo := str(spec.get("undo", "none"))
+	chains.note(name, packed if packed is Dictionary else args, undo, bool(result.get("ok", false)))
+	if bool(result.get("ok", false)) and name != "command.palette" and name != "radial.flick":
+		var vi := _vi()
+		if vi != null and vi.marking_menu != null:
+			vi.marking_menu.note_recent(name)
 	return result
 
 
@@ -172,6 +180,12 @@ func rebind_input_queue(q: InputQueue) -> void:
 		var captured := cmd
 		q.bind_action(action, func(item: Dictionary) -> bool:
 			return run_handled(captured, {"item": item, "from_table": true}))
+	q.bind_action("command.palette", func(item: Dictionary) -> bool:
+		return run_handled("command.palette", {"item": item}))
+	q.bind_action("command.repeat", func(item: Dictionary) -> bool:
+		return run_handled("command.repeat", {"item": item}))
+	q.bind_action("radial.flick", func(item: Dictionary) -> bool:
+		return run_handled("radial.flick", item.get("args", item)))
 
 
 func _rebind_input_queue() -> void:
@@ -321,6 +335,24 @@ func _register_all() -> void:
 		_arg("commands", "list"),
 	])
 	_register("history.list", "Model", "history.list", "none", Callable(self, "_apply_history_list"))
+	_register("command.search", "Model", "/", "none", Callable(self, "_apply_command_search"), [
+		_arg("query", "text"),
+		_arg("kind", "enum"),
+	], "Fuzzy search CommandBus verbs for the current selection")
+	_register("command.suggest", "Model", "Suggest", "none", Callable(self, "_apply_command_suggest"), [
+		_arg("kind", "enum"),
+	], "Suggested commands for this selection")
+	_register("command.palette", "Model", "/", "none", Callable(self, "_apply_command_palette"), [],
+			"Open the command palette")
+	_register("command.repeat", "Model", "Enter", "part", Callable(self, "_apply_command_repeat"), [],
+			"Repeat last command or Extrude after a finished sketch")
+	_register("command.chain_line_arc", "Sketch", "A", "none", Callable(self, "_apply_chain_line_arc"), [],
+			"Toggle line ↔ tangent arc while sketching")
+	_register("radial.flick", "Model", "Right-drag", "none", Callable(self, "_apply_radial_flick"), [
+		_arg("from", "point"),
+		_arg("to", "point"),
+		_arg("env", "enum"),
+	], "Fire the radial-menu slot in that direction")
 	if mcp == null:
 		mcp = (load("res://scripts/command_mcp.gd") as Script).new()
 	mcp.bind(self)
@@ -1078,6 +1110,18 @@ func _apply_sketch_tool(args: Dictionary) -> Dictionary:
 	var sm := _sm()
 	if sm == null:
 		return _ok({"handled": false})
+	var cmd := str(args.get("_command", running_name))
+	var on_tan := sm.tool == SketchMode.Tool.ARC and str(sm.tool_variant) == "tangent"
+	var on_line := sm.tool == SketchMode.Tool.LINE or sm.tool == SketchMode.Tool.CENTERLINE
+	var chaining := sm.has_open_chain() or sm._tool_points.size() >= 1 or on_tan
+	if cmd == "sketch.tool.arc" and chaining and (on_line or on_tan):
+		var which := chains.toggle_line_arc(sm)
+		if which != "":
+			return _ok({"tool": which, "chain": true})
+	if cmd == "sketch.tool.line" and on_tan:
+		var back := chains.toggle_line_arc(sm)
+		if back != "":
+			return _ok({"tool": back, "chain": true})
 	sm.set_tool(_tool_from_command(args))
 	return _ok()
 
@@ -1151,6 +1195,128 @@ func _apply_temp_axes(_args: Dictionary) -> Dictionary:
 
 func _apply_run_commands(args: Dictionary) -> Dictionary:
 	return run_batch(args.get("commands", []))
+
+
+func search(query: String, kind: String = "") -> Array:
+	return CommandSearch.rank(self, query, kind)
+
+
+func suggest(kind: String = "") -> Array:
+	if kind == "":
+		kind = CommandSearch.selection_kind(self)
+	var rows: Array = []
+	for row in CommandSearch.rank(self, "", kind):
+		if bool(row.get("suggested", false)):
+			rows.append(row)
+	return rows
+
+
+func _apply_command_search(args: Dictionary) -> Dictionary:
+	var kind := str(args.get("kind", ""))
+	var rows: Array = search(str(args.get("query", "")), kind)
+	return _ok({"kind": CommandSearch.selection_kind(self) if kind == "" else kind, "matches": rows})
+
+
+func _apply_command_suggest(args: Dictionary) -> Dictionary:
+	var kind := str(args.get("kind", ""))
+	if kind == "":
+		kind = CommandSearch.selection_kind(self)
+	return _ok({"kind": kind, "suggested": suggest(kind)})
+
+
+func _apply_command_palette(_args: Dictionary) -> Dictionary:
+	var pal := _ensure_palette()
+	if pal == null:
+		return refuse("command.palette", "no palette")
+	if pal.is_open():
+		pal.close_palette()
+		return _ok({"open": false})
+	pal.open_palette()
+	return _ok({"open": true, "kind": CommandSearch.selection_kind(self)})
+
+
+func _apply_command_repeat(_args: Dictionary) -> Dictionary:
+	var vi := _vi()
+	if vi != null and vi.ops_panel != null and vi.ops_panel.has_method("waiting_enter") \
+			and vi.ops_panel.waiting_enter():
+		return _ok({"handled": false, "message": "op waiting for Enter"})
+	var nxt := chains.next_chain(self)
+	if nxt != "":
+		chains.pending = ""
+		return run(nxt, {})
+	if chains.last_name == "" or chains.last_name == "command.repeat":
+		return _ok({"handled": false, "message": "nothing to repeat"})
+	return run(chains.last_name, chains.last_args)
+
+
+func _apply_chain_line_arc(_args: Dictionary) -> Dictionary:
+	var which := chains.toggle_line_arc(_sm())
+	if which == "":
+		return refuse("command.chain_line_arc", "not sketching a chain")
+	return _ok({"tool": which})
+
+
+func _apply_radial_flick(args: Dictionary) -> Dictionary:
+	var from: Vector2 = args.get("from", Vector2.ZERO)
+	var to: Vector2 = args.get("to", Vector2.ZERO)
+	var env := str(args.get("env", ""))
+	var radial := _radial()
+	if radial == null:
+		radial = RadialMenu.new()
+	if env == "":
+		env = radial.environment_of(self)
+	radial.env = env
+	var idx := radial.slot_at(to) if from == Vector2.ZERO else _slot_from_delta(from, to, radial)
+	if idx < 0:
+		idx = radial.remembered()
+	var name := radial.command_at(idx)
+	if name == "":
+		return refuse("radial.flick", "no slot")
+	radial.remember(idx)
+	radial.note_recent(name)
+	var menu := _vi().marking_menu if _vi() != null else null
+	if menu != null:
+		menu.note_recent(name)
+		menu.last_dir = idx
+	return run(name, {})
+
+
+func _slot_from_delta(from: Vector2, to: Vector2, radial: RadialMenu) -> int:
+	radial.origin = from
+	return radial.slot_at(to)
+
+
+func _ensure_palette() -> CommandPalette:
+	if command_palette != null and is_instance_valid(command_palette):
+		return command_palette
+	if main == null:
+		return null
+	var ui := main.get_node_or_null("UI")
+	if ui == null:
+		return null
+	var existing := ui.get_node_or_null("CommandPalette")
+	if existing is CommandPalette:
+		command_palette = existing
+		command_palette.bind(self)
+		return command_palette
+	command_palette = CommandPalette.new()
+	command_palette.bind(self)
+	ui.add_child(command_palette)
+	return command_palette
+
+
+func _radial() -> RadialMenu:
+	if main == null:
+		return null
+	var ui := main.get_node_or_null("UI")
+	if ui == null:
+		return null
+	var n := ui.get_node_or_null("RadialMenu")
+	if n is RadialMenu:
+		return n
+	var r := RadialMenu.new()
+	ui.add_child(r)
+	return r
 
 
 func _apply_history_list(_args: Dictionary) -> Dictionary:

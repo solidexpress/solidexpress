@@ -186,6 +186,7 @@ func bind_named_table() -> void:
 	for key_name in [
 		"view.key_1", "view.key_2", "view.key_3", "view.key_7",
 		"app.esc", "text.digit", "text.enter", "text.backspace",
+		"command.palette", "command.repeat", "radial.flick",
 	]:
 		if not has_action(key_name):
 			bind_action(key_name, Callable(self, "_named_table_stub"))

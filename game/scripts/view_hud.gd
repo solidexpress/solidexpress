@@ -76,14 +76,14 @@ func _ready() -> void:
 	_display_btn = Button.new()
 	_display_btn.name = "Shade"
 	_display_btn.text = "Shade"
-	_display_btn.tooltip_text = "Cycle display mode (Shift+W)"
+	_display_btn.tooltip_text = Keymap.tooltip("Cycle display mode", "view.display", "View")
 	_display_btn.pressed.connect(func() -> void: display_cycle_requested.emit())
 	btn_col.add_child(_display_btn)
 	_section_btn = Button.new()
 	_section_btn.name = "Section"
 	_section_btn.text = "Section"
 	_section_btn.toggle_mode = true
-	_section_btn.tooltip_text = "Section view — choose Front / Top / Right, or K"
+	_section_btn.tooltip_text = Keymap.tooltip("Section view — choose Front / Top / Right", "section", "View")
 	_section_btn.set_meta("sx_auto", "hud:Section")
 	_section_btn.toggled.connect(_on_section_toggled)
 	btn_col.add_child(_section_btn)
@@ -116,10 +116,9 @@ func _ready() -> void:
 	# Do not steal viewport focus — F / Shift+F must keep working after a click,
 	# and focus-driven layout must not change the frame canvas vs the key path.
 	_fit_btn.focus_mode = Control.FOCUS_NONE
-	_fit_btn.tooltip_text = (
-		"Zoom extents — frame the selection (or the whole model) centered "
-		+ "in view. Same view as F. Shift+F always frames everything."
-	)
+	_fit_btn.tooltip_text = Keymap.tooltip(
+			"Zoom extents — frame the selection (or the whole model) centered in view",
+			"view.fit", "View")
 	_fit_btn.pressed.connect(func() -> void: fit_requested.emit())
 	btn_col.add_child(_fit_btn)
 

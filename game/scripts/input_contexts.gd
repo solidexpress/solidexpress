@@ -178,6 +178,14 @@ static func length_keys(vi: ViewportInteraction, item: Dictionary) -> bool:
 
 static func view_nav(vi: ViewportInteraction, item: Dictionary) -> bool:
 	var event := item["event"] as InputEvent
+	if SxUi.press_accepted(event) and not vi._text_field_has_focus():
+		var ke := event as InputEventKey
+		var sketching := vi.sketch_mode != null and vi.sketch_mode.active
+		if ke.keycode == KEY_S and not ke.ctrl_pressed and not ke.alt_pressed \
+				and not ke.shift_pressed and not sketching:
+			if vi._ensure_command_bus().run_handled("marking", {"pos": vi.get_global_mouse_position()}):
+				vi.get_viewport().set_input_as_handled()
+				return true
 	var allow_scroll := vi._camera_may_scroll(event)
 	# Suppress vi.camera nav keys while a text edit control owns focus so digits
 	# (1/2/3/7) type into numeric fields (e.g. TransformHud / PropertyPanel).
@@ -344,6 +352,12 @@ static func sketch(vi: ViewportInteraction, item: Dictionary) -> bool:
 					or ke_len.keycode == KEY_ENTER or ke_len.keycode == KEY_KP_ENTER \
 					or ke_len.keycode == KEY_ESCAPE):
 			return true
+		if SxUi.press_accepted(event) and not vi._text_field_has_focus() \
+				and not event.ctrl_pressed:
+			if ke_len.keycode == KEY_SLASH:
+				vi._ensure_command_bus().run("command.palette")
+				vi.get_viewport().set_input_as_handled()
+				return true
 		vi._sketch_input(event)
 		vi.get_viewport().set_input_as_handled()
 		return true
@@ -406,6 +420,15 @@ static func app(vi: ViewportInteraction, item: Dictionary) -> bool:
 	if SxUi.press_accepted(event):
 		var ke := event as InputEventKey
 		var sketching := vi.sketch_mode != null and vi.sketch_mode.active
+		if not vi._text_field_has_focus() and not ke.ctrl_pressed and not ke.alt_pressed:
+			if ke.keycode == KEY_SLASH:
+				if vi._ensure_command_bus().run_handled("command.palette"):
+					vi.get_viewport().set_input_as_handled()
+					return true
+		var pal = vi._ensure_command_bus().command_palette
+		if pal != null and pal.is_open() and pal.handle_key(ke):
+			vi.get_viewport().set_input_as_handled()
+			return true
 		# Outside a sketch, Esc clears the focused field, TriBall, and the
 		# selection together — even when focus sits on a strip button or spin.
 		# Sketch Esc stays in `vi._sketch_input` (this branch is not reached).
@@ -424,6 +447,16 @@ static func app(vi: ViewportInteraction, item: Dictionary) -> bool:
 		if not vi._text_field_has_focus() and vi._gui_key(ke):
 			vi.get_viewport().set_input_as_handled()
 			return true
+		# After fillet/chamfer apply: finish-sketch → Extrude only if still pending.
+		if (ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER) and not sketching \
+				and not SxUi.numeric_field_focused(vi.get_viewport()):
+			if vi.ops_panel != null and vi.ops_panel.has_method("waiting_enter") \
+					and vi.ops_panel.waiting_enter():
+				return false
+			var bus = vi._ensure_command_bus()
+			if bus.chains.pending != "" and bus.run_handled("command.repeat"):
+				vi.get_viewport().set_input_as_handled()
+				return true
 	return false
 
 
@@ -560,6 +593,14 @@ static func app_unhandled(main: Node, item: Dictionary) -> bool:
 					return true
 		elif event.keycode == KEY_F1:
 			main.help_overlay.toggle()
+			main.get_viewport().set_input_as_handled()
+			return true
+		elif event.keycode == KEY_SLASH and not event.ctrl_pressed:
+			var vi = main.get("interaction")
+			if vi != null and vi._text_field_has_focus():
+				return false
+			if main.has_method("_dispatch_command"):
+				main._dispatch_command("command.palette")
 			main.get_viewport().set_input_as_handled()
 			return true
 	return false

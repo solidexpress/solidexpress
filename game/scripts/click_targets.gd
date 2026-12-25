@@ -1158,11 +1158,36 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 				vi._rmb_orbiting = false
 				vi._last_drag_pos = mb.position
 				vi._rmb_start_pose = vi.camera.capture_pose() if vi.camera != null else {}
+				vi.set_meta("sx_rmb_radial", true)
 			else:
-				if vi._rmb_pressed and not vi._rmb_orbiting:
+				var travel: float = mb.position.distance_to(vi._rmb_press_pos)
+				# Bare RMB is context (<56 px) or orbit (≥56). Flick only when
+				# S is held or the S-key pie is already open — otherwise short
+				# camera nudges in the 28–56 band fired Shell / Frame.
+				var pie_open: bool = vi.marking_menu != null and vi.marking_menu.visible
+				var s_chord: bool = Input.is_key_pressed(KEY_S)
+				var radial_ok: bool = bool(vi.get_meta("sx_rmb_radial", false)) \
+						and not vi._rmb_orbiting \
+						and travel >= 28.0 \
+						and travel < 56.0 \
+						and (s_chord or pie_open)
+				if radial_ok:
+					var q: InputQueue = vi._ensure_input_queue()
+					if q != null and q.has_action("radial.flick"):
+						q._call_action("radial.flick", {
+							"event": event,
+							"from": vi._rmb_press_pos,
+							"to": mb.position,
+							"args": {"from": vi._rmb_press_pos, "to": mb.position},
+						})
+					else:
+						vi._ensure_command_bus().run("radial.flick", {
+							"from": vi._rmb_press_pos, "to": mb.position})
+				elif vi._rmb_pressed and not vi._rmb_orbiting:
 					vi._open_context_menu(vi._rmb_press_pos)
 				vi._rmb_pressed = false
 				vi._rmb_orbiting = false
+				vi.set_meta("sx_rmb_radial", false)
 			return true
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
@@ -1181,7 +1206,10 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 	elif event is InputEventMouseMotion:
 		var mm = event as InputEventMouseMotion
 		if vi._rmb_pressed:
-			if not vi._rmb_orbiting and mm.position.distance_to(vi._rmb_press_pos) >= ViewportInteraction.CLICK_SLOP:
+			var dist: float = mm.position.distance_to(vi._rmb_press_pos)
+			if dist >= 56.0:
+				vi.set_meta("sx_rmb_radial", false)
+			if not vi._rmb_orbiting and dist >= 56.0:
 				vi._rmb_orbiting = true
 				vi._last_drag_pos = vi._rmb_press_pos
 				vi.status.emit("Orbit (right-drag) — release without drag for context menu")

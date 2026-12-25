@@ -30,7 +30,12 @@ const TABLE: Array[Dictionary] = [
 	{"keys": "Ctrl+Empty-drag", "context": "View", "desc": "Rubber-band box select"},
 	{"keys": "Space", "context": "View", "desc": "Orientation panel (views / fit / named view)", "command": "view.orient"},
 	{"keys": "Right-click", "context": "Model", "desc": "Selection context menu (Fillet / Active plane / Look at / Hide / Delete)"},
+	{"keys": "S", "context": "Model", "desc": "Radial marking menu with recents and direction memory", "command": "marking"},
+	{"keys": "Right-flick", "context": "Model", "desc": "Radial slot in that direction (S held + short right-drag; longer drag still orbits)", "command": "radial.flick"},
 	{"keys": "Rotate arcs / Pull tip", "context": "Model", "desc": "Rotate about X/Y/Z or push/pull selected face"},
+	{"keys": "/", "context": "Model", "desc": "Command palette — fuzzy search, suggestions for this selection", "command": "command.palette"},
+	{"keys": "/", "context": "Sketch", "desc": "Command palette — fuzzy search", "command": "command.palette"},
+	{"keys": "Enter", "context": "Model", "desc": "Repeat last command, or Extrude after finishing a sketch", "command": "command.repeat"},
 	{"keys": "F / Home", "context": "View", "desc": "Zoom extents — fit selection (or all if none), centered on the objects", "command": "view.fit"},
 	{"keys": "Shift+F / Shift+Home", "context": "View", "desc": "Zoom extents — fit all visible bodies", "command": "view.fit_all"},
 	{"keys": "1", "context": "View", "desc": "Front view + zoom extents", "command": "view.front"},
@@ -210,6 +215,8 @@ static func _event_matches_chord(event: InputEventKey, chord: String) -> bool:
 static func _token_keycode(tok: String) -> int:
 	var t := tok.strip_edges()
 	match t:
+		"/":
+			return KEY_SLASH
 		"F":
 			return KEY_F
 		"Home":

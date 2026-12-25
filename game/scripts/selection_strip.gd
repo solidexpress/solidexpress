@@ -108,13 +108,14 @@ func _build() -> void:
 	_strip_fillet = Button.new()
 	_strip_fillet.name = "StripFillet"
 	_strip_fillet.text = "Fillet"
-	_strip_fillet.tooltip_text = "Round edges — click edges, then Enter"
+	_strip_fillet.tooltip_text = Keymap.tooltip("Round edges — click edges, then Enter", "fillet", "Model")
 	_strip_fillet.pressed.connect(func() -> void: vi._ctx_fillet())
 	row.add_child(_strip_fillet)
 	_strip_chamfer = Button.new()
 	_strip_chamfer.name = "StripChamfer"
 	_strip_chamfer.text = "Chamfer"
-	_strip_chamfer.tooltip_text = "Break edges — click edges, then Enter (Radius box sets the distance)"
+	_strip_chamfer.tooltip_text = Keymap.tooltip(
+			"Break edges — click edges, then Enter (Radius box sets the distance)", "chamfer", "Model")
 	_strip_chamfer.pressed.connect(func() -> void: vi._ctx_chamfer())
 	row.add_child(_strip_chamfer)
 	vi._shell_chrome = ShellChrome.new()

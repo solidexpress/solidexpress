@@ -65,6 +65,8 @@ func _check_registry(bus: CommandBus) -> void:
 	check(bus.has_command("history.list"), "history.list")
 	check(bus.has_command("feature.extrude"), "feature.extrude")
 	check(bus.has_command("sketch.rectangle"), "sketch.rectangle")
+	check(bus.has_command("command.search"), "command.search")
+	check(bus.has_command("command.suggest"), "command.suggest")
 	check(missing_schema.is_empty(), "modeling commands have args_schema (%s)" % ",".join(missing_schema))
 	var listed: Dictionary = {}
 	for spec in bus.entries():
