@@ -5,7 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <sstream>
+#include <cstdio>
 #include <type_traits>
 
 #include "sx/cards.hpp"
@@ -44,9 +44,11 @@ EntityId datum_entity_id(const Datum& d) {
 }
 
 std::string format_vec3(const std::array<double, 3>& v) {
-    std::ostringstream os;
-    os << '(' << v[0] << ", " << v[1] << ", " << v[2] << ')';
-    return os.str();
+    // snprintf: lavapipe/LLVM has been seen to corrupt iostream locale
+    // constructors during headed Vulkan startup (upsert_card_for_datum).
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "(%.9g, %.9g, %.9g)", v[0], v[1], v[2]);
+    return std::string(buf);
 }
 
 }  // namespace

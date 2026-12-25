@@ -21,6 +21,26 @@ from walk.click_budget import count_new
 class RowAbort(Exception):
     """A clause already failed; the rest of the row cannot run."""
 
+
+def _preload_lavapipe(env: dict) -> None:
+    """Load lavapipe before OCCT/TBB so headed Vulkan does not SIGSEGV."""
+    candidates = (
+        "/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so",
+        "/usr/lib/libvulkan_lvp.so",
+    )
+    icds = (
+        "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json",
+        "/usr/share/vulkan/icd.d/lvp_icd.json",
+    )
+    so = next((p for p in candidates if Path(p).is_file()), "")
+    if so:
+        prev = env.get("LD_PRELOAD", "")
+        env["LD_PRELOAD"] = so if not prev else so + ":" + prev
+    icd = next((p for p in icds if Path(p).is_file()), "")
+    if icd and "VK_ICD_FILENAMES" not in env:
+        env["VK_ICD_FILENAMES"] = icd
+    env.setdefault("DISABLE_LAYER_MESA_DEVICE_SELECT", "1")
+
 class Walk:
     def __init__(self, out: Path, port: int, godot: Path, display: str, run_a15: bool, checkpoint: bool,
                  app: Path | None = None, resolution: str = "1280x800", rung=None,
@@ -73,6 +93,10 @@ class Walk:
         lib = str(Path(prefix) / "lib")
         if Path(lib).is_dir():
             env["LD_LIBRARY_PATH"] = lib + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+        # OCCT TBB constructors + Mesa lavapipe ICD init SIGSEGV on headed
+        # Godot unless lavapipe is already in the process (dlopen constructor
+        # order). Preload the ICD when present; dummy/headless suites omit this.
+        _preload_lavapipe(env)
         self._input_off = 0
         self.log_fp = open(self.out / "input-trace.log", "w", buffering=1)
         if self.app is not None:
