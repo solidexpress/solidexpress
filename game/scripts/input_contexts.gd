@@ -425,19 +425,6 @@ static func app(vi: ViewportInteraction, item: Dictionary) -> bool:
 				if vi._ensure_command_bus().run_handled("command.palette"):
 					vi.get_viewport().set_input_as_handled()
 					return true
-			if (ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER) and not sketching:
-				if SxUi.numeric_field_focused(vi.get_viewport()):
-					return false
-				if vi.ops_panel != null and vi.ops_panel.has_method("waiting_enter") \
-						and vi.ops_panel.waiting_enter():
-					return false
-				var bus = vi._ensure_command_bus()
-				# Enter applies fillet/chamfer via _gui_key. Only consume it for
-				# the finish-sketch → Extrude chain, never to repeat view.iso.
-				if bus.chains.pending != "":
-					if bus.run_handled("command.repeat"):
-						vi.get_viewport().set_input_as_handled()
-						return true
 		var pal = vi._ensure_command_bus().command_palette
 		if pal != null and pal.is_open() and pal.handle_key(ke):
 			vi.get_viewport().set_input_as_handled()
@@ -460,6 +447,16 @@ static func app(vi: ViewportInteraction, item: Dictionary) -> bool:
 		if not vi._text_field_has_focus() and vi._gui_key(ke):
 			vi.get_viewport().set_input_as_handled()
 			return true
+		# After fillet/chamfer apply: finish-sketch → Extrude only if still pending.
+		if (ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER) and not sketching \
+				and not SxUi.numeric_field_focused(vi.get_viewport()):
+			if vi.ops_panel != null and vi.ops_panel.has_method("waiting_enter") \
+					and vi.ops_panel.waiting_enter():
+				return false
+			var bus = vi._ensure_command_bus()
+			if bus.chains.pending != "" and bus.run_handled("command.repeat"):
+				vi.get_viewport().set_input_as_handled()
+				return true
 	return false
 
 
