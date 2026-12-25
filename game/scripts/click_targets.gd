@@ -1162,7 +1162,7 @@ func _handle_model_pointer(event: InputEvent) -> bool:
 			else:
 				var travel: float = mb.position.distance_to(vi._rmb_press_pos)
 				# Bare RMB is context (<56 px) or orbit (≥56). Flick only when
-				# S is held or the S-key pie is already open — otherwise walk
+				# S is held or the S-key pie is already open — otherwise short
 				# camera nudges in the 28–56 band fired Shell / Frame.
 				var pie_open: bool = vi.marking_menu != null and vi.marking_menu.visible
 				var s_chord: bool = Input.is_key_pressed(KEY_S)
