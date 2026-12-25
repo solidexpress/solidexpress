@@ -18,11 +18,9 @@ var pending := ""
 func note(name: String, args: Dictionary, undo: String, ok: bool) -> void:
 	if not ok or name.begins_with("command."):
 		return
-	if name == "sketch.exit" or name == "sketch.action":
+	if name == "sketch.exit":
 		pending = "rail.extrude"
-	elif name != "command.repeat" and name != "rail.extrude" and name != "feature.extrude":
-		# Arming Fillet / Chamfer / Hole must not leave finish-sketch → Extrude
-		# sitting on the next Enter.
+	else:
 		pending = ""
 	if REPEATABLE.has(name):
 		last_name = name
