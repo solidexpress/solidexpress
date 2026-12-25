@@ -24,7 +24,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <sstream>
+#include <cstdio>
 #include <vector>
 
 #ifndef M_PI
@@ -253,16 +253,12 @@ PrintReport analyze_with(const Document& doc, const EntityId& body, const PrintS
     r.wall_ok = r.min_wall + 1e-6 >= setup.min_wall;
     r.overhang_ok = over_a < 1e-3;
 
-    std::ostringstream ss;
-    ss.setf(std::ios::fixed);
-    ss.precision(2);
-    ss << "min wall " << r.min_wall << " mm";
-    if (!r.wall_ok) ss << " (thin)";
-    ss << " · overhang " << r.overhang_area << " mm²";
-    ss << " · support " << r.support_area_pct << "%";
-    ss << (r.fits_bed ? " · fits bed" : " · off bed");
-    ss << " · nozzle " << setup.nozzle_mm << " mm";
-    r.digest = ss.str();
+    char digest[256];
+    std::snprintf(digest, sizeof(digest),
+                  "min wall %.2f mm%s · overhang %.2f mm² · support %.2f%%%s · nozzle %.2f mm",
+                  r.min_wall, r.wall_ok ? "" : " (thin)", r.overhang_area, r.support_area_pct,
+                  r.fits_bed ? " · fits bed" : " · off bed", setup.nozzle_mm);
+    r.digest = digest;
     return r;
 }
 
