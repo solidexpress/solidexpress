@@ -2410,6 +2410,11 @@ func _make_action_chip(verb: String) -> Button:
 	b.name = verb
 	b.text = verb.capitalize().replace("_", " ")
 	b.tooltip_text = verb
+	if verb == "spline_fit" and sketch_mode != null:
+		var lab := sketch_mode.spline_property_label()
+		if lab != "":
+			b.text = lab
+			b.tooltip_text = lab
 	b.custom_minimum_size = Vector2(0, _chip_h())
 	b.pressed.connect(func() -> void: action_chosen.emit(verb))
 	return b

@@ -202,7 +202,9 @@ public:
     SplineGeom spline_geom(const EntityId& id) const;
     // UV interpolant for live preview (same GeomAPI_Interpolate, XY plane).
     static std::vector<std::array<double, 2>> interpolate_samples(
-        const std::vector<std::array<double, 2>>& fit_points, int n = 64);
+        const std::vector<std::array<double, 2>>& fit_points, int n = 64,
+        const std::optional<std::array<double, 2>>& start_t = std::nullopt,
+        const std::optional<std::array<double, 2>>& end_t = std::nullopt);
     bool set_spline_fit_point(const EntityId& id, int index, double x, double y);
     bool set_spline_pole(const EntityId& id, int index, double x, double y);
     // End tangent in sketch UV. `enabled` false drops the Load() pin (C2 end).

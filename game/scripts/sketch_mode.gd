@@ -1512,7 +1512,10 @@ func _restore_undo_entry(entry: Dictionary) -> String:
 	var dims: Array = entry.get("dimensions", [])
 	_undo_restoring = true
 	if json != "" and sketch.has_method("restore"):
-		sketch.restore(json)
+		if not sketch.restore(json) and sketch.has_method("last_restore_error"):
+			var why := str(sketch.last_restore_error())
+			if why != "":
+				push_warning("sketch restore: " + why)
 	dimensions = dims.duplicate(true)
 	_tool_points.clear()
 	_ensure_click_targets()._set_selected([])
@@ -2340,6 +2343,13 @@ func _append_spline_edit_lines(im: ImmediateMesh, info: Dictionary) -> void:
 	im.surface_add_vertex(_to3(st + ts))
 	im.surface_add_vertex(_to3(et))
 	im.surface_add_vertex(_to3(et + te))
+	var ds: Vector2 = _SketchSplineEdit._dir_mark(st, ts)
+	var de: Vector2 = _SketchSplineEdit._dir_mark(et, te)
+	var tick := 0.7
+	im.surface_add_vertex(_to3(ds + Vector2(-tick, -tick)))
+	im.surface_add_vertex(_to3(ds + Vector2(tick, tick)))
+	im.surface_add_vertex(_to3(de + Vector2(-tick, -tick)))
+	im.surface_add_vertex(_to3(de + Vector2(tick, tick)))
 	if spline_edit.comb_on and sketch != null:
 		var sid := str(info.get("id", selected[0] if not selected.is_empty() else ""))
 		if sid == "" and not selected.is_empty():
@@ -2962,54 +2972,13 @@ func _redraw() -> void:
 	var has := false
 	for id in sketch.entity_ids():
 		var info: Dictionary = sketch.entity_info(id)
-		var col := _ensure_label_layout()._entity_draw_color(info, str(id))
-		match info.get("type", ""):
-			"line":
-				if not has:
-					im.surface_begin(Mesh.PRIMITIVE_LINES)
-					has = true
-				im.surface_set_color(col)
-				im.surface_add_vertex(_to3(info["start"]))
-				im.surface_add_vertex(_to3(info["end"]))
-			"circle":
-				if not has:
-					im.surface_begin(Mesh.PRIMITIVE_LINES)
-					has = true
-				var c: Vector2 = info["center"]
-				var r: float = info["radius"]
-				var steps := 48
-				for i in range(steps):
-					var a0 := TAU * i / steps
-					var a1 := TAU * (i + 1) / steps
-					im.surface_set_color(col)
-					im.surface_add_vertex(_to3(c + Vector2(cos(a0), sin(a0)) * r))
-					im.surface_add_vertex(_to3(c + Vector2(cos(a1), sin(a1)) * r))
-			"arc":
-				if not has:
-					im.surface_begin(Mesh.PRIMITIVE_LINES)
-					has = true
-				var c2: Vector2 = info["center"]
-				var r2: float = info["radius"]
-				var s: float = info["start_angle"]
-				var e: float = info["end_angle"]
-				if e < s:
-					e += TAU
-				var steps2 := 32
-				for i in range(steps2):
-					var a0 := s + (e - s) * i / steps2
-					var a1 := s + (e - s) * (i + 1) / steps2
-					im.surface_set_color(col)
-					im.surface_add_vertex(_to3(c2 + Vector2(cos(a0), sin(a0)) * r2))
-					im.surface_add_vertex(_to3(c2 + Vector2(cos(a1), sin(a1)) * r2))
-			"ellipse", "elliptical_arc":
-				if not has:
-					im.surface_begin(Mesh.PRIMITIVE_LINES)
-					has = true
-				var pts_e := SketchEllipse.polyline(info, 64)
-				for i in range(pts_e.size() - 1):
-					im.surface_set_color(col)
-					im.surface_add_vertex(_to3(pts_e[i]))
-					im.surface_add_vertex(_to3(pts_e[i + 1]))
+		if str(info.get("type", "")) == "point":
+			continue
+		if not has:
+			im.surface_begin(Mesh.PRIMITIVE_LINES)
+			has = true
+		im.surface_set_color(_ensure_label_layout()._entity_draw_color(info, str(id)))
+		_append_entity_lines(im, info)
 	if temp_axes_visible and view != null and view.doc != null \
 			and SketchTempAxes.has_revolve(view.doc):
 		var dashes := SketchTempAxes.dashes(plane, -400.0, 400.0)

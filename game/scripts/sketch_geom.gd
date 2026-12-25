@@ -8,6 +8,34 @@ static func point_segment_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
 
 
+## Distance to a kernel polyline (spline samples). Empty / one-point → INF.
+static func polyline_distance(p: Vector2, pts: Array) -> float:
+	if pts.size() < 2:
+		return INF if pts.is_empty() else p.distance_to(pts[0] as Vector2)
+	var best := INF
+	for i in range(pts.size() - 1):
+		best = minf(best, point_segment_distance(p, pts[i] as Vector2, pts[i + 1] as Vector2))
+	return best
+
+
+static func polyline_closest(p: Vector2, pts: Array) -> Vector2:
+	if pts.is_empty():
+		return p
+	if pts.size() == 1:
+		return pts[0] as Vector2
+	var best := p
+	var best_d := INF
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i] as Vector2
+		var b: Vector2 = pts[i + 1] as Vector2
+		var q: Vector2 = Geometry2D.get_closest_point_to_segment(p, a, b)
+		var d := p.distance_to(q)
+		if d < best_d:
+			best_d = d
+			best = q
+	return best
+
+
 ## Perpendicular distance to the infinite line through `a` and `b`.
 static func point_line_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a

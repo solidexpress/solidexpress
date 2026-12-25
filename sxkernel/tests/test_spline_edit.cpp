@@ -61,3 +61,27 @@ TEST_CASE("spline edit: tangent to a line matches end derivative", "[spline][edi
     const auto der = sk.spline_end_derivative(sid, false);
     CHECK(parallel_err(der, {10, 10}) <= 1e-6);
 }
+
+TEST_CASE("spline edit: tangent to an arc matches end derivative", "[spline][edit]") {
+    Sketch sk;
+    const EntityId sid = sk.add_spline(kZigzag);
+    const EntityId aid = sk.add_arc(40.0, 10.0, 10.0, -1.5707963267948966, 0.0);
+    sk.add_constraint(ConstraintType::Coincident,
+                      {{sid, PointRole::End}, {aid, PointRole::Start}}, 0.0);
+    sk.add_constraint(ConstraintType::Tangent,
+                      {{sid, PointRole::End}, {aid, PointRole::Self}}, 0.0);
+    auto solver = make_planegcs_backend();
+    REQUIRE(solver->solve(sk).ok());
+    const auto der = sk.spline_end_derivative(sid, false);
+    CHECK(parallel_err(der, {1.0, 0.0}) <= 1e-6);
+}
+
+TEST_CASE("spline edit: pole drag keeps interpolant through fit points", "[spline][edit]") {
+    Sketch sk;
+    const EntityId id = sk.add_spline(kZigzag);
+    REQUIRE(sk.set_spline_pole(id, 1, 8, 12));
+    const TopoDS_Edge edge = sk.spline_edge(id);
+    for (const auto& uv : sk.spline_fit_points(id)) {
+        CHECK(dist_edge(gp_Pnt(uv[0], uv[1], 0), edge) <= 1e-6);
+    }
+}

@@ -10,7 +10,10 @@
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRep_Tool.hxx>
 #include <GeomAPI_IntCS.hxx>
+#include <GeomAPI_Interpolate.hxx>
+#include <GeomAPI_ProjectPointOnCurve.hxx>
 #include <GeomAPI_ProjectPointOnSurf.hxx>
+#include <TColgp_HArray1OfPnt.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <Geom_BezierCurve.hxx>
 #include <Geom_BSplineCurve.hxx>
@@ -431,7 +434,63 @@ EntityId dispatch_fitted(Sketch* sketch, const BRepAdaptor_Curve& curve, const S
     return project_fitted_arc(sketch, curve, plane, edge);
 }
 
+gp_Pnt plane_uv_to3d(const SketchPlane& plane, double u, double v) {
+    return gp_Pnt(plane.origin[0] + u * plane.x_dir[0] + v * plane.y_dir[0],
+                  plane.origin[1] + u * plane.x_dir[1] + v * plane.y_dir[1],
+                  plane.origin[2] + u * plane.x_dir[2] + v * plane.y_dir[2]);
+}
+
+double interpolant_to_curve_err(const std::vector<std::array<double, 2>>& fits,
+                                const SketchPlane& plane, const BRepAdaptor_Curve& curve) {
+    if (fits.size() < 2) return 1e9;
+    Handle(TColgp_HArray1OfPnt) arr =
+        new TColgp_HArray1OfPnt(1, static_cast<int>(fits.size()));
+    for (int i = 0; i < static_cast<int>(fits.size()); ++i)
+        arr->SetValue(i + 1, plane_uv_to3d(plane, fits[static_cast<size_t>(i)][0],
+                                          fits[static_cast<size_t>(i)][1]));
+    GeomAPI_Interpolate interp(arr, Standard_False, 1.0e-7);
+    interp.Perform();
+    if (!interp.IsDone()) return 1e9;
+    Handle(Geom_BSplineCurve) c = interp.Curve();
+    if (c.IsNull()) return 1e9;
+    Handle(Geom_Curve) gc = curve.Curve().Curve();
+    if (gc.IsNull()) return 1e9;
+    const double t0 = curve.FirstParameter();
+    const double t1 = curve.LastParameter();
+    const double u0 = c->FirstParameter();
+    const double u1 = c->LastParameter();
+    double maxd = 0.0;
+    for (int i = 0; i < 100; ++i) {
+        const gp_Pnt p = c->Value(u0 + (u1 - u0) * (static_cast<double>(i) / 99.0));
+        GeomAPI_ProjectPointOnCurve proj(p, gc, t0, t1);
+        if (proj.NbPoints() < 1) return 1e9;
+        maxd = std::max(maxd, proj.LowerDistance());
+    }
+    return maxd;
+}
+
+std::vector<std::array<double, 2>> sample_curve_uv(const BRepAdaptor_Curve& curve,
+                                                   const SketchPlane& plane, int n) {
+    const double t0 = curve.FirstParameter();
+    const double t1 = curve.LastParameter();
+    std::vector<std::array<double, 2>> fits;
+    fits.reserve(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i) {
+        const double t = t0 + (t1 - t0) * (static_cast<double>(i) / (n - 1));
+        const auto uv = curve_uv(plane, curve.Value(t));
+        if (!fits.empty()) {
+            const double du = uv[0] - fits.back()[0];
+            const double dv = uv[1] - fits.back()[1];
+            if (du * du + dv * dv < 1e-18) continue;
+        }
+        fits.push_back(uv);
+    }
+    return fits;
+}
+
 // True freeform: in-plane BSpline/Bezier that is not a line or circle.
+// Sample until GeomAPI_Interpolate through the samples matches the edge at
+// 100 parameters within 1e-6 (or refuse).
 EntityId project_spline(Sketch* sketch, const BRepAdaptor_Curve& curve, const SketchPlane& plane,
                         const std::string& edge) {
     const double t0 = curve.FirstParameter();
@@ -447,22 +506,23 @@ EntityId project_spline(Sketch* sketch, const BRepAdaptor_Curve& curve, const Sk
     } else {
         return {};
     }
-    n = std::min(n, 64);
-    std::vector<std::array<double, 2>> fits;
-    fits.reserve(static_cast<size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        const double t = t0 + (t1 - t0) * (static_cast<double>(i) / (n - 1));
-        const gp_Pnt p = curve.Value(t);
-        const auto uv = curve_uv(plane, p);
-        if (!fits.empty()) {
-            const double du = uv[0] - fits.back()[0];
-            const double dv = uv[1] - fits.back()[1];
-            if (du * du + dv * dv < 1e-18) continue;
+    std::vector<std::array<double, 2>> best;
+    double best_err = 1e9;
+    for (int attempt = 0; attempt < 6; ++attempt) {
+        n = std::min(n, 96);
+        auto fits = sample_curve_uv(curve, plane, n);
+        if (fits.size() < 2) return {};
+        const double err = interpolant_to_curve_err(fits, plane, curve);
+        if (err < best_err) {
+            best_err = err;
+            best = std::move(fits);
         }
-        fits.push_back(uv);
+        if (err <= 1e-6) break;
+        if (n >= 96) break;
+        n = std::min(n * 2, 96);
     }
-    if (fits.size() < 2) return {};
-    const EntityId added = sketch->project_spline_edge(fits, edge);
+    if (best.size() < 2 || best_err > 1e-6) return {};
+    const EntityId added = sketch->project_spline_edge(best, edge);
     if (added.is_null()) return {};
     sketch->set_construction(added, true);
     return added;

@@ -336,10 +336,16 @@ func _spline_handle_pos(info: Dictionary, part: String) -> Vector2:
 		var j = int(part.substr(5))
 		if j >= 0 and j < poles.size():
 			return poles[j]
-	elif part == "tan_start":
+	elif part == "tan_start" or part == "tan_start_mag":
 		return (info.get("start", Vector2.ZERO) as Vector2) + (info.get("start_tangent", Vector2.ZERO) as Vector2)
-	elif part == "tan_end":
+	elif part == "tan_start_dir":
+		return SketchSplineEdit._dir_mark(info.get("start", Vector2.ZERO) as Vector2,
+				info.get("start_tangent", Vector2.ZERO) as Vector2)
+	elif part == "tan_end" or part == "tan_end_mag":
 		return (info.get("end", Vector2.ZERO) as Vector2) + (info.get("end_tangent", Vector2.ZERO) as Vector2)
+	elif part == "tan_end_dir":
+		return SketchSplineEdit._dir_mark(info.get("end", Vector2.ZERO) as Vector2,
+				info.get("end_tangent", Vector2.ZERO) as Vector2)
 	return Vector2.ZERO
 
 

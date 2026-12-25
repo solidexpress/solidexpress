@@ -60,7 +60,7 @@ Handle(Geom_BSplineCurve) interpolate_fits(
             tans.SetValue(n, to_vec(*end_t));
             flags->SetValue(n, true);
         }
-        interp.Load(tans, flags, false);
+        interp.Load(tans, flags, true);  // scale tangents for C2 at pinned ends
     }
     interp.Perform();
     if (!interp.IsDone()) return {};
@@ -421,9 +421,11 @@ Sketch::SplineGeom Sketch::spline_geom(const EntityId& id) const {
 }
 
 std::vector<std::array<double, 2>> Sketch::interpolate_samples(
-    const std::vector<std::array<double, 2>>& fit_points, int n) {
+    const std::vector<std::array<double, 2>>& fit_points, int n,
+    const std::optional<std::array<double, 2>>& start_t,
+    const std::optional<std::array<double, 2>>& end_t) {
     SketchPlane pl;
-    Handle(Geom_BSplineCurve) c = interpolate_fits(pl, fit_points);
+    Handle(Geom_BSplineCurve) c = interpolate_fits(pl, fit_points, start_t, end_t);
     if (c.IsNull() || n < 2) return fit_points;
     const double u0 = c->FirstParameter();
     const double u1 = c->LastParameter();
@@ -593,40 +595,60 @@ void Sketch::sync_spline_line_tangents() {
         const SketchEntity* sp = nullptr;
         const SketchEntity* ln = nullptr;
         bool at_start = false;
-        if (a->type == SketchEntityType::Spline && b->type == SketchEntityType::Line) {
-            sp = a;
-            ln = b;
-            at_start = c.refs[0].role == PointRole::Start;
-        } else if (a->type == SketchEntityType::Line && b->type == SketchEntityType::Spline) {
-            sp = b;
-            ln = a;
-            at_start = c.refs[1].role == PointRole::Start;
-        } else {
+        auto pin_dir = [&](const SketchEntity* spline, bool start, double dx, double dy) {
+            const double len = std::hypot(dx, dy);
+            if (len < 1e-9) return;
+            auto cur = spline_end_tangent(spline->id, start);
+            double mag = cur ? std::hypot((*cur)[0], (*cur)[1]) : 0.0;
+            if (mag < 1e-6) {
+                const auto der = spline_end_derivative(spline->id, start);
+                mag = std::hypot(der[0], der[1]);
+            }
+            if (mag < 1e-6) mag = len;
+            set_spline_end_tangent(spline->id, start, dx / len * mag, dy / len * mag, true);
+        };
+        if ((a->type == SketchEntityType::Spline && b->type == SketchEntityType::Line) ||
+            (a->type == SketchEntityType::Line && b->type == SketchEntityType::Spline)) {
+            sp = a->type == SketchEntityType::Spline ? a : b;
+            ln = a->type == SketchEntityType::Line ? a : b;
+            at_start = (a->type == SketchEntityType::Spline ? c.refs[0] : c.refs[1]).role ==
+                       PointRole::Start;
+            if (ln->params.size() < 4) continue;
+            const double x1 = param(ln->params[0]), y1 = param(ln->params[1]);
+            const double x2 = param(ln->params[2]), y2 = param(ln->params[3]);
+            auto fits = spline_fit_points(sp->id);
+            if (fits.size() < 2) continue;
+            const auto& ep = at_start ? fits.front() : fits.back();
+            double dx = x2 - x1, dy = y2 - y1;
+            const double d1 = std::hypot(x1 - ep[0], y1 - ep[1]);
+            const double d2 = std::hypot(x2 - ep[0], y2 - ep[1]);
+            if (d2 + 1e-9 < d1) {
+                dx = x1 - x2;
+                dy = y1 - y2;
+            }
+            pin_dir(sp, at_start, dx, dy);
             continue;
         }
-        if (ln->params.size() < 4) continue;
-        const double x1 = param(ln->params[0]), y1 = param(ln->params[1]);
-        const double x2 = param(ln->params[2]), y2 = param(ln->params[3]);
-        auto fits = spline_fit_points(sp->id);
-        if (fits.size() < 2) continue;
-        const auto& ep = at_start ? fits.front() : fits.back();
-        double dx = x2 - x1, dy = y2 - y1;
-        const double d1 = std::hypot(x1 - ep[0], y1 - ep[1]);
-        const double d2 = std::hypot(x2 - ep[0], y2 - ep[1]);
-        if (d2 + 1e-9 < d1) {
-            dx = x1 - x2;
-            dy = y1 - y2;
-        }
-        const double len = std::hypot(dx, dy);
-        if (len < 1e-9) continue;
-        auto cur = spline_end_tangent(sp->id, at_start);
-        double mag = cur ? std::hypot((*cur)[0], (*cur)[1]) : 0.0;
-        if (mag < 1e-6) {
+        if ((a->type == SketchEntityType::Spline && b->type == SketchEntityType::Arc) ||
+            (a->type == SketchEntityType::Arc && b->type == SketchEntityType::Spline)) {
+            sp = a->type == SketchEntityType::Spline ? a : b;
+            const SketchEntity* arc = a->type == SketchEntityType::Arc ? a : b;
+            at_start = (a->type == SketchEntityType::Spline ? c.refs[0] : c.refs[1]).role ==
+                       PointRole::Start;
+            if (arc->params.size() < 9) continue;
+            auto fits = spline_fit_points(sp->id);
+            if (fits.size() < 2) continue;
+            const auto& ep = at_start ? fits.front() : fits.back();
+            const double cx = param(arc->params[0]), cy = param(arc->params[1]);
+            double dx = -(ep[1] - cy);
+            double dy = ep[0] - cx;
             const auto der = spline_end_derivative(sp->id, at_start);
-            mag = std::hypot(der[0], der[1]);
+            if (dx * der[0] + dy * der[1] < 0.0) {
+                dx = -dx;
+                dy = -dy;
+            }
+            pin_dir(sp, at_start, dx, dy);
         }
-        if (mag < 1e-6) mag = len;
-        set_spline_end_tangent(sp->id, at_start, dx / len * mag, dy / len * mag, true);
     }
 }
 

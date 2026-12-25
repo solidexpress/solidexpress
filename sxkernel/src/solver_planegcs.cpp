@@ -351,6 +351,13 @@ struct Xlate {
                         sys.addConstraintPointOnArc(p, ait->second, tag, drv);
                         return true;
                     }
+                    auto sit = splines.find(curve.entity);
+                    if (sit != splines.end()) {
+                        double* u = arena.make(0.5);
+                        extra_unknowns.push_back(u);
+                        sys.addConstraintPointOnBSpline(p, sit->second, u, tag, drv);
+                        return true;
+                    }
                     return false;
                 };
                 if (point_on_curve(c.refs[0], c.refs[1])) return true;
@@ -608,6 +615,18 @@ struct Xlate {
             }
             case ConstraintType::Fix: {
                 if (c.refs.empty() || c.locked.empty()) return false;
+                const SketchEntity* sent = sketch.entity(c.refs[0].entity);
+                if (sent && sent->type == SketchEntityType::Spline && sent->params.size() >= 3) {
+                    // Lock every fit-point coord (and tangent block if present).
+                    // points[id] is only the start; do not treat a spline as a Point.
+                    const size_t nlock = std::min(c.locked.size(), sent->params.size() - 1);
+                    for (size_t i = 0; i < nlock; ++i) {
+                        dim_values.push_back(c.locked[i]);
+                        sys.addConstraintEqual(param(sent->params[i + 1]), &dim_values.back(), tag,
+                                              drv);
+                    }
+                    return nlock > 0;
+                }
                 auto eit = points.find(c.refs[0].entity);
                 if (eit != points.end() && c.locked.size() >= 2) {
                     dim_values.push_back(c.locked[0]);

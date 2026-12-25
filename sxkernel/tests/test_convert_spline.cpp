@@ -114,6 +114,15 @@ TEST_CASE("convert in-plane BSpline is a sketch Spline on the edge", "[convert][
         const gp_Pnt p = feature_ops::sketch_uv_to_3d(sketch.plane(), uv[0], uv[1]);
         CHECK(point_to_edge(p, shape) <= 1e-6);
     }
+    const TopoDS_Edge interp = sketch.spline_edge(added);
+    REQUIRE_FALSE(interp.IsNull());
+    BRepAdaptor_Curve ic(interp);
+    const double u0 = ic.FirstParameter();
+    const double u1 = ic.LastParameter();
+    for (int i = 0; i < 100; ++i) {
+        const gp_Pnt p = ic.Value(u0 + (u1 - u0) * (static_cast<double>(i) / 99.0));
+        CHECK(point_to_edge(p, shape) <= 1e-6);
+    }
 }
 
 TEST_CASE("convert in-plane Bezier is a sketch Spline", "[convert][spline]") {
@@ -136,11 +145,20 @@ TEST_CASE("convert in-plane Bezier is a sketch Spline", "[convert][spline]") {
     CHECK(entity->type == SketchEntityType::Spline);
     CHECK(entity->external);
 
-    const auto fits = doc.graph().feature(fid)->sketch->spline_fit_points(added);
+    Sketch& sketch = *doc.graph().feature(fid)->sketch;
+    const auto fits = sketch.spline_fit_points(added);
     const TopoDS_Edge shape = TopoDS::Edge(doc.resolve(edge));
     for (const auto& uv : fits) {
-        const gp_Pnt p =
-            feature_ops::sketch_uv_to_3d(doc.graph().feature(fid)->sketch->plane(), uv[0], uv[1]);
+        const gp_Pnt p = feature_ops::sketch_uv_to_3d(sketch.plane(), uv[0], uv[1]);
+        CHECK(point_to_edge(p, shape) <= 1e-6);
+    }
+    const TopoDS_Edge interp = sketch.spline_edge(added);
+    REQUIRE_FALSE(interp.IsNull());
+    BRepAdaptor_Curve ic(interp);
+    const double u0 = ic.FirstParameter();
+    const double u1 = ic.LastParameter();
+    for (int i = 0; i < 100; ++i) {
+        const gp_Pnt p = ic.Value(u0 + (u1 - u0) * (static_cast<double>(i) / 99.0));
         CHECK(point_to_edge(p, shape) <= 1e-6);
     }
 }
