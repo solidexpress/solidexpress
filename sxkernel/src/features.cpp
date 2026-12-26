@@ -132,6 +132,7 @@ const FeatureTypeInfo kFeatureTypes[] = {
     {FeatureType::Weld, "weld", never_body},
     {FeatureType::Sketch3D, "sketch3d", never_body},
     {FeatureType::Datum, "datum", never_body},
+    {FeatureType::ClearanceGauge, "clearance_gauge", always_body},
 };
 
 static_assert(sizeof(kFeatureTypes) / sizeof(kFeatureTypes[0]) == kFeatureTypeCount);
@@ -1204,6 +1205,7 @@ bool FeatureGraph::apply(Document& doc, Feature& f,
             apply_noop,
             apply_noop,
             apply_datum,
+            apply_clearance_gauge,
         };
         static_assert(sizeof(kApplyHandlers) / sizeof(kApplyHandlers[0]) == kFeatureTypeCount);
         const auto idx = static_cast<size_t>(f.type);

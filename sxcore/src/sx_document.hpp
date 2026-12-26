@@ -503,6 +503,9 @@ public:
     godot::Array print_detect_bed_faces() const;
     godot::Array print_check_clearance() const;
     bool print_set_orientation(const godot::Variant& rot_or_face);
+    godot::Dictionary generate_clearance_gauge(const godot::Dictionary& spec);
+    godot::Dictionary measure_gauge_gaps();
+    godot::Dictionary calibrate_fit_profile(const godot::Dictionary& args);
     godot::Array thread_table() const;
     godot::Dictionary thread_spec(const godot::String& designation) const;
 

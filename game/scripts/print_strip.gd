@@ -26,6 +26,8 @@ var _syncing := false
 # Wired in by main.gd
 var view: DocumentView
 var bed_ghost: Node3D
+var fit_panel: Control
+var checks_panel: Control
 
 
 func _ready() -> void:
@@ -188,27 +190,65 @@ func _on_bed_toggled(on: bool) -> void:
 
 
 func toggle_checks() -> void:
-	_toggle_panel("PrintChecksPanel", "refresh")
+	show_checks(true)
 
 
 func toggle_fit() -> void:
-	_toggle_panel("PrintFitPanel", "sync_from_doc")
+	show_fit(true)
+
+
+func show_fit(on: bool = true) -> void:
+	_set_panel("PrintFitPanel", "sync_from_doc", on)
+
+
+func show_checks(on: bool = true) -> void:
+	_set_panel("PrintChecksPanel", "refresh", on)
 
 
 func _toggle_panel(panel_name: String, method: String) -> void:
-	var tree := get_tree()
-	if tree == null:
-		return
-	var panel = tree.root.find_child(panel_name, true, false)
+	var panel := _resolve_panel(panel_name)
 	if panel == null:
 		return
-	panel.visible = not panel.visible
-	if panel.visible:
+	_set_panel(panel_name, method, not panel.visible)
+
+
+func _set_panel(panel_name: String, method: String, on: bool) -> void:
+	var host := _host_main()
+	var panel := _resolve_panel(panel_name)
+	if panel == null:
+		return
+	panel.visible = on
+	if on and view != null:
 		panel.view = view
-		if panel.has_method(method):
-			panel.call(method)
-	var host: Node = self
-	while host != null and not ("panel_layout" in host):
-		host = host.get_parent()
-	if host != null and host.panel_layout != null:
+	if host != null and host.get("panel_layout") != null:
 		host.panel_layout.reflow()
+	if on and panel.has_method(method):
+		if method == "refresh":
+			panel.call_deferred(method)
+		else:
+			panel.call(method)
+
+
+func _host_main() -> Node:
+	var host: Node = self
+	while host != null and not host.has_method("_on_mode_menu"):
+		host = host.get_parent()
+	return host
+
+
+func _resolve_panel(panel_name: String) -> Control:
+	var host := _host_main()
+	if panel_name == "PrintFitPanel" and fit_panel is Control:
+		return fit_panel
+	if panel_name == "PrintChecksPanel" and checks_panel is Control:
+		return checks_panel
+	if host != null:
+		var found = host.find_child(panel_name, true, false)
+		if found is Control:
+			return found as Control
+	var tree := get_tree()
+	if tree != null:
+		var n = tree.root.find_child(panel_name, true, false)
+		if n is Control:
+			return n as Control
+	return null

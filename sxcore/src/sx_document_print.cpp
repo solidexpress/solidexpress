@@ -42,6 +42,7 @@
 #include "sx/pdf.hpp"
 #include "sx/print.hpp"
 #include "sx/print_profile.hpp"
+#include "sx/clearance_gauge.hpp"
 #include "sx/query.hpp"
 #include "sx/rules.hpp"
 #include "sx/sheet_metal.hpp"
@@ -346,6 +347,115 @@ Array SxDocument::print_check_clearance() const {
     }
     return out;
 }
+Dictionary SxDocument::generate_clearance_gauge(const Dictionary& spec) {
+    nlohmann::json j = nlohmann::json::object();
+    auto num = [&](const char* k) {
+        if (spec.has(k)) j[k] = double(spec[k]);
+    };
+    num("plug_radius_mm");
+    num("plate_height_mm");
+    num("pitch_mm");
+    num("plate_margin_mm");
+    num("plate_depth_mm");
+    num("coupon_nominal_mm");
+    if (spec.has("include_coupon")) j["include_coupon"] = bool(spec["include_coupon"]);
+    if (spec.has("coupon_fit")) j["coupon_fit"] = to_std(String(spec["coupon_fit"]));
+    if (spec.has("gaps_mm") && spec["gaps_mm"].get_type() == Variant::ARRAY) {
+        nlohmann::json gaps = nlohmann::json::array();
+        Array a = spec["gaps_mm"];
+        for (int i = 0; i < a.size(); ++i) gaps.push_back(double(a[i]));
+        j["gaps_mm"] = gaps;
+    }
+    sx::ClearanceGaugeSpec s = sx::parse_gauge_spec(j);
+    sx::ClearanceGaugeResult r;
+    std::string err;
+    Dictionary d;
+    if (!sx::insert_clearance_gauge(*doc_, s, &r, &err)) {
+        d["ok"] = false;
+        d["message"] = to_gd(err);
+        last_graph_error_ = err;
+        return d;
+    }
+    last_graph_error_.clear();
+    d = json_to_variant(sx::gauge_result_json(r));
+    d["ok"] = true;
+    return d;
+}
+
+Dictionary SxDocument::measure_gauge_gaps() {
+    sx::ClearanceGaugeResult r;
+    for (const auto& f : doc_->graph().timeline()) {
+        if (f.type != sx::FeatureType::ClearanceGauge) continue;
+        r.feature = f.id;
+        r.base = f.output_body;
+        auto gaps = sx::parse_gauge_spec(f.params).gaps_mm;
+        for (size_t i = 0; i < f.output_bodies.size() && i < gaps.size(); ++i) {
+            sx::GaugeStation st;
+            st.gap_mm = gaps[i];
+            st.plug = f.output_bodies[i];
+            r.stations.push_back(st);
+        }
+        break;
+    }
+    Dictionary d;
+    if (r.base.is_null()) {
+        d["ok"] = false;
+        d["message"] = "no clearance gauge";
+        d["code"] = "gauge.missing";
+        return d;
+    }
+    const bool ok = sx::measure_gauge_gaps(*doc_, &r);
+    d = json_to_variant(sx::gauge_result_json(r));
+    d["ok"] = ok;
+    return d;
+}
+
+Dictionary SxDocument::calibrate_fit_profile(const Dictionary& args) {
+    Dictionary d;
+    sx::FitCalibration cal;
+    if (args.has("phrase") || args.has("text") || args.has("freed")) {
+        String phrase;
+        if (args.has("phrase")) phrase = String(args["phrase"]);
+        else if (args.has("text")) phrase = String(args["text"]);
+        else phrase = String(args["freed"]);
+        cal = sx::parse_fit_calibration(to_std(phrase));
+    } else if (args.has("freed_gap_mm")) {
+        cal = sx::calibration_from_freed_gap(double(args["freed_gap_mm"]));
+    } else if (args.has("freed_gaps") && args["freed_gaps"].get_type() == Variant::ARRAY) {
+        std::string phrase;
+        Array a = args["freed_gaps"];
+        for (int i = 0; i < a.size(); ++i) {
+            if (i) phrase.push_back(' ');
+            phrase += std::to_string(double(a[i]));
+        }
+        phrase += " freed";
+        cal = sx::parse_fit_calibration(phrase);
+    } else {
+        d["ok"] = false;
+        d["code"] = "calibrate.incomplete";
+        d["message"] = "need phrase or freed_gap_mm";
+        return d;
+    }
+    if (!cal.ok) {
+        d["ok"] = false;
+        d["code"] = "calibrate.invalid";
+        d["message"] = to_gd(cal.error);
+        return d;
+    }
+    sx::PrinterFitProfile p = doc_->active_fit_profile();
+    sx::apply_calibration(p, cal);
+    if (!doc_->upsert_fit_profile(p, true)) {
+        d["ok"] = false;
+        d["code"] = "calibrate.failed";
+        d["message"] = "could not update fit profile";
+        return d;
+    }
+    d = profile_to_dict(doc_->active_fit_profile());
+    d["ok"] = true;
+    d["calibration"] = json_to_variant(sx::calibration_json(cal));
+    return d;
+}
+
 bool SxDocument::print_set_orientation(const Variant& rot_or_face) {
     if (rot_or_face.get_type() == Variant::STRING) {
         return sx::print_set_orientation_face(*doc_, parse_id(String(rot_or_face)));

@@ -102,6 +102,13 @@ RUNG9_ROWS = [
     "A27", "N3", "A28",
 ]
 
+# Clearance gauge (rung 10). Order is the checklist, not import order.
+RUNG10_ROWS = [
+    "c10_chrome", "c10_new", "c10_form", "c10_fit", "c10_generate",
+    "c10_iso", "c10_checks", "c10_export",
+    "c10_phrase", "c10_apply", "c10_coupon", "c10_save",
+]
+
 # Lesson 1 parts (rung 3). Order is the checklist, not import order.
 RUNG3_ROWS = [
     "N1", "A1", "A2", "L1", "A3", "N2", "A4", "A5",
@@ -208,6 +215,14 @@ _RUNG_SPEC = {
         "report_title": "rung-09 walk",
         "checkpoint_after": (),
     },
+    "rung10": {
+        "checker": "check_rung10.py",
+        "checkpoints": {2: "gauge.sxp", 3: "gauge.sxp"},
+        "canonical": RUNG10_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "rung-10 walk",
+        "checkpoint_after": (),
+    },
 }
 
 
@@ -266,3 +281,4 @@ RUNG6: Rung | None = None
 RUNG7: Rung | None = None
 RUNG8: Rung | None = None
 RUNG9: Rung | None = None
+RUNG10: Rung | None = None

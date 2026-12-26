@@ -1,8 +1,13 @@
 class_name PrintChecksPanel
 extends PanelContainer
 ## Form-mode print checks. PanelLayout places this; hidden until opened.
+## Gap / wall / bed rows live in a clipped ScrollContainer so 7-body gauges
+## cannot grow the panel into TopChrome at 1280×800.
 
 signal bed_face_picked(face_id: String)
+
+const PANEL_MAX_H := 480.0
+const LIST_VIEW_H := 240.0
 
 var _support: Label
 var _slider: HSlider
@@ -10,13 +15,21 @@ var _slider_val: Label
 var _walls: VBoxContainer
 var _beds: VBoxContainer
 var _clear: VBoxContainer
+var _scroll: ScrollContainer
 var view: DocumentView
+
+
+func set_layout_collapsed(_on: bool) -> void:
+	clip_contents = true
+	_cap_height()
 
 
 func _ready() -> void:
 	visible = false
 	name = "PrintChecksPanel"
-	custom_minimum_size = Vector2(280, 120)
+	set_meta("sx_auto", "print:ChecksPanel")
+	clip_contents = true
+	custom_minimum_size = Vector2(280, 200)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 8)
@@ -53,9 +66,28 @@ func _ready() -> void:
 	_slider_val.name = "OverhangDeg"
 	_slider_val.text = "45°"
 	row.add_child(_slider_val)
-	_walls = _section(col, "Min wall")
-	_beds = _section(col, "Bed faces")
-	_clear = _section(col, "Print-together")
+	var host := Control.new()
+	host.name = "ChecksListHost"
+	host.clip_contents = true
+	host.custom_minimum_size = Vector2(248, LIST_VIEW_H)
+	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(host)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "ChecksScroll"
+	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	host.add_child(_scroll)
+	UiScroll.soften(_scroll)
+	var lists := VBoxContainer.new()
+	lists.name = "ChecksLists"
+	lists.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(lists)
+	_walls = _section(lists, "Min wall")
+	_beds = _section(lists, "Bed faces")
+	_clear = _section(lists, "Print-together")
+	_cap_height()
 
 
 func _section(parent: Control, title: String) -> VBoxContainer:
@@ -65,6 +97,12 @@ func _section(parent: Control, title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	parent.add_child(box)
 	return box
+
+
+func _cap_height() -> void:
+	custom_minimum_size = Vector2(280, minf(PANEL_MAX_H, 200.0 + LIST_VIEW_H))
+	if size.y > PANEL_MAX_H:
+		size.y = PANEL_MAX_H
 
 
 func _on_slider(v: float) -> void:
@@ -79,16 +117,13 @@ func overhang_deg() -> float:
 func refresh() -> void:
 	if view == null or view.doc == null:
 		return
+	_fill_clear(view.doc.print_check_clearance())
+	_fill_beds(view.doc.print_detect_bed_faces())
 	var r: Dictionary = view.doc.print_check_overhangs(overhang_deg())
 	_support.text = "Support area %.1f%%  ·  %d faces" % [
 		float(r.get("support_area_pct", 0.0)), int(r.get("overhang_face_count", 0))]
-	if view.has_method("set_paint_data"):
-		view.call("set_paint_data", r)
-	if view.has_method("set_overhang_paint"):
-		view.call("set_overhang_paint", true)
 	_fill_walls(view.doc.print_check_min_wall(-1.0))
-	_fill_beds(view.doc.print_detect_bed_faces())
-	_fill_clear(view.doc.print_check_clearance())
+	_cap_height()
 
 
 func _clear_box(box: VBoxContainer) -> void:
@@ -141,5 +176,6 @@ func _fill_clear(pairs: Array) -> void:
 		if not (p is Dictionary):
 			continue
 		var lab := Label.new()
-		lab.text = "%s  %.3f mm" % [str(p.get("class", "ok")), float(p.get("distance_mm", 0.0))]
+		lab.name = "GapReadout"
+		lab.text = "gap %.3f mm  %s" % [float(p.get("distance_mm", 0.0)), str(p.get("class", "ok"))]
 		_clear.add_child(lab)

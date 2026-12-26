@@ -417,6 +417,11 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("print_check_clearance"), &SxDocument::print_check_clearance);
     ClassDB::bind_method(D_METHOD("print_set_orientation", "rot_or_face"),
                          &SxDocument::print_set_orientation);
+    ClassDB::bind_method(D_METHOD("generate_clearance_gauge", "spec"),
+                         &SxDocument::generate_clearance_gauge, DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("measure_gauge_gaps"), &SxDocument::measure_gauge_gaps);
+    ClassDB::bind_method(D_METHOD("calibrate_fit_profile", "args"),
+                         &SxDocument::calibrate_fit_profile);
     ClassDB::bind_method(D_METHOD("thread_table"), &SxDocument::thread_table);
     ClassDB::bind_method(D_METHOD("thread_spec", "designation"), &SxDocument::thread_spec);
     ClassDB::bind_method(D_METHOD("describe_model_json"), &SxDocument::describe_model_json);
