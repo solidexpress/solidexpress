@@ -218,13 +218,15 @@ func _set_panel(panel_name: String, method: String, on: bool) -> void:
 	if panel == null:
 		return
 	panel.visible = on
-	if on:
-		if view != null:
-			panel.view = view
-		if panel.has_method(method):
-			panel.call(method)
+	if on and view != null:
+		panel.view = view
 	if host != null and host.get("panel_layout") != null:
 		host.panel_layout.reflow()
+	if on and panel.has_method(method):
+		if method == "refresh":
+			panel.call_deferred(method)
+		else:
+			panel.call(method)
 
 
 func _host_main() -> Node:

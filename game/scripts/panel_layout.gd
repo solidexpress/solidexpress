@@ -686,15 +686,6 @@ func _update_mode_overlays() -> void:
 				(checks as Control).visible = false
 			if fitp is Control:
 				(fitp as Control).visible = false
-		else:
-			if fitp is Control:
-				(fitp as Control).visible = true
-				if (fitp as Control).has_method("sync_from_doc"):
-					fitp.view = _main.view
-					fitp.sync_from_doc()
-			if checks is Control:
-				(checks as Control).visible = true
-			reflow(_main)
 	if _main.view != null and _main.view.has_method("set_print_preview"):
 		_main.view.call("set_print_preview", _main._work_mode == WORK_FORM)
 	if _main.cam_rail != null:
