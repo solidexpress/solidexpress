@@ -497,7 +497,9 @@ class DressGestures:
         }
 
     def arm_feature_mirror(self) -> dict:
-        self.select_body()
+        # After A30 the camera is on the recess; the body centroid sits on
+        # Measure in LeftStack. Feature Mirror needs the only body, not a
+        # screen click.
         self._show_timeline()
         mark = self.mark()
         self.click("mirror:Features")
