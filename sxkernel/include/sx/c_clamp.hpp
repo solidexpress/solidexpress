@@ -27,6 +27,18 @@ inline constexpr double kClampOpeningDefault = 20.0;
 inline constexpr double kClampMinWall = 1.2;
 inline constexpr double kClampChamfer = 0.5;
 inline constexpr int kClampThreadTurns = 2;
+inline constexpr double kTipH = 4.5;
+inline constexpr double kShaftH = 70.0;
+inline constexpr double kHeadH = 14.0;
+inline constexpr double kBushH = 8.0;
+inline constexpr double kPocketH = 5.0;
+
+inline constexpr double clamp_head_y(double opening = kClampOpeningDefault) {
+    return opening + kBushH + kShaftH;
+}
+inline constexpr double clamp_bar_y(double opening = kClampOpeningDefault) {
+    return clamp_head_y(opening) + 0.5 * kHeadH;
+}
 
 // Frame sketch / solid (mm). Extrude +Z = FRAME_Z. Anvil top at y=0.
 inline constexpr double kFrameX = 56.0;

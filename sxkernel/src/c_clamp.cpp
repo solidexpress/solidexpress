@@ -176,20 +176,21 @@ bool build_screw(Document& doc, CClampResult* out, std::string* err) {
         return true;
     }
     const double opening = kClampOpeningDefault;
-    const double tip_y = opening;
-    const double tip_h = 4.5;  // pocket is 5.0 → ≥0.2 mm axial to bush floor
-    const double shaft_y0 = tip_y + tip_h;
-    const double shaft_h = 70.0;
-    const double head_y = shaft_y0 + shaft_h;
+    // Pad occupies [opening, opening+kBushH]; pocket is on the screw side.
+    const double pad_top = opening + kBushH;
+    const double tip_y = pad_top - kTipH;
+    const double shaft_y0 = pad_top + 0.2;
+    const double head_y = clamp_head_y(opening);
     shape::Placement tip{{kAxisX, tip_y, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
     shape::Placement shaft{{kAxisX, shaft_y0, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
+    shape::Placement neck{{kAxisX, tip_y, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
     shape::Placement head{{kAxisX, head_y, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
-    TopoDS_Shape s = shape::make_cylinder(4.0, tip_h, tip);
-    s = fuse_ok(s, shape::make_cylinder(0.5 * kClampD, shaft_h, shaft), err, "shaft");
+    TopoDS_Shape s = shape::make_cylinder(4.0, kTipH + 0.2, neck);
+    s = fuse_ok(s, shape::make_cylinder(0.5 * kClampD, kShaftH, shaft), err, "shaft");
     if (s.IsNull()) return false;
-    s = fuse_ok(s, shape::make_cylinder(10.0, 14.0, head), err, "head");
+    s = fuse_ok(s, shape::make_cylinder(10.0, kHeadH, head), err, "head");
     if (s.IsNull()) return false;
-    shape::Placement hole{{kAxisX, head_y + 7.0, kAxisZ - 16.0}, {0, 0, 1}, {1, 0, 0}};
+    shape::Placement hole{{kAxisX, clamp_bar_y(opening), kAxisZ - 16.0}, {0, 0, 1}, {1, 0, 0}};
     s = cut_ok(s, shape::make_cylinder(3.1, 32.0, hole), err, "bar hole");
     if (s.IsNull()) return false;
 
@@ -212,9 +213,7 @@ bool build_bar_caps(Document& doc, CClampResult* out, std::string* err) {
         out->cap2 = body_named(doc, "cap_2");
         return true;
     }
-    const double opening = kClampOpeningDefault;
-    const double head_y = opening + 6.0 + 70.0;
-    const double cy = head_y + 7.0;
+    const double cy = clamp_bar_y();
     shape::Placement bar{{kAxisX, cy, kAxisZ - 25.0}, {0, 0, 1}, {1, 0, 0}};
     TopoDS_Shape bar_s = shape::make_cylinder(3.0, 50.0, bar);
     out->bar = doc.add_body(bar_s, "tommy_bar");
@@ -243,9 +242,11 @@ bool build_bush(Document& doc, CClampResult* out, std::string* err) {
     }
     const double y0 = kClampOpeningDefault;
     shape::Placement pad{{kAxisX, y0, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
-    TopoDS_Shape bush = shape::make_cylinder(10.0, 8.0, pad);
-    shape::Placement rec{{kAxisX, y0, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
-    bush = cut_ok(bush, shape::make_cylinder(4.2, 5.0, rec), err, "bush pocket");
+    TopoDS_Shape bush = shape::make_cylinder(10.0, kBushH, pad);
+    // Pocket from the screw-facing top so the tip seats with ≥0.2 mm to the floor.
+    const double pocket_y = y0 + kBushH - kPocketH;
+    shape::Placement rec{{kAxisX, pocket_y, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
+    bush = cut_ok(bush, shape::make_cylinder(4.2, kPocketH, rec), err, "bush pocket");
     if (bush.IsNull()) return false;
     out->bush = doc.add_body(bush, "bush");
     paint(doc, out->bush, "Rubber Black", {0.12f, 0.12f, 0.13f});
