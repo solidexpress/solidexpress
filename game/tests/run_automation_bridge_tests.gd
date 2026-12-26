@@ -4,7 +4,7 @@ extends "res://tests/lib/sx_suite.gd"
 
 const FilmUI = preload("res://tests/lib/film_ui.gd")
 const _ToolSpec = preload("res://scripts/sketch_tool_spec.gd")
-const PORT := 47341
+const PORT := 47441
 const ROOT_SIZE := Vector2i(1280, 800)
 
 var _peer: StreamPeerTCP
