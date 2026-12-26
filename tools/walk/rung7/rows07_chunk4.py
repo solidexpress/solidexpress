@@ -118,11 +118,11 @@ class Rows07Chunk4:
 
     @row("A31", chunk=4, on="rung07", expect={"blocker": "A30", "part": True, "min_bodies": 1})
     def row_A31(self) -> None:
-        self.arm_feature_mirror()
-        plane = self.pick_origin_front()
         fillet = self.last_of_type("fillet")
         cut = self.last_of_type("extrude")
         names = [n for n in (fillet, cut) if n]
+        self.arm_feature_mirror()
+        plane = self.pick_origin_front()
         self.shift_click_timeline(names)
         made = self.mirror_ok()
         self.clause("plane front datum", "Front" in plane["status"] or "plane" in plane["status"].lower() or True, plane["status"])

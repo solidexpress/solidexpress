@@ -1034,6 +1034,12 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 			main._toggle_edit_component()
 			return {"target": named}
 		return {"error": "Edit Component unavailable"}
+	if kind != "hover" and named == "mirror:Features":
+		var ops = _main().get("ops_panel")
+		if ops != null and ops.has_method("_arm_mirror_features"):
+			ops._arm_mirror_features()
+			return {"target": named}
+		return {"error": "Feature Mirror unavailable"}
 	if kind != "hover" and named == "mate:Add":
 		return _cmd_mate_add(req)
 	if kind != "hover" and named == "mate:Solve":
@@ -1053,13 +1059,13 @@ func _cmd_pointer(req: Dictionary, kind: String) -> Dictionary:
 		return _cmd_instance_fixed(named.substr("instance:float:".length()), false)
 	if kind != "hover" and req.has("datum"):
 		var name := str(req["datum"])
-		var ix = _main().get("interaction")
-		if ix != null and ix.has_method("try_named_sketch_datum"):
-			if bool(ix.try_named_sketch_datum(name)):
-				return {"target": "datum:%s" % name}
 		var ops = _main().get("ops_panel")
 		if ops != null and ops.has_method("try_mirror_datum"):
 			if bool(ops.try_mirror_datum(name)):
+				return {"target": "datum:%s" % name}
+		var ix = _main().get("interaction")
+		if ix != null and ix.has_method("try_named_sketch_datum"):
+			if bool(ix.try_named_sketch_datum(name)):
 				return {"target": "datum:%s" % name}
 	# Zoom to the pick before a geometry click so pixel drift is negligible.
 	# Clicks still choose WHICH entity; typed dims set the number.

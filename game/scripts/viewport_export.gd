@@ -95,6 +95,13 @@ static func composites_without_charcoal(img: Image) -> bool:
 	return true
 
 
+## Opaque shop plate when dummy Vulkan has no viewport texture.
+static func make_shop_plate(width := 1280, height := 800) -> Image:
+	var img := Image.create(maxi(width, 8), maxi(height, 8), false, Image.FORMAT_RGB8)
+	img.fill(SHOP_BG)
+	return img
+
+
 ## Opaque grey “part” on a fully transparent plate — dummy-renderer stand-in.
 static func make_alpha_fixture(width := 160, height := 90) -> Image:
 	var img := Image.create(width, height, false, Image.FORMAT_RGBA8)

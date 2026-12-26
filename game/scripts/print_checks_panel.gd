@@ -22,13 +22,22 @@ func set_layout_collapsed(_on: bool) -> void:
 	clip_contents = true
 
 
+func _on_visibility() -> void:
+	if visible:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		custom_minimum_size = Vector2(280, 120)
+	else:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2.ZERO
+
+
 func _ready() -> void:
 	visible = false
 	name = "PrintChecksPanel"
 	set_meta("sx_auto", "print:ChecksPanel")
-	custom_minimum_size = Vector2(280, 120)
 	clip_contents = true
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	visibility_changed.connect(_on_visibility)
+	_on_visibility()
 	var scroll := ScrollContainer.new()
 	scroll.name = "PrintChecksScroll"
 	scroll.custom_minimum_size = Vector2(280, _PANEL_H)
