@@ -23,6 +23,8 @@ struct Instance {
     // Unit quaternion as (x, y, z, w). Identity is (0, 0, 0, 1).
     std::array<double, 4> rotation_quat{0, 0, 0, 1};
     std::string name;
+    // Empty inherits the source body's material.
+    std::string material;
     // SolidWorks-style Fix/Float restraint: fixed instances refuse drag and
     // stay put under solve (paired with a Fixed mate when first inserted).
     bool fixed = false;

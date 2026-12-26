@@ -2,6 +2,7 @@
 
 #include "sx/document.hpp"
 #include "sx/instances.hpp"
+#include "sx/materials.hpp"
 #include "sx/print.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/tessellate.hpp"
@@ -242,7 +243,19 @@ PrintTriMesh collect_print_mesh_for_body(const Document& doc, const EntityId& bo
 }
 
 void append_ascii_num(std::ostream& out, double v) {
-    out << std::setprecision(17) << v;
+    // snprintf + write: headed lavapipe/LLVM corrupts iostream num_put
+    // (`_M_insert<double>` / codecvt) during 3MF export.
+    char buf[64];
+    const int n = std::snprintf(buf, sizeof(buf), "%.17g", v);
+    if (n > 0)
+        out.write(buf, static_cast<std::streamsize>(std::min(n, static_cast<int>(sizeof(buf) - 1))));
+}
+
+void append_ascii_u32(std::ostream& out, unsigned v) {
+    char buf[16];
+    const int n = std::snprintf(buf, sizeof(buf), "%u", v);
+    if (n > 0)
+        out.write(buf, static_cast<std::streamsize>(std::min(n, static_cast<int>(sizeof(buf) - 1))));
 }
 
 bool write_stl_from_mesh(const PrintTriMesh& mesh, const std::string& path, bool binary,
@@ -476,6 +489,210 @@ TriMesh collect_mesh_for_body(const Document& doc, const EntityId& body) {
     return tessellate_print(doc, body, lin, ang);
 }
 
+std::string xml_escape(const std::string& s) {
+    std::string o;
+    o.reserve(s.size());
+    for (char c : s) {
+        switch (c) {
+            case '&':
+                o += "&amp;";
+                break;
+            case '<':
+                o += "&lt;";
+                break;
+            case '>':
+                o += "&gt;";
+                break;
+            case '"':
+                o += "&quot;";
+                break;
+            default:
+                o += c;
+        }
+    }
+    return o;
+}
+
+std::string color_hex(const std::array<float, 3>& c) {
+    auto ch = [](float v) {
+        int n = static_cast<int>(std::lround(std::clamp(v, 0.f, 1.f) * 255.f));
+        return n;
+    };
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "#%02X%02X%02XFF", ch(c[0]), ch(c[1]), ch(c[2]));
+    return buf;
+}
+
+std::string trsf_attr(const gp_Trsf& t) {
+    std::ostringstream ss;
+    for (int r = 1; r <= 3; ++r) {
+        for (int c = 1; c <= 4; ++c) {
+            if (r > 1 || c > 1) ss << ' ';
+            append_ascii_num(ss, t.Value(r, c));
+        }
+    }
+    return ss.str();
+}
+
+struct MfObject {
+    std::string name;
+    EntityId body;
+    EntityId instance;
+    std::string material;
+    std::array<float, 3> color{0.66f, 0.67f, 0.70f};
+    TriMesh mesh;
+    gp_Trsf trsf;
+};
+
+std::string resolved_material(const Document& doc, const EntityId& body, const std::string& inst_mat) {
+    if (!inst_mat.empty()) return inst_mat;
+    const Body* b = doc.body(body);
+    return b ? b->material : "Unspecified";
+}
+
+std::vector<MfObject> collect_mf_objects(const Document& doc) {
+    const PrintSetup& ps = doc.print_setup();
+    const double lin = ps.mesh_linear > 0.0 ? ps.mesh_linear : 0.01;
+    const double ang = ps.mesh_angular > 0.0 ? ps.mesh_angular : 0.1;
+    const gp_Trsf print_t = print_rotation_trsf(ps);
+    std::vector<MfObject> out;
+    if (doc.instances().empty()) {
+        for (const auto& id : doc.body_ids()) {
+            const Body* b = doc.body(id);
+            if (!b || b->shape.IsNull()) continue;
+            MfObject o;
+            o.name = b->name;
+            o.body = id;
+            o.material = b->material;
+            o.color = b->color;
+            o.mesh = tessellate_print(doc, id, lin, ang);
+            o.trsf = print_t;
+            out.push_back(std::move(o));
+        }
+        return out;
+    }
+    std::unordered_set<EntityId> sources;
+    for (const auto& inst : doc.instances()) sources.insert(inst.source_body);
+    std::map<EntityId, PrintTriMesh> cache;
+    for (const auto& inst : doc.instances()) {
+        auto it = cache.find(inst.source_body);
+        if (it == cache.end()) {
+            it = cache.emplace(inst.source_body, tessellate_print(doc, inst.source_body, lin, ang))
+                     .first;
+        }
+        const Body* b = doc.body(inst.source_body);
+        MfObject o;
+        o.name = inst.name.empty() && b ? b->name : inst.name;
+        o.body = inst.source_body;
+        o.instance = inst.id;
+        o.material = resolved_material(doc, inst.source_body, inst.material);
+        o.color = b ? b->color : o.color;
+        o.mesh = it->second;
+        o.trsf = print_t * transform_of(inst);
+        out.push_back(std::move(o));
+    }
+    for (const auto& id : doc.body_ids()) {
+        if (sources.count(id)) continue;
+        const Body* b = doc.body(id);
+        if (!b || b->shape.IsNull()) continue;
+        MfObject o;
+        o.name = b->name;
+        o.body = id;
+        o.material = b->material;
+        o.color = b->color;
+        o.mesh = tessellate_print(doc, id, lin, ang);
+        o.trsf = print_t;
+        out.push_back(std::move(o));
+    }
+    return out;
+}
+
+std::string model_header(const PrintSetup& ps) {
+    std::ostringstream model;
+    model << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+          << "<model unit=\"millimeter\" xml:lang=\"en-US\" "
+          << "xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\" "
+          << "xmlns:m=\"http://schemas.microsoft.com/3dmanufacturing/material/2015/02\" "
+          << "xmlns:sx=\"https://solid.express/3mf/2026\">\n"
+          << "  <metadata name=\"sx:bed\">";
+    append_ascii_num(model, ps.bed_x);
+    model << "x";
+    append_ascii_num(model, ps.bed_y);
+    model << "x";
+    append_ascii_num(model, ps.bed_z);
+    model << "</metadata>\n  <metadata name=\"sx:layer\">";
+    append_ascii_num(model, ps.layer_height);
+    model << "</metadata>\n  <metadata name=\"sx:min_wall\">";
+    append_ascii_num(model, ps.min_wall);
+    model << "</metadata>\n";
+    return model.str();
+}
+
+std::string ctypes_xml() {
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+           "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+           "<Default Extension=\"rels\" "
+           "ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+           "<Default Extension=\"model\" "
+           "ContentType=\"application/vnd.ms-package.3dmanufacturing-3dmodel+xml\"/>"
+           "</Types>";
+}
+
+std::string rels_xml() {
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+           "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+           "<Relationship Target=\"/3D/3dmodel.model\" Id=\"rel0\" "
+           "Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\"/>"
+           "</Relationships>";
+}
+
+bool write_3mf_zip(const std::string& path, const std::string& xml, std::string* err) {
+    mz_zip_archive zip{};
+    if (!mz_zip_writer_init_file(&zip, path.c_str(), 0)) {
+        set_err(err, "cannot create " + path);
+        return false;
+    }
+    auto add = [&](const char* name, const std::string& data) {
+        return mz_zip_writer_add_mem(&zip, name, data.data(), data.size(), MZ_DEFAULT_COMPRESSION) ==
+               MZ_TRUE;
+    };
+    bool ok = add("[Content_Types].xml", ctypes_xml()) && add("_rels/.rels", rels_xml()) &&
+              add("3D/3dmodel.model", xml);
+    ok = ok && mz_zip_writer_finalize_archive(&zip) == MZ_TRUE;
+    mz_zip_writer_end(&zip);
+    if (!ok) {
+        set_err(err, "3MF zip write failed");
+        std::remove(path.c_str());
+        return false;
+    }
+    if (err) err->clear();
+    return true;
+}
+
+void write_mesh_xml(std::ostringstream& model, const TriMesh& mesh) {
+    model << "      <mesh>\n        <vertices>\n";
+    for (size_t i = 0; i + 2 < mesh.positions.size(); i += 3) {
+        model << "          <vertex x=\"";
+        append_ascii_num(model, mesh.positions[i]);
+        model << "\" y=\"";
+        append_ascii_num(model, mesh.positions[i + 1]);
+        model << "\" z=\"";
+        append_ascii_num(model, mesh.positions[i + 2]);
+        model << "\"/>\n";
+    }
+    model << "        </vertices>\n        <triangles>\n";
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        model << "          <triangle v1=\"";
+        append_ascii_u32(model, mesh.indices[i]);
+        model << "\" v2=\"";
+        append_ascii_u32(model, mesh.indices[i + 1]);
+        model << "\" v3=\"";
+        append_ascii_u32(model, mesh.indices[i + 2]);
+        model << "\"/>\n";
+    }
+    model << "        </triangles>\n      </mesh>\n";
+}
+
 std::string b64(const std::string& raw) {
     static const char* tbl =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -562,83 +779,93 @@ bool mesh_edges_closed(const TriMesh& mesh, Xform xform, std::string* err) {
 
 bool export_3mf(const Document& doc, const std::string& path, std::string* err) {
     try {
-        TriMesh mesh = collect_mesh(doc);
-        if (mesh.indices.empty()) {
+        auto objects = collect_mf_objects(doc);
+        bool any = false;
+        for (const auto& o : objects) {
+            if (!o.mesh.indices.empty()) any = true;
+        }
+        if (!any) {
             set_err(err, "no tessellated triangles to export");
             return false;
         }
         const PrintSetup& ps = doc.print_setup();
-        auto xform = [&](double x, double y, double z) {
-            return std::array<double, 3>{
-                ps.rot[0] * x + ps.rot[1] * y + ps.rot[2] * z,
-                ps.rot[3] * x + ps.rot[4] * y + ps.rot[5] * z,
-                ps.rot[6] * x + ps.rot[7] * y + ps.rot[8] * z};
+        auto identity = [](double x, double y, double z) {
+            return std::array<double, 3>{x, y, z};
         };
-        // Mating faces occupy the same plane (flange-to-flange). Welding the
-        // combined soup at 1e-6 would mark those edges non-manifold. Each
-        // instance is a closed solid; skip the fused check when placing them.
-        if (doc.instances().empty() && !mesh_edges_closed(mesh, xform, err)) {
-            std::remove(path.c_str());
-            return false;
+        if (doc.instances().empty()) {
+            for (const auto& o : objects) {
+                if (!mesh_edges_closed(o.mesh, identity, err)) {
+                    std::remove(path.c_str());
+                    return false;
+                }
+            }
         }
+        std::vector<std::string> mat_names;
+        auto mat_index = [&](const std::string& name) -> int {
+            auto it = std::find(mat_names.begin(), mat_names.end(), name);
+            if (it != mat_names.end())
+                return static_cast<int>(std::distance(mat_names.begin(), it));
+            mat_names.push_back(name);
+            return static_cast<int>(mat_names.size() - 1);
+        };
+        for (const auto& o : objects) mat_index(o.material.empty() ? "Unspecified" : o.material);
+
         std::ostringstream model;
         model << std::setprecision(17);
-        model << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-              << "<model unit=\"millimeter\" "
-              << "xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n"
-              << "  <metadata name=\"sx:bed\">" << ps.bed_x << "x" << ps.bed_y << "x"
-              << ps.bed_z << "</metadata>\n"
-              << "  <metadata name=\"sx:layer\">" << ps.layer_height << "</metadata>\n"
-              << "  <metadata name=\"sx:min_wall\">" << ps.min_wall << "</metadata>\n"
-              << "  <resources>\n    <object id=\"1\" type=\"model\">\n      <mesh>\n"
-              << "        <vertices>\n";
-        for (size_t i = 0; i + 2 < mesh.positions.size(); i += 3) {
-            const auto p = xform(mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]);
-            model << "          <vertex x=\"" << p[0] << "\" y=\"" << p[1] << "\" z=\""
-                  << p[2] << "\"/>\n";
+        model << model_header(ps);
+        model << "  <resources>\n";
+        model << "    <basematerials id=\"1\">\n";
+        for (const auto& name : mat_names) {
+            std::array<float, 3> col{0.66f, 0.67f, 0.70f};
+            if (auto m = materials::find(name)) {
+                (void)m;
+            }
+            for (const auto& o : objects) {
+                if ((o.material.empty() ? "Unspecified" : o.material) == name) {
+                    col = o.color;
+                    break;
+                }
+            }
+            model << "      <base name=\"" << xml_escape(name) << "\" displaycolor=\""
+                  << color_hex(col) << "\"/>\n";
         }
-        model << "        </vertices>\n        <triangles>\n";
-        for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-            model << "          <triangle v1=\"" << mesh.indices[i] << "\" v2=\""
-                  << mesh.indices[i + 1] << "\" v3=\"" << mesh.indices[i + 2] << "\"/>\n";
+        model << "    </basematerials>\n";
+        model << "    <m:colorgroup id=\"2\">\n";
+        for (const auto& name : mat_names) {
+            std::array<float, 3> col{0.66f, 0.67f, 0.70f};
+            for (const auto& o : objects) {
+                if ((o.material.empty() ? "Unspecified" : o.material) == name) {
+                    col = o.color;
+                    break;
+                }
+            }
+            model << "      <m:color color=\"" << color_hex(col) << "\"/>\n";
         }
-        model << "        </triangles>\n      </mesh>\n    </object>\n  </resources>\n"
-              << "  <build><item objectid=\"1\"/></build>\n</model>\n";
-        const std::string xml = model.str();
-        const std::string ctypes =
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
-            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
-            "<Default Extension=\"rels\" "
-            "ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
-            "<Default Extension=\"model\" "
-            "ContentType=\"application/vnd.ms-package.3dmanufacturing-3dmodel+xml\"/>"
-            "</Types>";
-        const std::string rels =
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
-            "<Relationship Target=\"/3D/3dmodel.model\" Id=\"rel0\" "
-            "Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\"/>"
-            "</Relationships>";
-        mz_zip_archive zip{};
-        if (!mz_zip_writer_init_file(&zip, path.c_str(), 0)) {
-            set_err(err, "cannot create " + path);
-            return false;
+        model << "    </m:colorgroup>\n";
+        int oid = 3;
+        std::vector<int> object_ids;
+        object_ids.reserve(objects.size());
+        for (const auto& o : objects) {
+            if (o.mesh.indices.empty()) {
+                object_ids.push_back(-1);
+                continue;
+            }
+            const int pi = mat_index(o.material.empty() ? "Unspecified" : o.material);
+            model << "    <object id=\"" << oid << "\" type=\"model\" name=\""
+                  << xml_escape(o.name) << "\" pid=\"1\" pindex=\"" << pi << "\">\n";
+            write_mesh_xml(model, o.mesh);
+            model << "    </object>\n";
+            object_ids.push_back(oid);
+            ++oid;
         }
-        auto add = [&](const char* name, const std::string& data) {
-            return mz_zip_writer_add_mem(&zip, name, data.data(), data.size(),
-                                         MZ_DEFAULT_COMPRESSION) == MZ_TRUE;
-        };
-        bool ok = add("[Content_Types].xml", ctypes) && add("_rels/.rels", rels) &&
-                  add("3D/3dmodel.model", xml);
-        ok = ok && mz_zip_writer_finalize_archive(&zip) == MZ_TRUE;
-        mz_zip_writer_end(&zip);
-        if (!ok) {
-            set_err(err, "3MF zip write failed");
-            std::remove(path.c_str());
-            return false;
+        model << "  </resources>\n  <build>\n";
+        for (size_t i = 0; i < objects.size(); ++i) {
+            if (object_ids[i] < 0) continue;
+            model << "    <item objectid=\"" << object_ids[i] << "\" transform=\""
+                  << trsf_attr(objects[i].trsf) << "\"/>\n";
         }
-        if (err) err->clear();
-        return true;
+        model << "  </build>\n</model>\n";
+        return write_3mf_zip(path, model.str(), err);
     } catch (const std::exception& e) {
         set_err(err, std::string("3MF export: ") + e.what());
         return false;
@@ -664,25 +891,43 @@ bool export_3mf_for_body(const Document& doc, const EntityId& body, const std::s
             return false;
         }
         std::ostringstream model;
-        model << std::setprecision(17);
         model << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
               << "<model unit=\"millimeter\" "
-              << "xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n"
-              << "  <metadata name=\"sx:bed\">" << ps.bed_x << "x" << ps.bed_y << "x"
-              << ps.bed_z << "</metadata>\n"
-              << "  <metadata name=\"sx:layer\">" << ps.layer_height << "</metadata>\n"
-              << "  <metadata name=\"sx:min_wall\">" << ps.min_wall << "</metadata>\n"
+              << "xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\" "
+              << "xmlns:m=\"http://schemas.microsoft.com/3dmanufacturing/material/2015/02\" "
+              << "xmlns:sx=\"https://solid.express/3mf/2026\">\n"
+              << "  <metadata name=\"sx:bed\">";
+        append_ascii_num(model, ps.bed_x);
+        model << "x";
+        append_ascii_num(model, ps.bed_y);
+        model << "x";
+        append_ascii_num(model, ps.bed_z);
+        model << "</metadata>\n  <metadata name=\"sx:layer\">";
+        append_ascii_num(model, ps.layer_height);
+        model << "</metadata>\n  <metadata name=\"sx:min_wall\">";
+        append_ascii_num(model, ps.min_wall);
+        model << "</metadata>\n"
               << "  <resources>\n    <object id=\"1\" type=\"model\">\n      <mesh>\n"
               << "        <vertices>\n";
         for (size_t i = 0; i + 2 < mesh.positions.size(); i += 3) {
             const auto p = xform(mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]);
-            model << "          <vertex x=\"" << p[0] << "\" y=\"" << p[1] << "\" z=\""
-                  << p[2] << "\"/>\n";
+            model << "          <vertex x=\"";
+            append_ascii_num(model, p[0]);
+            model << "\" y=\"";
+            append_ascii_num(model, p[1]);
+            model << "\" z=\"";
+            append_ascii_num(model, p[2]);
+            model << "\"/>\n";
         }
         model << "        </vertices>\n        <triangles>\n";
         for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-            model << "          <triangle v1=\"" << mesh.indices[i] << "\" v2=\""
-                  << mesh.indices[i + 1] << "\" v3=\"" << mesh.indices[i + 2] << "\"/>\n";
+            model << "          <triangle v1=\"";
+            append_ascii_u32(model, mesh.indices[i]);
+            model << "\" v2=\"";
+            append_ascii_u32(model, mesh.indices[i + 1]);
+            model << "\" v3=\"";
+            append_ascii_u32(model, mesh.indices[i + 2]);
+            model << "\"/>\n";
         }
         model << "        </triangles>\n      </mesh>\n    </object>\n  </resources>\n"
               << "  <build><item objectid=\"1\"/></build>\n</model>\n";

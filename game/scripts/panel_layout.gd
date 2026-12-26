@@ -203,6 +203,8 @@ func _collect() -> Array:
 	_add_edge(out, "ViewHud", m.get("view_hud"), "br", 85)
 	_add_float(out, "Assembly", m.get("assembly_panel"), "br", 55, true)
 	_add_float(out, "Interference", _named(m, "InterferencePanel"), "tr", 45, true)
+	_add_float(out, "PrintChecks", _named(m, "PrintChecksPanel"), "tr", 44, true)
+	_add_float(out, "PrintFit", _named(m, "PrintFitPanel"), "tr", 43, true)
 	_add_float(out, "Timeline", m.get("timeline"), "tl", 50, true)
 	_add_float(out, "Variables", m.get("variables_panel"), "tr", 40, true)
 	var pal: Control = _named(m, "CommandPalette")
@@ -677,6 +679,13 @@ func _update_mode_overlays() -> void:
 		_main.print_strip.visible = _main._work_mode == WORK_FORM
 		if _main._work_mode == WORK_FORM and _main.print_strip.has_method("sync_from_doc"):
 			_main.print_strip.sync_from_doc()
+		var checks = _named(_main, "PrintChecksPanel")
+		var fitp = _named(_main, "PrintFitPanel")
+		if _main._work_mode != WORK_FORM:
+			if checks is Control:
+				(checks as Control).visible = false
+			if fitp is Control:
+				(fitp as Control).visible = false
 	if _main.view != null and _main.view.has_method("set_print_preview"):
 		_main.view.call("set_print_preview", _main._work_mode == WORK_FORM)
 	if _main.cam_rail != null:

@@ -9,6 +9,7 @@
 #include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
+#include <godot_cpp/variant/variant.hpp>
 
 #include <functional>
 #include <memory>
@@ -118,8 +119,10 @@ public:
     bool set_body_color(const godot::String& body_id, const godot::Color& color);
     godot::Color get_body_color(const godot::String& body_id) const;
     bool set_body_material(const godot::String& body_id, const godot::String& material);
+    bool set_instance_material(const godot::String& instance_id, const godot::String& material);
     godot::String body_material(const godot::String& body_id) const;
     godot::Array material_list() const;
+    godot::Dictionary material_card(const godot::String& name_or_id) const;
 
     // --- configurations (named variable-table snapshots) ---
     bool save_configuration(const godot::String& name);
@@ -492,6 +495,14 @@ public:
     godot::Dictionary print_setup() const;
     void set_print_setup(const godot::Dictionary& setup);
     void set_print_min_wall(double mm);
+    godot::Array list_fit_profiles() const;
+    godot::Dictionary get_fit_profile(const godot::String& id) const;
+    bool set_fit_profile(const godot::Dictionary& profile);
+    godot::Dictionary print_check_overhangs(double overhang_deg);
+    godot::Dictionary print_check_min_wall(double min_wall_mm);
+    godot::Array print_detect_bed_faces() const;
+    godot::Array print_check_clearance() const;
+    bool print_set_orientation(const godot::Variant& rot_or_face);
     godot::Array thread_table() const;
     godot::Dictionary thread_spec(const godot::String& designation) const;
 

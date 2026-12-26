@@ -17,6 +17,7 @@
 #include "sx/joints.hpp"
 #include "sx/log.hpp"
 #include "sx/mates.hpp"
+#include "sx/print_profile.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sketch3d.hpp"
 #include "sx/xref.hpp"
@@ -126,6 +127,13 @@ bool save_sxp(const Document& doc, const std::string& path, std::string* err) {
     ok = ok && add("sketches3d.json", json(doc.sketches3d()).dump(2));
     ok = ok && add("pdm.json", json(doc.pdm_entries()).dump(2));
     ok = ok && add("print.json", json(doc.print_setup()).dump(2));
+    {
+        json pj;
+        pj["active"] = doc.active_fit_profile_id();
+        pj["profiles"] = json::array();
+        for (const auto& p : doc.fit_profiles()) pj["profiles"].push_back(p);
+        ok = ok && add("print_profiles.json", pj.dump(2));
+    }
     ok = ok && add("manifest.json", manifest.dump(2));
     ok = ok && mz_zip_writer_finalize_archive(&zip) == MZ_TRUE;
     mz_zip_writer_end(&zip);
@@ -416,6 +424,13 @@ bool load_sxp(Document& doc, const std::string& path, std::string* err) {
     });
     load_optional("print.json", [&](const json& j) {
         doc.restore_print_setup(j.get<PrintSetup>());
+    });
+    load_optional("print_profiles.json", [&](const json& j) {
+        std::vector<PrinterFitProfile> profiles;
+        if (j.contains("profiles") && j["profiles"].is_array()) {
+            for (const auto& jp : j["profiles"]) profiles.push_back(jp.get<PrinterFitProfile>());
+        }
+        doc.restore_fit_profiles(std::move(profiles), j.value("active", ""));
     });
     load_optional("pdm.json", [&](const json& j) {
         std::vector<std::pair<std::string, uint64_t>> entries;

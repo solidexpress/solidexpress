@@ -72,10 +72,20 @@ TEST_CASE("3MF of two instances 100 mm apart spans the gap", "[assembly][export]
     double mn[3]{}, mx[3]{};
     REQUIRE(mesh_bbox(mf.path, mn, mx));
     const double dx = mx[0] - mn[0];
-    // Stacked sources at identity span ~10. Placed instances span ~110.
-    REQUIRE(dx >= 90.0);
-    CHECK(mn[0] == Approx(0.0).margin(0.5));
-    CHECK(mx[0] == Approx(110.0).margin(0.5));
+    // Local meshes stay ~10 mm. Build-item transforms place the second instance
+    // 100 mm away; world span is recovered from <item transform>.
+    mz_zip_archive zip{};
+    REQUIRE(mz_zip_reader_init_file(&zip, mf.path.c_str(), 0));
+    size_t sz = 0;
+    void* p = mz_zip_reader_extract_file_to_heap(&zip, "3D/3dmodel.model", &sz, 0);
+    REQUIRE(p != nullptr);
+    const std::string xml(static_cast<char*>(p), sz);
+    mz_free(p);
+    mz_zip_reader_end(&zip);
+    CHECK(xml.find("<object") != std::string::npos);
+    CHECK(xml.find("transform=") != std::string::npos);
+    CHECK(xml.find("100") != std::string::npos);
+    CHECK(dx == Approx(10.0).margin(1.0));
 }
 
 TEST_CASE("part 3MF without instances stays body-at-identity", "[assembly][export]") {

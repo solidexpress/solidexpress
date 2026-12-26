@@ -262,7 +262,7 @@ One pass at a time, one agent per pass. Full list: `docs/plan/ROADMAP.md` Stage 
 | 9 | F7 Handles (DragRuler, Press-Pull, triad) | Foundation | Planned |
 | 10 | F8 Splines + exactness II | Foundation | Planned |
 | 11 | F9 AKI: assembly kinematics and interference | Foundation | Planned |
-| 12 | F10 Print foundation (Profile, PrintChecks, materials, 3MF) | Foundation | Planned |
+| 12 | F10 Print foundation (Profile, PrintChecks, materials, 3MF) | Foundation | In progress (`cursor/foundation-f10-print-3mf-20261225`) |
 | 13 | R10 Clearance gauge → calibrated Profile (old 12) | Rung | Planned |
 | 14 | R11 C-clamp, printable (old 10) | Rung | Planned |
 | 15 | R12 Needle-nose pliers (old 11) | Rung | Planned |

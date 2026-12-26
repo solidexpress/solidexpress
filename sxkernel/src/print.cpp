@@ -21,14 +21,29 @@
 #include <gp_Pnt.hxx>
 #include <gp_Vec.hxx>
 
+#include <algorithm>
 #include <cmath>
-#include <sstream>
+#include <cstdint>
+#include <cstdio>
 #include <vector>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+#include <gp_Ax1.hxx>
+#include <gp_Trsf.hxx>
 
 #include <nlohmann/json.hpp>
 
+#include "sx/aki.hpp"
 #include "sx/document.hpp"
 #include "sx/entity.hpp"
+#include "sx/instances.hpp"
+#include "sx/print_profile.hpp"
+#include "sx/tessellate.hpp"
+
+#include <simcore.h>
 
 namespace sx {
 namespace {
@@ -80,7 +95,9 @@ double ray_thickness(const TopoDS_Shape& solid, const gp_Pnt& mid, const gp_Dir&
         const double w = isect.WParameter(i);
         if (w > 1e-4 && w < best) best = w;
     }
-    return best > 1.0e8 ? 0.0 : best;
+    // Ray starts 1e-3 inside the solid; add that inset back so a 1.2 mm
+    // plate is not reported as 1.199 mm (which would fail min_wall 1.2).
+    return best > 1.0e8 ? 0.0 : best + 1e-3;
 }
 
 std::array<double, 9> rot_from_axes(const std::array<double, 3>& x,
@@ -161,32 +178,64 @@ PrintReport analyze_with(const Document& doc, const EntityId& body, const PrintS
     const double sin_th = std::sin(setup.overhang_deg * 3.14159265358979323846 / 180.0);
     double min_t = 1e9;
     double over_a = 0.0;
+    double total_a = 0.0;
+    double bed_a = 0.0;
     // Map faces to a stable OCCT order that matches Body::subshape_ids.
     sx::occt::ShapeIndexedMap faces;
     TopExp::MapShapes(b->shape, TopAbs_FACE, faces);
     const auto& face_ids = b->subshape_ids.at(EntityKind::Face);
     r.thin_faces.clear();
     r.overhang_face_areas.clear();
+    r.wall_violations.clear();
+    r.bed_faces.clear();
+    const double cx = 0.5 * (px0 + px1);
+    const double cy = 0.5 * (py0 + py1);
+    const double half_diag = 0.5 * std::hypot(r.bbox_x, r.bbox_y) + 1e-9;
     for (int fi = 1; fi <= faces.Extent(); ++fi) {
         const TopoDS_Face f = TopoDS::Face(faces(fi));
         const gp_Pnt mid = face_mid(f);
         const gp_Dir n = face_normal(f);
         const double t = ray_thickness(b->shape, mid, n);
         if (t > 1e-6 && t < min_t) min_t = t;
-        // Paint: flag thin faces.
+        const EntityId fid = face_ids[static_cast<size_t>(fi - 1)];
         if (t > 1e-6 && t + 1e-6 < setup.min_wall) {
-            r.thin_faces.push_back(face_ids[static_cast<size_t>(fi - 1)]);
+            r.thin_faces.push_back(fid);
+            WallViolation v;
+            v.body = body;
+            v.face = fid;
+            v.thickness_mm = t;
+            v.position = {mid.X(), mid.Y(), mid.Z()};
+            r.wall_violations.push_back(v);
         }
 
         const auto n_p = mul(setup.rot, {n.X(), n.Y(), n.Z()});
         const auto m_p = mul(setup.rot, {mid.X(), mid.Y(), mid.Z()});
+        const double a = face_area(f);
+        total_a += a;
         const bool on_bed = std::abs(m_p[2] - pz0) < 1e-3;
+        if (on_bed) bed_a += a;
         if (!on_bed && n_p[2] < -sin_th) {
-            const double a = face_area(f);
             over_a += a;
-            r.overhang_face_areas.emplace_back(face_ids[static_cast<size_t>(fi - 1)], a);
+            r.overhang_face_areas.emplace_back(fid, a);
+        }
+        BRepAdaptor_Surface adapt(f);
+        if (adapt.GetType() == GeomAbs_Plane && n_p[2] < -0.95) {
+            BedFaceCandidate bf;
+            bf.body = body;
+            bf.face = fid;
+            bf.area_mm2 = a;
+            bf.normal = {n.X(), n.Y(), n.Z()};
+            bf.centroid = {mid.X(), mid.Y(), mid.Z()};
+            const double off = std::hypot(m_p[0] - cx, m_p[1] - cy);
+            bf.stability = a * (1.0 - std::min(1.0, off / half_diag));
+            r.bed_faces.push_back(bf);
         }
     }
+    std::sort(r.bed_faces.begin(), r.bed_faces.end(),
+              [](const BedFaceCandidate& a, const BedFaceCandidate& b) {
+                  if (a.area_mm2 != b.area_mm2) return a.area_mm2 > b.area_mm2;
+                  return a.stability > b.stability;
+              });
     const double aabb_min = std::min(r.bbox_x, std::min(r.bbox_y, r.height));
     // Face midpoints can sit in a hole; ray thickness then reports a long
     // chord across the remaining rim. Cap by the AABB thin axis so a 5 mm
@@ -197,18 +246,19 @@ PrintReport analyze_with(const Document& doc, const EntityId& body, const PrintS
         min_t = std::min(min_t, aabb_min);
     r.min_wall = min_t;
     r.overhang_area = over_a;
+    r.overhang_face_count = static_cast<int>(r.overhang_face_areas.size());
+    r.total_face_area = total_a;
+    const double denom = std::max(1e-9, total_a - bed_a);
+    r.support_area_pct = 100.0 * over_a / denom;
     r.wall_ok = r.min_wall + 1e-6 >= setup.min_wall;
     r.overhang_ok = over_a < 1e-3;
 
-    std::ostringstream ss;
-    ss.setf(std::ios::fixed);
-    ss.precision(2);
-    ss << "min wall " << r.min_wall << " mm";
-    if (!r.wall_ok) ss << " (thin)";
-    ss << " · overhang " << r.overhang_area << " mm²";
-    ss << (r.fits_bed ? " · fits bed" : " · off bed");
-    ss << " · nozzle " << setup.nozzle_mm << " mm";
-    r.digest = ss.str();
+    char digest[256];
+    std::snprintf(digest, sizeof(digest),
+                  "min wall %.2f mm%s · overhang %.2f mm² · support %.2f%%%s · nozzle %.2f mm",
+                  r.min_wall, r.wall_ok ? "" : " (thin)", r.overhang_area, r.support_area_pct,
+                  r.fits_bed ? " · fits bed" : " · off bed", setup.nozzle_mm);
+    r.digest = digest;
     return r;
 }
 
@@ -216,6 +266,10 @@ PrintReport analyze_with(const Document& doc, const EntityId& body, const PrintS
 
 PrintReport print_analyze(const Document& doc, const EntityId& body) {
     return analyze_with(doc, body, doc.print_setup());
+}
+
+PrintReport print_analyze_with(const Document& doc, const EntityId& body, const PrintSetup& setup) {
+    return analyze_with(doc, body, setup);
 }
 
 PrintReport print_orient(Document& doc, const EntityId& body) {
@@ -235,6 +289,235 @@ PrintReport print_orient(Document& doc, const EntityId& body) {
     }
     doc.set_print_setup(best);
     return best_r;
+}
+
+gp_Trsf print_rotation_trsf(const PrintSetup& s) {
+    gp_Trsf t;
+    t.SetValues(s.rot[0], s.rot[1], s.rot[2], 0, s.rot[3], s.rot[4], s.rot[5], 0, s.rot[6],
+                s.rot[7], s.rot[8], 0);
+    return t;
+}
+
+namespace {
+
+PrintReport merge_body_reports(const Document& doc, const PrintSetup& setup) {
+    PrintReport acc;
+    acc.wall_ok = true;
+    acc.overhang_ok = true;
+    acc.fits_bed = true;
+    acc.min_wall = 1e9;
+    bool any = false;
+    for (const auto& id : doc.body_ids()) {
+        PrintReport one = analyze_with(doc, id, setup);
+        if (one.digest == "No solid to print") continue;
+        any = true;
+        acc.min_wall = std::min(acc.min_wall, one.min_wall);
+        acc.overhang_area += one.overhang_area;
+        acc.overhang_face_count += one.overhang_face_count;
+        acc.total_face_area += one.total_face_area;
+        acc.height = std::max(acc.height, one.height);
+        acc.bbox_x = std::max(acc.bbox_x, one.bbox_x);
+        acc.bbox_y = std::max(acc.bbox_y, one.bbox_y);
+        acc.fits_bed = acc.fits_bed && one.fits_bed;
+        acc.wall_ok = acc.wall_ok && one.wall_ok;
+        acc.overhang_ok = acc.overhang_ok && one.overhang_ok;
+        acc.thin_faces.insert(acc.thin_faces.end(), one.thin_faces.begin(), one.thin_faces.end());
+        acc.overhang_face_areas.insert(acc.overhang_face_areas.end(), one.overhang_face_areas.begin(),
+                                       one.overhang_face_areas.end());
+        acc.wall_violations.insert(acc.wall_violations.end(), one.wall_violations.begin(),
+                                   one.wall_violations.end());
+        acc.bed_faces.insert(acc.bed_faces.end(), one.bed_faces.begin(), one.bed_faces.end());
+    }
+    if (!any) {
+        acc.min_wall = 0;
+        acc.digest = "No solid to print";
+        acc.wall_ok = false;
+        acc.fits_bed = false;
+        return acc;
+    }
+    std::sort(acc.bed_faces.begin(), acc.bed_faces.end(),
+              [](const BedFaceCandidate& a, const BedFaceCandidate& b) {
+                  if (a.area_mm2 != b.area_mm2) return a.area_mm2 > b.area_mm2;
+                  return a.stability > b.stability;
+              });
+    acc.support_area_pct =
+        acc.total_face_area > 1e-9 ? 100.0 * acc.overhang_area / acc.total_face_area : 0.0;
+    acc.digest = analyze_with(doc, doc.body_ids().front(), setup).digest;
+    return acc;
+}
+
+std::string classify_print_gap(double dist, bool clash, double too_tight_mm) {
+    if (clash || dist < 0.0) return "clash";
+    if (dist + 1e-9 < too_tight_mm) return "too_tight";
+    return "ok";
+}
+
+}  // namespace
+
+PrintReport print_check_overhangs(const Document& doc, double overhang_deg) {
+    PrintSetup s = doc.print_setup();
+    if (overhang_deg > 0.0) s.overhang_deg = overhang_deg;
+    return merge_body_reports(doc, s);
+}
+
+PrintReport print_check_min_wall(const Document& doc, double min_wall_mm) {
+    PrintSetup s = doc.print_setup();
+    if (min_wall_mm > 0.0) s.min_wall = min_wall_mm;
+    else s.min_wall = doc.active_fit_profile().min_wall_mm;
+    return merge_body_reports(doc, s);
+}
+
+std::vector<BedFaceCandidate> print_detect_bed_faces(const Document& doc) {
+    return merge_body_reports(doc, doc.print_setup()).bed_faces;
+}
+
+std::vector<PrintClearancePair> print_check_clearance(const Document& doc) {
+    std::vector<PrintClearancePair> out;
+    const double too_tight = 2.0 * doc.active_fit_profile().snug_mm;
+    auto push = [&](const EntityId& a, const EntityId& b, double dist, bool clash) {
+        PrintClearancePair p;
+        p.a = a;
+        p.b = b;
+        p.distance_mm = dist;
+        p.cls = classify_print_gap(dist, clash, too_tight);
+        out.push_back(p);
+    };
+    if (doc.instances().size() >= 2) {
+        auto report = instance_interference(doc, 0.0, too_tight);
+        for (const auto& c : report.pairs) {
+            std::string cls = "ok";
+            if (c.cls == PairClass::Clash) cls = "clash";
+            else if (c.distance_mm + 1e-9 < too_tight) cls = "too_tight";
+            PrintClearancePair p;
+            p.a = c.a;
+            p.b = c.b;
+            p.distance_mm = c.distance_mm;
+            p.cls = cls;
+            out.push_back(p);
+        }
+        return out;
+    }
+    const auto ids = doc.body_ids();
+    if (ids.size() < 2) return out;
+    const PrintSetup& ps = doc.print_setup();
+    const double lin = ps.mesh_linear > 0 ? ps.mesh_linear : 0.05;
+    const double ang = ps.mesh_angular > 0 ? ps.mesh_angular : 0.15;
+    struct Mesh {
+        EntityId id;
+        std::vector<double> v;
+        std::vector<uint32_t> t;
+    };
+    std::vector<Mesh> meshes;
+    for (const auto& id : ids) {
+        try {
+            PrintTriMesh m = tessellate_print(doc, id, lin, ang);
+            Mesh mm;
+            mm.id = id;
+            mm.v = m.positions;
+            mm.t = m.indices;
+            meshes.push_back(std::move(mm));
+        } catch (...) {
+        }
+    }
+    std::sort(meshes.begin(), meshes.end(),
+              [](const Mesh& a, const Mesh& b) { return a.id.str() < b.id.str(); });
+    for (size_t i = 0; i < meshes.size(); ++i) {
+        for (size_t j = i + 1; j < meshes.size(); ++j) {
+            double dist = 0.0;
+            int32_t clash = 0;
+            auto ia = meshes[i].t;
+            auto ib = meshes[j].t;
+            // tessellate indices are a triangle list; simcore wants triangle count.
+            if (simcore_mesh_clearance(meshes[i].v.data(), meshes[i].v.size() / 3, ia.data(),
+                                       ia.size() / 3, meshes[j].v.data(), meshes[j].v.size() / 3,
+                                       ib.data(), ib.size() / 3, &dist, &clash) != SIMCORE_OK)
+                continue;
+            push(meshes[i].id, meshes[j].id, dist, clash != 0);
+        }
+    }
+    return out;
+}
+
+bool print_set_orientation_rot(Document& doc, const std::array<double, 9>& rot) {
+    PrintSetup s = doc.print_setup();
+    s.rot = rot;
+    doc.set_print_setup(s);
+    return true;
+}
+
+bool print_set_orientation_face(Document& doc, const EntityId& face) {
+    TopoDS_Shape sh = doc.resolve(face);
+    if (sh.IsNull() || sh.ShapeType() != TopAbs_FACE) return false;
+    const TopoDS_Face f = TopoDS::Face(sh);
+    const gp_Dir n = face_normal(f);
+    gp_Dir from = n;
+    gp_Dir to(0, 0, -1);
+    gp_Trsf t;
+    if (from.IsParallel(to, 1e-9)) {
+        if (from.Dot(to) < 0.0) {
+            t.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(1, 0, 0)), M_PI);
+        }
+    } else {
+        gp_Vec axis = gp_Vec(from).Crossed(gp_Vec(to));
+        const double ang = from.Angle(to);
+        t.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(axis)), ang);
+    }
+    std::array<double, 9> rot{};
+    rot[0] = t.Value(1, 1);
+    rot[1] = t.Value(1, 2);
+    rot[2] = t.Value(1, 3);
+    rot[3] = t.Value(2, 1);
+    rot[4] = t.Value(2, 2);
+    rot[5] = t.Value(2, 3);
+    rot[6] = t.Value(3, 1);
+    rot[7] = t.Value(3, 2);
+    rot[8] = t.Value(3, 3);
+    return print_set_orientation_rot(doc, rot);
+}
+
+nlohmann::json print_report_json(const PrintReport& r) {
+    nlohmann::json thin = nlohmann::json::array();
+    for (const auto& id : r.thin_faces) thin.push_back(id.str());
+    nlohmann::json over = nlohmann::json::array();
+    for (const auto& p : r.overhang_face_areas)
+        over.push_back({{"id", p.first.str()}, {"area_mm2", p.second}});
+    nlohmann::json walls = nlohmann::json::array();
+    for (const auto& v : r.wall_violations) {
+        walls.push_back({{"body", v.body.str()},
+                         {"face", v.face.str()},
+                         {"thickness_mm", v.thickness_mm},
+                         {"position", v.position}});
+    }
+    nlohmann::json beds = nlohmann::json::array();
+    for (const auto& b : r.bed_faces) {
+        beds.push_back({{"body", b.body.str()},
+                        {"face", b.face.str()},
+                        {"area_mm2", b.area_mm2},
+                        {"stability", b.stability},
+                        {"normal", b.normal},
+                        {"centroid", b.centroid}});
+    }
+    nlohmann::json clr = nlohmann::json::array();
+    for (const auto& c : r.clearance) {
+        clr.push_back(
+            {{"a", c.a.str()}, {"b", c.b.str()}, {"class", c.cls}, {"distance_mm", c.distance_mm}});
+    }
+    return {{"min_wall", r.min_wall},
+            {"overhang_area", r.overhang_area},
+            {"support_area_pct", r.support_area_pct},
+            {"overhang_face_count", r.overhang_face_count},
+            {"height", r.height},
+            {"bbox_x", r.bbox_x},
+            {"bbox_y", r.bbox_y},
+            {"fits_bed", r.fits_bed},
+            {"wall_ok", r.wall_ok},
+            {"overhang_ok", r.overhang_ok},
+            {"digest", r.digest},
+            {"thin_faces", thin},
+            {"overhang_faces", over},
+            {"wall_violations", walls},
+            {"bed_faces", beds},
+            {"clearance", clr}};
 }
 
 void to_json(nlohmann::json& j, const PrintSetup& s) {

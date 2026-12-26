@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from sxdrive import SxError
 from walk.chrome import WalkChrome
 
 # Vertical corner → view key (FilletPick.CORNERS / WP6).
@@ -420,7 +421,13 @@ class WalkUI03(WalkChrome):
 
     def pixel_at(self, model) -> list[int] | None:
         screen = self.project_model(model)
-        reply = self.d.pixels([screen])
+        try:
+            reply = self.d.pixels([screen])
+        except SxError:
+            # Dummy / CPU renderer: ViewportTexture.get_image() is null.
+            return None
+        if reply.get("error"):
+            return None
         pixels = reply.get("pixels") or []
         if not pixels:
             return None

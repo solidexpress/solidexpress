@@ -42,6 +42,7 @@
 #include "sx/curves.hpp"
 #include "sx/document.hpp"
 #include "sx/interop.hpp"
+#include "sx/print_profile.hpp"
 #include "sx/log.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sheet_metal.hpp"
@@ -52,6 +53,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 using nlohmann::json;
 
@@ -75,7 +77,16 @@ bool apply_hole(ApplyCtx& ctx) {
                 // onto circular holes — that belongs on hex/slot only.
                 std::string htype = params.value("type", "simple");
                 double diameter = 0.0;
-                if (params.contains("nominal")) {
+                std::optional<FitClass> named_fit;
+                if (params.contains("fit") && params["fit"].is_string())
+                    named_fit = parse_fit_class(params["fit"].get<std::string>());
+                if (named_fit) {
+                    const double nominal = params.contains("nominal")
+                                               ? num_param(params, "nominal", 0.0, env)
+                                               : num_param(params, "diameter", 0.0, env);
+                    diameter =
+                        nominal + doc.active_fit_profile().hole_diameter_addend_mm(*named_fit);
+                } else if (params.contains("nominal")) {
                     const double nominal = num_param(params, "nominal", 0.0, env);
                     double comp = 0.0;
                     if (auto it = env.find("hole_compensation"); it != env.end())

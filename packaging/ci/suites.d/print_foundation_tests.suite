@@ -1,0 +1,2 @@
+script=tests/run_print_foundation_tests.gd
+tier=ci

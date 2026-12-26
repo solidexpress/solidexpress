@@ -5,7 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <sstream>
+#include <cstdio>
 #include <type_traits>
 
 #include "sx/cards.hpp"
@@ -44,16 +44,20 @@ EntityId datum_entity_id(const Datum& d) {
 }
 
 std::string format_vec3(const std::array<double, 3>& v) {
-    std::ostringstream os;
-    os << '(' << v[0] << ", " << v[1] << ", " << v[2] << ')';
-    return os.str();
+    // snprintf: lavapipe/LLVM has been seen to corrupt iostream locale
+    // constructors during headed Vulkan startup (upsert_card_for_datum).
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "(%.9g, %.9g, %.9g)", v[0], v[1], v[2]);
+    return std::string(buf);
 }
 
 }  // namespace
 
 Document::Document()
     : cards_(std::make_unique<CardRegistry>()),
-      graph_(std::make_unique<FeatureGraph>()) {
+      graph_(std::make_unique<FeatureGraph>()),
+      fit_profiles_(default_fit_profiles()),
+      active_fit_profile_id_(default_fit_profile().id) {
     // Wave 6.2: seed built-in print/config variables for new documents (mm).
     // These are user-editable and serialize with the graph.
     // Do this only for fresh documents; loaders use restore paths that replace the graph.
@@ -167,8 +171,19 @@ void Document::rebind_topo_snapshot() {
 
 bool Document::set_body_material(const EntityId& body_id, const std::string& material) {
     Body* b = body_mut(body_id);
-    if (!b || !materials::find(material)) return false;
-    b->material = material;
+    auto mat = materials::find(material);
+    if (!b || !mat) return false;
+    b->material = mat->name;
+    bump_revision();
+    return true;
+}
+
+bool Document::set_instance_material(const EntityId& instance_id, const std::string& material) {
+    auto it = instance_index_.find(instance_id);
+    if (it == instance_index_.end()) return false;
+    auto mat = materials::find(material);
+    if (!mat) return false;
+    instances_[it->second].material = mat->name;
     bump_revision();
     return true;
 }
@@ -912,6 +927,68 @@ void Document::set_print_setup(PrintSetup s) {
 
 void Document::restore_print_setup(PrintSetup s) {
     print_setup_ = std::move(s);
+}
+
+namespace {
+
+void apply_profile_to_setup(PrintSetup& s, const PrinterFitProfile& p) {
+    s.min_wall = p.min_wall_mm;
+    s.nozzle_mm = p.nozzle_mm;
+    s.layer_height = p.layer_height_mm;
+    s.overhang_deg = p.overhang_limit_deg;
+}
+
+}  // namespace
+
+const PrinterFitProfile& Document::active_fit_profile() const {
+    for (const auto& p : fit_profiles_) {
+        if (p.id == active_fit_profile_id_) return p;
+    }
+    static const PrinterFitProfile kFallback = default_fit_profile();
+    return fit_profiles_.empty() ? kFallback : fit_profiles_.front();
+}
+
+bool Document::set_active_fit_profile(const std::string& id, bool regenerate) {
+    auto it = std::find_if(fit_profiles_.begin(), fit_profiles_.end(),
+                           [&](const PrinterFitProfile& p) { return p.id == id; });
+    if (it == fit_profiles_.end()) return false;
+    active_fit_profile_id_ = id;
+    apply_profile_to_setup(print_setup_, *it);
+    bump_revision();
+    if (regenerate) {
+        std::string err;
+        graph_->regenerate(*this, &err);
+    }
+    return true;
+}
+
+bool Document::upsert_fit_profile(PrinterFitProfile p, bool regenerate) {
+    if (p.id.empty()) p.id = p.printer + ":" + p.filament;
+    auto it = std::find_if(fit_profiles_.begin(), fit_profiles_.end(),
+                           [&](const PrinterFitProfile& q) { return q.id == p.id; });
+    if (it == fit_profiles_.end())
+        fit_profiles_.push_back(p);
+    else
+        *it = p;
+    const bool is_active = active_fit_profile_id_.empty() || active_fit_profile_id_ == p.id;
+    if (active_fit_profile_id_.empty()) active_fit_profile_id_ = p.id;
+    if (is_active) apply_profile_to_setup(print_setup_, p);
+    bump_revision();
+    if (regenerate && is_active) {
+        std::string err;
+        graph_->regenerate(*this, &err);
+    }
+    return true;
+}
+
+void Document::restore_fit_profiles(std::vector<PrinterFitProfile> profiles, std::string active_id) {
+    if (profiles.empty()) profiles = default_fit_profiles();
+    fit_profiles_ = std::move(profiles);
+    bool found = false;
+    for (const auto& p : fit_profiles_) {
+        if (p.id == active_id) found = true;
+    }
+    active_fit_profile_id_ = found ? std::move(active_id) : fit_profiles_.front().id;
 }
 
 }  // namespace sx

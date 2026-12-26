@@ -430,19 +430,46 @@ Color SxDocument::get_body_color(const String& body_id) const {
 bool SxDocument::set_body_material(const String& body_id, const String& material) {
     return doc_->set_body_material(parse_id(body_id), to_std(material));
 }
+bool SxDocument::set_instance_material(const String& instance_id, const String& material) {
+    return doc_->set_instance_material(parse_id(instance_id), to_std(material));
+}
 String SxDocument::body_material(const String& body_id) const {
     const sx::Body* b = doc_->body(parse_id(body_id));
     return b ? to_gd(b->material) : String();
 }
+static Dictionary material_to_dict(const sx::materials::Material& m) {
+    Dictionary d;
+    d["id"] = to_gd(m.id);
+    d["name"] = to_gd(m.name);
+    d["density_g_cm3"] = m.density_g_cm3;
+    d["category"] = to_gd(m.category);
+    d["standard"] = to_gd(m.standard);
+    d["youngs_modulus_mpa"] = m.youngs_modulus_mpa;
+    d["poissons_ratio"] = m.poissons_ratio;
+    d["source"] = to_gd(m.source);
+    if (m.hdt_c) d["hdt_c"] = *m.hdt_c;
+    if (m.e_xy_mpa) d["E_xy"] = *m.e_xy_mpa;
+    if (m.e_z_mpa) d["E_z"] = *m.e_z_mpa;
+    if (m.sigma_t_xy_mpa) d["sigma_t"] = *m.sigma_t_xy_mpa;
+    if (m.nu) d["nu"] = *m.nu;
+    PackedStringArray assumed;
+    for (const auto& f : m.assumed_fields) assumed.push_back(to_gd(f));
+    d["assumed_fields"] = assumed;
+    d["assumed"] = !m.assumed_fields.empty();
+    if (!m.print_anisotropy.is_null()) d["print_anisotropy"] = to_gd(m.print_anisotropy.dump());
+    if (!m.cnc_cutting.is_null()) d["cnc_cutting"] = to_gd(m.cnc_cutting.dump());
+    return d;
+}
+
 Array SxDocument::material_list() const {
     Array out;
-    for (const auto& m : sx::materials::standard()) {
-        Dictionary d;
-        d["name"] = to_gd(m.name);
-        d["density_g_cm3"] = m.density_g_cm3;
-        out.push_back(d);
-    }
+    for (const auto& m : sx::materials::standard()) out.push_back(material_to_dict(m));
     return out;
+}
+Dictionary SxDocument::material_card(const String& name_or_id) const {
+    auto m = sx::materials::find(to_std(name_or_id));
+    if (!m) return {};
+    return material_to_dict(*m);
 }
 bool SxDocument::save_configuration(const String& name) {
     return doc_->save_configuration(to_std(name));

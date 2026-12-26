@@ -436,6 +436,7 @@ nlohmann::json describe_document(const Document& doc) {
                         {"name", i.name},
                         {"source_body", i.source_body.str()},
                         {"translation", vec3a(i.translation)},
+                        {"material", i.material},
                         {"fixed", i.fixed}});
     }
     out["instances"] = inst;
@@ -449,6 +450,7 @@ nlohmann::json describe_document(const Document& doc) {
                          {"instance_a", m.instance_a.is_null() ? "" : m.instance_a.str()},
                          {"instance_b", m.instance_b.is_null() ? "" : m.instance_b.str()},
                          {"offset", m.offset},
+                         {"fit", m.fit},
                          {"flip", m.flip}});
     }
     out["mates"] = mates;
@@ -477,6 +479,9 @@ nlohmann::json describe_document(const Document& doc) {
     out["mate_count"] = static_cast<int>(doc.mates().size());
     out["joint_count"] = static_cast<int>(doc.joints().size());
     out["instance_count"] = static_cast<int>(doc.instances().size());
+    out["print_setup"] = doc.print_setup();
+    out["fit_profile"] = fit_profile_public_json(doc.active_fit_profile());
+    out["materials"] = materials::list_json();
     return out;
 }
 
@@ -735,6 +740,7 @@ nlohmann::json verify_spec(const Document& doc, const nlohmann::json& spec) {
         for (const auto& id : report.thin_faces) thin.push_back(id.str());
         out["print"] = {{"min_wall", report.min_wall},
                         {"overhang_area", report.overhang_area},
+                        {"support_area_pct", report.support_area_pct},
                         {"fits_bed", report.fits_bed},
                         {"thin_faces", thin},
                         {"digest", report.digest}};

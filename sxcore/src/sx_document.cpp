@@ -125,8 +125,11 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_body_color", "body_id"), &SxDocument::get_body_color);
     ClassDB::bind_method(D_METHOD("set_body_material", "body_id", "material"),
                          &SxDocument::set_body_material);
+    ClassDB::bind_method(D_METHOD("set_instance_material", "instance_id", "material"),
+                         &SxDocument::set_instance_material);
     ClassDB::bind_method(D_METHOD("body_material", "body_id"), &SxDocument::body_material);
     ClassDB::bind_method(D_METHOD("material_list"), &SxDocument::material_list);
+    ClassDB::bind_method(D_METHOD("material_card", "name_or_id"), &SxDocument::material_card);
     ClassDB::bind_method(D_METHOD("save_configuration", "name"), &SxDocument::save_configuration);
     ClassDB::bind_method(D_METHOD("activate_configuration", "name"),
                          &SxDocument::activate_configuration);
@@ -402,6 +405,18 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("print_setup"), &SxDocument::print_setup);
     ClassDB::bind_method(D_METHOD("set_print_setup", "setup"), &SxDocument::set_print_setup);
     ClassDB::bind_method(D_METHOD("set_print_min_wall", "mm"), &SxDocument::set_print_min_wall);
+    ClassDB::bind_method(D_METHOD("list_fit_profiles"), &SxDocument::list_fit_profiles);
+    ClassDB::bind_method(D_METHOD("get_fit_profile", "id"), &SxDocument::get_fit_profile,
+                         DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("set_fit_profile", "profile"), &SxDocument::set_fit_profile);
+    ClassDB::bind_method(D_METHOD("print_check_overhangs", "overhang_deg"),
+                         &SxDocument::print_check_overhangs, DEFVAL(-1.0));
+    ClassDB::bind_method(D_METHOD("print_check_min_wall", "min_wall_mm"),
+                         &SxDocument::print_check_min_wall, DEFVAL(-1.0));
+    ClassDB::bind_method(D_METHOD("print_detect_bed_faces"), &SxDocument::print_detect_bed_faces);
+    ClassDB::bind_method(D_METHOD("print_check_clearance"), &SxDocument::print_check_clearance);
+    ClassDB::bind_method(D_METHOD("print_set_orientation", "rot_or_face"),
+                         &SxDocument::print_set_orientation);
     ClassDB::bind_method(D_METHOD("thread_table"), &SxDocument::thread_table);
     ClassDB::bind_method(D_METHOD("thread_spec", "designation"), &SxDocument::thread_spec);
     ClassDB::bind_method(D_METHOD("describe_model_json"), &SxDocument::describe_model_json);

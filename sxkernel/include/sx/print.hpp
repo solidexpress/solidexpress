@@ -3,13 +3,16 @@
 // Orientation lives on the document; the design solid is not silently rotated.
 
 #include <array>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include <gp_Trsf.hxx>
 #include <nlohmann/json.hpp>
 
 #include "sx/ids.hpp"
+#include "sx/print_profile.hpp"
 
 namespace sx {
 
@@ -31,6 +34,29 @@ struct PrintSetup {
     double mesh_angular = 0.1;   // rad
 };
 
+struct WallViolation {
+    EntityId body;
+    EntityId face;
+    double thickness_mm = 0.0;
+    std::array<double, 3> position{0, 0, 0};
+};
+
+struct BedFaceCandidate {
+    EntityId body;
+    EntityId face;
+    double area_mm2 = 0.0;
+    double stability = 0.0;  // area * (1 - offset of centroid from bbox centre / half-diag)
+    std::array<double, 3> normal{0, 0, 1};
+    std::array<double, 3> centroid{0, 0, 0};
+};
+
+struct PrintClearancePair {
+    EntityId a;
+    EntityId b;
+    std::string cls;  // clash | too_tight | ok
+    double distance_mm = 0.0;
+};
+
 struct PrintReport {
     double min_wall = 0.0;
     double overhang_area = 0.0;
@@ -41,18 +67,33 @@ struct PrintReport {
     bool wall_ok = true;
     bool overhang_ok = true;
     std::string digest;
-    // --- Wave 6.3 paint data ---
-    // Faces whose local thickness is below PrintSetup::min_wall (ids in
-    // TopExp::MapShapes order for the owning body).
     std::vector<EntityId> thin_faces;
-    // Per-face overhang area (mm^2) for faces that exceed the overhang
-    // threshold (face normal steeper than overhang_deg away from up), keyed
-    // by face id. Faces not present have zero overhang area.
     std::vector<std::pair<EntityId, double>> overhang_face_areas;
+    double support_area_pct = 0.0;
+    int overhang_face_count = 0;
+    double total_face_area = 0.0;
+    std::vector<WallViolation> wall_violations;
+    std::vector<BedFaceCandidate> bed_faces;
+    std::vector<PrintClearancePair> clearance;
 };
 
 PrintReport print_analyze(const Document& doc, const EntityId& body);
+PrintReport print_analyze_with(const Document& doc, const EntityId& body, const PrintSetup& setup);
 PrintReport print_orient(Document& doc, const EntityId& body);
+
+// Document-wide checks (all bodies). overhang_deg < 0 uses PrintSetup / profile.
+PrintReport print_check_overhangs(const Document& doc, double overhang_deg = -1.0);
+PrintReport print_check_min_wall(const Document& doc, double min_wall_mm = -1.0);
+std::vector<BedFaceCandidate> print_detect_bed_faces(const Document& doc);
+std::vector<PrintClearancePair> print_check_clearance(const Document& doc);
+
+// Writes PrintSetup.rot so the named face lies on the bed (−Z in print space).
+bool print_set_orientation_face(Document& doc, const EntityId& face);
+bool print_set_orientation_rot(Document& doc, const std::array<double, 9>& rot);
+
+gp_Trsf print_rotation_trsf(const PrintSetup& s);
+
+nlohmann::json print_report_json(const PrintReport& r);
 
 void to_json(nlohmann::json& j, const PrintSetup& s);
 void from_json(const nlohmann::json& j, PrintSetup& s);
