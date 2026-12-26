@@ -240,6 +240,11 @@ func _add_float(out: Array, pname: String, node, anchor: String, priority: int, 
 		sz.x = 160.0
 	if sz.y < 8.0:
 		sz.y = 80.0
+	# Print checks can list O(n²) body pairs; never let that height occupy
+	# TopChrome / StatusBar at 1280×800.
+	if pname == "PrintChecks":
+		var band := maxf(120.0, _vp().y - ChromeDock.top_inset - ChromeDock.bottom_inset - GAP)
+		sz.y = minf(sz.y, minf(480.0, band))
 	if bool(_collapsed.get(pname, false)) and _expanded.has(pname):
 		sz = _expanded[pname]
 	else:
@@ -290,6 +295,8 @@ func _force(spec: Dictionary, size: Vector2, edges: Array, vp: Vector2) -> Rect2
 	if origin.x < 0.0:
 		origin = Vector2(PAD, ChromeDock.top_inset)
 	var sz := size
+	var band_h := maxf(HEADER_H, vp.y - ChromeDock.top_inset - ChromeDock.bottom_inset - PAD)
+	sz.y = minf(sz.y, band_h)
 	if preferred == "tl" or preferred == "bl" or preferred == "left":
 		var budget := vp.x * 0.5 - origin.x - PAD
 		if budget >= 80.0:
@@ -297,7 +304,7 @@ func _force(spec: Dictionary, size: Vector2, edges: Array, vp: Vector2) -> Rect2
 	var rect := Rect2(origin, sz)
 	rect.position.x = clampf(rect.position.x, PAD, maxf(PAD, vp.x - sz.x - PAD))
 	rect.position.y = clampf(rect.position.y, ChromeDock.top_inset,
-			maxf(ChromeDock.top_inset, vp.y - ChromeDock.bottom_inset - size.y))
+			maxf(ChromeDock.top_inset, vp.y - ChromeDock.bottom_inset - sz.y))
 	return rect
 
 
