@@ -8,6 +8,7 @@ var _support: Label
 var _slider: HSlider
 var _slider_val: Label
 var _walls: VBoxContainer
+var _hangs: VBoxContainer
 var _beds: VBoxContainer
 var _clear: VBoxContainer
 var view: DocumentView
@@ -59,6 +60,7 @@ func _ready() -> void:
 	_slider_val.text = "45°"
 	row.add_child(_slider_val)
 	_walls = _section(col, "Min wall")
+	_hangs = _section(col, "Overhang faces")
 	_beds = _section(col, "Bed faces")
 	_clear = _section(col, "Print-together")
 
@@ -89,12 +91,33 @@ func refresh() -> void:
 	var r: Dictionary = view.doc.print_check_overhangs(overhang_deg())
 	_support.text = "Support area %.1f%%  ·  %d faces" % [
 		float(r.get("support_area_pct", 0.0)), int(r.get("overhang_face_count", 0))]
+	_fill_hangs(r)
 	_fill_walls(view.doc.print_check_min_wall(-1.0))
 
 
 func _clear_box(box: VBoxContainer) -> void:
 	for c in box.get_children():
 		c.queue_free()
+
+
+func _fill_hangs(r: Dictionary) -> void:
+	if _hangs == null:
+		return
+	_clear_box(_hangs)
+	var hits: Array = r.get("overhang_hits", [])
+	if hits.is_empty():
+		var none := Label.new()
+		none.text = "no steep down-faces"
+		_hangs.add_child(none)
+		return
+	for h in hits:
+		if not (h is Dictionary):
+			continue
+		var lab := Label.new()
+		var ex := str(h.get("exemption", ""))
+		var tag := "  [%s]" % ex if ex != "" else ""
+		lab.text = "%.1f mm²  %s%s" % [float(h.get("area_mm2", 0.0)), str(h.get("face", "")).left(8), tag]
+		_hangs.add_child(lab)
 
 
 func _fill_walls(r: Dictionary) -> void:

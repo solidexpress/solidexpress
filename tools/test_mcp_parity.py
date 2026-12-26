@@ -33,6 +33,10 @@ def main() -> int:
         fail("unexpected telemetry in sx_mcp.py")
     bus = (ROOT / "game/scripts/command_bus.gd").read_text(encoding="utf-8")
     mcp_gd = (ROOT / "game/scripts/command_mcp.gd").read_text(encoding="utf-8")
+    extra_gd = ""
+    clamp_gd = ROOT / "game/scripts/command_clamp.gd"
+    if clamp_gd.is_file():
+        extra_gd = clamp_gd.read_text(encoding="utf-8")
     for name in (
         "run_commands",
         "history.list",
@@ -50,8 +54,11 @@ def main() -> int:
         "print.generate_clearance_gauge",
         "print.measure_gauge_gaps",
         "print.calibrate_fit_profile",
+        "feature.thread",
+        "clamp.build",
+        "clamp.dims",
     ):
-        if name not in bus and name not in mcp_gd:
+        if name not in bus and name not in mcp_gd and name not in extra_gd:
             fail("command %s not registered" % name)
     stdio = (ROOT / "game/scripts/mcp_stdio.gd").read_text(encoding="utf-8")
     if "TCPServer" in stdio or "listen(" in stdio:

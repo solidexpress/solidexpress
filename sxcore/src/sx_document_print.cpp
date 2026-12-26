@@ -21,6 +21,7 @@
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Shape.hxx>
 #include <TopAbs_ShapeEnum.hxx>
+#include <gp_Ax2.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
@@ -43,6 +44,8 @@
 #include "sx/print.hpp"
 #include "sx/print_profile.hpp"
 #include "sx/clearance_gauge.hpp"
+#include "sx/c_clamp.hpp"
+#include "sx/printable_thread.hpp"
 #include "sx/query.hpp"
 #include "sx/rules.hpp"
 #include "sx/sheet_metal.hpp"
@@ -107,6 +110,26 @@ static Dictionary report_to_dict(const sx::PrintReport& r) {
             over_by_face[to_gd(p.first.str())] = p.second;
         }
         d["overhang_face_area"] = over_by_face;
+        Array hits;
+        for (const auto& h : r.overhang_faces) {
+            Dictionary hit;
+            hit["body"] = to_gd(h.body.str());
+            hit["face"] = to_gd(h.face.str());
+            hit["area_mm2"] = h.area_mm2;
+            hit["slope_deg"] = h.slope_deg;
+            hit["exemption"] = to_gd(h.exemption);
+            hits.push_back(hit);
+        }
+        d["overhang_hits"] = hits;
+        Array ex;
+        for (const auto& e : r.exemptions) {
+            Dictionary row;
+            row["id"] = to_gd(e.id);
+            row["label"] = to_gd(e.label);
+            row["enabled"] = e.enabled;
+            ex.push_back(row);
+        }
+        d["exemptions"] = ex;
     }
     d["support_area_pct"] = r.support_area_pct;
     d["overhang_face_count"] = r.overhang_face_count;
@@ -239,6 +262,11 @@ Dictionary SxDocument::thread_spec(const String& designation) const {
     d["pitch_mm"] = spec->pitch_mm;
     d["minor_diameter_mm"] = spec->minor_diameter_mm();
     d["thread_depth_mm"] = spec->thread_depth_mm();
+    d["form"] = spec->form == sx::ThreadForm::Trapezoidal ? "trapezoidal" : "iso60";
+    d["included_angle_deg"] = spec->included_angle_deg;
+    d["nut_major_mm"] = spec->nut_major_mm;
+    d["nut_minor_mm"] = spec->nut_minor_mm;
+    d["crest_clearance_mm"] = spec->crest_clearance_mm;
     return d;
 }
 bool SxDocument::export_3mf(const String& path) {
@@ -474,6 +502,80 @@ bool SxDocument::print_set_orientation(const Variant& rot_or_face) {
         return sx::print_set_orientation_rot(*doc_, rot);
     }
     return false;
+}
+
+Dictionary SxDocument::build_c_clamp(const String& stage) {
+    Dictionary d;
+    std::string err;
+    sx::CClampResult r;
+    const auto st = sx::clamp_stage_from_string(to_std(stage));
+    if (!sx::build_c_clamp(*doc_, st, &r, &err)) {
+        d["ok"] = false;
+        d["code"] = "clamp.failed";
+        d["message"] = to_gd(err.empty() ? r.error : err);
+        d["stage"] = to_gd(r.stage);
+        last_graph_error_ = err.empty() ? r.error : err;
+        return d;
+    }
+    last_graph_error_.clear();
+    d = json_to_variant(sx::c_clamp_json(r));
+    d["ok"] = true;
+    return d;
+}
+
+Dictionary SxDocument::c_clamp_dims() const {
+    return json_to_variant(sx::c_clamp_dims_json());
+}
+
+Dictionary SxDocument::add_printable_thread(const Dictionary& params) {
+    Dictionary d;
+    const String target = params.get("target", String());
+    const sx::EntityId body = parse_id(target);
+    sx::Body* b = doc_->body_mut(body);
+    if (!b) {
+        d["ok"] = false;
+        d["code"] = "thread.target";
+        d["message"] = "missing target body";
+        return d;
+    }
+    sx::PrintableThreadParams tp;
+    Vector3 ap = params.get("axis_point", Vector3());
+    Vector3 ad = params.get("axis_dir", Vector3(0, 0, 1));
+    if (ad.length_squared() < 1e-12f) ad = Vector3(0, 0, 1);
+    tp.axis = gp_Ax2(gp_Pnt(ap.x, ap.y, ap.z), gp_Dir(ad.x, ad.y, ad.z));
+    String des = params.get("designation", String("Tr12x3"));
+    const bool internal = bool(params.get("internal", false));
+    double fit_mm = double(params.get("fit_mm", 0.0));
+    if (params.has("fit")) {
+        if (auto named = sx::parse_fit_class(to_std(String(params["fit"]))))
+            fit_mm = doc_->active_fit_profile().fit_mm(*named);
+    }
+    if (auto spec = sx::find_thread(to_std(des))) {
+        tp = sx::params_from_spec(*spec, tp.axis, double(params.get("turns", 4.0)), internal, fit_mm);
+    } else {
+        tp.major_diameter_mm = double(params.get("major_diameter_mm", 12.0));
+        tp.pitch_mm = double(params.get("pitch_mm", 3.0));
+        tp.turns = double(params.get("turns", 4.0));
+        tp.internal = internal;
+        tp.fit_mm = fit_mm;
+        String form = params.get("form", String("trapezoidal"));
+        tp.form = (form == "iso60" || form == "iso") ? sx::ThreadForm::Iso60
+                                                    : sx::ThreadForm::Trapezoidal;
+    }
+    tp.chamfer_mm = double(params.get("chamfer_mm", 0.5));
+    tp.bed_flats = bool(params.get("bed_flats", false));
+    std::string err;
+    TopoDS_Shape shape = b->shape;
+    if (!sx::cut_printable_thread(shape, tp, &err)) {
+        d["ok"] = false;
+        d["code"] = "thread.failed";
+        d["message"] = to_gd(err);
+        return d;
+    }
+    doc_->replace_body_shape(body, shape);
+    d["ok"] = true;
+    d["body"] = target;
+    return d;
 }
 
 }  // namespace sx_godot

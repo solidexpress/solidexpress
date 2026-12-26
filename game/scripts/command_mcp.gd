@@ -7,9 +7,14 @@ extends RefCounted
 var bus: CommandBus
 
 
+var _clamp: CommandClamp
+
+
 func bind(owner: CommandBus) -> void:
 	bus = owner
 	_register_all()
+	_clamp = CommandClamp.new()
+	_clamp.bind(bus)
 
 
 func _r(name: String, ctx: String, undo: String, apply: String, schema: Array = [], desc: String = "") -> void:

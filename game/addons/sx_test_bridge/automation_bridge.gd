@@ -169,6 +169,7 @@ func _commands() -> Dictionary:
 		"graph_add_fillet": {call=_cmd_graph_add_fillet, frames=8, reports=true},
 		"list_edges": {call=_cmd_list_edges, frames=1, reports=false},
 		"list_face_edges": {call=_cmd_list_face_edges, frames=1, reports=false},
+		"run_command": {call=_cmd_run_command, frames=4, reports=true},
 	}
 
 
@@ -207,6 +208,24 @@ func _cmd_save_path(req: Dictionary) -> Dictionary:
 	if not view.doc.save(path):
 		return {"error": "save failed", "path": path}
 	return {"path": path}
+
+
+func _cmd_run_command(req: Dictionary) -> Dictionary:
+	var main := _main()
+	if main == null or not main.has_method("_ensure_command_bus"):
+		return {"error": "no command bus"}
+	var bus = main._ensure_command_bus()
+	var name := str(req.get("name", req.get("command", ""))).strip_edges()
+	if name == "":
+		return {"error": "name is required"}
+	var args: Dictionary = {}
+	if req.get("args") is Dictionary:
+		args = req.get("args")
+	var r: Dictionary = bus.run(name, args)
+	r["command"] = name
+	if not bool(r.get("ok", false)):
+		return {"error": str(r.get("message", "command failed")), "result": r}
+	return {"result": r}
 
 
 ## Open a globalized .sxp without the File dialog (subsection goldens).

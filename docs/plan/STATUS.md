@@ -2,6 +2,10 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Rung 11 — printable C-clamp (5 parts / 6 instances)
+
+Printable C-clamp on F9 AKI + F10 Print Foundation: clamp C-frame, Tr12x3 screw, tommy bar, swivel bush, two caps. Kernel fixture `build_c_clamp` + CommandBus `clamp.build` / `feature.thread` / `clamp.dims`. Screw Coupler `1.5 mm / 360°`, bush–anvil Distance `1.0–54.0 mm`, printable ISO 60° / Tr 30° threads with `PrinterFitProfile` nut opening, `0.5×45°` chamfers, PrintChecks `thread_flank` exemption, 6-object 3MF (`xmlns:sx`, 3 basematerials). Walk 11 (`c11_*`, 9 rows). Branch `cursor/rung-11-c-clamp-20261226`.
+
 ## Rung 10 — clearance gauge → calibrated PrinterFitProfile
 
 Maker’s Muse–style printable 5-gap clearance gauge (`0.50 / 0.40 / 0.30 / 0.20 / 0.15 mm` per side) on Foundation-10 (`PrinterFitProfile`, multi-object 3MF) + Foundation-9 AKI/`simcore` clearance. CommandBus/MCP: `print.generate_clearance_gauge`, `print.measure_gauge_gaps`, `print.calibrate_fit_profile` (`"0.25 freed"`). Walk 10 (`c10_*`, 12 rows) lives in Form / Fit Profile. Default Model workspace stays clean. Branch `cursor/rung-10-clearance-gauge-20261225`.

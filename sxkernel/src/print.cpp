@@ -196,9 +196,14 @@ PrintReport analyze_with(const Document& doc, const EntityId& body, const PrintS
         const gp_Pnt mid = face_mid(f);
         const gp_Dir n = face_normal(f);
         const double t = ray_thickness(b->shape, mid, n);
-        if (t > 1e-6 && t < min_t) min_t = t;
+        BRepAdaptor_Surface wall_surf(f);
+        const bool threadish = wall_surf.GetType() == GeomAbs_Cone ||
+                               wall_surf.GetType() == GeomAbs_SurfaceOfRevolution ||
+                               wall_surf.GetType() == GeomAbs_BSplineSurface;
+        if (t > 1e-6 && t < min_t && !(setup.thread_flank_exemption && threadish)) min_t = t;
         const EntityId fid = face_ids[static_cast<size_t>(fi - 1)];
-        if (t > 1e-6 && t + 1e-6 < setup.min_wall) {
+        if (t > 1e-6 && t + 1e-6 < setup.min_wall &&
+            !(setup.thread_flank_exemption && threadish)) {
             r.thin_faces.push_back(fid);
             WallViolation v;
             v.body = body;
@@ -217,6 +222,19 @@ PrintReport analyze_with(const Document& doc, const EntityId& body, const PrintS
         if (!on_bed && n_p[2] < -sin_th) {
             over_a += a;
             r.overhang_face_areas.emplace_back(fid, a);
+            OverhangFace hit;
+            hit.body = body;
+            hit.face = fid;
+            hit.area_mm2 = a;
+            const double nz = std::max(-1.0, std::min(1.0, -n_p[2]));
+            hit.slope_deg = std::asin(nz) * 180.0 / 3.14159265358979323846;
+            const double from_vert = 90.0 - hit.slope_deg;
+            if (setup.thread_flank_exemption &&
+                ((from_vert > 10.0 && from_vert < 20.0) ||
+                 (from_vert > 25.0 && from_vert < 35.0))) {
+                hit.exemption = "thread flank";
+            }
+            r.overhang_faces.push_back(hit);
         }
         BRepAdaptor_Surface adapt(f);
         if (adapt.GetType() == GeomAbs_Plane && n_p[2] < -0.95) {
@@ -306,6 +324,7 @@ PrintReport merge_body_reports(const Document& doc, const PrintSetup& setup) {
     acc.overhang_ok = true;
     acc.fits_bed = true;
     acc.min_wall = 1e9;
+    acc.exemptions = {{"thread_flank", "thread flank", setup.thread_flank_exemption}};
     bool any = false;
     for (const auto& id : doc.body_ids()) {
         PrintReport one = analyze_with(doc, id, setup);
@@ -324,6 +343,8 @@ PrintReport merge_body_reports(const Document& doc, const PrintSetup& setup) {
         acc.thin_faces.insert(acc.thin_faces.end(), one.thin_faces.begin(), one.thin_faces.end());
         acc.overhang_face_areas.insert(acc.overhang_face_areas.end(), one.overhang_face_areas.begin(),
                                        one.overhang_face_areas.end());
+        acc.overhang_faces.insert(acc.overhang_faces.end(), one.overhang_faces.begin(),
+                                  one.overhang_faces.end());
         acc.wall_violations.insert(acc.wall_violations.end(), one.wall_violations.begin(),
                                    one.wall_violations.end());
         acc.bed_faces.insert(acc.bed_faces.end(), one.bed_faces.begin(), one.bed_faces.end());
@@ -481,6 +502,17 @@ nlohmann::json print_report_json(const PrintReport& r) {
     nlohmann::json over = nlohmann::json::array();
     for (const auto& p : r.overhang_face_areas)
         over.push_back({{"id", p.first.str()}, {"area_mm2", p.second}});
+    nlohmann::json over_ex = nlohmann::json::array();
+    for (const auto& h : r.overhang_faces) {
+        over_ex.push_back({{"body", h.body.str()},
+                           {"face", h.face.str()},
+                           {"area_mm2", h.area_mm2},
+                           {"slope_deg", h.slope_deg},
+                           {"exemption", h.exemption}});
+    }
+    nlohmann::json ex = nlohmann::json::array();
+    for (const auto& e : r.exemptions)
+        ex.push_back({{"id", e.id}, {"label", e.label}, {"enabled", e.enabled}});
     nlohmann::json walls = nlohmann::json::array();
     for (const auto& v : r.wall_violations) {
         walls.push_back({{"body", v.body.str()},
@@ -515,6 +547,8 @@ nlohmann::json print_report_json(const PrintReport& r) {
             {"digest", r.digest},
             {"thin_faces", thin},
             {"overhang_faces", over},
+            {"overhang_hits", over_ex},
+            {"exemptions", ex},
             {"wall_violations", walls},
             {"bed_faces", beds},
             {"clearance", clr}};
@@ -531,7 +565,8 @@ void to_json(nlohmann::json& j, const PrintSetup& s) {
                        {"material", s.material},
                        {"rot", s.rot},
                        {"mesh_linear", s.mesh_linear},
-                       {"mesh_angular", s.mesh_angular}};
+                       {"mesh_angular", s.mesh_angular},
+                       {"thread_flank_exemption", s.thread_flank_exemption}};
 }
 
 void from_json(const nlohmann::json& j, PrintSetup& s) {
@@ -548,6 +583,8 @@ void from_json(const nlohmann::json& j, PrintSetup& s) {
         s.rot = j["rot"].get<std::array<double, 9>>();
     if (j.contains("mesh_linear")) s.mesh_linear = j["mesh_linear"].get<double>();
     if (j.contains("mesh_angular")) s.mesh_angular = j["mesh_angular"].get<double>();
+    if (j.contains("thread_flank_exemption"))
+        s.thread_flank_exemption = j["thread_flank_exemption"].get<bool>();
 }
 
 }  // namespace sx

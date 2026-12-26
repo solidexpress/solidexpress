@@ -55,6 +55,8 @@ from walk.rung9.rows09_chunk3 import Rows09Chunk3
 from walk.rung9.ui09 import WalkUI09
 from walk.rung10.rows10 import Rows10
 from walk.rung10.ui10 import WalkUI10
+from walk.rung11.rows11 import Rows11
+from walk.rung11.ui11 import WalkUI11
 import walk.registry as registry
 
 
@@ -101,6 +103,10 @@ class WalkApp10(Rows10, WalkUI10, WalkGestures):
     pass
 
 
+class WalkApp11(Rows11, WalkUI11, WalkGestures):
+    pass
+
+
 registry.RUNG1 = registry.install("rung01", WalkApp)
 registry.RUNG2 = registry.install("rung02", WalkApp02)
 registry.RUNG3 = registry.install("rung03", WalkApp03)
@@ -111,6 +117,7 @@ registry.RUNG7 = registry.install("rung07", WalkApp07)
 registry.RUNG8 = registry.install("rung08", WalkApp08)
 registry.RUNG9 = registry.install("rung09", WalkApp09)
 registry.RUNG10 = registry.install("rung10", WalkApp10)
+registry.RUNG11 = registry.install("rung11", WalkApp11)
 
 _APPS = {
     1: (WalkApp, "RUNG1", "Walk the sx-041 checklist through the automation bridge", "/tmp/sx-041"),
@@ -123,6 +130,7 @@ _APPS = {
     8: (WalkApp08, "RUNG8", "Walk the UBC pipeline assembly through the automation bridge", "/tmp/sx-rung08"),
     9: (WalkApp09, "RUNG9", "Walk the Lesson 2 Tutor2 part and assembly through the automation bridge", "/tmp/sx-rung09"),
     10: (WalkApp10, "RUNG10", "Walk the clearance gauge and 0.25 freed calibration through the automation bridge", "/tmp/sx-rung10"),
+    11: (WalkApp11, "RUNG11", "Walk the printable C-clamp through the automation bridge", "/tmp/sx-rung11"),
 }
 
 

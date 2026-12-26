@@ -508,6 +508,9 @@ public:
     godot::Dictionary calibrate_fit_profile(const godot::Dictionary& args);
     godot::Array thread_table() const;
     godot::Dictionary thread_spec(const godot::String& designation) const;
+    godot::Dictionary build_c_clamp(const godot::String& stage);
+    godot::Dictionary c_clamp_dims() const;
+    godot::Dictionary add_printable_thread(const godot::Dictionary& params);
 
     // F5 describe / verify / dry-run (JSON text; GDScript parses).
     godot::String describe_model_json() const;

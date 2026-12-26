@@ -36,11 +36,28 @@ double pitch_from_tpi(int tpi) {
 }
 
 ThreadSpec make_metric(const std::string& designation, double major_mm, double pitch_mm) {
-    return ThreadSpec{designation, major_mm, pitch_mm, false};
+    ThreadSpec t{designation, major_mm, pitch_mm, false};
+    t.form = ThreadForm::Iso60;
+    t.included_angle_deg = 60.0;
+    return t;
 }
 
 ThreadSpec make_imperial(const std::string& designation, double major_in, int tpi) {
-    return ThreadSpec{designation, inch_to_mm(major_in), pitch_from_tpi(tpi), false};
+    ThreadSpec t{designation, inch_to_mm(major_in), pitch_from_tpi(tpi), false};
+    t.form = ThreadForm::Iso60;
+    t.included_angle_deg = 60.0;
+    return t;
+}
+
+ThreadSpec make_trapezoidal(const std::string& designation, double major_mm, double pitch_mm,
+                            double d4, double d1, double ac) {
+    ThreadSpec t{designation, major_mm, pitch_mm, false};
+    t.form = ThreadForm::Trapezoidal;
+    t.included_angle_deg = 30.0;
+    t.nut_major_mm = d4;
+    t.nut_minor_mm = d1;
+    t.crest_clearance_mm = ac;
+    return t;
 }
 
 const std::vector<ThreadSpec>& table() {
@@ -68,6 +85,11 @@ const std::vector<ThreadSpec>& table() {
         make_metric("M16x1.5", 16.0, 1.5),
         make_metric("M20x1.5", 20.0, 1.5),
         make_metric("M24x2.0", 24.0, 2.0),
+
+        // ISO 2901 / 2904 trapezoidal (printable C-clamp default Tr12x3)
+        make_trapezoidal("Tr12x3", 12.0, 3.0, 12.5, 9.0, 0.25),
+        make_trapezoidal("Tr16x4", 16.0, 4.0, 16.5, 12.0, 0.25),
+        make_trapezoidal("Tr20x4", 20.0, 4.0, 20.5, 16.0, 0.25),
 
         // UNC (ASME B1.1) — major diameters in inches
         make_imperial("#4-40 UNC", 0.112, 40),
@@ -288,10 +310,15 @@ std::optional<ThreadSpec> find_imperial(const ParsedImperial& imp) {
 }  // namespace
 
 double ThreadSpec::minor_diameter_mm() const {
+    if (form == ThreadForm::Trapezoidal) {
+        if (nut_minor_mm > 0.0) return nut_minor_mm;
+        return major_diameter_mm - pitch_mm;
+    }
     return major_diameter_mm - 2.0 * kIsoHalfDepth * pitch_mm;
 }
 
 double ThreadSpec::thread_depth_mm() const {
+    if (form == ThreadForm::Trapezoidal) return 0.5 * pitch_mm;
     return kIsoHalfDepth * pitch_mm;
 }
 
@@ -305,6 +332,23 @@ std::optional<ThreadSpec> find_thread(const std::string& designation) {
         return std::nullopt;
     }
 
+    if (norm.size() >= 3 && (norm[0] == 'T' && norm[1] == 'R')) {
+        for (const auto& e : table()) {
+            if (e.form != ThreadForm::Trapezoidal) continue;
+            if (to_upper(e.designation) == norm) return e;
+        }
+        // Tr12x3 style even if not tabled: parse major and pitch.
+        if (norm.size() > 2 && (norm[0] == 'T')) {
+            size_t pos = 2;
+            double maj = 0.0, pitch = 0.0;
+            if (parse_double(norm, &pos, &maj) && pos < norm.size() && norm[pos] == 'X') {
+                ++pos;
+                if (parse_double(norm, &pos, &pitch) && pos == norm.size() && maj > 0 && pitch > 0) {
+                    return make_trapezoidal(norm, maj, pitch, maj + 0.5, maj - pitch, 0.25);
+                }
+            }
+        }
+    }
     if (auto metric = try_parse_metric(norm)) {
         return find_metric(*metric);
     }

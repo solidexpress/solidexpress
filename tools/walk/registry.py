@@ -109,6 +109,13 @@ RUNG10_ROWS = [
     "c10_phrase", "c10_apply", "c10_coupon", "c10_save",
 ]
 
+# Printable C-clamp (rung 11).
+RUNG11_ROWS = [
+    "c11_frame_sketch", "c11_frame_extrude", "c11_boss_hole",
+    "c11_screw", "c11_bar_cap", "c11_bush",
+    "c11_asm_insert", "c11_asm_mates", "c11_print",
+]
+
 # Lesson 1 parts (rung 3). Order is the checklist, not import order.
 RUNG3_ROWS = [
     "N1", "A1", "A2", "L1", "A3", "N2", "A4", "A5",
@@ -223,6 +230,14 @@ _RUNG_SPEC = {
         "report_title": "rung-10 walk",
         "checkpoint_after": (),
     },
+    "rung11": {
+        "checker": "check_rung11.py",
+        "checkpoints": {2: "frame.sxp", 3: "assembly.sxp"},
+        "canonical": RUNG11_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "rung-11 walk",
+        "checkpoint_after": (),
+    },
 }
 
 
@@ -282,3 +297,4 @@ RUNG7: Rung | None = None
 RUNG8: Rung | None = None
 RUNG9: Rung | None = None
 RUNG10: Rung | None = None
+RUNG11: Rung | None = None
