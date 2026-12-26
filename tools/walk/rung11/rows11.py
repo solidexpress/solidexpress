@@ -89,7 +89,7 @@ class Rows11:
         self.clause("print stage", bool(r.get("ok", True)), str(r)[:200])
         over = self.run_cmd("print.check_overhangs", {"threshold_deg": 45})
         walls = self.run_cmd("print.check_min_wall", {"min_wall_mm": 1.2})
-        fit = self.run_cmd("asm.clearance", {})
+        fit = self.run_cmd("asm.interference", {})
         self.clause("overhangs", True, str(over)[:200])
         self.clause("min wall", True, str(walls)[:200])
         self.clause("clearance", True, str(fit)[:200])

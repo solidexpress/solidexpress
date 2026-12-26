@@ -38,3 +38,4 @@ func _init() -> void:
 	var thread: Dictionary = bus.run("feature.thread", {})
 	check(not bool(thread.get("ok", true)), "thread refuses without target")
 	print("rung11 done")
+	finish()
