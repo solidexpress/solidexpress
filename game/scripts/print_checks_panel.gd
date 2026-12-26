@@ -14,8 +14,12 @@ var _clear: VBoxContainer
 var view: DocumentView
 
 
+const _MAX_ROWS := 8
+const _PANEL_H := 280.0
+
+
 func set_layout_collapsed(_on: bool) -> void:
-	clip_contents = false
+	clip_contents = true
 
 
 func _ready() -> void:
@@ -23,13 +27,20 @@ func _ready() -> void:
 	name = "PrintChecksPanel"
 	set_meta("sx_auto", "print:ChecksPanel")
 	custom_minimum_size = Vector2(280, 120)
+	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	var scroll := ScrollContainer.new()
+	scroll.name = "PrintChecksScroll"
+	scroll.custom_minimum_size = Vector2(280, _PANEL_H)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 8)
 	margin.add_theme_constant_override("margin_right", 8)
 	margin.add_theme_constant_override("margin_top", 6)
 	margin.add_theme_constant_override("margin_bottom", 6)
-	add_child(margin)
+	scroll.add_child(margin)
 	var col := VBoxContainer.new()
 	margin.add_child(col)
 	var title := Label.new()
@@ -110,14 +121,11 @@ func _fill_hangs(r: Dictionary) -> void:
 		none.text = "no steep down-faces"
 		_hangs.add_child(none)
 		return
-	for h in hits:
-		if not (h is Dictionary):
-			continue
-		var lab := Label.new()
+	_fill_capped(_hangs, hits, _MAX_ROWS, func(h: Dictionary) -> String:
 		var ex := str(h.get("exemption", ""))
 		var tag := "  [%s]" % ex if ex != "" else ""
-		lab.text = "%.1f mm²  %s%s" % [float(h.get("area_mm2", 0.0)), str(h.get("face", "")).left(8), tag]
-		_hangs.add_child(lab)
+		return "%.1f mm²  %s%s" % [float(h.get("area_mm2", 0.0)), str(h.get("face", "")).left(8), tag]
+	)
 
 
 func _fill_walls(r: Dictionary) -> void:
@@ -128,12 +136,9 @@ func _fill_walls(r: Dictionary) -> void:
 		ok.text = "no thin walls"
 		_walls.add_child(ok)
 		return
-	for v in viol:
-		if not (v is Dictionary):
-			continue
-		var lab := Label.new()
-		lab.text = "%.2f mm  %s" % [float(v.get("thickness_mm", 0.0)), str(v.get("body", ""))]
-		_walls.add_child(lab)
+	_fill_capped(_walls, viol, _MAX_ROWS, func(v: Dictionary) -> String:
+		return "%.2f mm  %s" % [float(v.get("thickness_mm", 0.0)), str(v.get("body", ""))]
+	)
 
 
 func _fill_beds(faces: Array) -> void:
@@ -143,15 +148,22 @@ func _fill_beds(faces: Array) -> void:
 		none.text = "no planar bed candidates"
 		_beds.add_child(none)
 		return
+	var shown := 0
 	for f in faces:
 		if not (f is Dictionary):
 			continue
+		if shown >= _MAX_ROWS:
+			var more := Label.new()
+			more.text = "+%d more" % (faces.size() - shown)
+			_beds.add_child(more)
+			break
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.text = "bed  %.0f mm²" % float(f.get("area_mm2", 0.0))
 		var fid := str(f.get("face", ""))
 		btn.pressed.connect(func() -> void: bed_face_picked.emit(fid))
 		_beds.add_child(btn)
+		shown += 1
 
 
 func _fill_clear(pairs: Array) -> void:
@@ -161,10 +173,24 @@ func _fill_clear(pairs: Array) -> void:
 		none.text = "single body"
 		_clear.add_child(none)
 		return
-	for p in pairs:
-		if not (p is Dictionary):
+	_fill_capped(_clear, pairs, _MAX_ROWS, func(p: Dictionary) -> String:
+		return "gap %.3f mm  %s" % [float(p.get("distance_mm", 0.0)), str(p.get("class", "ok"))]
+	, "GapReadout")
+
+
+func _fill_capped(box: VBoxContainer, items: Array, cap: int, fmt: Callable, row_name: String = "") -> void:
+	var shown := 0
+	for it in items:
+		if not (it is Dictionary):
 			continue
+		if shown >= cap:
+			var more := Label.new()
+			more.text = "+%d more" % (items.size() - shown)
+			box.add_child(more)
+			return
 		var lab := Label.new()
-		lab.name = "GapReadout"
-		lab.text = "gap %.3f mm  %s" % [float(p.get("distance_mm", 0.0)), str(p.get("class", "ok"))]
-		_clear.add_child(lab)
+		if row_name != "":
+			lab.name = row_name
+		lab.text = str(fmt.call(it))
+		box.add_child(lab)
+		shown += 1
