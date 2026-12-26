@@ -48,5 +48,6 @@ What remains here is the live contract, not the per-round plans:
 - `rung-09-result.md` — BUILD progress / confirm counts
 - `rung-09-failing.md` — HLV gap, F10 transforms, volume pin
 - `rung-09-frames/` — labeled schematics (YouTube au8Vdnw-XyU was IP-blocked)
+- `rung-11-result.md` — printable C-clamp (Walk 11, 9 `c11_*` rows, 6-object 3MF)
 
 The walks are `python3 -m walk.cli --rung N` (PYTHONPATH=`tools`; shims `tools/walk_rung01.py`…`walk_rung11.py` still work): 77 / 44 / 46 / 32 / 36 / 46 / 46 / 48 / 35 / 12 / 9 rows. A walk is a `Rung` in `tools/walk/rung.py`: rows, chunks, checkpoints, checker, expectations. History of deleted per-round plans: `git log --diff-filter=D --name-only -- docs/loop`. `tools/gui_click_probe.sh` stays: it sends real X11 clicks, which the in-engine bridge does not; it is the dead-first-click probe from re-PLAN 17.
