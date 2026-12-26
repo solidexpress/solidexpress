@@ -86,11 +86,13 @@ func _fit_row(key: String, label: String, value: float) -> void:
 	row.add_child(lab)
 	var spin := SpinBox.new()
 	SxUi.configure_spin(spin, 0.0, 2.0, 0.005, value)
+	spin.step = 0.005
 	spin.suffix = "mm / side"
-	spin.custom_minimum_size = Vector2(96, 0)
+	spin.custom_minimum_size = Vector2(128, 0)
 	spin.set_meta("fit_key", key)
 	spin.value_changed.connect(func(v: float) -> void: _push_fit(key, v))
 	row.add_child(spin)
+	SxUi.reveal_committed_spin(spin, value)
 	_fits.add_child(row)
 
 
