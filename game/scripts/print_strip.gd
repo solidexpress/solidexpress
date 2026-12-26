@@ -190,11 +190,11 @@ func _on_bed_toggled(on: bool) -> void:
 
 
 func toggle_checks() -> void:
-	_toggle_panel("PrintChecksPanel", "refresh")
+	show_checks(true)
 
 
 func toggle_fit() -> void:
-	_toggle_panel("PrintFitPanel", "sync_from_doc")
+	show_fit(true)
 
 
 func show_fit(on: bool = true) -> void:
