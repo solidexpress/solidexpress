@@ -1,6 +1,6 @@
 class_name CommandClamp
 extends RefCounted
-## Rung-11 C-clamp + printable thread CommandBus verbs. Bound from CommandMcp
+## C-clamp + printable thread CommandBus verbs. Bound from CommandMcp
 ## so command_mcp.gd stays under the file-size ratchet.
 
 var bus: CommandBus

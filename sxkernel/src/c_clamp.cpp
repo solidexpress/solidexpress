@@ -183,9 +183,8 @@ bool build_screw(Document& doc, CClampResult* out, std::string* err) {
     const double head_y = clamp_head_y(opening);
     shape::Placement tip{{kAxisX, tip_y, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
     shape::Placement shaft{{kAxisX, shaft_y0, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
-    shape::Placement neck{{kAxisX, tip_y, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
     shape::Placement head{{kAxisX, head_y, kAxisZ}, {0, 1, 0}, {1, 0, 0}};
-    TopoDS_Shape s = shape::make_cylinder(4.0, kTipH + 0.2, neck);
+    TopoDS_Shape s = shape::make_cylinder(4.0, kTipH + 0.2, tip);
     s = fuse_ok(s, shape::make_cylinder(0.5 * kClampD, kShaftH, shaft), err, "shaft");
     if (s.IsNull()) return false;
     s = fuse_ok(s, shape::make_cylinder(10.0, kHeadH, head), err, "head");
