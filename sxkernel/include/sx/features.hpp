@@ -80,6 +80,8 @@ enum class FeatureType {
     Weld,       // params: {edge, symbol, size} — cosmetic, no solid output
     Sketch3D,   // params: {points: [[x,y,z],...]} — feeds Path / Sweep
     Datum,      // params: {kind: "plane|axis|point", datum_id, origin/normal or point/direction or position}
+    ClearanceGauge,  // params: {gaps_mm, plug_radius_mm, plate_height_mm, pitch_mm}
+                     // output_body = base plate; output_bodies = plugs (one per gap)
 };
 
 const char* to_string(FeatureType t);
@@ -108,7 +110,7 @@ struct FeatureTypeInfo {
 };
 
 extern const FeatureTypeInfo kFeatureTypes[];
-inline constexpr int kFeatureTypeCount = 35;
+inline constexpr int kFeatureTypeCount = 36;
 
 class FeatureGraph {
 public:

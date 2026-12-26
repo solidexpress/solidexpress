@@ -2,6 +2,10 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Rung 10 — clearance gauge → calibrated PrinterFitProfile
+
+Maker’s Muse–style printable 5-gap clearance gauge (`0.50 / 0.40 / 0.30 / 0.20 / 0.15 mm` per side) on Foundation-10 (`PrinterFitProfile`, multi-object 3MF) + Foundation-9 AKI/`simcore` clearance. CommandBus/MCP: `print.generate_clearance_gauge`, `print.measure_gauge_gaps`, `print.calibrate_fit_profile` (`"0.25 freed"`). Walk 10 (`c10_*`, 12 rows) lives in Form / Fit Profile. Default Model workspace stays clean. Branch `cursor/rung-10-clearance-gauge-20261225`.
+
 ## Rung 7 — combination spanner (PR #280)
 
 Shipped: 17° construction, 3-click ellipse 55 steep × 50 along 17°, Parallel jaw offsets, Mirror Entities + Symmetric, Power Trim ellipse → C and two AF-25 hexes → 12-point, Mid Plane 10 / 6, R30/R20 neck fillets (MakeFillet-first + AABB clip), Convert + Offset 5 Cut Blind 1, R3, Feature Mirror about Front, R1, 46-row walk, `check_rung07.py`. Bars: the table in [`rung-07-result.md`](../loop/rung-07-result.md). Suites **244 run + 4 known-red**.

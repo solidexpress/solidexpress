@@ -488,6 +488,8 @@ func _build_card_ops_assembly(ui: CanvasLayer) -> void:
 	checks.visible = false
 	checks.view = main.view
 	ui.add_child(checks)
+	if main.print_strip != null:
+		main.print_strip.checks_panel = checks
 	checks.bed_face_picked.connect(func(face_id: String) -> void:
 		main._ensure_command_bus().run("print.set_orientation", {"face": face_id}))
 	var fitp := PrintFitPanel.new()
@@ -495,6 +497,8 @@ func _build_card_ops_assembly(ui: CanvasLayer) -> void:
 	fitp.visible = false
 	fitp.view = main.view
 	ui.add_child(fitp)
+	if main.print_strip != null:
+		main.print_strip.fit_panel = fitp
 
 
 ## ViewHud, mouse bindings, and HUD frame.

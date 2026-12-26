@@ -14,7 +14,7 @@ from pathlib import Path
 
 from sxdrive import SxError
 from walk.harness import RowAbort
-from walk.registry import CANONICAL_ROWS, RUNG4_ROWS, RUNG6_ROWS, RUNG7_ROWS, RUNG8_ROWS, RUNG9_ROWS
+from walk.registry import CANONICAL_ROWS, RUNG4_ROWS, RUNG6_ROWS, RUNG7_ROWS, RUNG8_ROWS, RUNG9_ROWS, RUNG10_ROWS
 
 
 @dataclass(frozen=True)
@@ -46,6 +46,7 @@ _R6 = RUNG6_ROWS
 _R7 = RUNG7_ROWS
 _R8 = RUNG8_ROWS
 _R9 = RUNG9_ROWS
+_R10 = RUNG10_ROWS
 
 # Tutorial sections from the rung checklists. Walks 1/4/8 match the
 # documented chunks so an early miss cannot cascade.
@@ -306,6 +307,27 @@ SUBSECTIONS: dict[str, tuple[Subsection, ...]] = {
             _slice(_R9, "A27", "A28"),
             "asm_mates.sxp",
             load="asm_mates.sxp",
+        ),
+    ),
+    "rung10": (
+        Subsection(
+            "gauge",
+            _slice(_R10, "c10_chrome", "c10_generate"),
+            "gauge.sxp",
+        ),
+        Subsection(
+            "export",
+            _slice(_R10, "c10_iso", "c10_export"),
+            "gauge.sxp",
+            load="gauge.sxp",
+            checker=("gauge", "gauge.3mf"),
+        ),
+        Subsection(
+            "calibrate",
+            _slice(_R10, "c10_phrase", "c10_save"),
+            "calibrated.sxp",
+            load="gauge.sxp",
+            checker=("calibrated", "calibrated.sxp"),
         ),
     ),
 }

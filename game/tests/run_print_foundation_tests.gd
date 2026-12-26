@@ -70,5 +70,11 @@ func _init() -> void:
 					per_side = true
 					break
 	check(per_side, "fit panel says per side")
+	check(main.find_child("PrintGenerateGauge", true, false) != null, "Generate gauge")
+	check(main.find_child("PrintCalibratePhrase", true, false) != null, "calibrate phrase")
+	check(bool(bus.run("print.generate_clearance_gauge", {"include_coupon": true}).get("ok", false)), "generate gauge ok")
+	var t0 := Time.get_ticks_msec()
+	var applied: Dictionary = bus.run("print.calibrate_fit_profile", {"phrase": "0.25 freed"})
+	check(bool(applied.get("ok", false)) and abs(float(applied.get("slide_mm", 0.0)) - 0.25) < 1e-6 and Time.get_ticks_msec() - t0 < 2000, "0.25 freed regen < 2s")
 	main._on_mode_menu(0)
 	finish()

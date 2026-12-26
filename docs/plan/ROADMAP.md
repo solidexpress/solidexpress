@@ -123,7 +123,7 @@ Rung numbers: the clearance gauge (old 12) is **R10**, the C-clamp (old 10) is *
 | 9 | F8 Exactness II | Splines (Convert keeps splines, spline editing) and the lossy-conversion audit | F1–F3 |
 | 10 | F9 AKI (Assembly Kinematics & Interference) | One DOF solver over mates and joints; limits; one Coupler (screw, gear, rack); as-built joints; instance-aware interference and clearance; sweep; fit-check view | SessionState, CommandBus, F4, ClickTargets |
 | 11 | F10 Print foundation | PrinterFitProfile (fits per side), PrintChecks, MaterialRegistry, multi-object 3MF | AKI, F2, F4 |
-| 12 | **R10 Clearance gauge** (old 12) | Gauge 0.50/0.40/0.30/0.20/0.15 mm → calibrated Profile | F10, AKI clearance, F2, F5 |
+| 12 | **R10 Clearance gauge** (old 12) | Gauge 0.50/0.40/0.30/0.20/0.15 mm → calibrated Profile (in progress on `cursor/rung-10-clearance-gauge-20261225`) | F10, AKI clearance, F2, F5 |
 | 13 | **R11 C-clamp, printable** (old 10) | 5 parts / 6 instances, printable threads, screw Coupler, distance limit 1–54, 6-object 3MF | AKI, F10, F2, F4, F7 |
 | 14 | **R12 Needle-nose pliers** (old 11) | Inch/fraction walk, serrations, revolute limits 0–30° + sweep, spline grip, drag-to-mate | F2, F4, F8, AKI, F10 |
 | 15 | **Sim A** | Stability, Jolt drop, motion panel over AKI `asm.sweep`, quick-check formulas | AKI, F10, PanelLayout, CommandBus |

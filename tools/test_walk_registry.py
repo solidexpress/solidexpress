@@ -172,6 +172,17 @@ FROZEN_CHUNKS_09 = {
     8: FROZEN_ROWS_09[32:35],
 }
 
+FROZEN_ROWS_10 = [
+    "c10_chrome", "c10_new", "c10_form", "c10_fit", "c10_generate",
+    "c10_iso", "c10_checks", "c10_export",
+    "c10_phrase", "c10_apply", "c10_coupon", "c10_save",
+]
+FROZEN_CHUNKS_10 = {
+    1: FROZEN_ROWS_10[0:5],
+    2: FROZEN_ROWS_10[5:8],
+    3: FROZEN_ROWS_10[8:12],
+}
+
 
 class WalkRegistryTests(unittest.TestCase):
     def test_frozen_id_list_is_registry_order(self) -> None:
@@ -310,6 +321,19 @@ class WalkRegistryTests(unittest.TestCase):
         self.assertEqual(rung.checker, "check_rung09.py")
         self.assertEqual(rung.checkpoints[2], "t2_base.sxp")
         self.assertEqual(rung.checkpoints[5], "t2_rim_cut.sxp")
+
+    def test_rung10_rows_and_chunks(self) -> None:
+        rung = getattr(registry, "RUNG10", None)
+        self.assertIsNotNone(rung, "rung 10 has no rows")
+        self.assertEqual(list(rung.rows), FROZEN_ROWS_10)
+        self.assertEqual({n: list(rows) for n, rows in rung.chunks.items()}, FROZEN_CHUNKS_10)
+        self.assertEqual(len(FROZEN_ROWS_10), 12)
+        for rid in FROZEN_ROWS_10:
+            self.assertIn(rid, rung.handlers)
+            self.assertTrue(callable(rung.handlers[rid]))
+            self.assertEqual(rung.handlers[rid].__name__, "row_" + rid)
+        self.assertEqual(rung.checker, "check_rung10.py")
+        self.assertEqual(rung.checkpoints[2], "gauge.sxp")
 
     def test_gate_walks_the_check_table(self) -> None:
         self.assertEqual(list(CHECKS), ["mode", "sketch", "bodies", "bbox", "timeline", "finish_bar"])
@@ -551,6 +575,12 @@ class WalkRegistryTests(unittest.TestCase):
         covered9 = [rid for spec in r9 for rid in spec.rows]
         self.assertEqual(covered9, list(registry.RUNG9.rows))
         self.assertIn("rung09", SUBSECTIONS)
+
+        r10 = for_rung("rung10")
+        self.assertEqual([s.name for s in r10], ["gauge", "export", "calibrate"])
+        covered10 = [rid for spec in r10 for rid in spec.rows]
+        self.assertEqual(covered10, list(registry.RUNG10.rows))
+        self.assertIn("rung10", SUBSECTIONS)
 
     def test_cli_rung_dry_run_matches_frozen(self) -> None:
         import io

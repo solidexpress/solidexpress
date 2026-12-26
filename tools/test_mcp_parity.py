@@ -47,6 +47,9 @@ def main() -> int:
         "body.translate",
         "sketch.spline_set_fit",
         "sketch.convert_edges",
+        "print.generate_clearance_gauge",
+        "print.measure_gauge_gaps",
+        "print.calibrate_fit_profile",
     ):
         if name not in bus and name not in mcp_gd:
             fail("command %s not registered" % name)

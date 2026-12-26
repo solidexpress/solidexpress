@@ -1,17 +1,27 @@
 class_name PrintFitPanel
 extends PanelContainer
 ## Printer fit profile + material. Fits are labelled millimetres per side.
+## Gauge generator and "0.25 freed" calibration live here (Form mode only).
 
 var view: DocumentView
 var _title: Label
 var _fits: VBoxContainer
 var _materials: OptionButton
+var _phrase: LineEdit
+var _status: Label
+var _coupon: CheckBox
+var _gap_checks: Dictionary = {}
 var _syncing := false
+
+
+func set_layout_collapsed(_on: bool) -> void:
+	clip_contents = false
 
 
 func _ready() -> void:
 	visible = false
 	name = "PrintFitPanel"
+	set_meta("sx_auto", "print:FitPanel")
 	custom_minimum_size = Vector2(280, 100)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var margin := MarginContainer.new()
@@ -41,6 +51,56 @@ func _ready() -> void:
 	_materials.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_materials.item_selected.connect(_on_material)
 	mat_row.add_child(_materials)
+	var gauge_row := HBoxContainer.new()
+	col.add_child(gauge_row)
+	var gen := Button.new()
+	gen.name = "PrintGenerateGauge"
+	gen.text = "Generate gauge"
+	gen.tooltip_text = "Printable 5-gap clearance gauge (0.50–0.15 mm per side)"
+	gen.pressed.connect(_on_generate)
+	gauge_row.add_child(gen)
+	_coupon = CheckBox.new()
+	_coupon.name = "IncludeFitCoupon"
+	_coupon.text = "fit coupon"
+	_coupon.button_pressed = true
+	_coupon.tooltip_text = "Named-fit hole that regenerates when the profile updates"
+	gauge_row.add_child(_coupon)
+	var freed_lab := Label.new()
+	freed_lab.text = "These gaps freed"
+	col.add_child(freed_lab)
+	var checks := HBoxContainer.new()
+	checks.name = "FreedGaps"
+	col.add_child(checks)
+	for g in [0.50, 0.40, 0.30, 0.20, 0.15]:
+		var cb := CheckBox.new()
+		cb.name = "Freed_%.2f" % g
+		cb.text = "%.2f" % g
+		cb.toggled.connect(func(_on: bool) -> void: _sync_phrase_from_checks())
+		checks.add_child(cb)
+		_gap_checks[g] = cb
+	var cal_row := HBoxContainer.new()
+	col.add_child(cal_row)
+	_phrase = LineEdit.new()
+	_phrase.name = "PrintCalibratePhrase"
+	_phrase.placeholder_text = "0.25 freed"
+	_phrase.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_phrase.text_submitted.connect(func(t: String) -> void: _on_calibrate(t))
+	cal_row.add_child(_phrase)
+	var apply := Button.new()
+	apply.name = "PrintCalibrateApply"
+	apply.text = "Apply"
+	apply.tooltip_text = "Update per-side press/snug/slide/free from the smallest freed gap"
+	apply.pressed.connect(func() -> void: _on_calibrate(_phrase.text))
+	cal_row.add_child(apply)
+	_status = Label.new()
+	_status.name = "CalibrateStatus"
+	_status.text = ""
+	col.add_child(_status)
+	var gaps := Label.new()
+	gaps.name = "GaugeGaps"
+	gaps.set_meta("sx_auto", "print:GaugeGaps")
+	gaps.text = "gaps —"
+	col.add_child(gaps)
 
 
 func sync_from_doc() -> void:
@@ -88,6 +148,7 @@ func _fit_row(key: String, label: String, value: float) -> void:
 	SxUi.configure_spin(spin, 0.0, 2.0, 0.005, value)
 	spin.step = 0.005
 	spin.suffix = "mm / side"
+	spin.name = "Fit_%s" % key
 	spin.custom_minimum_size = Vector2(128, 0)
 	spin.set_meta("fit_key", key)
 	spin.value_changed.connect(func(v: float) -> void: _push_fit(key, v))
@@ -114,3 +175,78 @@ func _on_material(index: int) -> void:
 	if body == "":
 		return
 	view.doc.set_body_material(body, name)
+
+
+func _on_generate() -> void:
+	if view == null or view.doc == null:
+		return
+	var bus: CommandBus = _bus()
+	var args := {"include_coupon": _coupon.button_pressed if _coupon else true}
+	var r: Dictionary
+	if bus != null:
+		r = bus.run("print.generate_clearance_gauge", args)
+	else:
+		r = view.doc.generate_clearance_gauge(args)
+		if view.has_method("refresh"):
+			view.refresh()
+	if _status:
+		_status.text = "gauge ready" if bool(r.get("ok", false)) else str(r.get("message", "gauge failed"))
+	var gaps_lab = find_child("GaugeGaps", true, false)
+	if gaps_lab is Label:
+		var stations: Array = r.get("stations", [])
+		var bits: PackedStringArray = PackedStringArray()
+		for s in stations:
+			if s is Dictionary:
+				bits.append("%.2f" % float(s.get("gap_mm", 0.0)))
+		(gaps_lab as Label).text = "gaps " + " / ".join(bits) + " mm" if bits.size() else "gaps —"
+
+
+func _sync_phrase_from_checks() -> void:
+	if _syncing or _phrase == null:
+		return
+	var bits: PackedStringArray = PackedStringArray()
+	var keys: Array = _gap_checks.keys()
+	keys.sort()
+	keys.reverse()
+	for g in keys:
+		var cb: CheckBox = _gap_checks[g]
+		if cb != null and cb.button_pressed:
+			bits.append("%.2f" % float(g))
+	if bits.is_empty():
+		return
+	_phrase.text = "%s freed" % " ".join(bits)
+
+
+func _on_calibrate(text: String) -> void:
+	if view == null or view.doc == null:
+		return
+	var phrase := text.strip_edges()
+	if phrase == "":
+		phrase = "0.25 freed"
+		if _phrase:
+			_phrase.text = phrase
+	var bus: CommandBus = _bus()
+	var r: Dictionary
+	if bus != null:
+		r = bus.run("print.calibrate_fit_profile", {"phrase": phrase})
+	else:
+		r = view.doc.calibrate_fit_profile({"phrase": phrase})
+		if view.has_method("refresh"):
+			view.refresh()
+	if bool(r.get("ok", false)):
+		sync_from_doc()
+		if _status:
+			var cal: Dictionary = r.get("calibration", {})
+			_status.text = "applied %.2f mm per side → slide %.2f" % [
+				float(cal.get("freed_gap_mm", 0.0)), float(r.get("slide_mm", 0.0))]
+	elif _status:
+		_status.text = str(r.get("message", "calibration failed"))
+
+
+func _bus() -> CommandBus:
+	var n: Node = self
+	while n != null:
+		if n.has_method("_ensure_command_bus"):
+			return n._ensure_command_bus()
+		n = n.get_parent()
+	return null

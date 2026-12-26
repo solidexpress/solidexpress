@@ -1911,6 +1911,20 @@ func _refresh_ids() -> void:
 	_tag(main.find_child("MirrorPlane", true, false), "mirror:Plane")
 	_tag(main.find_child("MirrorAdd", true, false), "mirror:Add")
 	_tag(main.find_child("MirrorOk", true, false), "mirror:Ok")
+	_tag_every_named(main, "PrintStrip", "print:")
+	_tag(main.find_child("PrintFit", true, false), "print:Fit")
+	_tag(main.find_child("PrintChecks", true, false), "print:Checks")
+	_tag(main.find_child("PrintGenerateGauge", true, false), "print:GenerateGauge")
+	_tag(main.find_child("PrintCalibrateApply", true, false), "print:CalibrateApply")
+	_tag(main.find_child("PrintCalibratePhrase", true, false), "print:CalibratePhrase")
+	_tag(main.find_child("PrintFitPanel", true, false), "print:FitPanel")
+	_tag(main.find_child("PrintChecksPanel", true, false), "print:ChecksPanel")
+	_tag(main.find_child("CalibrateStatus", true, false), "print:CalibrateStatus")
+	_tag_spin_edit(main.find_child("Fit_press", true, false), "print:FitPress")
+	_tag_spin_edit(main.find_child("Fit_snug", true, false), "print:FitSnug")
+	_tag_spin_edit(main.find_child("Fit_slide", true, false), "print:FitSlide")
+	_tag_spin_edit(main.find_child("Fit_free", true, false), "print:FitFree")
+	_tag_spin_edit(main.find_child("Fit_hole_compensation_mm", true, false), "print:FitHoleComp")
 
 
 func _tag(node: Node, id: String) -> void:

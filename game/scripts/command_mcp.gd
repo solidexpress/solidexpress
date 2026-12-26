@@ -175,6 +175,12 @@ func _register_all() -> void:
 	_r("print.check_clearance", "Model", "none", "_print_check_clearance")
 	_r("print.set_orientation", "Model", "none", "_print_set_orientation", [
 		_a("face", "id"), _a("rot", "list")])
+	_r("print.generate_clearance_gauge", "Model", "part", "_print_generate_gauge", [
+		_a("gaps_mm", "list"), _a("include_coupon", "bool"),
+		_a("plug_radius_mm", "length", "mm"), _a("plate_height_mm", "length", "mm")])
+	_r("print.measure_gauge_gaps", "Model", "none", "_print_measure_gauge")
+	_r("print.calibrate_fit_profile", "Model", "part", "_print_calibrate_fit", [
+		_a("phrase", "text"), _a("freed_gap_mm", "length", "mm"), _a("freed_gaps", "list")])
 	_r("export.threemf", "File", "none", "_export_threemf", [_a("path", "text"), _a("body", "id")])
 	_r("material.list", "Model", "none", "_material_list")
 	_r("material.get", "Model", "none", "_material_get", [_a("id", "text")])
@@ -1439,6 +1445,52 @@ func _print_check_clearance(_args: Dictionary) -> Dictionary:
 	if doc == null:
 		return bus.refuse("print.check_clearance", "no document")
 	return bus._ok({"pairs": doc.print_check_clearance()})
+
+
+func _print_generate_gauge(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.generate_clearance_gauge", "no document")
+	var spec: Dictionary = args.duplicate()
+	if not spec.has("include_coupon"):
+		spec["include_coupon"] = true
+	var r: Dictionary = doc.generate_clearance_gauge(spec)
+	if not bool(r.get("ok", false)):
+		return bus.refuse("print.generate_clearance_gauge", str(r.get("message", "gauge failed")),
+			{"code": "gauge.failed"})
+	var view = bus._view()
+	if view != null:
+		view.refresh()
+	return bus._ok(r)
+
+
+func _print_measure_gauge(_args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.measure_gauge_gaps", "no document")
+	var r: Dictionary = doc.measure_gauge_gaps()
+	if str(r.get("code", "")) == "gauge.missing":
+		return bus.refuse("print.measure_gauge_gaps", "no clearance gauge",
+			{"code": "gauge.missing"})
+	return bus._ok(r)
+
+
+func _print_calibrate_fit(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("print.calibrate_fit_profile", "no document")
+	var r: Dictionary = doc.calibrate_fit_profile(args)
+	if not bool(r.get("ok", false)):
+		return bus.refuse("print.calibrate_fit_profile", str(r.get("message", "calibration failed")),
+			{"code": str(r.get("code", "calibrate.failed"))})
+	var view = bus._view()
+	if view != null:
+		view.refresh()
+	var fit = bus.main.find_child("PrintFitPanel", true, false) if bus.main != null else null
+	if fit != null and fit.has_method("sync_from_doc"):
+		fit.view = view
+		fit.sync_from_doc()
+	return bus._ok(r)
 
 
 func _print_set_orientation(args: Dictionary) -> Dictionary:

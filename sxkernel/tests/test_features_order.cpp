@@ -8,7 +8,7 @@
 using namespace sx;
 
 TEST_CASE("featorder: every FeatureType round-trips to_string / from_string", "[featorder]") {
-    REQUIRE(kFeatureTypeCount == 35);
+    REQUIRE(kFeatureTypeCount == 36);
     int n = 0;
     for (int i = 0; i < kFeatureTypeCount; ++i) {
         const FeatureTypeInfo& row = kFeatureTypes[i];

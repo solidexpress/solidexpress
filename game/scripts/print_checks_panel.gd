@@ -13,9 +13,14 @@ var _clear: VBoxContainer
 var view: DocumentView
 
 
+func set_layout_collapsed(_on: bool) -> void:
+	clip_contents = false
+
+
 func _ready() -> void:
 	visible = false
 	name = "PrintChecksPanel"
+	set_meta("sx_auto", "print:ChecksPanel")
 	custom_minimum_size = Vector2(280, 120)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var margin := MarginContainer.new()
@@ -79,16 +84,12 @@ func overhang_deg() -> float:
 func refresh() -> void:
 	if view == null or view.doc == null:
 		return
+	_fill_clear(view.doc.print_check_clearance())
+	_fill_beds(view.doc.print_detect_bed_faces())
 	var r: Dictionary = view.doc.print_check_overhangs(overhang_deg())
 	_support.text = "Support area %.1f%%  ·  %d faces" % [
 		float(r.get("support_area_pct", 0.0)), int(r.get("overhang_face_count", 0))]
-	if view.has_method("set_paint_data"):
-		view.call("set_paint_data", r)
-	if view.has_method("set_overhang_paint"):
-		view.call("set_overhang_paint", true)
 	_fill_walls(view.doc.print_check_min_wall(-1.0))
-	_fill_beds(view.doc.print_detect_bed_faces())
-	_fill_clear(view.doc.print_check_clearance())
 
 
 func _clear_box(box: VBoxContainer) -> void:
@@ -141,5 +142,6 @@ func _fill_clear(pairs: Array) -> void:
 		if not (p is Dictionary):
 			continue
 		var lab := Label.new()
-		lab.text = "%s  %.3f mm" % [str(p.get("class", "ok")), float(p.get("distance_mm", 0.0))]
+		lab.name = "GapReadout"
+		lab.text = "gap %.3f mm  %s" % [float(p.get("distance_mm", 0.0)), str(p.get("class", "ok"))]
 		_clear.add_child(lab)
