@@ -199,7 +199,7 @@ SelectorResult eval_selector(const Document& doc, const std::string& query) {
     const std::string q = fold_query(query);
     if (q.empty()) return bad("selector query is empty");
 
-    auto axis_faces = [&](int axis, double sign, const char* summary) {
+    auto axis_faces = [&](int axis, double sign, const std::string& summary) {
         std::vector<TopoRef> refs;
         for (const auto& r : list_topo_refs(doc)) {
             if (is_axis_face(doc, r, axis, sign)) refs.push_back(r);

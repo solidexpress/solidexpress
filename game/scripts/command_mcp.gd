@@ -223,7 +223,6 @@ func _register_all() -> void:
 	_r("snapshot", "Model", "none", "_snapshot")
 	_r("verify", "Model", "none", "_verify", [_a("spec", "text")])
 	_r("new_document", "File", "none", "_document_new", [_a("kind", "enum")])
-	_r("view_capture", "View", "none", "_view_capture", [_a("path", "text"), _a("fit", "bool")])
 	_r("screenshot", "View", "none", "_view_capture", [_a("path", "text"), _a("fit", "bool")])
 
 
