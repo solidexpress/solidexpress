@@ -393,6 +393,12 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("graph_add_user_csink", "target_fid", "pos", "diameter", "depth",
                                   "cs_diameter"),
                          &SxDocument::graph_add_user_csink);
+    ClassDB::bind_method(D_METHOD("validate_custom_feature_json", "recipe_json"),
+                         &SxDocument::validate_custom_feature_json);
+    ClassDB::bind_method(D_METHOD("dump_custom_feature_json", "recipe_json"),
+                         &SxDocument::dump_custom_feature_json);
+    ClassDB::bind_method(D_METHOD("graph_add_custom_feature", "recipe_json", "args_json"),
+                         &SxDocument::graph_add_custom_feature, DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("add_sketch3d", "points"), &SxDocument::add_sketch3d);
     ClassDB::bind_method(D_METHOD("convert_edges", "sketch_fid", "edge_ids"),
                          &SxDocument::convert_edges);

@@ -9,6 +9,7 @@ Agents have limited context. **Do not keep “we should do this later” only in
 | What has already shipped | [STATUS.md](STATUS.md) |
 | Architecture, licenses, `SolverBackend`, cards | [implementation-plan.md](implementation-plan.md) |
 | MCP / CommandBus contract for later passes | [mcp-parity-template.md](mcp-parity-template.md) |
+| Custom features / macros / Feature Library | [custom-features-architecture.md](custom-features-architecture.md) |
 | What the market ships | [../survey/README.md](../survey/README.md) |
 | How peers make actions visible | [../survey/interaction-patterns.md](../survey/interaction-patterns.md) |
 

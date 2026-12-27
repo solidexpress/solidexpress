@@ -484,6 +484,10 @@ public:
     godot::Array propose_chips() const;
     godot::String graph_add_user_csink(const godot::String& target_fid, const godot::Vector3& pos,
                                        double diameter, double depth, double cs_diameter);
+    godot::Dictionary validate_custom_feature_json(const godot::String& recipe_json) const;
+    godot::String dump_custom_feature_json(const godot::String& recipe_json) const;
+    godot::String graph_add_custom_feature(const godot::String& recipe_json,
+                                           const godot::String& args_json = godot::String());
     godot::String add_sketch3d(const godot::PackedVector3Array& points);
     int convert_edges(const godot::String& sketch_fid, const godot::PackedStringArray& edge_ids);
     int pdm_commit(const godot::String& message);

@@ -367,6 +367,10 @@ bool apply_user_feature(ApplyCtx& ctx) {
     auto feature = [&](const EntityId& id) { return ctx.graph.feature(id); };
     (void)feature;
 
+                // F11 CommandBus macros: geometry lives on child timeline
+                // features. This marker stores the recipe for edit/replay.
+                if (params.value("schema", "") == "sx_custom_feature_v1") return true;
+
                 const auto steps = params.value("steps", json::array());
                 if (steps.empty()) return fail("user feature has no steps");
                 for (const auto& step : steps) {
