@@ -1,8 +1,14 @@
 class_name PrintChecksPanel
 extends PanelContainer
 ## Form-mode print checks. PanelLayout places this; hidden until opened.
+## Gap / wall / bed / overhang rows live in a clipped ScrollContainer so
+## 7-body gauges cannot grow the panel into TopChrome at 1280×800.
 
 signal bed_face_picked(face_id: String)
+
+const PANEL_MAX_H := 480.0
+const LIST_VIEW_H := 240.0
+const _MAX_ROWS := 8
 
 var _support: Label
 var _slider: HSlider
@@ -11,21 +17,19 @@ var _walls: VBoxContainer
 var _hangs: VBoxContainer
 var _beds: VBoxContainer
 var _clear: VBoxContainer
+var _scroll: ScrollContainer
 var view: DocumentView
-
-
-const _MAX_ROWS := 8
-const _PANEL_H := 280.0
 
 
 func set_layout_collapsed(_on: bool) -> void:
 	clip_contents = true
+	_cap_height()
 
 
 func _on_visibility() -> void:
 	if visible:
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		custom_minimum_size = Vector2(280, 120)
+		_cap_height()
 	else:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2.ZERO
@@ -36,20 +40,15 @@ func _ready() -> void:
 	name = "PrintChecksPanel"
 	set_meta("sx_auto", "print:ChecksPanel")
 	clip_contents = true
+	custom_minimum_size = Vector2(280, 200)
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	visibility_changed.connect(_on_visibility)
-	_on_visibility()
-	var scroll := ScrollContainer.new()
-	scroll.name = "PrintChecksScroll"
-	scroll.custom_minimum_size = Vector2(280, _PANEL_H)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 8)
 	margin.add_theme_constant_override("margin_right", 8)
 	margin.add_theme_constant_override("margin_top", 6)
 	margin.add_theme_constant_override("margin_bottom", 6)
-	scroll.add_child(margin)
+	add_child(margin)
 	var col := VBoxContainer.new()
 	margin.add_child(col)
 	var title := Label.new()
@@ -79,10 +78,30 @@ func _ready() -> void:
 	_slider_val.name = "OverhangDeg"
 	_slider_val.text = "45°"
 	row.add_child(_slider_val)
-	_walls = _section(col, "Min wall")
-	_hangs = _section(col, "Overhang faces")
-	_beds = _section(col, "Bed faces")
-	_clear = _section(col, "Print-together")
+	var host := Control.new()
+	host.name = "ChecksListHost"
+	host.clip_contents = true
+	host.custom_minimum_size = Vector2(248, LIST_VIEW_H)
+	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(host)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "ChecksScroll"
+	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	host.add_child(_scroll)
+	UiScroll.soften(_scroll)
+	var lists := VBoxContainer.new()
+	lists.name = "ChecksLists"
+	lists.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(lists)
+	_walls = _section(lists, "Min wall")
+	_hangs = _section(lists, "Overhang faces")
+	_beds = _section(lists, "Bed faces")
+	_clear = _section(lists, "Print-together")
+	_cap_height()
+	_on_visibility()
 
 
 func _section(parent: Control, title: String) -> VBoxContainer:
@@ -92,6 +111,12 @@ func _section(parent: Control, title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	parent.add_child(box)
 	return box
+
+
+func _cap_height() -> void:
+	custom_minimum_size = Vector2(280, minf(PANEL_MAX_H, 200.0 + LIST_VIEW_H))
+	if size.y > PANEL_MAX_H:
+		size.y = PANEL_MAX_H
 
 
 func _on_slider(v: float) -> void:
@@ -113,6 +138,7 @@ func refresh() -> void:
 		float(r.get("support_area_pct", 0.0)), int(r.get("overhang_face_count", 0))]
 	_fill_hangs(r)
 	_fill_walls(view.doc.print_check_min_wall(-1.0))
+	_cap_height()
 
 
 func _clear_box(box: VBoxContainer) -> void:

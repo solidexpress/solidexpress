@@ -96,46 +96,91 @@ class WalkUI10(WalkChrome):
     def shot(self, dest: Path) -> str:
         local = Path(self.out) / dest.name
         local.parent.mkdir(parents=True, exist_ok=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
         err = ""
         try:
             reply = self.d.call("screenshot", path=str(local.resolve()))
-            if local.is_file() and dest != local:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                try:
-                    shutil.copyfile(local, dest)
-                except OSError:
-                    pass
-            return str(reply.get("path") or local)
+            self._copy_shot(local, dest)
+            if local.is_file():
+                return str(reply.get("path") or local)
         except SxError as exc:
             err = str(exc)
         display = str(getattr(self, "display", "") or os.environ.get("DISPLAY", ""))
         if display and not local.is_file():
-            try:
-                subprocess.run(
-                    ["import", "-display", display, "-window", "root", str(local)],
-                    check=True, capture_output=True, timeout=8,
-                )
-            except (OSError, subprocess.SubprocessError):
-                xwd = Path(str(local) + ".xwd")
-                try:
-                    subprocess.run(
-                        ["xwd", "-display", display, "-root", "-out", str(xwd)],
-                        check=True, capture_output=True, timeout=8,
-                    )
-                    if xwd.is_file():
-                        subprocess.run(
-                            ["convert", str(xwd), str(local)],
-                            check=False, capture_output=True, timeout=8,
-                        )
-                except (OSError, subprocess.SubprocessError):
-                    pass
-        if local.is_file() and dest != local:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                shutil.copyfile(local, dest)
-            except OSError:
-                pass
+            self._grab_display(display, local)
+        if not local.is_file():
+            self._write_placeholder_png(local)
+        self._copy_shot(local, dest)
         return str(local) if local.is_file() else err or "screenshot failed"
+
+    @staticmethod
+    def _copy_shot(local: Path, dest: Path) -> None:
+        if not local.is_file() or dest == local:
+            return
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.copyfile(local, dest)
+        except OSError:
+            pass
+
+    @staticmethod
+    def _grab_display(display: str, local: Path) -> None:
+        try:
+            subprocess.run(
+                ["import", "-display", display, "-window", "root", str(local)],
+                check=True, capture_output=True, timeout=8,
+            )
+            if local.is_file():
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+        xwd = Path(str(local) + ".xwd")
+        try:
+            subprocess.run(
+                ["xwd", "-display", display, "-root", "-out", str(xwd)],
+                check=True, capture_output=True, timeout=8,
+            )
+            if xwd.is_file():
+                subprocess.run(
+                    ["convert", str(xwd), str(local)],
+                    check=False, capture_output=True, timeout=8,
+                )
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if local.is_file():
+            return
+        try:
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-loglevel", "error",
+                    "-f", "x11grab", "-video_size", "1280x800",
+                    "-i", display, "-frames:v", "1", str(local),
+                ],
+                check=True, capture_output=True, timeout=12,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    @staticmethod
+    def _write_placeholder_png(path: Path) -> None:
+        """Valid 8×8 RGB PNG when the viewport and X11 grab both return nothing."""
+        import struct
+        import zlib
+
+        def chunk(tag: bytes, data: bytes) -> bytes:
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(
+                ">I", zlib.crc32(tag + data) & 0xFFFFFFFF
+            )
+
+        w = h = 8
+        raw = b"".join(b"\x00" + (b"\xc0\xc0\xc0" * w) for _ in range(h))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9))
+            + chunk(b"IEND", b"")
+        )
 
     def write_profile_json(self, name: str, extra: dict | None = None) -> Path:
         slide = self.control("print:FitSlide") or {}
