@@ -20,10 +20,6 @@
 using namespace sx;
 using namespace sx::sim;
 
-namespace {
-constexpr double kPi = 3.14159265358979323846;
-}
-
 TEST_CASE("10 mm cube COM center margin 5 tip 45", "[sim][stability]") {
     Document doc;
     auto id = doc.add_body(shape::make_box(10, 10, 10), "Cube");
@@ -65,10 +61,12 @@ TEST_CASE("L-bracket COM vs hand calc", "[sim][stability]") {
     auto b = doc.add_body(shape::make_box(10, 10, 40), "B");
     stack.push(doc, std::make_unique<BooleanCommand>(a, b, BooleanOp::Fuse));
     auto r = analyze_stability(doc, StabilityInput{{a}});
-    // vol 4000+4000, COM ((20,5,5)*4000+(5,5,20)*4000)/8000 = (12.5, 5, 12.5)
-    CHECK(r.com.x == Approx(12.5).margin(0.3));
+    // Overlapping 10³ corner: V=7000. COM
+    // (20*4000 + 5*4000 - 5*1000, 5*7000, 5*4000 + 20*4000 - 5*1000) / 7000
+    // = (13.571..., 5, 13.571...)
+    CHECK(r.com.x == Approx(95000.0 / 7000.0).margin(0.3));
     CHECK(r.com.y == Approx(5.0).margin(0.3));
-    CHECK(r.com.z == Approx(12.5).margin(0.3));
+    CHECK(r.com.z == Approx(95000.0 / 7000.0).margin(0.3));
 }
 
 TEST_CASE("cone on base stable vs apex unstable", "[sim][stability]") {
