@@ -1,0 +1,21 @@
+{
+  "schema": "sx_custom_feature_v1",
+  "category": "general",
+  "description": "Fuse a circular boss on Top and chamfer its top edges.",
+  "id": "chamfered_mounting_boss",
+  "inputs": [],
+  "name": "Chamfered mounting boss",
+  "params": [
+    {"default": 12.0, "kind": "length", "name": "diameter", "unit": "mm"},
+    {"default": 8.0, "kind": "length", "name": "height", "unit": "mm"},
+    {"default": 0.5, "kind": "length", "name": "chamfer", "unit": "mm"}
+  ],
+  "steps": [
+    {"args": {"plane": "Top"}, "cmd": "sketch.start"},
+    {"args": {"center": [0, 0], "diameter": "$param.diameter"}, "cmd": "sketch.circle"},
+    {"args": {"distance": "$param.height", "op": "fuse"}, "cmd": "feature.press_pull"},
+    {"args": {"distance": "$param.chamfer", "selector": "top edges"}, "cmd": "feature.chamfer"}
+  ],
+  "tags": ["boss", "chamfer", "mount"],
+  "version": "1"
+}
