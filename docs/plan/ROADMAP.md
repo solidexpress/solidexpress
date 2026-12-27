@@ -125,7 +125,7 @@ Rung numbers: the clearance gauge (old 12) is **R10**, the C-clamp (old 10) is *
 | 11 | F10 Print foundation | PrinterFitProfile (fits per side), PrintChecks, MaterialRegistry, multi-object 3MF | AKI, F2, F4 |
 | 12 | **R10 Clearance gauge** (old 12) | Gauge 0.50/0.40/0.30/0.20/0.15 mm → calibrated Profile (done on `cursor/rung-10-clearance-gauge-20261225`) | F10, AKI clearance, F2, F5 |
 | 13 | **R11 C-clamp, printable** (old 10) | 5 parts / 6 instances, printable threads, screw Coupler, distance limit 1–54, 6-object 3MF (in progress on `cursor/rung-11-c-clamp-20261226`) | AKI, F10, F2, F4, F7 |
-| 14 | **R12 Needle-nose pliers** (old 11) | Inch/fraction walk, serrations, revolute limits 0–30° + sweep, spline grip, drag-to-mate | F2, F4, F8, AKI, F10 |
+| 14 | **R12 Needle-nose pliers** (old 11) | Inch/fraction walk, serrations, revolute limits 0–30° + sweep, spline grip, drag-to-mate (in progress on `cursor/rung-12-pliers-20261226`) | F2, F4, F8, AKI, F10 |
 | 15 | **Sim A** | Stability, Jolt drop, motion panel over AKI `asm.sweep`, quick-check formulas | AKI, F10, PanelLayout, CommandBus |
 | 16 | F11 Custom features + macros | Record a command sequence as a named, parameterised feature; feature library scaffold | CommandBus, F5, F4, F10 |
 | 17 | **R13 Print-in-place hinge** | Built as the first F11 library feature; 0–180° sweep; flop-shut check | F7, F10, AKI, F11, Sim A |

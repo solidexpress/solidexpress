@@ -217,10 +217,10 @@ func _fill_fine() -> void:
 	var lab := Label.new()
 	lab.name = "FineDetailReadout"
 	var pitch := float(r.get("pitch_mm", 0.0))
-	var pass := bool(r.get("pass", false))
+	var ok_detail := bool(r.get("pass", false))
 	lab.text = "%.3f mm pitch  %s  %s  %g° wedge" % [
 		pitch, str(r.get("rule", "fine detail >= 2 beads")),
-		"pass" if pass else "fail", float(r.get("wedge_overhang_deg", 45.0))]
+		"pass" if ok_detail else "fail", float(r.get("wedge_overhang_deg", 45.0))]
 	_fine.add_child(lab)
 
 
