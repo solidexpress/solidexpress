@@ -382,6 +382,7 @@ func _build_left_rail(_ui: CanvasLayer) -> void:
 			["cone", "Cone"], ["torus", "Torus"]]:
 		var btn =  PaletteButton.new(entry[0], entry[1])
 		btn.name = "palette:%s" % entry[0]
+		btn.set_meta("sx_auto", "palette:%s" % entry[0])
 		btn.insert_requested.connect(_on_palette_insert)
 		vbox.add_child(btn)
 	# Wave 6.5: simple mechanic-tool catalog (shop tooling).

@@ -46,10 +46,12 @@ func _ready() -> void:
 	vbox.add_child(_frame)
 	var check := UIIcons.button("solve", "Check", "COM, support polygon, tip-over")
 	check.name = "SimCheck"
+	check.set_meta("sx_auto", "SimCheck")
 	check.pressed.connect(_check_stability)
 	vbox.add_child(check)
 	var find := UIIcons.button("box", "Find stable orientations", "Rest poses from convex hull faces")
 	find.name = "SimFindPoses"
+	find.set_meta("sx_auto", "SimFindPoses")
 	find.pressed.connect(_find_poses)
 	vbox.add_child(find)
 	_verdict = Label.new()
@@ -88,6 +90,7 @@ func _ready() -> void:
 	_height = SxUi.labeled_spin(vbox, "Height mm", 0.0, 500.0, 1.0, 50.0)
 	var drop := UIIcons.button("extrude", "Drop", "Jolt settle preview")
 	drop.name = "SimDrop"
+	drop.set_meta("sx_auto", "SimDrop")
 	drop.pressed.connect(_drop)
 	vbox.add_child(drop)
 	var push := UIIcons.button("extend", "Push", "Sideways impulse = critical_accel × 1.1")

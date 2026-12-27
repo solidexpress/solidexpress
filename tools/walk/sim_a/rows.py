@@ -21,6 +21,9 @@ class RowsSimA:
             self.click("palette:box")
         except Exception:
             self.click("palette:Box")
+        self.d.wait_idle(frames=4)
+        self.click(model=[0.0, 0.0, 0.0])
+        self.d.wait_idle(frames=6)
         self.d.wait_idle(frames=6)
         names = [str(b.get("name", "")) for b in (self.refresh("bodies").get("bodies") or [])]
         self.clause("body", len(names) >= 1, f"bodies={names}")
