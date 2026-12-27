@@ -85,3 +85,37 @@ Dummy capture after `pliers.sweep`. Same empty plate. Print Checks fine-detail r
 ## Kernel / ExactValue
 
 Catch2 `[rung12]`: 5 cases, 85 assertions, 0 failed. Pin bbox and volume within `1e-6`. Spline-handle volume 2-run relative delta `< 1e-6`.
+
+## confirm_all (`SX_WALK_JOBS=2`, unpatched)
+
+`SX_CONFIRM_DIR=/tmp/sx-confirm-r12` **`CONFIRM_EXIT:0`**. `SX_JOBS` left at default (`nproc` → 4).
+
+| Gate | Result |
+|---|---|
+| build | 0 |
+| kernel | 0 — Catch2 **13251 assertions / 595 cases** |
+| lint_suites | 0 — **185** suites (90 ci, 91 full, 4 known-red) |
+| lint_e2e | 0 |
+| unit_rung02–12, unit_sx_exact, registry, unit_walk_poll | 0 |
+| ratchet | 0 — 10 checked |
+| godot | 0 — **181 run, 0 failed** (rung12 suite **14/0**; MCP parity **219/0**; exact_value **41/0**) |
+| Walks 1–12 | all **PASS** |
+
+Walks:
+
+| Walk | Rows | Wall | Notes |
+|---|---|---|---|
+| 1 | 77/77 | 391.3s | |
+| 2 | 44/44 | 117.9s | |
+| 3 | 44/46 + PARTIAL 2 | 134.8s | same historical PARTIAL as prior rungs; checkers 29/29 |
+| 4 | 32/32 | 132.2s | |
+| 5 | 36/36 | 192.0s | |
+| 6 | 46/46 | 379.8s | |
+| 7 | 46/46 | 1200.1s | |
+| 8 | 48/48 | 1062.0s | |
+| 9 | 35/35 | 154.5s | |
+| 10 | 12/12 | 118.6s | |
+| 11 | 9/9 | 76.7s | print 9/9 |
+| 12 | **10/10** | **53.3s** | 3MF **7/7**, 1C 10K |
+
+Tip SHA at gate: `6db13bbb859b22d26b137455a3c1a9c938e01830`.

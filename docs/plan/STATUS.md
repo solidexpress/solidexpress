@@ -4,7 +4,7 @@ Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROA
 
 ## Rung 12 — needle-nose pliers (3 instances)
 
-Pin Ø3/8"×1/2" + two identical half-lap handles on an as-built revolute `0°..30°`. Inch/fraction ExactValue (`3/8 in` = 9.525 mm, no Range snap), SelectByRule fillet chain, 32×1/32" 45° serrations, F8 spline grip, F10 `"free"` print hole + fine-detail 2-bead check, drag-to-mate on implicit connectors (Alt-drag ghost). 3-object 3MF (`xmlns:sx`). Walk 12 (`p12_*`, 10 rows). Branch `cursor/rung-12-pliers-20261226`. Result: [`rung-12-result.md`](../loop/rung-12-result.md).
+Pin Ø3/8"×1/2" + two identical half-lap handles on an as-built revolute `0°..30°`. Inch/fraction ExactValue (`3/8 in` = 9.525 mm, no Range snap), SelectByRule fillet chain, 32×1/32" 45° serrations, F8 spline grip, F10 `"free"` print hole + fine-detail 2-bead check, drag-to-mate on implicit connectors (Alt-drag ghost). 3-object 3MF (`xmlns:sx`). Walk 12 (`p12_*`, 10 rows). Unpatched `SX_WALK_JOBS=2 ./tools/confirm_all.sh` → **`CONFIRM_EXIT:0`**. Branch `cursor/rung-12-pliers-20261226` (not merged). Result: [`rung-12-result.md`](../loop/rung-12-result.md).
 
 ## Rung 11 — printable C-clamp (5 parts / 6 instances)
 
