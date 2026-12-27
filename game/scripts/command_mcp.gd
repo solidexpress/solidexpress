@@ -419,8 +419,10 @@ func _sketch_start(args: Dictionary) -> Dictionary:
 	if aliases.has(plane):
 		plane = str(aliases[plane])
 	var view = bus._view()
-	var looks_face := plane.begins_with("F:") or plane.begins_with("F/") or plane.begins_with("face:")
-	if looks_face:
+	var row: Dictionary = OriginPlanes.row(plane.capitalize())
+	if row.is_empty():
+		row = OriginPlanes.row(plane)
+	if row.is_empty():
 		if view == null or view.doc == null:
 			return bus.refuse("sketch.start", "no document", {"code": "sketch.face", "ids": [plane]})
 		var face := plane
@@ -433,7 +435,8 @@ func _sketch_start(args: Dictionary) -> Dictionary:
 			body = str(view.selected_body)
 		var desc: Variant = JSON.parse_string(view.doc.describe_face_json(face)) if view.doc.has_method("describe_face_json") else {}
 		if not (desc is Dictionary) or not bool((desc as Dictionary).get("ok", false)):
-			return bus.refuse("sketch.start", "unknown face", {"code": "sketch.face", "ids": [face]})
+			return bus.refuse("sketch.start", "unknown plane (use Front/Top/Right or XY/XZ/YZ or a face id)",
+				{"code": "sketch.plane", "ids": [face]})
 		if str((desc as Dictionary).get("surface", "")) != "plane":
 			return bus.refuse("sketch.start", "face is not planar",
 				{"code": "sketch.nonplanar", "ids": [face], "surface": str((desc as Dictionary).get("surface", ""))})
@@ -444,12 +447,6 @@ func _sketch_start(args: Dictionary) -> Dictionary:
 					{"code": "sketch.face", "ids": [face]})
 			return bus._ok({"plane": face, "face": face, "body": body})
 		return bus.refuse("sketch.start", "face sketch path missing", {"code": "sketch.face", "ids": [face]})
-	var row: Dictionary = OriginPlanes.row(plane.capitalize())
-	if row.is_empty():
-		row = OriginPlanes.row(plane)
-	if row.is_empty():
-		return bus.refuse("sketch.start", "unknown plane (use Front/Top/Right or XY/XZ/YZ or a face id)",
-			{"code": "sketch.plane", "ids": [plane]})
 	var origin: Vector3 = Vector3.ZERO
 	var off := float(args.get("offset", 0.0))
 	if off != 0.0:
@@ -1591,11 +1588,13 @@ func _view_capture(args: Dictionary) -> Dictionary:
 	if path.begins_with("user://") or path.begins_with("res://"):
 		path = ProjectSettings.globalize_path(path)
 	var vp := bus.main.get_viewport() if bus.main != null else null
-	if vp != null:
-		var img: Image = vp.get_texture().get_image()
-		if img != null and img.get_width() > 4 and img.get_height() > 4:
-			img.save_png(path)
-			return bus._ok({"path": path, "format": "png"})
+	if vp != null and str(DisplayServer.get_name()) != "headless":
+		var tex: Texture2D = vp.get_texture()
+		if tex != null:
+			var img: Image = tex.get_image()
+			if img != null and img.get_width() > 4 and img.get_height() > 4:
+				img.save_png(path)
+				return bus._ok({"path": path, "format": "png"})
 	var doc = _doc()
 	if doc != null and doc.has_method("export_drawing_svg"):
 		var svg_path := path.get_basename() + ".svg"
