@@ -137,6 +137,25 @@ static func rank(bus: CommandBus, query: String, kind: String = "") -> Array:
 			"score": sc,
 			"suggested": sug,
 		})
+	if bus.mcp != null:
+		var lib = bus.mcp.get("_macro")
+		if lib != null and lib.get("library") != null:
+			for f in lib.library.list_features():
+				if bool(f.get("placeholder", false)):
+					continue
+				var lid := "lib:%s" % str(f.get("id", ""))
+				var desc := str(f.get("name", ""))
+				var sc := fuzzy_score(query, lid, desc + " " + str(f.get("description", "")))
+				if query.strip_edges() != "" and sc <= 0:
+					continue
+				rows.append({
+					"name": lid,
+					"desc": desc,
+					"keys": "",
+					"context": "Model",
+					"score": sc + 20,
+					"suggested": kind == "face" or kind == "body",
+				})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var sa := int(a.get("score", 0))
 		var sb := int(b.get("score", 0))
