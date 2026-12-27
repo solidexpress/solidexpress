@@ -300,6 +300,16 @@ Dictionary SxDocument::get_fit_profile(const String& id) const {
     return {};
 }
 bool SxDocument::set_fit_profile(const Dictionary& profile) {
+    const bool has_id = profile.has("id");
+    const String only_id = has_id ? String(profile["id"]) : String();
+    const Array pkeys = profile.keys();
+    const int keys = pkeys.size();
+    const bool activate_only =
+        has_id && !only_id.is_empty() &&
+        (keys == 1 || (keys == 2 && profile.has("activate")));
+    if (activate_only) {
+        return doc_->set_active_fit_profile(to_std(only_id), true);
+    }
     sx::PrinterFitProfile p = doc_->active_fit_profile();
     auto str = [&](const char* k) -> std::string {
         if (!profile.has(k)) return {};
@@ -406,6 +416,7 @@ Dictionary SxDocument::generate_clearance_gauge(const Dictionary& spec) {
         return d;
     }
     last_graph_error_.clear();
+    sx::measure_gauge_gaps(*doc_, &r);
     d = json_to_variant(sx::gauge_result_json(r));
     d["ok"] = true;
     return d;
@@ -558,50 +569,57 @@ Dictionary SxDocument::pliers_fine_detail(double nozzle_mm) const {
 Dictionary SxDocument::add_printable_thread(const Dictionary& params) {
     Dictionary d;
     const String target = params.get("target", String());
-    const sx::EntityId body = parse_id(target);
-    sx::Body* b = doc_->body_mut(body);
-    if (!b) {
+    const sx::EntityId raw = parse_id(target);
+    sx::EntityId target_fid;
+    if (doc_->graph().feature(raw) != nullptr) {
+        target_fid = raw;
+    } else if (doc_->body(raw) != nullptr) {
+        for (const auto& f : doc_->graph().timeline()) {
+            if (f.output_body == raw) target_fid = f.id;
+        }
+    }
+    if (target_fid.is_null()) {
         d["ok"] = false;
         d["code"] = "thread.target";
-        d["message"] = "missing target body";
+        d["message"] = "missing target body or feature on the timeline";
         return d;
     }
-    sx::PrintableThreadParams tp;
     Vector3 ap = params.get("axis_point", Vector3());
     Vector3 ad = params.get("axis_dir", Vector3(0, 0, 1));
     if (ad.length_squared() < 1e-12f) ad = Vector3(0, 0, 1);
-    tp.axis = gp_Ax2(gp_Pnt(ap.x, ap.y, ap.z), gp_Dir(ad.x, ad.y, ad.z));
     String des = params.get("designation", String("Tr12x3"));
     const bool internal = bool(params.get("internal", false));
-    double fit_mm = double(params.get("fit_mm", 0.0));
-    if (params.has("fit")) {
-        if (auto named = sx::parse_fit_class(to_std(String(params["fit"]))))
-            fit_mm = doc_->active_fit_profile().fit_mm(*named);
-    }
-    if (auto spec = sx::find_thread(to_std(des))) {
-        tp = sx::params_from_spec(*spec, tp.axis, double(params.get("turns", 4.0)), internal, fit_mm);
-    } else {
-        tp.major_diameter_mm = double(params.get("major_diameter_mm", 12.0));
-        tp.pitch_mm = double(params.get("pitch_mm", 3.0));
-        tp.turns = double(params.get("turns", 4.0));
-        tp.internal = internal;
-        tp.fit_mm = fit_mm;
-        String form = params.get("form", String("trapezoidal"));
-        tp.form = (form == "iso60" || form == "iso") ? sx::ThreadForm::Iso60
-                                                    : sx::ThreadForm::Trapezoidal;
-    }
-    tp.chamfer_mm = double(params.get("chamfer_mm", 0.5));
-    tp.bed_flats = bool(params.get("bed_flats", false));
-    std::string err;
-    TopoDS_Shape shape = b->shape;
-    if (!sx::cut_printable_thread(shape, tp, &err)) {
+    String form = params.get("form", String("trapezoidal"));
+    nlohmann::json jp = {{"target", target_fid.str()},
+                         {"printable", true},
+                         {"internal", internal},
+                         {"designation", to_std(des)},
+                         {"form", to_std(form)},
+                         {"major_radius", double(params.get("major_diameter_mm", 12.0)) * 0.5},
+                         {"pitch", double(params.get("pitch_mm", 3.0))},
+                         {"turns", double(params.get("turns", 4.0))},
+                         {"chamfer_mm", double(params.get("chamfer_mm", 0.5))},
+                         {"bed_flats", bool(params.get("bed_flats", false))},
+                         {"axis_point", {ap.x, ap.y, ap.z}},
+                         {"axis_dir", {ad.x, ad.y, ad.z}},
+                         {"profile_angle_deg", (form == "iso60" || form == "iso") ? 60.0 : 30.0}};
+    if (params.has("fit")) jp["fit"] = to_std(String(params["fit"]));
+    sx::EntityId fid;
+    bool ok = apply_graph_edit("thread", [&] {
+        sx::Feature f;
+        f.type = sx::FeatureType::Thread;
+        f.params = std::move(jp);
+        fid = doc_->graph().add(std::move(f));
+        return true;
+    });
+    if (!ok) {
         d["ok"] = false;
         d["code"] = "thread.failed";
-        d["message"] = to_gd(err);
+        d["message"] = to_gd(last_graph_error_);
         return d;
     }
-    doc_->replace_body_shape(body, shape);
     d["ok"] = true;
+    d["id"] = to_gd(fid.str());
     d["body"] = target;
     return d;
 }

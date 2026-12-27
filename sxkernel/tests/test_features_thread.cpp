@@ -4,6 +4,7 @@
 
 #include "sx/document.hpp"
 #include "sx/features.hpp"
+#include "sx/printable_thread.hpp"
 #include "sx/shape_utils.hpp"
 
 using namespace sx;
@@ -129,4 +130,39 @@ TEST_CASE("featthread: cut volume, suppress, pitch edit, json, variables", "[fea
 TEST_CASE("featthread: to_string / from_string", "[featthread]") {
     REQUIRE(std::string(to_string(FeatureType::Thread)) == "thread");
     REQUIRE(feature_type_from_string("thread") == FeatureType::Thread);
+}
+
+TEST_CASE("printable thread survives later feature params edit", "[featthread][printable]") {
+    Document doc;
+    FeatureGraph& graph = doc.graph();
+    Feature cyl;
+    cyl.type = FeatureType::Primitive;
+    cyl.params = {{"kind", "cylinder"}, {"a", 8.0}, {"b", 24.0}};
+    auto cyl_fid = graph.add(std::move(cyl));
+    Feature thread;
+    thread.type = FeatureType::Thread;
+    thread.params = {{"target", cyl_fid.str()},
+                     {"printable", true},
+                     {"designation", "Tr12x3"},
+                     {"internal", false},
+                     {"turns", 4.0},
+                     {"axis_point", json::array({0.0, 0.0, 0.0})},
+                     {"axis_dir", json::array({0.0, 0.0, 1.0})},
+                     {"major_radius", 6.0},
+                     {"pitch", 3.0},
+                     {"profile_angle_deg", 30.0}};
+    auto thread_fid = graph.add(std::move(thread));
+    std::string err;
+    REQUIRE(graph.regenerate(doc, &err));
+    auto body = graph.feature(cyl_fid)->output_body;
+    const double vol_thread = shape::volume(doc.body(body)->shape);
+    json p = graph.feature(cyl_fid)->params;
+    p["b"] = 26.0;
+    REQUIRE(graph.set_params(cyl_fid, p));
+    REQUIRE(graph.regenerate(doc, &err));
+    REQUIRE(graph.feature(thread_fid) != nullptr);
+    REQUIRE(graph.feature(thread_fid)->type == FeatureType::Thread);
+    const double vol_after = shape::volume(doc.body(body)->shape);
+    REQUIRE(vol_after != Approx(vol_thread).epsilon(1e-9));
+    REQUIRE(vol_after < M_PI * 8.0 * 8.0 * 26.0);
 }
