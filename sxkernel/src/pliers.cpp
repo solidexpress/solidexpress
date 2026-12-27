@@ -15,10 +15,8 @@
 #include <GProp_GProps.hxx>
 #include <GeomAPI_PointsToBSpline.hxx>
 #include <Geom_BSplineCurve.hxx>
-#include <TColgp_Array1OfPnt.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
-#include <TopTools_IndexedMapOfShape.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
@@ -179,7 +177,7 @@ TopoDS_Shape wedge_prism(double x0, double y0, double z0, double z1) {
 TopoDS_Shape spline_grip_solid() {
     // Closed bump on the grip: R8-side spline along −X, extruded through the lap.
     const double x0 = -kPlierHeadR - 20.0;
-    TColgp_Array1OfPnt poles(1, 4);
+    occt::Array1OfPnt poles(1, 4);
     poles.SetValue(1, gp_Pnt(x0, -0.5 * kPlierHandleW, 0));
     poles.SetValue(2, gp_Pnt(x0 - 12.0, -0.5 * kPlierHandleW - 4.0, 0));
     poles.SetValue(3, gp_Pnt(x0 - 24.0, -0.5 * kPlierHandleW - 3.5, 0));
@@ -349,7 +347,7 @@ bool apply_fillet_chain(Document& doc, PliersResult* out, std::string* err) {
     seed.kind = EntityKind::Face;
     auto picked = select_rule(doc, {seed}, SelectRule::ConnectedToEndFace);
     BRepFilletAPI_MakeFillet mk(b->shape);
-    TopTools_IndexedMapOfShape edges;
+    occt::ShapeIndexedMap edges;
     TopExp::MapShapes(b->shape, TopAbs_EDGE, edges);
     int added = 0;
     for (const auto& ref : picked.refs) {
@@ -490,36 +488,29 @@ bool add_mates_and_joint(Document& doc, PliersResult* out, std::string* err) {
         doc.add_mate(std::move(m));
     };
     concentric(out->inst_pin, pin_cyl, out->inst_handle_a, hole, "pin-a", false);
-    concentric(out->inst_pin, pin_cyl, out->inst_handle_b, hole, "pin-b", true);
+    // Do not concentric-mate handle_b: solve_mates would overwrite the 180°
+    // as-built pose and stack both half-laps.
+    (void)lap;
 
-    if (!lap.is_null()) {
-        Mate coin;
-        coin.type = MateType::PlaneCoincident;
-        coin.instance_a = out->inst_handle_a;
-        coin.face_a = lap;
-        coin.instance_b = out->inst_handle_b;
-        coin.face_b = lap;
-        coin.flip = true;
-        coin.name = "half-lap";
-        doc.add_mate(std::move(coin));
+    // As-built: value 0 is the current 180° X pose (complementary half-laps).
+    // A raw revolute home would slam handle_b onto handle_a.
+    MateConnector ground;
+    ground.origin = {0, 0, 0};
+    ground.z_dir = {0, 0, 1};
+    ground.x_dir = {1, 0, 0};
+    MateConnector moving;
+    moving.instance = out->inst_handle_b;
+    moving.origin = {0, 0, 0};
+    moving.z_dir = {0, 0, 1};
+    moving.x_dir = {1, 0, 0};
+    out->revolute = add_as_built_joint(doc, JointType::Revolute, ground, moving, "jaws");
+    if (!out->revolute.is_null()) {
+        doc.set_joint_limits(out->revolute, 0.0, kPlierThetaMaxDeg * kPi / 180.0, true);
     }
-
-    Joint rot;
-    rot.type = JointType::Revolute;
-    rot.a.origin = {0, 0, 0};
-    rot.a.z_dir = {0, 0, 1};
-    rot.a.x_dir = {1, 0, 0};
-    rot.b.instance = out->inst_handle_b;
-    rot.b.origin = {0, 0, 0};
-    rot.b.z_dir = {0, 0, 1};
-    rot.b.x_dir = {1, 0, 0};
-    rot.has_limits = true;
-    rot.limit_min = 0.0;
-    rot.limit_max = kPlierThetaMaxDeg * kPi / 180.0;
-    rot.value = 0.0;
-    rot.name = "jaws";
-    out->revolute = doc.add_joint(std::move(rot));
-    solve_aki(doc);
+    if (!out->revolute.is_null()) {
+        const Joint* j = doc.joint(out->revolute);
+        if (j) apply_joint(doc, *j, j->value);
+    }
     if (out->revolute.is_null() && err) *err = "revolute missing";
     return !out->revolute.is_null();
 }
@@ -545,7 +536,7 @@ bool run_motion_sweep(Document& doc, PliersResult* out, std::string* err) {
     for (int deg = 0; deg <= 30; ++deg) {
         const double rad = static_cast<double>(deg) * kPi / 180.0;
         doc.set_joint_value(out->revolute, rad);
-        solve_aki(doc);
+        if (const Joint* j = doc.joint(out->revolute)) apply_joint(doc, *j, rad);
         PliersSweepRow row;
         row.theta_deg = static_cast<double>(deg);
         row.tip_gap_mm = pliers_tip_gap_mm(row.theta_deg);
@@ -557,7 +548,7 @@ bool run_motion_sweep(Document& doc, PliersResult* out, std::string* err) {
         (void)t1;
     }
     doc.set_joint_value(out->revolute, 0.0);
-    solve_aki(doc);
+    if (const Joint* j = doc.joint(out->revolute)) apply_joint(doc, *j, 0.0);
     return true;
 }
 
