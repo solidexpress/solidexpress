@@ -67,6 +67,7 @@ func _ready() -> void:
 	vbox.add_child(_section("Motion"))
 	_joint = OptionButton.new()
 	_joint.name = "SimJoint"
+	_joint.tooltip_text = "Drive this joint (AKI). Empty until the part has a joint."
 	vbox.add_child(_joint)
 	_from = SxUi.labeled_spin(vbox, "From", -1e6, 1e6, 0.1, 0.0)
 	_to = SxUi.labeled_spin(vbox, "To", -1e6, 1e6, 0.1, 1.57)
