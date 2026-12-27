@@ -36,21 +36,29 @@ static func panels(main: Node) -> Dictionary:
 	return ui if ui is Dictionary else {}
 
 
-static func describe(main: Node) -> Dictionary:
+static func describe(main: Node, compact: bool = false) -> Dictionary:
 	var snap := SxStateSnapshot.capture(main)
 	var view = main.get("view") if main != null else null
 	var doc = view.doc if view != null else null
 	var model := {}
-	if doc != null and doc.has_method("describe_model_json"):
-		var parsed: Variant = JSON.parse_string(doc.describe_model_json())
+	if doc != null:
+		var raw := ""
+		if compact and doc.has_method("describe_model_compact_json"):
+			raw = str(doc.describe_model_compact_json())
+		elif doc.has_method("describe_model_json"):
+			raw = str(doc.describe_model_json())
+		var parsed: Variant = JSON.parse_string(raw) if raw != "" else null
 		if parsed is Dictionary:
 			model = parsed
+			if compact:
+				model["compact"] = true
 	if view != null and model.has("bodies") and model["bodies"] is Array:
 		for b in model["bodies"]:
 			if b is Dictionary:
 				var hid := bool(view.hidden_bodies.has(str(b.get("id", ""))))
 				b["hidden"] = hid
-				_stamp_visible(view, b)
+				if not compact:
+					_stamp_visible(view, b)
 	var sm = _sketch(main)
 	var out := {
 		"snapshot": snap,

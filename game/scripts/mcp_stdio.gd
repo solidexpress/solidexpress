@@ -74,7 +74,9 @@ func _run(req: Dictionary) -> Dictionary:
 		"run_commands":
 			return bus.run_commands(req.get("commands", req.get("cmds", [])))
 		"describe", "snapshot":
-			return {"ok": true, "result": SxQuery.describe(main)}
+			var mode := str(req.get("mode", ""))
+			var compact := bool(req.get("compact", false)) or mode == "summary" or mode == "compact"
+			return {"ok": true, "result": SxQuery.describe(main, compact)}
 		"verify":
 			var spec: Variant = req.get("spec", {})
 			if spec is String:
