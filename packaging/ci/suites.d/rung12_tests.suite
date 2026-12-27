@@ -1,4 +1,4 @@
-script=tests/run_rung12_tests.gd
+script=run_rung12_tests.gd
 tier=ci
 timeout=90
 render=dummy

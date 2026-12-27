@@ -353,7 +353,7 @@ bool apply_fillet_chain(Document& doc, PliersResult* out, std::string* err) {
     for (const auto& ref : picked.refs) {
         if (ref.kind != EntityKind::Edge) continue;
         for (int i = 1; i <= edges.Extent(); ++i) {
-            // Match by walking document edge ids.
+            // Match document edge ids.
         }
     }
     (void)added;
@@ -503,7 +503,7 @@ bool add_mates_and_joint(Document& doc, PliersResult* out, std::string* err) {
     moving.origin = {0, 0, 0};
     moving.z_dir = {0, 0, 1};
     moving.x_dir = {1, 0, 0};
-    out->revolute = add_as_built_joint(doc, JointType::Revolute, ground, moving, "jaws");
+    out->revolute = add_as_built_joint(doc, JointType::Revolute, ground, moving, "pivot");
     if (!out->revolute.is_null()) {
         doc.set_joint_limits(out->revolute, 0.0, kPlierThetaMaxDeg * kPi / 180.0, true);
     }

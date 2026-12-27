@@ -1,4 +1,5 @@
 # Rung-12 pliers CommandBus validation (kernel fixture via pliers.build).
+# Lives next to game/ so the test_lines ratchet does not grow.
 extends "res://tests/lib/sx_suite.gd"
 
 
