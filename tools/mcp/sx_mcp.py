@@ -7,6 +7,10 @@ No TCP listener of its own. Talks to a Godot child via JSONL files
 
 Protocol: MCP JSON-RPC 2.0 on stdin/stdout (Content-Length framing or
 newline JSON). Zero telemetry.
+
+MCP tool names replace '.' with '_' (asm.sweep → asm_sweep). Routing uses
+the live CommandBus registry map, never a prefix heuristic. Advertised MCP
+names and dotted CommandBus names both resolve.
 """
 from __future__ import annotations
 
@@ -21,6 +25,35 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 GODOT = ROOT / "tools" / "godot" / "godot"
+
+def mcp_name_for(bus_name: str) -> str:
+    """CommandBus name → advertised MCP tool name."""
+    return bus_name.replace(".", "_")
+
+
+def build_cmd_map(commands: list[Any]) -> dict[str, str]:
+    """Map advertised MCP names and dotted CommandBus names to the bus name."""
+    out: dict[str, str] = {}
+    for c in commands:
+        if not isinstance(c, dict):
+            continue
+        name = str(c.get("name", "")).strip()
+        if not name:
+            continue
+        out[name] = name
+        out[mcp_name_for(name)] = name
+    return out
+
+
+def _occt_lib_dir() -> Path | None:
+    prefix = os.environ.get("OCCT_PREFIX", "/opt/occt-8.0.1")
+    lib = Path(prefix) / "lib"
+    if lib.is_dir():
+        return lib
+    fallback = Path("/opt/occt-8.0.1/lib")
+    if fallback.is_dir():
+        return fallback
+    return None
 
 
 def _read_rpc() -> dict[str, Any] | None:
@@ -70,30 +103,51 @@ class GodotBackend:
         self.proc: subprocess.Popen[bytes] | None = None
         self._seq = 0
         self.started = False
+        self.cmd_map: dict[str, str] = {}
+        self._stderr_path = self.dir / "godot.err"
+        self._fail: str | None = None
 
     def start(self) -> None:
         if self.started:
+            if self._fail:
+                raise RuntimeError(self._fail)
             return
         godot = os.environ.get("GODOT_BIN", str(GODOT))
+        if not Path(godot).is_file():
+            self._fail = f"Godot binary not found: {godot}"
+            raise RuntimeError(self._fail)
         env = os.environ.copy()
         env["SX_MCP"] = "1"
         env["SX_MCP_IN"] = str(self.inp)
         env["SX_MCP_OUT"] = str(self.outp)
-        occt = env.get("OCCT_PREFIX", "/opt/occt-8.0.1")
-        lib = str(Path(occt) / "lib")
-        env["LD_LIBRARY_PATH"] = lib + ((":" + env["LD_LIBRARY_PATH"]) if env.get("LD_LIBRARY_PATH") else "")
-        display = env.get("DISPLAY", ":1")
-        cmd = [godot, "--path", str(ROOT / "game"), "--display-driver", "dummy", "--audio-driver", "Dummy"]
+        lib = _occt_lib_dir()
+        if lib is not None:
+            prev = env.get("LD_LIBRARY_PATH", "")
+            env["LD_LIBRARY_PATH"] = str(lib) + ((":" + prev) if prev else "")
+        cmd = [godot, "--path", str(ROOT / "game"), "--audio-driver", "Dummy"]
         if os.environ.get("SX_MCP_HEADLESS", "1") == "1":
             cmd.insert(1, "--headless")
+        err_fh = self._stderr_path.open("wb")
         self.proc = subprocess.Popen(
             cmd,
-            env={**env, "DISPLAY": display},
+            env=env,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=err_fh,
         )
         self.started = True
-        self._wait_ready(30.0)
+        try:
+            self._wait_ready(30.0)
+        except Exception as exc:
+            self._fail = str(exc)
+            raise
+
+    def _stderr_tail(self, n: int = 40) -> str:
+        try:
+            text = self._stderr_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return ""
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        return "\n".join(lines[-n:])
 
     def _wait_ready(self, timeout: float) -> None:
         deadline = time.time() + timeout
@@ -103,8 +157,17 @@ class GodotBackend:
                     return
             time.sleep(0.05)
             if self.proc and self.proc.poll() is not None:
-                raise RuntimeError("godot exited before MCP ready")
-        raise TimeoutError("godot MCP ready timeout")
+                tail = self._stderr_tail()
+                code = self.proc.returncode
+                msg = f"godot exited before MCP ready (exit {code})"
+                if tail:
+                    msg += f": {tail[-800:]}"
+                raise RuntimeError(msg)
+        tail = self._stderr_tail()
+        msg = "godot MCP ready timeout"
+        if tail:
+            msg += f": {tail[-800:]}"
+        raise TimeoutError(msg)
 
     def _poll(self) -> list[dict[str, Any]]:
         data = self.outp.read_text(encoding="utf-8")
@@ -136,8 +199,31 @@ class GodotBackend:
             for rec in self._poll():
                 if rec.get("id") == self._seq:
                     return rec
+            if self.proc and self.proc.poll() is not None:
+                tail = self._stderr_tail()
+                msg = f"godot exited during call (exit {self.proc.returncode})"
+                if tail:
+                    msg += f": {tail[-800:]}"
+                raise RuntimeError(msg)
             time.sleep(0.02)
-        return {"ok": False, "error": "timeout", "id": self._seq}
+        return {"ok": False, "error": "timeout", "id": self._seq, "code": "timeout"}
+
+    def list_commands(self, timeout: float = 45.0) -> list[dict[str, Any]]:
+        rec = self.call({"op": "list"}, timeout=timeout)
+        if not bool(rec.get("ok", False)):
+            raise RuntimeError(str(rec.get("error") or rec.get("message") or "list failed"))
+        cmds = rec.get("commands") or []
+        if not isinstance(cmds, list) or not cmds:
+            raise RuntimeError("CommandBus registry was empty")
+        self.cmd_map = build_cmd_map(cmds)
+        return [c for c in cmds if isinstance(c, dict)]
+
+    def resolve(self, name: str) -> str | None:
+        if not self.cmd_map:
+            self.list_commands()
+        if name in self.cmd_map:
+            return self.cmd_map[name]
+        return None
 
     def close(self) -> None:
         if self.proc and self.proc.poll() is None:
@@ -145,53 +231,33 @@ class GodotBackend:
                 self.call({"op": "quit"}, timeout=3.0)
             except Exception:
                 pass
-            self.proc.terminate()
+            try:
+                self.proc.terminate()
+            except Exception:
+                pass
 
 
 BACKEND = GodotBackend()
 
-FALLBACK_TOOLS = [
-    "new_document",
-    "run_commands",
-    "describe",
-    "snapshot",
-    "select",
-    "export",
-    "verify",
-    "diagnose",
-    "view_capture",
-    "screenshot",
-    "undo",
-    "redo",
-]
-
 
 def tool_list() -> list[dict[str, Any]]:
-    try:
-        rec = BACKEND.call({"op": "list"}, timeout=45.0)
-        cmds = rec.get("commands") or []
-        tools = []
-        for c in cmds:
-            name = str(c.get("name", ""))
-            if not name:
-                continue
-            tools.append({
-                "name": name.replace(".", "_"),
-                "description": str(c.get("desc") or name),
-                "inputSchema": {
-                    "type": "object",
-                    "properties": _schema_props(c.get("args_schema") or []),
-                },
-            })
-        if tools:
-            return tools
-    except Exception:
-        pass
-    return [{
-        "name": n,
-        "description": n,
-        "inputSchema": {"type": "object", "properties": {}},
-    } for n in FALLBACK_TOOLS]
+    cmds = BACKEND.list_commands()
+    tools: list[dict[str, Any]] = []
+    for c in cmds:
+        name = str(c.get("name", ""))
+        if not name:
+            continue
+        tools.append({
+            "name": mcp_name_for(name),
+            "description": str(c.get("desc") or name),
+            "inputSchema": {
+                "type": "object",
+                "properties": _schema_props(c.get("args_schema") or []),
+            },
+        })
+    if not tools:
+        raise RuntimeError("no CommandBus tools advertised")
+    return tools
 
 
 def _schema_props(fields: list[Any]) -> dict[str, Any]:
@@ -203,37 +269,43 @@ def _schema_props(fields: list[Any]) -> dict[str, Any]:
         if not n:
             continue
         kind = str(f.get("kind", "string"))
-        t = "number" if kind in ("length", "angle", "int") else "boolean" if kind == "bool" else "string"
-        if kind in ("ids", "list", "point"):
+        t = "number" if kind in ("length", "angle", "int", "number") else "boolean" if kind == "bool" else "string"
+        if kind in ("ids", "list", "point", "vector"):
             t = "array"
         props[n] = {"type": t}
+        unit = str(f.get("unit", ""))
+        if unit:
+            props[n]["description"] = unit
     return props
 
 
 def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    mapped = name.replace("_", ".", 1) if name.startswith(("sketch_", "feature_", "document_", "assembly_", "measure_", "print_", "view_")) else name
-    aliases = {
-        "new_document": "document.new",
-        "view_capture": "view.capture",
-        "screenshot": "view.capture",
-        "run_commands": "run_commands",
-        "describe": "describe",
-        "snapshot": "snapshot",
-        "verify": "verify",
-        "select": "select",
-        "diagnose": "diagnose",
-        "export": "export",
-        "undo": "undo",
-        "redo": "redo",
-    }
-    cmd = aliases.get(name, mapped)
+    if name in ("screenshot", "view_capture"):
+        cmd = "view.capture"
+    else:
+        cmd = BACKEND.resolve(name)
+        if cmd is None:
+            return {
+                "ok": False,
+                "code": "unknown command",
+                "message": f"unknown command {name}",
+                "error": f"unknown command {name}",
+                "state": "",
+                "ids": [],
+            }
     if name == "run_commands" or cmd == "run_commands":
         return BACKEND.call({"op": "run_commands", "commands": arguments.get("commands", [])})
-    if name in ("describe", "snapshot"):
-        return BACKEND.call({"op": name})
-    if name == "verify":
+    if cmd in ("describe", "snapshot") or name in ("describe", "snapshot"):
+        payload: dict[str, Any] = {"op": cmd if cmd in ("describe", "snapshot") else name}
+        payload.update({k: v for k, v in arguments.items() if k in ("mode", "compact")})
+        return BACKEND.call(payload)
+    if name == "verify" or cmd == "verify":
         return BACKEND.call({"op": "verify", "spec": arguments.get("spec", arguments)})
     return BACKEND.call({"op": "run", "name": cmd, "args": arguments})
+
+
+def _rpc_error(mid: Any, message: str, code: int = -32000) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}
 
 
 def handle(msg: dict[str, Any]) -> dict[str, Any] | None:
@@ -252,12 +324,19 @@ def handle(msg: dict[str, Any]) -> dict[str, Any] | None:
     if method == "notifications/initialized":
         return None
     if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": mid, "result": {"tools": tool_list()}}
+        try:
+            tools = tool_list()
+        except Exception as exc:
+            return _rpc_error(mid, f"SolidExpress MCP backend failed: {exc}")
+        return {"jsonrpc": "2.0", "id": mid, "result": {"tools": tools}}
     if method == "tools/call":
         params = msg.get("params") or {}
         name = str(params.get("name", ""))
         args = params.get("arguments") or {}
-        rec = call_tool(name, args if isinstance(args, dict) else {})
+        try:
+            rec = call_tool(name, args if isinstance(args, dict) else {})
+        except Exception as exc:
+            rec = {"ok": False, "code": "backend", "message": str(exc), "error": str(exc)}
         text = json.dumps(rec)
         is_err = not bool(rec.get("ok", True))
         return {
@@ -280,9 +359,14 @@ def handle(msg: dict[str, Any]) -> dict[str, Any] | None:
 
 def main() -> int:
     if "--print-tools" in sys.argv:
-        print(json.dumps(tool_list(), indent=2))
-        BACKEND.close()
-        return 0
+        try:
+            print(json.dumps(tool_list(), indent=2))
+            return 0
+        except Exception as exc:
+            print(json.dumps({"error": str(exc)}), file=sys.stderr)
+            return 1
+        finally:
+            BACKEND.close()
     try:
         while True:
             msg = _read_rpc()

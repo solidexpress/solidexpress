@@ -131,11 +131,35 @@ func _check_registry(bus: CommandBus) -> void:
 	check(bus.has_command("material.assign"), "material.assign")
 	check(missing_schema.is_empty(), "modeling commands have args_schema (%s)" % ",".join(missing_schema))
 	var listed: Dictionary = {}
+	var mcp_to_bus: Dictionary = {}
+	var collisions: PackedStringArray = PackedStringArray()
 	for spec in bus.entries():
-		listed[str(spec.get("name", ""))] = true
+		var bus_name := str(spec.get("name", ""))
+		listed[bus_name] = true
+		var mcp_name := bus_name.replace(".", "_")
+		if mcp_to_bus.has(mcp_name) and str(mcp_to_bus[mcp_name]) != bus_name:
+			collisions.append("%s/%s" % [mcp_to_bus[mcp_name], bus_name])
+		mcp_to_bus[mcp_name] = bus_name
+		mcp_to_bus[bus_name] = bus_name
+	check(collisions.is_empty(), "MCP names unique (%s)" % ",".join(collisions))
 	for n in names:
 		if _is_modeling(n):
 			check(listed.has(n), "MCP list has %s" % n)
+	var unresolved: PackedStringArray = PackedStringArray()
+	for spec in bus.entries():
+		var bus_name := str(spec.get("name", ""))
+		if bus_name == "":
+			continue
+		var mcp_name := bus_name.replace(".", "_")
+		if str(mcp_to_bus.get(mcp_name, "")) != bus_name:
+			unresolved.append(mcp_name)
+		if not bus.has_command(bus_name):
+			unresolved.append(bus_name)
+	check(unresolved.is_empty(), "100%% tools/list names resolve (%s)" % ",".join(unresolved))
+	check(bus.has_command(str(mcp_to_bus.get("asm_sweep", ""))), "asm_sweep → asm.sweep")
+	check(bus.has_command(str(mcp_to_bus.get("export_threemf", ""))), "export_threemf")
+	check(bus.has_command(str(mcp_to_bus.get("history_list", ""))), "history_list")
+	check(bus.has_command(str(mcp_to_bus.get("clamp_build", ""))), "clamp_build")
 
 
 func _check_refusals(bus: CommandBus) -> void:
