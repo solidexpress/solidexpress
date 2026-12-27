@@ -42,6 +42,9 @@ game/scripts/sim_physics.gd           Isolated Jolt space, 240 Hz, 1 cm unit
 
 Shape margins in Jolt: `≤ 0.5%` of part size. Dynamic **mesh** shapes are
 avoided: one `ConvexPolygonShape3D` per part from kernel print-mesh vertices.
+Headless Godot 4.7 leaves `project.godot` `[physics]` at `DEFAULT` unless
+`game/override.cfg` restates `3d/physics_engine="Jolt Physics"` (and a
+non-`3d/…` first key such as `common/physics_ticks_per_second=60`).
 
 ## Frames
 

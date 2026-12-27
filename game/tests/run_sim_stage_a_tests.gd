@@ -12,6 +12,8 @@ func _init() -> void:
 
 
 func _run() -> void:
+	var proj := FileAccess.get_file_as_string("res://project.godot")
+	check(proj.contains("Jolt Physics"), "project.godot pins Jolt Physics")
 	var engine := str(ProjectSettings.get_setting("physics/3d/physics_engine", ""))
 	check(engine == "Jolt Physics", "physics engine is Jolt Physics (got %s)" % engine)
 
@@ -81,7 +83,8 @@ func _run() -> void:
 	var drop: Dictionary = view.doc.sim_drop(PackedStringArray([tall]), "as_placed", 30.0)
 	if main.sim_physics != null:
 		main.sim_physics.prepare(drop)
-		await main.sim_physics.run_drop(drop)
+		main.sim_physics.tilt(Vector3(1, 0, 0), 25.0)
+		await main.sim_physics.run_drop({})
 		var basis: Basis = main.sim_physics.rest_basis()
 		var up := basis.z.normalized()
 		var ang := rad_to_deg(up.angle_to(Vector3(0, 0, 1)))
