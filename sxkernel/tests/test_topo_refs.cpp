@@ -404,4 +404,31 @@ TEST_CASE("selector grammar parses and rejects", "[topo][selector_grammar]") {
 
     auto empty = eval_selector(doc, "   ");
     REQUIRE_FALSE(empty.status.ok());
+
+    auto front = eval_selector(doc, "front faces");
+    REQUIRE(front.status.ok());
+    REQUIRE_FALSE(front.refs.empty());
+    auto plus_z = eval_selector(doc, "+z faces");
+    REQUIRE(plus_z.status.ok());
+    REQUIRE(plus_z.refs.size() == front.refs.size());
+    auto planar = eval_selector(doc, "planar faces");
+    REQUIRE(planar.status.ok());
+    REQUIRE(planar.refs.size() >= 6);
+    auto cyl = eval_selector(doc, "cylindrical faces");
+    REQUIRE(cyl.status.ok());
+    REQUIRE(cyl.refs.size() >= 1);
+    auto largest = eval_selector(doc, "largest face");
+    REQUIRE(largest.status.ok());
+    REQUIRE(largest.refs.size() == 1);
+    auto vert_f = eval_selector(doc, "vertical faces");
+    REQUIRE(vert_f.status.ok());
+    REQUIRE(vert_f.refs.size() >= 1);
+    auto horiz = eval_selector(doc, "horizontal faces");
+    REQUIRE(horiz.status.ok());
+    REQUIRE(horiz.refs.size() >= 1);
+    REQUIRE(eval_selector(doc, "back faces").status.ok());
+    REQUIRE(eval_selector(doc, "left faces").status.ok());
+    REQUIRE(eval_selector(doc, "right faces").status.ok());
+    REQUIRE(eval_selector(doc, "-x faces").status.ok());
+    REQUIRE(eval_selector(doc, "smallest face").status.ok());
 }

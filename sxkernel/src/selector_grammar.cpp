@@ -8,6 +8,8 @@
 
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepGProp.hxx>
+#include <GProp_GProps.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <TopoDS.hxx>
@@ -126,6 +128,56 @@ bool is_horizontal_edge(const Document& doc, const TopoRef& r) {
     return std::abs(c.Line().Direction().Z()) < 0.1;
 }
 
+std::optional<gp_Dir> planar_face_dir(const Document& doc, const TopoRef& r) {
+    if (r.kind != EntityKind::Face) return std::nullopt;
+    TopoDS_Shape s = doc.resolve(r.id);
+    if (s.IsNull() || s.ShapeType() != TopAbs_FACE) return std::nullopt;
+    BRepAdaptor_Surface surf(TopoDS::Face(s));
+    if (surf.GetType() != GeomAbs_Plane) return std::nullopt;
+    gp_Dir n = surf.Plane().Axis().Direction();
+    if (TopoDS::Face(s).Orientation() == TopAbs_REVERSED) n.Reverse();
+    return n;
+}
+
+bool is_axis_face(const Document& doc, const TopoRef& r, int axis, double sign) {
+    auto n = planar_face_dir(doc, r);
+    if (!n) return false;
+    const double c = axis == 0 ? n->X() : axis == 1 ? n->Y() : n->Z();
+    return sign > 0 ? c > 0.9 : c < -0.9;
+}
+
+bool is_planar_face(const Document& doc, const TopoRef& r) {
+    return planar_face_dir(doc, r).has_value();
+}
+
+bool is_cylindrical_face(const Document& doc, const TopoRef& r) {
+    if (r.kind != EntityKind::Face) return false;
+    TopoDS_Shape s = doc.resolve(r.id);
+    if (s.IsNull() || s.ShapeType() != TopAbs_FACE) return false;
+    BRepAdaptor_Surface surf(TopoDS::Face(s));
+    return surf.GetType() == GeomAbs_Cylinder;
+}
+
+bool is_vertical_face(const Document& doc, const TopoRef& r) {
+    auto n = planar_face_dir(doc, r);
+    if (!n) return false;
+    return std::abs(n->Z()) < 0.1;
+}
+
+bool is_horizontal_face(const Document& doc, const TopoRef& r) {
+    auto n = planar_face_dir(doc, r);
+    if (!n) return false;
+    return std::abs(n->Z()) > 0.9;
+}
+
+double face_area_of(const Document& doc, const TopoRef& r) {
+    TopoDS_Shape s = doc.resolve(r.id);
+    if (s.IsNull() || s.ShapeType() != TopAbs_FACE) return 0.0;
+    GProp_GProps gp;
+    BRepGProp::SurfaceProperties(TopoDS::Face(s), gp);
+    return gp.Mass();
+}
+
 std::optional<double> parse_length_token(const std::string& tok) {
     auto r = parse_exact(tok, {}, ExactKind::Length);
     if (r.ok) return r.value;
@@ -147,9 +199,60 @@ SelectorResult eval_selector(const Document& doc, const std::string& query) {
     const std::string q = fold_query(query);
     if (q.empty()) return bad("selector query is empty");
 
+    auto axis_faces = [&](int axis, double sign, const char* summary) {
+        std::vector<TopoRef> refs;
+        for (const auto& r : list_topo_refs(doc)) {
+            if (is_axis_face(doc, r, axis, sign)) refs.push_back(r);
+        }
+        return ok(doc, std::move(refs), summary);
+    };
+
     if (q == "top faces" || q == "top face") {
         auto refs = filter_kind(doc, EntityKind::Face, is_top_face);
         return ok(doc, std::move(refs), "top faces");
+    }
+    if (q == "front faces" || q == "front face" || q == "+z faces" || q == "+z face")
+        return axis_faces(2, 1.0, q);
+    if (q == "back faces" || q == "back face" || q == "-z faces" || q == "-z face")
+        return axis_faces(2, -1.0, q);
+    if (q == "right faces" || q == "right face" || q == "+x faces" || q == "+x face")
+        return axis_faces(0, 1.0, q);
+    if (q == "left faces" || q == "left face" || q == "-x faces" || q == "-x face")
+        return axis_faces(0, -1.0, q);
+    if (q == "+y faces" || q == "+y face") return axis_faces(1, 1.0, q);
+    if (q == "-y faces" || q == "-y face") return axis_faces(1, -1.0, q);
+    if (q == "planar faces" || q == "planar face") {
+        auto refs = filter_kind(doc, EntityKind::Face, is_planar_face);
+        return ok(doc, std::move(refs), "planar faces");
+    }
+    if (q == "cylindrical faces" || q == "cylindrical face") {
+        auto refs = filter_kind(doc, EntityKind::Face, is_cylindrical_face);
+        return ok(doc, std::move(refs), "cylindrical faces");
+    }
+    if (q == "vertical faces" || q == "vertical face") {
+        auto refs = filter_kind(doc, EntityKind::Face, is_vertical_face);
+        return ok(doc, std::move(refs), "vertical faces");
+    }
+    if (q == "horizontal faces" || q == "horizontal face") {
+        auto refs = filter_kind(doc, EntityKind::Face, is_horizontal_face);
+        return ok(doc, std::move(refs), "horizontal faces");
+    }
+    if (q == "largest face" || q == "smallest face") {
+        std::vector<TopoRef> faces;
+        for (const auto& r : list_topo_refs(doc)) {
+            if (r.kind == EntityKind::Face) faces.push_back(r);
+        }
+        if (faces.empty()) return bad("no faces");
+        auto it = (q.find("largest") != std::string::npos)
+                      ? std::max_element(faces.begin(), faces.end(),
+                                         [&](const TopoRef& a, const TopoRef& b) {
+                                             return face_area_of(doc, a) < face_area_of(doc, b);
+                                         })
+                      : std::min_element(faces.begin(), faces.end(),
+                                         [&](const TopoRef& a, const TopoRef& b) {
+                                             return face_area_of(doc, a) < face_area_of(doc, b);
+                                         });
+        return ok(doc, {*it}, q);
     }
     if (q == "top edges" || q == "top edge") {
         std::vector<TopoRef> refs;

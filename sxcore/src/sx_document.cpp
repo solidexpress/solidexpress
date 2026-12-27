@@ -441,6 +441,8 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("add_printable_thread", "params"),
                          &SxDocument::add_printable_thread);
     ClassDB::bind_method(D_METHOD("describe_model_json"), &SxDocument::describe_model_json);
+    ClassDB::bind_method(D_METHOD("describe_model_compact_json"),
+                         &SxDocument::describe_model_compact_json);
     ClassDB::bind_method(D_METHOD("describe_face_json", "id"), &SxDocument::describe_face_json);
     ClassDB::bind_method(D_METHOD("describe_edge_json", "id"), &SxDocument::describe_edge_json);
     ClassDB::bind_method(D_METHOD("verify_spec_json", "spec_json"), &SxDocument::verify_spec_json);
