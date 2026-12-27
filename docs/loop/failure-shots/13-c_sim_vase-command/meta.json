@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "new=ok: New \u2014 empty part, Top plane (XY). View \u25b8 Timeline to edit features; command=FAIL: control not found: palette:Box",
+  "resolution": "1280x800",
+  "row": "c_sim_vase",
+  "seconds": 0.78,
+  "short": "command",
+  "source": "live-rerun",
+  "verdict": "FAIL runner-gap",
+  "walk": 13
+}

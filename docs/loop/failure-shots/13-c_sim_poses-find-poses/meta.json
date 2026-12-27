@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "find poses=FAIL: control not found: SimFindPoses",
+  "resolution": "1280x800",
+  "row": "c_sim_poses",
+  "seconds": 0.55,
+  "short": "find-poses",
+  "source": "live-rerun",
+  "verdict": "FAIL runner-gap",
+  "walk": 13
+}

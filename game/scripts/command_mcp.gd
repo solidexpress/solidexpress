@@ -9,6 +9,7 @@ var bus: CommandBus
 
 var _clamp: CommandClamp
 var _pliers: CommandPliers
+var _sim: CommandSim
 
 
 func bind(owner: CommandBus) -> void:
@@ -18,6 +19,8 @@ func bind(owner: CommandBus) -> void:
 	_clamp.bind(bus)
 	_pliers = CommandPliers.new()
 	_pliers.bind(bus)
+	_sim = CommandSim.new()
+	_sim.bind(bus)
 
 
 func _r(name: String, ctx: String, undo: String, apply: String, schema: Array = [], desc: String = "") -> void:

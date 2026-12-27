@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One pass: build, kernel, python checks, headless Godot suites, twelve walks.
+# One pass: build, kernel, python checks, headless Godot suites, walks 1–12 + sim_a.
 # Each headless command is written once under SX_CONFIRM_DIR. The walks read
 # those logs (A15 / A25 / A26) instead of launching the suite again.
 #
@@ -88,6 +88,7 @@ record unit_rung09 python3 tools/test_check_rung09.py &
 record unit_rung10 python3 tools/test_check_rung10.py &
 record unit_rung11 python3 tools/test_check_rung11.py &
 record unit_rung12 python3 tools/test_check_rung12.py &
+record unit_sim_a python3 tools/check_sim_a.py &
 record unit_state_snapshot python3 tools/test_state_snapshot.py &
 record unit_sx_exact python3 tools/test_sx_exact.py &
 record registry python3 tools/test_walk_registry.py &
@@ -128,8 +129,8 @@ if ! [[ "${WALK_JOBS}" =~ ^[1-9][0-9]*$ ]]; then
   echo "SX_WALK_JOBS must be a positive integer (got ${WALK_JOBS})" >&2
   exit 1
 fi
-if (( WALK_JOBS > 12 )); then
-  WALK_JOBS=12
+if (( WALK_JOBS > 13 )); then
+  WALK_JOBS=13
 fi
 
 stop_xvfb() {
@@ -166,6 +167,7 @@ WALKS=(
   "10 :30 47330"
   "11 :31 47331"
   "12 :32 47332"
+  "13 :33 47333"
 )
 
 if (( WALK_JOBS == 1 )); then
@@ -203,6 +205,7 @@ if [[ -f "${OUT}/xvfb-29.pid" ]]; then kill "$(cat "${OUT}/xvfb-29.pid")" 2>/dev
 if [[ -f "${OUT}/xvfb-30.pid" ]]; then kill "$(cat "${OUT}/xvfb-30.pid")" 2>/dev/null || true; fi
 if [[ -f "${OUT}/xvfb-31.pid" ]]; then kill "$(cat "${OUT}/xvfb-31.pid")" 2>/dev/null || true; fi
 if [[ -f "${OUT}/xvfb-32.pid" ]]; then kill "$(cat "${OUT}/xvfb-32.pid")" 2>/dev/null || true; fi
+if [[ -f "${OUT}/xvfb-33.pid" ]]; then kill "$(cat "${OUT}/xvfb-33.pid")" 2>/dev/null || true; fi
 
 python3 - "${OUT}" <<'PY'
 import sys
@@ -263,6 +266,7 @@ rows = [
     f"unit_rung10 {rc('unit_rung10')}",
     f"unit_rung11 {rc('unit_rung11')}",
     f"unit_rung12 {rc('unit_rung12')}",
+    f"unit_sim_a {rc('unit_sim_a')}",
     f"unit_sx_exact {rc('unit_sx_exact')}",
     f"registry {rc('registry')}",
     f"unit_walk_poll {rc('unit_walk_poll')}",
@@ -309,6 +313,7 @@ rows = [
     check_tail("walk11", "check-print-c-clamp.txt"),
     f"rung12 {summary('walk12')}",
     check_tail("walk12", "check-print-pliers.txt"),
+    f"sim_a {summary('walk13')}",
 ]
 print("\n".join(rows))
 
@@ -316,17 +321,17 @@ must = [
     "build", "kernel", "lint_suites", "lint_e2e", "godot", "ratchet",
     "unit_rung02", "unit_rung03", "unit_rung04", "unit_rung05",
     "unit_rung06", "unit_rung07", "unit_rung08", "unit_rung09", "unit_rung10",
-    "unit_rung11", "unit_rung12",
+    "unit_rung11", "unit_rung12", "unit_sim_a",
     "unit_sx_exact", "unit_state_snapshot", "registry",
     "unit_walk_poll", "unit_walk_failure",
 ]
 bad = [n for n in must if rc(n) != "0"]
-for i in range(1, 13):
+for i in range(1, 14):
     if rc(f"walk{i}") != "0":
-        bad.append(f"walk{i}")
+        bad.append(f"walk{i}" if i != 13 else "sim_a")
     sm = summary(f"walk{i}")
     if sm.startswith("0 rows") or sm == "missing":
-        bad.append(f"walk{i}-empty")
+        bad.append(f"walk{i}-empty" if i != 13 else "sim_a-empty")
 print("CONFIRM_EXIT:%d" % (1 if bad else 0))
 if bad:
     print("FAILED: " + ", ".join(bad))

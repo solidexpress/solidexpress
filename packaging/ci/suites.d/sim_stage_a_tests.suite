@@ -1,0 +1,4 @@
+script=tests/run_sim_stage_a_tests.gd
+tier=ci
+timeout=180
+render=viewport

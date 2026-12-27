@@ -123,6 +123,11 @@ RUNG12_ROWS = [
     "p12_asm", "p12_motion", "p12_print",
 ]
 
+# Simulator Stage A.
+SIM_A_ROWS = [
+    "c_sim_chrome", "c_sim_vase", "c_sim_poses", "c_sim_drop", "c_sim_flap",
+]
+
 # Lesson 1 parts (rung 3). Order is the checklist, not import order.
 RUNG3_ROWS = [
     "N1", "A1", "A2", "L1", "A3", "N2", "A4", "A5",
@@ -253,6 +258,14 @@ _RUNG_SPEC = {
         "report_title": "rung-12 walk",
         "checkpoint_after": (),
     },
+    "sim_a": {
+        "checker": "check_sim_a.py",
+        "checkpoints": {2: "sim_a.sxp"},
+        "canonical": SIM_A_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "sim_a walk",
+        "checkpoint_after": (),
+    },
 }
 
 
@@ -314,3 +327,4 @@ RUNG9: Rung | None = None
 RUNG10: Rung | None = None
 RUNG11: Rung | None = None
 RUNG12: Rung | None = None
+SIM_A: Rung | None = None

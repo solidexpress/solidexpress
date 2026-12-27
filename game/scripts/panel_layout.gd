@@ -209,6 +209,7 @@ func _collect() -> Array:
 	_add_float(out, "Variables", m.get("variables_panel"), "tr", 40, true)
 	var pal: Control = _named(m, "CommandPalette")
 	_add_float(out, "CommandPalette", pal, "top", 95, false)
+	_add_float(out, "SimBadge", m.get("sim_badge"), "br", 42, false)
 	# Diagnostics is docked by Diagnostics._dock_panel so showing it cannot
 	# shove Variables/Timeline onto sketch wall-press samples (topic_labels).
 	return out
