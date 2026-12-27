@@ -130,7 +130,7 @@ Categories / slots (later rungs drop JSON here, they do not rename):
 
 `hinges` (R13), `snap_fits` (R14), `connectors` (R15 dovetail/peg/dowel/snap/thread),
 `fastener_pockets` (R17 insert + captive-nut), `living_hinges`, `tool_catalog`
-(open-end wrench, hex socket, driver bit), `general`.
+(open-end head, hex socket, driver bit), `general`.
 
 `feature_lib.list` merges built-in then user (user overrides same `id`).
 `save` / `delete` touch only the user store. Import/export is the same JSON.

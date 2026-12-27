@@ -100,7 +100,7 @@ static func builtins() -> Array:
 		_slot("connectors", "thread_connector", "Thread connector", "R15 slot"),
 		_slot("fastener_pockets", "heat_set_insert_pocket", "Heat-set insert pocket", "R17 slot"),
 		_slot("living_hinges", "living_hinge", "Living hinge", "slot"),
-		_slot("tool_catalog", "open_end_wrench", "Open-end wrench", "slot"),
+		_slot("tool_catalog", "open_end_head", "Open-end head", "slot"),
 		_slot("tool_catalog", "hex_socket", "Hex socket", "slot"),
 		_slot("tool_catalog", "driver_bit", "Driver bit", "slot"),
 	]
