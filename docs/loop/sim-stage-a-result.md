@@ -20,7 +20,9 @@ Branch: `cursor/sim-stage-a-20261226` from `cursor/rung-12-pliers-20261226` tip 
 
 First pass: FAIL (godot icon tooltip, metrics ratchet, walk `sim_a` `sx_auto` clicks). Fixes: SimJoint tooltip, ratchet bump, palette/`sx_auto` tags.
 
-Second pass (`build/confirm`): **`CONFIRM_EXIT:0`**.
+Second pass (`build/confirm`, tip `c8fdac9d`): **`CONFIRM_EXIT:0`**.
+
+Third pass (post-checkpoint `ba4fa088`, `SX_WALK_JOBS=2`, default `SX_JOBS`): **`CONFIRM_EXIT:0`**.
 
 | Gate | Result |
 |---|---|
@@ -33,22 +35,22 @@ Second pass (`build/confirm`): **`CONFIRM_EXIT:0`**.
 
 | Walk | Rows | Wall |
 |---|---|---|
-| 1 | 77/77 | 603.5s |
-| 2 | 44/44 | 175.8s |
-| 3 | 44 PASS + 2 PARTIAL vis | 217.6s |
-| 4 | 32/32 | 208.6s |
-| 5 | 36/36 | 279.0s |
-| 6 | 46/46 | 580.7s |
-| 7 | 46/46 | 1742.9s |
-| 8 | 48/48 | 1648.7s |
-| 9 | 35/35 | 229.7s |
-| 10 | 12/12 | 164.1s |
-| 11 | 9/9 | 111.3s |
-| 12 | 10/10 | 82.1s |
-| sim_a | **5/5** | 11.4s |
+| 1 | 77/77 | 594.0s |
+| 2 | 44/44 | 178.0s |
+| 3 | 44 PASS + 2 PARTIAL vis | 201.4s |
+| 4 | 32/32 | 216.3s |
+| 5 | 36/36 | 307.1s |
+| 6 | 46/46 | 628.1s |
+| 7 | 46/46 | 1826.2s |
+| 8 | 48/48 | 1746.9s |
+| 9 | 35/35 | 245.9s |
+| 10 | 12/12 | 176.7s |
+| 11 | 9/9 | 116.3s |
+| 12 | 10/10 | 85.1s |
+| sim_a | **5/5** | 10.0s |
 
 Walk 3 PARTIAL is historical vis-cap (L7 cap colour, A24) — same as prior rungs; rc=0.
 
-Tip SHA at that gate: `c8fdac9d583f4433da90e4a2770b1db3a873caec`.
+Tip SHA at second gate: `c8fdac9d583f4433da90e4a2770b1db3a873caec`. Third gate (this checkpoint): `ba4fa0885e84f6023e4c2f30c5ca6a76ce850628`. Targeted before third confirm: kernel `[sim]` 19/19, `check_sim_a` ok, `sim_stage_a` 19/0, MCP 233/0.
 
 Findings: [`sim-stage-a-findings.md`](sim-stage-a-findings.md).
