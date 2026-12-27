@@ -6,6 +6,8 @@ extends Node3D
 
 const _CamRail := preload("res://scripts/cam_rail.gd")
 const _SimRail := preload("res://scripts/sim_rail.gd")
+const _SimOverlay := preload("res://scripts/sim_overlay.gd")
+const _SimPhysics := preload("res://scripts/sim_physics.gd")
 const _PrintStrip := preload("res://scripts/print_strip.gd")
 const ChromeDock := preload("res://scripts/chrome_dock.gd")
 const PanelLayout := preload("res://scripts/panel_layout.gd")
@@ -97,6 +99,9 @@ var sheet_metal_view: SheetMetalView
 var print_strip
 var cam_rail
 var sim_rail
+var sim_overlay
+var sim_physics
+var sim_badge: Label
 var palette: PanelContainer
 var top_chrome: Control
 var left_stack: VBoxContainer

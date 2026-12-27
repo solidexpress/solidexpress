@@ -288,6 +288,22 @@ func _build_interaction_layer(ui: CanvasLayer) -> void:
 	main.sim_rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.sim_rail.status.connect(_on_status)
 	main.left_stack.add_child(main.sim_rail)
+	main.sim_overlay = Main._SimOverlay.new()
+	main.sim_overlay.view = main.view
+	model_space.add_child(main.sim_overlay)
+	main.sim_physics = Main._SimPhysics.new()
+	main.sim_physics.view = main.view
+	main.add_child(main.sim_physics)
+	main.sim_physics.status.connect(_on_status)
+	main.sim_rail.overlay = main.sim_overlay
+	main.sim_rail.physics = main.sim_physics
+	main.sim_badge = Label.new()
+	main.sim_badge.name = "SimBadge"
+	main.sim_badge.text = ""
+	main.sim_badge.visible = false
+	main.sim_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(main.sim_badge)
+	main.sim_overlay.badge = main.sim_badge
 
 	_build_slicer_dialog(ui)
 	_build_drawing_options_dialog(ui)
@@ -365,6 +381,7 @@ func _build_left_rail(_ui: CanvasLayer) -> void:
 	for entry in [["box", "Box"], ["cylinder", "Cylinder"], ["sphere", "Sphere"],
 			["cone", "Cone"], ["torus", "Torus"]]:
 		var btn =  PaletteButton.new(entry[0], entry[1])
+		btn.name = "palette:%s" % entry[0]
 		btn.insert_requested.connect(_on_palette_insert)
 		vbox.add_child(btn)
 	# Wave 6.5: simple mechanic-tool catalog (shop tooling).
