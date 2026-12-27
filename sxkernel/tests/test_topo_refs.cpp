@@ -378,6 +378,10 @@ TEST_CASE("selector grammar parses and rejects", "[topo][selector_grammar]") {
     REQUIRE(top.refs.size() >= 1);
     REQUIRE(top.summary.find("top") != std::string::npos);
 
+    auto top_e = eval_selector(doc, "top edges");
+    REQUIRE(top_e.status.ok());
+    REQUIRE(top_e.refs.size() >= 4);
+
     auto vert = eval_selector(doc, "vertical edges");
     REQUIRE(vert.status.ok());
     REQUIRE(vert.refs.size() >= 4);

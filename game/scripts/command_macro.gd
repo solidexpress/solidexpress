@@ -221,6 +221,14 @@ func _instantiate(feature: Dictionary, param_over: Dictionary, input_over: Dicti
 			continue
 		batch.append({"name": str(st.get("cmd", "")), "args": st.get("args", {})})
 	_replaying = true
+	var sm := bus._sm()
+	if sm != null and bool(sm.active) and sm.has_method("exit_sketch"):
+		sm.exit_sketch()
+	var view = bus._view()
+	if view != null and str(view.selected_body) == "" and _doc() != null:
+		var bids: PackedStringArray = _doc().body_ids()
+		if bids.size() > 0:
+			view.selected_body = bids[0]
 	var before := _feature_id_set()
 	var result: Dictionary = bus.run_batch(batch)
 	_replaying = false
@@ -235,7 +243,6 @@ func _instantiate(feature: Dictionary, param_over: Dictionary, input_over: Dicti
 	if doc != null and doc.has_method("graph_add_custom_feature"):
 		var inst := {"params": params, "inputs": input_over, "child_feature_ids": children}
 		marker = str(doc.graph_add_custom_feature(JSON.stringify(feature), JSON.stringify(inst)))
-		var view = bus._view()
 		if view != null:
 			view.graph_changed()
 	last_instance_ids = children
@@ -275,9 +282,9 @@ func _feature_from_args(args: Dictionary) -> Dictionary:
 	var id := str(args.get("id", ""))
 	if id != "":
 		var existing: Dictionary = library.get_feature(id)
-		if not existing.is_empty() and not args.has("params") and draft_steps.is_empty():
+		if not existing.is_empty():
 			return existing
-	if not draft_steps.is_empty() or id != "":
+	if not draft_steps.is_empty():
 		return _draft_to_feature(args)
 	if not last_loaded.is_empty():
 		return last_loaded
@@ -286,8 +293,12 @@ func _feature_from_args(args: Dictionary) -> Dictionary:
 
 func _draft_to_feature(args: Dictionary) -> Dictionary:
 	var steps: Array = draft_steps.duplicate(true)
-	var params: Array = args.get("params", [])
-	var inputs: Array = args.get("inputs", [])
+	var params: Variant = args.get("params", [])
+	var inputs: Variant = args.get("inputs", [])
+	if not (params is Array):
+		params = []
+	if not (inputs is Array):
+		inputs = []
 	if params is Array:
 		for p in params:
 			if p is Dictionary and str(p.get("bind", "")) != "":

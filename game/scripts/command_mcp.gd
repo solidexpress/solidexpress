@@ -861,7 +861,10 @@ func _feature_chamfer(args: Dictionary) -> Dictionary:
 	var fid: String = str(view.feature_of_body(view.selected_body))
 	var new_fid: String = doc.graph_add_chamfer(fid, edges, dist) if fid != "" else ""
 	if new_fid == "":
-		return bus.refuse("feature.chamfer", str(doc.last_graph_error()), {"ids": edges})
+		var err := str(doc.last_graph_error())
+		if err == "":
+			err = "chamfer failed"
+		return bus.refuse("feature.chamfer", err, {"ids": edges, "code": "chamfer.failed"})
 	view.graph_changed()
 	return bus._ok({"id": new_fid})
 

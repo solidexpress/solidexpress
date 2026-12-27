@@ -98,6 +98,7 @@ func _check_record_replay(ctx: FilmContext, bus: CommandBus) -> void:
 	var body := _parent(ctx, bus)
 	var vol0: float = ctx.view.doc.body_volume(body)
 	bus.run("macro.record_start")
+	bus.run("select_by_query", {"query": "top edges"})
 	var ch: Dictionary = bus.run("feature.chamfer", {"distance": 1.0, "selector": "top edges"})
 	check(bool(ch.get("ok", false)), "recorded chamfer (%s)" % str(ch.get("message", "")))
 	bus.run("macro.record_stop")
@@ -126,7 +127,9 @@ func _check_record_replay(ctx: FilmContext, bus: CommandBus) -> void:
 	for feat in ctx.view.doc.graph_features():
 		if str(feat.get("id", "")) == fid:
 			var raw: Variant = feat.get("params", "{}")
-			params = JSON.parse_string(str(raw)) if raw is String else raw
+			var parsed: Variant = JSON.parse_string(str(raw)) if typeof(raw) == TYPE_STRING else raw
+			if parsed is Dictionary:
+				params = parsed
 	if params is Dictionary and params.has("c"):
 		params["c"] = 30.0
 	elif params is Dictionary and params.has("distance"):
