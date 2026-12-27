@@ -20,6 +20,10 @@ window/size/viewport_height=900
 # No window/stretch — UI chrome stays DPI-scaled (UiScale), independent of
 # window size; only the 3D viewport grows/shrinks on resize.
 
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
 [rendering]
 
 renderer/rendering_method="forward_plus"
