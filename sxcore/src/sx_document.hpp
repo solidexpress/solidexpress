@@ -510,6 +510,9 @@ public:
     godot::Dictionary thread_spec(const godot::String& designation) const;
     godot::Dictionary build_c_clamp(const godot::String& stage);
     godot::Dictionary c_clamp_dims() const;
+    godot::Dictionary build_pliers(const godot::String& stage);
+    godot::Dictionary pliers_dims() const;
+    godot::Dictionary pliers_fine_detail(double nozzle_mm) const;
     godot::Dictionary add_printable_thread(const godot::Dictionary& params);
 
     // F5 describe / verify / dry-run (JSON text; GDScript parses).

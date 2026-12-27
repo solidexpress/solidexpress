@@ -45,6 +45,7 @@
 #include "sx/print_profile.hpp"
 #include "sx/clearance_gauge.hpp"
 #include "sx/c_clamp.hpp"
+#include "sx/pliers.hpp"
 #include "sx/printable_thread.hpp"
 #include "sx/query.hpp"
 #include "sx/rules.hpp"
@@ -525,6 +526,33 @@ Dictionary SxDocument::build_c_clamp(const String& stage) {
 
 Dictionary SxDocument::c_clamp_dims() const {
     return json_to_variant(sx::c_clamp_dims_json());
+}
+
+Dictionary SxDocument::build_pliers(const String& stage) {
+    Dictionary d;
+    std::string err;
+    sx::PliersResult r;
+    const auto st = sx::pliers_stage_from_string(to_std(stage));
+    if (!sx::build_pliers(*doc_, st, &r, &err)) {
+        d["ok"] = false;
+        d["code"] = "pliers.failed";
+        d["message"] = to_gd(err.empty() ? r.error : err);
+        d["stage"] = to_gd(r.stage);
+        last_graph_error_ = err.empty() ? r.error : err;
+        return d;
+    }
+    last_graph_error_.clear();
+    d = json_to_variant(sx::pliers_json(r));
+    d["ok"] = true;
+    return d;
+}
+
+Dictionary SxDocument::pliers_dims() const {
+    return json_to_variant(sx::pliers_dims_json());
+}
+
+Dictionary SxDocument::pliers_fine_detail(double nozzle_mm) const {
+    return json_to_variant(sx::pliers_fine_detail_json(nozzle_mm));
 }
 
 Dictionary SxDocument::add_printable_thread(const Dictionary& params) {

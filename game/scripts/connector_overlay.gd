@@ -7,6 +7,9 @@ var _mesh: ImmediateMesh
 var _inst: MeshInstance3D
 var _hover_face := ""
 var _hover_instance := ""
+var _ghost_face := ""
+var _ghost_instance := ""
+var _ghost_target := ""
 
 
 func _ready() -> void:
@@ -34,11 +37,29 @@ func clear_hover() -> void:
 	_rebuild()
 
 
+func set_ghost(instance_id: String, source_face: String, target_face: String) -> void:
+	_ghost_instance = instance_id
+	_ghost_face = source_face
+	_ghost_target = target_face
+	_rebuild()
+
+
+func clear_ghost() -> void:
+	_ghost_face = ""
+	_ghost_instance = ""
+	_ghost_target = ""
+	_rebuild()
+
+
 func _rebuild() -> void:
 	_mesh.clear_surfaces()
-	if view == null or view.doc == null or _hover_face == "":
+	if view == null or view.doc == null:
 		return
-	var c: Dictionary = view.doc.implicit_connector(_hover_instance, _hover_face)
+	var face := _hover_face if _hover_face != "" else _ghost_target
+	var inst := _hover_instance if _hover_face != "" else ""
+	if face == "":
+		return
+	var c: Dictionary = view.doc.implicit_connector(inst, face)
 	if c.is_empty():
 		return
 	var o: Vector3 = c.get("origin", Vector3.ZERO)
