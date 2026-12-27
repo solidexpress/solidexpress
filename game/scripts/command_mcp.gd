@@ -454,12 +454,19 @@ func _sketch_start(args: Dictionary) -> Dictionary:
 	if bus.main != null and bus.main.has_method("_start_sketch_on_plane") and off == 0.0 and plane.capitalize() != "Front":
 		OriginPlanes.begin(bus.main, str(row.get("name", plane)))
 		if sm.active:
+			_bind_sketch_target(sm, view)
 			return bus._ok({"plane": str(row.get("name", plane))})
 	if not sm.begin_on_plane(origin, row["x"], row["y"]):
 		return bus.refuse("sketch.start", "could not start sketch", {"code": "sketch.start"})
-	if view != null and str(view.selected_body) != "" and view.has_method("feature_of_body"):
-		sm.target_fid = view.feature_of_body(view.selected_body)
+	_bind_sketch_target(sm, view)
 	return bus._ok({"plane": str(row.get("name", plane))})
+
+
+func _bind_sketch_target(sm, view) -> void:
+	if sm == null or view == null:
+		return
+	if str(view.selected_body) != "" and view.has_method("feature_of_body"):
+		sm.target_fid = view.feature_of_body(view.selected_body)
 
 
 func _sketch_exit(_args: Dictionary) -> Dictionary:
