@@ -75,6 +75,10 @@ def main() -> int:
         "print.check_fine_detail",
         "assembly.drag_to_mate",
         "assembly.copy_instance",
+        "asm.add_joint",
+        "asm.set_joint_value",
+        "asm.add_coupler",
+        "print.set_profile",
     ):
         if name not in bus and name not in mcp_gd and name not in extra_gd:
             fail("command %s not registered" % name)
@@ -87,6 +91,10 @@ def main() -> int:
         fail("missing mcp_parity.suite")
     if not (ROOT / "game/run_mcp_parity.gd").is_file():
         fail("missing game/run_mcp_parity.gd")
+    if not (ROOT / "tools/mcp/test_mcp_live_e2e.py").is_file():
+        fail("missing tools/mcp/test_mcp_live_e2e.py")
+    if not (ROOT / "packaging/ci/suites.d/mcp_polish_tests.suite").is_file():
+        fail("missing mcp_polish_tests.suite")
     # Registry names from CommandMcp._r("name"
     names = set(re.findall(r'_r\("([^"]+)"', mcp_gd))
     names.update(re.findall(r'_register\("([^"]+)"', bus))
