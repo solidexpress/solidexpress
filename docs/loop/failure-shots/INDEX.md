@@ -29,6 +29,9 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 1 | N21b | 8-of-9-free | live-rerun | FAIL | [1-N21b-8-of-9-free](1-N21b-8-of-9-free/) |
 | 1 | N21b | runner | live-rerun | FAIL runner-gap | [1-N21b-runner](1-N21b-runner/) |
 | 1 | N9 | pass-head-shaft-r10-fillet-y | live-rerun | FAIL | [1-N9-pass-head-shaft-r10-fillet-y](1-N9-pass-head-shaft-r10-fillet-y/) |
+| 13 | c_sim_drop | drop-click | live-rerun | FAIL runner-gap | [13-c_sim_drop-drop-click](13-c_sim_drop-drop-click/) |
+| 13 | c_sim_poses | find-poses | live-rerun | FAIL runner-gap | [13-c_sim_poses-find-poses](13-c_sim_poses-find-poses/) |
+| 13 | c_sim_vase | command | live-rerun | FAIL runner-gap | [13-c_sim_vase-command](13-c_sim_vase-command/) |
 | 2 | A10 | command | live-rerun | FAIL runner-gap | [2-A10-command](2-A10-command/) |
 | 2 | A11 | command | live-rerun | FAIL runner-gap | [2-A11-command](2-A11-command/) |
 | 2 | A12 | s0 | live-rerun | FAIL | [2-A12-s0](2-A12-s0/) |
@@ -139,5 +142,6 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 7 | N4 | one-body | live-rerun | FAIL | [7-N4-one-body](7-N4-one-body/) |
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
+| 9 | A28 | godot | live-rerun | FAIL | [9-A28-godot](9-A28-godot/) |
 
-131 captured miss(es).
+135 captured miss(es).

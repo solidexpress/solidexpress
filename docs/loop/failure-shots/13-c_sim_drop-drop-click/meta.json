@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "drop click=FAIL: control not found: SimDrop",
+  "resolution": "1280x800",
+  "row": "c_sim_drop",
+  "seconds": 0.48,
+  "short": "drop-click",
+  "source": "live-rerun",
+  "verdict": "FAIL runner-gap",
+  "walk": 13
+}

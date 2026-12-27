@@ -1,0 +1,11 @@
+camera.ortho False -> True
+camera.pitch 0.6981 -> 1.5708
+camera.position[0] -6.5908 -> 0.0
+camera.position[1] -9.4126 -> 0.0
+camera.position[2] 9.6418 -> 15.0
+camera.projection 'perspective' -> 'orthogonal'
+camera.size 1.0 -> 23.0198
+camera.yaw -0.6109 -> 0.0
+input.last_accepted_code 55 -> -1
+input.memo_n 1 -> 0
+status 'Isometric view' -> 'New — empty part, Top plane (XY). View ▸ Timeline to edit features'
