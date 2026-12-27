@@ -385,11 +385,6 @@ func _on_press(pos: Vector2) -> void:
 		vi._press_empty = hit.is_empty()
 		return
 
-	# Shift/Ctrl+click is additive selection only — never arms a move/push drag.
-	# Ctrl+empty-drag becomes a rubber-band box select in _on_drag.
-	if vi._additive_click:
-		return
-
 	# Component instances aren't in the kernel pick — prefer whichever is
 	# closer along the ray so an instance in front of a body is grabbable.
 	var ihit: Dictionary = vi.view.pick_instance(ray[0], ray[1])
@@ -405,6 +400,20 @@ func _on_press(pos: Vector2) -> void:
 					ihit.get("point", Vector3.ZERO))
 			vi._press_empty = false
 			return
+		# Ctrl-drag copies the instance (Stream 2 M4); then the copy is dragged.
+		var ctrl_copy := Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+		if ctrl_copy:
+			var main_n = vi._find_main()
+			var bus = main_n._ensure_command_bus() if main_n != null and main_n.has_method("_ensure_command_bus") else null
+			if bus != null:
+				var copied: Dictionary = bus.run("assembly.copy_instance", {"instance": iid})
+				if bool(copied.get("ok", false)):
+					var nid := str(copied.get("instance", copied.get("result", {}).get("instance", "")))
+					if nid == "" and copied.get("result") is Dictionary:
+						nid = str(copied["result"].get("instance", ""))
+					if nid != "":
+						iid = nid
+						vi.view.select_instance(iid)
 		# Fixed restraint (SolidWorks Fix): select but do not arm a drag.
 		var inst_fixed = false
 		for inst in vi.view.doc.instance_list():
@@ -420,6 +429,11 @@ func _on_press(pos: Vector2) -> void:
 			var inode = vi.view.instance_node(iid)
 			_instance_start_xform = inode.transform if inode != null else Transform3D.IDENTITY
 		vi._press_empty = false
+		return
+
+	# Shift/Ctrl+click is additive selection only — never arms a move/push drag.
+	# Ctrl+empty-drag becomes a rubber-band box select in _on_drag.
+	if vi._additive_click:
 		return
 
 	var hit_selected = (not hit.is_empty() and vi.view.selected_body != ""
@@ -705,7 +719,16 @@ func _on_drag(pos: Vector2) -> void:
 						_instance_start_xform.origin + delta)
 			# Magnet: a connector under the cursor lights up and claims the drop.
 			vi._update_snap_target(pos)
-			if vi._snap_target_face != "":
+			var alt := Input.is_key_pressed(KEY_ALT)
+			if vi.connector_overlay != null and vi.connector_overlay.has_method("set_ghost"):
+				if alt and vi._snap_target_face != "":
+					vi.connector_overlay.set_ghost(vi._drag_instance_id, vi._snap_source_face,
+							vi._snap_target_face)
+				else:
+					vi.connector_overlay.clear_ghost()
+			if alt and vi._snap_target_face != "":
+				vi.status.emit("Alt-drag — release to mate onto the highlighted connector")
+			elif vi._snap_target_face != "":
 				vi.status.emit("Release to fasten onto the highlighted connector")
 			else:
 				vi.status.emit("Move instance Δ (%.1f, %.1f) — release re-solves mates"
@@ -928,7 +951,32 @@ func _on_release(pos: Vector2) -> void:
 			var inode = vi.view.instance_node(vi._drag_instance_id)
 			var inst_click = was_click or _body_click_release()
 			# Dropped on a connector: fasten there instead of leaving it loose.
+			# Alt-drag (M4) records the same mate via CommandBus drag-to-mate.
+			if not inst_click and inode != null and vi._snap_target_face != "":
+				var alt := Input.is_key_pressed(KEY_ALT)
+				if alt:
+					var main_n = vi._find_main()
+					var bus = main_n._ensure_command_bus() if main_n != null and main_n.has_method("_ensure_command_bus") else null
+					if bus != null:
+						bus.run("assembly.drag_to_mate", {
+							"instance": vi._drag_instance_id,
+							"source_face": vi._snap_source_face,
+							"target_instance": "",
+							"target_face": vi._snap_target_face,
+							"preview": false,
+							"kind": "fastened",
+						})
+					if vi.connector_overlay != null and vi.connector_overlay.has_method("clear_ghost"):
+						vi.connector_overlay.clear_ghost()
+					vi._drag_mode = ViewportInteraction.DragMode.NONE
+					vi._drag_instance_id = ""
+					vi._box_drag = false
+					vi._additive_click = false
+					vi._press_travel = 0.0
+					return
 			if not inst_click and inode != null and vi._snap_on_drop():
+				if vi.connector_overlay != null and vi.connector_overlay.has_method("clear_ghost"):
+					vi.connector_overlay.clear_ghost()
 				vi._drag_mode = ViewportInteraction.DragMode.NONE
 				vi._drag_instance_id = ""
 				vi._box_drag = false

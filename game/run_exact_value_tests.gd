@@ -28,7 +28,9 @@ func _check_parser() -> void:
 			_bits_equal(bits[0], float(t), t)
 	var inch_cases := [
 		["3/8 in", (3.0 / 8.0) * 25.4],
+		["1/8 in", (1.0 / 8.0) * 25.4],
 		["1/32 in", (1.0 / 32.0) * 25.4],
+		["1/2 in", 0.5 * 25.4],
 		["1 1/2 in", 1.5 * 25.4],
 	]
 	for row in inch_cases:
@@ -64,6 +66,11 @@ func _check_field_step() -> void:
 	spin.step = 0.5
 	spin.value = 10
 	var edit := spin.get_line_edit()
+	edit.text = "3/8 in"
+	var frac: Dictionary = ExactField.commit(spin, {}, "length")
+	check(bool(frac.get("ok", false)), "commit 3/8 in")
+	_bits_equal(float(frac.get("value", 0.0)), (3.0 / 8.0) * 25.4, "3/8 in value")
+	_bits_equal(spin.value, (3.0 / 8.0) * 25.4, "spin stores 9.525 not Range snap")
 	edit.text = "12.34"
 	var r: Dictionary = ExactField.commit(spin, {}, "length")
 	check(bool(r.get("ok", false)), "commit 12.34")

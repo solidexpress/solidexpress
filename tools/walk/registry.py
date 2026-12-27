@@ -116,6 +116,13 @@ RUNG11_ROWS = [
     "c11_asm_insert", "c11_asm_mates", "c11_print",
 ]
 
+# Needle-nose pliers (rung 12).
+RUNG12_ROWS = [
+    "p12_pin", "p12_head_sketch", "p12_head_extrude", "p12_handle_thin",
+    "p12_cuts", "p12_mirror_fillet", "p12_serrations",
+    "p12_asm", "p12_motion", "p12_print",
+]
+
 # Lesson 1 parts (rung 3). Order is the checklist, not import order.
 RUNG3_ROWS = [
     "N1", "A1", "A2", "L1", "A3", "N2", "A4", "A5",
@@ -238,6 +245,14 @@ _RUNG_SPEC = {
         "report_title": "rung-11 walk",
         "checkpoint_after": (),
     },
+    "rung12": {
+        "checker": "check_rung12.py",
+        "checkpoints": {2: "handle.sxp", 3: "assembly.sxp"},
+        "canonical": RUNG12_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "rung-12 walk",
+        "checkpoint_after": (),
+    },
 }
 
 
@@ -298,3 +313,4 @@ RUNG8: Rung | None = None
 RUNG9: Rung | None = None
 RUNG10: Rung | None = None
 RUNG11: Rung | None = None
+RUNG12: Rung | None = None

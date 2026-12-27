@@ -427,6 +427,11 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("build_c_clamp", "stage"), &SxDocument::build_c_clamp,
                          DEFVAL(String("print")));
     ClassDB::bind_method(D_METHOD("c_clamp_dims"), &SxDocument::c_clamp_dims);
+    ClassDB::bind_method(D_METHOD("build_pliers", "stage"), &SxDocument::build_pliers,
+                         DEFVAL(String("print")));
+    ClassDB::bind_method(D_METHOD("pliers_dims"), &SxDocument::pliers_dims);
+    ClassDB::bind_method(D_METHOD("pliers_fine_detail", "nozzle_mm"),
+                         &SxDocument::pliers_fine_detail, DEFVAL(0.4));
     ClassDB::bind_method(D_METHOD("add_printable_thread", "params"),
                          &SxDocument::add_printable_thread);
     ClassDB::bind_method(D_METHOD("describe_model_json"), &SxDocument::describe_model_json);

@@ -9,7 +9,7 @@ const MODELING_PREFIXES := [
 	"sketch.", "feature.", "document.", "assembly.", "asm.", "measure.", "print.",
 	"view.", "select", "export", "import", "verify", "describe", "snapshot",
 	"diagnose", "new_document", "run_commands", "history.", "undo", "redo",
-	"body.", "material.",
+	"body.", "material.", "pliers.", "clamp.",
 ]
 
 
@@ -101,6 +101,12 @@ func _check_registry(bus: CommandBus) -> void:
 	check(bus.has_command("feature.thread"), "feature.thread")
 	check(bus.has_command("clamp.build"), "clamp.build")
 	check(bus.has_command("clamp.dims"), "clamp.dims")
+	check(bus.has_command("pliers.build"), "pliers.build")
+	check(bus.has_command("pliers.dims"), "pliers.dims")
+	check(bus.has_command("pliers.sweep"), "pliers.sweep")
+	check(bus.has_command("print.check_fine_detail"), "print.check_fine_detail")
+	check(bus.has_command("assembly.drag_to_mate"), "assembly.drag_to_mate")
+	check(bus.has_command("assembly.copy_instance"), "assembly.copy_instance")
 	check(bus.has_command("export.threemf"), "export.threemf")
 	check(bus.has_command("material.list"), "material.list")
 	check(bus.has_command("material.get"), "material.get")

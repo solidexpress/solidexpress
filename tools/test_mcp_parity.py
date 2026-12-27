@@ -34,9 +34,10 @@ def main() -> int:
     bus = (ROOT / "game/scripts/command_bus.gd").read_text(encoding="utf-8")
     mcp_gd = (ROOT / "game/scripts/command_mcp.gd").read_text(encoding="utf-8")
     extra_gd = ""
-    clamp_gd = ROOT / "game/scripts/command_clamp.gd"
-    if clamp_gd.is_file():
-        extra_gd = clamp_gd.read_text(encoding="utf-8")
+    for extra in ("command_clamp.gd", "command_pliers.gd"):
+        extra_path = ROOT / "game/scripts" / extra
+        if extra_path.is_file():
+            extra_gd += extra_path.read_text(encoding="utf-8")
     for name in (
         "run_commands",
         "history.list",
@@ -57,6 +58,12 @@ def main() -> int:
         "feature.thread",
         "clamp.build",
         "clamp.dims",
+        "pliers.build",
+        "pliers.dims",
+        "pliers.sweep",
+        "print.check_fine_detail",
+        "assembly.drag_to_mate",
+        "assembly.copy_instance",
     ):
         if name not in bus and name not in mcp_gd and name not in extra_gd:
             fail("command %s not registered" % name)

@@ -17,6 +17,7 @@ var _walls: VBoxContainer
 var _hangs: VBoxContainer
 var _beds: VBoxContainer
 var _clear: VBoxContainer
+var _fine: VBoxContainer
 var _scroll: ScrollContainer
 var view: DocumentView
 
@@ -100,6 +101,7 @@ func _ready() -> void:
 	_hangs = _section(lists, "Overhang faces")
 	_beds = _section(lists, "Bed faces")
 	_clear = _section(lists, "Print-together")
+	_fine = _section(lists, "Fine detail")
 	_cap_height()
 	_on_visibility()
 
@@ -138,6 +140,7 @@ func refresh() -> void:
 		float(r.get("support_area_pct", 0.0)), int(r.get("overhang_face_count", 0))]
 	_fill_hangs(r)
 	_fill_walls(view.doc.print_check_min_wall(-1.0))
+	_fill_fine()
 	_cap_height()
 
 
@@ -199,6 +202,26 @@ func _fill_beds(faces: Array) -> void:
 		btn.pressed.connect(func() -> void: bed_face_picked.emit(fid))
 		_beds.add_child(btn)
 		shown += 1
+
+
+func _fill_fine() -> void:
+	if _fine == null:
+		return
+	_clear_box(_fine)
+	if view == null or view.doc == null or not view.doc.has_method("pliers_fine_detail"):
+		var none := Label.new()
+		none.text = "—"
+		_fine.add_child(none)
+		return
+	var r: Dictionary = view.doc.pliers_fine_detail(0.4)
+	var lab := Label.new()
+	lab.name = "FineDetailReadout"
+	var pitch := float(r.get("pitch_mm", 0.0))
+	var pass := bool(r.get("pass", false))
+	lab.text = "%.3f mm pitch  %s  %s  %g° wedge" % [
+		pitch, str(r.get("rule", "fine detail >= 2 beads")),
+		"pass" if pass else "fail", float(r.get("wedge_overhang_deg", 45.0))]
+	_fine.add_child(lab)
 
 
 func _fill_clear(pairs: Array) -> void:

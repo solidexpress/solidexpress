@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One pass: build, kernel, python checks, headless Godot suites, eleven walks.
+# One pass: build, kernel, python checks, headless Godot suites, twelve walks.
 # Each headless command is written once under SX_CONFIRM_DIR. The walks read
 # those logs (A15 / A25 / A26) instead of launching the suite again.
 #
@@ -87,6 +87,7 @@ record unit_rung08 python3 tools/test_check_rung08.py &
 record unit_rung09 python3 tools/test_check_rung09.py &
 record unit_rung10 python3 tools/test_check_rung10.py &
 record unit_rung11 python3 tools/test_check_rung11.py &
+record unit_rung12 python3 tools/test_check_rung12.py &
 record unit_state_snapshot python3 tools/test_state_snapshot.py &
 record unit_sx_exact python3 tools/test_sx_exact.py &
 record registry python3 tools/test_walk_registry.py &
@@ -121,14 +122,14 @@ start_xvfb() {
 echo "confirm: walks" >&2
 # 8 concurrent Godot walks starve product rows on a 4-core / 15GiB image.
 # SX_WALK_JOBS=N caps how many walks run at once (each with its own Xvfb).
-# SX_WALK_JOBS=1 stays serial; default is 8 (cap 11, one Xvfb per walk).
+# SX_WALK_JOBS=1 stays serial; default is 8 (cap 12, one Xvfb per walk).
 WALK_JOBS="${SX_WALK_JOBS:-8}"
 if ! [[ "${WALK_JOBS}" =~ ^[1-9][0-9]*$ ]]; then
   echo "SX_WALK_JOBS must be a positive integer (got ${WALK_JOBS})" >&2
   exit 1
 fi
-if (( WALK_JOBS > 11 )); then
-  WALK_JOBS=11
+if (( WALK_JOBS > 12 )); then
+  WALK_JOBS=12
 fi
 
 stop_xvfb() {
@@ -164,6 +165,7 @@ WALKS=(
   "9 :29 47329"
   "10 :30 47330"
   "11 :31 47331"
+  "12 :32 47332"
 )
 
 if (( WALK_JOBS == 1 )); then
@@ -200,6 +202,7 @@ if [[ -f "${OUT}/xvfb-28.pid" ]]; then kill "$(cat "${OUT}/xvfb-28.pid")" 2>/dev
 if [[ -f "${OUT}/xvfb-29.pid" ]]; then kill "$(cat "${OUT}/xvfb-29.pid")" 2>/dev/null || true; fi
 if [[ -f "${OUT}/xvfb-30.pid" ]]; then kill "$(cat "${OUT}/xvfb-30.pid")" 2>/dev/null || true; fi
 if [[ -f "${OUT}/xvfb-31.pid" ]]; then kill "$(cat "${OUT}/xvfb-31.pid")" 2>/dev/null || true; fi
+if [[ -f "${OUT}/xvfb-32.pid" ]]; then kill "$(cat "${OUT}/xvfb-32.pid")" 2>/dev/null || true; fi
 
 python3 - "${OUT}" <<'PY'
 import sys
@@ -259,6 +262,7 @@ rows = [
     f"unit_rung09 {rc('unit_rung09')}",
     f"unit_rung10 {rc('unit_rung10')}",
     f"unit_rung11 {rc('unit_rung11')}",
+    f"unit_rung12 {rc('unit_rung12')}",
     f"unit_sx_exact {rc('unit_sx_exact')}",
     f"registry {rc('registry')}",
     f"unit_walk_poll {rc('unit_walk_poll')}",
@@ -303,6 +307,8 @@ rows = [
     check_tail("walk10", "check-calibrated-calibrated.txt"),
     f"rung11 {summary('walk11')}",
     check_tail("walk11", "check-print-c-clamp.txt"),
+    f"rung12 {summary('walk12')}",
+    check_tail("walk12", "check-print-pliers.txt"),
 ]
 print("\n".join(rows))
 
@@ -310,12 +316,12 @@ must = [
     "build", "kernel", "lint_suites", "lint_e2e", "godot", "ratchet",
     "unit_rung02", "unit_rung03", "unit_rung04", "unit_rung05",
     "unit_rung06", "unit_rung07", "unit_rung08", "unit_rung09", "unit_rung10",
-    "unit_rung11",
+    "unit_rung11", "unit_rung12",
     "unit_sx_exact", "unit_state_snapshot", "registry",
     "unit_walk_poll", "unit_walk_failure",
 ]
 bad = [n for n in must if rc(n) != "0"]
-for i in range(1, 12):
+for i in range(1, 13):
     if rc(f"walk{i}") != "0":
         bad.append(f"walk{i}")
     sm = summary(f"walk{i}")

@@ -84,6 +84,8 @@ const TABLE: Array[Dictionary] = [
 	{"keys": "Ctrl+Shift+V", "context": "Model", "desc": "Paste Special (custom / in-place offset)", "command": "paste_special"},
 	{"keys": "Edit menu", "context": "Model", "desc": "Undo / Redo / Cut / Copy / Paste / Paste Special / Select All / Delete"},
 	{"keys": "Drag instance", "context": "Model", "desc": "Move a component instance; mates re-solve on release"},
+	{"keys": "Ctrl+Drag instance", "context": "Model", "desc": "Copy the instance, then drag the copy", "command": "assembly.copy_instance"},
+	{"keys": "Alt+Drag instance", "context": "Model", "desc": "Ghost the target implicit connector; release to mate", "command": "assembly.drag_to_mate"},
 	{"keys": "Ctrl+Z", "context": "Model", "desc": "Undo", "command": "undo"},
 	{"keys": "Ctrl+Y", "context": "Model", "desc": "Redo", "command": "redo"},
 	{"keys": "Ctrl+Shift+Z", "context": "Model", "desc": "Redo", "command": "redo"},
