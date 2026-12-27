@@ -476,6 +476,13 @@ class RowsChunk3:
             wall = found[0] if found else self.jaw_px(14, -5)
         self.click(screen=wall)
         self.refresh("status")
+        if "Selected 1 sketch entity" not in self.S():
+            for pt in self.wall_screen_points(9):
+                self.click(screen=pt)
+                self.refresh("status")
+                if "Selected 1 sketch entity" in self.S():
+                    wall = pt
+                    break
         self.clause("wall", "Selected 1 sketch entity" in self.S(), self.S())
         mark = self.mark()
         self.d.key("shift", action="down")

@@ -52,6 +52,8 @@
 #include "sx/document.hpp"
 #include "sx/interop.hpp"
 #include "sx/print_profile.hpp"
+#include "sx/printable_thread.hpp"
+#include "sx/thread_standards.hpp"
 #include "sx/log.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sheet_metal.hpp"
@@ -772,16 +774,49 @@ bool apply_thread(ApplyCtx& ctx) {
                 const double pitch = num_param(params, "pitch", 0.0, env);
                 const double turns = num_param(params, "turns", 0.0, env);
                 double depth = num_param(params, "depth", pitch * 0.6, env);
+                double fit_mm = 0.0;
                 if (params.contains("fit") && params["fit"].is_string()) {
                     if (auto named = parse_fit_class(params["fit"].get<std::string>())) {
                         const auto& prof = doc.active_fit_profile();
-                        const double extra = prof.fit_mm(*named) + prof.hole_compensation_mm;
+                        fit_mm = prof.fit_mm(*named);
+                        const double extra = fit_mm + prof.hole_compensation_mm;
                         depth += extra;
                     }
                 }
                 const double angle_deg = num_param(params, "profile_angle_deg", 60.0, env);
                 gp_Ax2 axis(pnt_from(params.at("axis_point")),
                            dir_from(params.at("axis_dir")));
+                const bool printable =
+                    params.value("printable", false) || params.value("internal", false) ||
+                    params.value("form", "") == "trapezoidal" ||
+                    params.value("form", "") == "tr" ||
+                    std::abs(angle_deg - 30.0) < 1e-6;
+                if (printable) {
+                    PrintableThreadParams tp;
+                    tp.axis = axis;
+                    tp.major_diameter_mm = major_radius * 2.0;
+                    tp.pitch_mm = pitch;
+                    tp.turns = turns;
+                    tp.internal = params.value("internal", false);
+                    tp.fit_mm = fit_mm;
+                    tp.form = (std::abs(angle_deg - 30.0) < 1e-6 ||
+                               params.value("form", "") == "trapezoidal" ||
+                               params.value("form", "") == "tr")
+                                  ? ThreadForm::Trapezoidal
+                                  : ThreadForm::Iso60;
+                    if (params.contains("designation") && params["designation"].is_string()) {
+                        if (auto spec = find_thread(params["designation"].get<std::string>())) {
+                            tp = params_from_spec(*spec, axis, turns, tp.internal, fit_mm);
+                        }
+                    }
+                    tp.chamfer_mm = num_param(params, "chamfer_mm", 0.5, env);
+                    tp.bed_flats = params.value("bed_flats", false);
+                    TopoDS_Shape result = tb->shape;
+                    std::string why;
+                    if (!cut_printable_thread(result, tp, &why)) return fail(why);
+                    doc.replace_body_shape(target, result);
+                    return true;
+                }
                 TopoDS_Shape cutter;
                 try {
                     cutter = thread_cutter_solid(axis, major_radius, pitch, turns, depth,

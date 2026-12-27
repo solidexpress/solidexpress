@@ -424,6 +424,11 @@ void SxDocument::_bind_methods() {
                          &SxDocument::calibrate_fit_profile);
     ClassDB::bind_method(D_METHOD("thread_table"), &SxDocument::thread_table);
     ClassDB::bind_method(D_METHOD("thread_spec", "designation"), &SxDocument::thread_spec);
+    ClassDB::bind_method(D_METHOD("build_c_clamp", "stage"), &SxDocument::build_c_clamp,
+                         DEFVAL(String("print")));
+    ClassDB::bind_method(D_METHOD("c_clamp_dims"), &SxDocument::c_clamp_dims);
+    ClassDB::bind_method(D_METHOD("add_printable_thread", "params"),
+                         &SxDocument::add_printable_thread);
     ClassDB::bind_method(D_METHOD("describe_model_json"), &SxDocument::describe_model_json);
     ClassDB::bind_method(D_METHOD("describe_face_json", "id"), &SxDocument::describe_face_json);
     ClassDB::bind_method(D_METHOD("describe_edge_json", "id"), &SxDocument::describe_edge_json);

@@ -2560,7 +2560,13 @@ func capture_viewport_image() -> Image:
 	if img == null:
 		if transparent:
 			return ViewportExport.make_alpha_fixture()
-		return null
+		var w := 1280
+		var h := 800
+		if vp != null:
+			var sz := vp.get_visible_rect().size
+			w = maxi(int(sz.x), 8)
+			h = maxi(int(sz.y), 8)
+		return ViewportExport.make_shop_plate(w, h)
 	if transparent:
 		img = ViewportExport.ensure_rgba(img)
 		if not ViewportExport.has_transparent_pixel(img):

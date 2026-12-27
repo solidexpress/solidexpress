@@ -1,18 +1,20 @@
 class_name PrintChecksPanel
 extends PanelContainer
 ## Form-mode print checks. PanelLayout places this; hidden until opened.
-## Gap / wall / bed rows live in a clipped ScrollContainer so 7-body gauges
-## cannot grow the panel into TopChrome at 1280×800.
+## Gap / wall / bed / overhang rows live in a clipped ScrollContainer so
+## 7-body gauges cannot grow the panel into TopChrome at 1280×800.
 
 signal bed_face_picked(face_id: String)
 
 const PANEL_MAX_H := 480.0
 const LIST_VIEW_H := 240.0
+const _MAX_ROWS := 8
 
 var _support: Label
 var _slider: HSlider
 var _slider_val: Label
 var _walls: VBoxContainer
+var _hangs: VBoxContainer
 var _beds: VBoxContainer
 var _clear: VBoxContainer
 var _scroll: ScrollContainer
@@ -24,6 +26,15 @@ func set_layout_collapsed(_on: bool) -> void:
 	_cap_height()
 
 
+func _on_visibility() -> void:
+	if visible:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		_cap_height()
+	else:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2.ZERO
+
+
 func _ready() -> void:
 	visible = false
 	name = "PrintChecksPanel"
@@ -31,6 +42,7 @@ func _ready() -> void:
 	clip_contents = true
 	custom_minimum_size = Vector2(280, 200)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	visibility_changed.connect(_on_visibility)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 8)
 	margin.add_theme_constant_override("margin_right", 8)
@@ -85,9 +97,11 @@ func _ready() -> void:
 	lists.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(lists)
 	_walls = _section(lists, "Min wall")
+	_hangs = _section(lists, "Overhang faces")
 	_beds = _section(lists, "Bed faces")
 	_clear = _section(lists, "Print-together")
 	_cap_height()
+	_on_visibility()
 
 
 func _section(parent: Control, title: String) -> VBoxContainer:
@@ -122,6 +136,7 @@ func refresh() -> void:
 	var r: Dictionary = view.doc.print_check_overhangs(overhang_deg())
 	_support.text = "Support area %.1f%%  ·  %d faces" % [
 		float(r.get("support_area_pct", 0.0)), int(r.get("overhang_face_count", 0))]
+	_fill_hangs(r)
 	_fill_walls(view.doc.print_check_min_wall(-1.0))
 	_cap_height()
 
@@ -129,6 +144,23 @@ func refresh() -> void:
 func _clear_box(box: VBoxContainer) -> void:
 	for c in box.get_children():
 		c.queue_free()
+
+
+func _fill_hangs(r: Dictionary) -> void:
+	if _hangs == null:
+		return
+	_clear_box(_hangs)
+	var hits: Array = r.get("overhang_hits", [])
+	if hits.is_empty():
+		var none := Label.new()
+		none.text = "no steep down-faces"
+		_hangs.add_child(none)
+		return
+	_fill_capped(_hangs, hits, _MAX_ROWS, func(h: Dictionary) -> String:
+		var ex := str(h.get("exemption", ""))
+		var tag := "  [%s]" % ex if ex != "" else ""
+		return "%.1f mm²  %s%s" % [float(h.get("area_mm2", 0.0)), str(h.get("face", "")).left(8), tag]
+	)
 
 
 func _fill_walls(r: Dictionary) -> void:
@@ -139,12 +171,9 @@ func _fill_walls(r: Dictionary) -> void:
 		ok.text = "no thin walls"
 		_walls.add_child(ok)
 		return
-	for v in viol:
-		if not (v is Dictionary):
-			continue
-		var lab := Label.new()
-		lab.text = "%.2f mm  %s" % [float(v.get("thickness_mm", 0.0)), str(v.get("body", ""))]
-		_walls.add_child(lab)
+	_fill_capped(_walls, viol, _MAX_ROWS, func(v: Dictionary) -> String:
+		return "%.2f mm  %s" % [float(v.get("thickness_mm", 0.0)), str(v.get("body", ""))]
+	)
 
 
 func _fill_beds(faces: Array) -> void:
@@ -154,15 +183,22 @@ func _fill_beds(faces: Array) -> void:
 		none.text = "no planar bed candidates"
 		_beds.add_child(none)
 		return
+	var shown := 0
 	for f in faces:
 		if not (f is Dictionary):
 			continue
+		if shown >= _MAX_ROWS:
+			var more := Label.new()
+			more.text = "+%d more" % (faces.size() - shown)
+			_beds.add_child(more)
+			break
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.text = "bed  %.0f mm²" % float(f.get("area_mm2", 0.0))
 		var fid := str(f.get("face", ""))
 		btn.pressed.connect(func() -> void: bed_face_picked.emit(fid))
 		_beds.add_child(btn)
+		shown += 1
 
 
 func _fill_clear(pairs: Array) -> void:
@@ -172,10 +208,24 @@ func _fill_clear(pairs: Array) -> void:
 		none.text = "single body"
 		_clear.add_child(none)
 		return
-	for p in pairs:
-		if not (p is Dictionary):
+	_fill_capped(_clear, pairs, _MAX_ROWS, func(p: Dictionary) -> String:
+		return "gap %.3f mm  %s" % [float(p.get("distance_mm", 0.0)), str(p.get("class", "ok"))]
+	, "GapReadout")
+
+
+func _fill_capped(box: VBoxContainer, items: Array, cap: int, fmt: Callable, row_name: String = "") -> void:
+	var shown := 0
+	for it in items:
+		if not (it is Dictionary):
 			continue
+		if shown >= cap:
+			var more := Label.new()
+			more.text = "+%d more" % (items.size() - shown)
+			box.add_child(more)
+			return
 		var lab := Label.new()
-		lab.name = "GapReadout"
-		lab.text = "gap %.3f mm  %s" % [float(p.get("distance_mm", 0.0)), str(p.get("class", "ok"))]
-		_clear.add_child(lab)
+		if row_name != "":
+			lab.name = row_name
+		lab.text = str(fmt.call(it))
+		box.add_child(lab)
+		shown += 1

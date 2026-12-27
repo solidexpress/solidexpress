@@ -30,6 +30,7 @@ _HEADLESS = {
     8: {"unit": "tools/test_check_rung08.py", "unit_key": "unit_rung08", "log": "a37"},
     9: {"unit": "tools/test_check_rung09.py", "unit_key": "unit_rung09", "log": "a28"},
     10: {"unit": "tools/test_check_rung10.py", "unit_key": "unit_rung10", "log": "a28"},
+    11: {"unit": "tools/test_check_rung11.py", "unit_key": "unit_rung11", "log": "a28"},
 }
 
 

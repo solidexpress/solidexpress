@@ -235,8 +235,8 @@ Stage 2 already picked the order (Andy, Dec 17, 2026). Next rungs after F1–F4:
 | Order | Pass | Kind | Status |
 |---|---|---|---|
 | 5 | **R9 Tutor2 assembly** | Rung | Planned (after F1–F4) |
-| 12 | **R10 Clearance gauge** (old 12) | Rung | In progress (`cursor/rung-10-clearance-gauge-20261225`) |
-| 13 | **R11 C-clamp, printable** (old 10) | Rung | Planned |
+| 12 | **R10 Clearance gauge** (old 12) | Rung | Done (`cursor/rung-10-clearance-gauge-20261225`) |
+| 13 | **R11 C-clamp, printable** (old 10) | Rung | In progress (`cursor/rung-11-c-clamp-20261226`) |
 | 14 | **R12 Needle-nose pliers** (old 11) | Rung | Planned |
 
 R9 source: SOLIDWORKS "Learn SOLIDWORKS Lesson 2 Assembly" (Tutor2),
@@ -263,8 +263,8 @@ One pass at a time, one agent per pass. Full list: `docs/plan/ROADMAP.md` Stage 
 | 10 | F8 Splines + exactness II | Foundation | Planned |
 | 11 | F9 AKI: assembly kinematics and interference | Foundation | Planned |
 | 12 | F10 Print foundation (Profile, PrintChecks, materials, 3MF) | Foundation | In progress (`cursor/foundation-f10-print-3mf-20261225`) |
-| 13 | R10 Clearance gauge → calibrated Profile (old 12) | Rung | In progress (`cursor/rung-10-clearance-gauge-20261225`) |
-| 14 | R11 C-clamp, printable (old 10) | Rung | Planned |
+| 13 | R10 Clearance gauge → calibrated Profile (old 12) | Rung | Done (`cursor/rung-10-clearance-gauge-20261225`) |
+| 14 | R11 C-clamp, printable (old 10) | Rung | In progress (`cursor/rung-11-c-clamp-20261226`) |
 | 15 | R12 Needle-nose pliers (old 11) | Rung | Planned |
 | 16 | Sim A: stability, Jolt drop, motion over AKI, quick checks | Simulator | Planned |
 | 17 | F11 Custom features + macros | Foundation | Planned |

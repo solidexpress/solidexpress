@@ -32,6 +32,7 @@ struct PrintSetup {
     // Isolated-copy mesh for STL/3MF. Display tessellation is separate.
     double mesh_linear = 0.01;   // mm chord
     double mesh_angular = 0.1;   // rad
+    bool thread_flank_exemption = true;
 };
 
 struct WallViolation {
@@ -57,6 +58,22 @@ struct PrintClearancePair {
     double distance_mm = 0.0;
 };
 
+// Named PrintChecks exemption. thread_flank classifies Tr/ISO down-faces
+// as "thread flank" without dropping them from the overhang list.
+struct PrintExemptionRule {
+    std::string id = "thread_flank";
+    std::string label = "thread flank";
+    bool enabled = true;
+};
+
+struct OverhangFace {
+    EntityId body;
+    EntityId face;
+    double area_mm2 = 0.0;
+    double slope_deg = 0.0;  // from vertical
+    std::string exemption;   // "" or "thread flank"
+};
+
 struct PrintReport {
     double min_wall = 0.0;
     double overhang_area = 0.0;
@@ -69,12 +86,14 @@ struct PrintReport {
     std::string digest;
     std::vector<EntityId> thin_faces;
     std::vector<std::pair<EntityId, double>> overhang_face_areas;
+    std::vector<OverhangFace> overhang_faces;
     double support_area_pct = 0.0;
     int overhang_face_count = 0;
     double total_face_area = 0.0;
     std::vector<WallViolation> wall_violations;
     std::vector<BedFaceCandidate> bed_faces;
     std::vector<PrintClearancePair> clearance;
+    std::vector<PrintExemptionRule> exemptions{{}};
 };
 
 PrintReport print_analyze(const Document& doc, const EntityId& body);

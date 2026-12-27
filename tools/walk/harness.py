@@ -504,8 +504,22 @@ class Walk:
 
     def _reload_checkpoint(self, name: str) -> None:
         self.dismiss_modals()
-        self.open_file(name)
-        self.refresh("status", "sketch", "bodies")
+        path = Path(name)
+        if not path.is_absolute():
+            path = self.out / name
+        opened = False
+        try:
+            self.d.open_path(str(path))
+            self.d.wait_idle(frames=6)
+            self.refresh("status", "sketch", "bodies")
+            opened = "Opened" in self.S() or bool(self.st.get("bodies")) or bool(
+                (self.st.get("sketch") or {}).get("active")
+            )
+        except SxError:
+            opened = False
+        if not opened:
+            self.open_file(name)
+            self.refresh("status", "sketch", "bodies")
         print(f"checkpoint-reload {name}", flush=True)
         self.ctx["checkpoint"] = name
 
