@@ -64,6 +64,11 @@ static func describe(main: Node) -> Dictionary:
 	if sm != null and bool(sm.active):
 		out["sketch"] = sketch_describe(main)
 	out["assembly"] = assembly_describe(main)
+	var rail = main.get("sim_rail") if main != null else null
+	if rail != null:
+		var last: Variant = rail.get("last_report")
+		if last is Dictionary and not (last as Dictionary).is_empty():
+			out["sim"] = last
 	return out
 
 

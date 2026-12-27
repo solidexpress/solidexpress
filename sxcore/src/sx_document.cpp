@@ -442,6 +442,22 @@ void SxDocument::_bind_methods() {
                          &SxDocument::fillet_dry_run_json, DEFVAL(PackedStringArray()));
     ClassDB::bind_method(D_METHOD("shell_dry_run_json", "body_id"),
                          &SxDocument::shell_dry_run_json);
+    ClassDB::bind_method(D_METHOD("sim_stability", "bodies", "frame", "gravity", "contact_tol_mm",
+                                  "material"),
+                         &SxDocument::sim_stability, DEFVAL(PackedStringArray()), DEFVAL("as_placed"),
+                         DEFVAL(PackedFloat64Array()), DEFVAL(0.05), DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("sim_motion", "joint", "from", "to", "steps"),
+                         &SxDocument::sim_motion, DEFVAL(24));
+    ClassDB::bind_method(D_METHOD("sim_drop", "bodies", "frame", "height_mm"), &SxDocument::sim_drop,
+                         DEFVAL(PackedStringArray()), DEFVAL("print"), DEFVAL(50.0));
+    ClassDB::bind_method(D_METHOD("sim_quick_cantilever", "force_n", "length_mm", "e_mpa", "width_mm",
+                                  "thickness_mm"),
+                         &SxDocument::sim_quick_cantilever);
+    ClassDB::bind_method(D_METHOD("sim_quick_hoop", "pressure_mpa", "radius_mm", "thickness_mm"),
+                         &SxDocument::sim_quick_hoop);
+    ClassDB::bind_method(D_METHOD("sim_quick_beam", "force_n", "length_mm", "e_mpa", "i_mm4"),
+                         &SxDocument::sim_quick_beam);
+    ClassDB::bind_method(D_METHOD("print_mesh_points", "body_id"), &SxDocument::print_mesh_points);
 }
 
 }  // namespace sx_godot
