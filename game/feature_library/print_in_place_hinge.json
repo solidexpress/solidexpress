@@ -1,0 +1,13 @@
+{
+  "schema": "sx_custom_feature_v1",
+  "category": "hinges",
+  "description": "R13 print-in-place hinge slot",
+  "id": "print_in_place_hinge",
+  "inputs": [],
+  "name": "Print-in-place hinge",
+  "params": [],
+  "placeholder": true,
+  "steps": [],
+  "tags": [],
+  "version": "1"
+}

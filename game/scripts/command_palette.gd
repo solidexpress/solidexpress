@@ -165,7 +165,10 @@ func _run_index(i: int) -> void:
 	close_palette()
 	if name != "" and bus != null:
 		command_chosen.emit(name)
-		bus.run(name, {})
+		if name.begins_with("lib:"):
+			bus.run("feature_lib.instantiate", {"id": name.substr(4)})
+		else:
+			bus.run(name, {})
 
 
 func _place() -> void:

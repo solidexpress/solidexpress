@@ -1,0 +1,20 @@
+{
+  "schema": "sx_custom_feature_v1",
+  "category": "fastener_pockets",
+  "description": "Hex pocket cut from Top. Depth and AF are F2 lengths.",
+  "id": "captive_nut_pocket_basic",
+  "inputs": [],
+  "name": "Captive nut pocket",
+  "params": [
+    {"default": 8.0, "kind": "length", "name": "af", "unit": "mm"},
+    {"default": 4.0, "kind": "length", "name": "depth", "unit": "mm"},
+    {"default": "slide", "kind": "fit_class", "name": "clearance", "unit": ""}
+  ],
+  "steps": [
+    {"args": {"plane": "Top"}, "cmd": "sketch.start"},
+    {"args": {"center": [0, 0], "radius": "$param.af + $profile.slide", "sides": 6}, "cmd": "sketch.polygon"},
+    {"args": {"distance": "$param.depth", "op": "cut"}, "cmd": "feature.press_pull"}
+  ],
+  "tags": ["nut", "pocket", "fastener"],
+  "version": "1"
+}

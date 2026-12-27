@@ -517,6 +517,11 @@ func _build_card_ops_assembly(ui: CanvasLayer) -> void:
 	ui.add_child(fitp)
 	if main.print_strip != null:
 		main.print_strip.fit_panel = fitp
+	var libp := FeatureLibraryPanel.new()
+	libp.name = "FeatureLibraryPanel"
+	libp.visible = false
+	libp.bus = main._ensure_command_bus()
+	ui.add_child(libp)
 
 
 ## ViewHud, mouse bindings, and HUD frame.

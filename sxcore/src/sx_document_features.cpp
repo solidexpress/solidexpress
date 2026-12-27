@@ -50,6 +50,7 @@
 #include "sx/specialized.hpp"
 #include "sx/thread_standards.hpp"
 #include "sx/user_feature.hpp"
+#include "sx/custom_feature.hpp"
 #include "sx/xref.hpp"
 #include "sx/materials.hpp"
 #include "sx/mates.hpp"
@@ -1240,6 +1241,56 @@ String SxDocument::graph_add_user_csink(const String& target_fid, const Vector3&
                            {"cs_diameter", cs_diameter}};
     auto id = sx::instantiate_user_feature(*doc_, sx::user_csink_recipe(), args, &err);
     return id.is_null() ? String() : to_gd(id.str());
+}
+
+Dictionary SxDocument::validate_custom_feature_json(const String& recipe_json) const {
+    Dictionary out;
+    try {
+        auto j = nlohmann::json::parse(to_std(recipe_json));
+        auto err = sx::validate_custom_feature(j);
+        out["ok"] = err.ok;
+        out["code"] = to_gd(err.code);
+        out["message"] = to_gd(err.message);
+        out["state"] = to_gd(err.state);
+        out["arg"] = to_gd(err.arg);
+        out["failed_index"] = err.failed_index;
+    } catch (const std::exception& e) {
+        out["ok"] = false;
+        out["code"] = "feature.schema";
+        out["message"] = to_gd(e.what());
+        out["state"] = "";
+        out["arg"] = "";
+        out["failed_index"] = -1;
+    }
+    return out;
+}
+
+String SxDocument::dump_custom_feature_json(const String& recipe_json) const {
+    try {
+        auto j = nlohmann::json::parse(to_std(recipe_json));
+        return to_gd(sx::dump_custom_feature(j));
+    } catch (...) {
+        return String();
+    }
+}
+
+String SxDocument::graph_add_custom_feature(const String& recipe_json, const String& args_json) {
+    std::string err;
+    nlohmann::json recipe;
+    nlohmann::json args = nlohmann::json::object();
+    try {
+        recipe = nlohmann::json::parse(to_std(recipe_json));
+        if (!args_json.is_empty()) args = nlohmann::json::parse(to_std(args_json));
+    } catch (const std::exception& e) {
+        last_graph_error_ = e.what();
+        return String();
+    }
+    auto id = sx::add_custom_feature_marker(*doc_, recipe, args, &err);
+    if (id.is_null()) {
+        last_graph_error_ = err;
+        return String();
+    }
+    return to_gd(id.str());
 }
 
 }  // namespace sx_godot

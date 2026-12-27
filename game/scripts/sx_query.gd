@@ -69,6 +69,16 @@ static func describe(main: Node) -> Dictionary:
 		var last: Variant = rail.get("last_report")
 		if last is Dictionary and not (last as Dictionary).is_empty():
 			out["sim"] = last
+	var bus = main.get("command_bus") if main != null else null
+	if bus != null and bus.get("mcp") != null:
+		var rec = bus.mcp.get("_macro")
+		if rec != null:
+			var st: Dictionary = rec._status({})
+			out["feature_library"] = {
+				"recording": bool(st.get("recording", false)),
+				"count": int(st.get("count", 0)),
+				"categories": st.get("categories", []),
+			}
 	return out
 
 

@@ -3,6 +3,7 @@
 #include "sx/document.hpp"
 #include "sx/exact_value.hpp"
 #include "sx/naming.hpp"
+#include "sx/query.hpp"
 #include "sx/select_rule.hpp"
 
 #include <BRepAdaptor_Curve.hxx>
@@ -149,6 +150,16 @@ SelectorResult eval_selector(const Document& doc, const std::string& query) {
     if (q == "top faces" || q == "top face") {
         auto refs = filter_kind(doc, EntityKind::Face, is_top_face);
         return ok(doc, std::move(refs), "top faces");
+    }
+    if (q == "top edges" || q == "top edge") {
+        std::vector<TopoRef> refs;
+        for (const auto& face : filter_kind(doc, EntityKind::Face, is_top_face)) {
+            for (const auto& eid : edges_of_face(doc, face.id)) {
+                auto tr = topo_ref_of(doc, eid);
+                if (tr) refs.push_back(*tr);
+            }
+        }
+        return ok(doc, std::move(refs), "top edges");
     }
     if (q == "bottom faces" || q == "bottom face") {
         auto refs = filter_kind(doc, EntityKind::Face, is_bottom_face);

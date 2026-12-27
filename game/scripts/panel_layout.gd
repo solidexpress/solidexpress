@@ -205,6 +205,7 @@ func _collect() -> Array:
 	_add_float(out, "Interference", _named(m, "InterferencePanel"), "tr", 45, true)
 	_add_float(out, "PrintChecks", _named(m, "PrintChecksPanel"), "tr", 44, false)
 	_add_float(out, "PrintFit", _named(m, "PrintFitPanel"), "tr", 43, false)
+	_add_float(out, "FeatureLibrary", _named(m, "FeatureLibraryPanel"), "tl", 41, true)
 	_add_float(out, "Timeline", m.get("timeline"), "tl", 50, true)
 	_add_float(out, "Variables", m.get("variables_panel"), "tr", 40, true)
 	var pal: Control = _named(m, "CommandPalette")

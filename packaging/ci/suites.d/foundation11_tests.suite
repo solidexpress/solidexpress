@@ -1,0 +1,4 @@
+script=tests/run_foundation11_tests.gd
+tier=ci
+timeout=180
+render=dummy
