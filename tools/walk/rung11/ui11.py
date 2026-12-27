@@ -47,6 +47,10 @@ class WalkUI11(WalkChrome):
             reply = self.d.call("screenshot", path=str(local.resolve()))
             if local.is_file() and dest != local:
                 dest.parent.mkdir(parents=True, exist_ok=True)
+                # Dummy-renderer shop plates are a few KB; do not clobber a
+                # real headed capture already in artifacts.
+                if dest.is_file() and dest.stat().st_size > 20000 and local.stat().st_size < 20000:
+                    return str(local)
                 try:
                     shutil.copyfile(local, dest)
                 except OSError:

@@ -70,4 +70,19 @@ Form mode + Print Checks. Digest `min wall 9.75 mm · overhang 24.23 mm² · sup
 
 ## Confirm
 
-`SX_WALK_JOBS=2 ./tools/confirm_all.sh` — counts filled after the unpatched confirm finishes (see the confirm log under `build/confirm-r11`).
+Unpatched `SX_WALK_JOBS=2 SX_CONFIRM_DIR=/tmp/sx-confirm-r11f ./tools/confirm_all.sh` (default `SX_JOBS=$(nproc)`, no `SX_JOBS=1`).
+
+**CONFIRM_EXIT:0**
+
+| Gate | Result |
+|---|---|
+| Kernel Catch2 | 590 cases / 13166 assertions + sxvoice 8/1 |
+| Godot suites | 180 run, 0 failed |
+| lint_suites | 184 ok (89 ci, 91 full, 4 known-red) |
+| ratchet | 10 checked |
+| `check_rung11.py` | Walk 11 print 9/9 |
+| Walks 1–11 | all `walkN.rc=0` |
+
+Walk summaries: 1 77 PASS; 2 44 PASS; 3 46 PARTIAL 2 / PASS 44 (rc 0); 4 32; 5 36; 6 46; 7 46; 8 48; 9 35; 10 12; 11 9. Dummy-renderer Walk 11 copies of shop-plate PNGs must not clobber headed captures (`ui11.shot` size guard).
+
+Tip: `e6265dfb` plus shot-guard commit on `cursor/rung-11-c-clamp-20261226`. No PR. No merge to `main`.
