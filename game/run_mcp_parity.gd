@@ -9,7 +9,7 @@ const MODELING_PREFIXES := [
 	"sketch.", "feature.", "document.", "assembly.", "asm.", "measure.", "print.",
 	"view.", "select", "export", "import", "verify", "describe", "snapshot",
 	"diagnose", "new_document", "run_commands", "history.", "undo", "redo",
-	"body.", "material.", "pliers.", "clamp.", "sim.",
+	"body.", "material.", "pliers.", "clamp.", "sim.", "macro.", "feature_lib.",
 ]
 
 
@@ -111,6 +111,17 @@ func _check_registry(bus: CommandBus) -> void:
 	check(bus.has_command("sim.quick.cantilever"), "sim.quick.cantilever")
 	check(bus.has_command("sim.quick.hoop"), "sim.quick.hoop")
 	check(bus.has_command("sim.quick.beam"), "sim.quick.beam")
+	check(bus.has_command("macro.record_start"), "macro.record_start")
+	check(bus.has_command("macro.record_stop"), "macro.record_stop")
+	check(bus.has_command("macro.status"), "macro.status")
+	check(bus.has_command("macro.save"), "macro.save")
+	check(bus.has_command("macro.load"), "macro.load")
+	check(bus.has_command("macro.run"), "macro.run")
+	check(bus.has_command("feature_lib.list"), "feature_lib.list")
+	check(bus.has_command("feature_lib.get"), "feature_lib.get")
+	check(bus.has_command("feature_lib.save"), "feature_lib.save")
+	check(bus.has_command("feature_lib.delete"), "feature_lib.delete")
+	check(bus.has_command("feature_lib.instantiate"), "feature_lib.instantiate")
 	check(bus.has_command("print.check_fine_detail"), "print.check_fine_detail")
 	check(bus.has_command("assembly.drag_to_mate"), "assembly.drag_to_mate")
 	check(bus.has_command("assembly.copy_instance"), "assembly.copy_instance")

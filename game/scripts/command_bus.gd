@@ -114,6 +114,10 @@ func run(name: String, args: Dictionary = {}) -> Dictionary:
 		var vi := _vi()
 		if vi != null and vi.marking_menu != null:
 			vi.marking_menu.note_recent(name)
+	if _run_depth == 0 and mcp != null:
+		var rec = mcp.get("_macro")
+		if rec != null and rec.has_method("note_run"):
+			rec.note_run(name, packed if packed is Dictionary else args, bool(result.get("ok", false)))
 	return result
 
 
