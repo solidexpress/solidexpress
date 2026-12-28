@@ -91,7 +91,7 @@ static func builtins() -> Array:
 	return [
 		_boss(),
 		_nut_pocket(),
-		_slot("hinges", "print_in_place_hinge", "Print-in-place hinge", "R13 slot"),
+		# print_in_place_hinge is a real builtin JSON (game/feature_library/).
 		_slot("snap_fits", "snap_tab", "Snap tab", "R14 slot"),
 		_slot("connectors", "dovetail_connector", "Dovetail connector", "R15 slot"),
 		_slot("connectors", "peg_connector", "Peg connector", "R15 slot"),
