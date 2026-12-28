@@ -123,6 +123,12 @@ RUNG12_ROWS = [
     "p12_asm", "p12_motion", "p12_print",
 ]
 
+# Rung-13 print-in-place hinge (CLI walk index 14).
+RUNG13_ROWS = [
+    "p13_leaves", "p13_cone", "p13_clearance_offset", "p13_fillet",
+    "p13_bed_chamfer", "p13_library", "p13_joint_sweep", "p13_sim", "p13_export",
+]
+
 # Simulator Stage A.
 SIM_A_ROWS = [
     "c_sim_chrome", "c_sim_vase", "c_sim_poses", "c_sim_drop", "c_sim_flap",
@@ -258,6 +264,14 @@ _RUNG_SPEC = {
         "report_title": "rung-12 walk",
         "checkpoint_after": (),
     },
+    "rung13": {
+        "checker": "check_rung13.py",
+        "checkpoints": {2: "hinge.sxp", 3: "hinge.sxp"},
+        "canonical": RUNG13_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "rung-13 walk",
+        "checkpoint_after": (),
+    },
     "sim_a": {
         "checker": "check_sim_a.py",
         "checkpoints": {2: "sim_a.sxp"},
@@ -327,4 +341,5 @@ RUNG9: Rung | None = None
 RUNG10: Rung | None = None
 RUNG11: Rung | None = None
 RUNG12: Rung | None = None
+RUNG13: Rung | None = None
 SIM_A: Rung | None = None

@@ -88,6 +88,7 @@ record unit_rung09 python3 tools/test_check_rung09.py &
 record unit_rung10 python3 tools/test_check_rung10.py &
 record unit_rung11 python3 tools/test_check_rung11.py &
 record unit_rung12 python3 tools/test_check_rung12.py &
+record unit_rung13 python3 tools/test_check_rung13.py &
 record unit_sim_a python3 tools/check_sim_a.py &
 record unit_state_snapshot python3 tools/test_state_snapshot.py &
 record unit_sx_exact python3 tools/test_sx_exact.py &
@@ -123,14 +124,14 @@ start_xvfb() {
 echo "confirm: walks" >&2
 # 8 concurrent Godot walks starve product rows on a 4-core / 15GiB image.
 # SX_WALK_JOBS=N caps how many walks run at once (each with its own Xvfb).
-# SX_WALK_JOBS=1 stays serial; default is 8 (cap 12, one Xvfb per walk).
+# SX_WALK_JOBS=1 stays serial; default is 8 (cap 14, one Xvfb per walk).
 WALK_JOBS="${SX_WALK_JOBS:-8}"
 if ! [[ "${WALK_JOBS}" =~ ^[1-9][0-9]*$ ]]; then
   echo "SX_WALK_JOBS must be a positive integer (got ${WALK_JOBS})" >&2
   exit 1
 fi
-if (( WALK_JOBS > 13 )); then
-  WALK_JOBS=13
+if (( WALK_JOBS > 14 )); then
+  WALK_JOBS=14
 fi
 
 stop_xvfb() {
@@ -168,6 +169,7 @@ WALKS=(
   "11 :31 47331"
   "12 :32 47332"
   "13 :33 47333"
+  "14 :34 47334"
 )
 
 if (( WALK_JOBS == 1 )); then
@@ -266,6 +268,7 @@ rows = [
     f"unit_rung10 {rc('unit_rung10')}",
     f"unit_rung11 {rc('unit_rung11')}",
     f"unit_rung12 {rc('unit_rung12')}",
+    f"unit_rung13 {rc('unit_rung13')}",
     f"unit_sim_a {rc('unit_sim_a')}",
     f"unit_sx_exact {rc('unit_sx_exact')}",
     f"registry {rc('registry')}",
@@ -314,6 +317,8 @@ rows = [
     f"rung12 {summary('walk12')}",
     check_tail("walk12", "check-print-pliers.txt"),
     f"sim_a {summary('walk13')}",
+    f"rung13 {summary('walk14')}",
+    check_tail("walk14", "check-print-hinge.txt"),
 ]
 print("\n".join(rows))
 
@@ -321,17 +326,19 @@ must = [
     "build", "kernel", "lint_suites", "lint_e2e", "godot", "ratchet",
     "unit_rung02", "unit_rung03", "unit_rung04", "unit_rung05",
     "unit_rung06", "unit_rung07", "unit_rung08", "unit_rung09", "unit_rung10",
-    "unit_rung11", "unit_rung12", "unit_sim_a",
+    "unit_rung11", "unit_rung12", "unit_rung13", "unit_sim_a",
     "unit_sx_exact", "unit_state_snapshot", "registry",
     "unit_walk_poll", "unit_walk_failure",
 ]
 bad = [n for n in must if rc(n) != "0"]
-for i in range(1, 14):
+for i in range(1, 15):
     if rc(f"walk{i}") != "0":
-        bad.append(f"walk{i}" if i != 13 else "sim_a")
+        label = "sim_a" if i == 13 else ("rung13" if i == 14 else f"walk{i}")
+        bad.append(label)
     sm = summary(f"walk{i}")
     if sm.startswith("0 rows") or sm == "missing":
-        bad.append(f"walk{i}-empty" if i != 13 else "sim_a-empty")
+        empty = "sim_a-empty" if i == 13 else ("rung13-empty" if i == 14 else f"walk{i}-empty")
+        bad.append(empty)
 print("CONFIRM_EXIT:%d" % (1 if bad else 0))
 if bad:
     print("FAILED: " + ", ".join(bad))
