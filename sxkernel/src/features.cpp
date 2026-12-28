@@ -73,6 +73,7 @@
 #include "sx/sheet_metal.hpp"
 #include "sx/sketch_json.hpp"
 #include "sx/surface_ops.hpp"
+#include "sx/parameters.hpp"
 #include "sx/solver.hpp"
 
 using nlohmann::json;
@@ -1238,12 +1239,28 @@ bool FeatureGraph::regenerate(Document& doc, std::string* err) {
     last_result_ = {};
     warnings_.clear();
     try {
-        env = variables_.evaluate();
+        env = evaluate_all_parameters(*this);
     } catch (const std::exception& e) {
-        if (err) *err = e.what();
-        last_error_ = e.what();
-        doc.discard_topo_snapshot();
-        return false;
+        const std::string msg = e.what();
+        if (msg.find("cyclic") != std::string::npos) {
+            if (err) *err = msg;
+            last_error_ = msg;
+            last_result_.state = ResultState::Inconsistent;
+            last_result_.message = msg;
+            doc.discard_topo_snapshot();
+            return false;
+        }
+        // Missing refs fail again inside apply() so the message names the feature.
+        try {
+            env = variables_.evaluate();
+        } catch (const std::exception& e2) {
+            if (err) *err = e2.what();
+            last_error_ = e2.what();
+            last_result_.state = ResultState::Inconsistent;
+            last_result_.message = e2.what();
+            doc.discard_topo_snapshot();
+            return false;
+        }
     }
     // Rollback treats features past the bar exactly like suppressed ones.
     auto rolled_back = [&](size_t i) {

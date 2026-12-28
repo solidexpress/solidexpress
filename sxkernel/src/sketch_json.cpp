@@ -76,6 +76,7 @@ struct SketchSerde {
             c.driving = jc.value("driving", true);
             c.weak = jc.value("weak", false);
             c.expr = jc.value("expr", "");
+            c.name = jc.value("name", "");
             if (jc.contains("locked") && jc["locked"].is_array()) {
                 for (const auto& v : jc["locked"]) c.locked.push_back(v.get<double>());
             }
@@ -165,6 +166,7 @@ json sketch_to_json(const Sketch& sk) {
         jc["driving"] = c.driving;
         jc["weak"] = c.weak;
         if (!c.expr.empty()) jc["expr"] = c.expr;
+        if (!c.name.empty()) jc["name"] = c.name;
         if (!c.locked.empty()) jc["locked"] = c.locked;
         json refs = json::array();
         for (const auto& r : c.refs)

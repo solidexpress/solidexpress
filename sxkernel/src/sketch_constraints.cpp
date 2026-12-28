@@ -1,4 +1,5 @@
 #include "sx/sketch.hpp"
+#include "sx/exact_value.hpp"
 #include "sx/variables.hpp"
 
 #include <algorithm>
@@ -173,9 +174,24 @@ bool Sketch::resolve_expressions(const std::map<std::string, double>& env, std::
         std::string e = c.expr;
         if (!e.empty() && e[0] == '=') e = e.substr(1);
         try {
-            c.value = eval_expression(e, env);
+            if (c.type == ConstraintType::Angle) {
+                auto parsed = parse_exact(e, env, ExactKind::Angle);
+                if (!parsed.ok) throw std::runtime_error(parsed.error);
+                if (parsed.unit == "rad")
+                    c.value = parsed.value;
+                else
+                    c.value = parsed.value * 3.14159265358979323846 / 180.0;
+            } else if (c.type == ConstraintType::Distance || c.type == ConstraintType::Radius ||
+                       c.type == ConstraintType::Diameter) {
+                auto parsed = parse_exact(e, env, ExactKind::Length);
+                if (!parsed.ok) throw std::runtime_error(parsed.error);
+                c.value = parsed.value;
+            } else {
+                c.value = eval_expression(e, env);
+            }
         } catch (const std::exception& ex) {
-            if (err) *err = ex.what();
+            if (err) *err = std::string(c.name.empty() ? to_string(c.type) : c.name) +
+                            ": " + ex.what();
             return false;
         }
     }

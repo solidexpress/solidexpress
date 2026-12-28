@@ -58,6 +58,7 @@
 #include "sx/shape_utils.hpp"
 #include "sx/sheet_metal.hpp"
 #include "sx/sketch3d.hpp"
+#include "sx/parameters.hpp"
 #include "sx/solver.hpp"
 #include "sx/surface_ops.hpp"
 #include "sx/xref.hpp"
@@ -290,15 +291,20 @@ bool apply_sweep(ApplyCtx& ctx) {
                 const Feature* skf = feature(sketch_fid);
                 if (!skf || !skf->sketch) return fail("missing sketch feature");
                 {
-                    std::string xerr;
-                    skf->sketch->resolve_expressions(env, &xerr);
                     std::string closed_err;
                     // A fully defined ellipse is already a closed profile.
                     // Solving leftover dims warps it and the pipe then
                     // fails to fuse onto the revolve.
                     if (skf->sketch->profile_face(&closed_err).IsNull()) {
-                        auto solver = make_planegcs_backend();
-                        solver->solve(*skf->sketch);
+                        std::string serr;
+                        if (!::sx::rebuild_sketch_with_diagnostics(*skf->sketch, env, ctx.graph,
+                                                                   &serr)) {
+                            return ctx.fail(serr, ctx.graph.last_result().state,
+                                            ctx.graph.last_result().ids);
+                        }
+                    } else {
+                        std::string xerr;
+                        skf->sketch->resolve_expressions(env, &xerr);
                     }
                 }
                 std::string perr;
@@ -509,10 +515,12 @@ bool apply_loft(ApplyCtx& ctx) {
                     if (!skf || !skf->sketch)
                         return fail("missing sketch feature " + std::to_string(i));
                     {
-                        std::string xerr;
-                        skf->sketch->resolve_expressions(env, &xerr);
-                        auto solver = make_planegcs_backend();
-                        solver->solve(*skf->sketch);
+                        std::string serr;
+                        if (!::sx::rebuild_sketch_with_diagnostics(*skf->sketch, env, ctx.graph,
+                                                                   &serr)) {
+                            return ctx.fail(serr, ctx.graph.last_result().state,
+                                            ctx.graph.last_result().ids);
+                        }
                     }
                     std::string perr;
                     auto chained = skf->sketch->chained_faces(&perr);

@@ -93,6 +93,8 @@ struct SketchConstraint {
     bool weak = false;  // Creo-style: yields when a strong dim conflicts / Relax
     // Optional expression (e.g. "=w/2"); resolved against VariableTable before solve.
     std::string expr;
+    // Display name for the parameter sheet (D1, D2, or a user name).
+    std::string name;
     // Locked coordinate snapshot for Fix (point: x,y; line: x1,y1,x2,y2).
     std::vector<double> locked;
 };

@@ -53,6 +53,7 @@
 #include "sx/shape_utils.hpp"
 #include "sx/sheet_metal.hpp"
 #include "sx/sketch3d.hpp"
+#include "sx/parameters.hpp"
 #include "sx/solver.hpp"
 #include "sx/surface_ops.hpp"
 #include "sx/xref.hpp"
@@ -392,8 +393,12 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                     // PlaneGCS leftover dims then self-intersect the toe
                     // (candlestick R12.5). Keep the drawn region.
                     if (!revolve_region) {
-                        auto solver = make_planegcs_backend();
-                        solver->solve(*skf->sketch);
+                        std::string serr;
+                        if (!::sx::rebuild_sketch_with_diagnostics(*skf->sketch, env, ctx.graph,
+                                                                   &serr)) {
+                            return ctx.fail(serr, ctx.graph.last_result().state,
+                                            ctx.graph.last_result().ids);
+                        }
                         skf->sketch->reconcile_arc_angles();
                         if (closed_before && !sketch_has_closed_region(*skf->sketch)) {
                             restore_sketch_params(*skf->sketch, saved);

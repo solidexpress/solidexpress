@@ -31,7 +31,45 @@ void resolve_value(json& j, const std::map<std::string, double>& env) {
     }
 }
 
+std::string strip_eq(std::string e) {
+    if (!e.empty() && e[0] == '=') e.erase(e.begin());
+    return e;
+}
+
 }  // namespace
+
+nlohmann::json variable_meta_to_json(const VariableMeta& m) {
+    json j = json::object();
+    if (!m.label.empty()) j["label"] = m.label;
+    if (!m.description.empty()) j["description"] = m.description;
+    if (!m.group.empty()) j["group"] = m.group;
+    if (!m.unit.empty()) j["unit"] = m.unit;
+    if (m.min) j["min"] = *m.min;
+    if (m.max) j["max"] = *m.max;
+    if (m.step) j["step"] = *m.step;
+    if (!m.choices.empty()) j["choices"] = m.choices;
+    if (!m.exposed) j["exposed"] = false;
+    if (m.read_only) j["read_only"] = true;
+    return j;
+}
+
+VariableMeta variable_meta_from_json(const json& j) {
+    VariableMeta m;
+    if (!j.is_object()) return m;
+    m.label = j.value("label", "");
+    m.description = j.value("description", "");
+    m.group = j.value("group", "");
+    m.unit = j.value("unit", "");
+    if (j.contains("min") && j["min"].is_number()) m.min = j["min"].get<double>();
+    if (j.contains("max") && j["max"].is_number()) m.max = j["max"].get<double>();
+    if (j.contains("step") && j["step"].is_number()) m.step = j["step"].get<double>();
+    if (j.contains("choices") && j["choices"].is_array()) {
+        for (const auto& c : j["choices"]) m.choices.push_back(c);
+    }
+    m.exposed = j.value("exposed", true);
+    m.read_only = j.value("read_only", false);
+    return m;
+}
 
 void VariableTable::set(const std::string& name, const std::string& expr) {
     for (auto& e : entries_) {
@@ -43,10 +81,17 @@ void VariableTable::set(const std::string& name, const std::string& expr) {
     entries_.emplace_back(name, expr);
 }
 
+bool VariableTable::set_meta(const std::string& name, VariableMeta meta) {
+    if (!contains(name)) return false;
+    meta_[name] = std::move(meta);
+    return true;
+}
+
 bool VariableTable::remove(const std::string& name) {
     for (auto it = entries_.begin(); it != entries_.end(); ++it) {
         if (it->first == name) {
             entries_.erase(it);
+            meta_.erase(name);
             return true;
         }
     }
@@ -64,7 +109,44 @@ const std::string* VariableTable::get(const std::string& name) const {
     return nullptr;
 }
 
-std::map<std::string, double> VariableTable::evaluate() const {
+const VariableMeta* VariableTable::meta(const std::string& name) const {
+    auto it = meta_.find(name);
+    if (it == meta_.end()) return nullptr;
+    return &it->second;
+}
+
+VariableMeta* VariableTable::meta_mut(const std::string& name) {
+    auto it = meta_.find(name);
+    if (it == meta_.end()) return nullptr;
+    return &it->second;
+}
+
+std::vector<std::string> extract_identifiers(const std::string& expr) {
+    std::vector<std::string> names;
+    std::set<std::string> seen;
+    try {
+        eval_with_lookup(strip_eq(expr), [&](const std::string& n) -> double {
+            if (seen.insert(n).second) names.push_back(n);
+            return 1.0;
+        });
+    } catch (const std::exception&) {
+        // Still return names seen before the parse error.
+    }
+    return names;
+}
+
+bool VariableTable::expr_is_driven(const std::string& name) const {
+    const std::string* expr = get(name);
+    if (!expr) return false;
+    for (const auto& id : extract_identifiers(*expr)) {
+        if (id == name) continue;
+        if (contains(id) || id.find('.') != std::string::npos) return true;
+    }
+    return false;
+}
+
+std::map<std::string, double> VariableTable::evaluate_with(
+    const std::function<double(const std::string&)>& extra) const {
     std::map<std::string, double> cache;
     std::set<std::string> visiting;
 
@@ -74,10 +156,13 @@ std::map<std::string, double> VariableTable::evaluate() const {
         if (visiting.count(name))
             throw std::runtime_error("cyclic variable dependency: " + name);
         const std::string* expr = get(name);
-        if (!expr) throw std::runtime_error("unknown variable: " + name);
+        if (!expr) {
+            if (extra) return extra(name);
+            throw std::runtime_error("unknown variable: " + name);
+        }
 
         visiting.insert(name);
-        double v = eval_with_lookup(*expr, eval_var);
+        double v = eval_with_lookup(strip_eq(*expr), eval_var);
         visiting.erase(name);
         cache[name] = v;
         return v;
@@ -87,9 +172,22 @@ std::map<std::string, double> VariableTable::evaluate() const {
     return cache;
 }
 
+std::map<std::string, double> VariableTable::evaluate() const {
+    return evaluate_with({});
+}
+
 json VariableTable::to_json() const {
     json j = json::object();
-    for (const auto& e : entries_) j[e.first] = e.second;
+    for (const auto& e : entries_) {
+        auto it = meta_.find(e.first);
+        if (it == meta_.end() || !it->second.has_ui()) {
+            j[e.first] = e.second;
+            continue;
+        }
+        json obj = variable_meta_to_json(it->second);
+        obj["expr"] = e.second;
+        j[e.first] = std::move(obj);
+    }
     return j;
 }
 
@@ -98,16 +196,32 @@ VariableTable VariableTable::from_json(const json& j) {
     if (j.is_null()) return t;
     if (!j.is_object()) throw std::runtime_error("variables: expected object");
     for (auto it = j.begin(); it != j.end(); ++it) {
-        if (!it.value().is_string())
+        if (it.value().is_string()) {
+            t.set(it.key(), it.value().get<std::string>());
+        } else if (it.value().is_object()) {
+            const json& o = it.value();
+            std::string expr;
+            if (o.contains("expr") && o["expr"].is_string())
+                expr = o["expr"].get<std::string>();
+            else if (o.contains("value") && o["value"].is_number())
+                expr = std::to_string(o["value"].get<double>());
+            else
+                throw std::runtime_error("variables: object needs expr");
+            t.set(it.key(), expr);
+            VariableMeta m = variable_meta_from_json(o);
+            if (m.has_ui()) t.set_meta(it.key(), std::move(m));
+        } else if (it.value().is_number()) {
+            t.set(it.key(), std::to_string(it.value().get<double>()));
+        } else {
             throw std::runtime_error("variables: expression must be string");
-        t.set(it.key(), it.value().get<std::string>());
+        }
     }
     return t;
 }
 
 double eval_expression(const std::string& expr,
                        const std::map<std::string, double>& env) {
-    return eval_with_lookup(expr, [&](const std::string& name) -> double {
+    return eval_with_lookup(strip_eq(expr), [&](const std::string& name) -> double {
         auto it = env.find(name);
         if (it == env.end()) throw std::runtime_error("unknown variable: " + name);
         return it->second;
@@ -122,8 +236,6 @@ double num_param(const json& params, const char* key, double def,
     if (v.is_string()) {
         const std::string& s = v.get_ref<const std::string&>();
         if (!s.empty() && s[0] == '=') return eval_expression(s.substr(1), env);
-        // Accept plain numeric strings (e.g. "12.5") as numbers.
-        // We require full consumption (ignoring trailing whitespace).
         auto parsed = parse_exact(s, env, ExactKind::Length);
         if (parsed.ok) return parsed.value;
         throw std::runtime_error(std::string("param '") + key + "': " + parsed.error);
