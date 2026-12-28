@@ -16,12 +16,12 @@
 
 ## What happened
 
-applied=ok: applied 0.25 mm per side → slide 0.25 0.25 mm / side; regen < 2s=FAIL: 2.210s
+applied=ok: applied 0.25 mm per side → slide 0.25 0.25 mm / side; regen < 2s=FAIL: 3.379s
 
 ## State-snapshot diff
 
 ```
-bodies list 7->7 [{"id": "05736e2a-ffb8-462c-aad9-01cd89ffcf6e", "max": [98.0, 16.0, 6.55], "min… -> [{"id": "05736e2a-ffb8-462c-aad9-01cd89ffcf6e", "max": [98.0, 16.0, 6.55], "min…
+bodies list 7->7 [{"id": "63320a64-dc9a-4f9b-8c92-f36f6f3fa6f0", "max": [98.0, 16.0, 6.55], "min… -> [{"id": "63320a64-dc9a-4f9b-8c92-f36f6f3fa6f0", "max": [98.0, 16.0, 6.55], "min…
 ```
 
 ## Cause (read)
