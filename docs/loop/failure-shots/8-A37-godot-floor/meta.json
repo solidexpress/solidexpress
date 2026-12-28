@@ -5,7 +5,7 @@
   "happened": "kernel=ok: All tests passed (8 assertions in 1 test case); godot=FAIL: suites: 185 run, 3 failed; lint=ok: lint_suites: 189 suites ok (94 ci, 91 full, 4 known-red); unit=ok: OK; registry=ok: OK; errors=ok: none",
   "resolution": "1280x800",
   "row": "A37",
-  "seconds": 9.66,
+  "seconds": 10.92,
   "short": "godot-floor",
   "source": "live-rerun",
   "verdict": "FAIL",

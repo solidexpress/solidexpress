@@ -38,3 +38,7 @@ Checkout-mode launch (no export): `--headless --path <repo>/game --audio-driver 
 ## confirm_all (`SX_WALK_JOBS=2`, default `SX_JOBS=$(nproc)` = 4)
 
 `CONFIRM_EXIT:1`. Kernel: 638 cases / 13516 assertions (+ confirm slice 8 asserts / 1 case). Lint suites 189 ok (94 ci, 91 full, 4 known-red). Ratchet 10 ok. Godot 185 run, 3 failed: film_spanner timeout, film_ubc_wrench timeout, `run_topic_chrome.gd`. Walks 11–12 and sim_a PASS. Walks 1–10 FAIL 1 via the Godot cascade. Geometry checkers for rungs 1–12 + sim_a passed aside from walk10 regen wall.
+
+## Coordinator check-in (2026-12-28)
+
+No remaining source WIP. WP1–WP5 are committed through `d901d0da`; this check-in records confirm_all failure-shot text. Untracked `game/**/*.uid` files from Godot import stay uncommitted (standing rule). `confirm_all.sh` is not running; the pass already finished with `CONFIRM_EXIT:1`. No second confirm_all — inherited reds only. No PR.
