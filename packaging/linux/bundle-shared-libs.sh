@@ -87,6 +87,7 @@ collect_from() {
 
 enqueue "$SXCORE"
 [[ -f "$OUT_DIR/libplanegcs.so" ]] && enqueue "$OUT_DIR/libplanegcs.so"
+[[ -f "$OUT_DIR/sx_customize_cli" ]] && enqueue "$OUT_DIR/sx_customize_cli"
 
 echo "==> collecting shared libs into $OUT_DIR"
 while [[ -s "$QUEUE_FILE" ]]; do
@@ -113,6 +114,7 @@ done
 # Always patch the GDExtension + PlaneGCS seeds.
 patchelf --set-rpath '$ORIGIN' "$SXCORE"
 [[ -f "$OUT_DIR/libplanegcs.so" ]] && patchelf --set-rpath '$ORIGIN' "$OUT_DIR/libplanegcs.so"
+[[ -f "$OUT_DIR/sx_customize_cli" ]] && patchelf --set-rpath '$ORIGIN' "$OUT_DIR/sx_customize_cli"
 
 echo "==> verifying libsxcore resolves without host OCCT paths"
 # Clear env that could hide missing bundles; keep only $ORIGIN via RPATH.

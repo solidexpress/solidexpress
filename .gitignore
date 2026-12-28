@@ -17,6 +17,7 @@ compile_commands.json
 # Generated movie / howto film outputs (often huge)
 dist/movies/
 dist/releases/
+*.mcpb
 *.avi
 *.mp4
 *.webm

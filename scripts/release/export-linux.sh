@@ -63,6 +63,15 @@ if [[ ! -f "$OUT_DIR/libsxcore.so" ]]; then
   exit 1
 fi
 
+CLI="$(find build -name 'sx_customize_cli' -type f -print -quit 2>/dev/null || true)"
+if [[ -n "$CLI" && -f "$CLI" ]]; then
+  cp -f "$CLI" "$OUT_DIR/sx_customize_cli"
+  chmod +x "$OUT_DIR/sx_customize_cli"
+else
+  echo "error: sx_customize_cli missing after cmake build" >&2
+  exit 1
+fi
+
 echo "==> bundle non-system shared libs (OCCT, TBB, …) + RUNPATH=\$ORIGIN"
 chmod +x "$ROOT/packaging/linux/bundle-shared-libs.sh"
 "$ROOT/packaging/linux/bundle-shared-libs.sh" "$OUT_DIR"

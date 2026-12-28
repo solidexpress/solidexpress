@@ -22,7 +22,7 @@ echo "==> cmake build (Release, sxcore only)"
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSX_BUILD_TESTS=OFF \
   -DGODOTCPP_TARGET=template_release \
   ${CMAKE_PREFIX_PATH:+-DCMAKE_PREFIX_PATH="${CMAKE_PREFIX_PATH}"}
-cmake --build build -j "$(sysctl -n hw.ncpu 2>/dev/null || echo 4)" --target planegcs sxcore
+cmake --build build -j "$(sysctl -n hw.ncpu 2>/dev/null || echo 4)" --target planegcs sxcore sx_customize_cli
 
 mkdir -p game/bin
 for candidate in build/libplanegcs.dylib build/thirdparty/planegcs/libplanegcs.dylib; do
@@ -78,6 +78,14 @@ if [[ ! -d "$OUT_APP" ]]; then echo "Export failed: $OUT_APP" >&2; exit 1; fi
 
 mkdir -p "$OUT_APP/Contents/MacOS" "$OUT_APP/Contents/Frameworks"
 cp -f game/bin/libplanegcs.dylib "$OUT_APP/Contents/MacOS/"
+CLI="$(find build -name 'sx_customize_cli' -type f -print -quit 2>/dev/null || true)"
+if [[ -z "$CLI" || ! -f "$CLI" ]]; then
+  echo "error: sx_customize_cli missing after cmake build" >&2
+  exit 1
+fi
+# Nested Mach-O inside the .app is signed by sign-and-notarize.sh.
+cp -f "$CLI" "$OUT_APP/Contents/MacOS/sx_customize_cli"
+chmod +x "$OUT_APP/Contents/MacOS/sx_customize_cli"
 if [[ ! -f "$OUT_APP/Contents/Frameworks/libsxcore.dylib" ]]; then
   cp -f game/bin/libsxcore.dylib "$OUT_APP/Contents/Frameworks/"
 fi

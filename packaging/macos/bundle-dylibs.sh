@@ -158,6 +158,9 @@ enqueue "$SXCORE"
 if [[ -f "$FW/libplanegcs.dylib" ]]; then
   enqueue "$FW/libplanegcs.dylib"
 fi
+if [[ -f "$MACOS/sx_customize_cli" ]]; then
+  enqueue "$MACOS/sx_customize_cli"
+fi
 
 echo "==> collecting dylib dependencies into $FW"
 while [[ -s "$QUEUE_FILE" ]]; do
@@ -220,6 +223,25 @@ for lib in "$FW"/*.dylib; do
   [[ -f "$lib" ]] || continue
   rewrite_lib "$lib"
 done
+
+if [[ -f "$MACOS/sx_customize_cli" ]]; then
+  echo "==> rewriting sx_customize_cli rpath to Frameworks"
+  chmod u+w "$MACOS/sx_customize_cli"
+  while IFS= read -r rpath; do
+    [[ -z "$rpath" ]] && continue
+    install_name_tool -delete_rpath "$rpath" "$MACOS/sx_customize_cli" 2>/dev/null || true
+  done < <(rpaths_of "$MACOS/sx_customize_cli")
+  install_name_tool -add_rpath "@loader_path/../Frameworks" "$MACOS/sx_customize_cli" 2>/dev/null || true
+  while IFS= read -r dep; do
+    [[ -z "$dep" ]] && continue
+    is_system_lib "$dep" && continue
+    base="$(basename "$dep")"
+    [[ -f "$FW/$base" ]] || continue
+    new="@rpath/$base"
+    [[ "$dep" == "$new" ]] && continue
+    install_name_tool -change "$dep" "$new" "$MACOS/sx_customize_cli" 2>/dev/null || true
+  done < <(deps_of "$MACOS/sx_customize_cli")
+fi
 
 echo "==> verifying libsxcore has no host absolute deps"
 bad=0
