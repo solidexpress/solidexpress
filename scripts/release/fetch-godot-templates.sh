@@ -65,8 +65,12 @@ case "$os" in
     fi
     ;;
   Darwin)
+    # Keep Godot.app intact. Copying the Mach-O out of the bundle and deleting
+    # the .app makes macOS 15 kill the editor (SIGKILL / exit 137).
     editor_path="$TOOLS/godot"
-    if [[ ! -x "$editor_path" ]]; then
+    app_bundle="$TOOLS/Godot.app"
+    inner="$app_bundle/Contents/MacOS/Godot"
+    if [[ ! -x "$inner" ]]; then
       echo "Fetching Godot editor ${GODOT_BUILD} (macOS)..."
       curl -fsSL -o godot.zip "${BASE}/Godot_v${GODOT_BUILD}-stable_macos.universal.zip"
       extract_zip godot.zip
@@ -78,9 +82,22 @@ case "$os" in
         echo "Godot.app not found in macOS editor zip" >&2
         exit 1
       fi
-      cp -f "$app/Contents/MacOS/Godot" godot
-      chmod +x godot
-      rm -rf "$app" godot.zip
+      if [[ "$app" != "Godot.app" && "$app" != "./Godot.app" ]]; then
+        rm -rf Godot.app
+        mv "$app" Godot.app
+      fi
+      rm -f godot.zip
+    fi
+    if [[ ! -x "$inner" ]]; then
+      echo "Godot.app executable missing at $inner" >&2
+      exit 1
+    fi
+    chmod +x "$inner"
+    # tools/godot/godot stays the caller path (Makefile, export-macos.sh).
+    ln -sfn "Godot.app/Contents/MacOS/Godot" "$editor_path"
+    if ! codesign --verify --deep --strict "$app_bundle" >/dev/null 2>&1; then
+      echo "Re-signing Godot.app ad hoc (signature missing or rejected)..."
+      codesign --force --deep -s - "$app_bundle"
     fi
     ;;
   MINGW*|MSYS*|CYGWIN*|Windows*)

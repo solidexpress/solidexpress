@@ -44,11 +44,27 @@ if [[ ! -f game/bin/libplanegcs.dylib ]]; then
   exit 1
 fi
 
+# Godot --import often exits non-zero even on success. SIGKILL (137) and other
+# fatal signals must not be masked — that was the macOS 15 "Killed: 9" hole.
+run_godot() {
+  local label="$1"
+  shift
+  set +e
+  "$@"
+  local rc=$?
+  set -e
+  if [[ "$rc" -ge 128 ]]; then
+    echo "error: Godot ${label} killed (exit ${rc})" >&2
+    exit "$rc"
+  fi
+  return 0
+}
+
 echo "==> Godot import"
-"$GODOT" --headless --path game --import >/dev/null 2>&1 || true
+run_godot import "$GODOT" --headless --path game --import
 
 echo "==> pin ETC2 via ProjectSettings"
-"$GODOT" --headless --path game -s "$ROOT/scripts/release/pin_vram.gd"
+run_godot pin_vram "$GODOT" --headless --path game -s "$ROOT/scripts/release/pin_vram.gd"
 rm -f "$ROOT/game/project.binary"
 echo "==> project.godot VRAM flags before export:"
 grep -n "vram_compression" "$ROOT/game/project.godot" || true
