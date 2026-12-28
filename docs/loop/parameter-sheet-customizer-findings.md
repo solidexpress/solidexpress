@@ -23,3 +23,7 @@ Kernel Catch2 `[parameters]` 14/14, 94 asserts.
 Godot `parameter_sheet_customizer_tests` 28/0, `mcp_parity` 276/0.
 `python3 tools/test_mcp_parity.py` ok 197 names.
 `sx_customize_cli` `--emit-schema`/`--render` exercised via Catch2 `[parameters][cli]`.
+
+## Coordinator check-in (2026-12-28)
+
+No remaining source WIP on this branch. Untracked `game/**/*.uid` files from Godot import are left uncommitted (standing rule). `confirm_all.sh` is not running; try 2 already finished with `CONFIRM_EXIT:1` (see above). Prior tip `a8cf8472` already recorded that result.
