@@ -35,11 +35,39 @@ The script copies `libplanegcs.so` next to the exported binary (LGPL dynamic lin
 ./scripts/release/export-macos.sh     # → SolidExpress-<ver>-macos/SolidExpress.app for DMG
 ```
 
-Published desktop artifacts (no Windows/macOS zip):
+Published desktop artifacts (no Windows/macOS zip of the GUI-only folder):
 
 - Windows: `SolidExpress-<version>-x64-setup.exe` (+ `.sha256`) via Inno (`packaging/windows/SolidExpress.iss`)
 - macOS: `SolidExpress-<version>-macos.dmg` (+ `.sha256`) via `create-dmg.sh` + `sign-and-notarize.sh`
 - Linux: `.tar.gz` (+ `.sha256`) as above
+
+### Unified no-GUI / MCP assets (GitHub Release only — never committed)
+
+Same `release.yml` jobs also emit agent-facing archives after the desktop
+export (macOS after Developer ID app signing so the nested `.app` is signed):
+
+- `solidexpress-<version>-linux-x86_64-unified.tar.gz` (+ `.sha256`)
+- `solidexpress-<version>-macos-universal-unified.tar.gz` (+ `.sha256`)
+- `solidexpress-<version>-windows-x64-unified.zip` (+ `.sha256`)
+
+Each unified archive is a self-contained folder: exported app + bundled
+libs, `tools/mcp/sx_mcp.py`, `sx_customize_cli` (`.exe` on Windows),
+`VERSION`, `LICENSE` / `NOTICE` / `THIRD_PARTY.md`, and an agent README.
+`python3 tools/mcp/sx_mcp.py` finds the app beside the script with no env
+vars. No DISPLAY, Wayland, GPU, or source checkout is required.
+
+MCP Registry bundles (ZIP with root `manifest.json` 0.3) and checksums:
+
+- `solidexpress-mcp-<version>-linux-x86_64.mcpb` (+ `.sha256`)
+- `solidexpress-mcp-<version>-macos-universal.mcpb` (+ `.sha256`)
+- `solidexpress-mcp-<version>-windows-x64.mcpb` (+ `.sha256`)
+- `server.json` — generated in the `publish` job after all platform
+  artifacts are downloaded (`name`: `io.github.solidexpress/solidexpress`,
+  one `registryType: mcpb` package per platform).
+
+Builders: `packaging/release/build_unified.py` and
+`packaging/release/build_mcpb.py`. Outputs stay under `dist/releases/`
+(gitignored). Do not publish these to PyPI or ghcr from this workflow.
 
 ## CI release (recommended)
 

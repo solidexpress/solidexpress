@@ -113,6 +113,11 @@ jobs:
             --export-dir "dist/releases/SolidExpress-${VER}-linux-x86_64" \
             --repo-root . \
             --out-dir dist/releases
+          python3 packaging/release/build_mcpb.py mcpb \
+            --platform linux-x86_64 \
+            --version "$VER" \
+            --staging-dir "dist/releases/solidexpress-${VER}-linux-x86_64-unified" \
+            --out-dir dist/releases
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
@@ -125,6 +130,8 @@ jobs:
             dist/releases/SolidExpress-*.sha256
             dist/releases/solidexpress-*-unified.tar.gz
             dist/releases/solidexpress-*-unified.tar.gz.sha256
+            dist/releases/solidexpress-mcp-*.mcpb
+            dist/releases/solidexpress-mcp-*.mcpb.sha256
 
   windows:
     runs-on: windows-latest
@@ -294,6 +301,11 @@ jobs:
             --export-dir "dist/releases/SolidExpress-${VER}-windows-x86_64" \
             --repo-root . \
             --out-dir dist/releases
+          python3 packaging/release/build_mcpb.py mcpb \
+            --platform windows-x64 \
+            --version "$VER" \
+            --staging-dir "dist/releases/solidexpress-${VER}-windows-x64-unified" \
+            --out-dir dist/releases
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
@@ -304,6 +316,8 @@ jobs:
             dist/releases/SolidExpress-*-x64-setup.exe.sha256
             dist/releases/solidexpress-*-unified.zip
             dist/releases/solidexpress-*-unified.zip.sha256
+            dist/releases/solidexpress-mcp-*.mcpb
+            dist/releases/solidexpress-mcp-*.mcpb.sha256
 
   macos:
     runs-on: macos-15
@@ -381,6 +395,11 @@ jobs:
             --export-dir "dist/releases/SolidExpress-${VER}-macos" \
             --repo-root . \
             --out-dir dist/releases
+          python3 packaging/release/build_mcpb.py mcpb \
+            --platform macos-universal \
+            --version "$VER" \
+            --staging-dir "dist/releases/solidexpress-${VER}-macos-universal-unified" \
+            --out-dir dist/releases
 
       - name: Build DMG
         run: |
@@ -401,6 +420,8 @@ jobs:
             dist/releases/SolidExpress-*-macos.dmg.sha256
             dist/releases/solidexpress-*-unified.tar.gz
             dist/releases/solidexpress-*-unified.tar.gz.sha256
+            dist/releases/solidexpress-mcp-*.mcpb
+            dist/releases/solidexpress-mcp-*.mcpb.sha256
 
   publish:
     needs: [linux, windows, macos]
@@ -441,6 +462,13 @@ jobs:
         with:
           name: SolidExpress-macos
           path: dist/releases
+
+      - name: Generate MCP Registry server.json
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          python3 packaging/release/build_mcpb.py server-json \
+            --version "$VER" \
+            --releases-dir dist/releases
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
