@@ -29,6 +29,7 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 1 | N21b | 8-of-9-free | live-rerun | FAIL | [1-N21b-8-of-9-free](1-N21b-8-of-9-free/) |
 | 1 | N21b | runner | live-rerun | FAIL runner-gap | [1-N21b-runner](1-N21b-runner/) |
 | 1 | N9 | pass-head-shaft-r10-fillet-y | live-rerun | FAIL | [1-N9-pass-head-shaft-r10-fillet-y](1-N9-pass-head-shaft-r10-fillet-y/) |
+| 10 | c10_apply | regen-2s | live-rerun | FAIL | [10-c10_apply-regen-2s](10-c10_apply-regen-2s/) |
 | 13 | c_sim_drop | drop-click | live-rerun | FAIL runner-gap | [13-c_sim_drop-drop-click](13-c_sim_drop-drop-click/) |
 | 13 | c_sim_poses | find-poses | live-rerun | FAIL runner-gap | [13-c_sim_poses-find-poses](13-c_sim_poses-find-poses/) |
 | 13 | c_sim_vase | command | live-rerun | FAIL runner-gap | [13-c_sim_vase-command](13-c_sim_vase-command/) |
@@ -144,4 +145,4 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 | 9 | A28 | godot | live-rerun | FAIL | [9-A28-godot](9-A28-godot/) |
 
-135 captured miss(es).
+136 captured miss(es).
