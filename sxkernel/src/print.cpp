@@ -14,6 +14,7 @@
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
+#include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include "sx/occt_types.hpp"
 #include <gp_Dir.hxx>
@@ -40,6 +41,7 @@
 #include "sx/document.hpp"
 #include "sx/entity.hpp"
 #include "sx/instances.hpp"
+#include "sx/measure.hpp"
 #include "sx/print_profile.hpp"
 #include "sx/tessellate.hpp"
 
@@ -378,6 +380,38 @@ std::string classify_print_gap(double dist, bool clash, double too_tight_mm) {
     return "ok";
 }
 
+EntityId face_nearest_point(const Document& doc, const EntityId& body, const gp_Pnt& p) {
+    const Body* b = doc.body(body);
+    if (!b) {
+        const Instance* inst = doc.instance(body);
+        if (inst) b = doc.body(inst->source_body);
+    }
+    if (!b) return {};
+    auto it = b->subshape_ids.find(EntityKind::Face);
+    if (it == b->subshape_ids.end()) return {};
+    EntityId best;
+    double best_d = 1e300;
+    for (const auto& fid : it->second) {
+        TopoDS_Shape sh = doc.resolve(fid);
+        if (sh.IsNull() || sh.ShapeType() != TopAbs_FACE) continue;
+        const gp_Pnt m = face_mid(TopoDS::Face(sh));
+        const double d = m.Distance(p);
+        if (d < best_d) {
+            best_d = d;
+            best = fid;
+        }
+    }
+    return best;
+}
+
+void fill_pair_detail(const Document& doc, PrintClearancePair* p) {
+    if (!p) return;
+    const gp_Pnt pa(p->point_a[0], p->point_a[1], p->point_a[2]);
+    const gp_Pnt pb(p->point_b[0], p->point_b[1], p->point_b[2]);
+    p->face_a = face_nearest_point(doc, p->a, pa);
+    p->face_b = face_nearest_point(doc, p->b, pb);
+}
+
 }  // namespace
 
 PrintReport print_check_overhangs(const Document& doc, double overhang_deg) {
@@ -400,14 +434,6 @@ std::vector<BedFaceCandidate> print_detect_bed_faces(const Document& doc) {
 std::vector<PrintClearancePair> print_check_clearance(const Document& doc) {
     std::vector<PrintClearancePair> out;
     const double too_tight = 2.0 * doc.active_fit_profile().snug_mm;
-    auto push = [&](const EntityId& a, const EntityId& b, double dist, bool clash) {
-        PrintClearancePair p;
-        p.a = a;
-        p.b = b;
-        p.distance_mm = dist;
-        p.cls = classify_print_gap(dist, clash, too_tight);
-        out.push_back(p);
-    };
     if (doc.instances().size() >= 2) {
         auto report = instance_interference(doc, 0.0, too_tight);
         for (const auto& c : report.pairs) {
@@ -419,48 +445,98 @@ std::vector<PrintClearancePair> print_check_clearance(const Document& doc) {
             p.b = c.b;
             p.distance_mm = c.distance_mm;
             p.cls = cls;
+            p.point_a = c.point_a;
+            p.point_b = c.point_b;
+            fill_pair_detail(doc, &p);
             out.push_back(p);
         }
         return out;
     }
     const auto ids = doc.body_ids();
     if (ids.size() < 2) return out;
-    const PrintSetup& ps = doc.print_setup();
-    const double lin = ps.mesh_linear > 0 ? ps.mesh_linear : 0.05;
-    const double ang = ps.mesh_angular > 0 ? ps.mesh_angular : 0.15;
-    struct Mesh {
-        EntityId id;
-        std::vector<double> v;
-        std::vector<uint32_t> t;
+    std::vector<EntityId> sorted = ids;
+    std::sort(sorted.begin(), sorted.end(),
+              [](const EntityId& a, const EntityId& b) { return a.str() < b.str(); });
+    for (size_t i = 0; i < sorted.size(); ++i) {
+        for (size_t j = i + 1; j < sorted.size(); ++j) {
+            auto md = measure::min_distance(doc, sorted[i], sorted[j]);
+            if (!md) continue;
+            const bool clash = md->distance < 1e-6;
+            PrintClearancePair p;
+            p.a = sorted[i];
+            p.b = sorted[j];
+            p.distance_mm = md->distance;
+            p.cls = classify_print_gap(md->distance, clash, too_tight);
+            p.point_a = md->point_a;
+            p.point_b = md->point_b;
+            fill_pair_detail(doc, &p);
+            out.push_back(p);
+        }
+    }
+    return out;
+}
+
+std::vector<EntityId> print_bed_edges(const Document& doc) {
+    std::vector<EntityId> out;
+    auto beds = print_detect_bed_faces(doc);
+    std::sort(beds.begin(), beds.end(), [](const BedFaceCandidate& a, const BedFaceCandidate& b) {
+        return a.face.str() < b.face.str();
+    });
+    std::vector<EntityId> bed_faces;
+    for (const auto& b : beds) bed_faces.push_back(b.face);
+
+    auto is_bed = [&](const EntityId& f) {
+        return std::find(bed_faces.begin(), bed_faces.end(), f) != bed_faces.end();
     };
-    std::vector<Mesh> meshes;
-    for (const auto& id : ids) {
-        try {
-            PrintTriMesh m = tessellate_print(doc, id, lin, ang);
-            Mesh mm;
-            mm.id = id;
-            mm.v = m.positions;
-            mm.t = m.indices;
-            meshes.push_back(std::move(mm));
-        } catch (...) {
+
+    for (const auto& bf : beds) {
+        const Body* body = doc.body(bf.body);
+        if (!body) continue;
+        TopoDS_Shape fs = doc.resolve(bf.face);
+        if (fs.IsNull() || fs.ShapeType() != TopAbs_FACE) continue;
+        const TopoDS_Face face = TopoDS::Face(fs);
+        auto eit = body->subshape_ids.find(EntityKind::Edge);
+        if (eit == body->subshape_ids.end()) continue;
+        sx::occt::ShapeIndexedMap emap;
+        TopExp::MapShapes(body->shape, TopAbs_EDGE, emap);
+        for (size_t i = 0; i < eit->second.size(); ++i) {
+            const int idx = static_cast<int>(i) + 1;
+            if (idx > emap.Extent()) continue;
+            const TopoDS_Shape es = emap(idx);
+            bool on_face = false;
+            for (TopExp_Explorer ex(face, TopAbs_EDGE); ex.More(); ex.Next()) {
+                if (es.IsSame(ex.Current())) {
+                    on_face = true;
+                    break;
+                }
+            }
+            if (!on_face) continue;
+            // Skip edges shared by two bed faces (internal).
+            int bed_adj = 0;
+            auto fit = body->subshape_ids.find(EntityKind::Face);
+            if (fit != body->subshape_ids.end()) {
+                sx::occt::ShapeIndexedMap fmap;
+                TopExp::MapShapes(body->shape, TopAbs_FACE, fmap);
+                for (size_t fi = 0; fi < fit->second.size(); ++fi) {
+                    const int fidx = static_cast<int>(fi) + 1;
+                    if (fidx > fmap.Extent()) continue;
+                    bool shares = false;
+                    for (TopExp_Explorer ex(fmap(fidx), TopAbs_EDGE); ex.More(); ex.Next()) {
+                        if (es.IsSame(ex.Current())) {
+                            shares = true;
+                            break;
+                        }
+                    }
+                    if (shares && is_bed(fit->second[fi])) ++bed_adj;
+                }
+            }
+            if (bed_adj >= 2) continue;
+            out.push_back(eit->second[i]);
         }
     }
-    std::sort(meshes.begin(), meshes.end(),
-              [](const Mesh& a, const Mesh& b) { return a.id.str() < b.id.str(); });
-    for (size_t i = 0; i < meshes.size(); ++i) {
-        for (size_t j = i + 1; j < meshes.size(); ++j) {
-            double dist = 0.0;
-            int32_t clash = 0;
-            auto ia = meshes[i].t;
-            auto ib = meshes[j].t;
-            // tessellate indices are a triangle list; simcore wants triangle count.
-            if (simcore_mesh_clearance(meshes[i].v.data(), meshes[i].v.size() / 3, ia.data(),
-                                       ia.size() / 3, meshes[j].v.data(), meshes[j].v.size() / 3,
-                                       ib.data(), ib.size() / 3, &dist, &clash) != SIMCORE_OK)
-                continue;
-            push(meshes[i].id, meshes[j].id, dist, clash != 0);
-        }
-    }
+    std::sort(out.begin(), out.end(),
+              [](const EntityId& a, const EntityId& b) { return a.str() < b.str(); });
+    out.erase(std::unique(out.begin(), out.end()), out.end());
     return out;
 }
 
@@ -536,8 +612,14 @@ nlohmann::json print_report_json(const PrintReport& r) {
     }
     nlohmann::json clr = nlohmann::json::array();
     for (const auto& c : r.clearance) {
-        clr.push_back(
-            {{"a", c.a.str()}, {"b", c.b.str()}, {"class", c.cls}, {"distance_mm", c.distance_mm}});
+        clr.push_back({{"a", c.a.str()},
+                       {"b", c.b.str()},
+                       {"class", c.cls},
+                       {"distance_mm", c.distance_mm},
+                       {"point_a", c.point_a},
+                       {"point_b", c.point_b},
+                       {"face_a", c.face_a.is_null() ? "" : c.face_a.str()},
+                       {"face_b", c.face_b.is_null() ? "" : c.face_b.str()}});
     }
     return {{"min_wall", r.min_wall},
             {"overhang_area", r.overhang_area},

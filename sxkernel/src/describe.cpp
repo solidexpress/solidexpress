@@ -495,6 +495,21 @@ nlohmann::json describe_document(const Document& doc, bool compact) {
     out["instance_count"] = static_cast<int>(doc.instances().size());
     out["print_setup"] = doc.print_setup();
     out["fit_profile"] = fit_profile_public_json(doc.active_fit_profile());
+    nlohmann::json clr = nlohmann::json::array();
+    for (const auto& c : print_check_clearance(doc)) {
+        clr.push_back({{"a", c.a.str()},
+                       {"b", c.b.str()},
+                       {"class", c.cls},
+                       {"distance_mm", c.distance_mm},
+                       {"point_a", c.point_a},
+                       {"point_b", c.point_b},
+                       {"face_a", c.face_a.is_null() ? "" : c.face_a.str()},
+                       {"face_b", c.face_b.is_null() ? "" : c.face_b.str()}});
+    }
+    out["print_clearance"] = clr;
+    nlohmann::json bed_e = nlohmann::json::array();
+    for (const auto& id : print_bed_edges(doc)) bed_e.push_back(id.str());
+    out["print_bed_edges"] = bed_e;
     out["materials"] = materials::list_json();
     return out;
 }
@@ -750,6 +765,14 @@ nlohmann::json verify_spec(const Document& doc, const nlohmann::json& spec) {
         }
         add("print.fits_bed", report.fits_bed ? "fits bed" : "does not fit bed", report.fits_bed);
         add("print.overhang", "overhang area", report.overhang_ok);
+        if (ps.contains("clearance_min")) {
+            auto pairs = print_check_clearance(doc);
+            double dmin = 1e9;
+            for (const auto& p : pairs) dmin = std::min(dmin, p.distance_mm);
+            if (pairs.empty()) dmin = 0.0;
+            add("print.clearance_min", "min pair clearance",
+                dmin + 1e-9 >= ps["clearance_min"].get<double>());
+        }
         nlohmann::json thin = nlohmann::json::array();
         for (const auto& id : report.thin_faces) thin.push_back(id.str());
         out["print"] = {{"min_wall", report.min_wall},
