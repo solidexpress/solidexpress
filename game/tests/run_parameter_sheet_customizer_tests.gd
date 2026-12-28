@@ -60,7 +60,7 @@ func _mcp_verbs(bus: CommandBus) -> void:
 	check(bool(variants.get("ok", false)), "vars.export_variants ok")
 
 
-func _sheet_ui(main, bus: CommandBus) -> void:
+func _sheet_ui(main, _bus: CommandBus) -> void:
 	print("- Parameter Sheet UI")
 	var vp: VariablesPanel = main.variables_panel
 	check(vp != null, "variables panel")
@@ -73,7 +73,6 @@ func _sheet_ui(main, bus: CommandBus) -> void:
 	check(vp._rows.has("h"), "row for h")
 	check(vp.find_child("ModelParamsToggle", true, false) != null, "model params toggle")
 	check(vp.find_child("SolverBanner", true, false) != null, "solver banner")
-	(void)bus
 
 
 func _promote(main, bus: CommandBus) -> void:
