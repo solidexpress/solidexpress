@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "command=FAIL: state reply missing the state object",
+  "resolution": "1280x800",
+  "row": "A20",
+  "seconds": 147.52,
+  "short": "command",
+  "source": "live-rerun",
+  "verdict": "FAIL runner-gap",
+  "walk": 7
+}

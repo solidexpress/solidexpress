@@ -46,6 +46,7 @@
 #include "sx/shape_utils.hpp"
 #include "sx/sheet_metal.hpp"
 #include "sx/sketch3d.hpp"
+#include "sx/parameters.hpp"
 #include "sx/solver.hpp"
 #include "sx/surface_ops.hpp"
 #include "sx/xref.hpp"
@@ -91,10 +92,11 @@ bool apply_rib(ApplyCtx& ctx) {
                                          : nullptr;
                 if (!skf || !skf->sketch) return fail("rib needs a sketch profile");
                 {
-                    std::string xerr;
-                    skf->sketch->resolve_expressions(env, &xerr);
-                    auto solver = make_planegcs_backend();
-                    solver->solve(*skf->sketch);
+                    std::string serr;
+                    if (!::sx::rebuild_sketch_with_diagnostics(*skf->sketch, env, ctx.graph, &serr)) {
+                        return ctx.fail(serr, ctx.graph.last_result().state,
+                                        ctx.graph.last_result().ids);
+                    }
                 }
                 std::vector<gp_Pnt> profile;
                 for (const auto& jp : sketch_ordered_polyline(*skf->sketch))
@@ -159,10 +161,11 @@ bool apply_wrap(ApplyCtx& ctx) {
                                          : nullptr;
                 if (!skf || !skf->sketch) return fail("wrap needs a sketch profile");
                 {
-                    std::string xerr;
-                    skf->sketch->resolve_expressions(env, &xerr);
-                    auto solver = make_planegcs_backend();
-                    solver->solve(*skf->sketch);
+                    std::string serr;
+                    if (!::sx::rebuild_sketch_with_diagnostics(*skf->sketch, env, ctx.graph, &serr)) {
+                        return ctx.fail(serr, ctx.graph.last_result().state,
+                                        ctx.graph.last_result().ids);
+                    }
                 }
                 std::string perr;
                 TopoDS_Shape profile = skf->sketch->profile_face(&perr);

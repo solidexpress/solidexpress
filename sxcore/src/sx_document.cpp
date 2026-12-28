@@ -222,6 +222,19 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("remove_variable", "name"), &SxDocument::remove_variable);
     ClassDB::bind_method(D_METHOD("last_graph_error"), &SxDocument::last_graph_error);
     ClassDB::bind_method(D_METHOD("list_variables"), &SxDocument::list_variables);
+    ClassDB::bind_method(D_METHOD("list_all_parameters"), &SxDocument::list_all_parameters);
+    ClassDB::bind_method(D_METHOD("set_variable_meta", "name", "meta"), &SxDocument::set_variable_meta);
+    ClassDB::bind_method(D_METHOD("promote_variable", "model_key", "user_name"),
+                         &SxDocument::promote_variable);
+    ClassDB::bind_method(D_METHOD("set_model_parameter", "model_key", "expr"),
+                         &SxDocument::set_model_parameter);
+    ClassDB::bind_method(D_METHOD("emit_parameter_schema"), &SxDocument::emit_parameter_schema);
+    ClassDB::bind_method(D_METHOD("apply_parameter_batch", "overrides"),
+                         &SxDocument::apply_parameter_batch);
+    ClassDB::bind_method(D_METHOD("export_variants"), &SxDocument::export_variants);
+    ClassDB::bind_method(D_METHOD("configurations_report"), &SxDocument::configurations_report);
+    ClassDB::bind_method(D_METHOD("customize_render", "params_json", "out_path"),
+                         &SxDocument::customize_render);
     ClassDB::bind_method(D_METHOD("save", "path"), &SxDocument::save);
     ClassDB::bind_method(D_METHOD("load", "path"), &SxDocument::load);
     ClassDB::bind_method(D_METHOD("insert_sxp", "path", "translation"), &SxDocument::insert_sxp);

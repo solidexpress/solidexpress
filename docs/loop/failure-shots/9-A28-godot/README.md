@@ -16,7 +16,7 @@
 
 ## What happened
 
-kernel=ok: All tests passed (8 assertions in 1 test case); godot=FAIL: suites: 182 run, 1 failed; lint=ok: lint_suites: 186 suites ok (91 ci, 91 full, 4 known-red); unit=ok: OK; registry=ok: OK; errors=ok: none
+kernel=ok: All tests passed (8 assertions in 1 test case); godot=FAIL: suites: 185 run, 3 failed; lint=ok: lint_suites: 189 suites ok (94 ci, 91 full, 4 known-red); unit=ok: OK; registry=ok: OK; errors=ok: none
 
 ## State-snapshot diff
 
@@ -32,4 +32,4 @@ kernel=ok: All tests passed (8 assertions in 1 test case); godot=FAIL: suites: 1
 
 - `before.png` — just before the failing action
 - `after.png` — right after
-- frames: f001.png, f002.png, f003.png, f004.png, f005.png
+- frames: f001.png, f002.png, f003.png, f004.png, f005.png, f006.png, f007.png, f008.png, f009.png, f010.png, f011.png, f012.png, f013.png, f014.png, f015.png, f016.png, f017.png, f018.png

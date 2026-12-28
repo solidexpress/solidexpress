@@ -51,6 +51,9 @@ target_link_libraries(sxkernel
 add_executable(sx_exact cli/sx_exact.cpp)
 target_link_libraries(sx_exact PRIVATE sxkernel)
 
+add_executable(sx_customize_cli cli/sx_customize_cli.cpp)
+target_link_libraries(sx_customize_cli PRIVATE sxkernel)
+
 if(SX_BUILD_TESTS)
     file(GLOB SXKERNEL_TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
     add_executable(sxkernel_tests ${SXKERNEL_TEST_SOURCES})

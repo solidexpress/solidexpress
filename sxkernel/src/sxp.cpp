@@ -110,6 +110,10 @@ bool save_sxp(const Document& doc, const std::string& path, std::string* err) {
         jc["name"] = c.name;
         jc["variables"] = json::array();
         for (const auto& [var, expr] : c.variables) jc["variables"].push_back({var, expr});
+        if (!c.overrides.empty()) {
+            jc["overrides"] = json::object();
+            for (const auto& [var, expr] : c.overrides) jc["overrides"][var] = expr;
+        }
         configs_json["configurations"].push_back(jc);
     }
 
@@ -392,6 +396,14 @@ bool load_sxp(Document& doc, const std::string& path, std::string* err) {
                 if (c.name.empty()) continue;
                 for (const auto& jv : jc["variables"]) {
                     c.variables.emplace_back(jv[0].get<std::string>(), jv[1].get<std::string>());
+                }
+                if (jc.contains("overrides") && jc["overrides"].is_object()) {
+                    for (auto it = jc["overrides"].begin(); it != jc["overrides"].end(); ++it) {
+                        if (it.value().is_string())
+                            c.overrides[it.key()] = it.value().get<std::string>();
+                        else if (it.value().is_number())
+                            c.overrides[it.key()] = json(it.value()).dump();
+                    }
                 }
                 bool is_active = c.name == active;
                 doc.restore_configuration(std::move(c), is_active);

@@ -200,6 +200,8 @@ public:
     struct Configuration {
         std::string name;
         std::vector<std::pair<std::string, std::string>> variables;
+        // Named row: subset of User Parameters (Fusion/Onshape configurations).
+        std::map<std::string, std::string> overrides;
     };
     bool save_configuration(const std::string& name);  // false on empty name
     bool activate_configuration(const std::string& name);

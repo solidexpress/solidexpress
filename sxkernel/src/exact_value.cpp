@@ -262,6 +262,11 @@ struct Parser {
             size_t start = i;
             ++i;
             while (i < s.size() && is_ident_cont(static_cast<unsigned char>(s[i]))) ++i;
+            while (i < s.size() && s[i] == '.' && i + 1 < s.size() &&
+                   is_ident_start(static_cast<unsigned char>(s[i + 1]))) {
+                ++i;
+                while (i < s.size() && is_ident_cont(static_cast<unsigned char>(s[i]))) ++i;
+            }
             return lookup(s.substr(start, i - start));
         }
 

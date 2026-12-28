@@ -40,6 +40,8 @@ var status_label: Label:
 	set(v):
 		_ensure_ui_build().status_label = v
 var show_variables := false  # View-menu toggle (default off — plate stays clear)
+var customize_mode := false
+var customize_model_path := ""
 var show_timeline := false  # View-menu toggle ONLY — never auto-show on feature create
 var show_scenic_bg := false  # Canyon HDRI; default flat for readable cuts
 ## View → Shop / Scenic / Solid… / Transparent (VS #11).
@@ -412,6 +414,8 @@ var _last_autosaved_revision: int:
 func _ready() -> void:
 	add_to_group("sx_main")
 	get_tree().set_auto_accept_quit(false)
+	if _try_customize_cli():
+		return
 	# Ensure window/display scale is finalized (macOS Retina may report 1.0
 	# on the very first frame). Defer one frame before computing UiScale.
 	await get_tree().process_frame
@@ -448,6 +452,7 @@ func _ready() -> void:
 	SessionState.bind_app(self)
 	_ensure_command_bus()
 	_start_automation_bridge()
+	_apply_customize_gui()
 
 
 func _ensure_film_hooks():
@@ -491,6 +496,113 @@ func _ensure_command_bus() -> CommandBus:
 	elif command_bus.main != self:
 		command_bus.bind(self)
 	return command_bus
+
+
+func _cmdline_tokens() -> PackedStringArray:
+	var out := PackedStringArray()
+	for a in OS.get_cmdline_user_args():
+		out.append(a)
+	for a in OS.get_cmdline_args():
+		out.append(a)
+	return out
+
+
+func _try_customize_cli() -> bool:
+	var args := _cmdline_tokens()
+	var idx := -1
+	for i in range(args.size()):
+		if str(args[i]) == "--customize-cli":
+			idx = i
+			break
+	if idx < 0:
+		return false
+	var rest: PackedStringArray = PackedStringArray()
+	for i in range(idx + 1, args.size()):
+		rest.append(args[i])
+	var native := ProjectSettings.globalize_path("res://../build/sxkernel/sx_customize_cli")
+	if FileAccess.file_exists(native):
+		var output := []
+		var code := OS.execute(native, rest, output, true)
+		for line in output:
+			print(line)
+		get_tree().quit(code)
+		return true
+	var mode := ""
+	var model := ""
+	var params_path := ""
+	var out_path := ""
+	var i := 0
+	while i < rest.size():
+		var a := str(rest[i])
+		if a == "--emit-schema" and i + 1 < rest.size():
+			mode = "schema"
+			model = str(rest[i + 1])
+			i += 2
+			continue
+		if a == "--render" and i + 1 < rest.size():
+			mode = "render"
+			model = str(rest[i + 1])
+			i += 2
+			continue
+		if a == "--params" and i + 1 < rest.size():
+			params_path = str(rest[i + 1])
+			i += 2
+			continue
+		if a == "--out" and i + 1 < rest.size():
+			out_path = str(rest[i + 1])
+			i += 2
+			continue
+		i += 1
+	var doc := SxDocument.new()
+	if model == "" or not doc.load(ProjectSettings.globalize_path(model) if model.begins_with("res://") or model.begins_with("user://") else model):
+		print("{\"ok\":false,\"code\":\"load.failed\",\"message\":\"load failed\"}")
+		get_tree().quit(3)
+		return true
+	if mode == "schema":
+		print(doc.emit_parameter_schema())
+		get_tree().quit(0)
+		return true
+	var text := "{}"
+	if params_path == "-" or params_path == "":
+		pass
+	else:
+		var f := FileAccess.open(params_path, FileAccess.READ)
+		if f:
+			text = f.get_as_text()
+	var r: Dictionary = doc.customize_render(text, out_path)
+	print(JSON.stringify(r))
+	get_tree().quit(int(r.get("exit_code", 1)))
+	return true
+
+
+func _apply_customize_gui() -> void:
+	var args := _cmdline_tokens()
+	var path := ""
+	for i in range(args.size()):
+		if str(args[i]) == "--customize" and i + 1 < args.size():
+			path = str(args[i + 1])
+			break
+	if path == "":
+		return
+	customize_mode = true
+	customize_model_path = path
+	if path.begins_with("res://") or path.begins_with("user://"):
+		path = ProjectSettings.globalize_path(path)
+	if view != null and view.doc != null:
+		view.doc.load(path)
+		view.refresh()
+		view.document_changed.emit()
+	show_variables = true
+	show_timeline = false
+	if variables_panel != null:
+		variables_panel.customize_mode = true
+		variables_panel.refresh()
+	if top_chrome != null:
+		top_chrome.visible = false
+	if left_stack != null:
+		left_stack.visible = false
+	_update_panel_visibility()
+	_on_status("Customizer — " + customize_model_path)
 
 
 func _dispatch_command(name: String, args: Dictionary = {}) -> bool:

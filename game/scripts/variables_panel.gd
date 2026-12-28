@@ -1,22 +1,28 @@
 class_name VariablesPanel
 extends PanelContainer
-## Global equations table. One row per variable: name, expression (editable),
-## computed value, delete. Add row at the bottom. Refresh on document revision
-## (same document_changed hook the timeline uses).
+## Fusion/Onshape-style Parameter Sheet: user parameters, auto-surfaced model
+## parameters (promote), and configuration variants.
 
 const ChromeDock := preload("res://scripts/chrome_dock.gd")
 
 signal status(text: String)
 
 var view: DocumentView
+var customize_mode := false
 
 var _list: VBoxContainer
+var _model_list: VBoxContainer
+var _model_wrap: VBoxContainer
 var _rows := {}  # name -> row control
 var _name_edit: LineEdit
 var _expr_edit: LineEdit
 var _config_option: OptionButton
 var _config_name: LineEdit
+var _banner: Label
+var _title: Label
+var _export_btn: Button
 var _refreshing := false
+var _model_open := false
 
 
 func _ready() -> void:
@@ -24,21 +30,54 @@ func _ready() -> void:
 	clip_contents = true
 	var vbox := VBoxContainer.new()
 	add_child(vbox)
-	var title := Label.new()
-	title.name = "VariablesTitle"
-	title.text = "Variables"
-	title.tooltip_text = "Drag to move — position remembered across resizes"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.mouse_filter = Control.MOUSE_FILTER_STOP
-	vbox.add_child(title)
-	ChromeDock.enable_drag(self, title, "variables")
+	_title = Label.new()
+	_title.name = "VariablesTitle"
+	_title.text = "Parameters"
+	_title.tooltip_text = "Drag to move — position remembered across resizes"
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.mouse_filter = Control.MOUSE_FILTER_STOP
+	vbox.add_child(_title)
+	ChromeDock.enable_drag(self, _title, "variables")
+	_banner = Label.new()
+	_banner.name = "SolverBanner"
+	_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner.visible = false
+	vbox.add_child(_banner)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(250, 120)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(scroll)
+	var inner := VBoxContainer.new()
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(inner)
+	var user_lbl := Label.new()
+	user_lbl.text = "User Parameters"
+	user_lbl.add_theme_font_size_override("font_size", UiScale.body())
+	inner.add_child(user_lbl)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_list)
+	inner.add_child(_list)
+	_model_wrap = VBoxContainer.new()
+	inner.add_child(_model_wrap)
+	var model_btn := Button.new()
+	model_btn.name = "ModelParamsToggle"
+	model_btn.text = "Model Parameters ▸"
+	model_btn.flat = true
+	model_btn.pressed.connect(func() -> void:
+		_model_open = not _model_open
+		_model_list.visible = _model_open
+		model_btn.text = "Model Parameters ▾" if _model_open else "Model Parameters ▸"
+		if _model_open:
+			_refresh_model())
+	_model_wrap.add_child(model_btn)
+	_model_list = VBoxContainer.new()
+	_model_list.visible = false
+	_model_wrap.add_child(_model_list)
+	_export_btn = Button.new()
+	_export_btn.text = "Export 3MF / STL / STEP"
+	_export_btn.visible = false
+	_export_btn.pressed.connect(_on_customize_export)
+	vbox.add_child(_export_btn)
 
 	var add_row := HBoxContainer.new()
 	vbox.add_child(add_row)
@@ -83,6 +122,7 @@ func _ready() -> void:
 
 	# Wave 6.2: Quick configs for jaw_af 10 / 12 / 14.
 	var quick_row := HBoxContainer.new()
+	quick_row.name = "JawAfQuick"
 	vbox.add_child(quick_row)
 	var qlbl := Label.new()
 	qlbl.text = "Jaw AF"
@@ -194,10 +234,126 @@ func refresh() -> void:
 	for child in _list.get_children():
 		child.queue_free()
 	_rows.clear()
-	for entry in view.doc.list_variables():
-		_list.add_child(_make_row(entry))
+	var entries: Array = view.doc.list_variables()
+	var jaw := find_child("JawAfQuick", true, false)
+	if customize_mode:
+		_title.text = "Customizer"
+		_export_btn.visible = true
+		_model_wrap.visible = false
+		if jaw != null:
+			jaw.visible = false
+		for entry in entries:
+			if bool(entry.get("exposed", true)) and not bool(entry.get("read_only", false)):
+				_list.add_child(_make_row(entry, true))
+	else:
+		_title.text = "Parameters"
+		_export_btn.visible = false
+		_model_wrap.visible = true
+		if jaw != null:
+			jaw.visible = true
+		for entry in entries:
+			_list.add_child(_make_row(entry, false))
+		if _model_open:
+			_refresh_model()
 	_refresh_configs()
+	_update_banner()
 	_refreshing = false
+
+
+func _refresh_model() -> void:
+	for child in _model_list.get_children():
+		child.queue_free()
+	if view == null or view.doc == null or not view.doc.has_method("list_all_parameters"):
+		return
+	for p in view.doc.list_all_parameters():
+		if str(p.get("kind", "")) == "user":
+			continue
+		_model_list.add_child(_make_model_row(p))
+
+
+func _update_banner() -> void:
+	if _banner == null or view == null or view.doc == null:
+		return
+	var err := ""
+	if view.doc.has_method("last_graph_error"):
+		err = str(view.doc.last_graph_error())
+	var state := ""
+	if view.doc.has_method("graph_last_result"):
+		var r: Dictionary = view.doc.graph_last_result()
+		state = str(r.get("state", r.get("message", "")))
+	if err != "":
+		_banner.visible = true
+		_banner.modulate = Color(1, 0.45, 0.4)
+		_banner.text = err
+	elif state != "" and state != "Okay":
+		_banner.visible = true
+		_banner.modulate = Color(1, 0.75, 0.35)
+		_banner.text = state
+	else:
+		_banner.visible = false
+		_banner.text = ""
+
+
+func _on_customize_export() -> void:
+	if view == null or view.doc == null:
+		return
+	var path := OS.get_user_data_dir().path_join("customizer_export.3mf")
+	path = ProjectSettings.globalize_path(path) if path.begins_with("user://") else path
+	if view.doc.has_method("export_3mf") and view.doc.export_3mf(path):
+		status.emit("Exported " + path)
+	else:
+		status.emit("Export failed")
+
+
+func _make_model_row(entry: Dictionary) -> Control:
+	var key: String = str(entry.get("key", entry.get("name", "")))
+	var row := HBoxContainer.new()
+	var lbl := Label.new()
+	lbl.text = key
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_font_size_override("font_size", UiScale.body())
+	row.add_child(lbl)
+	var expr := LineEdit.new()
+	expr.text = str(entry.get("expr", ""))
+	expr.custom_minimum_size = Vector2(64, 0)
+	expr.text_submitted.connect(func(t: String) -> void: _edit_model_param(key, t))
+	row.add_child(expr)
+	var promo := Button.new()
+	promo.text = "Promote"
+	promo.tooltip_text = "Promote " + key + " to a user parameter"
+	promo.pressed.connect(func() -> void: _promote(key))
+	row.add_child(promo)
+	return row
+
+
+func _edit_model_param(key: String, expr: String) -> void:
+	if view == null or view.doc == null or not view.doc.has_method("set_model_parameter"):
+		status.emit("Promote " + key + " to edit from the sheet")
+		return
+	if view.doc.set_model_parameter(key, expr):
+		view.graph_changed()
+		view.document_changed.emit()
+		status.emit("Set " + key)
+	else:
+		status.emit("Failed to set " + key)
+
+
+func _promote(key: String) -> void:
+	var base := key.get_file() if key.contains("/") else key
+	if base.contains("."):
+		base = base.get_slice(".", 1)
+	base = base.replace(".", "_")
+	if base == "":
+		base = "p"
+	var r: Dictionary = {}
+	if view.doc.has_method("promote_variable"):
+		r = view.doc.promote_variable(key, base)
+	if bool(r.get("ok", false)):
+		view.graph_changed()
+		view.document_changed.emit()
+		status.emit("Promoted %s → %s" % [key, base])
+	else:
+		status.emit("Promote failed: " + str(r.get("error", key)))
 
 
 func add_variable(name: String, expr: String) -> bool:
@@ -253,23 +409,30 @@ func _on_add() -> void:
 		_expr_edit.text = ""
 
 
-func _make_row(entry: Dictionary) -> Control:
+func _make_row(entry: Dictionary, compact: bool = false) -> Control:
 	var name: String = entry["name"]
-	var row := HBoxContainer.new()
+	var row := VBoxContainer.new()
 	_rows[name] = row
+	var top := HBoxContainer.new()
+	row.add_child(top)
 
 	var name_lbl := Label.new()
-	name_lbl.text = name
+	var shown: String = str(entry.get("label", ""))
+	if shown == "":
+		shown = name
+	name_lbl.text = shown
 	name_lbl.custom_minimum_size = Vector2(70, 0)
+	name_lbl.tooltip_text = str(entry.get("description", name))
 	name_lbl.add_theme_font_size_override("font_size", UiScale.body())
-	row.add_child(name_lbl)
+	top.add_child(name_lbl)
 
 	var expr_edit := LineEdit.new()
 	expr_edit.text = str(entry["expr"])
 	expr_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	expr_edit.editable = not bool(entry.get("read_only", false))
 	expr_edit.add_theme_font_size_override("font_size", UiScale.body())
 	expr_edit.text_submitted.connect(func(t: String) -> void: edit_variable(name, t))
-	row.add_child(expr_edit)
+	top.add_child(expr_edit)
 
 	var val_lbl := Label.new()
 	var err: String = entry.get("error", "")
@@ -280,15 +443,45 @@ func _make_row(entry: Dictionary) -> Control:
 		if err != "":
 			val_lbl.tooltip_text = err
 	else:
-		val_lbl.text = _fmt_value(float(val))
+		var unit := str(entry.get("unit", ""))
+		val_lbl.text = _fmt_value(float(val)) + ((" " + unit) if unit != "" else "")
 	val_lbl.custom_minimum_size = Vector2(48, 0)
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	val_lbl.add_theme_font_size_override("font_size", UiScale.body())
-	row.add_child(val_lbl)
+	top.add_child(val_lbl)
 
-	var del := UIIcons.button("delete", "", "Delete variable " + name)
-	del.pressed.connect(func() -> void: delete_variable(name))
-	row.add_child(del)
+	if not compact:
+		var del := UIIcons.button("delete", "", "Delete variable " + name)
+		del.pressed.connect(func() -> void: delete_variable(name))
+		top.add_child(del)
+
+	if entry.has("choices") and entry["choices"] is Array and not bool(entry.get("read_only", false)):
+		var opt := OptionButton.new()
+		opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var choices: Array = entry["choices"]
+		var cur := str(entry.get("expr", val))
+		for i in range(choices.size()):
+			var c = choices[i]
+			opt.add_item(str(c), i)
+			if str(c) == cur or str(c) == str(val):
+				opt.select(i)
+		opt.item_selected.connect(func(i: int) -> void:
+			if _refreshing:
+				return
+			edit_variable(name, str(choices[i])))
+		row.add_child(opt)
+	elif entry.has("min") and entry.has("max") and val is float and not bool(entry.get("read_only", false)):
+		var sl := HSlider.new()
+		sl.min_value = float(entry["min"])
+		sl.max_value = float(entry["max"])
+		sl.step = float(entry.get("step", 0.1))
+		sl.value = float(val)
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.value_changed.connect(func(v: float) -> void:
+			if _refreshing:
+				return
+			edit_variable(name, str(v)))
+		row.add_child(sl)
 	return row
 
 

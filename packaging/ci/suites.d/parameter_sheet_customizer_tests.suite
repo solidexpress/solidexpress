@@ -1,0 +1,4 @@
+script=tests/run_parameter_sheet_customizer_tests.gd
+tier=ci
+timeout=120
+render=dummy

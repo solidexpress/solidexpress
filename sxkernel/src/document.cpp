@@ -754,8 +754,17 @@ bool Document::save_configuration(const std::string& name) {
 bool Document::activate_configuration(const std::string& name) {
     Configuration* c = find_configuration(configurations_, name);
     if (!c) return false;
+    VariableTable current = graph_->variables();
     VariableTable table;
-    for (const auto& [var, expr] : c->variables) table.set(var, expr);
+    if (c->variables.empty()) {
+        table = current;
+    } else {
+        for (const auto& [var, expr] : c->variables) table.set(var, expr);
+        for (const auto& e : current.entries()) {
+            if (const VariableMeta* m = current.meta(e.first)) table.set_meta(e.first, *m);
+        }
+    }
+    for (const auto& [var, expr] : c->overrides) table.set(var, expr);
     graph_->variables() = std::move(table);
     active_configuration_ = name;
     bump_revision();

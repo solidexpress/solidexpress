@@ -1,0 +1,13 @@
+{
+  "cause": "",
+  "does": "",
+  "expected": "",
+  "happened": "command=FAIL: connection lost after the command was sent; it was not retried",
+  "resolution": "1280x800",
+  "row": "A13",
+  "seconds": 617.79,
+  "short": "command",
+  "source": "live-rerun",
+  "verdict": "FAIL runner-gap",
+  "walk": 7
+}

@@ -224,6 +224,23 @@ func _register_all() -> void:
 	_r("verify", "Model", "none", "_verify", [_a("spec", "text")])
 	_r("new_document", "File", "none", "_document_new", [_a("kind", "enum")])
 	_r("screenshot", "View", "none", "_view_capture", [_a("path", "text"), _a("fit", "bool")])
+	_r("vars.list_all", "Model", "none", "_vars_list_all", [],
+		"List user and auto-surfaced model parameters")
+	_r("vars.set_meta", "Model", "part", "_vars_set_meta", [
+		_a("name", "text"), _a("label", "text"), _a("description", "text"),
+		_a("group", "text"), _a("unit", "text"), _a("min", "number"), _a("max", "number"),
+		_a("step", "number"), _a("choices", "text"), _a("exposed", "bool"), _a("read_only", "bool")],
+		"Set customizer metadata on a user parameter")
+	_r("vars.promote", "Model", "part", "_vars_promote", [
+		_a("key", "text"), _a("name", "text")],
+		"Promote a model parameter to a named user variable")
+	_r("vars.emit_schema", "Model", "none", "_vars_emit_schema", [],
+		"JSON Schema (draft-2020-12) plus x-sx UI hints")
+	_r("vars.apply_batch", "Model", "part", "_vars_apply_batch", [
+		_a("params", "text")],
+		"Atomic multi-variable edit, one rebuild, solver/print report")
+	_r("vars.export_variants", "Model", "none", "_vars_export_variants", [],
+		"Validate and evaluate every configuration row")
 
 
 func _doc():
@@ -1825,3 +1842,118 @@ func _verify(args: Dictionary) -> Dictionary:
 	if not (spec is Dictionary):
 		spec = {}
 	return bus._ok(SxQuery.verify(bus.main, spec))
+
+
+func _vars_list_all(_args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("vars.list_all", "no document")
+	var params: Array = doc.list_all_parameters() if doc.has_method("list_all_parameters") else doc.list_variables()
+	return bus._ok({"parameters": params, "ids": []})
+
+
+func _vars_set_meta(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("vars.set_meta", "no document")
+	var name := str(args.get("name", "")).strip_edges()
+	if name == "":
+		return bus.refuse("vars.set_meta", "name required", {"code": "vars.name"})
+	var meta := {}
+	for k in ["label", "description", "group", "unit", "min", "max", "step", "exposed", "read_only"]:
+		if args.has(k):
+			meta[k] = args[k]
+	if args.has("choices"):
+		var ch: Variant = args["choices"]
+		if ch is String:
+			var parsed: Variant = JSON.parse_string(str(ch))
+			if parsed is Array:
+				meta["choices"] = parsed
+		elif ch is Array:
+			meta["choices"] = ch
+	if not doc.has_method("set_variable_meta") or not doc.set_variable_meta(name, meta):
+		return bus.refuse("vars.set_meta", "unknown variable", {"code": "vars.missing", "ids": [name]})
+	var view = bus._view()
+	if view != null:
+		view.document_changed.emit()
+	return bus._ok({"name": name})
+
+
+func _vars_promote(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("vars.promote", "no document")
+	var key := str(args.get("key", args.get("model_key", ""))).strip_edges()
+	var name := str(args.get("name", "")).strip_edges()
+	if key == "" or name == "":
+		return bus.refuse("vars.promote", "key and name required", {"code": "vars.promote"})
+	if not doc.has_method("promote_variable"):
+		return bus.refuse("vars.promote", "promote unavailable")
+	var r: Dictionary = doc.promote_variable(key, name)
+	if not bool(r.get("ok", false)):
+		return bus.refuse("vars.promote", str(r.get("error", "promote failed")), {
+			"code": "vars.promote", "ids": [key]
+		})
+	var view = bus._view()
+	if view != null:
+		view.graph_changed()
+		view.document_changed.emit()
+	return bus._ok({"name": name, "key": key, "ids": [name]})
+
+
+func _vars_emit_schema(_args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("vars.emit_schema", "no document")
+	if not doc.has_method("emit_parameter_schema"):
+		return bus.refuse("vars.emit_schema", "schema unavailable")
+	var text := str(doc.emit_parameter_schema())
+	var parsed: Variant = JSON.parse_string(text)
+	var schema: Dictionary = parsed if parsed is Dictionary else {"raw": text}
+	return bus._ok({"schema": schema})
+
+
+func _vars_apply_batch(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("vars.apply_batch", "no document")
+	var raw: Variant = args.get("params", args.get("overrides", {}))
+	var ov: Dictionary = {}
+	if raw is Dictionary:
+		ov = raw
+	elif raw is String:
+		var parsed: Variant = JSON.parse_string(str(raw))
+		if parsed is Dictionary:
+			ov = parsed
+		else:
+			return bus.refuse("vars.apply_batch", "params must be a JSON object", {"code": "params.invalid"})
+	if not doc.has_method("apply_parameter_batch"):
+		return bus.refuse("vars.apply_batch", "batch unavailable")
+	var r: Dictionary = doc.apply_parameter_batch(ov)
+	var view = bus._view()
+	if view != null:
+		view.graph_changed()
+		view.document_changed.emit()
+	if not bool(r.get("ok", false)):
+		var code := "rebuild.failed"
+		if int(r.get("exit_code", 3)) == 2:
+			code = "params.bounds"
+		return bus.refuse("vars.apply_batch", str(r.get("error", r.get("message", "batch failed"))), {
+			"code": code,
+			"state": str((r.get("solver", {}) as Dictionary).get("state", "")),
+			"ids": (r.get("solver", {}) as Dictionary).get("ids", []),
+			"report": r,
+		})
+	var extra: Dictionary = r.duplicate(true)
+	extra["ok"] = true
+	return bus._ok(extra)
+
+
+func _vars_export_variants(_args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("vars.export_variants", "no document")
+	if not doc.has_method("export_variants"):
+		return bus.refuse("vars.export_variants", "variants unavailable")
+	var r: Dictionary = doc.export_variants()
+	return bus._ok(r)

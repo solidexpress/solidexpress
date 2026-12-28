@@ -29,6 +29,7 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 1 | N21b | 8-of-9-free | live-rerun | FAIL | [1-N21b-8-of-9-free](1-N21b-8-of-9-free/) |
 | 1 | N21b | runner | live-rerun | FAIL runner-gap | [1-N21b-runner](1-N21b-runner/) |
 | 1 | N9 | pass-head-shaft-r10-fillet-y | live-rerun | FAIL | [1-N9-pass-head-shaft-r10-fillet-y](1-N9-pass-head-shaft-r10-fillet-y/) |
+| 10 | c10_apply | regen-2s | live-rerun | FAIL | [10-c10_apply-regen-2s](10-c10_apply-regen-2s/) |
 | 13 | c_sim_drop | drop-click | live-rerun | FAIL runner-gap | [13-c_sim_drop-drop-click](13-c_sim_drop-drop-click/) |
 | 13 | c_sim_poses | find-poses | live-rerun | FAIL runner-gap | [13-c_sim_poses-find-poses](13-c_sim_poses-find-poses/) |
 | 13 | c_sim_vase | command | live-rerun | FAIL runner-gap | [13-c_sim_vase-command](13-c_sim_vase-command/) |
@@ -117,8 +118,10 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 6 | L5 | order | live-rerun | FAIL | [6-L5-order](6-L5-order/) |
 | 6 | N3 | one-body | live-rerun | FAIL | [6-N3-one-body](6-N3-one-body/) |
 | 6 | N5 | bbox | live-rerun | FAIL | [6-N5-bbox](6-N5-bbox/) |
+| 7 | A13 | command | live-rerun | FAIL runner-gap | [7-A13-command](7-A13-command/) |
 | 7 | A13 | second-hex | live-rerun | FAIL | [7-A13-second-hex](7-A13-second-hex/) |
 | 7 | A18 | power-trim | r20-state | FAIL | [7-A18-power-trim](7-A18-power-trim/) |
+| 7 | A20 | command | live-rerun | FAIL runner-gap | [7-A20-command](7-A20-command/) |
 | 7 | A21 | contours-heads | live-rerun | FAIL | [7-A21-contours-heads](7-A21-contours-heads/) |
 | 7 | A22 | one-body | live-rerun | FAIL | [7-A22-one-body](7-A22-one-body/) |
 | 7 | A24 | command | live-rerun | FAIL runner-gap | [7-A24-command](7-A24-command/) |
@@ -139,9 +142,10 @@ Disable with `SX_FAILURE_SHOTS=0`.
 | 7 | A7 | major-55-steep | live-rerun | FAIL | [7-A7-major-55-steep](7-A7-major-55-steep/) |
 | 7 | L4 | order | live-rerun | FAIL | [7-L4-order](7-L4-order/) |
 | 7 | L5 | order | live-rerun | FAIL | [7-L5-order](7-L5-order/) |
+| 7 | N2 | command | live-rerun | FAIL runner-gap | [7-N2-command](7-N2-command/) |
 | 7 | N4 | one-body | live-rerun | FAIL | [7-N4-one-body](7-N4-one-body/) |
 | 7 | N4 | volume | live-rerun | FAIL | [7-N4-volume](7-N4-volume/) |
 | 8 | A37 | godot-floor | live-rerun | FAIL | [8-A37-godot-floor](8-A37-godot-floor/) |
 | 9 | A28 | godot | live-rerun | FAIL | [9-A28-godot](9-A28-godot/) |
 
-135 captured miss(es).
+139 captured miss(es).
