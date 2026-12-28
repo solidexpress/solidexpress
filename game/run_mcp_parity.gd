@@ -10,6 +10,7 @@ const MODELING_PREFIXES := [
 	"view.", "select", "export", "import", "verify", "describe", "snapshot",
 	"diagnose", "new_document", "run_commands", "history.", "undo", "redo",
 	"body.", "material.", "pliers.", "clamp.", "sim.", "macro.", "feature_lib.",
+	"vars.",
 ]
 
 

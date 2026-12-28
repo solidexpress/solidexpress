@@ -592,7 +592,15 @@ func _update_panel_visibility() -> void:
 	_main.timeline.visible = _main.show_timeline and has_feats and not sketching
 	if not _main.timeline.visible and _main.timeline.property_panel != null:
 		_main.timeline.property_panel.visible = false
-	_main.variables_panel.visible = _main.show_variables and not sketching
+	if _main.customize_mode:
+		_main.variables_panel.visible = true
+		_main.timeline.visible = false
+		if _main.top_chrome != null:
+			_main.top_chrome.visible = false
+		if _main.left_stack != null:
+			_main.left_stack.visible = false
+	else:
+		_main.variables_panel.visible = _main.show_variables and not sketching
 	_apply_chrome_docks()
 	_update_left_rail()
 	_schedule_card_dock()

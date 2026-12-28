@@ -284,6 +284,15 @@ public:
     void set_kernel_log(const godot::String& path);
     // Array of {name, expr, value (float; NAN on error), error: String}.
     godot::Array list_variables() const;
+    godot::Array list_all_parameters() const;
+    bool set_variable_meta(const godot::String& name, const godot::Dictionary& meta);
+    godot::Dictionary promote_variable(const godot::String& model_key, const godot::String& user_name);
+    bool set_model_parameter(const godot::String& model_key, const godot::String& expr);
+    godot::String emit_parameter_schema() const;
+    godot::Dictionary apply_parameter_batch(const godot::Dictionary& overrides);
+    godot::Dictionary export_variants() const;
+    godot::Dictionary configurations_report() const;
+    godot::Dictionary customize_render(const godot::String& params_json, const godot::String& out_path);
 
     // --- persistence ---
     bool save(const godot::String& path);

@@ -56,6 +56,7 @@
 #include "sx/mates.hpp"
 #include "sx/measure.hpp"
 #include "sx/features.hpp"
+#include "sx/parameters.hpp"
 #include "sx/interop.hpp"
 #include "sx/sketch_json.hpp"
 #include "sx/sketch_regions.hpp"
@@ -607,9 +608,212 @@ Array SxDocument::list_variables() const {
             d["value"] = nan;
             d["error"] = to_gd(eval_err.empty() ? "evaluation failed" : eval_err);
         }
+        d["read_only"] = doc_->graph().variables().expr_is_driven(e.first);
+        d["exposed"] = true;
+        if (const auto* m = doc_->graph().variables().meta(e.first)) {
+            d["label"] = to_gd(m->label);
+            d["description"] = to_gd(m->description);
+            d["group"] = to_gd(m->group);
+            d["unit"] = to_gd(m->unit);
+            d["exposed"] = m->exposed;
+            if (m->read_only) d["read_only"] = true;
+            if (m->min) d["min"] = *m->min;
+            if (m->max) d["max"] = *m->max;
+            if (m->step) d["step"] = *m->step;
+            if (!m->choices.empty()) {
+                Array ch;
+                for (const auto& c : m->choices) {
+                    if (c.is_number()) ch.push_back(c.get<double>());
+                    else if (c.is_string()) ch.push_back(to_gd(c.get<std::string>()));
+                    else ch.push_back(to_gd(c.dump()));
+                }
+                d["choices"] = ch;
+            }
+        }
         out.push_back(d);
     }
     return out;
+}
+
+namespace {
+Dictionary json_obj_to_dict(const nlohmann::json& j) {
+    Dictionary d;
+    if (!j.is_object()) return d;
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        const auto& v = it.value();
+        String k = to_gd(it.key());
+        if (v.is_string()) d[k] = to_gd(v.get<std::string>());
+        else if (v.is_boolean()) d[k] = v.get<bool>();
+        else if (v.is_number_integer()) d[k] = static_cast<int64_t>(v.get<int64_t>());
+        else if (v.is_number()) d[k] = v.get<double>();
+        else if (v.is_array()) {
+            Array a;
+            for (const auto& x : v) {
+                if (x.is_string()) a.push_back(to_gd(x.get<std::string>()));
+                else if (x.is_number()) a.push_back(x.get<double>());
+                else if (x.is_object()) a.push_back(json_obj_to_dict(x));
+                else a.push_back(to_gd(x.dump()));
+            }
+            d[k] = a;
+        } else if (v.is_object())
+            d[k] = json_obj_to_dict(v);
+        else d[k] = to_gd(v.dump());
+    }
+    return d;
+}
+}  // namespace
+
+Array SxDocument::list_all_parameters() const {
+    Array out;
+    for (const auto& p : sx::list_all_parameters(doc_->graph())) {
+        Dictionary d;
+        d["key"] = to_gd(p.key);
+        d["name"] = to_gd(p.key);
+        d["kind"] = to_gd(p.kind);
+        d["feature_id"] = to_gd(p.feature_id);
+        d["feature_name"] = to_gd(p.feature_name);
+        d["param"] = to_gd(p.param);
+        d["expr"] = to_gd(p.expr);
+        d["value"] = p.value;
+        d["driving"] = p.driving;
+        d["weak"] = p.weak;
+        d["exposed"] = p.exposed;
+        d["read_only"] = p.read_only;
+        d["label"] = to_gd(p.meta.label);
+        d["description"] = to_gd(p.meta.description);
+        d["group"] = to_gd(p.meta.group);
+        d["unit"] = to_gd(p.meta.unit);
+        if (p.meta.min) d["min"] = *p.meta.min;
+        if (p.meta.max) d["max"] = *p.meta.max;
+        if (p.meta.step) d["step"] = *p.meta.step;
+        out.push_back(d);
+    }
+    return out;
+}
+
+bool SxDocument::set_variable_meta(const String& name, const Dictionary& meta) {
+    nlohmann::json j = nlohmann::json::object();
+    Array keys = meta.keys();
+    for (int i = 0; i < keys.size(); ++i) {
+        String k = keys[i];
+        Variant v = meta[k];
+        std::string ks = to_std(k);
+        if (v.get_type() == Variant::BOOL) j[ks] = bool(v);
+        else if (v.get_type() == Variant::FLOAT || v.get_type() == Variant::INT)
+            j[ks] = double(v);
+        else if (v.get_type() == Variant::ARRAY) {
+            nlohmann::json arr = nlohmann::json::array();
+            Array a = v;
+            for (int n = 0; n < a.size(); ++n) {
+                Variant x = a[n];
+                if (x.get_type() == Variant::FLOAT || x.get_type() == Variant::INT)
+                    arr.push_back(double(x));
+                else
+                    arr.push_back(to_std(String(x)));
+            }
+            j[ks] = std::move(arr);
+        } else
+            j[ks] = to_std(String(v));
+    }
+    sx::VariableMeta m = sx::variable_meta_from_json(j);
+    nlohmann::json before = doc_->graph().to_json();
+    if (!doc_->graph().variables().set_meta(to_std(name), m)) return false;
+    nlohmann::json after = doc_->graph().to_json();
+    stack_.push(*doc_, std::make_unique<sx::GraphSnapshotCommand>(
+        "set variable meta", std::move(before), std::move(after)));
+    return true;
+}
+
+Dictionary SxDocument::promote_variable(const String& model_key, const String& user_name) {
+    nlohmann::json before = doc_->graph().to_json();
+    auto r = sx::promote_to_variable(doc_->graph(), to_std(model_key), to_std(user_name));
+    Dictionary d;
+    d["ok"] = r.ok;
+    d["error"] = to_gd(r.error);
+    d["variable"] = to_gd(r.variable);
+    d["bound_key"] = to_gd(r.bound_key);
+    if (r.ok) {
+        std::string err;
+        doc_->graph().regenerate(*doc_, &err);
+        nlohmann::json after = doc_->graph().to_json();
+        stack_.push(*doc_, std::make_unique<sx::GraphSnapshotCommand>(
+            "promote variable", std::move(before), std::move(after)));
+    }
+    return d;
+}
+
+bool SxDocument::set_model_parameter(const String& model_key, const String& expr) {
+    nlohmann::json before = doc_->graph().to_json();
+    std::string err;
+    if (!sx::set_model_parameter(doc_->graph(), to_std(model_key), to_std(expr), &err))
+        return false;
+    if (!doc_->graph().regenerate(*doc_, &err) && !err.empty()) {
+        sx::log::error(std::string("set model parameter: ") + err);
+    }
+    nlohmann::json after = doc_->graph().to_json();
+    stack_.push(*doc_, std::make_unique<sx::GraphSnapshotCommand>(
+        "set model parameter", std::move(before), std::move(after)));
+    return true;
+}
+
+String SxDocument::emit_parameter_schema() const {
+    return to_gd(sx::emit_customize_schema(*doc_).dump(2));
+}
+
+Dictionary SxDocument::apply_parameter_batch(const Dictionary& overrides) {
+    std::map<std::string, std::string> ov;
+    Array keys = overrides.keys();
+    for (int i = 0; i < keys.size(); ++i) {
+        String k = keys[i];
+        ov[to_std(k)] = to_std(String(overrides[k]));
+    }
+    nlohmann::json before = doc_->graph().to_json();
+    auto r = sx::apply_parameter_batch(*doc_, ov, true);
+    nlohmann::json after = doc_->graph().to_json();
+    stack_.push(*doc_, std::make_unique<sx::GraphSnapshotCommand>(
+        "apply parameter batch", std::move(before), std::move(after)));
+    Dictionary d;
+    d["ok"] = r.ok;
+    d["exit_code"] = r.exit_code;
+    d["error"] = to_gd(r.error);
+    d["message"] = to_gd(r.error);
+    d["volume_mm3"] = r.volume_mm3;
+    d["mass_g"] = r.mass_g;
+    d["print_checks"] = json_obj_to_dict(r.print_checks);
+    d["solver"] = json_obj_to_dict(r.solver.to_json());
+    Dictionary resolved;
+    for (const auto& [k, v] : r.resolved) resolved[to_gd(k)] = v;
+    d["resolved_params"] = resolved;
+    Array warns;
+    for (const auto& w : r.warnings) warns.push_back(to_gd(w));
+    d["warnings"] = warns;
+    return d;
+}
+
+Dictionary SxDocument::export_variants() const {
+    return json_obj_to_dict(sx::configurations_report(*doc_));
+}
+
+Dictionary SxDocument::configurations_report() const {
+    return json_obj_to_dict(sx::configurations_report(*doc_));
+}
+
+Dictionary SxDocument::customize_render(const String& params_json, const String& out_path) {
+    nlohmann::json params = nlohmann::json::object();
+    try {
+        std::string t = to_std(params_json);
+        if (!t.empty()) params = nlohmann::json::parse(t);
+    } catch (const std::exception& e) {
+        Dictionary d;
+        d["ok"] = false;
+        d["exit_code"] = 2;
+        d["message"] = to_gd(e.what());
+        return d;
+    }
+    auto r = sx::customize_render(*doc_, params, to_std(out_path));
+    Dictionary d = json_obj_to_dict(r.json);
+    d["exit_code"] = r.exit_code;
+    return d;
 }
 String SxDocument::add_datum_plane(const Vector3& point, const Vector3& normal) {
     auto id = doc_->add_datum_plane({point.x, point.y, point.z},
