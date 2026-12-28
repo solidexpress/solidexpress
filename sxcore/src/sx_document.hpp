@@ -515,6 +515,12 @@ public:
     godot::Dictionary print_check_min_wall(double min_wall_mm);
     godot::Array print_detect_bed_faces() const;
     godot::Array print_check_clearance() const;
+    godot::PackedStringArray print_bed_edges() const;
+    godot::Dictionary print_bed_edge_chamfer(double distance);
+    godot::Dictionary offset_faces_clearance(const godot::PackedStringArray& faces,
+                                             const godot::String& fit, double distance_mm);
+    godot::Dictionary build_hinge(const godot::String& stage, const godot::Dictionary& params);
+    godot::Dictionary hinge_dims() const;
     bool print_set_orientation(const godot::Variant& rot_or_face);
     godot::Dictionary generate_clearance_gauge(const godot::Dictionary& spec);
     godot::Dictionary measure_gauge_gaps();

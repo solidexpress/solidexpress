@@ -15,6 +15,8 @@
 #include "sx/commands_transform.hpp"
 #include <cmath>
 #include <limits>
+#include <map>
+#include <memory>
 #include <optional>
 #include <BRepAdaptor_Surface.hxx>
 #include <TopoDS.hxx>
@@ -46,6 +48,8 @@
 #include "sx/clearance_gauge.hpp"
 #include "sx/c_clamp.hpp"
 #include "sx/pliers.hpp"
+#include "sx/hinge.hpp"
+#include "sx/offset_clearance.hpp"
 #include "sx/printable_thread.hpp"
 #include "sx/query.hpp"
 #include "sx/rules.hpp"
@@ -382,6 +386,10 @@ Array SxDocument::print_check_clearance() const {
         d["b"] = to_gd(c.b.str());
         d["class"] = to_gd(c.cls);
         d["distance_mm"] = c.distance_mm;
+        d["point_a"] = Vector3(c.point_a[0], c.point_a[1], c.point_a[2]);
+        d["point_b"] = Vector3(c.point_b[0], c.point_b[1], c.point_b[2]);
+        d["face_a"] = to_gd(c.face_a.is_null() ? "" : c.face_a.str());
+        d["face_b"] = to_gd(c.face_b.is_null() ? "" : c.face_b.str());
         out.push_back(d);
     }
     return out;
@@ -622,6 +630,103 @@ Dictionary SxDocument::add_printable_thread(const Dictionary& params) {
     d["id"] = to_gd(fid.str());
     d["body"] = target;
     return d;
+}
+
+PackedStringArray SxDocument::print_bed_edges() const {
+    PackedStringArray out;
+    for (const auto& id : sx::print_bed_edges(*doc_)) out.append(to_gd(id.str()));
+    return out;
+}
+
+Dictionary SxDocument::print_bed_edge_chamfer(double distance) {
+    Dictionary d;
+    auto edges = sx::print_bed_edges(*doc_);
+    if (edges.empty()) {
+        d["ok"] = false;
+        d["code"] = "bed_edge.none";
+        d["message"] = "no bed edges";
+        d["ids"] = PackedStringArray();
+        d["distance_mm"] = 0.0;
+        return d;
+    }
+    double dist = distance;
+    if (dist < 0.0) dist = doc_->active_fit_profile().first_layer_chamfer_mm;
+    std::map<std::string, std::vector<sx::EntityId>> by_body;
+    for (const auto& e : edges) {
+        auto own = doc_->owning_body(e);
+        if (!own) continue;
+        by_body[own->str()].push_back(e);
+    }
+    PackedStringArray ids;
+    for (const auto& e : edges) ids.append(to_gd(e.str()));
+    try {
+        for (auto& [bid, eds] : by_body) {
+            stack_.push(*doc_, std::make_unique<sx::ChamferCommand>(eds, dist));
+        }
+    } catch (const std::exception& ex) {
+        d["ok"] = false;
+        d["code"] = "chamfer.failed";
+        d["message"] = to_gd(ex.what());
+        d["ids"] = ids;
+        d["distance_mm"] = dist;
+        return d;
+    }
+    d["ok"] = true;
+    d["code"] = "";
+    d["message"] = "";
+    d["ids"] = ids;
+    d["edges"] = ids;
+    d["distance_mm"] = dist;
+    return d;
+}
+
+Dictionary SxDocument::offset_faces_clearance(const PackedStringArray& faces, const String& fit,
+                                              double distance_mm) {
+    sx::OffsetClearanceRequest req;
+    req.faces = parse_ids(faces);
+    req.fit = to_std(fit);
+    if (distance_mm >= 0.0 && req.fit.empty()) req.distance_mm = distance_mm;
+    auto r = sx::offset_faces_clearance(*doc_, req);
+    Dictionary d = json_to_variant(sx::offset_clearance_json(r));
+    return d;
+}
+
+Dictionary SxDocument::build_hinge(const String& stage, const Dictionary& params) {
+    Dictionary d;
+    std::string err;
+    sx::HingeResult r;
+    nlohmann::json j = nlohmann::json::object();
+    auto copy_num = [&](const char* k) {
+        if (params.has(k)) j[k] = double(params[k]);
+    };
+    copy_num("leaf_length_mm");
+    copy_num("leaf_width_mm");
+    copy_num("leaf_thickness_mm");
+    copy_num("knuckle_radius_mm");
+    copy_num("cone_angle_deg");
+    copy_num("fillet_mm");
+    copy_num("bed_chamfer_mm");
+    if (params.has("knuckle_count")) j["knuckle_count"] = int(params["knuckle_count"]);
+    if (params.has("leaf_fit")) j["leaf_fit"] = to_std(String(params["leaf_fit"]));
+    if (params.has("cone_fit")) j["cone_fit"] = to_std(String(params["cone_fit"]));
+    const auto st = sx::hinge_stage_from_string(to_std(stage));
+    const auto hp = sx::hinge_params_from_json(j);
+    if (!sx::build_hinge(*doc_, st, hp, &r, &err)) {
+        d["ok"] = false;
+        d["code"] = "hinge.failed";
+        d["message"] = to_gd(err.empty() ? r.error : err);
+        d["stage"] = to_gd(r.stage);
+        last_graph_error_ = err.empty() ? r.error : err;
+        return d;
+    }
+    last_graph_error_.clear();
+    d = json_to_variant(sx::hinge_json(r));
+    d["ok"] = true;
+    return d;
+}
+
+Dictionary SxDocument::hinge_dims() const {
+    return json_to_variant(sx::hinge_dims_json());
 }
 
 }  // namespace sx_godot
