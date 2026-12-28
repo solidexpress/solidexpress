@@ -12,7 +12,7 @@ class Document;
 class Sketch;
 struct SolveResult;
 
-nlohmann::json describe_document(const Document& doc);
+nlohmann::json describe_document(const Document& doc, bool compact = false);
 nlohmann::json describe_face(const Document& doc, const EntityId& id);
 nlohmann::json describe_edge(const Document& doc, const EntityId& id);
 nlohmann::json describe_sketch(const Sketch& sketch, const SolveResult* solve = nullptr);

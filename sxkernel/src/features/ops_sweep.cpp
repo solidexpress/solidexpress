@@ -790,6 +790,8 @@ bool apply_thread(ApplyCtx& ctx) {
                     params.value("printable", false) || params.value("internal", false) ||
                     params.value("form", "") == "trapezoidal" ||
                     params.value("form", "") == "tr" ||
+                    (params.contains("designation") && params["designation"].is_string() &&
+                     !params["designation"].get<std::string>().empty()) ||
                     std::abs(angle_deg - 30.0) < 1e-6;
                 if (printable) {
                     PrintableThreadParams tp;

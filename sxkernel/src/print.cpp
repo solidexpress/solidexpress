@@ -363,7 +363,12 @@ PrintReport merge_body_reports(const Document& doc, const PrintSetup& setup) {
               });
     acc.support_area_pct =
         acc.total_face_area > 1e-9 ? 100.0 * acc.overhang_area / acc.total_face_area : 0.0;
-    acc.digest = analyze_with(doc, doc.body_ids().front(), setup).digest;
+    char digest[256];
+    std::snprintf(digest, sizeof(digest),
+                  "min wall %.2f mm%s · overhang %.2f mm² · support %.2f%%%s · nozzle %.2f mm",
+                  acc.min_wall, acc.wall_ok ? "" : " (thin)", acc.overhang_area, acc.support_area_pct,
+                  acc.fits_bed ? " · fits bed" : " · off bed", setup.nozzle_mm);
+    acc.digest = digest;
     return acc;
 }
 

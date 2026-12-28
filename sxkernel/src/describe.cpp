@@ -262,6 +262,18 @@ nlohmann::json describe_face(const Document& doc, const EntityId& id) {
                                    {"dir", vec3(dir.X(), dir.Y(), dir.Z())}};
     }
     j["inner_outer"] = inner_outer_of(face, st);
+    {
+        const gp_Dir n = face_normal(face);
+        j["normal"] = vec3(n.X(), n.Y(), n.Z());
+        GProp_GProps gp;
+        BRepGProp::SurfaceProperties(face, gp);
+        const gp_Pnt c = gp.CentreOfMass();
+        j["centroid"] = vec3(c.X(), c.Y(), c.Z());
+        auto fbox = measure::bounding_box(doc, id);
+        if (fbox) {
+            j["bbox"] = {{"min", vec3a(fbox->min)}, {"max", vec3a(fbox->max)}};
+        }
+    }
     nlohmann::json edges = nlohmann::json::array();
     for (const auto& e : edges_of_face(doc, id)) edges.push_back(compact_ref(doc, e));
     j["edges"] = edges;
@@ -352,7 +364,7 @@ nlohmann::json describe_edge(const Document& doc, const EntityId& id) {
     return j;
 }
 
-nlohmann::json describe_document(const Document& doc) {
+nlohmann::json describe_document(const Document& doc, bool compact) {
     nlohmann::json out;
     out["revision"] = doc.revision();
     out["kind"] = doc.kind() == Document::Kind::Assembly ? "assembly" : "part";
@@ -391,10 +403,12 @@ nlohmann::json describe_document(const Document& doc) {
         nlohmann::json faces = nlohmann::json::array();
         nlohmann::json edges = nlohmann::json::array();
         auto refs = list_topo_refs(doc);
-        for (const auto& r : refs) {
-            if (r.body != bid) continue;
-            if (r.kind == EntityKind::Face) faces.push_back(describe_face(doc, r.id));
-            if (r.kind == EntityKind::Edge) edges.push_back(describe_edge(doc, r.id));
+        if (!compact) {
+            for (const auto& r : refs) {
+                if (r.body != bid) continue;
+                if (r.kind == EntityKind::Face) faces.push_back(describe_face(doc, r.id));
+                if (r.kind == EntityKind::Edge) edges.push_back(describe_edge(doc, r.id));
+            }
         }
         bj["faces"] = faces;
         bj["edges"] = edges;

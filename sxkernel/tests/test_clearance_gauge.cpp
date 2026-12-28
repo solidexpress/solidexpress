@@ -50,6 +50,8 @@ TEST_CASE("clearance gauge gaps measure 0.50/0.40/0.30/0.20/0.15 ±0.005", "[pri
     REQUIRE(insert_clearance_gauge(doc, spec, &r, &err));
     REQUIRE(r.stations.size() == 5);
     REQUIRE(!r.base.is_null());
+    // insert_clearance_gauge fills measured_mm; re-measure stays consistent.
+    CHECK(r.stations[0].measured_mm > 0.0);
     REQUIRE(measure_gauge_gaps(doc, &r));
     const double want[] = {0.50, 0.40, 0.30, 0.20, 0.15};
     for (int i = 0; i < 5; ++i) {

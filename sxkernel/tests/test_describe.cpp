@@ -48,8 +48,15 @@ TEST_CASE("describe: box faces and edges are typed", "[describe]") {
         CHECK(f["edges"].is_array());
         planes++;
         if (f["semantic_tag"] == "top") tops++;
+        REQUIRE(f.contains("normal"));
+        REQUIRE(f["normal"].size() == 3);
+        REQUIRE(f.contains("centroid"));
+        REQUIRE(f.contains("bbox"));
     }
     CHECK(planes == 6);
+    auto compact = describe_document(doc, true);
+    CHECK(compact["bodies"][0]["faces"].empty());
+    CHECK(compact["bodies"][0]["face_count"] == 6);
     CHECK(tops >= 1);
     int lines = 0;
     for (const auto& e : b["edges"]) {

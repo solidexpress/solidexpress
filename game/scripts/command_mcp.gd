@@ -92,8 +92,9 @@ func _register_all() -> void:
 	_r("feature.extrude", "Sketch", "part", "_feature_extrude", [
 		_a("distance", "length", "mm"), _a("op", "enum"), _a("end", "enum"),
 		_a("sketch", "id"), _a("regions", "list"), _a("symmetric", "bool"),
+		_a("through_all", "bool"),
 		_a("thin", "length", "mm"), _a("draft", "angle", "deg")])
-	_r("feature.revolve", "Sketch", "part", "_feature_revolve", [_a("angle", "angle", "rad"), _a("op", "enum")])
+	_r("feature.revolve", "Sketch", "part", "_feature_revolve", [_a("angle", "angle", "deg"), _a("op", "enum")])
 	_r("feature.sweep", "Sketch", "part", "_feature_sweep", [_a("contact", "bool")])
 	_r("feature.loft", "Sketch", "part", "_feature_loft", [_a("ruled", "bool")])
 	_r("feature.fillet", "Model", "part", "_feature_fillet", [
@@ -141,9 +142,13 @@ func _register_all() -> void:
 	_r("assembly.insert", "Model", "part", "_asm_insert", [_a("path", "text")])
 	_r("assembly.duplicate", "Model", "part", "_asm_dup")
 	_r("assembly.set_fixed", "Model", "part", "_asm_fixed", [_a("id", "id"), _a("fixed", "bool")])
-	_r("assembly.transform", "Model", "part", "_asm_xform", [_a("id", "id")])
+	_r("assembly.transform", "Model", "part", "_asm_xform", [
+		_a("id", "id"), _a("translation", "point"), _a("rotation_deg", "list"),
+		_a("axis", "vector"), _a("angle", "angle", "deg")])
 	_r("assembly.mate", "Model", "part", "_asm_mate", [
-		_a("type", "enum"), _a("a", "id"), _a("b", "id"), _a("offset", "length", "mm"), _a("flip", "bool")])
+		_a("type", "enum"), _a("a", "id"), _a("b", "id"),
+		_a("instance_a", "id"), _a("instance_b", "id"),
+		_a("offset", "length", "mm"), _a("flip", "bool")])
 	_r("assembly.solve", "Model", "part", "_asm_solve")
 	_r("assembly.remove_mate", "Model", "part", "_asm_unmate", [_a("id", "id")])
 	_r("assembly.describe", "Model", "none", "_asm_describe")
@@ -152,6 +157,14 @@ func _register_all() -> void:
 		_a("id", "id"), _a("min", "length", "mm"), _a("max", "length", "mm")])
 	_r("asm.mate_limits", "Model", "part", "_asm_mate_limits", [
 		_a("id", "id"), _a("min", "length", "mm"), _a("max", "length", "mm")])
+	_r("asm.add_joint", "Model", "part", "_asm_add_joint", [
+		_a("type", "enum"), _a("instance_a", "id"), _a("face_a", "id"),
+		_a("instance_b", "id"), _a("face_b", "id"), _a("a", "id"), _a("b", "id"),
+		_a("name", "text")], "Create an AKI joint from two instance faces")
+	_r("asm.set_joint_value", "Model", "part", "_asm_set_joint_value", [
+		_a("id", "id"), _a("value", "number")], "Drive a joint (radians or mm)")
+	_r("asm.add_coupler", "Model", "part", "_asm_coupler", [
+		_a("driver", "id"), _a("driven", "id"), _a("ratio", "number"), _a("mode", "enum")])
 	_r("asm.coupler", "Model", "part", "_asm_coupler", [
 		_a("driver", "id"), _a("driven", "id"), _a("ratio", "number"), _a("mode", "enum")])
 	_r("asm.coupler_edit", "Model", "part", "_asm_coupler_edit", [
@@ -180,6 +193,9 @@ func _register_all() -> void:
 		_a("overhang_limit_deg", "angle", "deg"), _a("max_bridge_mm", "length", "mm"),
 		_a("first_layer_chamfer_mm", "length", "mm"), _a("filament", "text"),
 		_a("printer", "text")])
+	_r("print.set_profile", "Model", "none", "_print_set_fit", [
+		_a("id", "text"), _a("press_mm", "length", "mm"), _a("snug_mm", "length", "mm"),
+		_a("slide_mm", "length", "mm"), _a("free_mm", "length", "mm")])
 	_r("print.list_fit_profiles", "Model", "none", "_print_list_fit")
 	_r("print.check_overhangs", "Model", "none", "_print_check_overhangs", [
 		_a("threshold_deg", "angle", "deg")])
@@ -192,6 +208,8 @@ func _register_all() -> void:
 	_r("print.generate_clearance_gauge", "Model", "part", "_print_generate_gauge", [
 		_a("gaps_mm", "list"), _a("include_coupon", "bool"),
 		_a("plug_radius_mm", "length", "mm"), _a("plate_height_mm", "length", "mm")])
+	_r("print.generate_gauge", "Model", "part", "_print_generate_gauge", [
+		_a("gaps_mm", "list"), _a("include_coupon", "bool")])
 	_r("print.measure_gauge_gaps", "Model", "none", "_print_measure_gauge")
 	_r("print.calibrate_fit_profile", "Model", "part", "_print_calibrate_fit", [
 		_a("phrase", "text"), _a("freed_gap_mm", "length", "mm"), _a("freed_gaps", "list")])
@@ -201,11 +219,10 @@ func _register_all() -> void:
 	_r("material.assign", "Model", "none", "_material_assign", [
 		_a("body", "id"), _a("instance", "id"), _a("material", "text")])
 	_r("body.set_material", "Model", "none", "_body_material", [_a("body", "id"), _a("material", "text")])
-	_r("describe", "Model", "none", "_describe")
+	_r("describe", "Model", "none", "_describe", [_a("mode", "enum"), _a("compact", "bool")])
 	_r("snapshot", "Model", "none", "_snapshot")
 	_r("verify", "Model", "none", "_verify", [_a("spec", "text")])
 	_r("new_document", "File", "none", "_document_new", [_a("kind", "enum")])
-	_r("view_capture", "View", "none", "_view_capture", [_a("path", "text"), _a("fit", "bool")])
 	_r("screenshot", "View", "none", "_view_capture", [_a("path", "text"), _a("fit", "bool")])
 
 
@@ -395,27 +412,61 @@ func _sketch_start(args: Dictionary) -> Dictionary:
 	var sm := bus._sm()
 	if sm == null:
 		return bus.refuse("sketch.start", "no sketch mode")
-	var plane := str(args.get("plane", "Front"))
+	var plane := str(args.get("plane", "Front")).strip_edges()
 	if plane == "datum" or plane == "":
 		plane = "Front"
+	var aliases := {"XY": "Front", "xy": "Front", "XZ": "Top", "xz": "Top", "YZ": "Right", "yz": "Right"}
+	if aliases.has(plane):
+		plane = str(aliases[plane])
+	var view = bus._view()
 	var row: Dictionary = OriginPlanes.row(plane.capitalize())
-	if row.is_empty() and OriginPlanes.row(plane).is_empty():
-		var view = bus._view()
-		if view != null and str(args.get("plane", "")).begins_with("F"):
-			# Face ref: sketch on that face via existing begin-on-face path if present.
-			pass
-		if row.is_empty():
-			row = OriginPlanes.row("Front")
-	var origin: Vector3 = row.get("pick", Vector3.ZERO) * 0.0
+	if row.is_empty():
+		row = OriginPlanes.row(plane)
+	if row.is_empty():
+		if view == null or view.doc == null:
+			return bus.refuse("sketch.start", "no document", {"code": "sketch.face", "ids": [plane]})
+		var face := plane
+		if plane.begins_with("face:"):
+			face = plane.substr(5)
+		var body := ""
+		if view.has_method("body_of_face"):
+			body = str(view.body_of_face(face))
+		if body == "":
+			body = str(view.selected_body)
+		var desc: Variant = JSON.parse_string(view.doc.describe_face_json(face)) if view.doc.has_method("describe_face_json") else {}
+		if not (desc is Dictionary) or not bool((desc as Dictionary).get("ok", false)):
+			return bus.refuse("sketch.start", "unknown plane (use Front/Top/Right or XY/XZ/YZ or a face id)",
+				{"code": "sketch.plane", "ids": [face]})
+		if str((desc as Dictionary).get("surface", "")) != "plane":
+			return bus.refuse("sketch.start", "face is not planar",
+				{"code": "sketch.nonplanar", "ids": [face], "surface": str((desc as Dictionary).get("surface", ""))})
+		if bus.main != null and bus.main.has_method("_start_sketch_on_face"):
+			bus.main._start_sketch_on_face(face, body)
+			if not sm.active:
+				return bus.refuse("sketch.start", "could not start sketch on face",
+					{"code": "sketch.face", "ids": [face]})
+			return bus._ok({"plane": face, "face": face, "body": body})
+		return bus.refuse("sketch.start", "face sketch path missing", {"code": "sketch.face", "ids": [face]})
+	var origin: Vector3 = Vector3.ZERO
 	var off := float(args.get("offset", 0.0))
 	if off != 0.0:
 		origin += (row["normal"] as Vector3) * off
+	if bus.main != null and bus.main.has_method("_start_sketch_on_plane") and off == 0.0 and plane.capitalize() != "Front":
+		OriginPlanes.begin(bus.main, str(row.get("name", plane)))
+		if sm.active:
+			_bind_sketch_target(sm, view)
+			return bus._ok({"plane": str(row.get("name", plane))})
 	if not sm.begin_on_plane(origin, row["x"], row["y"]):
-		return bus.refuse("sketch.start", "could not start sketch")
-	var view = bus._view()
-	if view != null and str(view.selected_body) != "" and view.has_method("feature_of_body"):
-		sm.target_fid = view.feature_of_body(view.selected_body)
+		return bus.refuse("sketch.start", "could not start sketch", {"code": "sketch.start"})
+	_bind_sketch_target(sm, view)
 	return bus._ok({"plane": str(row.get("name", plane))})
+
+
+func _bind_sketch_target(sm, view) -> void:
+	if sm == null or view == null:
+		return
+	if str(view.selected_body) != "" and view.has_method("feature_of_body"):
+		sm.target_fid = view.feature_of_body(view.selected_body)
 
 
 func _sketch_exit(_args: Dictionary) -> Dictionary:
@@ -796,10 +847,19 @@ func _feature_extrude(args: Dictionary) -> Dictionary:
 		args["thin_thickness"] = args.get("thin")
 	if args.has("draft"):
 		args["draft_deg"] = args.get("draft")
+	if bool(args.get("symmetric", false)):
+		args["end"] = "midplane"
+	if bool(args.get("through_all", false)) or str(args.get("end", "")) == "through_all":
+		args["end"] = "through_all"
 	return bus._apply_extrude(args)
 
 
 func _feature_revolve(args: Dictionary) -> Dictionary:
+	var ang := float(args.get("angle", 360.0))
+	# Degrees by default (360 = full turn). Bare numbers stay degrees; F2
+	# strings like "360 deg" are already coerced to degrees.
+	args = args.duplicate()
+	args["angle"] = deg_to_rad(ang)
 	return bus._apply_revolve(args)
 
 
@@ -893,7 +953,52 @@ func _feature_shell(args: Dictionary) -> Dictionary:
 
 
 func _feature_hole(args: Dictionary) -> Dictionary:
-	return bus._apply_hole(args)
+	var view = bus._view()
+	var doc = _doc()
+	if view == null or doc == null:
+		return bus.refuse("feature.hole", "no document", {"code": "hole.document"})
+	var face := str(args.get("face", view.selected_face if view != null else ""))
+	var body := str(args.get("body", view.selected_body if view != null else ""))
+	if body == "" and face != "" and view.has_method("body_of_face"):
+		body = str(view.body_of_face(face))
+	if body == "":
+		return bus.refuse("feature.hole", "select a body or face", {"code": "hole.body", "ids": [face]})
+	if face == "" and not args.has("position"):
+		return bus.refuse("feature.hole", "face or position required", {"code": "hole.face", "ids": [body]})
+	var pos := _vec3(args.get("position", Vector3.ZERO))
+	if not args.has("position"):
+		var bb: Dictionary = doc.measure_bbox(face) if face != "" else {}
+		if bb.is_empty():
+			return bus.refuse("feature.hole", "could not place hole (missing face position)",
+				{"code": "hole.position", "ids": [face]})
+		pos = ((bb["min"] as Vector3) + (bb["max"] as Vector3)) * 0.5
+	var dir := _vec3(args.get("direction", Vector3.ZERO))
+	if dir.length_squared() < 1e-12 and face != "" and doc.has_method("describe_face_json"):
+		var parsed: Variant = JSON.parse_string(doc.describe_face_json(face))
+		if parsed is Dictionary and (parsed as Dictionary).get("normal") is Array:
+			var n: Array = parsed["normal"]
+			if n.size() >= 3:
+				dir = Vector3(float(n[0]), float(n[1]), float(n[2]))
+				if dir.length_squared() > 1e-12:
+					dir = -dir.normalized()
+	if dir.length_squared() < 1e-12:
+		dir = Vector3(0, 0, -1)
+	var dia := float(args.get("diameter", 0.0))
+	if dia <= 0.0:
+		return bus.refuse("feature.hole", "diameter required", {"code": "hole.diameter"})
+	var depth := float(args.get("depth", 0.0))
+	var fid: String = str(view.feature_of_body(body)) if view.has_method("feature_of_body") else ""
+	if fid == "":
+		return bus.refuse("feature.hole", "body is not on the feature timeline",
+			{"code": "hole.feature", "ids": [body]})
+	var htype := str(args.get("type", "simple"))
+	var hid: String = doc.graph_add_hole(fid, htype, pos, dir, dia, depth, 1.6 * dia, 0.5 * dia, 2.0 * dia, 90.0)
+	if hid == "":
+		var err := str(doc.last_graph_error()) if doc.has_method("last_graph_error") else ""
+		return bus.refuse("feature.hole", err if err != "" else "Hole failed",
+			{"code": "hole.failed", "ids": [body, face]})
+	view.graph_changed()
+	return bus._ok({"id": hid, "body": body, "face": face})
 
 
 func _feature_boolean(args: Dictionary) -> Dictionary:
@@ -944,7 +1049,10 @@ func _feature_edit_params(args: Dictionary) -> Dictionary:
 	var fid := str(args.get("feature", args.get("id", "")))
 	if doc == null or fid == "":
 		return bus.refuse("feature.edit_params", "feature id required")
-	var raw := str(args.get("params", "{}"))
+	var raw: Variant = args.get("params", "{}")
+	if raw is Dictionary:
+		raw = JSON.stringify(raw)
+	raw = str(raw)
 	if not doc.graph_set_params(fid, raw):
 		return bus.refuse("feature.edit_params", str(doc.last_graph_error()), {"ids": [fid]})
 	bus._view().graph_changed()
@@ -1147,14 +1255,41 @@ func _measure_mass(args: Dictionary) -> Dictionary:
 	if doc == null:
 		return bus.refuse("measure.mass", "no document")
 	var body := str(args.get("body", view.selected_body if view != null else ""))
-	return bus._ok(doc.measure_mass(body))
+	if body != "":
+		var one: Dictionary = doc.measure_mass(body)
+		if one.is_empty():
+			return bus.refuse("measure.mass", "unknown body", {"code": "mass.missing", "ids": [body]})
+		return bus._ok(one)
+	var ids: PackedStringArray = doc.body_ids() if doc.has_method("body_ids") else PackedStringArray()
+	if ids.is_empty():
+		return bus.refuse("measure.mass", "no bodies", {"code": "mass.empty"})
+	if ids.size() == 1:
+		return bus._ok(doc.measure_mass(ids[0]))
+	var vol := 0.0
+	var area := 0.0
+	var mass := 0.0
+	for id in ids:
+		var m: Dictionary = doc.measure_mass(id)
+		vol += float(m.get("volume", 0.0))
+		area += float(m.get("surface_area", 0.0))
+		mass += float(m.get("mass_g", 0.0))
+	return bus._ok({"volume": vol, "surface_area": area, "mass_g": mass, "bodies": ids.size()})
 
 
 func _measure_inter(args: Dictionary) -> Dictionary:
 	var doc = _doc()
 	if doc == null:
 		return bus.refuse("measure.interference", "no document")
-	return bus._ok({"volume": doc.interference_volume(str(args.get("a", "")), str(args.get("b", "")))})
+	var a := str(args.get("a", args.get("instance_a", "")))
+	var b := str(args.get("b", args.get("instance_b", "")))
+	if a == "" or b == "":
+		return bus.refuse("measure.interference", "two body or instance ids required",
+			{"code": "interference.incomplete", "ids": [a, b]})
+	var vol := float(doc.interference_volume(a, b))
+	if vol < 0.0:
+		return bus.refuse("measure.interference", "unknown body or instance",
+			{"code": "interference.ids", "ids": [a, b]})
+	return bus._ok({"volume": vol, "a": a, "b": b})
 
 
 func _asm_insert(args: Dictionary) -> Dictionary:
@@ -1184,21 +1319,45 @@ func _asm_xform(args: Dictionary) -> Dictionary:
 	var doc = _doc()
 	if doc == null:
 		return bus.refuse("assembly.transform", "no document")
+	var iid := str(args.get("id", ""))
+	if iid == "":
+		return bus.refuse("assembly.transform", "instance id required", {"code": "instance.missing"})
 	var t: Vector3 = _vec3(args.get("translation", Vector3.ZERO))
-	doc.set_instance_transform(str(args.get("id", "")), t, Vector3(0, 0, 1), 0.0)
-	return bus._ok()
+	var axis := Vector3(0, 0, 1)
+	var ang := 0.0
+	if args.has("axis"):
+		axis = _vec3(args.get("axis"), Vector3(0, 0, 1))
+		ang = float(args.get("angle", 0.0))
+	elif args.has("rotation_deg"):
+		var r := _vec3(args.get("rotation_deg"))
+		var q := Quaternion.from_euler(Vector3(deg_to_rad(r.x), deg_to_rad(r.y), deg_to_rad(r.z)))
+		if q.get_angle() > 1e-8:
+			axis = q.get_axis()
+			ang = rad_to_deg(q.get_angle())
+	if not doc.set_instance_transform(iid, t, axis, ang):
+		return bus.refuse("assembly.transform", "could not transform instance",
+			{"code": "instance.transform", "ids": [iid]})
+	var view = bus._view()
+	if view != null:
+		view.refresh()
+	return bus._ok({"id": iid, "translation": [t.x, t.y, t.z], "axis": [axis.x, axis.y, axis.z], "angle_deg": ang})
 
 
 func _asm_mate(args: Dictionary) -> Dictionary:
 	var doc = _doc()
 	if doc == null:
 		return bus.refuse("assembly.mate", "no document")
-	var a := str(args.get("a", ""))
-	var b := str(args.get("b", ""))
+	var a := str(args.get("a", args.get("face_a", "")))
+	var b := str(args.get("b", args.get("face_b", "")))
+	var ia := str(args.get("instance_a", ""))
+	var ib := str(args.get("instance_b", ""))
 	if a == "" or b == "":
-		return bus.refuse("assembly.mate", "Mate: click two faces", {"code": "mate.incomplete", "ids": [a, b]})
+		return bus.refuse("assembly.mate", "Mate: two faces required", {"code": "mate.incomplete", "ids": [a, b]})
+	if ia == "" or ib == "":
+		return bus.refuse("assembly.mate", "instance_a and instance_b required",
+			{"code": "mate.instances", "ids": [ia, ib, a, b]})
 	var mid: String = doc.add_mate(str(args.get("type", "plane_coincident")),
-			str(args.get("instance_a", "")), a, str(args.get("instance_b", "")), b,
+			ia, a, ib, b,
 			float(args.get("offset", 0.0)), bool(args.get("flip", false)), str(args.get("name", "")))
 	if mid == "":
 		return bus.refuse("assembly.mate", "mate rejected", {"code": "mate.failed", "ids": [a, b]})
@@ -1255,6 +1414,42 @@ func _asm_mate_limits(args: Dictionary) -> Dictionary:
 		return bus.refuse("asm.mate_limits", "unknown mate", {"code": "mate.missing", "ids": [id]})
 	doc.solve_aki()
 	return bus._ok({"id": id})
+
+
+func _asm_add_joint(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	var view = bus._view()
+	if doc == null:
+		return bus.refuse("asm.add_joint", "no document")
+	var fa := str(args.get("face_a", args.get("a", "")))
+	var fb := str(args.get("face_b", args.get("b", "")))
+	var ia := str(args.get("instance_a", ""))
+	var ib := str(args.get("instance_b", ""))
+	if fa == "" or fb == "" or ia == "" or ib == "":
+		return bus.refuse("asm.add_joint", "instance_a, face_a, instance_b, and face_b required",
+			{"code": "joint.incomplete", "ids": [ia, fa, ib, fb]})
+	var jid: String = doc.add_joint(str(args.get("type", "revolute")), ia, fa, ib, fb,
+			str(args.get("name", "")))
+	if jid == "":
+		return bus.refuse("asm.add_joint", "joint rejected", {"code": "joint.failed", "ids": [ia, ib]})
+	if view != null:
+		view.refresh()
+	return bus._ok({"id": jid})
+
+
+func _asm_set_joint_value(args: Dictionary) -> Dictionary:
+	var doc = _doc()
+	if doc == null:
+		return bus.refuse("asm.set_joint_value", "no document")
+	var id := str(args.get("id", ""))
+	if id == "":
+		return bus.refuse("asm.set_joint_value", "joint id required", {"code": "joint.missing"})
+	if not doc.set_joint_value(id, float(args.get("value", 0.0))):
+		return bus.refuse("asm.set_joint_value", "unknown joint", {"code": "joint.missing", "ids": [id]})
+	var view = bus._view()
+	if view != null:
+		view.refresh()
+	return bus._ok({"id": id, "value": float(args.get("value", 0.0))})
 
 
 func _asm_coupler(args: Dictionary) -> Dictionary:
@@ -1397,14 +1592,23 @@ func _view_capture(args: Dictionary) -> Dictionary:
 	if str(args.get("section", "")) != "":
 		_view_section({"plane": args.get("section")})
 	var path := str(args.get("path", OS.get_cache_dir().path_join("sx-mcp-capture.png")))
+	if path.begins_with("user://") or path.begins_with("res://"):
+		path = ProjectSettings.globalize_path(path)
 	var vp := bus.main.get_viewport() if bus.main != null else null
-	if vp == null:
-		return bus.refuse("view.capture", "no viewport")
-	var img: Image = vp.get_texture().get_image()
-	if img == null:
-		return bus.refuse("view.capture", "no image")
-	img.save_png(path)
-	return bus._ok({"path": path})
+	if vp != null and str(DisplayServer.get_name()) != "headless":
+		var tex: Texture2D = vp.get_texture()
+		if tex != null:
+			var img: Image = tex.get_image()
+			if img != null and img.get_width() > 4 and img.get_height() > 4:
+				img.save_png(path)
+				return bus._ok({"path": path, "format": "png"})
+	var doc = _doc()
+	if doc != null and doc.has_method("export_drawing_svg"):
+		var svg_path := path.get_basename() + ".svg"
+		if doc.export_drawing_svg(svg_path, 1.0):
+			return bus._ok({"path": svg_path, "format": "svg", "preview": "drawing"})
+	return bus.refuse("view.capture", "no renderer in this session",
+		{"code": "headless_no_renderer"})
 
 
 func _print_get_fit(args: Dictionary) -> Dictionary:
@@ -1604,8 +1808,10 @@ func _body_material(args: Dictionary) -> Dictionary:
 	return bus._ok({"body": body})
 
 
-func _describe(_args: Dictionary) -> Dictionary:
-	return bus._ok(SxQuery.describe(bus.main))
+func _describe(args: Dictionary) -> Dictionary:
+	var mode := str(args.get("mode", ""))
+	var compact := bool(args.get("compact", false)) or mode == "summary" or mode == "compact"
+	return bus._ok(SxQuery.describe(bus.main, compact))
 
 
 func _snapshot(_args: Dictionary) -> Dictionary:

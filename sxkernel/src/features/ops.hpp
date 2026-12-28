@@ -37,10 +37,12 @@ struct ApplyCtx {
     std::string* err;
 
     EntityId find_feature_body(const std::string& key) const {
-        if (!params.contains(key)) return {};
-        const Feature* ref =
-            graph.feature(EntityId::from_string(params[key].get<std::string>()));
-        return ref ? ref->output_body : EntityId{};
+        if (!params.contains(key) || !params[key].is_string()) return {};
+        const EntityId id = EntityId::from_string(params[key].get<std::string>());
+        const Feature* ref = graph.feature(id);
+        if (ref) return ref->output_body;
+        if (doc.body(id)) return id;
+        return {};
     }
 
     // True when the referenced feature is missing or suppressed — modifying

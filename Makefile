@@ -85,6 +85,8 @@ test-tools:
 	python3 tools/test_ci_failure_summary.py
 	python3 tools/test_publish_demo_movies.py
 	python3 tools/test_mcp_parity.py
+	python3 tools/mcp/test_mcp_tool_names.py
+	python3 tools/mcp/test_mcp_live_e2e.py
 
 test: test-kernel
 	python3 tools/lint_rung01_e2e.py

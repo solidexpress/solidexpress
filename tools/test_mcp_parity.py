@@ -31,6 +31,17 @@ def main() -> int:
         fail("sx_mcp.py must not open a network listener")
     if "telemetry" in text.lower() and "zero telemetry" not in text.lower():
         fail("unexpected telemetry in sx_mcp.py")
+    if "--display-driver" in text:
+        fail("sx_mcp.py must not pass --display-driver (Godot 4.7 rejects dummy)")
+    if "FALLBACK_TOOLS" in text:
+        fail("sx_mcp.py must not silently fall back to FALLBACK_TOOLS")
+    if "startswith((" in text or "replace(\"_\", \".\", 1)" in text:
+        fail("sx_mcp.py must not use prefix-heuristic tool-name mapping")
+    if "build_cmd_map" not in text:
+        fail("sx_mcp.py must build mcp_name -> command_bus_name from the live registry")
+    names_py = ROOT / "tools/mcp/test_mcp_tool_names.py"
+    if not names_py.is_file():
+        fail("missing tools/mcp/test_mcp_tool_names.py")
     bus = (ROOT / "game/scripts/command_bus.gd").read_text(encoding="utf-8")
     mcp_gd = (ROOT / "game/scripts/command_mcp.gd").read_text(encoding="utf-8")
     extra_gd = ""
@@ -64,6 +75,10 @@ def main() -> int:
         "print.check_fine_detail",
         "assembly.drag_to_mate",
         "assembly.copy_instance",
+        "asm.add_joint",
+        "asm.set_joint_value",
+        "asm.add_coupler",
+        "print.set_profile",
     ):
         if name not in bus and name not in mcp_gd and name not in extra_gd:
             fail("command %s not registered" % name)
@@ -76,6 +91,10 @@ def main() -> int:
         fail("missing mcp_parity.suite")
     if not (ROOT / "game/run_mcp_parity.gd").is_file():
         fail("missing game/run_mcp_parity.gd")
+    if not (ROOT / "tools/mcp/test_mcp_live_e2e.py").is_file():
+        fail("missing tools/mcp/test_mcp_live_e2e.py")
+    if not (ROOT / "packaging/ci/suites.d/mcp_polish_tests.suite").is_file():
+        fail("missing mcp_polish_tests.suite")
     # Registry names from CommandMcp._r("name"
     names = set(re.findall(r'_r\("([^"]+)"', mcp_gd))
     names.update(re.findall(r'_register\("([^"]+)"', bus))

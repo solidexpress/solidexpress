@@ -11,6 +11,10 @@ String SxDocument::describe_model_json() const {
     return to_gd(sx::describe_document(*doc_).dump());
 }
 
+String SxDocument::describe_model_compact_json() const {
+    return to_gd(sx::describe_document(*doc_, true).dump());
+}
+
 String SxDocument::describe_face_json(const String& id) const {
     return to_gd(sx::describe_face(*doc_, parse_id(id)).dump());
 }

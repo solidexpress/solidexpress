@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <fstream>
 #include <sstream>
+#include <string>
 
 #include "sx/command.hpp"
 #include "sx/commands_boolean.hpp"
@@ -105,6 +106,19 @@ TEST_CASE("print 3MF carries bed metadata and sxp round-trips setup", "[print]")
     REQUIRE(load_sxp(loaded, sxp.path, &err));
     CHECK(loaded.print_setup().bed_x == Approx(180.0));
     CHECK(loaded.print_setup().min_wall == Approx(1.6));
+}
+
+TEST_CASE("print_check_min_wall digest matches merged min_wall", "[print][digest]") {
+    Document doc;
+    doc.add_body(shape::make_box(20, 20, 20), "cube");
+    shape::Placement p;
+    p.origin = {40, 0, 0};
+    doc.add_body(shape::make_box(10, 10, 2, p), "plate");
+    auto r = print_check_min_wall(doc, 1.2);
+    CHECK(r.min_wall == Approx(2.0).margin(0.3));
+    char want[64];
+    std::snprintf(want, sizeof(want), "min wall %.2f mm", r.min_wall);
+    CHECK(r.digest.find(want) != std::string::npos);
 }
 
 TEST_CASE("per-body 3MF export writes mm model per body", "[print]") {

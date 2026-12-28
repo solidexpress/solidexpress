@@ -14,6 +14,7 @@
 #include "sx/commands_assembly.hpp"
 #include "sx/document.hpp"
 #include "sx/instances.hpp"
+#include "sx/measure.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sxp.hpp"
 
@@ -267,4 +268,18 @@ TEST_CASE("sxp load drops instances with missing source", "[instances][sxp]") {
     REQUIRE(load_sxp(loaded, f.path, &err));
     REQUIRE(loaded.body_ids().size() == 1);
     REQUIRE(loaded.instances().empty());
+}
+
+TEST_CASE("interference volume respects instance placement", "[instances][measure]") {
+    Document doc;
+    auto body = doc.add_body(shape::make_box(10, 10, 10), "Box");
+    auto ia = doc.add_instance(body, {0, 0, 0}, {0, 0, 0, 1}, "A");
+    auto ib = doc.add_instance(body, {9, 0, 0}, {0, 0, 0, 1}, "B");
+    auto v = measure::interference_volume(doc, ia, ib);
+    REQUIRE(v);
+    CHECK(*v == Approx(100.0).margin(1.0));
+    REQUIRE(doc.set_instance_transform(ib, {30, 0, 0}, {0, 0, 0, 1}));
+    auto v2 = measure::interference_volume(doc, ia, ib);
+    REQUIRE(v2);
+    CHECK(*v2 == Approx(0.0).margin(1e-6));
 }

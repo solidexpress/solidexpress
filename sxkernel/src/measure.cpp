@@ -20,6 +20,7 @@
 #include <gp_Pnt2d.hxx>
 
 #include "face_interior.hpp"
+#include "sx/instances.hpp"
 
 namespace sx::measure {
 
@@ -253,10 +254,15 @@ std::optional<double> angle_between_faces(const Document& doc, const EntityId& f
 
 std::optional<double> interference_volume(const Document& doc, const EntityId& a,
                                           const EntityId& b) {
-    const Body* ba = doc.body(a);
-    const Body* bb = doc.body(b);
-    if (!ba || !bb || ba->shape.IsNull() || bb->shape.IsNull()) return std::nullopt;
-    BRepAlgoAPI_Common common(ba->shape, bb->shape);
+    auto shape_of = [&](const EntityId& id) -> TopoDS_Shape {
+        if (const Body* body = doc.body(id)) return body->shape;
+        if (const Instance* inst = doc.instance(id)) return resolved_shape(doc, *inst);
+        return {};
+    };
+    const TopoDS_Shape sa = shape_of(a);
+    const TopoDS_Shape sb = shape_of(b);
+    if (sa.IsNull() || sb.IsNull()) return std::nullopt;
+    BRepAlgoAPI_Common common(sa, sb);
     if (!common.IsDone()) return std::nullopt;
     TopoDS_Shape overlap = common.Shape();
     if (overlap.IsNull()) return 0.0;

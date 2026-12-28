@@ -371,6 +371,7 @@ bool insert_clearance_gauge(Document& doc, const ClearanceGaugeSpec& spec,
             if (cf) out->coupon = cf->output_body;
         }
         out->coupon_hole = hole_fid;
+        measure_gauge_gaps(doc, out);
     }
     return true;
 }

@@ -521,6 +521,7 @@ public:
 
     // F5 describe / verify / dry-run (JSON text; GDScript parses).
     godot::String describe_model_json() const;
+    godot::String describe_model_compact_json() const;
     godot::String describe_face_json(const godot::String& id) const;
     godot::String describe_edge_json(const godot::String& id) const;
     godot::String verify_spec_json(const godot::String& spec_json) const;
