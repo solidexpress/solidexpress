@@ -4,6 +4,7 @@
 #include <gp_Dir.hxx>
 #include <gp_Pnt.hxx>
 
+#include "features/ops.hpp"
 #include "sx/document.hpp"
 #include "sx/features.hpp"
 #include "sx/print_profile.hpp"

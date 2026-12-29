@@ -62,6 +62,9 @@ TEST_CASE("rung14 enclosure lip port snap cantilever", "[rung14]") {
 
     CHECK(r.safety_factor > 1.0);
     CHECK(r.cantilever_stress_mpa > 0.0);
+    INFO("lip_gap=" << r.lip_gap_mm << " force=" << r.cantilever_force_n
+                    << " defl=" << r.cantilever_defl_mm << " stress=" << r.cantilever_stress_mpa
+                    << " strain=" << r.cantilever_strain << " sf=" << r.safety_factor);
 
     auto ivb = measure::interference_volume(doc, r.board, r.base);
     if (ivb) CHECK(*ivb == Approx(0.0).margin(1e-2));

@@ -368,7 +368,9 @@ bool apply_user_feature(ApplyCtx& ctx) {
     auto feature = [&](const EntityId& id) { return ctx.graph.feature(id); };
     (void)feature;
 
-                if (params.value("recipe", "") == "snap_tab") return apply_snap_tab(ctx);
+                if (params.contains("recipe") && params["recipe"].is_string() &&
+                    params["recipe"].get<std::string>() == "snap_tab")
+                    return apply_snap_tab(ctx);
                 // F11 CommandBus macros: geometry lives on child timeline
                 // features. This marker stores the recipe for edit/replay.
                 if (params.value("schema", "") == "sx_custom_feature_v1") return true;

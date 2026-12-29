@@ -162,12 +162,13 @@ TopoDS_Shape fuse_all(const std::vector<TopoDS_Shape>& parts) {
 
 TopoDS_Shape build_text_solid(const std::string& text, double height, double stroke, double depth,
                               const gp_Pnt& origin, const gp_Dir& x, const gp_Dir& y, double cyl_r,
-                              const gp_Pnt& cyl_o, const gp_Dir& cyl_ax) {
+                              const gp_Pnt& cyl_o, const gp_Dir& cyl_ax, bool inward) {
     const double sy = height / 6.0;
     const double sx = sy;
     const double adv = 5.0 * sx;
     gp_Dir n = x.Crossed(y);
     if (cyl_r > 1e-6) n = gp_Dir(origin.XYZ() - cyl_o.XYZ());
+    if (inward) n.Reverse();
     std::vector<TopoDS_Shape> parts;
     double cursor = 0.0;
     const bool lower_shift = false;
@@ -194,6 +195,7 @@ TopoDS_Shape build_text_solid(const std::string& text, double height, double str
                     gp_Vec rad(cyl_o, a);
                     rad -= gp_Vec(cyl_ax) * rad.Dot(gp_Vec(cyl_ax));
                     if (rad.Magnitude() > 1e-9) local_n = gp_Dir(rad);
+                    if (inward) local_n.Reverse();
                 }
                 parts.push_back(stroke_box(a, b, stroke, depth, local_n));
             }
@@ -267,8 +269,19 @@ bool apply_text(ApplyCtx& ctx) {
                        params["cylinder_origin"][2].get<double>());
     }
 
+    const bool inward = (mode == "cut" || mode == "flush");
+    gp_Dir n = x.Crossed(y);
+    if (cyl_r > 1e-6) {
+        gp_Vec rad(cyl_o, origin);
+        rad -= gp_Vec(cyl_ax) * rad.Dot(gp_Vec(cyl_ax));
+        if (rad.Magnitude() > 1e-9) n = gp_Dir(rad);
+    }
+    gp_Pnt placed = origin;
+    if (inward) placed.Translate(gp_Vec(n) * 0.05);
+
     TopoDS_Shape solid =
-        build_text_solid(text, height, stroke, depth, origin, x, y, cyl_r, cyl_o, cyl_ax);
+        build_text_solid(text, height, stroke, depth + (inward ? 0.1 : 0.0), placed, x, y, cyl_r,
+                         cyl_o, cyl_ax, inward);
     if (solid.IsNull() || shape::volume(solid) <= 1e-12)
         return ctx.fail("text solid failed", ResultState::DidntConverge, {target}, "text.failed");
 
