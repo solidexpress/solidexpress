@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -53,23 +54,25 @@ class StdioMcp:
         msg = {"jsonrpc": "2.0", "id": self._id, "method": method}
         if params is not None:
             msg["params"] = params
-        raw = json.dumps(msg, separators=(",", ":")).encode("utf-8")
-        self.proc.stdin.write(f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw)
+        raw = json.dumps(msg, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        self.proc.stdin.write(raw + b"\n")
         self.proc.stdin.flush()
-        header = b""
-        while b"\r\n\r\n" not in header and b"\n\n" not in header:
-            ch = self.proc.stdout.read(1)
-            if not ch:
-                err = (self.proc.stderr.read() if self.proc.stderr else b"").decode("utf-8", "replace")
-                fail(f"EOF from MCP server on {method}: {err[-800:]}")
-            header += ch
-        text = header.decode("utf-8", "replace")
-        length = 0
-        for line in text.splitlines():
-            if line.lower().startswith("content-length:"):
-                length = int(line.split(":", 1)[1].strip())
-        body = self.proc.stdout.read(length) if length else b"{}"
-        return json.loads(body.decode("utf-8"))
+        line = self.proc.stdout.readline()
+        if not line:
+            err = (self.proc.stderr.read() if self.proc.stderr else b"").decode("utf-8", "replace")
+            fail(f"EOF from MCP server on {method}: {err[-800:]}")
+        text = line.decode("utf-8")
+        if re.search(rb"(?im)^content-(length|type)\s*:", line):
+            fail(f"MCP response on {method} contains framing headers: {line[:200]!r}")
+        if not text.endswith("\n"):
+            fail(f"MCP response on {method} is not newline-terminated: {line[:200]!r}")
+        body = text[:-1]
+        if "\n" in body or "\r" in body:
+            fail(f"MCP response on {method} contains embedded newlines: {line[:200]!r}")
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            fail(f"MCP response on {method} is not a single JSON line: {line[:200]!r}")
 
     def call(self, name: str, arguments: dict | None = None) -> dict:
         rec = self.rpc("tools/call", {"name": name, "arguments": arguments or {}})
