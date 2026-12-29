@@ -471,6 +471,12 @@ public:
     bool update_context(const godot::String& context_id);
     godot::String graph_add_in_context(const godot::String& context_id, double a, double b);
     godot::Array context_list() const;
+    godot::Dictionary split_body(const godot::Dictionary& args);
+    godot::Dictionary update_split_cutter(const godot::String& feature, const godot::Dictionary& patch);
+    godot::Dictionary in_context_link(const godot::Dictionary& args);
+    godot::Dictionary in_context_lip(const godot::Dictionary& args);
+    godot::Dictionary in_context_status_query(const godot::String& id) const;
+    godot::Dictionary in_context_update(const godot::String& id);
 
     // --- drawing document ---
     godot::String ensure_drawing_sheet();

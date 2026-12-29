@@ -12,6 +12,7 @@ var _pliers: CommandPliers
 var _hinge: CommandHinge
 var _sim: CommandSim
 var _macro: CommandMacro
+var _split: CommandSplit
 
 
 func bind(owner: CommandBus) -> void:
@@ -27,6 +28,8 @@ func bind(owner: CommandBus) -> void:
 	_sim.bind(bus)
 	_macro = CommandMacro.new()
 	_macro.bind(bus)
+	_split = CommandSplit.new()
+	_split.bind(bus)
 
 
 func _r(name: String, ctx: String, undo: String, apply: String, schema: Array = [], desc: String = "") -> void:

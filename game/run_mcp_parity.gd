@@ -8,6 +8,7 @@ const ROOT_SIZE := Vector2i(1280, 800)
 const MODELING_PREFIXES := [
 	"sketch.", "feature.", "document.", "assembly.", "asm.", "measure.", "print.",
 	"view.", "select", "export", "import", "verify", "describe", "snapshot",
+	"in_context.",
 	"diagnose", "new_document", "run_commands", "history.", "undo", "redo",
 	"body.", "material.", "pliers.", "clamp.", "sim.", "macro.", "feature_lib.",
 	"vars.",
@@ -113,6 +114,12 @@ func _check_registry(bus: CommandBus) -> void:
 	check(bus.has_command("print.bed_edge_chamfer"), "print.bed_edge_chamfer")
 	check(bus.has_command("hinge.build"), "hinge.build")
 	check(bus.has_command("hinge.dims"), "hinge.dims")
+	check(bus.has_command("feature.split_body"), "feature.split_body")
+	check(bus.has_command("feature.update_split_cutter"), "feature.update_split_cutter")
+	check(bus.has_command("in_context.link"), "in_context.link")
+	check(bus.has_command("in_context.lip"), "in_context.lip")
+	check(bus.has_command("in_context.status"), "in_context.status")
+	check(bus.has_command("in_context.update"), "in_context.update")
 	check(bus.has_command("sim.stability"), "sim.stability")
 	check(bus.has_command("sim.drop"), "sim.drop")
 	check(bus.has_command("sim.motion"), "sim.motion")
