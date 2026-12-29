@@ -264,6 +264,22 @@ jobs:
             echo "Restored VCPKG_ROOT=$SX_VCPKG_ROOT"
           fi
 
+      # Git Bash can put Git for Windows' coreutils link.exe ahead of MSVC.
+      # Keep this inline so rebuilding an older release tag also gets the fix.
+      - name: Use Microsoft linker for Rust
+        shell: pwsh
+        run: |
+          if (-not $env:VCToolsInstallDir) {
+            throw 'VCToolsInstallDir is not set; the MSVC developer environment is required.'
+          }
+          $linker = Join-Path $env:VCToolsInstallDir 'bin\Hostx64\x64\link.exe'
+          if (-not (Test-Path -LiteralPath $linker -PathType Leaf)) {
+            throw "Microsoft linker not found: $linker"
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$linker`n")
+          [System.IO.File]::AppendAllText($env:GITHUB_PATH, "$(Split-Path -Parent $linker)`n")
+          Write-Host "Using Microsoft linker: $linker"
+
       - name: Export Windows release
         shell: bash
         run: |
@@ -478,6 +494,9 @@ jobs:
           files: dist/releases/*
           generate_release_notes: true
           fail_on_unmatched_files: false
+          # The website serves downloads from the latest release. Keep the
+          # previous latest release if any platform build did not succeed.
+          make_latest: ${{ (needs.linux.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success') && 'true' || 'false' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
