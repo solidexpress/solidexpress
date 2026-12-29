@@ -135,6 +135,15 @@ bool live_split_plane(Document& doc, EntityId target, const gp_Pnt& origin, cons
         EntityId id = doc.add_body(item.second, base + " " + std::to_string(n++));
         if (pieces) pieces->push_back(id);
     }
+    if (pieces && !pieces->empty()) {
+        const std::string old = target.str();
+        const std::string neu = pieces->front().str();
+        for (const auto& f : doc.graph().timeline()) {
+            Feature* m = doc.graph().feature(f.id);
+            if (!m || !m->params.contains("target") || !m->params["target"].is_string()) continue;
+            if (m->params["target"].get<std::string>() == old) m->params["target"] = neu;
+        }
+    }
     return pieces && pieces->size() >= 2;
 }
 
@@ -504,6 +513,7 @@ bool insert_colour_bands(Document& doc, const ColourSplitRequest& req, ColourSpl
             if (!live_split_plane(doc, current, gp_Pnt(0, 0, zcut), gp_Dir(0, 0, 1), &piece_ids,
                                   &split_err) ||
                 piece_ids.size() < 2) {
+                if (split_err.find("intersect") != std::string::npos) continue;
                 r.code = "print.colour_split_failed";
                 r.message = split_err.empty() ? "colour split failed" : split_err;
                 if (err) *err = r.message;
@@ -691,7 +701,8 @@ nlohmann::json printable_checklist_json(const PrintableChecklist& r) {
                          {"detail", s.detail},
                          {"fix_command", s.fix_command}});
     }
-    return {{"ok", r.ok},
+    return {{"ok", true},
+            {"printable", r.ok},
             {"code", r.code},
             {"message", r.message},
             {"ids", ids_json(r.ids)},

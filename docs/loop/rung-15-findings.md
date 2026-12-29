@@ -8,3 +8,6 @@
 - Print workspace is `WorkMode.PRINT` (Mode menu). The Form print strip stays; Print shows the same strip plus **Make printable** (`print:MakePrintable`) and `PrintChecklistPanel`.
 - Walk CLI 16 = `rung15` (13=`sim_a`, 14=`rung13`, 15=`rung14`). Do not renumber.
 - VM snapshot lacked OCCT/Godot/Boost/FreeType/fontconfig/GLX; local `make occt` + Godot 4.7-stable were used for this run. No new third-party license.
+- Walk 16 first fail: `print.make_printable_checklist` nested `ok:false` when any step failed, so CommandBus refused the audit (`not printable`). Payload now always `ok:true` with `printable` / `fits_bed` for the 6-step report.
+- Colour split aborted on the first thin body (`cutter does not intersect`). Non-intersecting Z cuts are skipped so remaining solids still get bands and materials.
+- Live split consumed the sign body that `feature.text` targeted. Later `feature_lib.instantiate` regenerated Text and failed. After a live split, features whose `params.target` is the consumed id retarget to the first piece.

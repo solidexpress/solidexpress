@@ -97,7 +97,9 @@ func _checklist(_args: Dictionary) -> Dictionary:
 	var doc = _doc()
 	if doc == null:
 		return bus.refuse("print.make_printable_checklist", "no document")
-	return bus._ok(doc.make_printable_checklist())
+	var r: Dictionary = doc.make_printable_checklist()
+	r["ok"] = true
+	return bus._ok(r)
 
 
 func _place_sign(args: Dictionary) -> Dictionary:
