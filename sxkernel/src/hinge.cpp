@@ -468,14 +468,21 @@ bool apply_bed_chamfer(Document& doc, const HingeParams& p, HingeResult* out, st
         if (!own) continue;
         by_body[own->str()].push_back(e);
     }
+    bool any = false;
     for (auto& [bid, eds] : by_body) {
-        try {
-            ChamferCommand cmd(eds, p.bed_chamfer_mm);
-            cmd.execute(doc);
-        } catch (const std::exception& ex) {
-            if (err) *err = ex.what();
-            return false;
+        for (const auto& e : eds) {
+            try {
+                ChamferCommand cmd(std::vector<EntityId>{e}, p.bed_chamfer_mm);
+                cmd.execute(doc);
+                any = true;
+            } catch (const std::exception& ex) {
+                if (err) *err = ex.what();
+            }
         }
+    }
+    if (!any) {
+        if (err && err->empty()) *err = "chamfer failed";
+        return false;
     }
     out->bed_edges = print_bed_edges(doc);
     return true;

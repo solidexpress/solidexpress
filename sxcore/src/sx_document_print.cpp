@@ -659,18 +659,30 @@ Dictionary SxDocument::print_bed_edge_chamfer(double distance) {
     }
     PackedStringArray ids;
     for (const auto& e : edges) ids.append(to_gd(e.str()));
-    try {
-        for (auto& [bid, eds] : by_body) {
-            stack_.push(*doc_, std::make_unique<sx::ChamferCommand>(eds, dist));
+    int applied = 0;
+    std::string last_err;
+    PackedStringArray applied_ids;
+    for (auto& [bid, eds] : by_body) {
+        for (const auto& e : eds) {
+            try {
+                stack_.push(*doc_, std::make_unique<sx::ChamferCommand>(
+                                       std::vector<sx::EntityId>{e}, dist));
+                applied_ids.append(to_gd(e.str()));
+                ++applied;
+            } catch (const std::exception& ex) {
+                last_err = ex.what();
+            }
         }
-    } catch (const std::exception& ex) {
+    }
+    if (applied < 1) {
         d["ok"] = false;
         d["code"] = "chamfer.failed";
-        d["message"] = to_gd(ex.what());
+        d["message"] = to_gd(last_err.empty() ? "chamfer failed" : last_err);
         d["ids"] = ids;
         d["distance_mm"] = dist;
         return d;
     }
+    ids = applied_ids;
     d["ok"] = true;
     d["code"] = "";
     d["message"] = "";
