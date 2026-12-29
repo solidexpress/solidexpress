@@ -1,0 +1,4 @@
+script=run_rung16_tests.gd
+tier=ci
+timeout=180
+render=dummy

@@ -129,7 +129,11 @@ bool apply_joint(Document& doc, const Joint& jnt, double s) {
             drive.SetTranslation(gp_Vec(param, 0, 0));
             break;
     }
-    const gp_Trsf pose = frame_of(jnt.a) * drive * frame_of(jnt.b).Inverted();
+    gp_Trsf a_fr = frame_of(jnt.a);
+    if (!jnt.a.instance.is_null() && jnt.a.instance != jnt.b.instance) {
+        if (const Instance* ia = doc.instance(jnt.a.instance)) a_fr = transform_of(*ia) * a_fr;
+    }
+    const gp_Trsf pose = a_fr * drive * frame_of(jnt.b).Inverted();
     return set_pose(doc, jnt.b.instance, pose);
 }
 
