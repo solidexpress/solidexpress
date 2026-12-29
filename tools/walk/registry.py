@@ -135,6 +135,13 @@ RUNG14_ROWS = [
     "p14_snap", "p14_sim", "p14_text", "p14_export",
 ]
 
+# Rung-15 multicolour split (CLI walk index 16).
+RUNG15_ROWS = [
+    "p15_sign", "p15_checklist_before", "p15_split",
+    "p15_colour", "p15_checklist_after", "p15_library",
+    "p15_workspace", "p15_export",
+]
+
 # Simulator Stage A.
 SIM_A_ROWS = [
     "c_sim_chrome", "c_sim_vase", "c_sim_poses", "c_sim_drop", "c_sim_flap",
@@ -294,6 +301,14 @@ _RUNG_SPEC = {
         "report_title": "rung-14 walk",
         "checkpoint_after": (),
     },
+    "rung15": {
+        "checker": "check_rung15.py",
+        "checkpoints": {2: "sign.sxp", 3: "sign.sxp"},
+        "canonical": RUNG15_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "rung-15 walk",
+        "checkpoint_after": (),
+    },
 }
 
 
@@ -357,4 +372,5 @@ RUNG11: Rung | None = None
 RUNG12: Rung | None = None
 RUNG13: Rung | None = None
 RUNG14: Rung | None = None
+RUNG15: Rung | None = None
 SIM_A: Rung | None = None

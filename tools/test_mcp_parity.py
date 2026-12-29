@@ -46,7 +46,7 @@ def main() -> int:
     mcp_gd = (ROOT / "game/scripts/command_mcp.gd").read_text(encoding="utf-8")
     extra_gd = ""
     for extra in ("command_clamp.gd", "command_pliers.gd", "command_hinge.gd",
-                  "command_split.gd", "command_text.gd"):
+                  "command_split.gd", "command_text.gd", "command_print.gd"):
         extra_path = ROOT / "game/scripts" / extra
         if extra_path.is_file():
             extra_gd += extra_path.read_text(encoding="utf-8")
@@ -88,6 +88,11 @@ def main() -> int:
         "feature.snap_tab",
         "feature.project_cut",
         "enclosure.build",
+        "print.auto_split_for_bed",
+        "print.split_colour_bands",
+        "print.assign_colour_regions",
+        "print.make_printable_checklist",
+        "feature.dovetail_connector",
     ):
         if name not in bus and name not in mcp_gd and name not in extra_gd:
             fail("command %s not registered" % name)

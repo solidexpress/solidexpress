@@ -93,7 +93,7 @@ static func builtins() -> Array:
 		_nut_pocket(),
 		# print_in_place_hinge is a real builtin JSON (game/feature_library/).
 		_slot("snap_fits", "snap_tab", "Snap tab", "R14 slot"),
-		_slot("connectors", "dovetail_connector", "Dovetail connector", "R15 slot"),
+		# dovetail_connector is a real builtin JSON (game/feature_library/).
 		_slot("connectors", "peg_connector", "Peg connector", "R15 slot"),
 		_slot("connectors", "dowel_connector", "Dowel connector", "R15 slot"),
 		_slot("connectors", "snap_connector", "Snap connector", "R15 slot"),

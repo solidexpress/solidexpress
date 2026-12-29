@@ -147,7 +147,7 @@ func _build_top_menus(ui: CanvasLayer) -> void:
 	mode_btn.name = "ModeRail"
 	mode_btn.text = "Mode"
 	mode_btn.flat = false
-	mode_btn.tooltip_text = "Draw / Sheet / Cam / Sim / Form — one rail, replaces Modify"
+	mode_btn.tooltip_text = "Draw / Sheet / Cam / Sim / Form / Print — one rail, replaces Modify"
 	menu_row.add_child(mode_btn)
 	_mode_popup = mode_btn.get_popup()
 	_style_menu_button(mode_btn)
@@ -235,6 +235,8 @@ func _build_top_menus(ui: CanvasLayer) -> void:
 		main.print_strip.checks_requested.connect(main.print_strip.toggle_checks)
 	if main.print_strip.has_signal("fit_requested"):
 		main.print_strip.fit_requested.connect(main.print_strip.toggle_fit)
+	if main.print_strip.has_signal("checklist_requested"):
+		main.print_strip.checklist_requested.connect(main.print_strip.run_checklist)
 
 
 ## Interaction overlay, left stack, and mode overlays.
@@ -517,6 +519,11 @@ func _build_card_ops_assembly(ui: CanvasLayer) -> void:
 	ui.add_child(fitp)
 	if main.print_strip != null:
 		main.print_strip.fit_panel = fitp
+	var clp := PrintChecklistPanel.new()
+	clp.name = "PrintChecklistPanel"
+	clp.visible = false
+	clp.view = main.view
+	ui.add_child(clp)
 	var libp := FeatureLibraryPanel.new()
 	libp.name = "FeatureLibraryPanel"
 	libp.visible = false

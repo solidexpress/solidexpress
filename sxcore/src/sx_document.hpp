@@ -482,6 +482,10 @@ public:
     godot::Dictionary insert_project_cut(const godot::Dictionary& args);
     godot::Dictionary build_enclosure(const godot::String& stage, const godot::String& board_path);
     bool write_board_step(const godot::String& path);
+    godot::Dictionary auto_split_for_bed(const godot::Dictionary& args);
+    godot::Dictionary split_colour_bands(const godot::Dictionary& args);
+    godot::Dictionary make_printable_checklist() const;
+    godot::Dictionary insert_dovetail_connector(const godot::Dictionary& args);
 
     // --- drawing document ---
     godot::String ensure_drawing_sheet();

@@ -37,6 +37,7 @@
 #include "sx/measure.hpp"
 #include "sx/occt_types.hpp"
 #include "sx/print.hpp"
+#include "sx/print_split.hpp"
 #include "sx/query.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/sketch.hpp"
@@ -520,6 +521,7 @@ nlohmann::json describe_document(const Document& doc, bool compact) {
     nlohmann::json bed_e = nlohmann::json::array();
     for (const auto& id : print_bed_edges(doc)) bed_e.push_back(id.str());
     out["print_bed_edges"] = bed_e;
+    out["printable_checklist"] = printable_checklist_json(make_printable_checklist(doc));
     out["materials"] = materials::list_json();
     nlohmann::json xrefs = nlohmann::json::array();
     for (const auto& c : doc.contexts()) {

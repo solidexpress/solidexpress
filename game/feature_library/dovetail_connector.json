@@ -1,1 +1,32 @@
-{"schema":"sx_custom_feature_v1","id":"dovetail_connector","name":"Dovetail connector","category":"connectors","version":"1","description":"R15 slot","tags":[],"params":[],"inputs":[],"steps":[],"placeholder":true}
+{
+  "schema": "sx_custom_feature_v1",
+  "id": "dovetail_connector",
+  "name": "Dovetail connector",
+  "category": "connectors",
+  "version": "1",
+  "description": "Mating male/female dovetail. Clearance_fit is millimetres per side from the active PrinterFitProfile (snug or slide).",
+  "tags": ["dovetail", "connector", "print"],
+  "placeholder": false,
+  "params": [
+    {"default": 12.0, "kind": "length", "name": "width", "unit": "mm"},
+    {"default": 8.0, "kind": "length", "name": "depth", "unit": "mm"},
+    {"default": 6.0, "kind": "length", "name": "neck", "unit": "mm"},
+    {"default": 3.0, "kind": "length", "name": "taper", "unit": "mm"},
+    {"default": 8.0, "kind": "length", "name": "height", "unit": "mm"},
+    {"default": "snug", "kind": "fit_class", "name": "clearance_fit"}
+  ],
+  "inputs": [],
+  "steps": [
+    {
+      "cmd": "feature.dovetail_connector",
+      "args": {
+        "width": "$param.width",
+        "depth": "$param.depth",
+        "waist": "$param.neck",
+        "taper": "$param.taper",
+        "height": "$param.height",
+        "clearance_fit": "$param.clearance_fit"
+      }
+    }
+  ]
+}

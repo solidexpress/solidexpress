@@ -1944,6 +1944,8 @@ func _refresh_ids() -> void:
 	_tag(main.find_child("PrintCalibratePhrase", true, false), "print:CalibratePhrase")
 	_tag(main.find_child("PrintFitPanel", true, false), "print:FitPanel")
 	_tag(main.find_child("PrintChecksPanel", true, false), "print:ChecksPanel")
+	_tag(main.find_child("PrintMakePrintable", true, false), "print:MakePrintable")
+	_tag(main.find_child("PrintChecklistPanel", true, false), "print:ChecklistPanel")
 	_tag(main.find_child("CalibrateStatus", true, false), "print:CalibrateStatus")
 	_tag_spin_edit(main.find_child("Fit_press", true, false), "print:FitPress")
 	_tag_spin_edit(main.find_child("Fit_snug", true, false), "print:FitSnug")
