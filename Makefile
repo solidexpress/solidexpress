@@ -89,6 +89,7 @@ test-tools:
 	python3 tools/mcp/test_mcp_live_e2e.py
 	python3 tools/mcp/test_mcp_release_mode.py
 	python3 packaging/release/test_build_mcpb.py
+	python3 packaging/release/test_verify_mcp_registry.py
 
 test: test-kernel
 	python3 tools/lint_rung01_e2e.py

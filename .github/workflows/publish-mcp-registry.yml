@@ -1,0 +1,95 @@
+name: publish-mcp-registry
+
+# Manual only: run from main after the GitHub Release and all its assets are live.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published GitHub Release tag (for example, v0.1.8)"
+        required: true
+        type: string
+      dry_run:
+        description: "Verify the release and server.json without publishing to the MCP Registry"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      MCP_PUBLISHER_VERSION: v1.8.53
+      MCP_PUBLISHER_SHA256: b9517fc6841361743e14153002a62c0ffc1ec69e51579427cfcd7715bfa7edfa
+
+    steps:
+      - name: Restrict publishing to main
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REPOSITORY" != "solidexpress/solidexpress" || "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Run this workflow from solidexpress/solidexpress on main."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download and verify published release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 packaging/release/verify_mcp_registry.py \
+            --tag "$RELEASE_TAG" \
+            --out-dir "$RUNNER_TEMP/mcp-registry"
+
+      - name: Install pinned mcp-publisher
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mcp-publisher"
+          cd "$RUNNER_TEMP/mcp-publisher"
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 \
+            --output "$archive" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/$archive"
+          echo "$MCP_PUBLISHER_SHA256  $archive" | sha256sum --check --strict -
+          tar -xzf "$archive" mcp-publisher
+
+      - name: Validate server.json with the Official MCP Registry
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/mcp-publisher/mcp-publisher" validate "$RUNNER_TEMP/mcp-registry/server.json"
+
+      - name: Authenticate with GitHub Actions OIDC
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/mcp-publisher/mcp-publisher" login github-oidc
+
+      - name: Publish to the Official MCP Registry
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/mcp-publisher/mcp-publisher" publish --skip-existing "$RUNNER_TEMP/mcp-registry/server.json"
+          {
+            echo "### MCP Registry"
+            echo ""
+            echo "Published or confirmed io.github.solidexpress/solidexpress for $RELEASE_TAG."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record dry run
+        if: ${{ inputs.dry_run }}
+        run: |
+          echo "Dry run: verified $RELEASE_TAG. Nothing was published to the MCP Registry." >> "$GITHUB_STEP_SUMMARY"

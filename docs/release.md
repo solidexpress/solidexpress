@@ -69,6 +69,23 @@ Builders: `packaging/release/build_unified.py` and
 `packaging/release/build_mcpb.py`. Outputs stay under `dist/releases/`
 (gitignored). Do not publish these to PyPI or ghcr from this workflow.
 
+### Publish to the Official MCP Registry
+
+The release workflow only attaches the bundles and `server.json` to the GitHub
+Release. Once the release is public with all three platform bundles, run
+**publish-mcp-registry** manually from `main`:
+
+```bash
+gh workflow run publish-mcp-registry.yml -R solidexpress/solidexpress --ref main -f tag=v0.1.8
+```
+
+Add `-f dry_run=true` to verify without publishing. The workflow downloads
+`server.json` from that release, checks that all three bundles are publicly
+downloadable and match their checksums, validates the document with the
+Official MCP Registry, and authenticates with GitHub Actions OIDC. No additional
+repository secret is required. Rerunning with identical metadata accepts an
+existing identical registry version.
+
 ## CI release (recommended)
 
 ```bash
