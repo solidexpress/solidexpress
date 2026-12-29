@@ -75,6 +75,7 @@ enum class FeatureType {
     ReplaceFace,// params: {target, face_index, offset}
     FrameMember,// params: {path: [[x,y,z],...], profile_w, profile_h}
     InContext,  // params: {context: <id>, a, b} — height from the snapshot
+                //          or {kind: "lip"|"link", source, mode, fit, …}
     ConvertSheet,// params: {target} — tag a thin solid as sheet metal
     UserFeature,// params: {recipe, steps: [...], plus recipe args}
     Weld,       // params: {edge, symbol, size} — cosmetic, no solid output
@@ -82,6 +83,8 @@ enum class FeatureType {
     Datum,      // params: {kind: "plane|axis|point", datum_id, origin/normal or point/direction or position}
     ClearanceGauge,  // params: {gaps_mm, plug_radius_mm, plate_height_mm, pitch_mm}
                      // output_body = base plate; output_bodies = plugs (one per gap)
+    SplitBody,  // params: {target, cutter: plane|face|body, keep, keep_cutter}
+                // output_body = primary piece; output_bodies = remaining pieces
 };
 
 const char* to_string(FeatureType t);
@@ -110,7 +113,7 @@ struct FeatureTypeInfo {
 };
 
 extern const FeatureTypeInfo kFeatureTypes[];
-inline constexpr int kFeatureTypeCount = 36;
+inline constexpr int kFeatureTypeCount = 37;
 
 class FeatureGraph {
 public:

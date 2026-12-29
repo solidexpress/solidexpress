@@ -126,6 +126,7 @@ bool save_sxp(const Document& doc, const std::string& path, std::string* err) {
     ok = ok && add("couplers.json", couplers_json.dump(2));
     ok = ok && add("configurations.json", configs_json.dump(2));
     ok = ok && add("xrefs.json", json(doc.contexts()).dump(2));
+    ok = ok && add("in_context.json", json(doc.in_context_links()).dump(2));
     ok = ok && add("drawings.json", json(doc.drawing_sheets()).dump(2));
     ok = ok && add("welds.json", json(doc.welds()).dump(2));
     ok = ok && add("sketches3d.json", json(doc.sketches3d()).dump(2));
@@ -223,6 +224,9 @@ bool load_sxp(Document& doc, const std::string& path, std::string* err) {
         std::vector<EntityId> ids;
         for (const auto& c : doc.contexts()) ids.push_back(c.id);
         for (const auto& id : ids) doc.remove_context(id);
+        ids.clear();
+        for (const auto& c : doc.in_context_links()) ids.push_back(c.id);
+        for (const auto& id : ids) doc.remove_in_context_link(id);
         ids.clear();
         for (const auto& s : doc.drawing_sheets()) ids.push_back(s.id);
         for (const auto& id : ids) doc.remove_drawing_sheet(id);
@@ -424,6 +428,9 @@ bool load_sxp(Document& doc, const std::string& path, std::string* err) {
     };
     load_optional("xrefs.json", [&](const json& j) {
         for (const auto& jc : j) doc.restore_context(jc.get<ContextSnapshot>());
+    });
+    load_optional("in_context.json", [&](const json& j) {
+        for (const auto& jc : j) doc.restore_in_context_link(jc.get<InContextLink>());
     });
     load_optional("drawings.json", [&](const json& j) {
         for (const auto& js : j) doc.restore_drawing_sheet(js.get<DrawingSheetDoc>());

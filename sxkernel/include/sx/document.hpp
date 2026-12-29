@@ -27,6 +27,7 @@
 #include "sx/print.hpp"
 #include "sx/print_profile.hpp"
 #include "sx/sketch3d.hpp"
+#include "sx/in_context.hpp"
 #include "sx/xref.hpp"
 
 namespace sx {
@@ -219,6 +220,13 @@ public:
     const std::vector<ContextSnapshot>& contexts() const { return contexts_; }
     void restore_context(ContextSnapshot&& c);
 
+    EntityId add_in_context_link(InContextLink link);
+    bool remove_in_context_link(const EntityId& id);
+    const InContextLink* in_context_link(const EntityId& id) const;
+    InContextLink* in_context_link_mut(const EntityId& id);
+    const std::vector<InContextLink>& in_context_links() const { return in_context_links_; }
+    void restore_in_context_link(InContextLink&& c);
+
     // --- drawing document ---
     EntityId add_drawing_sheet(DrawingSheetDoc sheet);
     bool remove_drawing_sheet(const EntityId& id);
@@ -294,6 +302,7 @@ private:
     std::vector<Configuration> configurations_;
     std::string active_configuration_;
     std::vector<ContextSnapshot> contexts_;
+    std::vector<InContextLink> in_context_links_;
     std::vector<DrawingSheetDoc> drawing_sheets_;
     std::vector<CosmeticWeld> welds_;
     std::vector<Sketch3D> sketches3d_;

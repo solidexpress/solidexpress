@@ -320,24 +320,22 @@ bool apply_frame_member(ApplyCtx& ctx) {
             
 }
 bool apply_in_context(ApplyCtx& ctx) {
+    if (apply_in_context_kind(ctx)) return true;
+    if (ctx.graph.last_result().state != ResultState::Okay &&
+        !ctx.graph.last_result().code.empty())
+        return false;
     Document& doc = ctx.doc;
     Feature& f = ctx.feature;
     const json& params = ctx.params;
     const auto& env = ctx.env;
-    auto fail = [&](const std::string& msg) { return ctx.fail(msg); };
-    auto find_feature_body = [&](const std::string& key) { return ctx.find_feature_body(key); };
-    auto feature = [&](const EntityId& id) { return ctx.graph.feature(id); };
-    (void)feature;
-
-                const std::string ctx_s = params.value("context", "");
-                const ContextSnapshot* snap =
-                    ctx_s.empty() ? nullptr : doc.context(EntityId::from_string(ctx_s));
-                const double height = snap ? snap->height : num_param(params, "c", 10.0, env);
-                const double a = num_param(params, "a", 20.0, env);
-                const double b = num_param(params, "b", 20.0, env);
-                put_body(doc, f.output_body, shape::make_box(a, b, height), f.name);
-                return true;
-            
+    const std::string ctx_s = params.value("context", "");
+    const ContextSnapshot* snap =
+        ctx_s.empty() ? nullptr : doc.context(EntityId::from_string(ctx_s));
+    const double height = snap ? snap->height : num_param(params, "c", 10.0, env);
+    const double a = num_param(params, "a", 20.0, env);
+    const double b = num_param(params, "b", 20.0, env);
+    put_body(doc, f.output_body, shape::make_box(a, b, height), f.name);
+    return true;
 }
 bool apply_convert_sheet(ApplyCtx& ctx) {
     Document& doc = ctx.doc;

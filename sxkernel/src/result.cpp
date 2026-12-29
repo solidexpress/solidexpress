@@ -30,6 +30,7 @@ nlohmann::json OpResult::to_json() const {
     j["state"] = to_string(state);
     j["ids"] = ids_json(ids);
     j["message"] = message;
+    j["code"] = code;
     j["solver"] = solver;
     return j;
 }
