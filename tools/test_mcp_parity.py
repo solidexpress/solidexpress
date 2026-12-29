@@ -45,7 +45,7 @@ def main() -> int:
     bus = (ROOT / "game/scripts/command_bus.gd").read_text(encoding="utf-8")
     mcp_gd = (ROOT / "game/scripts/command_mcp.gd").read_text(encoding="utf-8")
     extra_gd = ""
-    for extra in ("command_clamp.gd", "command_pliers.gd"):
+    for extra in ("command_clamp.gd", "command_pliers.gd", "command_hinge.gd"):
         extra_path = ROOT / "game/scripts" / extra
         if extra_path.is_file():
             extra_gd += extra_path.read_text(encoding="utf-8")
@@ -79,6 +79,10 @@ def main() -> int:
         "asm.set_joint_value",
         "asm.add_coupler",
         "print.set_profile",
+        "feature.offset_faces_clearance",
+        "print.bed_edge_chamfer",
+        "hinge.build",
+        "hinge.dims",
     ):
         if name not in bus and name not in mcp_gd and name not in extra_gd:
             fail("command %s not registered" % name)

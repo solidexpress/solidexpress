@@ -59,6 +59,8 @@ from walk.rung11.rows11 import Rows11
 from walk.rung11.ui11 import WalkUI11
 from walk.rung12.rows12 import Rows12
 from walk.rung12.ui12 import WalkUI12
+from walk.rung13.rows13 import Rows13
+from walk.rung13.ui13 import WalkUI13
 from walk.sim_a.rows import RowsSimA
 from walk.sim_a.ui import WalkUISimA
 import walk.registry as registry
@@ -115,6 +117,10 @@ class WalkApp12(Rows12, WalkUI12, WalkGestures):
     pass
 
 
+class WalkApp13(Rows13, WalkUI13, WalkGestures):
+    pass
+
+
 class WalkAppSimA(RowsSimA, WalkUISimA, WalkGestures):
     pass
 
@@ -131,6 +137,7 @@ registry.RUNG9 = registry.install("rung09", WalkApp09)
 registry.RUNG10 = registry.install("rung10", WalkApp10)
 registry.RUNG11 = registry.install("rung11", WalkApp11)
 registry.RUNG12 = registry.install("rung12", WalkApp12)
+registry.RUNG13 = registry.install("rung13", WalkApp13)
 registry.SIM_A = registry.install("sim_a", WalkAppSimA)
 
 _APPS = {
@@ -147,6 +154,7 @@ _APPS = {
     11: (WalkApp11, "RUNG11", "Walk the printable C-clamp through the automation bridge", "/tmp/sx-rung11"),
     12: (WalkApp12, "RUNG12", "Walk the needle-nose pliers through the automation bridge", "/tmp/sx-rung12"),
     13: (WalkAppSimA, "SIM_A", "Walk Simulator Stage A (stability, drop, motion)", "/tmp/sx-sim-a"),
+    14: (WalkApp13, "RUNG13", "Walk the print-in-place hinge through the automation bridge", "/tmp/sx-rung13"),
 }
 
 

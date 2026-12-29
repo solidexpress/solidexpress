@@ -1,13 +1,41 @@
 {
   "schema": "sx_custom_feature_v1",
   "category": "hinges",
-  "description": "R13 print-in-place hinge slot",
+  "description": "Two-leaf print-in-place cone-knuckle hinge. Leaf gap from fit free, cone gap from fit slide, 55° self-supporting cones, 1.2 mm fillet, 0.8 mm bed-edge chamfer.",
   "id": "print_in_place_hinge",
   "inputs": [],
   "name": "Print-in-place hinge",
-  "params": [],
-  "placeholder": true,
-  "steps": [],
-  "tags": [],
+  "params": [
+    {"default": 36.0, "kind": "length", "name": "leaf_length_mm", "unit": "mm"},
+    {"default": 28.0, "kind": "length", "name": "leaf_width_mm", "unit": "mm"},
+    {"default": 3.2, "kind": "length", "name": "leaf_thickness_mm", "unit": "mm"},
+    {"default": 3, "kind": "count", "name": "knuckle_count"},
+    {"default": 4.0, "kind": "length", "name": "knuckle_radius_mm", "unit": "mm"},
+    {"default": 55.0, "kind": "angle", "name": "cone_angle_deg", "unit": "deg"},
+    {"default": "free", "kind": "fit_class", "name": "leaf_fit"},
+    {"default": "slide", "kind": "fit_class", "name": "cone_fit"},
+    {"default": 1.2, "kind": "length", "name": "fillet_mm", "unit": "mm"},
+    {"default": 0.8, "kind": "length", "name": "bed_chamfer_mm", "unit": "mm"}
+  ],
+  "placeholder": false,
+  "steps": [
+    {
+      "cmd": "hinge.build",
+      "args": {
+        "stage": "print",
+        "leaf_length_mm": "$param.leaf_length_mm",
+        "leaf_width_mm": "$param.leaf_width_mm",
+        "leaf_thickness_mm": "$param.leaf_thickness_mm",
+        "knuckle_count": "$param.knuckle_count",
+        "knuckle_radius_mm": "$param.knuckle_radius_mm",
+        "cone_angle_deg": "$param.cone_angle_deg",
+        "leaf_fit": "$param.leaf_fit",
+        "cone_fit": "$param.cone_fit",
+        "fillet_mm": "$param.fillet_mm",
+        "bed_chamfer_mm": "$param.bed_chamfer_mm"
+      }
+    }
+  ],
+  "tags": ["hinge", "print-in-place", "cone"],
   "version": "1"
 }

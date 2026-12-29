@@ -434,6 +434,15 @@ void SxDocument::_bind_methods() {
                          &SxDocument::print_check_min_wall, DEFVAL(-1.0));
     ClassDB::bind_method(D_METHOD("print_detect_bed_faces"), &SxDocument::print_detect_bed_faces);
     ClassDB::bind_method(D_METHOD("print_check_clearance"), &SxDocument::print_check_clearance);
+    ClassDB::bind_method(D_METHOD("print_bed_edges"), &SxDocument::print_bed_edges);
+    ClassDB::bind_method(D_METHOD("print_bed_edge_chamfer", "distance"),
+                         &SxDocument::print_bed_edge_chamfer, DEFVAL(-1.0));
+    ClassDB::bind_method(D_METHOD("offset_faces_clearance", "faces", "fit", "distance_mm"),
+                         &SxDocument::offset_faces_clearance, DEFVAL(PackedStringArray()),
+                         DEFVAL(String()), DEFVAL(-1.0));
+    ClassDB::bind_method(D_METHOD("build_hinge", "stage", "params"), &SxDocument::build_hinge,
+                         DEFVAL(String("print")), DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("hinge_dims"), &SxDocument::hinge_dims);
     ClassDB::bind_method(D_METHOD("print_set_orientation", "rot_or_face"),
                          &SxDocument::print_set_orientation);
     ClassDB::bind_method(D_METHOD("generate_clearance_gauge", "spec"),

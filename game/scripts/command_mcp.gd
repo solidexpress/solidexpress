@@ -9,6 +9,7 @@ var bus: CommandBus
 
 var _clamp: CommandClamp
 var _pliers: CommandPliers
+var _hinge: CommandHinge
 var _sim: CommandSim
 var _macro: CommandMacro
 
@@ -20,6 +21,8 @@ func bind(owner: CommandBus) -> void:
 	_clamp.bind(bus)
 	_pliers = CommandPliers.new()
 	_pliers.bind(bus)
+	_hinge = CommandHinge.new()
+	_hinge.bind(bus)
 	_sim = CommandSim.new()
 	_sim.bind(bus)
 	_macro = CommandMacro.new()

@@ -48,6 +48,8 @@
 #include "sx/sketch3d.hpp"
 #include "sx/solver.hpp"
 #include "sx/surface_ops.hpp"
+#include "sx/offset_clearance.hpp"
+#include "sx/print_profile.hpp"
 #include "sx/xref.hpp"
 
 #include <algorithm>
@@ -133,6 +135,28 @@ bool apply_direct_edit(ApplyCtx& ctx) {
                 if (face_shape.IsNull() || face_shape.ShapeType() != TopAbs_FACE)
                     return fail("direct edit needs a face");
                 const std::string kind = params.value("kind", "push_pull");
+                if (kind == "offset_face") {
+                    OffsetClearanceRequest req;
+                    req.inward = params.value("inward", true);
+                    req.fit = params.value("fit", "");
+                    if (params.contains("faces") && params["faces"].is_array()) {
+                        for (const auto& x : params["faces"]) {
+                            if (x.is_string())
+                                req.faces.push_back(EntityId::from_string(x.get<std::string>()));
+                        }
+                    }
+                    if (req.faces.empty() && params.contains("face") && params["face"].is_string()) {
+                        req.faces.push_back(EntityId::from_string(params["face"].get<std::string>()));
+                    }
+                    if (!req.fit.empty()) {
+                        if (!parse_fit_class(req.fit)) return fail("unknown fit");
+                    } else {
+                        req.distance_mm = num_param(params, "distance", 0.0, env);
+                    }
+                    auto r = offset_faces_clearance(doc, req);
+                    if (!r.ok) return fail(r.message.empty() ? r.code : r.message);
+                    return true;
+                }
                 if (kind == "delete_face") {
                     BRepAlgoAPI_Defeaturing def;
                     def.SetShape(tb->shape);

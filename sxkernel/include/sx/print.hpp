@@ -56,6 +56,10 @@ struct PrintClearancePair {
     EntityId b;
     std::string cls;  // clash | too_tight | ok
     double distance_mm = 0.0;
+    std::array<double, 3> point_a{0, 0, 0};
+    std::array<double, 3> point_b{0, 0, 0};
+    EntityId face_a;
+    EntityId face_b;
 };
 
 // Named PrintChecks exemption. thread_flank classifies Tr/ISO down-faces
@@ -105,6 +109,8 @@ PrintReport print_check_overhangs(const Document& doc, double overhang_deg = -1.
 PrintReport print_check_min_wall(const Document& doc, double min_wall_mm = -1.0);
 std::vector<BedFaceCandidate> print_detect_bed_faces(const Document& doc);
 std::vector<PrintClearancePair> print_check_clearance(const Document& doc);
+// Perimeter edges of bed-touching faces (print-space Z at the AABB min).
+std::vector<EntityId> print_bed_edges(const Document& doc);
 
 // Writes PrintSetup.rot so the named face lies on the bed (−Z in print space).
 bool print_set_orientation_face(Document& doc, const EntityId& face);

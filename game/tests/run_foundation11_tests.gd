@@ -59,8 +59,8 @@ func _check_library(bus: CommandBus) -> void:
 	var got: Dictionary = bus.run("feature_lib.get", {"id": "chamfered_mounting_boss"})
 	check(bool(got.get("ok", false)), "get boss")
 	var ph: Dictionary = bus.run("feature_lib.instantiate", {"id": "print_in_place_hinge"})
-	check(not bool(ph.get("ok", true)), "placeholder refused")
-	check(str(ph.get("code", "")) == "macro.placeholder", "macro.placeholder")
+	check(str(ph.get("code", "")) != "macro.placeholder", "hinge is not a placeholder slot")
+	check(bool(ph.get("ok", false)), "instantiate print-in-place hinge %s" % str(ph))
 
 
 func _parent(ctx: FilmContext, bus: CommandBus) -> String:
