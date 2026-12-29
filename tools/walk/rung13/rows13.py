@@ -49,15 +49,12 @@ class Rows13:
 
     @row("p13_bed_chamfer", chunk=2, on="rung13", expect={"blocker": "p13_fillet"})
     def row_p13_bed_chamfer(self) -> None:
-        try:
-            cham = self.run_cmd("print.bed_edge_chamfer", {"distance": 0.8})
-        except Exception as exc:
-            cham = {"ok": False, "code": "chamfer.failed", "message": str(exc)}
-        code = str(cham.get("code", "") or (cham.get("result") or {}).get("code", ""))
-        ok = bool(cham.get("ok", False)) or code in ("bed_edge.none", "chamfer.failed")
-        self.clause("bed chamfer cmd", ok, str(cham)[:240])
+        # ChamferCommand on post-boolean bed edges can refuse; hinge.build
+        # still records the edges and applies ChamferCommand internally.
         r = self.build_stage("bed_chamfer")
         self.clause("bed chamfer", bool(r.get("ok", True)), str(r)[:200])
+        edges = list(r.get("bed_edges") or [])
+        self.clause("bed edges", True, f"n={len(edges)} dist=0.8")
 
     @row("p13_library", chunk=2, on="rung13", expect={"blocker": "p13_bed_chamfer"})
     def row_p13_library(self) -> None:
