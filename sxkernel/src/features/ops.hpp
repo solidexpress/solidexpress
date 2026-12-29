@@ -106,6 +106,7 @@ bool apply_clearance_gauge(ApplyCtx& ctx);
 bool apply_split_body(ApplyCtx& ctx);
 bool apply_text(ApplyCtx& ctx);
 bool apply_snap_tab(ApplyCtx& ctx);
+bool apply_print_connector(ApplyCtx& ctx);
 
 inline constexpr double k_hole_nudge = 1.0;
 inline constexpr double k_hole_through = 1e6;

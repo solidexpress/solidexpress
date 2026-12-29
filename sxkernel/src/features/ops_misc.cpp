@@ -368,9 +368,16 @@ bool apply_user_feature(ApplyCtx& ctx) {
     auto feature = [&](const EntityId& id) { return ctx.graph.feature(id); };
     (void)feature;
 
-                if (params.contains("recipe") && params["recipe"].is_string() &&
-                    params["recipe"].get<std::string>() == "snap_tab")
-                    return apply_snap_tab(ctx);
+                if (params.contains("recipe") && params["recipe"].is_string()) {
+                    const std::string recipe = params["recipe"].get<std::string>();
+                    if (recipe == "snap_tab") return apply_snap_tab(ctx);
+                    if (recipe == "dovetail_connector" || recipe == "dovetail" ||
+                        recipe == "peg_connector" || recipe == "peg" ||
+                        recipe == "dowel_connector" || recipe == "dowel" ||
+                        recipe == "snap_connector" || recipe == "threaded" ||
+                        recipe == "thread_connector")
+                        return apply_print_connector(ctx);
+                }
                 // F11 CommandBus macros: geometry lives on child timeline
                 // features. This marker stores the recipe for edit/replay.
                 if (params.value("schema", "") == "sx_custom_feature_v1") return true;
