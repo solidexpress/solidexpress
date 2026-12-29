@@ -5,8 +5,8 @@ Thin wrapper: every tool is CommandBus.run / run_commands / sx_query.
 No TCP listener of its own. Talks to a Godot child via JSONL files
 (SX_MCP_IN / SX_MCP_OUT) when SX_MCP=1.
 
-Protocol: MCP JSON-RPC 2.0 on stdin/stdout (Content-Length framing or
-newline JSON). Zero telemetry.
+Protocol: MCP JSON-RPC 2.0 on stdin/stdout (newline-delimited UTF-8 JSON
+in both directions). Zero telemetry.
 
 MCP tool names replace '.' with '_' (asm.sweep → asm_sweep). Routing uses
 the live CommandBus registry map, never a prefix heuristic. Advertised MCP
@@ -307,38 +307,20 @@ def _occt_lib_dir() -> Path | None:
 
 
 def _read_rpc() -> dict[str, Any] | None:
-    """Read one JSON-RPC message: Content-Length framing or a JSON line."""
-    header = b""
+    """Read one newline-delimited UTF-8 JSON-RPC message, skipping blank lines."""
     while True:
-        ch = sys.stdin.buffer.read(1)
-        if not ch:
+        line = sys.stdin.buffer.readline()
+        if not line:
             return None
-        header += ch
-        if header.endswith(b"\r\n\r\n") or header.endswith(b"\n\n"):
-            break
-        if header.startswith(b"{") or header.startswith(b"["):
-            rest = header.decode("utf-8")
-            while "\n" not in rest:
-                more = sys.stdin.buffer.readline()
-                if not more:
-                    break
-                rest += more.decode("utf-8")
-            line = rest.split("\n", 1)[0].strip()
-            return json.loads(line) if line else None
-    text = header.decode("utf-8", "replace")
-    length = 0
-    for raw in text.splitlines():
-        if raw.lower().startswith("content-length:"):
-            length = int(raw.split(":", 1)[1].strip())
-    body = sys.stdin.buffer.read(length) if length else b""
-    if not body:
-        return None
-    return json.loads(body.decode("utf-8"))
+        text = line.decode("utf-8").strip()
+        if text:
+            return json.loads(text)
 
 
 def _write_rpc(msg: dict[str, Any]) -> None:
+    """Write and flush one newline-delimited UTF-8 JSON-RPC message."""
     raw = json.dumps(msg, separators=(",", ":")).encode("utf-8")
-    sys.stdout.buffer.write(f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw)
+    sys.stdout.buffer.write(raw + b"\n")
     sys.stdout.buffer.flush()
 
 
