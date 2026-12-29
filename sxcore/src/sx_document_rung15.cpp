@@ -73,7 +73,7 @@ sx::ConnectorSpec spec_of(const Dictionary& args) {
     s.kind = to_std(String(args.get("connector", args.get("kind", String("dovetail")))));
     s.width = double(args.get("width", 12.0));
     s.depth = double(args.get("depth", 8.0));
-    s.neck = double(args.get("neck", 6.0));
+    s.waist = double(args.get("waist", 6.0));
     s.taper = double(args.get("taper", 3.0));
     s.height = double(args.get("height", 8.0));
     s.clearance_fit = to_std(String(args.get("clearance_fit", String("snug"))));

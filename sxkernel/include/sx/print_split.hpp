@@ -18,7 +18,7 @@ struct ConnectorSpec {
     std::string kind = "dovetail";  // dovetail | peg | dowel | snap | threaded | none
     double width = 12.0;
     double depth = 8.0;
-    double neck = 6.0;
+    double waist = 6.0;
     double taper = 3.0;
     double height = 8.0;
     std::string clearance_fit = "snug";

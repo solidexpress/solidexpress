@@ -22,7 +22,7 @@
       "args": {
         "width": "$param.width",
         "depth": "$param.depth",
-        "neck": "$param.neck",
+        "waist": "$param.neck",
         "taper": "$param.taper",
         "height": "$param.height",
         "clearance_fit": "$param.clearance_fit"

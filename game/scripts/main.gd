@@ -160,17 +160,11 @@ var _mode_popup: PopupMenu:
 		_ensure_ui_build()._mode_popup = v
 var _work_mode: WorkMode = WorkMode.MODEL
 const WORK_MODE_NAMES := {
-	WorkMode.MODEL: "Model",
-	WorkMode.DRAW: "Draw",
-	WorkMode.SHEET: "Sheet",
-	WorkMode.FORM: "Form",
-	WorkMode.CAM: "Cam",
-	WorkMode.SIM: "Sim",
-	WorkMode.PRINT: "Print",
+	WorkMode.MODEL: "Model", WorkMode.DRAW: "Draw", WorkMode.SHEET: "Sheet",
+	WorkMode.FORM: "Form", WorkMode.CAM: "Cam", WorkMode.SIM: "Sim", WorkMode.PRINT: "Print",
 }
 const WORK_MODE_BY_MENU: Array = [
-	WorkMode.MODEL, WorkMode.DRAW, WorkMode.SHEET, WorkMode.CAM, WorkMode.SIM, WorkMode.FORM,
-	WorkMode.PRINT,
+	WorkMode.MODEL, WorkMode.DRAW, WorkMode.SHEET, WorkMode.CAM, WorkMode.SIM, WorkMode.FORM, WorkMode.PRINT,
 ]
 var _edit_popup: PopupMenu
 var _recent_menu: PopupMenu

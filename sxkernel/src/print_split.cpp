@@ -155,17 +155,17 @@ bool report_fits(const PrintReport& r, const PrintSetup& s, double margin) {
            r.height <= s.bed_z - 2 * margin + 1e-6;
 }
 
-TopoDS_Shape make_dovetail_solid(const gp_Pnt& o, const gp_Dir& n, const gp_Dir& y, double neck,
+TopoDS_Shape make_dovetail_solid(const gp_Pnt& o, const gp_Dir& n, const gp_Dir& y, double waist,
                                  double tip, double depth, double height) {
     gp_Dir z = n.Crossed(y);
     auto at = [&](double xn, double yn, double zn) {
         return o.Translated(gp_Vec(n) * xn + gp_Vec(y) * yn + gp_Vec(z) * zn);
     };
     BRepBuilderAPI_MakePolygon poly;
-    poly.Add(at(0, -neck * 0.5, -height * 0.5));
+    poly.Add(at(0, -waist * 0.5, -height * 0.5));
     poly.Add(at(depth, -tip * 0.5, -height * 0.5));
     poly.Add(at(depth, tip * 0.5, -height * 0.5));
-    poly.Add(at(0, neck * 0.5, -height * 0.5));
+    poly.Add(at(0, waist * 0.5, -height * 0.5));
     poly.Close();
     if (!poly.IsDone()) return {};
     BRepBuilderAPI_MakeFace face(poly.Wire());
@@ -188,10 +188,10 @@ ConnectorSpec normalize_spec(ConnectorSpec s) {
     if (s.clearance_fit.empty()) s.clearance_fit = "snug";
     if (s.width < 1.0) s.width = 12.0;
     if (s.depth < 1.0) s.depth = 8.0;
-    if (s.neck < 0.5) s.neck = 6.0;
+    if (s.waist < 0.5) s.waist = 6.0;
     if (s.height < 1.0) s.height = 8.0;
     if (s.taper < 0.0) s.taper = 3.0;
-    if (s.width < s.neck) s.width = s.neck + 2.0 * std::max(0.5, s.taper);
+    if (s.width < s.waist) s.width = s.waist + 2.0 * std::max(0.5, s.taper);
     return s;
 }
 
@@ -204,17 +204,17 @@ bool apply_connector_pair(Document& doc, EntityId male_body, EntityId female_bod
     TopoDS_Shape male_s, female_s;
     double measured = clearance;
     if (s.kind == "peg" || s.kind == "dowel" || s.kind == "threaded") {
-        const double r = std::max(1.0, s.neck * 0.5);
+        const double r = std::max(1.0, s.waist * 0.5);
         male_s = make_peg_solid(o, n, y, r, s.depth);
         female_s = make_peg_solid(o, n, y, r + clearance, s.depth + clearance);
         measured = clearance;
     } else {
         // dovetail and snap (snap uses the same trapezoid as a preset)
         const double tip = s.width;
-        const double neck = s.neck;
-        male_s = make_dovetail_solid(o, n, y, neck, tip, s.depth, s.height);
+        const double waist = s.waist;
+        male_s = make_dovetail_solid(o, n, y, waist, tip, s.depth, s.height);
         female_s =
-            make_dovetail_solid(o, n, y, neck + 2 * clearance, tip + 2 * clearance,
+            make_dovetail_solid(o, n, y, waist + 2 * clearance, tip + 2 * clearance,
                                 s.depth + clearance, s.height + 2 * clearance);
         measured = clearance;
     }
@@ -252,7 +252,7 @@ EntityId add_dovetail_feature(Document& doc, const DovetailRequest& req) {
                 {"kind", s.kind},
                 {"width", s.width},
                 {"depth", s.depth},
-                {"neck", s.neck},
+                {"waist", s.waist},
                 {"taper", s.taper},
                 {"height", s.height},
                 {"clearance_fit", s.clearance_fit},
@@ -729,7 +729,7 @@ bool apply_print_connector(ApplyCtx& ctx) {
     if (spec.kind == "dovetail_connector") spec.kind = "dovetail";
     spec.width = params.value("width", 12.0);
     spec.depth = params.value("depth", 8.0);
-    spec.neck = params.value("neck", 6.0);
+    spec.waist = params.value("waist", 6.0);
     spec.taper = params.value("taper", 3.0);
     spec.height = params.value("height", 8.0);
     spec.clearance_fit = params.value("clearance_fit", "snug");
@@ -769,7 +769,7 @@ bool apply_print_connector(ApplyCtx& ctx) {
 
     TopoDS_Shape male_s, female_s;
     if (spec.kind == "peg" || spec.kind == "dowel" || spec.kind == "threaded") {
-        const double rad = std::max(1.0, spec.neck * 0.5);
+        const double rad = std::max(1.0, spec.waist * 0.5);
         male_s = make_peg_solid(o, n, y, rad, spec.height);
         shape::Placement plate;
         plate.origin = {o.X() + n.X() * spec.depth, o.Y() + n.Y() * spec.depth,
@@ -779,12 +779,12 @@ bool apply_print_connector(ApplyCtx& ctx) {
         TopoDS_Shape block = shape::make_box(spec.depth + 4.0, spec.width + 8.0, spec.height + 4.0);
         female_s = cut2(block, make_peg_solid(o, n, y, rad + clearance, spec.depth + clearance));
     } else {
-        male_s = make_dovetail_solid(o, n, y, spec.neck, spec.width, spec.depth, spec.height);
+        male_s = make_dovetail_solid(o, n, y, spec.waist, spec.width, spec.depth, spec.height);
         shape::Placement p;
         p.origin = {o.X() - 2.0, o.Y() - spec.width, o.Z() - spec.height};
         TopoDS_Shape block =
             shape::make_box(spec.depth + 6.0, spec.width * 2.0 + 4.0, spec.height * 2.0, p);
-        female_s = cut2(block, make_dovetail_solid(o, n, y, spec.neck + 2 * clearance,
+        female_s = cut2(block, make_dovetail_solid(o, n, y, spec.waist + 2 * clearance,
                                                    spec.width + 2 * clearance,
                                                    spec.depth + clearance, spec.height + 2 * clearance));
     }
@@ -795,7 +795,7 @@ bool apply_print_connector(ApplyCtx& ctx) {
     if (f.output_bodies.empty()) f.output_bodies.push_back(EntityId::generate());
     if (female_s.IsNull() || shape::volume(female_s) <= 1e-12) {
         put_body(doc, f.output_bodies[0],
-                 make_dovetail_solid(o, n, y, spec.neck + 2 * clearance, spec.width + 2 * clearance,
+                 make_dovetail_solid(o, n, y, spec.waist + 2 * clearance, spec.width + 2 * clearance,
                                      spec.depth, spec.height),
                  "Dovetail female");
     } else {

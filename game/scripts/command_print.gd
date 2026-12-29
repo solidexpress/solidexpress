@@ -15,7 +15,7 @@ func bind(owner: CommandBus) -> void:
 				a.call("body", "id"), a.call("bodies", "ids"), a.call("target", "id"),
 				a.call("margin_mm", "length", "mm"), a.call("connector", "enum"),
 				a.call("kind", "enum"), a.call("width", "length", "mm"),
-				a.call("depth", "length", "mm"), a.call("neck", "length", "mm"),
+				a.call("depth", "length", "mm"), a.call("waist", "length", "mm"),
 				a.call("taper", "length", "mm"), a.call("height", "length", "mm"),
 				a.call("clearance_fit", "enum"),
 			], "Split bodies that exceed the print bed and place mating connectors")
@@ -40,20 +40,20 @@ func bind(owner: CommandBus) -> void:
 			Callable(self, "_dovetail"), [
 				a.call("target", "id"), a.call("mate", "id"),
 				a.call("width", "length", "mm"), a.call("depth", "length", "mm"),
-				a.call("neck", "length", "mm"), a.call("taper", "length", "mm"),
+				a.call("waist", "length", "mm"), a.call("taper", "length", "mm"),
 				a.call("height", "length", "mm"), a.call("clearance_fit", "enum"),
 				a.call("origin", "point"), a.call("normal", "vector"),
 			], "Mating male/female dovetail")
 	bus._register("feature.peg_connector", "Model", "feature.peg_connector", "part",
 			Callable(self, "_peg"), [
 				a.call("target", "id"), a.call("mate", "id"),
-				a.call("neck", "length", "mm"), a.call("depth", "length", "mm"),
+				a.call("waist", "length", "mm"), a.call("depth", "length", "mm"),
 				a.call("height", "length", "mm"), a.call("clearance_fit", "enum"),
 			], "Mating peg and hole")
 	bus._register("feature.dowel_connector", "Model", "feature.dowel_connector", "part",
 			Callable(self, "_dowel"), [
 				a.call("target", "id"), a.call("mate", "id"),
-				a.call("neck", "length", "mm"), a.call("depth", "length", "mm"),
+				a.call("waist", "length", "mm"), a.call("depth", "length", "mm"),
 				a.call("clearance_fit", "enum"),
 			], "Mating dowel pin and hole")
 
