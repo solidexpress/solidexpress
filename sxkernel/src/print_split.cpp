@@ -1,5 +1,6 @@
 #include "sx/print_split.hpp"
 
+#include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
 #include <BRepBndLib.hxx>
@@ -7,9 +8,12 @@
 #include <BRepBuilderAPI_MakePolygon.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
 #include <Bnd_Box.hxx>
+#include <TopExp.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Vec.hxx>
+
+#include "sx/occt_types.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -21,7 +25,6 @@
 #include "sx/print.hpp"
 #include "sx/print_profile.hpp"
 #include "sx/shape_utils.hpp"
-#include "sx/split_body.hpp"
 
 namespace sx {
 namespace {
@@ -60,6 +63,79 @@ measure::BBox box_of(const Document& doc, const EntityId& id) {
 std::array<double, 3> centroid_of(const measure::BBox& b) {
     return {(b.min[0] + b.max[0]) * 0.5, (b.min[1] + b.max[1]) * 0.5,
             (b.min[2] + b.max[2]) * 0.5};
+}
+
+gp_Dir perp_of(const gp_Dir& n) {
+    const gp_Dir ref = (std::abs(n.Dot(gp_Dir(0, 0, 1))) < 0.9) ? gp_Dir(0, 0, 1) : gp_Dir(1, 0, 0);
+    return n.Crossed(ref);
+}
+
+std::vector<TopoDS_Shape> unique_solids(const TopoDS_Shape& s) {
+    std::vector<TopoDS_Shape> out;
+    if (s.IsNull()) return out;
+    sx::occt::ShapeIndexedMap map;
+    TopExp::MapShapes(s, TopAbs_SOLID, map);
+    for (int i = 1; i <= map.Extent(); ++i) {
+        const TopoDS_Shape& solid = map.FindKey(i);
+        if (solid.IsNull() || std::abs(shape::volume(solid)) < 1e-9) continue;
+        out.push_back(solid);
+    }
+    return out;
+}
+
+// Live boolean split (no timeline feature) so later cuts do not regenerate a
+// Split that still names a consumed command-stack body.
+bool live_split_plane(Document& doc, EntityId target, const gp_Pnt& origin, const gp_Dir& normal,
+                      std::vector<EntityId>* pieces, std::string* err) {
+    const Body* tb = doc.body(target);
+    if (!tb || tb->shape.IsNull()) {
+        if (err) *err = "target body not found";
+        return false;
+    }
+    Bnd_Box box;
+    BRepBndLib::Add(tb->shape, box);
+    if (box.IsVoid()) {
+        if (err) *err = "invalid split plane";
+        return false;
+    }
+    double x0, y0, z0, x1, y1, z1;
+    box.Get(x0, y0, z0, x1, y1, z1);
+    const double diag = std::hypot(x1 - x0, std::hypot(y1 - y0, z1 - z0));
+    const double span = std::max(diag * 4.0, 50.0);
+    const gp_Dir x = perp_of(normal);
+    const gp_Dir y = normal.Crossed(x);
+    const gp_Pnt corner = origin.Translated(gp_Vec(x) * (-span) + gp_Vec(y) * (-span));
+    shape::Placement pl;
+    pl.origin = {corner.X(), corner.Y(), corner.Z()};
+    pl.z_dir = {normal.X(), normal.Y(), normal.Z()};
+    pl.x_dir = {x.X(), x.Y(), x.Z()};
+    TopoDS_Shape tool = shape::make_box(2.0 * span, 2.0 * span, span, pl);
+    BRepAlgoAPI_Common common(tb->shape, tool);
+    BRepAlgoAPI_Cut cut(tb->shape, tool);
+    if (!common.IsDone() || !cut.IsDone()) {
+        if (err) *err = "split boolean failed";
+        return false;
+    }
+    auto pos = unique_solids(common.Shape());
+    auto neg = unique_solids(cut.Shape());
+    if (pos.empty() || neg.empty()) {
+        if (err) *err = "cutter does not intersect the body";
+        return false;
+    }
+    std::string base = tb->name.empty() ? "piece" : tb->name;
+    doc.remove_body(target);
+    std::vector<std::pair<double, TopoDS_Shape>> ordered;
+    for (const auto& s : pos) ordered.push_back({shape::center_of_mass(s)[0], s});
+    for (const auto& s : neg) ordered.push_back({shape::center_of_mass(s)[0], s});
+    std::sort(ordered.begin(), ordered.end(),
+              [](const auto& a, const auto& b) { return a.first < b.first; });
+    if (pieces) pieces->clear();
+    int n = 1;
+    for (const auto& item : ordered) {
+        EntityId id = doc.add_body(item.second, base + " " + std::to_string(n++));
+        if (pieces) pieces->push_back(id);
+    }
+    return pieces && pieces->size() >= 2;
 }
 
 bool piece_fits(const measure::BBox& b, const PrintSetup& s, double margin) {
@@ -248,21 +324,27 @@ bool insert_auto_split_for_bed(Document& doc, const AutoSplitRequest& req, AutoS
     const ConnectorSpec spec = normalize_spec(req.connector);
     const double clearance = doc.active_fit_profile().fit_mm(spec.clearance_fit);
 
-    auto collect = [&]() {
-        std::vector<EntityId> ids = req.targets;
-        if (ids.empty()) ids = doc.body_ids();
-        std::sort(ids.begin(), ids.end(), [](const EntityId& a, const EntityId& b) {
+    std::vector<EntityId> live = req.targets;
+    if (live.empty()) live = doc.body_ids();
+    auto sort_live = [&]() {
+        live.erase(std::remove_if(live.begin(), live.end(),
+                                  [&](const EntityId& id) {
+                                      const Body* b = doc.body(id);
+                                      return !b || b->shape.IsNull();
+                                  }),
+                   live.end());
+        std::sort(live.begin(), live.end(), [](const EntityId& a, const EntityId& b) {
             return a.str() < b.str();
         });
-        return ids;
     };
+    sort_live();
 
     int splits = 0;
     while (splits < 8) {
         EntityId overflow;
         int axis = 0;
         double cut_at = 0;
-        for (const auto& id : collect()) {
+        for (const auto& id : live) {
             const Body* b = doc.body(id);
             if (!b || b->shape.IsNull()) continue;
             const PrintReport pr = body_print(doc, id);
@@ -289,42 +371,51 @@ bool insert_auto_split_for_bed(Document& doc, const AutoSplitRequest& req, AutoS
         }
         if (overflow.is_null()) break;
 
-        SplitRequest sr;
-        sr.target = overflow;
-        sr.cutter = "plane";
-        sr.plane_point = {0, 0, 0};
-        sr.plane_point[static_cast<size_t>(axis)] = cut_at;
-        sr.plane_normal = {0, 0, 0};
-        sr.plane_normal[static_cast<size_t>(axis)] = 1;
-        sr.keep = "both";
-        SplitResult split;
-        if (!insert_split_body(doc, sr, &split) || split.piece_ids.size() < 2) {
+        gp_Pnt origin(0, 0, 0);
+        gp_Dir n(0, 0, 1);
+        if (axis == 0) {
+            origin = gp_Pnt(cut_at, 0, 0);
+            n = gp_Dir(1, 0, 0);
+        } else if (axis == 1) {
+            origin = gp_Pnt(0, cut_at, 0);
+            n = gp_Dir(0, 1, 0);
+        } else {
+            origin = gp_Pnt(0, 0, cut_at);
+            n = gp_Dir(0, 0, 1);
+        }
+        std::vector<EntityId> piece_ids;
+        std::string split_err;
+        if (!live_split_plane(doc, overflow, origin, n, &piece_ids, &split_err) ||
+            piece_ids.size() < 2) {
             r.code = "print.split_failed";
-            r.message = split.message.empty() ? "auto-split failed" : split.message;
+            r.message = split_err.empty() ? "auto-split failed" : split_err;
             if (err) *err = r.message;
             return false;
         }
-        r.cut_planes.push_back({sr.plane_point[0], sr.plane_point[1], sr.plane_point[2],
-                                sr.plane_normal[0], sr.plane_normal[1], sr.plane_normal[2]});
+        r.cut_planes.push_back(
+            {origin.X(), origin.Y(), origin.Z(), n.X(), n.Y(), n.Z()});
         ++splits;
+        live.erase(std::remove(live.begin(), live.end(), overflow), live.end());
+        for (const auto& pid : piece_ids) live.push_back(pid);
+        sort_live();
 
         if (spec.kind != "none") {
-            auto a_bb = box_of(doc, split.piece_ids[0]);
-            auto b_bb = box_of(doc, split.piece_ids[1]);
+            auto a_bb = box_of(doc, piece_ids[0]);
+            auto b_bb = box_of(doc, piece_ids[1]);
             const auto ca = centroid_of(a_bb);
             const auto cb = centroid_of(b_bb);
             const double na = ca[static_cast<size_t>(axis)];
             const double nb = cb[static_cast<size_t>(axis)];
-            EntityId male = split.piece_ids[0];
-            EntityId female = split.piece_ids[1];
-            gp_Dir n(sr.plane_normal[0], sr.plane_normal[1], sr.plane_normal[2]);
+            EntityId male = piece_ids[0];
+            EntityId female = piece_ids[1];
+            gp_Dir n_conn = n;
             if (na > nb) {
                 std::swap(male, female);
             } else {
-                n.Reverse();
+                n_conn.Reverse();
             }
-            // n points from male toward female.
-            gp_Pnt o(sr.plane_point[0], sr.plane_point[1], sr.plane_point[2]);
+            // n_conn points from male toward female.
+            gp_Pnt o = origin;
             const double ymin = std::max(a_bb.min[1], b_bb.min[1]);
             const double ymax = std::min(a_bb.max[1], b_bb.max[1]);
             const double zmin = std::max(a_bb.min[2], b_bb.min[2]);
@@ -332,7 +423,7 @@ bool insert_auto_split_for_bed(Document& doc, const AutoSplitRequest& req, AutoS
             o.SetY(0.5 * (ymin + ymax));
             o.SetZ(0.5 * (zmin + zmax));
             ConnectorPairInfo info;
-            if (apply_connector_pair(doc, male, female, o, n, spec, clearance, &info)) {
+            if (apply_connector_pair(doc, male, female, o, n_conn, spec, clearance, &info)) {
                 r.connectors.push_back(info);
             }
         }
@@ -340,7 +431,8 @@ bool insert_auto_split_for_bed(Document& doc, const AutoSplitRequest& req, AutoS
 
     r.cut_count = splits;
     r.all_fit_bed = true;
-    for (const auto& id : collect()) {
+    sort_live();
+    for (const auto& id : live) {
         const Body* b = doc.body(id);
         if (!b || b->shape.IsNull()) continue;
         auto bb = box_of(doc, id);
@@ -407,22 +499,18 @@ bool insert_colour_bands(Document& doc, const ColourSplitRequest& req, ColourSpl
             if (!cb) break;
             auto cbb = box_of(doc, current);
             if (zcut <= cbb.min[2] + 1e-6 || zcut >= cbb.max[2] - 1e-6) continue;
-            SplitRequest sr;
-            sr.target = current;
-            sr.cutter = "plane";
-            sr.plane_point = {0, 0, zcut};
-            sr.plane_normal = {0, 0, 1};
-            sr.keep = "both";
-            SplitResult split;
-            if (!insert_split_body(doc, sr, &split) || split.piece_ids.size() < 2) {
+            std::vector<EntityId> piece_ids;
+            std::string split_err;
+            if (!live_split_plane(doc, current, gp_Pnt(0, 0, zcut), gp_Dir(0, 0, 1), &piece_ids,
+                                  &split_err) ||
+                piece_ids.size() < 2) {
                 r.code = "print.colour_split_failed";
-                r.message = split.message.empty() ? "colour split failed" : split.message;
+                r.message = split_err.empty() ? "colour split failed" : split_err;
                 if (err) *err = r.message;
                 return false;
             }
-            // Keep the lower piece in produced; continue splitting the upper.
-            EntityId lower = split.piece_ids[0];
-            EntityId upper = split.piece_ids[1];
+            EntityId lower = piece_ids[0];
+            EntityId upper = piece_ids[1];
             auto lb = box_of(doc, lower);
             auto ub = box_of(doc, upper);
             if (centroid_of(lb)[2] > centroid_of(ub)[2]) std::swap(lower, upper);

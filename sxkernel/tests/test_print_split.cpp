@@ -164,6 +164,26 @@ TEST_CASE("printable checklist fits_bed before and after split", "[print_split][
     CHECK(after.steps.size() == 6);
 }
 
+TEST_CASE("auto-split then colour bands on command-like bodies", "[print_split][rung15]") {
+    Document doc;
+    PrintSetup ps;
+    ps.bed_x = 50;
+    ps.bed_y = 50;
+    ps.bed_z = 50;
+    doc.set_print_setup(ps);
+    const EntityId body = doc.add_body(shape::make_box(80, 20, 12), "sign");
+    AutoSplitRequest split_req;
+    split_req.targets = {body};
+    split_req.connector.kind = "none";
+    AutoSplitResult split;
+    REQUIRE(insert_auto_split_for_bed(doc, split_req, &split));
+    ColourSplitRequest creq;
+    creq.bands = 3;
+    ColourSplitResult cr;
+    REQUIRE(insert_colour_bands(doc, creq, &cr));
+    CHECK(cr.colour_count >= 3);
+}
+
 TEST_CASE("sign 1.5x P1S bed splits to two bed-fitting pieces", "[print_split][rung15]") {
     Document doc;
     PrintSetup ps;
