@@ -16,7 +16,7 @@ The profile has no `running` or `tight`. Leaf gap uses fit `free` (0.30 mm). Con
 
 ## Geometry that keeps 0–180° clear
 
-Full-width plates through the knuckle cylinder clash at 90° (~90–250 mm³). Each leaf is bored along the hinge axis (radii `R` and `R + free`) and gets alternating male cones plus a half-space neck. Revolute `z_dir` is **−Y** so positive travel lifts the +X leaf off the bed; +Y would rotate it into the bed.
+Full-width plates through the knuckle cylinder clash at 90° (~90–250 mm³). Each leaf is bored along the hinge axis (radii `R` and `R + free`) and gets alternating male cones plus a half-space collar. Revolute `z_dir` is **−Y** so positive travel lifts the +X leaf off the bed; +Y would rotate it into the bed.
 
 ## Known skips
 

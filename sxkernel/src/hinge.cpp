@@ -344,17 +344,17 @@ bool build_cones(Document& doc, const HingeParams& p, HingeResult* out, std::str
             if (err) *err = "cone failed";
             return false;
         }
-        // Half-space neck so the cone still joins a plate whose bore is
+        // Half-space collar so the cone still joins a plate whose bore is
         // larger than the male radius (leaf B) or sits on the −X / +X side.
-        shape::Placement neck_p;
+        shape::Placement collar_p;
         if (i % 2 == 0) {
-            neck_p.origin = {-R - 1.0, y0, 0.0};
-            male = fuse_ok(male, shape::make_box(R + 1.0 - leaf_gap, h, p.leaf_thickness_mm + 0.4, neck_p),
-                           err, "neck A");
+            collar_p.origin = {-R - 1.0, y0, 0.0};
+            male = fuse_ok(male, shape::make_box(R + 1.0 - leaf_gap, h, p.leaf_thickness_mm + 0.4, collar_p),
+                           err, "collar A");
         } else {
-            neck_p.origin = {leaf_gap, y0, 0.0};
-            male = fuse_ok(male, shape::make_box(R + 1.0, h, p.leaf_thickness_mm + 0.4, neck_p),
-                           err, "neck B");
+            collar_p.origin = {leaf_gap, y0, 0.0};
+            male = fuse_ok(male, shape::make_box(R + 1.0, h, p.leaf_thickness_mm + 0.4, collar_p),
+                           err, "collar B");
         }
         if (male.IsNull()) return false;
         if (i % 2 == 0) {
