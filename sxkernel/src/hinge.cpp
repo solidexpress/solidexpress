@@ -474,7 +474,7 @@ bool apply_bed_chamfer(Document& doc, const HingeParams& p, HingeResult* out, st
             cmd.execute(doc);
         } catch (const std::exception& ex) {
             if (err) *err = ex.what();
-            // Non-fatal: still a printable hinge; walk uses hinge.build.
+            // Non-fatal: still a printable hinge.
         }
     }
     out->bed_edges = print_bed_edges(doc);
