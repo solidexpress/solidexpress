@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.8 — 2026-12-29
+
+- Parameter sheet and customizer, with the `sx_customize_cli` command-line tool (#321).
+- Unified per-platform archives including the headless no-GUI MCP server, plus `.mcpb` bundles and `server.json` for the Official MCP Registry (#322).
+- Core kernel, diagnostics, command, import/export, custom 3MF printing, simulation, and custom feature improvements.
+- Rungs 9 through 13, including the print-in-place hinge (#323), and split body with in-context multi-part design (#324).
+
 ## 0.1.7 — 2026-12-18
 
 - UBC ELEC391 Exercise 4 pipeline assembly (ladder rung 8, PR #286) is now fully makeable end to end, with all 8 walks passing cleanly (77/44/46/32/36/46/46/48, 0 failures), 268/0 Godot headless checks, and 516/0 kernel checks.
