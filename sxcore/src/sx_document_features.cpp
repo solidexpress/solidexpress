@@ -91,6 +91,7 @@ static Dictionary op_result_to_dict(const sx::OpResult& r) {
     for (const auto& id : r.ids) ids.push_back(to_gd(id.str()));
     out["ids"] = ids;
     out["message"] = to_gd(r.message);
+    out["code"] = to_gd(r.code);
     out["solver"] = to_gd(r.solver);
     return out;
 }
@@ -136,6 +137,21 @@ Array SxDocument::graph_features() const {
         d["suppressed"] = f.suppressed;
         d["params"] = to_gd(f.params.dump());
         d["output_body"] = f.output_body.is_null() ? String() : to_gd(f.output_body.str());
+        PackedStringArray extras;
+        for (const auto& id : f.output_bodies) extras.push_back(to_gd(id.str()));
+        d["output_bodies"] = extras;
+        d["cutter_id"] = f.params.contains("cutter_id") && f.params["cutter_id"].is_string()
+                             ? to_gd(f.params["cutter_id"].get<std::string>())
+                             : String();
+        d["mode"] = f.params.contains("mode") && f.params["mode"].is_string()
+                        ? to_gd(f.params["mode"].get<std::string>())
+                        : String();
+        d["fit"] = f.params.contains("fit") && f.params["fit"].is_string()
+                       ? to_gd(f.params["fit"].get<std::string>())
+                       : String();
+        d["source"] = f.params.contains("source") && f.params["source"].is_string()
+                          ? to_gd(f.params["source"].get<std::string>())
+                          : String();
         const bool failed = !last_failed_fid_.empty() && f.id.str() == last_failed_fid_;
         d["failed"] = failed;
         d["error"] = failed ? to_gd(last_graph_error_) : String();

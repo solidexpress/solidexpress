@@ -29,6 +29,8 @@
 #include "sx/document.hpp"
 #include "sx/entity.hpp"
 #include "sx/features.hpp"
+#include "sx/in_context.hpp"
+#include "sx/xref.hpp"
 #include "sx/joints.hpp"
 #include "sx/mates.hpp"
 #include "sx/materials.hpp"
@@ -218,6 +220,14 @@ nlohmann::json feature_json(const Feature& f) {
     j["error"] = "";
     j["warning"] = "";
     j["output_body"] = f.output_body.is_null() ? "" : f.output_body.str();
+    nlohmann::json extras = nlohmann::json::array();
+    for (const auto& id : f.output_bodies) extras.push_back(id.str());
+    j["output_bodies"] = extras;
+    if (f.params.contains("cutter_id")) j["cutter_id"] = f.params["cutter_id"];
+    if (f.params.contains("piece_ids")) j["piece_ids"] = f.params["piece_ids"];
+    if (f.params.contains("source")) j["source"] = f.params["source"];
+    if (f.params.contains("mode")) j["mode"] = f.params["mode"];
+    if (f.params.contains("fit")) j["fit"] = f.params["fit"];
     return j;
 }
 
@@ -511,6 +521,22 @@ nlohmann::json describe_document(const Document& doc, bool compact) {
     for (const auto& id : print_bed_edges(doc)) bed_e.push_back(id.str());
     out["print_bed_edges"] = bed_e;
     out["materials"] = materials::list_json();
+    nlohmann::json xrefs = nlohmann::json::array();
+    for (const auto& c : doc.contexts()) {
+        xrefs.push_back({{"id", c.id.str()},
+                         {"name", c.name},
+                         {"source_body", c.source_body.str()},
+                         {"consumer_feature", c.consumer_feature.str()},
+                         {"stale", is_context_stale(doc, c.id)},
+                         {"mode", "snapshot"}});
+    }
+    out["contexts"] = xrefs;
+    nlohmann::json links = nlohmann::json::array();
+    for (const auto& L : doc.in_context_links()) {
+        auto st = in_context_status(doc, L.id);
+        links.push_back(in_context_status_json(st));
+    }
+    out["in_context"] = links;
     return out;
 }
 

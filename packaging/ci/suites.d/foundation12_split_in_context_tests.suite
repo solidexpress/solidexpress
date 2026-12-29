@@ -1,0 +1,4 @@
+script=tests/run_foundation12_split_in_context_tests.gd
+tier=ci
+timeout=180
+render=dummy

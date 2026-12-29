@@ -829,6 +829,42 @@ void Document::restore_context(ContextSnapshot&& c) {
     bump_revision();
 }
 
+EntityId Document::add_in_context_link(InContextLink link) {
+    if (link.id.is_null()) link.id = EntityId::generate();
+    const EntityId id = link.id;
+    in_context_links_.push_back(std::move(link));
+    bump_revision();
+    return id;
+}
+
+bool Document::remove_in_context_link(const EntityId& id) {
+    for (size_t i = 0; i < in_context_links_.size(); ++i) {
+        if (in_context_links_[i].id == id) {
+            in_context_links_.erase(in_context_links_.begin() + static_cast<long>(i));
+            bump_revision();
+            return true;
+        }
+    }
+    return false;
+}
+
+const InContextLink* Document::in_context_link(const EntityId& id) const {
+    for (const auto& c : in_context_links_)
+        if (c.id == id) return &c;
+    return nullptr;
+}
+
+InContextLink* Document::in_context_link_mut(const EntityId& id) {
+    for (auto& c : in_context_links_)
+        if (c.id == id) return &c;
+    return nullptr;
+}
+
+void Document::restore_in_context_link(InContextLink&& c) {
+    in_context_links_.push_back(std::move(c));
+    bump_revision();
+}
+
 EntityId Document::add_drawing_sheet(DrawingSheetDoc sheet) {
     if (sheet.id.is_null()) sheet.id = EntityId::generate();
     const EntityId id = sheet.id;

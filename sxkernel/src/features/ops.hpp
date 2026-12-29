@@ -56,12 +56,14 @@ struct ApplyCtx {
 
     bool fail(const std::string& msg,
               ResultState state = ResultState::DidntConverge,
-              std::vector<EntityId> ids = {}) const {
+              std::vector<EntityId> ids = {},
+              std::string code = {}) const {
         if (err) *err = feature.name + ": " + msg;
         OpResult r;
         r.state = state;
         r.ids = std::move(ids);
         r.message = msg;
+        r.code = std::move(code);
         graph.set_last_result(std::move(r));
         return false;
     }
@@ -95,11 +97,13 @@ bool apply_flange(ApplyCtx& ctx);
 bool apply_knit(ApplyCtx& ctx);
 bool apply_frame_member(ApplyCtx& ctx);
 bool apply_in_context(ApplyCtx& ctx);
+bool apply_in_context_kind(ApplyCtx& ctx);
 bool apply_convert_sheet(ApplyCtx& ctx);
 bool apply_user_feature(ApplyCtx& ctx);
 bool apply_datum(ApplyCtx& ctx);
 bool apply_noop(ApplyCtx& ctx);
 bool apply_clearance_gauge(ApplyCtx& ctx);
+bool apply_split_body(ApplyCtx& ctx);
 
 inline constexpr double k_hole_nudge = 1.0;
 inline constexpr double k_hole_through = 1e6;

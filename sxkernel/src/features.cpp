@@ -94,6 +94,7 @@ bool no_target(const Feature& f) { return !f.params.contains("target"); }
 bool user_no_target(const Feature& f) {
     return !f.params.contains("target") || f.params.value("target", "").empty();
 }
+bool in_context_body(const Feature& f) { return f.params.value("kind", "pad") != "link"; }
 
 }  // namespace
 
@@ -127,13 +128,14 @@ const FeatureTypeInfo kFeatureTypes[] = {
     {FeatureType::Knit, "knit", never_body},
     {FeatureType::ReplaceFace, "replace_face", never_body},
     {FeatureType::FrameMember, "frame_member", always_body},
-    {FeatureType::InContext, "in_context", always_body},
+    {FeatureType::InContext, "in_context", in_context_body},
     {FeatureType::ConvertSheet, "convert_sheet", never_body},
     {FeatureType::UserFeature, "user_feature", user_no_target},
     {FeatureType::Weld, "weld", never_body},
     {FeatureType::Sketch3D, "sketch3d", never_body},
     {FeatureType::Datum, "datum", never_body},
     {FeatureType::ClearanceGauge, "clearance_gauge", always_body},
+    {FeatureType::SplitBody, "split_body", always_body},
 };
 
 static_assert(sizeof(kFeatureTypes) / sizeof(kFeatureTypes[0]) == kFeatureTypeCount);
@@ -286,7 +288,8 @@ bool FeatureGraph::has_dependents(const EntityId& id) const {
             continue;
         }
         if (!found_self) continue;
-        for (const char* key : {"sketch", "target", "tool", "path_feature"}) {
+        for (const char* key : {"sketch", "target", "tool", "path_feature", "cutter_feature",
+                                "cutter_body", "datum_id", "source", "context"}) {
             if (f.params.contains(key) && f.params[key].is_string() &&
                 f.params[key].get<std::string>() == needle)
                 return true;
@@ -1207,6 +1210,7 @@ bool FeatureGraph::apply(Document& doc, Feature& f,
             apply_noop,
             apply_datum,
             apply_clearance_gauge,
+            apply_split_body,
         };
         static_assert(sizeof(kApplyHandlers) / sizeof(kApplyHandlers[0]) == kFeatureTypeCount);
         const auto idx = static_cast<size_t>(f.type);

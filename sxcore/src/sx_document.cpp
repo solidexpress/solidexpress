@@ -387,6 +387,14 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("graph_add_in_context", "context_id", "a", "b"),
                          &SxDocument::graph_add_in_context);
     ClassDB::bind_method(D_METHOD("context_list"), &SxDocument::context_list);
+    ClassDB::bind_method(D_METHOD("split_body", "args"), &SxDocument::split_body);
+    ClassDB::bind_method(D_METHOD("update_split_cutter", "feature", "patch"),
+                         &SxDocument::update_split_cutter);
+    ClassDB::bind_method(D_METHOD("in_context_link", "args"), &SxDocument::in_context_link);
+    ClassDB::bind_method(D_METHOD("in_context_lip", "args"), &SxDocument::in_context_lip);
+    ClassDB::bind_method(D_METHOD("in_context_status_query", "id"),
+                         &SxDocument::in_context_status_query);
+    ClassDB::bind_method(D_METHOD("in_context_update", "id"), &SxDocument::in_context_update);
     ClassDB::bind_method(D_METHOD("ensure_drawing_sheet"), &SxDocument::ensure_drawing_sheet);
     ClassDB::bind_method(D_METHOD("add_drawing_dim", "entity_a", "entity_b"),
                          &SxDocument::add_drawing_dim, DEFVAL(String()));
