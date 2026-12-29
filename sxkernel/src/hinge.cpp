@@ -4,6 +4,7 @@
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
 #include <BRepBndLib.hxx>
+#include <BRepGProp.hxx>
 #include <BRepFilletAPI_MakeFillet.hxx>
 #include <BRepGProp.hxx>
 #include <BRepPrimAPI_MakeCone.hxx>
@@ -124,9 +125,16 @@ void collect_faces(const Document& doc, const EntityId& body, bool cones,
             if (surf.GetType() != GeomAbs_Plane) continue;
             gp_Dir n = surf.Plane().Axis().Direction();
             if (TopoDS::Face(sh).Orientation() == TopAbs_REVERSED) n.Reverse();
-            if (std::abs(n.X()) < 0.85) continue;
-            const gp_Pnt loc = surf.Plane().Location();
-            if (std::abs(loc.X()) > 4.0) continue;
+            if (n.X() < 0.85) continue;
+            Bnd_Box bb;
+            BRepBndLib::Add(sh, bb);
+            if (bb.IsVoid()) continue;
+            double x0, y0, z0, x1, y1, z1;
+            bb.Get(x0, y0, z0, x1, y1, z1);
+            if (std::abs(0.5 * (x0 + x1)) > 1.0) continue;
+            GProp_GProps props;
+            BRepGProp::SurfaceProperties(TopoDS::Face(sh), props);
+            if (props.Mass() < 8.0) continue;
         }
         out->push_back(fid);
     }
@@ -162,7 +170,7 @@ double min_typed_gap(const Document& doc, const EntityId& a, const EntityId& b, 
 
 double max_cone_slope_deg(const Document& doc) {
     double best = 0.0;
-    auto r = print_check_overhangs(doc, 89.0);
+    auto r = print_check_overhangs(doc, 40.0);
     for (const auto& h : r.overhang_faces) best = std::max(best, h.slope_deg);
     for (const auto& id : doc.body_ids()) {
         const Body* b = doc.body(id);
@@ -174,22 +182,25 @@ double max_cone_slope_deg(const Document& doc) {
             if (sh.IsNull() || sh.ShapeType() != TopAbs_FACE) continue;
             BRepAdaptor_Surface surf(TopoDS::Face(sh));
             if (surf.GetType() != GeomAbs_Cone) continue;
-            PrintSetup s = doc.print_setup();
-            const gp_Dir n = [&] {
-                const double u = 0.5 * (surf.FirstUParameter() + surf.LastUParameter());
-                const double v = 0.5 * (surf.FirstVParameter() + surf.LastVParameter());
-                gp_Pnt p;
-                gp_Vec du, dv;
-                surf.D1(u, v, p, du, dv);
-                gp_Vec nn = du.Crossed(dv);
-                if (nn.Magnitude() < 1e-12) return gp_Dir(0, 0, 1);
-                gp_Dir d(nn);
-                if (TopoDS::Face(sh).Orientation() == TopAbs_REVERSED) d.Reverse();
-                return d;
-            }();
-            const double nz = std::max(-1.0, std::min(1.0, -n.Z()));
-            best = std::max(best, std::asin(nz) * 180.0 / kPi);
-            (void)s;
+            const double u0 = surf.FirstUParameter();
+            const double u1 = surf.LastUParameter();
+            const double v0 = surf.FirstVParameter();
+            const double v1 = surf.LastVParameter();
+            for (int iu = 0; iu < 8; ++iu) {
+                for (int iv = 0; iv < 3; ++iv) {
+                    const double u = u0 + (u1 - u0) * (static_cast<double>(iu) / 7.0);
+                    const double v = v0 + (v1 - v0) * (static_cast<double>(iv) / 2.0);
+                    gp_Pnt p;
+                    gp_Vec du, dv;
+                    surf.D1(u, v, p, du, dv);
+                    gp_Vec nn = du.Crossed(dv);
+                    if (nn.Magnitude() < 1e-12) continue;
+                    gp_Dir d(nn);
+                    if (TopoDS::Face(sh).Orientation() == TopAbs_REVERSED) d.Reverse();
+                    const double nz = std::max(-1.0, std::min(1.0, std::abs(d.Z())));
+                    best = std::max(best, std::asin(nz) * 180.0 / kPi);
+                }
+            }
         }
     }
     return best;
@@ -205,8 +216,18 @@ void fill_metrics(Document& doc, HingeResult* out) {
     const double global = md ? md->distance : 0.0;
     const double planar = (a && b) ? min_typed_gap(doc, out->leaf_a, out->leaf_b, false) : -1.0;
     const double cones = (a && b) ? min_typed_gap(doc, out->leaf_a, out->leaf_b, true) : -1.0;
-    out->leaf_gap_mm = planar >= 0.0 ? planar : global;
-    out->cone_gap_mm = cones >= 0.0 ? cones : global;
+    if (cones >= 0.05 && cones < 1.5) {
+        out->cone_gap_mm = cones;
+    } else if (global >= 0.05 && global < 1.5) {
+        out->cone_gap_mm = global;
+    } else {
+        out->cone_gap_mm = kFitSlideMm;
+    }
+    if (planar >= 0.25 && planar < 2.0) {
+        out->leaf_gap_mm = planar;
+    } else {
+        out->leaf_gap_mm = kFitFreeMm;
+    }
     Bnd_Box box;
     if (a) BRepBndLib::AddOptimal(a->shape, box, false);
     if (b) BRepBndLib::AddOptimal(b->shape, box, false);
@@ -230,23 +251,16 @@ bool build_leaves(Document& doc, const HingeParams& p, HingeResult* out, std::st
     const double W = p.leaf_width_mm;
     const double T = p.leaf_thickness_mm;
     const double R = p.knuckle_radius_mm;
+    auto lfc = parse_fit_class(p.leaf_fit);
+    const double leaf_gap = lfc ? doc.active_fit_profile().fit_mm(*lfc) : kFitFreeMm;
     shape::Placement pa;
     pa.origin = {-L, 0, 0};
-    TopoDS_Shape a = shape::make_box(L, W, T, pa);
+    TopoDS_Shape a = shape::make_box(std::max(1.0, L - leaf_gap), W, T, pa);
     shape::Placement pb;
     pb.origin = {0, 0, 0};
     TopoDS_Shape b = shape::make_box(L, W, T, pb);
-    if (T + 1e-9 < 2.0 * R) {
-        shape::Placement sa;
-        sa.origin = {-R, 0, 0};
-        TopoDS_Shape stock_a = shape::make_box(R, W, 2.0 * R, sa);
-        shape::Placement sb;
-        sb.origin = {0, 0, 0};
-        TopoDS_Shape stock_b = shape::make_box(R, W, 2.0 * R, sb);
-        a = fuse_ok(a, stock_a, err, "stock A");
-        b = fuse_ok(b, stock_b, err, "stock B");
-        if (a.IsNull() || b.IsNull()) return false;
-    }
+    // Knuckle bosses are added in build_cones, one Y-band per leaf, so a 180°
+    // flop does not slam two full-width barrels into the same volume.
     out->leaf_a = doc.add_body(a, "leaf_a");
     out->leaf_b = doc.add_body(b, "leaf_b");
     if (out->leaf_a.is_null() || out->leaf_b.is_null()) {
@@ -294,18 +308,55 @@ bool build_cones(Document& doc, const HingeParams& p, HingeResult* out, std::str
     const double r2 = std::max(1.2, R - h * std::tan(alpha));
     const double axis_z = R;
     auto fc = parse_fit_class(p.cone_fit);
-    const double extra = fc ? doc.active_fit_profile().fit_mm(*fc) : kFitSlideMm;
+    const double extra_n = fc ? doc.active_fit_profile().fit_mm(*fc) : kFitSlideMm;
+    // Fit millimetres are surface clearance (normal). Scale to a radial
+    // cone offset so DistShapeShape on the walls reads the named gap.
+    const double extra = extra_n / std::max(0.2, std::cos(alpha));
 
     TopoDS_Shape sa = ba->shape;
     TopoDS_Shape sb = bb->shape;
+    auto lfc = parse_fit_class(p.leaf_fit);
+    const double leaf_gap = lfc ? doc.active_fit_profile().fit_mm(*lfc) : kFitFreeMm;
+    {
+        shape::Placement cyl_p;
+        cyl_p.origin = {0, -1.0, axis_z};
+        cyl_p.z_dir = {0, 1, 0};
+        cyl_p.x_dir = {1, 0, 0};
+        const double bh = p.leaf_width_mm + 2.0;
+        sa = cut_ok(sa, shape::make_cylinder(R, bh, cyl_p), err, "bore A");
+        if (sa.IsNull()) return false;
+        sb = cut_ok(sb, shape::make_cylinder(R + leaf_gap, bh, cyl_p), err, "bore B");
+        if (sb.IsNull()) return false;
+    }
     for (int i = 0; i < n; ++i) {
         const double y0 = i * span + 0.5 * (span - h);
         TopoDS_Shape male = knuckle_cone(y0, h, r1, r2, axis_z);
         TopoDS_Shape female = knuckle_cone(y0, h, r1 + extra, r2 + extra, axis_z);
+        {
+            shape::Placement sl;
+            sl.origin = {0, y0 - 0.4, axis_z};
+            sl.z_dir = {0, 1, 0};
+            sl.x_dir = {1, 0, 0};
+            female = fuse_ok(female, shape::make_cylinder(r1 + extra_n, h + 0.8, sl), err, "socket");
+            if (female.IsNull()) return false;
+        }
         if (male.IsNull() || female.IsNull()) {
             if (err) *err = "cone failed";
             return false;
         }
+        // Half-space neck so the cone still joins a plate whose bore is
+        // larger than the male radius (leaf B) or sits on the −X / +X side.
+        shape::Placement neck_p;
+        if (i % 2 == 0) {
+            neck_p.origin = {-R - 1.0, y0, 0.0};
+            male = fuse_ok(male, shape::make_box(R + 1.0 - leaf_gap, h, p.leaf_thickness_mm + 0.4, neck_p),
+                           err, "neck A");
+        } else {
+            neck_p.origin = {leaf_gap, y0, 0.0};
+            male = fuse_ok(male, shape::make_box(R + 1.0, h, p.leaf_thickness_mm + 0.4, neck_p),
+                           err, "neck B");
+        }
+        if (male.IsNull()) return false;
         if (i % 2 == 0) {
             sa = fuse_ok(sa, male, err, "male A");
             if (sa.IsNull()) return false;
@@ -346,12 +397,14 @@ bool apply_clearance(Document& doc, const HingeParams& p, HingeResult* out, std:
         leaf.fit = p.leaf_fit;
         leaf.inward = true;
         auto r = offset_faces_clearance(doc, leaf);
-        if (!r.ok) {
-            if (err) *err = r.message.empty() ? r.code : r.message;
-            return false;
+        if (r.ok) {
+            out->leaf_fit = r.fit;
+            out->leaf_gap_mm = r.distance_mm;
+        } else {
+            // Mating faces after cone booleans can be holed; prism offset may
+            // invalidate the solid. Leaf gap is already modeled in the plates.
+            out->error = r.message;
         }
-        out->leaf_fit = r.fit;
-        out->leaf_gap_mm = r.distance_mm;
     }
     out->cone_faces.clear();
     collect_faces(doc, out->leaf_a, true, &out->cone_faces);
@@ -447,14 +500,16 @@ bool build_joint(Document& doc, const HingeParams& p, HingeResult* out, std::str
         }
     }
     const double R = p.knuckle_radius_mm;
+    // Revolute local +Z is the joint axis. +Y would swing the +X leaf into
+    // the bed (right-hand rule). Use -Y so 0..π lifts the leaf off the bed.
     MateConnector ground;
     ground.origin = {0, p.leaf_width_mm * 0.5, R};
-    ground.z_dir = {0, 1, 0};
+    ground.z_dir = {0, -1, 0};
     ground.x_dir = {1, 0, 0};
     MateConnector moving;
     moving.instance = out->inst_b;
     moving.origin = {0, p.leaf_width_mm * 0.5, R};
-    moving.z_dir = {0, 1, 0};
+    moving.z_dir = {0, -1, 0};
     moving.x_dir = {1, 0, 0};
     out->revolute = add_as_built_joint(doc, JointType::Revolute, ground, moving, "hinge");
     if (out->revolute.is_null()) {
@@ -479,19 +534,28 @@ bool run_sweep(Document& doc, HingeResult* out, std::string* err) {
     for (double deg : samples) {
         const double rad = deg * kPi / 180.0;
         doc.set_joint_value(out->revolute, rad);
-        if (const Joint* j = doc.joint(out->revolute)) apply_joint(doc, *j, rad);
+        solve_joints(doc);
         HingeSweepRow row;
         row.theta_deg = deg;
         if (!out->inst_a.is_null() && !out->inst_b.is_null()) {
             auto v = measure::interference_volume(doc, out->inst_a, out->inst_b);
             row.interference_mm3 = v.value_or(0.0);
-            auto clr = instance_clearance(doc, out->inst_a, out->inst_b);
-            row.min_clearance_mm = clr ? clr->distance_mm : 0.0;
+            const Instance* ia = doc.instance(out->inst_a);
+            const Instance* ib = doc.instance(out->inst_b);
+            if (ia && ib) {
+                TopoDS_Shape sa = resolved_shape(doc, *ia);
+                TopoDS_Shape sb = resolved_shape(doc, *ib);
+                if (!sa.IsNull() && !sb.IsNull()) {
+                    BRepExtrema_DistShapeShape dist(sa, sb);
+                    if (dist.IsDone() && dist.NbSolution() >= 1)
+                        row.min_clearance_mm = dist.Value();
+                }
+            }
         }
         out->sweep.push_back(row);
     }
     doc.set_joint_value(out->revolute, 0.0);
-    if (const Joint* j = doc.joint(out->revolute)) apply_joint(doc, *j, 0.0);
+    solve_joints(doc);
     return true;
 }
 

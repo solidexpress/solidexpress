@@ -9,13 +9,28 @@
 #include "sx/print_profile.hpp"
 #include "sx/shape_utils.hpp"
 
+#include <BRepAdaptor_Surface.hxx>
+#include <GeomAbs_SurfaceType.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Face.hxx>
+#include <gp_Dir.hxx>
+
 using namespace sx;
 
-static EntityId face_with_normal(const Document& doc, const EntityId& body, const char* needle) {
+static EntityId face_with_normal(const Document& doc, const EntityId& body, double nx, double ny,
+                                 double nz) {
     const Body* b = doc.body(body);
     REQUIRE(b);
-    for (const auto& fid : b->subshape_ids.at(EntityKind::Face)) {
-        if (shape::describe_face(doc.resolve(fid)).find(needle) != std::string::npos) return fid;
+    auto it = b->subshape_ids.find(EntityKind::Face);
+    REQUIRE(it != b->subshape_ids.end());
+    for (const auto& fid : it->second) {
+        TopoDS_Shape sh = doc.resolve(fid);
+        if (sh.IsNull() || sh.ShapeType() != TopAbs_FACE) continue;
+        BRepAdaptor_Surface surf(TopoDS::Face(sh));
+        if (surf.GetType() != GeomAbs_Plane) continue;
+        gp_Dir n = surf.Plane().Axis().Direction();
+        if (TopoDS::Face(sh).Orientation() == TopAbs_REVERSED) n.Reverse();
+        if (n.X() * nx + n.Y() * ny + n.Z() * nz > 0.85) return fid;
     }
     return {};
 }
@@ -23,7 +38,7 @@ static EntityId face_with_normal(const Document& doc, const EntityId& body, cons
 TEST_CASE("offset faces by named fit inward", "[rung13][offset]") {
     Document doc;
     auto body = doc.add_body(shape::make_box(10, 10, 10), "box");
-    auto face = face_with_normal(doc, body, "normal (1, 0, 0)");
+    auto face = face_with_normal(doc, body, 1, 0, 0);
     REQUIRE(!face.is_null());
     OffsetClearanceRequest req;
     req.faces = {face};
@@ -41,7 +56,7 @@ TEST_CASE("offset faces by named fit inward", "[rung13][offset]") {
 TEST_CASE("offset faces refuses unknown fit and unknown face", "[rung13][offset]") {
     Document doc;
     auto body = doc.add_body(shape::make_box(10, 10, 10), "box");
-    auto face = face_with_normal(doc, body, "normal (1, 0, 0)");
+    auto face = face_with_normal(doc, body, 1, 0, 0);
     OffsetClearanceRequest bad_fit;
     bad_fit.faces = {face};
     bad_fit.fit = "running";
@@ -68,7 +83,7 @@ TEST_CASE("offset_face DirectEdit stores fit and regenerates", "[rung13][offset]
     std::string err;
     REQUIRE(graph.regenerate(doc, &err));
     EntityId body_id = graph.feature(box_fid)->output_body;
-    auto face = face_with_normal(doc, body_id, "normal (0, 0, 1)");
+    auto face = face_with_normal(doc, body_id, 0, 0, 1);
     REQUIRE(!face.is_null());
     Feature off;
     off.type = FeatureType::DirectEdit;
@@ -88,7 +103,7 @@ TEST_CASE("offset_face DirectEdit stores fit and regenerates", "[rung13][offset]
 TEST_CASE("offset refuses a destroy", "[rung13][offset]") {
     Document doc;
     auto body = doc.add_body(shape::make_box(4, 4, 4), "box");
-    auto face = face_with_normal(doc, body, "normal (1, 0, 0)");
+    auto face = face_with_normal(doc, body, 1, 0, 0);
     OffsetClearanceRequest req;
     req.faces = {face};
     req.distance_mm = 10.0;
