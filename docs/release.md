@@ -83,6 +83,8 @@ Workflow `.github/workflows/release.yml`:
 3. macOS: Developer ID sign, `notarytool`, staple (`packaging/macos/sign-and-notarize.sh`)
 4. GitHub Release with Linux/Windows/macOS artifacts + checksums
 
+If any platform build fails, the available artifacts are still uploaded, but that release is not made the latest release. After fixing the workflow on `main`, run **release** manually with the existing tag to rebuild all platforms and upload the missing downloads without moving the tag.
+
 Internal GUI testers use a separate rolling **prerelease** (`linux-test-build`), never GitHub latest. See [loop/linux-test-build.md](loop/linux-test-build.md).
 
 macOS signing secrets (repo Actions secrets):
