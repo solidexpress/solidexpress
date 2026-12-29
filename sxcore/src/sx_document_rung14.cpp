@@ -153,7 +153,7 @@ bool SxDocument::write_board_step(const String& path) {
 Dictionary SxDocument::build_enclosure(const String& stage, const String& board_path) {
     sx::EnclosureResult r;
     std::string path = to_std(board_path);
-    if (path.empty()) path = "/tmp/sx-rung14-board.step";
+    if (path.empty()) path = "/tmp/sx-enc-board.step";
     std::string err;
     if (!sx::build_enclosure(*doc_, to_std(stage), path, &r, &err)) {
         Dictionary d = json_to_variant(sx::enclosure_result_json(r));

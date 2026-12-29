@@ -36,7 +36,7 @@ func bind(owner: CommandBus) -> void:
 	bus._register("enclosure.build", "Model", "enclosure.build", "part",
 			Callable(self, "_enclosure"), [
 				a.call("stage", "enum"), a.call("path", "text"),
-			], "Build the Rung-14 snap-fit enclosure stages")
+			], "Build the snap-fit enclosure stages")
 
 
 func _doc():
