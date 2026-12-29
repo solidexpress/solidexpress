@@ -32,6 +32,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   ${CMAKE_TOOLCHAIN_FILE:+-DCMAKE_TOOLCHAIN_FILE=$CMAKE_TOOLCHAIN_FILE}
 cmake --build build -j "${NUMBER_OF_PROCESSORS:-4}" --target planegcs
 cmake --build build -j "${NUMBER_OF_PROCESSORS:-4}" --target sxcore
+cmake --build build -j "${NUMBER_OF_PROCESSORS:-4}" --target sx_customize_cli
 
 mkdir -p game/bin
 PLANEGCS_DLL="$(find build -name 'planegcs.dll' -print -quit 2>/dev/null || true)"
@@ -91,6 +92,15 @@ if [[ ! -f "$OUT_DIR/libsxcore.dll" ]]; then
   echo "error: $OUT_DIR/libsxcore.dll missing after export" >&2
   exit 1
 fi
+CLI="$(find build -name 'sx_customize_cli.exe' -print -quit 2>/dev/null || true)"
+if [[ -z "$CLI" ]]; then
+  CLI="$(find build -name 'sx_customize_cli' -print -quit 2>/dev/null || true)"
+fi
+if [[ -z "$CLI" || ! -f "$CLI" ]]; then
+  echo "error: sx_customize_cli.exe missing after cmake build" >&2
+  exit 1
+fi
+cp -f "$CLI" "$OUT_DIR/sx_customize_cli.exe"
 
 echo "==> bundle non-system DLLs (OCCT, TBB, …) next to libsxcore"
 chmod +x "$ROOT/packaging/windows/bundle-dlls.sh"

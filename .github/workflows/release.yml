@@ -104,6 +104,21 @@ jobs:
           chmod +x packaging/snap/build-snap.sh packaging/snap/wrapper
           ./packaging/snap/build-snap.sh || echo "snap skipped — run locally with LXD if CI fails"
 
+      - name: Build unified archive (no-GUI MCP)
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          python3 packaging/release/build_unified.py \
+            --platform linux-x86_64 \
+            --version "$VER" \
+            --export-dir "dist/releases/SolidExpress-${VER}-linux-x86_64" \
+            --repo-root . \
+            --out-dir dist/releases
+          python3 packaging/release/build_mcpb.py mcpb \
+            --platform linux-x86_64 \
+            --version "$VER" \
+            --staging-dir "dist/releases/solidexpress-${VER}-linux-x86_64-unified" \
+            --out-dir dist/releases
+
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
@@ -113,6 +128,10 @@ jobs:
             dist/releases/SolidExpress-*.flatpak
             dist/releases/*.snap
             dist/releases/SolidExpress-*.sha256
+            dist/releases/solidexpress-*-unified.tar.gz
+            dist/releases/solidexpress-*-unified.tar.gz.sha256
+            dist/releases/solidexpress-mcp-*.mcpb
+            dist/releases/solidexpress-mcp-*.mcpb.sha256
 
   windows:
     runs-on: windows-latest
@@ -272,6 +291,22 @@ jobs:
           sha256sum "$SETUP" > "${SETUP}.sha256"
           cat "${SETUP}.sha256"
 
+      - name: Build unified archive (no-GUI MCP)
+        shell: bash
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          python3 packaging/release/build_unified.py \
+            --platform windows-x64 \
+            --version "$VER" \
+            --export-dir "dist/releases/SolidExpress-${VER}-windows-x86_64" \
+            --repo-root . \
+            --out-dir dist/releases
+          python3 packaging/release/build_mcpb.py mcpb \
+            --platform windows-x64 \
+            --version "$VER" \
+            --staging-dir "dist/releases/solidexpress-${VER}-windows-x64-unified" \
+            --out-dir dist/releases
+
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
@@ -279,6 +314,10 @@ jobs:
           path: |
             dist/releases/SolidExpress-*-x64-setup.exe
             dist/releases/SolidExpress-*-x64-setup.exe.sha256
+            dist/releases/solidexpress-*-unified.zip
+            dist/releases/solidexpress-*-unified.zip.sha256
+            dist/releases/solidexpress-mcp-*.mcpb
+            dist/releases/solidexpress-mcp-*.mcpb.sha256
 
   macos:
     runs-on: macos-15
@@ -347,6 +386,21 @@ jobs:
           ./packaging/macos/sign-and-notarize.sh app \
             "dist/releases/SolidExpress-${{ steps.ver.outputs.version }}-macos/SolidExpress.app"
 
+      - name: Build unified archive (no-GUI MCP)
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          python3 packaging/release/build_unified.py \
+            --platform macos-universal \
+            --version "$VER" \
+            --export-dir "dist/releases/SolidExpress-${VER}-macos" \
+            --repo-root . \
+            --out-dir dist/releases
+          python3 packaging/release/build_mcpb.py mcpb \
+            --platform macos-universal \
+            --version "$VER" \
+            --staging-dir "dist/releases/solidexpress-${VER}-macos-universal-unified" \
+            --out-dir dist/releases
+
       - name: Build DMG
         run: |
           chmod +x packaging/macos/create-dmg.sh
@@ -364,6 +418,10 @@ jobs:
           path: |
             dist/releases/SolidExpress-*-macos.dmg
             dist/releases/SolidExpress-*-macos.dmg.sha256
+            dist/releases/solidexpress-*-unified.tar.gz
+            dist/releases/solidexpress-*-unified.tar.gz.sha256
+            dist/releases/solidexpress-mcp-*.mcpb
+            dist/releases/solidexpress-mcp-*.mcpb.sha256
 
   publish:
     needs: [linux, windows, macos]
@@ -404,6 +462,13 @@ jobs:
         with:
           name: SolidExpress-macos
           path: dist/releases
+
+      - name: Generate MCP Registry server.json
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          python3 packaging/release/build_mcpb.py server-json \
+            --version "$VER" \
+            --releases-dir dist/releases
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
