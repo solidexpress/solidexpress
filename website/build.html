@@ -122,6 +122,26 @@ make run     # import project assets, then open the app</code></pre>
 </div>
 </section>
 
+<section id="headless">
+<h2>Run the MCP server and customizer from source</h2>
+<p>To skip building, use a <a href="index.html#ai-agents">prebuilt unified bundle or .mcpb</a>.</p>
+<p>After building, run the same local MCP server with Python 3.10 or newer. In a source checkout it launches Godot headlessly against the <code>game/</code> project.</p>
+<pre><code>python3 tools/mcp/sx_mcp.py --print-tools</code></pre>
+<pre><code>{
+  "mcpServers": {
+    "solidexpress": {
+      "command": "python3",
+      "args": [
+        "/absolute/path/to/solidexpress/tools/mcp/sx_mcp.py"
+      ]
+    }
+  }
+}</code></pre>
+<p>Build the native customizer and emit a model's parameter schema:</p>
+<pre><code>cmake --build build --target sx_customize_cli
+./build/sxkernel/sx_customize_cli --emit-schema /absolute/path/to/model.sxp</code></pre>
+</section>
+
 <section>
 <h2>After it opens</h2>
 <p class="lead">You are in the modeling viewport. Typical first moves:</p>
@@ -140,6 +160,13 @@ make run     # import project assets, then open the app</code></pre>
 <div class="cta">
 <a class="btn btn-secondary" href="https://github.com/solidexpress/solidexpress/issues">GitHub Issues</a>
 <a class="btn btn-secondary" href="index.html">Back to home</a>
+</div>
+</section>
+
+<section id="about-creator">
+<h2>A free gift from Andy Jackson</h2>
+<div class="panel">
+<p>SolidExpress is a free gift to the world from Andy Jackson. If it helps you make something you love, consider checking out his paid music-teaching service, <strong><a href="https://grouplessons.com">The Piano Express</a></strong> at <a href="https://grouplessons.com">GroupLessons.com</a>. Thank you for building with SolidExpress!</p>
 </div>
 </section>
 

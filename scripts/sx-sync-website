@@ -50,6 +50,8 @@ rsync -a --delete \
   --exclude '*.avi' \
   --exclude '*.mov' \
   --exclude '*.vtt' \
+  --exclude '.gitignore' \
+  --exclude 'README.md' \
   "$SRC/" "$SITE/"
 
 echo "sx-sync-website: synced $SRC → $SITE"
