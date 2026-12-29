@@ -395,6 +395,12 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("in_context_status_query", "id"),
                          &SxDocument::in_context_status_query);
     ClassDB::bind_method(D_METHOD("in_context_update", "id"), &SxDocument::in_context_update);
+    ClassDB::bind_method(D_METHOD("insert_text", "args"), &SxDocument::insert_text);
+    ClassDB::bind_method(D_METHOD("insert_snap_tab", "args"), &SxDocument::insert_snap_tab);
+    ClassDB::bind_method(D_METHOD("insert_project_cut", "args"), &SxDocument::insert_project_cut);
+    ClassDB::bind_method(D_METHOD("build_enclosure", "stage", "board_path"),
+                         &SxDocument::build_enclosure, DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("write_board_step", "path"), &SxDocument::write_board_step);
     ClassDB::bind_method(D_METHOD("ensure_drawing_sheet"), &SxDocument::ensure_drawing_sheet);
     ClassDB::bind_method(D_METHOD("add_drawing_dim", "entity_a", "entity_b"),
                          &SxDocument::add_drawing_dim, DEFVAL(String()));

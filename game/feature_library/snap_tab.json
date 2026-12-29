@@ -1,1 +1,30 @@
-{"schema":"sx_custom_feature_v1","id":"snap_tab","name":"Snap tab","category":"snap_fits","version":"1","description":"R14 slot","tags":[],"params":[],"inputs":[],"steps":[],"placeholder":true}
+{
+  "schema": "sx_custom_feature_v1",
+  "id": "snap_tab",
+  "name": "Snap tab",
+  "category": "snap_fits",
+  "version": "1",
+  "description": "Cantilever snap-fit tab with a rectangular arm and hook. Fit class sets per-side clearance on the hook.",
+  "tags": ["snap", "cantilever", "enclosure"],
+  "placeholder": false,
+  "params": [
+    {"default": 16.0, "kind": "length", "name": "arm_length_mm", "unit": "mm"},
+    {"default": 6.0, "kind": "length", "name": "arm_width_mm", "unit": "mm"},
+    {"default": 1.5, "kind": "length", "name": "arm_thickness_mm", "unit": "mm"},
+    {"default": 0.5, "kind": "length", "name": "hook_depth_mm", "unit": "mm"},
+    {"default": "slide", "kind": "fit_class", "name": "clearance_fit"}
+  ],
+  "inputs": [],
+  "steps": [
+    {
+      "cmd": "feature.snap_tab",
+      "args": {
+        "arm_length_mm": "$param.arm_length_mm",
+        "arm_width_mm": "$param.arm_width_mm",
+        "arm_thickness_mm": "$param.arm_thickness_mm",
+        "hook_depth_mm": "$param.hook_depth_mm",
+        "clearance_fit": "$param.clearance_fit"
+      }
+    }
+  ]
+}

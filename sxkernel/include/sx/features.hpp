@@ -85,6 +85,10 @@ enum class FeatureType {
                      // output_body = base plate; output_bodies = plugs (one per gap)
     SplitBody,  // params: {target, cutter: plane|face|body, keep, keep_cutter}
                 // output_body = primary piece; output_bodies = remaining pieces
+    Text,       // params: {text, mode: raise|cut|flush, target, height, depth,
+                //          stroke_mm, origin, x_dir, y_dir, face,
+                //          cylinder_radius, cylinder_axis}
+                // raise/cut modify target; flush output_body = inlay
 };
 
 const char* to_string(FeatureType t);
@@ -113,7 +117,7 @@ struct FeatureTypeInfo {
 };
 
 extern const FeatureTypeInfo kFeatureTypes[];
-inline constexpr int kFeatureTypeCount = 37;
+inline constexpr int kFeatureTypeCount = 38;
 
 class FeatureGraph {
 public:

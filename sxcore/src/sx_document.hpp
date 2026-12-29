@@ -477,6 +477,11 @@ public:
     godot::Dictionary in_context_lip(const godot::Dictionary& args);
     godot::Dictionary in_context_status_query(const godot::String& id) const;
     godot::Dictionary in_context_update(const godot::String& id);
+    godot::Dictionary insert_text(const godot::Dictionary& args);
+    godot::Dictionary insert_snap_tab(const godot::Dictionary& args);
+    godot::Dictionary insert_project_cut(const godot::Dictionary& args);
+    godot::Dictionary build_enclosure(const godot::String& stage, const godot::String& board_path);
+    bool write_board_step(const godot::String& path);
 
     // --- drawing document ---
     godot::String ensure_drawing_sheet();

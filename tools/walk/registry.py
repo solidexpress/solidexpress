@@ -129,6 +129,12 @@ RUNG13_ROWS = [
     "p13_bed_chamfer", "p13_library", "p13_joint_sweep", "p13_sim", "p13_export",
 ]
 
+# Rung-14 snap-fit enclosure (CLI walk index 15).
+RUNG14_ROWS = [
+    "p14_board", "p14_shell", "p14_split", "p14_lip", "p14_port",
+    "p14_snap", "p14_sim", "p14_text", "p14_export",
+]
+
 # Simulator Stage A.
 SIM_A_ROWS = [
     "c_sim_chrome", "c_sim_vase", "c_sim_poses", "c_sim_drop", "c_sim_flap",
@@ -280,6 +286,14 @@ _RUNG_SPEC = {
         "report_title": "sim_a walk",
         "checkpoint_after": (),
     },
+    "rung14": {
+        "checker": "check_rung14.py",
+        "checkpoints": {2: "enclosure.sxp", 3: "enclosure.sxp"},
+        "canonical": RUNG14_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "rung-14 walk",
+        "checkpoint_after": (),
+    },
 }
 
 
@@ -342,4 +356,5 @@ RUNG10: Rung | None = None
 RUNG11: Rung | None = None
 RUNG12: Rung | None = None
 RUNG13: Rung | None = None
+RUNG14: Rung | None = None
 SIM_A: Rung | None = None
