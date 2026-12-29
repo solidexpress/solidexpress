@@ -8,6 +8,7 @@ signal orient_requested
 signal create_requested
 signal checks_requested
 signal fit_requested
+signal checklist_requested
 
 var _digest: Label
 var _analyze: Button
@@ -59,6 +60,11 @@ func _ready() -> void:
 	fit.name = "PrintFit"
 	fit.pressed.connect(func() -> void: fit_requested.emit())
 	row.add_child(fit)
+	var make := UIIcons.button("measure", "Make printable", "Orient, chamfer, overhang, clearance, walls, bed fit")
+	make.name = "PrintMakePrintable"
+	make.set_meta("sx_auto", "print:MakePrintable")
+	make.pressed.connect(func() -> void: checklist_requested.emit())
+	row.add_child(make)
 	_thickness_toggle = CheckBox.new()
 	_thickness_toggle.name = "ThicknessPaint"
 	_thickness_toggle.text = "Thickness"
@@ -203,6 +209,26 @@ func show_fit(on: bool = true) -> void:
 
 func show_checks(on: bool = true) -> void:
 	_set_panel("PrintChecksPanel", "refresh", on)
+
+
+func show_checklist(on: bool = true) -> void:
+	_set_panel("PrintChecklistPanel", "refresh", on)
+
+
+func run_checklist() -> void:
+	var host := _host_main()
+	var bus = host._ensure_command_bus() if host != null and host.has_method("_ensure_command_bus") else null
+	if bus != null:
+		var r: Dictionary = bus.run("print.make_printable_checklist", {})
+		var panel := _resolve_panel("PrintChecklistPanel")
+		if panel != null and panel.has_method("apply"):
+			panel.view = view
+			panel.visible = true
+			panel.apply(r)
+			if host != null and host.get("panel_layout") != null:
+				host.panel_layout.reflow()
+			return
+	show_checklist(true)
 
 
 func _toggle_panel(panel_name: String, method: String) -> void:

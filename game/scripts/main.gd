@@ -149,7 +149,7 @@ var _last_export_dir: String:
 	set(v):
 		_ensure_file_dialogs()._last_export_dir = v
 enum FileAction { NONE, OPEN, SAVE_AS, IMPORT_STEP, IMPORT_STL, EXPORT_STEP, EXPORT_STL, EXPORT_CONTEXT, EXPORT_DRAWING, INSERT_SXP, IMPORT_DXF, EXPORT_3MF, EXPORT_GLTF, EXPORT_DRAWING_DXF, EXPORT_DRAWING_PDF, OPEN_IN_SLICER, EXPORT_IMAGE }
-enum WorkMode { MODEL, DRAW, SHEET, FORM, CAM, SIM }
+enum WorkMode { MODEL, DRAW, SHEET, FORM, CAM, SIM, PRINT }
 var _file_action: FileAction = FileAction.NONE
 var _pending_discard: Callable = Callable()
 var _file_popup: PopupMenu
@@ -166,9 +166,11 @@ const WORK_MODE_NAMES := {
 	WorkMode.FORM: "Form",
 	WorkMode.CAM: "Cam",
 	WorkMode.SIM: "Sim",
+	WorkMode.PRINT: "Print",
 }
 const WORK_MODE_BY_MENU: Array = [
 	WorkMode.MODEL, WorkMode.DRAW, WorkMode.SHEET, WorkMode.CAM, WorkMode.SIM, WorkMode.FORM,
+	WorkMode.PRINT,
 ]
 var _edit_popup: PopupMenu
 var _recent_menu: PopupMenu

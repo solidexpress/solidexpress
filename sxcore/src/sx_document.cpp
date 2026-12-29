@@ -401,6 +401,11 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("build_enclosure", "stage", "board_path"),
                          &SxDocument::build_enclosure, DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("write_board_step", "path"), &SxDocument::write_board_step);
+    ClassDB::bind_method(D_METHOD("auto_split_for_bed", "args"), &SxDocument::auto_split_for_bed);
+    ClassDB::bind_method(D_METHOD("split_colour_bands", "args"), &SxDocument::split_colour_bands);
+    ClassDB::bind_method(D_METHOD("make_printable_checklist"), &SxDocument::make_printable_checklist);
+    ClassDB::bind_method(D_METHOD("insert_dovetail_connector", "args"),
+                         &SxDocument::insert_dovetail_connector);
     ClassDB::bind_method(D_METHOD("ensure_drawing_sheet"), &SxDocument::ensure_drawing_sheet);
     ClassDB::bind_method(D_METHOD("add_drawing_dim", "entity_a", "entity_b"),
                          &SxDocument::add_drawing_dim, DEFVAL(String()));
