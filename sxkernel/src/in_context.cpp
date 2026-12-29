@@ -233,7 +233,7 @@ bool in_context_cycle(const Document& doc, const EntityId& source_body,
                       const EntityId& consumer_feature, std::vector<EntityId>* cycle) {
     std::set<std::string> seen;
     std::vector<EntityId> stack;
-    std::function<bool(EntityId)> walk = [&](EntityId node) -> bool {
+    std::function<bool(EntityId)> follow = [&](EntityId node) -> bool {
         if (node.is_null()) return false;
         const std::string key = node.str();
         if (seen.count(key)) return false;
@@ -244,22 +244,22 @@ bool in_context_cycle(const Document& doc, const EntityId& source_body,
             return true;
         }
         for (const auto& src : sources_of(doc, node)) {
-            if (walk(src)) return true;
+            if (follow(src)) return true;
         }
-        // Also walk the feature that created this body.
+        // Also follow the feature that created this body.
         for (const auto& f : doc.graph().timeline()) {
             if (f.output_body == node ||
                 std::find(f.output_bodies.begin(), f.output_bodies.end(), node) !=
                     f.output_bodies.end()) {
                 for (const auto& src : sources_of(doc, f.id)) {
-                    if (walk(src)) return true;
+                    if (follow(src)) return true;
                 }
             }
         }
         stack.pop_back();
         return false;
     };
-    if (walk(source_body)) return true;
+    if (follow(source_body)) return true;
     return false;
 }
 

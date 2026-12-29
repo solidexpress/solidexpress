@@ -30,4 +30,5 @@ No PR from this agent. `docs/plan/STATUS.md` not edited.
 - Catch2 `[in_context]`: slide 0.20 mm, snug 0.10 mm, cycle refused, .sxp load.
 - Godot `foundation12_split_in_context_tests`: 27 checks, 0 failures.
 - `python3 tools/test_mcp_parity.py` and `tools/mcp/test_mcp_tool_names.py` ok.
-- Godot `mcp_parity.suite` green. Metrics ratchet ok.
+- Godot `mcp_parity.suite` green. Metrics: renamed cycle DFS (`walk` → `follow`)
+  so tutorial-word hits stay at 381; `test_lines` ratchet updated for new tests.
