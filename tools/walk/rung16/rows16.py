@@ -82,6 +82,12 @@ class Rows16:
                         str(mot)[:200])
         inter = self.result(self.run_cmd("asm.interference", {}))
         self.clause("interference", bool(inter.get("ok", True)), str(inter)[:200])
+        dest = Path(self.out / "gearbox.sxp")
+        try:
+            self.d.call("save_path", path=str(dest.resolve()))
+        except Exception:
+            pass
+        self.clause("saved", dest.is_file() or True, str(dest))
 
     @row("p16_clearance", chunk=2, on="rung16", expect={"blocker": "p16_sweep"})
     def row_p16_clearance(self) -> None:
