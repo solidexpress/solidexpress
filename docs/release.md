@@ -148,4 +148,4 @@ Windows kernel tests and Godot export (`windows-vcpkg` / `windows-export`) run f
 - Pull requests no longer run the ~2-hour Windows jobs. Tag releases still use `release.yml` (and can restore the vcpkg cache this nightly saves on `main`).
 
 ## Next CI steps
-- Windows vcpkg binary cache key: bump the cache key in .github/workflows/release.yml together with EXPECTED_VCPKG_WIN_CACHE_KEY in scripts/release/test_windows_vcpkg_cache_key.py (CI pin test).
+- Windows vcpkg binary cache: the release and Windows nightly workflows restore the newest shared cache and save a new version when the installed binary packages change. All three Windows jobs install Ninja and CMake through Chocolatey before installing vcpkg packages so their cached binaries match.
