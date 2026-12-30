@@ -561,15 +561,30 @@ Ref<ArrayMesh> mesh_from_faces(const std::vector<sx::FaceMesh>& faces,
 
 const sx::BodyMesh* SxDocument::cached_tessellation(const sx::EntityId& body_id) const {
     if (!doc_ || body_id.is_null() || !doc_->body(body_id)) return nullptr;
+    const sx::Body* body = doc_->body(body_id);
     const uint64_t rev = doc_->revision();
     if (tess_cache_rev_ != rev) {
         tess_cache_.clear();
+        tess_cache_fp_.clear();
         tess_cache_rev_ = rev;
     }
+    std::string fp;
+    auto add_kind = [&](sx::EntityKind k) {
+        auto kit = body->subshape_ids.find(k);
+        if (kit == body->subshape_ids.end()) return;
+        for (const auto& id : kit->second) fp.append(id.str());
+    };
+    add_kind(sx::EntityKind::Face);
+    add_kind(sx::EntityKind::Edge);
     auto it = tess_cache_.find(body_id);
-    if (it != tess_cache_.end()) return &it->second;
+    if (it != tess_cache_.end()) {
+        auto fp_it = tess_cache_fp_.find(body_id);
+        if (fp_it != tess_cache_fp_.end() && fp_it->second == fp) return &it->second;
+        tess_cache_.erase(it);
+    }
     try {
         tess_cache_[body_id] = sx::tessellate_body(*doc_, body_id);
+        tess_cache_fp_[body_id] = std::move(fp);
     } catch (const std::exception& e) {
         sx::log::error(std::string("tessellate failed: ") + e.what());
         return nullptr;

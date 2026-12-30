@@ -13,6 +13,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 #include <unordered_map>
 
 #include "sx/command.hpp"
@@ -605,6 +606,7 @@ private:
     sx::CommandStack stack_;
     mutable uint64_t tess_cache_rev_ = ~uint64_t{0};
     mutable std::unordered_map<sx::EntityId, sx::BodyMesh> tess_cache_;
+    mutable std::unordered_map<sx::EntityId, std::string> tess_cache_fp_;
 
     const sx::BodyMesh* cached_tessellation(const sx::EntityId& body_id) const;
 };
