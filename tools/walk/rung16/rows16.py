@@ -7,6 +7,14 @@ from walk.registry import row
 
 
 class Rows16:
+    def _gearbox(self) -> dict:
+        cached = self.ctx.get("gearbox")
+        if isinstance(cached, dict) and cached.get("ok"):
+            return cached
+        r = self.result(self.run_cmd("gearbox.planetary", {}))
+        self.ctx["gearbox"] = r
+        return r
+
     @row("p16_build", chunk=1, on="rung16")
     def row_p16_build(self) -> None:
         chrome = self.chrome_nodes()
@@ -32,6 +40,7 @@ class Rows16:
         planets = r.get("planets") or []
         self.clause("three planets", len(planets) >= 3 or
                     sum(1 for n in names if n.startswith("planet")) >= 3, str(planets)[:200])
+        self.ctx["gearbox"] = r
 
     @row("p16_ratio", chunk=1, on="rung16", expect={"blocker": "p16_build"})
     def row_p16_ratio(self) -> None:
@@ -39,7 +48,7 @@ class Rows16:
         want = 12.0 / 48.0
         got = float(dims.get("carrier_sun_ratio") or 0.0)
         self.clause("dims ratio", abs(got - want) / want < 0.001, str(dims)[:240])
-        built = self.result(self.run_cmd("gearbox.planetary", {}))
+        built = self._gearbox()
         meas = float(built.get("measured_ratio") or built.get("carrier_sun_ratio") or 0.0)
         self.clause("measured 0.1%", abs(meas - want) / want < 0.001, str(built)[:300])
         jid = str(built.get("joint_sun") or "")
@@ -54,7 +63,7 @@ class Rows16:
 
     @row("p16_sweep", chunk=1, on="rung16", expect={"blocker": "p16_ratio"})
     def row_p16_sweep(self) -> None:
-        built = self.result(self.run_cmd("gearbox.planetary", {}))
+        built = self._gearbox()
         cid = str(built.get("joint_carrier") or "")
         sid = str(built.get("joint_sun") or "")
         jid = cid or sid
@@ -76,7 +85,7 @@ class Rows16:
 
     @row("p16_clearance", chunk=2, on="rung16", expect={"blocker": "p16_sweep"})
     def row_p16_clearance(self) -> None:
-        built = self.result(self.run_cmd("gearbox.planetary", {}))
+        built = self._gearbox()
         gap = float(built.get("min_clearance_mm") or built.get("backlash_mm") or 0.0)
         self.clause("backlash", gap + 1e-9 >= 0.27, f"gap={gap}")
         clr = self.result(self.run_cmd("print.check_clearance", {}))
