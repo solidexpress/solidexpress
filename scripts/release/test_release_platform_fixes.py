@@ -30,6 +30,52 @@ class ReleaseFixTest(unittest.TestCase):
                 self.assertIn("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$linker", step)
                 self.assertIn("throw", step)
 
+    def test_windows_synchronization_library(self):
+        import textwrap
+
+        kernel = (ROOT / "sxkernel" / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn(
+            "target_link_libraries(sxkernel PUBLIC legacy_stdio_definitions.lib synchronization.lib)",
+            kernel,
+        )
+        text = read("release.yml")
+        start = text.index("      - name: Link Windows synchronization library")
+        end = text.index("      - name: Export Windows release\n")
+        self.assertLess(text.index("      - name: Use Microsoft linker for Rust"), start)
+        self.assertLess(start, end)
+        step = text[start:end]
+        script = step.split('"$py" - <<\'PY\'\n', 1)[1].split("          PY\n", 1)[0]
+        script = textwrap.dedent(script)
+
+        import subprocess
+        import sys
+        import tempfile
+
+        cases = (
+            (b"target_link_libraries(sxkernel PUBLIC simcore::ffi)\n", True, 1),
+            (b"target_link_libraries(sxkernel PUBLIC simcore::ffi synchronization.lib)\n", True, 1),
+            (b"add_library(sxkernel STATIC old.cpp)\n", True, 0),
+            (None, False, 0),
+        )
+        for content, exists, expected in cases:
+            with self.subTest(content=content), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                path = root / "sxkernel" / "CMakeLists.txt"
+                path.parent.mkdir()
+                core = root / "sxcore" / "CMakeLists.txt"
+                core.parent.mkdir()
+                core.write_bytes(b"target_link_libraries(sxcore PRIVATE sxkernel)\n")
+                if exists:
+                    path.write_bytes(content)
+                previous = None
+                for _ in range(2):
+                    subprocess.run([sys.executable, "-c", script], cwd=root, check=True)
+                    current = (path.read_bytes() if path.exists() else b"") + core.read_bytes()
+                    self.assertEqual(current.lower().count(b"synchronization.lib"), expected)
+                    if previous is not None:
+                        self.assertEqual(current, previous)
+                    previous = current
+
     def test_only_complete_release_can_become_latest(self):
         publish = read("release.yml").split("\n  publish:\n", 1)[1].split("\n  sync-website:\n", 1)[0]
         match = re.search(r"make_latest:\s*\$\{\{\s*(.*?)\s*\}\}", publish)

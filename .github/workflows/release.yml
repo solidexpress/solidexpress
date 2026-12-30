@@ -280,6 +280,39 @@ jobs:
           [System.IO.File]::AppendAllText($env:GITHUB_PATH, "$(Split-Path -Parent $linker)`n")
           Write-Host "Using Microsoft linker: $linker"
 
+      # Manual rebuilds check out the original release tag, whose CMake files
+      # may not link the Windows library needed by the Rust simulator.
+      - name: Link Windows synchronization library
+        shell: bash
+        run: |
+          set -euo pipefail
+          py=python3
+          if ! python3 -c '' >/dev/null 2>&1; then py=python; fi
+          "$py" - <<'PY'
+          from pathlib import Path
+
+          kernel = Path("sxkernel/CMakeLists.txt")
+          if kernel.exists() and b"simcore::ffi" in kernel.read_bytes():
+              for path, target, scope in (
+                  (kernel, "sxkernel", "PUBLIC"),
+                  (Path("sxcore/CMakeLists.txt"), "sxcore", "PRIVATE"),
+              ):
+                  if not path.exists():
+                      continue
+                  content = path.read_bytes()
+                  if b"synchronization.lib" in content.lower():
+                      continue
+                  if target == "sxcore" and b"synchronization.lib" in kernel.read_bytes().lower():
+                      continue
+                  addition = (
+                      "\n# Windows release: simcore synchronization library\n"
+                      "if(MSVC)\n"
+                      f"  target_link_libraries({target} {scope} synchronization.lib)\n"
+                      "endif()\n"
+                  )
+                  path.write_bytes(content + addition.encode("utf-8"))
+          PY
+
       - name: Export Windows release
         shell: bash
         run: |
