@@ -144,6 +144,8 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("kind"), &SxDocument::kind);
     ClassDB::bind_method(D_METHOD("set_kind", "kind"), &SxDocument::set_kind);
     ClassDB::bind_method(D_METHOD("get_mesh", "body_id"), &SxDocument::get_mesh);
+    ClassDB::bind_method(D_METHOD("get_faces_mesh", "body_id", "face_ids"),
+                         &SxDocument::get_faces_mesh);
     ClassDB::bind_method(D_METHOD("section_cap_mesh", "body_id", "point", "normal"),
                          &SxDocument::section_cap_mesh);
     ClassDB::bind_method(D_METHOD("get_face_ids", "body_id"), &SxDocument::get_face_ids);

@@ -13,10 +13,12 @@
 
 #include <functional>
 #include <memory>
+#include <unordered_map>
 
 #include "sx/command.hpp"
 #include "sx/commands_basic.hpp"
 #include "sx/document.hpp"
+#include "sx/tessellate.hpp"
 
 namespace sx_godot {
 
@@ -139,10 +141,12 @@ public:
     godot::String kind() const;
     void set_kind(const godot::String& kind);
 
-    // Tessellation: ArrayMesh with one surface per face (surface index order
-    // matches get_face_ids) unless the body has more than 256 faces, in which
-    // case faces are packed so Godot's MAX_MESH_SURFACES cap is never exceeded.
+    // Tessellation: one ArrayMesh surface for the whole body (one draw call).
     godot::Ref<godot::ArrayMesh> get_mesh(const godot::String& body_id) const;
+    // Triangles of the named faces only, packed into one surface (hover / select
+    // overlays). Empty face_ids yields an empty mesh.
+    godot::Ref<godot::ArrayMesh> get_faces_mesh(const godot::String& body_id,
+                                               const godot::PackedStringArray& face_ids) const;
     // Filled cross-section of one body on the plane (model space). One surface.
     godot::Ref<godot::ArrayMesh> section_cap_mesh(const godot::String& body_id,
                                                   const godot::Vector3& point,
@@ -599,6 +603,10 @@ private:
     std::string last_export_error_;
     godot::Dictionary last_op_result_;
     sx::CommandStack stack_;
+    mutable uint64_t tess_cache_rev_ = ~uint64_t{0};
+    mutable std::unordered_map<sx::EntityId, sx::BodyMesh> tess_cache_;
+
+    const sx::BodyMesh* cached_tessellation(const sx::EntityId& body_id) const;
 };
 
 }  // namespace sx_godot

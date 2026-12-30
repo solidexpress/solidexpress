@@ -102,7 +102,8 @@ func test_extrude() -> void:
 	var body: String = doc.extrude_sketch(sk, 20.0, false)
 	check(body.length() == 36, "extrude returns body uuid")
 	check(absf(doc.body_volume(body) - 24000.0) < 1e-3, "extruded volume 40*30*20")
-	check(doc.get_mesh(body).get_surface_count() == 6, "box-like solid has 6 faces")
+	check(doc.get_face_ids(body).size() == 6, "box-like solid has 6 faces")
+	check(doc.get_mesh(body).get_surface_count() == 1, "extruded box is a single surface")
 	check(doc.undo(), "extrude is undoable")
 	check(doc.body_ids().size() == 0, "gone after undo")
 
