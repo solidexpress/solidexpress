@@ -81,7 +81,9 @@ Radii radii_of(const GearParams& p) {
     if (p.internal) {
         r.ra = std::max(r.rp - p.module_mm, r.rb * 1.001);
         r.rf = r.rp + 1.25 * p.module_mm;
-        r.outer = p.outer_radius_mm > r.rf + 0.5 ? p.outer_radius_mm : r.rf + 2.0 * p.module_mm;
+        // Rim must clear the hole roots (rf) with the same stock as the planetary ring.
+        const double stock = r.rp + 3.5 * p.module_mm;
+        r.outer = p.outer_radius_mm > r.rf + 0.5 ? p.outer_radius_mm : std::max(stock, r.rf + 2.0 * p.module_mm);
     } else {
         r.ra = r.rp + p.module_mm;
         r.rf = std::max(0.4 * r.rp, r.rp - 1.25 * p.module_mm);
@@ -98,9 +100,17 @@ double t_at_radius(double rb, double r) {
 
 TopoDS_Wire wire_from_pts(const std::vector<gp_Pnt>& pts) {
     BRepBuilderAPI_MakePolygon poly;
-    for (const auto& p : pts) poly.Add(p);
+    gp_Pnt last(1e99, 1e99, 1e99);
+    int n = 0;
+    for (const auto& p : pts) {
+        if (n > 0 && p.Distance(last) < 1.0e-7) continue;
+        poly.Add(p);
+        last = p;
+        ++n;
+    }
+    if (n < 3) return {};
     poly.Close();
-    return poly.Wire();
+    return poly.IsDone() ? poly.Wire() : TopoDS_Wire();
 }
 
 std::vector<gp_Pnt> external_outline(const GearParams& p, const Radii& r) {
@@ -162,66 +172,32 @@ std::vector<gp_Pnt> external_outline(const GearParams& p, const Radii& r) {
 }
 
 std::vector<gp_Pnt> internal_hole_outline(const GearParams& p, const Radii& r) {
-    // Hole boundary: inward tips at ra, roots at rf (into the rim).
+    // Cut an external-gear-shaped hole: tips into the rim (internal roots),
+    // roots at the internal tips. Negative backlash thickens the cutter so the
+    // ring teeth shrink by the named fit clearance.
     GearParams ext = p;
     ext.internal = false;
     ext.bore_diameter_mm = 0.0;
-    Radii er = radii_of(ext);
-    er.ra = r.rf;
-    er.rf = r.ra;
+    Radii er;
     er.rp = r.rp;
     er.rb = r.rb;
-    er.backlash = -r.backlash;
-    GearParams cutter = ext;
-    cutter.backlash_mm = std::max(0.0, -er.backlash);
-    // Build an external outline then invert radii: use the same tooth math with
-    // tip/root swapped via er.
-    GearParams q = p;
-    q.internal = false;
-    q.backlash_mm = r.backlash;
-    const double pa = p.pressure_angle_deg * kPi / 180.0;
-    const double t_p = std::tan(pa);
-    const double t_a = t_at_radius(r.rb, r.ra);
-    const double t_f = t_at_radius(r.rb, r.rf);
-    const double s = (kPi * p.module_mm) * 0.5 - 0.5 * r.backlash;
-    const double half = std::max(0.02, s / (2.0 * r.rp));
-    const double inv_p = t_p - pa;
-    const double pitch_ang = involute_angle(r.rb, t_p);
-    const double shift = half + inv_p - pitch_ang;
-    std::vector<gp_Pnt> inv;
-    involute_pts(r.rb, t_a, t_f, 12, &inv);
-    std::vector<gp_Pnt> tooth;
-    for (auto& qpt : inv) tooth.push_back(rot2(qpt, -shift));
-    std::vector<gp_Pnt> left = tooth;
-    for (auto& qpt : left) qpt = {qpt.X(), -qpt.Y(), 0.0};
-    std::reverse(left.begin(), left.end());
-    std::vector<gp_Pnt> one;
-    const gp_Pnt tip_r = tooth.front();
-    const gp_Pnt tip_l = left.back();
-    const double a_tr = std::atan2(tip_r.Y(), tip_r.X());
-    const double a_tl = std::atan2(tip_l.Y(), tip_l.X());
-    const int n_tip = 4;
-    for (int i = 0; i <= n_tip; ++i) {
-        const double a = a_tl + (a_tr - a_tl) * static_cast<double>(i) / n_tip;
-        one.push_back({r.ra * std::cos(a), r.ra * std::sin(a), 0.0});
-    }
-    one.insert(one.end(), tooth.begin(), tooth.end());
-    one.insert(one.end(), left.begin(), left.end());
-    std::vector<gp_Pnt> all;
-    const double pitch = 2.0 * kPi / static_cast<double>(p.teeth);
-    for (int k = 0; k < p.teeth; ++k) {
-        const double a0 = static_cast<double>(k) * pitch;
-        for (const auto& qpt : one) all.push_back(rot2(qpt, a0));
-    }
-    (void)cutter;
-    (void)er;
-    return all;
+    er.ra = r.rf;
+    er.rf = r.ra;
+    er.backlash = -std::abs(r.backlash);
+    er.outer = r.outer;
+    er.bore = 0.0;
+    return external_outline(ext, er);
 }
 
 TopoDS_Face face_from_outline(const std::vector<gp_Pnt>& pts) {
     TopoDS_Wire w = wire_from_pts(pts);
+    if (w.IsNull()) return {};
     BRepBuilderAPI_MakeFace mk(gp_Pln(gp_Ax3(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1))), w);
-    return mk.Face();
+    return mk.IsDone() ? mk.Face() : TopoDS_Face();
+}
+
+bool solid_ok(const TopoDS_Shape& s) {
+    return !s.IsNull() && shape::is_valid(s) && shape::volume(s) > 1.0e-4;
 }
 
 TopoDS_Shape fix_shape(const TopoDS_Shape& s) {
@@ -530,31 +506,33 @@ bool make_gear_solid(const GearParams& p, GearResult* out, std::string* err) {
     TopoDS_Shape solid;
     const double h = p.height_mm;
     const double helix = p.helix_angle_deg * kPi / 180.0;
+    auto helical = [&](const TopoDS_Face& f) -> TopoDS_Shape {
+        TopoDS_Wire w = outer_wire(f);
+        if (w.IsNull()) return {};
+        const double twist = (0.5 * h) * std::tan(helix) / std::max(1e-6, r.rp);
+        TopoDS_Shape s = fuse_s(loft_helix(w, 0.0, 0.5 * h, 0.0, twist, 4),
+                                loft_helix(w, 0.5 * h, h, twist, 0.0, 4));
+        return solid_ok(s) ? s : TopoDS_Shape();
+    };
     if (p.internal) {
         gp_Ax2 ax(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1));
         TopoDS_Shape rim = BRepPrimAPI_MakeCylinder(ax, r.outer, h).Shape();
         TopoDS_Shape hole;
-        if (helix < 1e-6) {
-            hole = prism_z(face, h);
-        } else {
-            TopoDS_Wire w = outer_wire(face);
-            const double twist = (0.5 * h) * std::tan(helix) / std::max(1e-6, r.rp);
-            hole = fuse_s(loft_helix(w, 0.0, 0.5 * h, 0.0, twist, 4),
-                          loft_helix(w, 0.5 * h, h, twist, 0.0, 4));
-            if (hole.IsNull()) hole = prism_z(face, h);
-        }
+        if (helix >= 1e-6) hole = helical(face);
+        if (!solid_ok(hole)) hole = prism_z(face, h);
         solid = cut_s(rim, hole);
+        if (!solid_ok(solid)) {
+            hole = prism_z(face, h);
+            solid = cut_s(rim, hole);
+        }
     } else if (helix < 1e-6) {
         solid = prism_z(face, h);
     } else {
-        TopoDS_Wire w = outer_wire(face);
-        const double twist = (0.5 * h) * std::tan(helix) / std::max(1e-6, r.rp);
-        solid = fuse_s(loft_helix(w, 0.0, 0.5 * h, 0.0, twist, 4),
-                       loft_helix(w, 0.5 * h, h, twist, 0.0, 4));
-        if (solid.IsNull()) solid = prism_z(face, h);
+        solid = helical(face);
+        if (!solid_ok(solid)) solid = prism_z(face, h);
     }
     solid = cut_bore(solid, r.bore, h);
-    if (solid.IsNull() || !shape::is_valid(solid)) {
+    if (!solid_ok(solid)) {
         if (err) *err = "gear solid failed";
         if (out) {
             out->code = "gear.invalid_params";

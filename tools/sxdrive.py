@@ -29,6 +29,10 @@ DEFAULT_HOST = "127.0.0.1"
 class SxError(RuntimeError):
     """The bridge rejected a command or the reply was not usable."""
 
+    def __init__(self, message: str = "", data: dict | None = None) -> None:
+        super().__init__(message)
+        self.data = data or {}
+
 
 class SxTimeout(SxError):
     """A command did not answer before the deadline."""
@@ -122,7 +126,7 @@ class SxDrive:
         if not isinstance(data, dict):
             raise SxError(f"bridge reply was not an object: {reply[:200]!r}")
         if not data.get("ok", False):
-            raise SxError(str(data.get("error") or data))
+            raise SxError(str(data.get("error") or data), data)
         return data
 
     def _ensure(self) -> None:

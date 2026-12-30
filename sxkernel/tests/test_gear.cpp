@@ -95,7 +95,10 @@ TEST_CASE("feature.gear internal ring", "[gear][rung16]") {
     p.backlash_mm = 0.30;
     GearResult r;
     std::string err;
-    REQUIRE(add_gear(doc, p, &r, &err));
+    const bool added = add_gear(doc, p, &r, &err);
+    INFO(err);
+    INFO(r.error);
+    REQUIRE(added);
     CHECK(r.internal);
     CHECK(r.herringbone);
     CHECK(r.volume > 0.0);

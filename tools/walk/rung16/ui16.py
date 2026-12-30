@@ -26,6 +26,11 @@ class WalkUI16(WalkChrome):
         try:
             return self.d.call("run_command", name=name, args=args or {}) or {}
         except SxError as exc:
+            payload = getattr(exc, "data", None) or {}
+            inner = payload.get("result") if isinstance(payload.get("result"), dict) else {}
+            if inner:
+                # F1 CommandBus refusal: structured {ok, code, message} is the result.
+                return {"result": inner, "ok": False, "error": str(exc)}
             raise SxError(f"{name}: {exc}") from exc
 
     def result(self, reply: dict) -> dict:
