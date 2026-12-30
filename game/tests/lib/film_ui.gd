@@ -1206,12 +1206,12 @@ static func face_pick_point(view: DocumentView, body_id: String, face_id: String
 		var mid: Variant = view.doc.face_midpoint(face_id)
 		if mid is Vector3:
 			return mid
-	var node: MeshInstance3D = view.body_node(body_id)
-	var faces: PackedStringArray = view.doc.get_face_ids(body_id)
-	var idx := faces.find(face_id)
-	if node == null or node.mesh == null or idx < 0 or idx >= node.mesh.get_surface_count():
+	if view.doc == null or not view.doc.has_method("get_faces_mesh"):
 		return Vector3.INF
-	var arrays: Array = node.mesh.surface_get_arrays(idx)
+	var fm: ArrayMesh = view.doc.get_faces_mesh(body_id, PackedStringArray([face_id]))
+	if fm == null or fm.get_surface_count() < 1:
+		return Vector3.INF
+	var arrays: Array = fm.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	if verts.is_empty():
 		return Vector3.INF
