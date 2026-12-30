@@ -139,8 +139,9 @@ public:
     godot::String kind() const;
     void set_kind(const godot::String& kind);
 
-    // Tessellation: ArrayMesh with one surface per face; surface index order
-    // matches get_face_ids(body_id).
+    // Tessellation: ArrayMesh with one surface per face (surface index order
+    // matches get_face_ids) unless the body has more than 256 faces, in which
+    // case faces are packed so Godot's MAX_MESH_SURFACES cap is never exceeded.
     godot::Ref<godot::ArrayMesh> get_mesh(const godot::String& body_id) const;
     // Filled cross-section of one body on the plane (model space). One surface.
     godot::Ref<godot::ArrayMesh> section_cap_mesh(const godot::String& body_id,

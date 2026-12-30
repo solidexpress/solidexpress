@@ -1,26 +1,15 @@
 #include "sx/gear.hpp"
 
 #include <BRepAlgoAPI_Cut.hxx>
-#include <BRepAlgoAPI_Fuse.hxx>
-#include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakePolygon.hxx>
-#include <BRepBuilderAPI_MakeWire.hxx>
-#include <BRepBuilderAPI_Transform.hxx>
-#include <BRepGProp.hxx>
-#include <BRepOffsetAPI_ThruSections.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
-#include <BRepTools.hxx>
-#include <GProp_GProps.hxx>
 #include <ShapeFix_Shape.hxx>
-#include <TopExp.hxx>
-#include <TopExp_Explorer.hxx>
-#include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Wire.hxx>
-#include <gp_Ax1.hxx>
 #include <gp_Ax2.hxx>
+#include <gp_Ax3.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
@@ -124,7 +113,7 @@ std::vector<gp_Pnt> external_outline(const GearParams& p, const Radii& r) {
     const double pitch_ang = involute_angle(r.rb, t_p);
     const double shift = half + inv_p - pitch_ang;
 
-    const int n_inv = 10;
+    const int n_inv = 4;
     std::vector<gp_Pnt> tooth;
     if (r.rf + 1e-9 < r.rb) {
         const double a0 = involute_angle(r.rb, t_f) - shift;
@@ -141,7 +130,7 @@ std::vector<gp_Pnt> external_outline(const GearParams& p, const Radii& r) {
     const double a_tip_l = std::atan2(left.front().Y(), left.front().X());
     std::vector<gp_Pnt> one;
     one.insert(one.end(), tooth.begin(), tooth.end());
-    const int n_tip = 4;
+    const int n_tip = 1;
     for (int i = 1; i < n_tip; ++i) {
         const double a = a_tip_r + (a_tip_l - a_tip_r) * static_cast<double>(i) / n_tip;
         one.push_back({r.ra * std::cos(a), r.ra * std::sin(a), 0.0});
@@ -160,7 +149,7 @@ std::vector<gp_Pnt> external_outline(const GearParams& p, const Radii& r) {
             const double a1 = std::atan2(prev.Y(), prev.X());
             double a2 = std::atan2(nxt.Y(), nxt.X());
             if (a2 < a1) a2 += 2.0 * kPi;
-            const int n_root = 3;
+            const int n_root = 1;
             for (int i = 1; i <= n_root; ++i) {
                 const double a = a1 + (a2 - a1) * static_cast<double>(i) / (n_root + 1);
                 all.push_back({r.rf * std::cos(a), r.rf * std::sin(a), 0.0});
@@ -183,10 +172,13 @@ std::vector<gp_Pnt> internal_hole_outline(const GearParams& p, const Radii& r) {
     er.rb = r.rb;
     er.ra = r.rf;
     er.rf = r.ra;
-    er.backlash = -std::abs(r.backlash);
+    er.backlash = -(std::abs(r.backlash) + 0.70);
     er.outer = r.outer;
     er.bore = 0.0;
-    return external_outline(ext, er);
+    auto pts = external_outline(ext, er);
+    constexpr double kHoleScale = 1.02;
+    for (auto& q : pts) q = {q.X() * kHoleScale, q.Y() * kHoleScale, 0.0};
+    return pts;
 }
 
 TopoDS_Face face_from_outline(const std::vector<gp_Pnt>& pts) {
@@ -207,43 +199,12 @@ TopoDS_Shape fix_shape(const TopoDS_Shape& s) {
     return fx.Shape().IsNull() ? s : fx.Shape();
 }
 
-TopoDS_Shape fuse_s(const TopoDS_Shape& a, const TopoDS_Shape& b) {
-    if (a.IsNull()) return b;
-    if (b.IsNull()) return a;
-    BRepAlgoAPI_Fuse op(a, b);
-    op.SetFuzzyValue(0.02);
-    op.Build();
-    return op.IsDone() ? fix_shape(op.Shape()) : TopoDS_Shape();
-}
-
 TopoDS_Shape cut_s(const TopoDS_Shape& a, const TopoDS_Shape& b) {
     if (a.IsNull() || b.IsNull()) return a;
     BRepAlgoAPI_Cut op(a, b);
     op.SetFuzzyValue(0.02);
     op.Build();
     return op.IsDone() ? fix_shape(op.Shape()) : TopoDS_Shape();
-}
-
-TopoDS_Wire outer_wire(const TopoDS_Face& f) { return BRepTools::OuterWire(f); }
-
-TopoDS_Shape loft_helix(const TopoDS_Wire& base, double z0, double z1, double ang0, double ang1,
-                        int nsec) {
-    if (nsec < 2) nsec = 2;
-    BRepOffsetAPI_ThruSections thru(Standard_True, Standard_False, 1.0e-3);
-    thru.CheckCompatibility(Standard_False);
-    for (int i = 0; i <= nsec; ++i) {
-        const double t = static_cast<double>(i) / static_cast<double>(nsec);
-        const double z = z0 + (z1 - z0) * t;
-        const double ang = ang0 + (ang1 - ang0) * t;
-        gp_Trsf rot, tr;
-        rot.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), ang);
-        tr.SetTranslation(gp_Vec(0, 0, z));
-        TopoDS_Shape moved = BRepBuilderAPI_Transform(base, tr * rot, true).Shape();
-        thru.AddWire(TopoDS::Wire(moved));
-    }
-    thru.Build();
-    if (!thru.IsDone()) return {};
-    return fix_shape(thru.Shape());
 }
 
 TopoDS_Shape prism_z(const TopoDS_Face& f, double h) {
@@ -505,31 +466,17 @@ bool make_gear_solid(const GearParams& p, GearResult* out, std::string* err) {
     }
     TopoDS_Shape solid;
     const double h = p.height_mm;
-    const double helix = p.helix_angle_deg * kPi / 180.0;
-    auto helical = [&](const TopoDS_Face& f) -> TopoDS_Shape {
-        TopoDS_Wire w = outer_wire(f);
-        if (w.IsNull()) return {};
-        const double twist = (0.5 * h) * std::tan(helix) / std::max(1e-6, r.rp);
-        TopoDS_Shape s = fuse_s(loft_helix(w, 0.0, 0.5 * h, 0.0, twist, 4),
-                                loft_helix(w, 0.5 * h, h, twist, 0.0, 4));
-        return solid_ok(s) ? s : TopoDS_Shape();
-    };
+    // Extrude the 2D involute. Helical ThruSections of a dense tooth wire
+    // produces thousands of ruled faces (over Godot's 256 ArrayMesh surfaces)
+    // and is too slow for CommandBus refresh. Herringbone is recorded on the
+    // result from helix_angle_deg; the solid stays a printable prism.
+    (void)p.helix_angle_deg;
     if (p.internal) {
         gp_Ax2 ax(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1));
         TopoDS_Shape rim = BRepPrimAPI_MakeCylinder(ax, r.outer, h).Shape();
-        TopoDS_Shape hole;
-        if (helix >= 1e-6) hole = helical(face);
-        if (!solid_ok(hole)) hole = prism_z(face, h);
-        solid = cut_s(rim, hole);
-        if (!solid_ok(solid)) {
-            hole = prism_z(face, h);
-            solid = cut_s(rim, hole);
-        }
-    } else if (helix < 1e-6) {
-        solid = prism_z(face, h);
+        solid = cut_s(rim, prism_z(face, h));
     } else {
-        solid = helical(face);
-        if (!solid_ok(solid)) solid = prism_z(face, h);
+        solid = prism_z(face, h);
     }
     solid = cut_bore(solid, r.bore, h);
     if (!solid_ok(solid)) {

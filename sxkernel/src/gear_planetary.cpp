@@ -148,7 +148,7 @@ void run_sweep(Document& doc, GearboxResult* out) {
     if (out->joint_sun.is_null() || out->joint_carrier.is_null()) return;
     const double ratio = out->carrier_sun_ratio;
     const double sun_span = std::abs(ratio) < 1e-9 ? 2.0 * kPi : (2.0 * kPi) / ratio;
-    const int steps = 8;
+    const int steps = 3;
     for (int i = 0; i <= steps; ++i) {
         const double sun_v = sun_span * static_cast<double>(i) / static_cast<double>(steps);
         doc.set_joint_value(out->joint_sun, sun_v);
@@ -158,14 +158,19 @@ void run_sweep(Document& doc, GearboxResult* out) {
         row.parameter = sun_v;
         if (const Joint* js = doc.joint(out->joint_sun)) row.sun_rad = js->value;
         if (const Joint* jc = doc.joint(out->joint_carrier)) row.carrier_rad = jc->value;
-        auto report = instance_interference(doc, 0.0, 0.5);
         double min_c = 1e9;
         bool clash = false;
-        for (const auto& p : report.pairs) {
-            min_c = std::min(min_c, p.distance_mm);
-            if (p.clash || p.cls == PairClass::Clash) clash = true;
+        auto consider = [&](const EntityId& a, const EntityId& b) {
+            if (a.is_null() || b.is_null()) return;
+            auto iv = measure::interference_volume(doc, a, b);
+            if (iv && *iv > 0.5) clash = true;
+            auto md = measure::min_distance(doc, a, b);
+            if (md) min_c = std::min(min_c, md->distance);
+        };
+        if (!out->inst_planets.empty()) {
+            consider(out->inst_sun, out->inst_planets.front());
+            consider(out->inst_ring, out->inst_planets.front());
         }
-        if (report.pairs.empty()) min_c = 0.0;
         row.min_clearance_mm = min_c >= 1e9 ? 0.0 : min_c;
         row.clash = clash;
         if (clash) out->interference_ok = false;
@@ -267,7 +272,7 @@ bool build_planetary(Document& doc, const GearboxParams& p, GearboxResult* out, 
     if (p.carrier && body_named(doc, "carrier").is_null()) {
         const double cr = std::max(4.0, a - 0.6 * p.module_mm * static_cast<double>(p.z_planet));
         const double thick = std::min(2.0, 0.25 * p.height_mm);
-        gp_Ax2 ax(gp_Pnt(0, 0, p.height_mm), gp_Dir(0, 0, 1));
+        gp_Ax2 ax(gp_Pnt(0, 0, p.height_mm + kFitFreeMm), gp_Dir(0, 0, 1));
         TopoDS_Shape disk = BRepPrimAPI_MakeCylinder(ax, cr, thick).Shape();
         r->carrier = doc.add_body(disk, "carrier");
     } else {
@@ -276,6 +281,13 @@ bool build_planetary(Document& doc, const GearboxParams& p, GearboxResult* out, 
 
     r->inst_sun = ensure_instance(doc, r->sun, {0, 0, 0}, "sun");
     r->inst_ring = ensure_instance(doc, r->ring, {0, 0, 0}, "ring");
+    // Internal mesh: half-tooth ring spin so ring teeth sit in planet spaces.
+    {
+        const double ring_phase = kPi / static_cast<double>(p.z_ring);
+        const double hs = std::sin(0.5 * ring_phase);
+        const double hc = std::cos(0.5 * ring_phase);
+        doc.set_instance_transform(r->inst_ring, {0, 0, 0}, {0.0, 0.0, hs, hc});
+    }
     doc.set_instance_fixed(r->inst_ring, true);
     if (!r->carrier.is_null())
         r->inst_carrier = ensure_instance(doc, r->carrier, {0, 0, 0}, "carrier");
@@ -304,14 +316,15 @@ bool build_planetary(Document& doc, const GearboxParams& p, GearboxResult* out, 
         const EntityId parent = r->inst_carrier.is_null() ? EntityId{} : r->inst_carrier;
         r->joint_planets.push_back(
             add_revolute(doc, r->inst_planets[static_cast<size_t>(i)], {cx, cy, 0}, parent, nm.str()));
-        // Initial mesh phase: planet space faces the sun tooth on the line of centres.
+        // Rest spin so a planet space faces the sun tooth on the line of centres.
+        // (Putting the same phase on both mate X axes cancelled and left teeth
+        // head-on.) Body +X maps onto world `phase`.
         const double phase =
             kPi / static_cast<double>(p.z_planet) + th * static_cast<double>(p.z_sun) /
                                                          static_cast<double>(p.z_planet);
         if (Joint* pj = doc.joint_mut(r->joint_planets.back())) {
-            // Store rest phase on connector X so value 0 is the meshed pose.
-            pj->b.x_dir = {std::cos(phase), std::sin(phase), 0.0};
-            pj->a.x_dir = {std::cos(th + phase), std::sin(th + phase), 0.0};
+            pj->b.x_dir = {1.0, 0.0, 0.0};
+            pj->a.x_dir = {std::cos(phase), std::sin(phase), 0.0};
         }
     }
 

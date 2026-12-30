@@ -39,7 +39,7 @@ BodyMesh tessellate_body(const Document& doc, const EntityId& body_id,
     // (Re)mesh. OCCT caches triangulation on the shape; this is idempotent
     // unless isolate copied first.
     BRepMesh_IncrementalMesh mesher(work, linear_deflection, /*isRelative=*/false,
-                                    angular_deflection, /*parallel=*/true);
+                                    angular_deflection, /*parallel=*/false);
 
     sx::occt::ShapeIndexedMap face_map;
     TopExp::MapShapes(work, TopAbs_FACE, face_map);
@@ -144,7 +144,7 @@ PrintTriMesh tessellate_print(const Document& doc, const EntityId& body_id,
     BRepBuilderAPI_Copy copier(b->shape);
     TopoDS_Shape work = copier.Shape();
     BRepMesh_IncrementalMesh mesher(work, linear_deflection, /*isRelative=*/false,
-                                    angular_deflection, /*parallel=*/true);
+                                    angular_deflection, /*parallel=*/false);
     (void)mesher;
 
     PrintTriMesh out;

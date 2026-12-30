@@ -9,7 +9,18 @@
 #include "sx/print_profile.hpp"
 #include "sx/shape_utils.hpp"
 
+#include <TopExp_Explorer.hxx>
+#include <TopAbs_ShapeEnum.hxx>
+
 using namespace sx;
+
+namespace {
+int face_count(const TopoDS_Shape& s) {
+    int n = 0;
+    for (TopExp_Explorer ex(s, TopAbs_FACE); ex.More(); ex.Next()) ++n;
+    return n;
+}
+}  // namespace
 
 TEST_CASE("planetary ratio refusals", "[gear][rung16]") {
     std::string code, err;
@@ -41,6 +52,7 @@ TEST_CASE("involute spur gear is a solid", "[gear][rung16]") {
     REQUIRE(!r.body.is_null());
     CHECK(shape::is_valid(doc.body(r.body)->shape));
     CHECK(r.volume > 0.0);
+    CHECK(face_count(doc.body(r.body)->shape) > 0);
     CHECK(r.pitch_radius_mm == Approx(16.0).margin(1e-9));
 }
 
@@ -58,6 +70,11 @@ TEST_CASE("herringbone planetary gearbox, ratio, clearance, sweep", "[gear][rung
     CHECK(r.z_ring == 36);
     CHECK(r.planets.size() == 3);
     CHECK(doc.body_ids().size() >= 5);
+    for (const auto& id : doc.body_ids()) {
+        const Body* b = doc.body(id);
+        REQUIRE(b);
+        CHECK(face_count(b->shape) > 0);
+    }
     CHECK(r.carrier_sun_ratio == Approx(12.0 / 48.0).epsilon(0.001));
     CHECK(std::abs(r.measured_ratio - r.carrier_sun_ratio) / r.carrier_sun_ratio < 0.001);
     CHECK(r.backlash_mm == Approx(kFitFreeMm).margin(0.03));
@@ -102,4 +119,5 @@ TEST_CASE("feature.gear internal ring", "[gear][rung16]") {
     CHECK(r.internal);
     CHECK(r.herringbone);
     CHECK(r.volume > 0.0);
+    CHECK(face_count(doc.body(r.body)->shape) > 0);
 }

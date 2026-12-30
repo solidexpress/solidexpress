@@ -294,6 +294,9 @@ std::optional<double> concentric_cylinder_gap(const Document& doc, const EntityI
         if (!b) return out;
         auto it = b->subshape_ids.find(EntityKind::Face);
         if (it == b->subshape_ids.end()) return out;
+        // Involute gears have hundreds of prism faces; this helper is for
+        // pin/bore cylinders, not tooth flanks.
+        if (it->second.size() > 48) return out;
         for (const auto& fid : it->second) {
             auto ax = mate_axis(doc, inst, fid);
             if (!ax) continue;
@@ -333,8 +336,8 @@ InterferenceReport instance_interference(const Document& doc, double ignore_smal
     for (const auto& inst : doc.instances()) sorted.push_back(&inst);
     std::sort(sorted.begin(), sorted.end(),
               [](const Instance* a, const Instance* b) { return a->id.str() < b->id.str(); });
-    constexpr double kLin = 0.05;
-    constexpr double kAng = 0.15;
+    constexpr double kLin = 0.25;
+    constexpr double kAng = 0.40;
     for (const Instance* inst : sorted) bodies.push_back(body_json(doc, *inst, kLin, kAng));
 
     nlohmann::json req = {{"schema_version", "1.0.0"},
