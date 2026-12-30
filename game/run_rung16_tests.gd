@@ -34,7 +34,7 @@ func _init() -> void:
 	})
 	check(bool(built.get("ok", false)), "planetary %s" % str(built.get("message", "")))
 	check(int(built.get("z_ring", 0)) == 36, "z_ring")
-	var desc: Dictionary = bus.run("describe", {})
+	var desc: Dictionary = bus.run("describe", {"compact": true})
 	check(bool(desc.get("ok", true)), "describe")
 	print("rung16 done")
 	finish()
