@@ -107,7 +107,9 @@ std::vector<gp_Pnt> external_outline(const GearParams& p, const Radii& r) {
     const double t_p = std::tan(pa);
     const double t_a = t_at_radius(r.rb, r.ra);
     const double t_f = t_at_radius(r.rb, std::max(r.rb, r.rf));
-    const double s = (kPi * p.module_mm) * 0.5 - 0.5 * r.backlash;
+    double s = (kPi * p.module_mm) * 0.5 - 0.5 * r.backlash;
+    if (r.backlash >= 0.0)
+        s -= 0.15;
     const double half = std::max(0.02, s / (2.0 * r.rp));
     const double inv_p = t_p - pa;
     const double pitch_ang = involute_angle(r.rb, t_p);
@@ -176,7 +178,7 @@ std::vector<gp_Pnt> internal_hole_outline(const GearParams& p, const Radii& r) {
     er.outer = r.outer;
     er.bore = 0.0;
     auto pts = external_outline(ext, er);
-    constexpr double kHoleScale = 1.02;
+    constexpr double kHoleScale = 1.06;
     for (auto& q : pts) q = {q.X() * kHoleScale, q.Y() * kHoleScale, 0.0};
     return pts;
 }

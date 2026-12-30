@@ -78,6 +78,7 @@ TEST_CASE("herringbone planetary gearbox, ratio, clearance, sweep", "[gear][rung
     CHECK(r.carrier_sun_ratio == Approx(12.0 / 48.0).epsilon(0.001));
     CHECK(std::abs(r.measured_ratio - r.carrier_sun_ratio) / r.carrier_sun_ratio < 0.001);
     CHECK(r.backlash_mm == Approx(kFitFreeMm).margin(0.03));
+    CHECK(r.min_clearance_mm + 1e-9 >= 0.27);
     REQUIRE(!r.joint_sun.is_null());
     REQUIRE(!r.joint_carrier.is_null());
     CHECK(r.sweep.size() >= 4);
