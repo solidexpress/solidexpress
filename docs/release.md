@@ -87,8 +87,6 @@ If any platform build fails, the available artifacts are still uploaded, but tha
 
 When rebuilding an existing tag, the Windows release workflow adds `synchronization.lib` to the checked-out CMake file if it is missing. Current builds link it through `sxkernel/CMakeLists.txt`.
 
-The macOS release job runs on GitHub's Intel `macos-15-intel` runner and uses a separate x86_64 OCCT cache. The Godot executable is exported as universal (arm64 + x86_64); OCCT, Rust, and the other native libraries are compiled for the build host's architecture.
-
 Internal GUI testers use a separate rolling **prerelease** (`linux-test-build`), never GitHub latest. See [loop/linux-test-build.md](loop/linux-test-build.md).
 
 macOS signing secrets (repo Actions secrets):

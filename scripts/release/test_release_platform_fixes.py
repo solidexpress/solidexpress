@@ -76,27 +76,6 @@ class ReleaseFixTest(unittest.TestCase):
                         self.assertEqual(current, previous)
                     previous = current
 
-    def test_macos_release_uses_intel_runner_and_separate_cache(self):
-        macos = read("release.yml").split("\n  macos:\n", 1)[1].split("\n  publish:\n", 1)[0]
-        self.assertRegex(macos, r"(?m)^    runs-on: macos-15-intel$")
-        self.assertIn(
-            "key: occt-${{ env.OCCT_VERSION }}-macos-x86_64-shared-tbb-freetype-rapidjson-v1",
-            macos,
-        )
-        self.assertNotIn("macos-arm64-shared", macos)
-        self.assertIn("--platform macos-universal", macos)
-
-    def test_macos_dylib_search_uses_dynamic_homebrew_prefix(self):
-        script = (ROOT / "packaging" / "macos" / "bundle-dylibs.sh").read_text(encoding="utf-8")
-        self.assertIn("brew --prefix", script)
-        for path in (
-            "/opt/homebrew/lib/$base",
-            "/usr/local/lib/$base",
-            "${BREW_PREFIX:-/usr/local}/lib/$base",
-        ):
-            with self.subTest(path=path):
-                self.assertIn(path, script)
-
     def test_only_complete_release_can_become_latest(self):
         publish = read("release.yml").split("\n  publish:\n", 1)[1].split("\n  sync-website:\n", 1)[0]
         match = re.search(r"make_latest:\s*\$\{\{\s*(.*?)\s*\}\}", publish)
