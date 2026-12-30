@@ -1,25 +1,48 @@
 #include "sx/gear.hpp"
 
 #include <BRepAlgoAPI_Cut.hxx>
+#include <BRepAlgoAPI_Fuse.hxx>
+#include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakePolygon.hxx>
+#include <BRepBuilderAPI_MakeWire.hxx>
+#include <BRepBuilderAPI_Transform.hxx>
+#include <BRepOffsetAPI_ThruSections.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
+#include <BRep_Tool.hxx>
+#include <GeomAPI_Interpolate.hxx>
+#include <Geom_Curve.hxx>
+#include <GeomAPI_PointsToBSpline.hxx>
+#include <GeomAbs_Shape.hxx>
+#include <Geom_BSplineCurve.hxx>
+#include <NCollection_HArray1.hxx>
+#include <Standard_Failure.hxx>
 #include <ShapeFix_Shape.hxx>
+#include <TopAbs_ShapeEnum.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Wire.hxx>
+#include <gp_Ax1.hxx>
 #include <gp_Ax2.hxx>
 #include <gp_Ax3.hxx>
+#include <gp_Circ.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
+#include <gp_Trsf.hxx>
 #include <gp_Vec.hxx>
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <vector>
 
+#include "sx/curves.hpp"
 #include "sx/document.hpp"
+#include "sx/occt_types.hpp"
 #include "sx/print_profile.hpp"
 #include "sx/shape_utils.hpp"
 
@@ -60,10 +83,12 @@ double resolved_backlash(const GearParams& p) {
 
 struct Radii {
     double rp = 0, rb = 0, ra = 0, rf = 0, outer = 0, bore = 0, backlash = 0;
+    double helix_deg = 0;
 };
 
 Radii radii_of(const GearParams& p) {
     Radii r;
+    r.helix_deg = p.helix_angle_deg;
     r.rp = 0.5 * p.module_mm * static_cast<double>(p.teeth);
     r.rb = r.rp * std::cos(p.pressure_angle_deg * kPi / 180.0);
     r.backlash = resolved_backlash(p);
@@ -107,9 +132,10 @@ std::vector<gp_Pnt> external_outline(const GearParams& p, const Radii& r) {
     const double t_p = std::tan(pa);
     const double t_a = t_at_radius(r.rb, r.ra);
     const double t_f = t_at_radius(r.rb, std::max(r.rb, r.rf));
-    double s = (kPi * p.module_mm) * 0.5 - 0.5 * r.backlash;
-    if (r.backlash >= 0.0)
-        s -= 0.15;
+    // Named PrinterFitProfile clearance is the operating backlash: each mate
+    // takes half, so two flanks give `backlash` circumferential play (~radial
+    // min-distance × cos(pressure angle)).
+    const double s = (kPi * p.module_mm) * 0.5 - 0.5 * r.backlash;
     const double half = std::max(0.02, s / (2.0 * r.rp));
     const double inv_p = t_p - pa;
     const double pitch_ang = involute_angle(r.rb, t_p);
@@ -162,29 +188,180 @@ std::vector<gp_Pnt> external_outline(const GearParams& p, const Radii& r) {
     return all;
 }
 
-std::vector<gp_Pnt> internal_hole_outline(const GearParams& p, const Radii& r) {
-    // Cut an external-gear-shaped hole: tips into the rim (internal roots),
-    // roots at the internal tips. Negative backlash thickens the cutter so the
-    // ring teeth shrink by the named fit clearance.
-    GearParams ext = p;
-    ext.internal = false;
-    ext.bore_diameter_mm = 0.0;
+Radii hole_cutter_radii(const Radii& r) {
     Radii er;
     er.rp = r.rp;
     er.rb = r.rb;
     er.ra = r.rf;
     er.rf = r.ra;
-    er.backlash = -(std::abs(r.backlash) + 0.70);
+    er.helix_deg = r.helix_deg;
     er.outer = r.outer;
     er.bore = 0.0;
-    auto pts = external_outline(ext, er);
-    constexpr double kHoleScale = 1.06;
-    for (auto& q : pts) q = {q.X() * kHoleScale, q.Y() * kHoleScale, 0.0};
+    // Polygon chords leave the cutter thin, so ring flanks stay fat. Extra
+    // cutter thickness of 4× the named per-side fit opens a 2D flank gap of
+    // that fit. Helical 3D min-distance is ~cos(β) times the section gap,
+    // and loft chords shrink it further, so scale the cutter until the
+    // measured 3D clearance still matches PrinterFitProfile.
+    const double fit = std::abs(r.backlash);
+    const double helix_rad = std::abs(r.helix_deg) * kPi / 180.0;
+    const double shrink = helix_rad > 1.0e-6 ? (std::cos(helix_rad) * 0.85) : 1.0;
+    const double extra = 4.0 * fit / std::max(0.55, shrink);
+    er.backlash = -(fit + extra);
+    return er;
+}
+
+std::vector<gp_Pnt> offset_radial(std::vector<gp_Pnt> pts, double delta) {
+    if (std::abs(delta) < 1e-12) return pts;
+    for (auto& q : pts) {
+        const double rad = std::hypot(q.X(), q.Y());
+        if (rad < 1e-9) continue;
+        const double s = (rad + delta) / rad;
+        q = {q.X() * s, q.Y() * s, 0.0};
+    }
     return pts;
 }
 
-TopoDS_Face face_from_outline(const std::vector<gp_Pnt>& pts) {
-    TopoDS_Wire w = wire_from_pts(pts);
+std::vector<gp_Pnt> internal_hole_outline(const GearParams& p, const Radii& r) {
+    // Cut an external-gear-shaped hole, then offset every point radially by
+    // the named per-side fit. Uniform scale is avoided: this is millimetres
+    // per side, matching PrinterFitProfile.
+    GearParams ext = p;
+    ext.internal = false;
+    ext.bore_diameter_mm = 0.0;
+    const double fit = std::abs(r.backlash);
+    return offset_radial(external_outline(ext, hole_cutter_radii(r)), 3.0 * fit);
+}
+
+Handle(Geom_BSplineCurve) fit_bspline(const std::vector<gp_Pnt>& pts) {
+    if (pts.size() < 2) return {};
+    Handle(NCollection_HArray1<gp_Pnt>) arr =
+        new NCollection_HArray1<gp_Pnt>(1, static_cast<int>(pts.size()));
+    for (int i = 0; i < static_cast<int>(pts.size()); ++i) arr->SetValue(i + 1, pts[static_cast<size_t>(i)]);
+    try {
+        GeomAPI_Interpolate interp(arr, false, 1.0e-7);
+        interp.Perform();
+        if (interp.IsDone() && !interp.Curve().IsNull()) return interp.Curve();
+    } catch (const Standard_Failure&) {
+    }
+    try {
+        sx::occt::Array1OfPnt poles(1, static_cast<int>(pts.size()));
+        for (int i = 1; i <= static_cast<int>(pts.size()); ++i) poles.SetValue(i, arr->Value(i));
+        const int deg = std::min(3, static_cast<int>(pts.size()) - 1);
+        return GeomAPI_PointsToBSpline(poles, deg, deg, GeomAbs_C2, 1.0e-6).Curve();
+    } catch (const Standard_Failure&) {
+        return {};
+    }
+}
+
+TopoDS_Edge edge_bspline(const std::vector<gp_Pnt>& pts) {
+    Handle(Geom_BSplineCurve) c = fit_bspline(pts);
+    if (c.IsNull()) return {};
+    BRepBuilderAPI_MakeEdge mk(c);
+    return mk.IsDone() ? mk.Edge() : TopoDS_Edge();
+}
+
+TopoDS_Edge edge_line(const gp_Pnt& a, const gp_Pnt& b) {
+    if (a.Distance(b) < 1.0e-9) return {};
+    BRepBuilderAPI_MakeEdge mk(a, b);
+    return mk.IsDone() ? mk.Edge() : TopoDS_Edge();
+}
+
+TopoDS_Edge edge_arc_xy(const gp_Pnt& a, const gp_Pnt& b, double radius) {
+    if (radius < 1.0e-9 || a.Distance(b) < 1.0e-9) return {};
+    gp_Circ circ(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), radius);
+    double a1 = std::atan2(a.Y(), a.X());
+    double a2 = std::atan2(b.Y(), b.X());
+    if (a2 < a1) a2 += 2.0 * kPi;
+    if (a2 - a1 < 1.0e-9) return {};
+    BRepBuilderAPI_MakeEdge mk(circ, a1, a2);
+    return mk.IsDone() ? mk.Edge() : TopoDS_Edge();
+}
+
+// Involute flanks as interpolating B-splines, circular tip/root arcs. Far
+// fewer edges than a dense polygon, so helical ThruSections stays tractable.
+TopoDS_Wire profile_curve_wire(const GearParams& p, const Radii& r) {
+    const double pa = p.pressure_angle_deg * kPi / 180.0;
+    const double t_p = std::tan(pa);
+    const double t_a = t_at_radius(r.rb, r.ra);
+    const double t_f = t_at_radius(r.rb, std::max(r.rb, r.rf));
+    const double s = (kPi * p.module_mm) * 0.5 - 0.5 * r.backlash;
+    const double half = std::max(0.02, s / (2.0 * r.rp));
+    const double inv_p = t_p - pa;
+    const double pitch_ang = involute_angle(r.rb, t_p);
+    const double shift = half + inv_p - pitch_ang;
+    const bool undercut = r.rf + 1e-9 < r.rb;
+    const int n_inv = 6;
+    const double pitch = 2.0 * kPi / static_cast<double>(p.teeth);
+
+    // One tooth at a0=0 (same layout as external_outline), then rotate copies.
+    std::vector<gp_Pnt> right0;
+    involute_pts(r.rb, t_f, t_a, n_inv, &right0);
+    for (auto& q : right0) q = rot2(q, -shift);
+    std::vector<gp_Pnt> left0 = right0;
+    for (auto& q : left0) q = {q.X(), -q.Y(), 0.0};
+    std::reverse(left0.begin(), left0.end());
+    if (right0.size() < 2 || left0.size() < 2) return {};
+
+    gp_Pnt rf_r0, rf_l0;
+    if (undercut) {
+        const double a_r = involute_angle(r.rb, t_f) - shift;
+        rf_r0 = {r.rf * std::cos(a_r), r.rf * std::sin(a_r), 0.0};
+        rf_l0 = {rf_r0.X(), -rf_r0.Y(), 0.0};
+    }
+
+    BRepBuilderAPI_MakeWire mk;
+    gp_Pnt first_pt(0, 0, 0);
+    bool have_first = false;
+    gp_Pnt prev_end(0, 0, 0);
+    bool have_prev = false;
+
+    auto accept = [&](const TopoDS_Edge& e, const gp_Pnt& start, const gp_Pnt& end) {
+        if (e.IsNull()) return false;
+        if (have_prev && start.Distance(prev_end) > 1.0e-4) {
+            TopoDS_Edge bridge = edge_line(prev_end, start);
+            if (!bridge.IsNull()) mk.Add(bridge);
+        }
+        mk.Add(e);
+        if (!have_first) {
+            first_pt = start;
+            have_first = true;
+        }
+        prev_end = end;
+        have_prev = true;
+        return true;
+    };
+
+    for (int k = 0; k < p.teeth; ++k) {
+        const double a0 = static_cast<double>(k) * pitch;
+        auto rotn = [&](const gp_Pnt& q) { return rot2(q, a0); };
+        std::vector<gp_Pnt> right, left;
+        for (const auto& q : right0) right.push_back(rotn(q));
+        for (const auto& q : left0) left.push_back(rotn(q));
+        if (undercut) {
+            gp_Pnt rf_r = rotn(rf_r0);
+            accept(edge_line(rf_r, right.front()), rf_r, right.front());
+        }
+        accept(edge_bspline(right), right.front(), right.back());
+        accept(edge_arc_xy(right.back(), left.front(), r.ra), right.back(), left.front());
+        accept(edge_bspline(left), left.front(), left.back());
+        if (undercut) {
+            gp_Pnt rf_l = rotn(rf_l0);
+            accept(edge_line(left.back(), rf_l), left.back(), rf_l);
+        }
+        const gp_Pnt root_here = have_prev ? prev_end : left.back();
+        const double a_next = static_cast<double>(k + 1) * pitch;
+        gp_Pnt next_start = rot2(undercut ? rf_r0 : right0.front(), a_next);
+        if (k + 1 < p.teeth) {
+            accept(edge_arc_xy(root_here, next_start, r.rf), root_here, next_start);
+        } else if (have_first) {
+            accept(edge_arc_xy(root_here, first_pt, r.rf), root_here, first_pt);
+        }
+    }
+    if (!mk.IsDone()) return {};
+    return mk.Wire();
+}
+
+TopoDS_Face face_from_wire(const TopoDS_Wire& w) {
     if (w.IsNull()) return {};
     BRepBuilderAPI_MakeFace mk(gp_Pln(gp_Ax3(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1))), w);
     return mk.IsDone() ? mk.Face() : TopoDS_Face();
@@ -201,12 +378,90 @@ TopoDS_Shape fix_shape(const TopoDS_Shape& s) {
     return fx.Shape().IsNull() ? s : fx.Shape();
 }
 
+TopoDS_Shape fuse_s(const TopoDS_Shape& a, const TopoDS_Shape& b) {
+    if (a.IsNull()) return b;
+    if (b.IsNull()) return a;
+    BRepAlgoAPI_Fuse op(a, b);
+    op.SetFuzzyValue(0.02);
+    op.Build();
+    return op.IsDone() ? fix_shape(op.Shape()) : TopoDS_Shape();
+}
+
 TopoDS_Shape cut_s(const TopoDS_Shape& a, const TopoDS_Shape& b) {
     if (a.IsNull() || b.IsNull()) return a;
     BRepAlgoAPI_Cut op(a, b);
     op.SetFuzzyValue(0.02);
     op.Build();
     return op.IsDone() ? fix_shape(op.Shape()) : TopoDS_Shape();
+}
+
+TopoDS_Wire moved_wire(const TopoDS_Wire& base, double z, double ang) {
+    gp_Trsf rot, tr;
+    rot.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), ang);
+    tr.SetTranslation(gp_Vec(0, 0, z));
+    TopoDS_Shape moved = BRepBuilderAPI_Transform(base, tr * rot, true).Shape();
+    if (moved.IsNull() || moved.ShapeType() != TopAbs_WIRE) return {};
+    return TopoDS::Wire(moved);
+}
+
+double angle_on_helix_wire(const TopoDS_Wire& helix, double t) {
+    TopExp_Explorer ex(helix, TopAbs_EDGE);
+    if (!ex.More()) return 0.0;
+    double f = 0, l = 0;
+    Handle(Geom_Curve) c = BRep_Tool::Curve(TopoDS::Edge(ex.Current()), f, l);
+    if (c.IsNull()) return 0.0;
+    const gp_Pnt p = c->Value(f + t * (l - f));
+    return std::atan2(p.Y(), p.X());
+}
+
+// Planar involute sections, each a rigid rotation about Z. That is the
+// gear helix (profile stays XY-parallel); a Frenet sweep of curves::helix
+// would tilt the tooth. B-spline flanks yield one face per edge. When a
+// Foundation-8 pitch-cylinder helix is provided, section angles come from
+// it; otherwise ang0→ang1 is the same linear U(z) law.
+TopoDS_Shape loft_helix(const TopoDS_Wire& base, double z0, double z1, double ang0, double ang1,
+                        int nsec, const TopoDS_Wire& guide, double g0, double g1) {
+    if (base.IsNull()) return {};
+    if (nsec < 2) nsec = 2;
+    BRepOffsetAPI_ThruSections thru(true, false, 1.0e-3);
+    thru.CheckCompatibility(false);
+    for (int i = 0; i <= nsec; ++i) {
+        const double t = static_cast<double>(i) / static_cast<double>(nsec);
+        const double ang = guide.IsNull() ? (ang0 + (ang1 - ang0) * t)
+                                          : angle_on_helix_wire(guide, g0 + (g1 - g0) * t);
+        TopoDS_Wire w = moved_wire(base, z0 + (z1 - z0) * t, ang);
+        if (w.IsNull()) return {};
+        thru.AddWire(w);
+    }
+    try {
+        thru.Build();
+    } catch (const Standard_Failure&) {
+        return {};
+    }
+    if (!thru.IsDone()) return {};
+    return fix_shape(thru.Shape());
+}
+
+TopoDS_Shape herringbone_solid(const TopoDS_Wire& base, double h, double twist, double rp) {
+    // Lower half twists 0 → twist; upper half mirrors back to 0. Two lofts
+    // keep a C0 chevron at mid-height (a single smooth ThruSections would
+    // round the reversal). Section angles come from the F8 pitch-cylinder
+    // helix (linear U vs V on Geom_CylindricalSurface).
+    TopoDS_Wire guide;
+    const double pitch = std::abs(twist) < 1.0e-12 ? 1.0 : (kPi * h / std::abs(twist));
+    const double turns = std::max((0.5 * h) / pitch, 1.0e-6);
+    try {
+        guide = curves::helix(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), std::max(rp, 0.1), pitch,
+                              turns, twist < 0.0);
+    } catch (const std::runtime_error&) {
+        guide = {};
+    }
+    const double a_mid = guide.IsNull() ? twist : angle_on_helix_wire(guide, 1.0);
+    TopoDS_Shape lower = loft_helix(base, 0.0, 0.5 * h, 0.0, a_mid, 2, guide, 0.0, 1.0);
+    TopoDS_Shape upper = loft_helix(base, 0.5 * h, h, a_mid, 0.0, 2, guide, 1.0, 0.0);
+    if (!solid_ok(lower) || !solid_ok(upper)) return {};
+    TopoDS_Shape fused = fuse_s(lower, upper);
+    return solid_ok(fused) ? fused : TopoDS_Shape();
 }
 
 TopoDS_Shape prism_z(const TopoDS_Face& f, double h) {
@@ -251,6 +506,7 @@ bool validate_gear_params(const GearParams& p, std::string* code, std::string* e
         return fail("gear.invalid_params", "pressure_angle_deg out of range");
     if (p.helix_angle_deg < 0.0 || p.helix_angle_deg >= 45.0)
         return fail("gear.invalid_params", "helix_angle_deg out of range");
+    if (p.helix_hand == 0) return fail("gear.invalid_params", "helix_hand must be ±1");
     if (p.internal && p.outer_radius_mm < 0.0)
         return fail("gear.invalid_params", "outer_radius_mm invalid");
     return true;
@@ -289,6 +545,11 @@ GearParams gear_params_from_json(const nlohmann::json& j) {
     num("height", &p.height_mm);
     num("bore_diameter_mm", &p.bore_diameter_mm);
     num("helix_angle_deg", &p.helix_angle_deg);
+    i32("helix_hand", &p.helix_hand);
+    if (j.contains("left_handed") && j["left_handed"].is_boolean() && j["left_handed"].get<bool>())
+        p.helix_hand = -1;
+    if (p.helix_hand < 0) p.helix_hand = -1;
+    else p.helix_hand = 1;
     num("backlash_mm", &p.backlash_mm);
     num("outer_radius_mm", &p.outer_radius_mm);
     if (j.contains("internal")) p.internal = j["internal"].is_boolean() ? j["internal"].get<bool>()
@@ -347,6 +608,7 @@ nlohmann::json gear_json(const GearResult& r) {
             {"backlash_mm", r.backlash_mm},
             {"volume", r.volume},
             {"herringbone", r.herringbone},
+            {"helix_hand", r.helix_hand},
             {"internal", r.internal},
             {"ids", nlohmann::json::array({r.body.is_null() ? "" : r.body.str()})}};
 }
@@ -438,13 +700,15 @@ bool make_gear_solid(const GearParams& p, GearResult* out, std::string* err) {
         if (err) *err = msg;
         return false;
     }
+    const int hand = p.helix_hand < 0 ? -1 : 1;
     const Radii r = radii_of(p);
     if (out) {
         out->pitch_radius_mm = r.rp;
         out->tip_radius_mm = r.ra;
         out->root_radius_mm = r.rf;
         out->backlash_mm = r.backlash;
-        out->herringbone = p.helix_angle_deg > 0.5;
+        out->herringbone = false;
+        out->helix_hand = hand;
         out->internal = p.internal;
     }
     std::vector<gp_Pnt> outline =
@@ -457,28 +721,60 @@ bool make_gear_solid(const GearParams& p, GearResult* out, std::string* err) {
         }
         return false;
     }
-    TopoDS_Face face = face_from_outline(outline);
-    if (face.IsNull()) {
-        if (err) *err = "gear face failed";
-        if (out) {
-            out->code = "gear.invalid_params";
-            out->error = "gear face failed";
-        }
-        return false;
-    }
-    TopoDS_Shape solid;
+    GearParams outline_p = p;
+    outline_p.internal = false;
+    const Radii outline_r = p.internal ? hole_cutter_radii(r) : r;
     const double h = p.height_mm;
-    // Extrude the 2D involute. Helical ThruSections of a dense tooth wire
-    // produces thousands of ruled faces (over Godot's 256 ArrayMesh surfaces)
-    // and is too slow for CommandBus refresh. Herringbone is recorded on the
-    // result from helix_angle_deg; the solid stays a printable prism.
-    (void)p.helix_angle_deg;
-    if (p.internal) {
-        gp_Ax2 ax(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1));
-        TopoDS_Shape rim = BRepPrimAPI_MakeCylinder(ax, r.outer, h).Shape();
-        solid = cut_s(rim, prism_z(face, h));
-    } else {
-        solid = prism_z(face, h);
+    const double helix = p.helix_angle_deg * kPi / 180.0;
+    const bool want_herringbone = helix > 1.0e-6;
+    // Axial pitch of the pitch-cylinder helix (same argument as curves::helix).
+    // Twist over dh is 2π · dh / pitch = dh · tan(β) / rp.
+    const double helix_pitch =
+        std::abs(helix) < 1.0e-12 ? 0.0 : (2.0 * kPi * r.rp / std::tan(helix));
+    const double twist = helix_pitch > 1.0e-9
+                             ? static_cast<double>(hand) * 2.0 * kPi * (0.5 * h) / helix_pitch
+                             : 0.0;
+
+    auto solid_from_wire = [&](const TopoDS_Wire& w, bool helical) -> TopoDS_Shape {
+        if (w.IsNull()) return {};
+        TopoDS_Shape s;
+        if (helical) {
+            TopoDS_Shape body = herringbone_solid(w, h, twist, r.rp);
+            if (!solid_ok(body)) return {};
+            if (p.internal) {
+                gp_Ax2 ax(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1));
+                s = cut_s(BRepPrimAPI_MakeCylinder(ax, r.outer, h).Shape(), body);
+            } else {
+                s = body;
+            }
+            return solid_ok(s) ? s : TopoDS_Shape();
+        }
+        TopoDS_Face f = face_from_wire(w);
+        if (f.IsNull()) return {};
+        if (p.internal) {
+            gp_Ax2 ax(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1));
+            s = cut_s(BRepPrimAPI_MakeCylinder(ax, r.outer, h).Shape(), prism_z(f, h));
+        } else {
+            s = prism_z(f, h);
+        }
+        return solid_ok(s) ? s : TopoDS_Shape();
+    };
+
+    TopoDS_Shape solid;
+    TopoDS_Wire poly = wire_from_pts(outline);
+    // A 36-tooth B-spline wire is fine as a ThruSections loft, but MakeFace
+    // on that wire (spur internal hole) is too expensive. Keep exact flanks
+    // on external gears; loft/prism the polygon hole for internal rings.
+    TopoDS_Wire curved = p.internal ? TopoDS_Wire() : profile_curve_wire(outline_p, outline_r);
+    if (want_herringbone) {
+        if (!curved.IsNull()) solid = solid_from_wire(curved, true);
+        if (!solid_ok(solid)) solid = solid_from_wire(poly, true);
+        if (solid_ok(solid) && out) out->herringbone = true;
+    }
+    if (!solid_ok(solid)) {
+        if (!curved.IsNull()) solid = solid_from_wire(curved, false);
+        if (!solid_ok(solid)) solid = solid_from_wire(poly, false);
+        if (out) out->herringbone = false;
     }
     solid = cut_bore(solid, r.bore, h);
     if (!solid_ok(solid)) {

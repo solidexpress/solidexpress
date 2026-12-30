@@ -32,6 +32,7 @@ struct GearParams {
     double height_mm = kGearHeightMm;
     double bore_diameter_mm = 0.0;
     double helix_angle_deg = 0.0;  // 0 = spur; >0 = herringbone (mirrored helix)
+    int helix_hand = 1;            // +1 = CCW with +Z on the lower half; -1 = opposite
     double backlash_mm = -1.0;     // <0 → PrinterFitProfile named fit
     double outer_radius_mm = 0.0;  // internal ring rim (0 → root + 2*module)
     std::string clearance_fit = "free";
@@ -71,6 +72,7 @@ struct GearResult {
     double backlash_mm = 0.0;
     double volume = 0.0;
     bool herringbone = false;
+    int helix_hand = 1;
     bool internal = false;
     bool ok = false;
     std::string code;

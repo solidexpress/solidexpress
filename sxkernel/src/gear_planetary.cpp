@@ -1,5 +1,6 @@
 #include "sx/gear.hpp"
 
+#include <BRepBuilderAPI_Copy.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <gp_Ax2.hxx>
 #include <gp_Dir.hxx>
@@ -61,6 +62,12 @@ EntityId ensure_instance(Document& doc, const EntityId& src, const std::array<do
     return doc.add_instance(src, tr, {0, 0, 0, 1}, name);
 }
 
+// External mates need opposite helix hands so a tooth and its space stay
+// aligned along Z. An internal mate (planet–ring) uses the same hand.
+constexpr int kSunHelixHand = 1;
+constexpr int kPlanetHelixHand = -1;
+constexpr int kRingHelixHand = kPlanetHelixHand;
+
 GearParams sun_params(const GearboxParams& p, double backlash) {
     GearParams g;
     g.teeth = p.z_sun;
@@ -68,6 +75,7 @@ GearParams sun_params(const GearboxParams& p, double backlash) {
     g.pressure_angle_deg = p.pressure_angle_deg;
     g.height_mm = p.height_mm;
     g.helix_angle_deg = p.helix_angle_deg;
+    g.helix_hand = kSunHelixHand;
     g.bore_diameter_mm = p.sun_bore_mm;
     g.backlash_mm = backlash;
     g.name = "sun";
@@ -81,6 +89,7 @@ GearParams planet_params(const GearboxParams& p, double backlash) {
     g.pressure_angle_deg = p.pressure_angle_deg;
     g.height_mm = p.height_mm;
     g.helix_angle_deg = p.helix_angle_deg;
+    g.helix_hand = kPlanetHelixHand;
     g.bore_diameter_mm = p.planet_bore_mm;
     g.backlash_mm = backlash;
     g.name = "planet";
@@ -94,6 +103,7 @@ GearParams ring_params(const GearboxParams& p, double backlash) {
     g.pressure_angle_deg = p.pressure_angle_deg;
     g.height_mm = p.height_mm;
     g.helix_angle_deg = p.helix_angle_deg;
+    g.helix_hand = kRingHelixHand;
     g.internal = true;
     g.backlash_mm = backlash;
     g.outer_radius_mm = 0.5 * p.module_mm * static_cast<double>(p.z_ring) + 3.5 * p.module_mm;
@@ -237,22 +247,32 @@ bool build_planetary(Document& doc, const GearboxParams& p, GearboxResult* out, 
         r->sun = body_named(doc, "sun");
     }
     r->planets.clear();
+    TopoDS_Shape planet_proto;
     for (int i = 0; i < p.num_planets; ++i) {
         std::ostringstream nm;
         nm << "planet_" << (i + 1);
         EntityId existing = body_named(doc, nm.str());
         if (existing.is_null()) {
-            GearParams pp = planet_params(p, r->backlash_mm);
-            pp.name = nm.str();
-            GearResult pr;
-            if (!add_gear(doc, pp, &pr, err)) {
-                r->code = pr.code.empty() ? "gear.invalid_params" : pr.code;
-                r->error = err && !err->empty() ? *err : pr.error;
-                return false;
+            if (planet_proto.IsNull()) {
+                GearParams pp = planet_params(p, r->backlash_mm);
+                pp.name = nm.str();
+                GearResult pr;
+                if (!add_gear(doc, pp, &pr, err)) {
+                    r->code = pr.code.empty() ? "gear.invalid_params" : pr.code;
+                    r->error = err && !err->empty() ? *err : pr.error;
+                    return false;
+                }
+                r->planets.push_back(pr.body);
+                if (const Body* b = doc.body(pr.body)) planet_proto = b->shape;
+            } else {
+                r->planets.push_back(
+                    doc.add_body(BRepBuilderAPI_Copy(planet_proto).Shape(), nm.str()));
             }
-            r->planets.push_back(pr.body);
         } else {
             r->planets.push_back(existing);
+            if (planet_proto.IsNull()) {
+                if (const Body* b = doc.body(existing)) planet_proto = b->shape;
+            }
         }
     }
     if (body_named(doc, "ring").is_null()) {

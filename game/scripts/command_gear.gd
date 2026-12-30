@@ -16,6 +16,7 @@ func bind(owner: CommandBus) -> void:
 				a.call("height_mm", "length", "mm"),
 				a.call("bore_diameter_mm", "length", "mm"),
 				a.call("helix_angle_deg", "angle", "deg"),
+				a.call("helix_hand", "int"),
 				a.call("backlash_mm", "length", "mm"),
 				a.call("clearance_fit", "enum"),
 				a.call("internal", "bool"),
