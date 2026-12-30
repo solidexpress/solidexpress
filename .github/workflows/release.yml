@@ -147,13 +147,16 @@ jobs:
       - name: Rust toolchain (simcore::ffi)
         uses: dtolnay/rust-toolchain@stable
 
-      # Bump key when vcpkg packages/triplet change; sync EXPECTED_VCPKG_WIN_CACHE_KEY in scripts/release/test_windows_vcpkg_cache_key.py
+      # GitHub caches are immutable; save rebuilt packages under a new key below.
       - name: Cache vcpkg binary packages
-        uses: actions/cache@v4
+        id: vcpkg-restore
+        uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/vcpkg-binary-cache
-          key: vcpkg-win-x64-occt-8.0.1-eigen3-tbb-boost-system-filesystem-graph
+          # Restore-only lookup; prefer the newest versioned cache.
+          key: vcpkg-win-x64-occt-8.0.1-eigen3-tbb-boost-system-filesystem-graph-v2
           restore-keys: |
+            vcpkg-win-x64-occt-8.0.1-eigen3-tbb-boost-system-filesystem-graph-v2-
             vcpkg-win-x64-occt-8.0.1-
             vcpkg-win-x64-
 
@@ -193,6 +196,36 @@ jobs:
             sleep 20
           done
           [[ "$ok" -eq 1 ]] || exit 1
+
+      # Inline so rebuilding an existing release tag also gets the fixed cache.
+      - name: Check for changed vcpkg binary packages
+        id: vcpkg-changed
+        continue-on-error: true
+        shell: bash
+        env:
+          RESTORED_KEY: ${{ steps.vcpkg-restore.outputs.cache-matched-key }}
+        run: |
+          set -euo pipefail
+          dir="$GITHUB_WORKSPACE/vcpkg-binary-cache"
+          if [[ -d "$dir" ]]; then
+            listing="$(cd "$dir" && find . -type f | LC_ALL=C sort)"
+            if [[ -n "$listing" ]]; then
+              digest="$(printf '%s\n' "$listing" | sha256sum | cut -d ' ' -f 1)"
+              key="vcpkg-win-x64-occt-8.0.1-eigen3-tbb-boost-system-filesystem-graph-v2-${digest}"
+              echo "key=$key" >> "$GITHUB_OUTPUT"
+              if [[ "$key" != "$RESTORED_KEY" ]]; then
+                echo "save=true" >> "$GITHUB_OUTPUT"
+              fi
+            fi
+          fi
+
+      - name: Save changed vcpkg binary packages
+        if: steps.vcpkg-changed.outputs.save == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-binary-cache
+          key: ${{ steps.vcpkg-changed.outputs.key }}
 
       - name: Resolve version
         id: ver
