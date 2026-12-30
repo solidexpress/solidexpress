@@ -85,6 +85,8 @@ Workflow `.github/workflows/release.yml`:
 
 If any platform build fails, the available artifacts are still uploaded, but that release is not made the latest release. After fixing the workflow on `main`, run **release** manually with the existing tag to rebuild all platforms and upload the missing downloads without moving the tag.
 
+When rebuilding an existing tag, the Windows release workflow adds `synchronization.lib` to the checked-out CMake file if it is missing. Current builds link it through `sxkernel/CMakeLists.txt`.
+
 Internal GUI testers use a separate rolling **prerelease** (`linux-test-build`), never GitHub latest. See [loop/linux-test-build.md](loop/linux-test-build.md).
 
 macOS signing secrets (repo Actions secrets):
