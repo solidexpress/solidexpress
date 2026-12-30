@@ -19,6 +19,12 @@ SEEN_FILE="$(mktemp)"
 QUEUE_FILE="$(mktemp)"
 trap 'rm -f "$SEEN_FILE" "$QUEUE_FILE"' EXIT
 
+# Homebrew uses /usr/local on Intel and /opt/homebrew on Apple Silicon.
+BREW_PREFIX=""
+if command -v brew >/dev/null 2>&1; then
+  BREW_PREFIX="$(brew --prefix 2>/dev/null || true)"
+fi
+
 SXCORE="$FW/libsxcore.dylib"
 if [[ ! -f "$SXCORE" ]]; then
   for cand in "$MACOS/libsxcore.dylib" "$APP/Contents/Resources/libsxcore.dylib"; do
@@ -105,6 +111,8 @@ resolve_dep() {
   for try in \
     "/opt/occt-8.0.1/lib/$base" \
     "/opt/occt/lib/$base" \
+    "${BREW_PREFIX:-/usr/local}/lib/$base" \
+    "${BREW_PREFIX:-/usr/local}/opt/opencascade/lib/$base" \
     "/opt/homebrew/lib/$base" \
     "/opt/homebrew/opt/opencascade/lib/$base" \
     "/usr/local/lib/$base" \
