@@ -1,8 +1,11 @@
 #include "sx/tessellate.hpp"
 
+#include <BRepAdaptor_Curve.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRep_Tool.hxx>
+#include <GCPnts_QuasiUniformDeflection.hxx>
+#include <GeomAbs_CurveType.hxx>
 #include <Poly_Polygon3D.hxx>
 #include <Poly_PolygonOnTriangulation.hxx>
 #include <Poly_Triangulation.hxx>
@@ -13,6 +16,7 @@
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Shape.hxx>
+#include <gp_Pnt.hxx>
 #include <gp_Trsf.hxx>
 
 #include <stdexcept>
@@ -20,6 +24,39 @@
 #include "sx/document.hpp"
 
 namespace sx {
+
+namespace {
+
+void append_xyz(std::vector<float>& pts, const gp_Pnt& p) {
+    pts.push_back(static_cast<float>(p.X()));
+    pts.push_back(static_cast<float>(p.Y()));
+    pts.push_back(static_cast<float>(p.Z()));
+}
+
+// IncrementalMesh does not always write Polygon3D / PolygonOnTriangulation
+// for every edge (new pocket edges after a cut are a common miss). Sample the
+// 3D curve so wireframe and get_edge_lines keep a polyline for every id.
+void sample_edge_curve(const TopoDS_Edge& edge, double deflection, std::vector<float>& pts) {
+    if (BRep_Tool::Degenerated(edge)) return;
+    try {
+        BRepAdaptor_Curve curve(edge);
+        if (curve.GetType() == GeomAbs_Line) {
+            append_xyz(pts, curve.Value(curve.FirstParameter()));
+            append_xyz(pts, curve.Value(curve.LastParameter()));
+            return;
+        }
+        GCPnts_QuasiUniformDeflection samp(curve, deflection);
+        if (samp.IsDone() && samp.NbPoints() >= 2) {
+            for (int i = 1; i <= samp.NbPoints(); ++i) append_xyz(pts, samp.Value(i));
+            return;
+        }
+        append_xyz(pts, curve.Value(curve.FirstParameter()));
+        append_xyz(pts, curve.Value(curve.LastParameter()));
+    } catch (...) {
+    }
+}
+
+}  // namespace
 
 BodyMesh tessellate_body(const Document& doc, const EntityId& body_id,
                          double linear_deflection, double angular_deflection,
@@ -130,7 +167,9 @@ BodyMesh tessellate_body(const Document& doc, const EntityId& body_id,
                 }
             }
         }
-        if (!el.points.empty())         out.edges.push_back(std::move(el));
+        if (el.points.size() < 6)
+            sample_edge_curve(edge, linear_deflection, el.points);
+        if (!el.points.empty()) out.edges.push_back(std::move(el));
     }
 
     return out;
