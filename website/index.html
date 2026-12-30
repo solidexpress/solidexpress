@@ -286,7 +286,7 @@ Built with ❤️ by the Express Consortium<br/>
         var page = release.html_url || RELEASES_PAGE;
         setDownload("macos-dmg", pickAsset(assets, /\.dmg$/i), page);
         setDownload("windows-exe", pickAsset(assets, /setup\.exe$/i), page);
-        setDownload("linux-tgz", pickAsset(assets, /\.tar\.gz$/i), page);
+        setDownload("linux-tgz", pickAsset(assets, /^SolidExpress-.+-linux-x86_64\.tar\.gz$/), page);
         setDownload("linux-flatpak", pickAsset(assets, /\.flatpak$/i), page);
         var ver = document.getElementById("dl-version");
         if (ver) ver.textContent = release.tag_name || "latest";
