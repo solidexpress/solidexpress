@@ -369,7 +369,7 @@ jobs:
             dist/releases/solidexpress-mcp-*.mcpb.sha256
 
   macos:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     env:
       APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
       APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -395,7 +395,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /opt/occt-${{ env.OCCT_VERSION }}
-          key: occt-${{ env.OCCT_VERSION }}-macos-x86_64-shared-tbb-freetype-rapidjson-v1
+          key: occt-${{ env.OCCT_VERSION }}-macos-arm64-shared-tbb-freetype-rapidjson-v1
 
       - name: Install OCCT ${{ env.OCCT_VERSION }} from source
         run: |
