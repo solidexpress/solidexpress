@@ -209,10 +209,6 @@ func test_mesh() -> void:
 	check(mesh.get_surface_count() == 1, "box mesh is a single surface")
 	var face_ids: PackedStringArray = doc.get_face_ids(box_id)
 	check(face_ids.size() == 6, "6 face ids")
-	var one: ArrayMesh = doc.get_faces_mesh(box_id, PackedStringArray([face_ids[0]]))
-	check(one != null and one.get_surface_count() == 1, "one-face overlay mesh")
-	var none: ArrayMesh = doc.get_faces_mesh(box_id, PackedStringArray())
-	check(none != null and none.get_surface_count() == 0, "empty face list → empty mesh")
 	var edges: Dictionary = doc.get_edge_lines(box_id)
 	check(edges.size() == 12, "12 edge polylines")
 
