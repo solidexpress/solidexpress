@@ -2,6 +2,8 @@
 
 #include "test_temp.hpp"
 
+#include <miniz.h>
+
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepClass3d_SolidClassifier.hxx>
@@ -19,11 +21,6 @@
 #include <fstream>
 #include <string>
 #include <tuple>
-
-#ifdef _WIN32
-#define popen _popen
-#define pclose _pclose
-#endif
 
 #include <gp_Vec.hxx>
 
@@ -120,14 +117,16 @@ void add_wrench_blank(Sketch& sk, double* x_neck = nullptr) {
 }
 
 double min_z_in_3mf(const std::string& path) {
-    std::string cmd = "unzip -p \"" + path + "\" 3D/3dmodel.model";
-    FILE* pipe = popen(cmd.c_str(), "r");
-    REQUIRE(pipe != nullptr);
+    // Read in-process: native Windows test processes may not have unzip on PATH.
+    mz_zip_archive zip{};
+    REQUIRE(mz_zip_reader_init_file(&zip, path.c_str(), 0));
+    size_t sz = 0;
+    void* p = mz_zip_reader_extract_file_to_heap(&zip, "3D/3dmodel.model", &sz, 0);
+    mz_zip_reader_end(&zip);
+    REQUIRE(p != nullptr);
+    std::string xml(static_cast<char*>(p), sz);
+    mz_free(p);
     double zmin = 1e300;
-    std::string xml;
-    char buf[4096];
-    while (fgets(buf, sizeof(buf), pipe)) xml += buf;
-    pclose(pipe);
     std::size_t pos = 0;
     while ((pos = xml.find("z=\"", pos)) != std::string::npos) {
         pos += 3;
