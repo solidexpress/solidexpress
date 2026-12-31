@@ -122,6 +122,16 @@ std::string card_digest(const Feature& f) {
     }
     if (f.params.contains("context")) ss << " in-context";
     if (f.params.contains("recipe")) ss << " recipe=" << f.params["recipe"].get<std::string>();
+    if (f.type == FeatureType::IfBlock) {
+        ss << " if ";
+        if (f.params.contains("condition")) ss << f.params["condition"].dump();
+        if (f.params.contains("last_branch")) ss << " -> " << f.params["last_branch"].get<std::string>();
+    }
+    if (f.type == FeatureType::ForBlock) {
+        ss << " for " << f.params.value("var", "i");
+        if (f.params.contains("last_iterations") && f.params["last_iterations"].is_number())
+            ss << " x" << static_cast<int>(f.params["last_iterations"].get<double>());
+    }
     return ss.str();
 }
 

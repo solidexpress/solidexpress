@@ -29,15 +29,19 @@
 #include <TopExp_Explorer.hxx>
 #include "sx/occt_types.hpp"
 #include <BRepOffsetAPI_DraftAngle.hxx>
+#include <BRepOffsetAPI_MakeOffset.hxx>
 #include <BRepOffsetAPI_MakeOffsetShape.hxx>
 #include <BRepOffsetAPI_MakeThickSolid.hxx>
+#include <GeomAbs_JoinType.hxx>
 #include <Bnd_Box.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <TopoDS.hxx>
+#include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
+#include <TopoDS_Wire.hxx>
 #include <gp_Ax2.hxx>
 #include <gp_Circ.hxx>
 #include <gp_Dir.hxx>
@@ -1286,6 +1290,66 @@ bool apply_shell(ApplyCtx& ctx) {
 }
 
 bool apply_offset(ApplyCtx& ctx) {
+    std::vector<EntityId> produced;
+    if (ctx.feature.params.contains("steps") && ctx.feature.params["steps"].is_array() &&
+        !ctx.feature.params["steps"].empty()) {
+        if (!apply_nested_steps(ctx, ctx.feature.params["steps"], ctx.env, 0, &produced))
+            return false;
+        if (produced.empty()) return ctx.fail("offset steps produced no geometry");
+        const Body* tb = ctx.doc.body(produced[0]);
+        if (!tb) return ctx.fail("offset missing body");
+        double offset = num_param(ctx.params, "offset",
+                                  num_param(ctx.params, "r", 0.0, ctx.env), ctx.env);
+        const std::string mode = ctx.params.value("mode", std::string("3d"));
+        TopoDS_Shape result;
+        if (mode == "2d" || mode == "prism") {
+            TopoDS_Wire wire;
+            for (TopExp_Explorer ex(tb->shape, TopAbs_WIRE); ex.More(); ex.Next()) {
+                wire = TopoDS::Wire(ex.Current());
+                break;
+            }
+            if (wire.IsNull()) return ctx.fail("2d offset needs a wire");
+            BRepOffsetAPI_MakeOffset mk(wire, GeomAbs_Arc);
+            mk.Perform(offset);
+            if (!mk.IsDone()) return ctx.fail("2d offset failed");
+            TopoDS_Wire ow = first_wire(mk.Shape());
+            if (ow.IsNull()) return ctx.fail("2d offset produced no wire");
+            BRepBuilderAPI_MakeFace face(ow, true);
+            if (!face.IsDone()) return ctx.fail("2d offset face failed");
+            result = face.Face();
+            const double extra_h = num_param(ctx.params, "extra_h", 0.0, ctx.env);
+            if (mode == "prism" && extra_h > 1e-9) {
+                result = BRepPrimAPI_MakePrism(result, gp_Vec(0, 0, extra_h)).Shape();
+            }
+        } else if (mode == "shell") {
+            BRepOffsetAPI_MakeOffsetShape mk;
+            mk.PerformByJoin(tb->shape, offset, 1e-3);
+            if (!mk.IsDone()) return ctx.fail("shell offset failed");
+            HonestBoolean hb = HonestBoolean::cut(mk.Shape(), tb->shape);
+            if (!HonestBoolean::usable(hb.shape)) return ctx.fail("shell cut failed");
+            result = hb.shape;
+        } else if (mode == "chamfer") {
+            BRepFilletAPI_MakeChamfer mk(tb->shape);
+            const double d = std::abs(offset);
+            sx::occt::ShapeIndexedMap edges;
+            TopExp::MapShapes(tb->shape, TopAbs_EDGE, edges);
+            for (int i = 1; i <= edges.Extent(); ++i) mk.Add(d, TopoDS::Edge(edges(i)));
+            mk.Build();
+            if (!mk.IsDone()) return ctx.fail("chamfer offset failed");
+            result = mk.Shape();
+        } else {
+            BRepOffsetAPI_MakeOffsetShape mk;
+            mk.PerformByJoin(tb->shape, offset, 1e-3);
+            if (!mk.IsDone()) return ctx.fail("offset failed");
+            result = mk.Shape();
+        }
+        if (result.IsNull()) return ctx.fail("offset result invalid");
+        put_body(ctx.doc, ctx.feature.output_body, result, ctx.feature.name);
+        for (const auto& id : produced) {
+            if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);
+        }
+        return true;
+    }
     if (ctx.target_inactive("target")) return true;
     EntityId target = ctx.find_feature_body("target");
     const Body* tb = ctx.doc.body(target);

@@ -10,6 +10,10 @@
 #include <vector>
 
 #include "sx/wasm_customizer.hpp"
+#include "sx/document.hpp"
+#include "sx/features.hpp"
+#include "sx/openscad_import.hpp"
+#include "sx/sxp.hpp"
 
 using nlohmann::json;
 
@@ -75,6 +79,34 @@ TEST_CASE("sx_wasm_customize_3mf writes multi-object 3mf with overrides", "[wasm
     CHECK(zip_has(bytes, "[Content_Types].xml"));
     CHECK(zip_has(bytes, "_rels/.rels"));
     CHECK(zip_has(bytes, "3D/3dmodel.model"));
+}
+
+TEST_CASE("sx_wasm_customize_3mf regenerates imported If/For", "[wasm][slim][controlflow]") {
+    sx::Document doc;
+    const char* src = R"(
+n = 3; // [1:1:8]
+lid = 1; // [0, 1]
+union() {
+  cube([20, 20, 4]);
+  if (lid) translate([0,0,4]) cube([20, 20, 2]);
+  for (i = [0:n-1]) translate([i*6, 22, 0]) cube([4,4,4]);
+}
+)";
+    auto ir = sx::import_openscad(doc, src);
+    REQUIRE(ir.ok);
+    std::string bytes, err;
+    REQUIRE(sx::save_sxp_to_memory(doc, &bytes, &err));
+    std::uint8_t* mf = nullptr;
+    std::size_t n = 0;
+    char* meta_raw = nullptr;
+    const int rc = sx_wasm_customize_3mf(reinterpret_cast<const std::uint8_t*>(bytes.data()),
+                                         bytes.size(), "{\"n\":5,\"lid\":0}", &mf, &n, &meta_raw);
+    REQUIRE(rc == 0);
+    json meta = json::parse(meta_raw);
+    sx_wasm_free(meta_raw);
+    REQUIRE(meta["ok"] == true);
+    REQUIRE(meta["volume_mm3"].get<double>() > 0);
+    if (mf) sx_wasm_free(mf);
 }
 
 TEST_CASE("sx_wasm_customize_3mf refuses out of bounds", "[wasm][slim]") {

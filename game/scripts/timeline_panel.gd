@@ -114,6 +114,9 @@ const TYPE_ICONS := {
 	"helix_sweep": "revolve", "thread": "cylinder", "import_step": "box",
 	"import_stl": "box",
 	"datum": "sketch",
+	"if_block": "if_block", "for_block": "for_block",
+	"transform": "transform", "hull": "hull", "polyhedron": "polyhedron",
+	"region_boolean": "region_boolean",
 }
 
 
@@ -292,7 +295,8 @@ func refresh() -> void:
 		var row := _make_row(feats[i], i, n)
 		if rollback >= 0 and i >= rollback:
 			row.modulate = Color(1, 1, 1, 0.4)
-		_list.add_child(row)
+		var wrapped := _wrap_control_block(feats[i], row)
+		_list.add_child(wrapped)
 	# Bar sits at the end when rolled to end (or past the last feature).
 	if rollback_bar == null and n > 0:
 		_add_rollback_bar()
@@ -366,6 +370,68 @@ static func _row_icon(f: Dictionary) -> String:
 		var op := str(params.get("op", "fuse"))
 		return op if UIIcons.GLYPHS.has(op) else "fuse"
 	return TYPE_ICONS.get(type, "box")
+
+
+func _nested_step_names(f: Dictionary) -> PackedStringArray:
+	var raw = JSON.parse_string(str(f.get("params", "{}")))
+	var params: Dictionary = raw if raw is Dictionary else {}
+	var names := PackedStringArray()
+	var type := str(f.get("type", ""))
+	var keys: Array = ["steps"]
+	if type == "if_block":
+		keys = ["then_steps", "else_steps"]
+	for k in keys:
+		var arr: Variant = params.get(k, [])
+		if not (arr is Array):
+			continue
+		for step in arr:
+			if step is Dictionary:
+				var nm := str(step.get("name", step.get("type", "step")))
+				if type == "if_block":
+					nm = ("%s: %s" % [k.replace("_steps", ""), nm])
+				names.append(nm)
+	return names
+
+
+func _wrap_control_block(f: Dictionary, row: Control) -> Control:
+	var type := str(f.get("type", ""))
+	if type != "if_block" and type != "for_block":
+		return row
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 2)
+	var twist := Button.new()
+	twist.text = "▾"
+	twist.flat = true
+	twist.focus_mode = Control.FOCUS_NONE
+	twist.tooltip_text = "Collapse nested steps"
+	head.add_child(twist)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(row)
+	box.add_child(head)
+	var kids := VBoxContainer.new()
+	kids.add_theme_constant_override("separation", 0)
+	var extra := ""
+	if type == "if_block":
+		extra = str(f.get("evaluated_branch", ""))
+		if extra != "":
+			extra = " → " + extra
+	elif type == "for_block":
+		extra = " ×%d" % int(f.get("iteration_count", 0))
+	for nm in _nested_step_names(f):
+		var lab := Label.new()
+		lab.text = "    · " + nm + extra
+		lab.modulate = Color(0.75, 0.82, 0.9, 0.9)
+		lab.add_theme_font_size_override("font_size", UiScale.caption())
+		kids.add_child(lab)
+		extra = ""
+	box.add_child(kids)
+	twist.pressed.connect(func() -> void:
+		kids.visible = not kids.visible
+		twist.text = "▾" if kids.visible else "▸"
+	)
+	return box
 
 
 func _make_row(f: Dictionary, index: int, count: int) -> Control:

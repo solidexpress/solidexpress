@@ -229,6 +229,16 @@ nlohmann::json feature_json(const Feature& f) {
     if (f.params.contains("source")) j["source"] = f.params["source"];
     if (f.params.contains("mode")) j["mode"] = f.params["mode"];
     if (f.params.contains("fit")) j["fit"] = f.params["fit"];
+    if (f.type == FeatureType::IfBlock) {
+        j["condition"] = f.params.value("condition", nlohmann::json(""));
+        j["evaluated_branch"] = f.params.value("last_branch", "");
+        j["condition_value"] = f.params.value("last_condition", 0.0);
+    }
+    if (f.type == FeatureType::ForBlock) {
+        j["var"] = f.params.value("var", f.params.value("variable", "i"));
+        j["combine"] = f.params.value("combine", "union");
+        j["iteration_count"] = f.params.value("last_iterations", 0);
+    }
     return j;
 }
 

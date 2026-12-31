@@ -17,10 +17,14 @@ double eval_with_lookup(const std::string& expr,
     return eval_exact_expr(expr, lookup, ExactKind::Scalar);
 }
 
+bool skip_resolve_key(const std::string& k) {
+    return k == "then_steps" || k == "else_steps" || k == "steps" || k == "children";
+}
+
 void resolve_value(json& j, const std::map<std::string, double>& env) {
     if (j.is_object()) {
         for (auto& [k, v] : j.items()) {
-            (void)k;
+            if (skip_resolve_key(k)) continue;
             resolve_value(v, env);
         }
     } else if (j.is_array()) {

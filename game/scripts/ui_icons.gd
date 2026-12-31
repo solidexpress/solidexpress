@@ -83,7 +83,13 @@ const GLYPHS := {
 	"wrench_open": "<path d='M6 8a4 4 0 0 1 6-3l-2 2 2 2a4 4 0 0 1-6 3'/><path d='M8 14l7 7'/>",
 	"hex_socket": "<circle cx='12' cy='12' r='7'/><path d='M12 6l4 2.3v4.4L12 15l-4-2.3V8.3z'/>",
 	"driver_bit": "<path d='M7 7h10v10H7z'/><path d='M9 5h6v2H9zM9 17h6v2H9z'/>",
-	"nozzle": "<path d='M6 9h12l-3 8H9z'/><path d='M9 9l1.5-3h3L15 9'/>"
+	"nozzle": "<path d='M6 9h12l-3 8H9z'/><path d='M9 9l1.5-3h3L15 9'/>",
+	"if_block": "<path d='M12 4 20 12 12 20 4 12z'/><path d='M12 8v8'/>",
+	"for_block": "<rect x='4' y='7' width='5' height='10'/><rect x='10.5' y='7' width='5' height='10' stroke-dasharray='2 2'/><rect x='17' y='7' width='3' height='10' stroke-dasharray='2 2'/>",
+	"hull": "<path d='M5 16 8 6h8l3 10-7 4z'/>",
+	"polyhedron": "<path d='M12 4 20 9v6l-8 5-8-5V9z'/><path d='M12 4v16M4 9l8 4 8-4'/>",
+	"transform": "<path d='M5 12h14'/><path d='M15 8l4 4-4 4M9 8 5 12l4 4'/>",
+	"region_boolean": "<path d='M7 7h8v8H7z'/><path d='M11 11h8v8h-8' stroke-dasharray='2 2'/>"
 }
 
 static func stroke_for(icon_name: String) -> String:

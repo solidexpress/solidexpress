@@ -95,7 +95,14 @@ bool user_no_target(const Feature& f) {
     return !f.params.contains("target") || f.params.value("target", "").empty();
 }
 bool in_context_body(const Feature& f) { return f.params.value("kind", "pad") != "link"; }
-bool text_creates_body(const Feature& f) { return f.params.value("mode", "raise") == "flush"; }
+bool text_creates_body(const Feature& f) {
+    if (!f.params.contains("target") || f.params.value("target", "").empty()) return true;
+    return f.params.value("mode", "raise") == "flush";
+}
+bool has_nested_steps(const Feature& f) {
+    return f.params.contains("steps") && f.params["steps"].is_array() &&
+           !f.params["steps"].empty();
+}
 
 }  // namespace
 
@@ -104,7 +111,7 @@ const FeatureTypeInfo kFeatureTypes[] = {
     {FeatureType::Sketch, "sketch", never_body},
     {FeatureType::Extrude, "extrude", op_is_new},
     {FeatureType::Revolve, "revolve", op_is_new},
-    {FeatureType::Boolean, "boolean", never_body},
+    {FeatureType::Boolean, "boolean", has_nested_steps},
     {FeatureType::Fillet, "fillet", never_body},
     {FeatureType::Chamfer, "chamfer", never_body},
     {FeatureType::Hole, "hole", never_body},
@@ -112,7 +119,7 @@ const FeatureTypeInfo kFeatureTypes[] = {
     {FeatureType::LinearPattern, "linear_pattern", never_body},
     {FeatureType::CircularPattern, "circular_pattern", never_body},
     {FeatureType::Shell, "shell", never_body},
-    {FeatureType::Offset, "offset", never_body},
+    {FeatureType::Offset, "offset", has_nested_steps},
     {FeatureType::Draft, "draft", never_body},
     {FeatureType::Sweep, "sweep", op_is_new},
     {FeatureType::Loft, "loft", always_body},
@@ -138,6 +145,12 @@ const FeatureTypeInfo kFeatureTypes[] = {
     {FeatureType::ClearanceGauge, "clearance_gauge", always_body},
     {FeatureType::SplitBody, "split_body", always_body},
     {FeatureType::Text, "text", text_creates_body},
+    {FeatureType::IfBlock, "if_block", always_body},
+    {FeatureType::ForBlock, "for_block", always_body},
+    {FeatureType::Transform, "transform", always_body},
+    {FeatureType::Hull, "hull", always_body},
+    {FeatureType::Polyhedron, "polyhedron", always_body},
+    {FeatureType::RegionBoolean, "region_boolean", always_body},
 };
 
 static_assert(sizeof(kFeatureTypes) / sizeof(kFeatureTypes[0]) == kFeatureTypeCount);
@@ -162,6 +175,8 @@ static bool creates_body(const Feature& f) {
     }
     return false;
 }
+
+bool feature_creates_body(const Feature& f) { return creates_body(f); }
 
 EntityId FeatureGraph::add(Feature f) {
     if (f.id.is_null()) f.id = EntityId::generate();
@@ -207,7 +222,8 @@ void collect_deps(const Feature& f, std::vector<std::string>& out) {
         if (f.params.contains(key) && f.params[key].is_string())
             out.push_back(f.params[key].get<std::string>());
     }
-    for (const char* arr_key : {"sketches", "guides", "source_feature_ids"}) {
+    for (const char* arr_key :
+         {"sketches", "guides", "source_feature_ids", "tools", "targets"}) {
         if (f.params.contains(arr_key) && f.params[arr_key].is_array()) {
             for (const auto& s : f.params[arr_key]) {
                 if (s.is_string()) out.push_back(s.get<std::string>());
@@ -333,6 +349,49 @@ TopoDS_Shape build_primitive_feature(const json& p,
     if (kind == "sphere") return shape::make_sphere(a, pl);
     if (kind == "cone") return shape::make_cone(a, b, c, pl);
     if (kind == "torus") return shape::make_torus(a, b, pl);
+    if (kind == "square" || kind == "rect") {
+        gp_Pnt o(pl.origin[0], pl.origin[1], pl.origin[2]);
+        gp_Dir x(pl.x_dir[0], pl.x_dir[1], pl.x_dir[2]);
+        gp_Dir z(pl.z_dir[0], pl.z_dir[1], pl.z_dir[2]);
+        gp_Dir y = z.Crossed(x);
+        BRepBuilderAPI_MakePolygon poly;
+        poly.Add(o);
+        poly.Add(o.Translated(gp_Vec(x) * a));
+        poly.Add(o.Translated(gp_Vec(x) * a + gp_Vec(y) * b));
+        poly.Add(o.Translated(gp_Vec(y) * b));
+        poly.Close();
+        if (!poly.IsDone()) throw std::runtime_error("square face failed");
+        BRepBuilderAPI_MakeFace face(poly.Wire(), true);
+        if (!face.IsDone()) throw std::runtime_error("square face failed");
+        return face.Face();
+    }
+    if (kind == "circle" || kind == "disk") {
+        gp_Pnt o(pl.origin[0], pl.origin[1], pl.origin[2]);
+        gp_Dir z(pl.z_dir[0], pl.z_dir[1], pl.z_dir[2]);
+        gp_Dir x(pl.x_dir[0], pl.x_dir[1], pl.x_dir[2]);
+        gp_Circ circ(gp_Ax2(o, z, x), a);
+        BRepBuilderAPI_MakeEdge edge(circ);
+        BRepBuilderAPI_MakeWire wire(edge.Edge());
+        BRepBuilderAPI_MakeFace face(wire.Wire(), true);
+        if (!face.IsDone()) throw std::runtime_error("circle face failed");
+        return face.Face();
+    }
+    if (kind == "polygon") {
+        const json& pts = p.contains("points") ? p["points"] : json::array();
+        if (!pts.is_array() || pts.size() < 3) throw std::runtime_error("polygon needs 3+ points");
+        BRepBuilderAPI_MakePolygon poly;
+        for (const auto& pt : pts) {
+            if (!pt.is_array() || pt.size() < 2) continue;
+            double px = pt[0].is_number() ? pt[0].get<double>() : 0;
+            double py = pt[1].is_number() ? pt[1].get<double>() : 0;
+            poly.Add(gp_Pnt(px, py, 0));
+        }
+        poly.Close();
+        if (!poly.IsDone()) throw std::runtime_error("polygon face failed");
+        BRepBuilderAPI_MakeFace face(poly.Wire(), true);
+        if (!face.IsDone()) throw std::runtime_error("polygon face failed");
+        return face.Face();
+    }
     throw std::runtime_error("unknown primitive kind: " + kind);
 }
 
@@ -1163,6 +1222,11 @@ void rebind_sketch_support(FeatureGraph& graph, Document& doc, Feature& f) {
 
 }  // namespace
 
+bool FeatureGraph::apply_feature(Document& doc, Feature& f,
+                                 const std::map<std::string, double>& env, std::string* err) {
+    return apply(doc, f, env, err);
+}
+
 bool FeatureGraph::apply(Document& doc, Feature& f,
                          const std::map<std::string, double>& env, std::string* err) {
     using namespace feature_ops;
@@ -1214,6 +1278,12 @@ bool FeatureGraph::apply(Document& doc, Feature& f,
             apply_clearance_gauge,
             apply_split_body,
             apply_text,
+            apply_if_block,
+            apply_for_block,
+            apply_transform,
+            apply_hull,
+            apply_polyhedron,
+            apply_region_boolean,
         };
         static_assert(sizeof(kApplyHandlers) / sizeof(kApplyHandlers[0]) == kFeatureTypeCount);
         const auto idx = static_cast<size_t>(f.type);

@@ -30,6 +30,9 @@ const SCHEMAS := {
 		{"key": "op", "label": "Result", "kind": "enum", "options": ["new", "fuse", "cut"]},
 		{"key": "thin_thickness", "label": "Thin wall", "kind": "float", "min": 0.0, "max": 1000.0, "step": 0.5},
 		{"key": "draft_deg", "label": "Draft (°)", "kind": "float", "min": 0.0, "max": 89.0, "step": 0.5},
+		{"key": "twist_deg", "label": "Twist (°)", "kind": "float", "min": -3600.0, "max": 3600.0, "step": 5.0},
+		{"key": "scale_x", "label": "Scale X", "kind": "float", "min": 0.01, "max": 100.0, "step": 0.05},
+		{"key": "scale_y", "label": "Scale Y", "kind": "float", "min": 0.01, "max": 100.0, "step": 0.05},
 	],
 	"revolve": [
 		{"key": "angle", "label": "Angle (°)", "kind": "float", "min": 0.1, "max": 360.0, "step": 5.0,
@@ -114,6 +117,31 @@ const SCHEMAS := {
 	],
 	"boolean": [
 		{"key": "op", "label": "Operation", "kind": "enum", "options": ["fuse", "cut", "common"]},
+	],
+	"if_block": [
+		{"key": "condition", "label": "Condition", "kind": "text"},
+	],
+	"for_block": [
+		{"key": "var", "label": "Variable", "kind": "text"},
+		{"key": "start", "label": "Start", "kind": "float", "min": -1e6, "max": 1e6, "step": 1.0},
+		{"key": "step", "label": "Step", "kind": "float", "min": -1e6, "max": 1e6, "step": 1.0},
+		{"key": "end", "label": "End", "kind": "float", "min": -1e6, "max": 1e6, "step": 1.0},
+		{"key": "combine", "label": "Combine", "kind": "enum",
+			"options": ["union", "cut_compound", "separate_bodies"]},
+	],
+	"transform": [
+		{"key": "consume", "label": "Consume sources", "kind": "bool"},
+	],
+	"hull": [
+		{"key": "dim", "label": "Dimension", "kind": "enum", "options": ["2d", "3d"]},
+	],
+	"polyhedron": [
+		{"key": "vertices", "label": "Vertices", "kind": "text"},
+	],
+	"region_boolean": [
+		{"key": "op", "label": "Operation", "kind": "enum",
+			"options": ["union", "difference", "intersection", "offset"]},
+		{"key": "r", "label": "Offset r", "kind": "float", "min": -1000.0, "max": 1000.0, "step": 0.5},
 	],
 	"rib": [
 		{"key": "thickness", "label": "Thickness", "kind": "float", "min": 0.1, "max": 1000.0, "step": 0.5},

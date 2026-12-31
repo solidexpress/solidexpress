@@ -372,14 +372,39 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
     auto feature = [&](const EntityId& id) { return ctx.graph.feature(id); };
     (void)feature;
 
-                EntityId sketch_fid = EntityId::from_string(params.at("sketch").get<std::string>());
-                const Feature* skf = feature(sketch_fid);
-                if (!skf || !skf->sketch) return fail("missing sketch feature");
+                std::vector<EntityId> produced_profile;
+                if (f.params.contains("steps") && f.params["steps"].is_array() &&
+                    !f.params["steps"].empty()) {
+                    if (!apply_nested_steps(ctx, f.params["steps"], env, 0, &produced_profile))
+                        return false;
+                }
+                TopoDS_Shape profile_body_face;
+                if (!produced_profile.empty()) {
+                    const Body* pb = doc.body(produced_profile[0]);
+                    if (pb) profile_body_face = pb->shape;
+                }
+                if (params.contains("profile_body") && params["profile_body"].is_string()) {
+                    EntityId pbid =
+                        EntityId::from_string(params["profile_body"].get<std::string>());
+                    const Feature* pf = feature(pbid);
+                    const Body* pb = doc.body(pf ? pf->output_body : pbid);
+                    if (!pb) return fail("missing profile_body");
+                    profile_body_face = pb->shape;
+                }
+                EntityId sketch_fid;
+                const Feature* skf = nullptr;
+                if (profile_body_face.IsNull()) {
+                    sketch_fid = EntityId::from_string(params.at("sketch").get<std::string>());
+                    skf = feature(sketch_fid);
+                    if (!skf || !skf->sketch) return fail("missing sketch feature");
+                } else {
+                    (void)sketch_fid;
+                }
                 // Resolve "=expr" dimensions from VariableTable and solve before use.
                 // A click-built profile can already be closed while leftover
                 // constraints still fight; PlaneGCS then splits coincident
                 // joints. Keep the pre-solve geometry when that happens.
-                {
+                if (skf && skf->sketch) {
                     std::string xerr;
                     skf->sketch->resolve_expressions(env, &xerr);
                     auto saved = sketch_params(*skf->sketch);
@@ -407,10 +432,12 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                     }
                 }
                 std::string perr;
-                TopoDS_Shape face;
+                TopoDS_Shape face = profile_body_face;
                 double thin_thickness = num_param(params, "thin_thickness", 0.0, env);
                 bool flip_side = params.value("flip_side", false);
-                if (thin_thickness > 0.0) {
+                if (!face.IsNull()) {
+                    // Profile already supplied (2D region / OpenSCAD extrude).
+                } else if (thin_thickness > 0.0) {
                     std::string thin_type = params.value("thin_type", "one_side");
                     bool thin_midplane = (thin_type == "midplane");
                     face = skf->sketch->thin_profile_face(thin_thickness, thin_midplane, flip_side,
@@ -485,9 +512,12 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
 
                 TopoDS_Shape result;
                 if (f.type == FeatureType::Extrude) {
-                    auto n = skf->sketch->plane().normal();
-                    gp_Vec dir(n[0], n[1], n[2]);
-                    dir.Normalize();
+                    gp_Vec dir(0, 0, 1);
+                    if (skf && skf->sketch) {
+                        auto n = skf->sketch->plane().normal();
+                        dir = gp_Vec(n[0], n[1], n[2]);
+                        dir.Normalize();
+                    }
                     double dist = num_param(params, "distance", 10.0, env);
                     std::string end = params.value("end", "");
                     if (end.empty())
@@ -583,9 +613,17 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                     }
                     const double draft_deg = num_param(params, "draft_deg", 0.0, env);
                     const bool draft_inward = params.value("draft_inward", true);
+                    const double twist_deg = num_param(params, "twist_deg", 0.0, env);
+                    const double scale_x = num_param(params, "scale_x", 1.0, env);
+                    const double scale_y = num_param(params, "scale_y", 1.0, env);
                     if (std::abs(draft_deg) >= 75.0)
                         return fail("draft angle too large");
-                    if (std::abs(draft_deg) > 1e-9) {
+                    if (std::abs(twist_deg) > 1e-9 || std::abs(scale_x - 1.0) > 1e-9 ||
+                        std::abs(scale_y - 1.0) > 1e-9) {
+                        result = twisted_tapered_prism(profile, dir * dist, twist_deg, scale_x,
+                                                       scale_y);
+                        if (result.IsNull()) return fail("twisted/tapered extrude failed");
+                    } else if (std::abs(draft_deg) > 1e-9) {
                         const gp_Vec travel = dir * dist;
                         // Blind cuts that share the host face need a hair of
                         // Height1 through the spine so Cut actually bites.
@@ -625,17 +663,30 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                         return fail(std::string("revolve profile: ") +
                                     (perr.empty() ? "empty" : perr));
                     const double raw_area = shape::area(face);
-                    const auto& pl = skf->sketch->plane();
-                    auto at = [&](double u, double v) {
-                        return gp_Pnt(pl.origin[0] + pl.x_dir[0] * u + pl.y_dir[0] * v,
-                                      pl.origin[1] + pl.x_dir[1] * u + pl.y_dir[1] * v,
-                                      pl.origin[2] + pl.x_dir[2] * u + pl.y_dir[2] * v);
-                    };
-                    auto ap = params.at("axis_point");
-                    auto ad = params.at("axis_dir");
-                    gp_Pnt p0 = at(ap[0].get<double>(), ap[1].get<double>());
-                    gp_Pnt p1 = at(ap[0].get<double>() + ad[0].get<double>(),
-                                   ap[1].get<double>() + ad[1].get<double>());
+                    gp_Pnt p0(0, 0, 0);
+                    gp_Pnt p1(0, 1, 0);
+                    if (skf && skf->sketch) {
+                        const auto& pl = skf->sketch->plane();
+                        auto at = [&](double u, double v) {
+                            return gp_Pnt(pl.origin[0] + pl.x_dir[0] * u + pl.y_dir[0] * v,
+                                          pl.origin[1] + pl.x_dir[1] * u + pl.y_dir[1] * v,
+                                          pl.origin[2] + pl.x_dir[2] * u + pl.y_dir[2] * v);
+                        };
+                        auto ap = params.at("axis_point");
+                        auto ad = params.at("axis_dir");
+                        p0 = at(ap[0].get<double>(), ap[1].get<double>());
+                        p1 = at(ap[0].get<double>() + ad[0].get<double>(),
+                                ap[1].get<double>() + ad[1].get<double>());
+                    } else if (params.contains("axis_point") && params.contains("axis_dir") &&
+                               params["axis_point"].is_array() && params["axis_dir"].is_array() &&
+                               params["axis_point"].size() >= 3) {
+                        p0 = gp_Pnt(params["axis_point"][0].get<double>(),
+                                    params["axis_point"][1].get<double>(),
+                                    params["axis_point"][2].get<double>());
+                        p1 = gp_Pnt(p0.X() + params["axis_dir"][0].get<double>(),
+                                    p0.Y() + params["axis_dir"][1].get<double>(),
+                                    p0.Z() + params["axis_dir"][2].get<double>());
+                    }
                     if (p0.Distance(p1) < 1e-9)
                         return fail("revolve axis is degenerate");
                     gp_Ax1 axis(p0, gp_Dir(gp_Vec(p0, p1)));
@@ -653,7 +704,7 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                         if (out.IsNull()) out = revol(src.Reversed(), false);
                         if (out.IsNull()) out = revol(src, true);
                         if (out.IsNull()) out = revol(src.Reversed(), true);
-                        if (out.IsNull()) {
+                        if (out.IsNull() && skf && skf->sketch) {
                             // A cell that micrometer-crosses the axis (xmin≈-1e-5)
                             // makes MakeRevol IsDone false. Nudge to the +side.
                             const auto& nrm = skf->sketch->plane().normal();
@@ -673,7 +724,7 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                         return out;
                     };
                     result = revol_any(face);
-                    if (result.IsNull()) {
+                    if (result.IsNull() && skf && skf->sketch) {
                         auto regions = skf->sketch->contour_faces(nullptr);
                         for (const auto& c : regions) {
                             result = revol_any(c);
@@ -787,6 +838,9 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                         }
                     }
                     doc.replace_body_shape(target, merged);
+                }
+                for (const auto& id : produced_profile) {
+                    if (id != f.output_body && doc.body(id)) doc.remove_body(id);
                 }
                 return true;
             
