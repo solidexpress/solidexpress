@@ -462,6 +462,11 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("build_hinge", "stage", "params"), &SxDocument::build_hinge,
                          DEFVAL(String("print")), DEFVAL(Dictionary()));
     ClassDB::bind_method(D_METHOD("hinge_dims"), &SxDocument::hinge_dims);
+    ClassDB::bind_method(D_METHOD("add_gear", "params"), &SxDocument::add_gear,
+                         DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("build_planetary", "params"), &SxDocument::build_planetary,
+                         DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("gearbox_dims"), &SxDocument::gearbox_dims);
     ClassDB::bind_method(D_METHOD("print_set_orientation", "rot_or_face"),
                          &SxDocument::print_set_orientation);
     ClassDB::bind_method(D_METHOD("generate_clearance_gauge", "spec"),

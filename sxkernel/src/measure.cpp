@@ -24,10 +24,16 @@
 
 namespace sx::measure {
 
+static TopoDS_Shape shape_of(const Document& doc, const EntityId& id) {
+    if (const Body* body = doc.body(id)) return body->shape;
+    if (const Instance* inst = doc.instance(id)) return resolved_shape(doc, *inst);
+    return doc.resolve(id);
+}
+
 std::optional<DistanceResult> min_distance(const Document& doc, const EntityId& a,
                                            const EntityId& b) {
-    TopoDS_Shape sa = doc.resolve(a);
-    TopoDS_Shape sb = doc.resolve(b);
+    TopoDS_Shape sa = shape_of(doc, a);
+    TopoDS_Shape sb = shape_of(doc, b);
     if (sa.IsNull() || sb.IsNull()) return std::nullopt;
 
     BRepExtrema_DistShapeShape dist(sa, sb);

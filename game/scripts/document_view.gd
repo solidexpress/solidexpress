@@ -2,8 +2,8 @@ class_name DocumentView
 extends Node3D
 ## View-model bridging SxDocument (kernel, Z-up) to the scene tree.
 ## Lives under ModelSpace (rotated so kernel +Z is world up). One
-## MeshInstance3D child per body; one ArrayMesh surface per B-rep face,
-## surface index order matching get_face_ids().
+## MeshInstance3D child per body; one ArrayMesh surface per B-rep face
+## (packed into ≤256 surfaces when a body has more faces).
 
 signal document_changed
 signal selection_changed(body_id: String, face_id: String)

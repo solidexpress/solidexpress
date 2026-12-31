@@ -236,6 +236,14 @@ FROZEN_CHUNKS_15 = {
     3: FROZEN_ROWS_15[6:8],
 }
 
+FROZEN_ROWS_16 = [
+    "p16_build", "p16_ratio", "p16_sweep", "p16_clearance", "p16_overhangs", "p16_export",
+]
+FROZEN_CHUNKS_16 = {
+    1: FROZEN_ROWS_16[0:3],
+    2: FROZEN_ROWS_16[3:6],
+}
+
 
 class WalkRegistryTests(unittest.TestCase):
     def test_frozen_id_list_is_registry_order(self) -> None:
@@ -452,6 +460,19 @@ class WalkRegistryTests(unittest.TestCase):
             self.assertEqual(rung.handlers[rid].__name__, "row_" + rid)
         self.assertEqual(rung.checker, "check_rung15.py")
         self.assertEqual(rung.checkpoints[2], "sign.sxp")
+
+    def test_rung16_rows_and_chunks(self) -> None:
+        rung = getattr(registry, "RUNG16", None)
+        self.assertIsNotNone(rung, "rung 16 has no rows")
+        self.assertEqual(list(rung.rows), FROZEN_ROWS_16)
+        self.assertEqual({n: list(rows) for n, rows in rung.chunks.items()}, FROZEN_CHUNKS_16)
+        self.assertEqual(len(FROZEN_ROWS_16), 6)
+        for rid in FROZEN_ROWS_16:
+            self.assertIn(rid, rung.handlers)
+            self.assertTrue(callable(rung.handlers[rid]))
+            self.assertEqual(rung.handlers[rid].__name__, "row_" + rid)
+        self.assertEqual(rung.checker, "check_rung16.py")
+        self.assertEqual(rung.checkpoints[2], "gearbox.sxp")
 
     def test_gate_walks_the_check_table(self) -> None:
         self.assertEqual(list(CHECKS), ["mode", "sketch", "bodies", "bbox", "timeline", "finish_bar"])

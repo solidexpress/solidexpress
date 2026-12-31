@@ -142,6 +142,11 @@ RUNG15_ROWS = [
     "p15_workspace", "p15_export",
 ]
 
+# Rung-16 planetary gearbox (CLI walk index 17).
+RUNG16_ROWS = [
+    "p16_build", "p16_ratio", "p16_sweep", "p16_clearance", "p16_overhangs", "p16_export",
+]
+
 # Simulator Stage A.
 SIM_A_ROWS = [
     "c_sim_chrome", "c_sim_vase", "c_sim_poses", "c_sim_drop", "c_sim_flap",
@@ -309,6 +314,14 @@ _RUNG_SPEC = {
         "report_title": "rung-15 walk",
         "checkpoint_after": (),
     },
+    "rung16": {
+        "checker": "check_rung16.py",
+        "checkpoints": {2: "gearbox.sxp"},
+        "canonical": RUNG16_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "rung-16 walk",
+        "checkpoint_after": (),
+    },
 }
 
 
@@ -373,4 +386,5 @@ RUNG12: Rung | None = None
 RUNG13: Rung | None = None
 RUNG14: Rung | None = None
 RUNG15: Rung | None = None
+RUNG16: Rung | None = None
 SIM_A: Rung | None = None

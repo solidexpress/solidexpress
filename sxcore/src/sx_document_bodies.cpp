@@ -527,30 +527,53 @@ Ref<ArrayMesh> SxDocument::get_mesh(const String& body_id) const {
         return mesh;
     }
 
-    for (const auto& fm : bm.faces) {
-        PackedVector3Array positions;
-        PackedVector3Array normals;
-        PackedInt32Array indices;
-        const size_t n = fm.positions.size() / 3;
-        positions.resize(static_cast<int64_t>(n));
-        normals.resize(static_cast<int64_t>(n));
-        for (size_t i = 0; i < n; ++i) {
-            positions[static_cast<int64_t>(i)] =
-                Vector3(fm.positions[3 * i], fm.positions[3 * i + 1], fm.positions[3 * i + 2]);
-            normals[static_cast<int64_t>(i)] =
-                Vector3(fm.normals[3 * i], fm.normals[3 * i + 1], fm.normals[3 * i + 2]);
-        }
-        indices.resize(static_cast<int64_t>(fm.indices.size()));
-        for (size_t i = 0; i < fm.indices.size(); ++i)
-            indices[static_cast<int64_t>(i)] = static_cast<int32_t>(fm.indices[i]);
+    // Godot RenderingServer::MAX_MESH_SURFACES is 256. One surface per B-rep
+    // face is the pick mapping; when a body has more faces, pack several faces
+    // into each surface so add_surface never exceeds the cap.
+    constexpr int kMaxSurfaces = 256;
+    const int nfaces = static_cast<int>(bm.faces.size());
+    const int group = nfaces <= kMaxSurfaces ? 1
+                                             : (nfaces + kMaxSurfaces - 1) / kMaxSurfaces;
 
+    PackedVector3Array positions;
+    PackedVector3Array normals;
+    PackedInt32Array indices;
+    int in_group = 0;
+    auto flush = [&]() {
+        if (positions.is_empty() || indices.is_empty()) return;
         Array arrays;
         arrays.resize(Mesh::ARRAY_MAX);
         arrays[Mesh::ARRAY_VERTEX] = positions;
         arrays[Mesh::ARRAY_NORMAL] = normals;
         arrays[Mesh::ARRAY_INDEX] = indices;
         mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+        positions.clear();
+        normals.clear();
+        indices.clear();
+    };
+    for (const auto& fm : bm.faces) {
+        const size_t n = fm.positions.size() / 3;
+        if (n == 0 || fm.indices.empty()) continue;
+        const int32_t base = static_cast<int32_t>(positions.size());
+        const int64_t old = positions.size();
+        positions.resize(old + static_cast<int64_t>(n));
+        normals.resize(old + static_cast<int64_t>(n));
+        for (size_t i = 0; i < n; ++i) {
+            positions[old + static_cast<int64_t>(i)] =
+                Vector3(fm.positions[3 * i], fm.positions[3 * i + 1], fm.positions[3 * i + 2]);
+            normals[old + static_cast<int64_t>(i)] =
+                Vector3(fm.normals[3 * i], fm.normals[3 * i + 1], fm.normals[3 * i + 2]);
+        }
+        const int64_t i0 = indices.size();
+        indices.resize(i0 + static_cast<int64_t>(fm.indices.size()));
+        for (size_t i = 0; i < fm.indices.size(); ++i)
+            indices[i0 + static_cast<int64_t>(i)] = base + static_cast<int32_t>(fm.indices[i]);
+        if (++in_group >= group) {
+            flush();
+            in_group = 0;
+        }
     }
+    flush();
     return mesh;
 }
 Ref<ArrayMesh> SxDocument::section_cap_mesh(const String& body_id, const Vector3& point,

@@ -143,18 +143,15 @@ static func assembly_describe(main: Node) -> Dictionary:
 	var joints: Array = doc.joint_list() if doc.has_method("joint_list") else []
 	var couplers: Array = doc.coupler_list() if doc.has_method("coupler_list") else []
 	var clashes: Array = []
-	if inst.size() >= 2 and doc.has_method("interference_volume"):
-		for i in range(inst.size()):
-			for j in range(i + 1, inst.size()):
-				var ia: Dictionary = inst[i]
-				var ib: Dictionary = inst[j]
-				var vol := float(doc.interference_volume(str(ia.get("source_body", "")), str(ib.get("source_body", ""))))
-				if vol > 1e-6:
-					clashes.append({"a": ia.get("id", ""), "b": ib.get("id", ""), "volume": vol})
 	var dof := maxi(0, inst.size() * 6 - mates.size() * 3)
 	var report := {}
 	if inst.size() >= 2 and doc.has_method("aki_interference"):
 		report = doc.aki_interference(0.0, 0.5)
+		if report is Dictionary and report.get("pairs") is Array:
+			for p in report["pairs"]:
+				if p is Dictionary and bool(p.get("clash", false)):
+					clashes.append({"a": p.get("a", ""), "b": p.get("b", ""),
+							"volume": float(p.get("distance_mm", 0.0))})
 	return {
 		"instances": inst,
 		"mates": mates,
