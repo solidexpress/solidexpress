@@ -64,7 +64,7 @@ func test_insert_and_render(main) -> void:
 	check(view.doc.body_ids().size() == 2, "two bodies in document")
 	var node := view.body_node(id)
 	check(node != null and node.mesh != null, "box has a mesh node")
-	check(node.mesh.get_surface_count() == 6, "box mesh has 6 face surfaces")
+	check(node.mesh.get_surface_count() == 1, "box mesh is a single surface")
 	check(view.selected_body == id2, "last inserted body is selected")
 
 

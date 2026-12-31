@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -184,33 +186,29 @@ def test_export_descriptions() -> None:
             fail(f"export descriptions should mention {needle!r} on both export verbs")
 
 
+def _encode_rpc(msg: dict) -> bytes:
+    return json.dumps(msg, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+
+
 def _parse_rpc_stdout(raw: bytes) -> list[dict]:
+    if re.search(rb"(?im)^content-(length|type)\s*:", raw) or b"content-length" in raw.lower():
+        fail(f"stdout contains Content-Length framing headers: {raw[:300]!r}")
+    if raw and not raw.endswith(b"\n"):
+        fail(f"stdout is not newline-terminated: {raw[-200:]!r}")
     msgs: list[dict] = []
-    buf = raw
-    while buf:
-        if buf.startswith(b"{") or buf.startswith(b"["):
-            # newline JSON (not used by _write_rpc, but reject mixed junk)
-            line, _, rest = buf.partition(b"\n")
-            msgs.append(json.loads(line.decode("utf-8")))
-            buf = rest
-            continue
-        sep = b"\r\n\r\n"
-        idx = buf.find(sep)
-        alt = buf.find(b"\n\n")
-        if idx < 0 and alt < 0:
-            leftover = buf.strip()
-            if leftover:
-                fail(f"stdout leftover is not JSON-RPC: {leftover[:200]!r}")
-            break
-        if idx < 0 or (alt >= 0 and alt < idx):
-            idx, sep = alt, b"\n\n"
-        header, body = buf[:idx].decode("utf-8", "replace"), buf[idx + len(sep) :]
-        length = 0
-        for line in header.splitlines():
-            if line.lower().startswith("content-length:"):
-                length = int(line.split(":", 1)[1].strip())
-        chunk, buf = body[:length], body[length:]
-        msgs.append(json.loads(chunk.decode("utf-8")))
+    parts = raw.split(b"\n")
+    for chunk in parts[:-1]:
+        line = (chunk + b"\n").decode("utf-8")
+        body = line[:-1]
+        if not body or "\n" in body or "\r" in body:
+            fail(f"stdout message must be a single JSON line: {line[:300]!r}")
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            fail(f"stdout line is not standalone JSON: {line[:300]!r}")
+        if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+            fail(f"stdout line is not a JSON-RPC message: {line[:300]!r}")
+        msgs.append(msg)
     return msgs
 
 
@@ -221,8 +219,7 @@ def test_stdio_hygiene() -> None:
         "method": "initialize",
         "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}},
     }
-    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
-    framed = f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
+    framed = _encode_rpc(payload)
     env = os.environ.copy()
     env["SX_VERSION"] = "9.9.9"
     env.pop("SX_APP_BIN", None)
@@ -256,12 +253,104 @@ def test_stdio_hygiene() -> None:
         fail("stdout message is not JSON")
 
 
+def test_stdio_newline_delimited_json() -> None:
+    tricky = "first\nsecond\r\nthird\u2028caf\u00e9"
+    init = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                   "clientInfo": {"name": "stock-client", "version": "0"}},
+    }
+    requests = [
+        init,
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": tricky},
+        {"jsonrpc": "2.0", "id": 3, "method": "shutdown"},
+    ]
+    env = os.environ.copy()
+    env.pop("SX_APP_BIN", None)
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "mcp" / "sx_mcp.py")],
+        input=(b"\n" + _encode_rpc(requests[0]) + b"\r\n   \t\n"
+               + _encode_rpc(requests[1])[:-1] + b"\r\n"
+               + _encode_rpc(requests[2]) + _encode_rpc(requests[3]) + b"\n"),
+        capture_output=True,
+        env=env,
+        cwd=str(ROOT),
+        timeout=30,
+    )
+    if proc.returncode != 0:
+        fail(f"sx_mcp.py exit {proc.returncode} stderr={proc.stderr[-400:]!r}")
+    msgs = _parse_rpc_stdout(proc.stdout)
+    if [m.get("id") for m in msgs] != [1, 2, 3]:
+        fail(f"expected responses 1, 2, 3 and none for notification: {proc.stdout!r}")
+    if proc.stdout.count(b"\n") != 3 or b"\r" in proc.stdout:
+        fail(f"expected exactly three LF-terminated responses: {proc.stdout!r}")
+    if (msgs[0].get("result") or {}).get("protocolVersion") != "2024-11-05":
+        fail(f"initialize failed: {msgs[0]}")
+    err = msgs[1].get("error") or {}
+    if err.get("code") != -32601 or err.get("message") != f"unknown method {tricky}":
+        fail(f"multiline/unicode content was not preserved: {msgs[1]}")
+
+    # A stock client keeps stdin open and waits for each response: the server
+    # must flush every message immediately.
+    live = subprocess.Popen(
+        [sys.executable, str(ROOT / "tools" / "mcp" / "sx_mcp.py")],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+        cwd=str(ROOT),
+    )
+    try:
+        assert live.stdin and live.stdout
+        for req in (requests[0], requests[2]):
+            live.stdin.write(_encode_rpc(req))
+            live.stdin.flush()
+            lines: queue.Queue[bytes] = queue.Queue()
+            threading.Thread(target=lambda: lines.put(live.stdout.readline()), daemon=True).start()
+            try:
+                line = lines.get(timeout=15)
+            except queue.Empty:
+                fail("MCP server did not flush its response while stdin remained open")
+            parsed = _parse_rpc_stdout(line)
+            if len(parsed) != 1 or parsed[0].get("id") != req["id"]:
+                fail(f"unexpected live response: {line[:300]!r}")
+        live.stdin.close()
+        remaining = live.stdout.read()
+        if remaining:
+            fail(f"unexpected extra stdout: {remaining[:300]!r}")
+        if live.wait(timeout=15) != 0:
+            fail("MCP server exited with an error after stdin EOF")
+    finally:
+        if live.poll() is None:
+            live.kill()
+            live.wait()
+        for stream in (live.stdin, live.stdout, live.stderr):
+            if stream and not stream.closed:
+                stream.close()
+
+    # Blank input alone must end cleanly without any output.
+    empty = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "mcp" / "sx_mcp.py")],
+        input=b"\n\r\n  \n",
+        capture_output=True,
+        env=env,
+        cwd=str(ROOT),
+        timeout=30,
+    )
+    if empty.returncode != 0 or empty.stdout:
+        fail(f"blank input should produce no output: {empty.returncode} {empty.stdout!r} {empty.stderr[-400:]!r}")
+
+
 def main() -> int:
     test_discovery_order()
     test_checkout_fallback()
     test_version_and_initialize()
     test_export_descriptions()
     test_stdio_hygiene()
+    test_stdio_newline_delimited_json()
     print("ok mcp release-mode")
     return 0
 

@@ -100,6 +100,14 @@ Workflow `.github/workflows/release.yml`:
 3. macOS: Developer ID sign, `notarytool`, staple (`packaging/macos/sign-and-notarize.sh`)
 4. GitHub Release with Linux/Windows/macOS artifacts + checksums
 
+If any platform build fails, the available artifacts are still uploaded, but that release is not made the latest release. After fixing the workflow on `main`, run **release** manually with the existing tag to rebuild all platforms and upload the missing downloads without moving the tag.
+
+macOS release jobs: `macos-build` compiles and exports the app, then uploads it as artifact `macos-exported-app` (a `.tar.gz`, so executable bits and framework symlinks survive; kept 7 days). The `macos` job downloads that artifact, signs the app, builds the unified archive, `.mcpb`, and DMG, saves those as artifact `macos-pre-notarize` (7 days) before notarization, then signs, notarizes, and staples the DMG and uploads `SolidExpress-macos`. If signing or notarization fails, use **Re-run failed jobs** on that run: `macos-build` already succeeded, so only `macos` and `publish` run again and the app is not recompiled. `publish` still depends on `macos`, so the `make_latest` gate is unchanged.
+
+The macOS jobs run on Apple Silicon. `macos-14` was retired on 2026-11-02. A manual **release** run can pick `macos_runner`: `macos-15` (default) or `macos-26`, both arm64. Tag pushes always use `macos-15`.
+
+When rebuilding an existing tag, the Windows release workflow adds `synchronization.lib` to the checked-out CMake file if it is missing. Current builds link it through `sxkernel/CMakeLists.txt`.
+
 Internal GUI testers use a separate rolling **prerelease** (`linux-test-build`), never GitHub latest. See [loop/linux-test-build.md](loop/linux-test-build.md).
 
 macOS signing secrets (repo Actions secrets):

@@ -2,8 +2,8 @@ class_name DocumentView
 extends Node3D
 ## View-model bridging SxDocument (kernel, Z-up) to the scene tree.
 ## Lives under ModelSpace (rotated so kernel +Z is world up). One
-## MeshInstance3D child per body; one ArrayMesh surface per B-rep face,
-## surface index order matching get_face_ids().
+## MeshInstance3D child per body; the body ArrayMesh is a single surface.
+## Face hover/selection uses overlay meshes from get_faces_mesh.
 
 signal document_changed
 signal selection_changed(body_id: String, face_id: String)
@@ -33,6 +33,7 @@ const FAILING_COLOR := Color(0.95, 0.3, 0.25)
 const DATUM_PLANE_COLOR := Color(0.35, 0.55, 0.85, 0.22)
 const DATUM_AXIS_COLOR := Color(0.85, 0.35, 0.2)
 const DATUM_POINT_COLOR := Color(0.2, 0.7, 0.45)
+const OVERLAY_BIAS := 0.08
 
 enum DisplayMode { SHADED, SHADED_EDGES, WIREFRAME }
 
@@ -139,6 +140,7 @@ var _hover_edge_material: StandardMaterial3D
 var _selected_edge_overlay: StandardMaterial3D
 var _failing_edge_overlay: StandardMaterial3D
 var _failing_face_material: ShaderMaterial
+var _failing_body_material: ShaderMaterial
 var failing_ids: Array = []
 var _wireframe_hidden_material: StandardMaterial3D
 var _datum_plane_material: StandardMaterial3D
@@ -156,15 +158,15 @@ func _ready() -> void:
 	_body_shader = _make_body_shader()
 	_base_material = _make_material(BODY_COLOR)
 	_selected_body_material = _make_material(SELECTED_BODY_COLOR)
-	_selected_face_material = _make_material(SELECTED_FACE_COLOR, 0.45)
+	_selected_face_material = _overlay_shader_material(SELECTED_FACE_COLOR, 0.45)
 	_hover_body_material = _make_material(HOVER_BODY_COLOR)
-	_hover_face_material = _make_material(HOVER_FACE_COLOR, 0.2)
-	_preview_face_material = _make_material(PREVIEW_TINT, 0.35)
+	_hover_face_material = _overlay_shader_material(HOVER_FACE_COLOR, 0.2)
+	_preview_face_material = _overlay_shader_material(PREVIEW_TINT, 0.35)
 	_preview_edge_material = StandardMaterial3D.new()
 	_preview_edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_preview_edge_material.albedo_color = PREVIEW_TINT
 	_preview_edge_material.no_depth_test = true
-	_mate_anchor_material = _make_material(MATE_ANCHOR_COLOR, 0.45)
+	_mate_anchor_material = _overlay_shader_material(MATE_ANCHOR_COLOR, 0.45)
 	_edge_material = StandardMaterial3D.new()
 	_edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_edge_material.albedo_color = EDGE_COLOR
@@ -184,7 +186,8 @@ func _ready() -> void:
 	_failing_edge_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_failing_edge_overlay.albedo_color = FAILING_COLOR
 	_failing_edge_overlay.no_depth_test = true
-	_failing_face_material = _make_material(FAILING_COLOR, 0.45)
+	_failing_body_material = _make_material(FAILING_COLOR, 0.45)
+	_failing_face_material = _overlay_shader_material(FAILING_COLOR, 0.45)
 	_wireframe_hidden_material = StandardMaterial3D.new()
 	_wireframe_hidden_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_wireframe_hidden_material.albedo_color = Color(0, 0, 0, 0)
@@ -237,6 +240,11 @@ uniform vec4 albedo_color : source_color = vec4(0.66, 0.67, 0.70, 1.0);
 uniform float metallic : hint_range(0.0, 1.0) = 0.92;
 uniform float roughness : hint_range(0.0, 1.0) = 0.35;
 uniform float emission_energy : hint_range(0.0, 2.0) = 0.0;
+uniform float overlay_bias = 0.0;
+
+void vertex() {
+	VERTEX += NORMAL * overlay_bias;
+}
 
 void fragment() {
 	if (albedo_color.a < 0.01) {
@@ -260,6 +268,22 @@ func _make_material(color: Color, emission_energy: float = 0.0) -> ShaderMateria
 	m.set_shader_parameter("roughness", _body_rough())
 	m.set_shader_parameter("emission_energy", emission_energy)
 	return m
+
+
+func _stamp_overlay(mat: ShaderMaterial) -> ShaderMaterial:
+	if mat == null:
+		return null
+	mat.set_shader_parameter("overlay_bias", OVERLAY_BIAS)
+	mat.render_priority = 1
+	return mat
+
+
+func _overlay_shader_material(color: Color, emission_energy: float = 0.0) -> ShaderMaterial:
+	return _stamp_overlay(_make_material(color, emission_energy))
+
+
+func face_overlay(body_id: String, layer: String) -> MeshInstance3D:
+	return FaceOverlay.node_or_null(_body_nodes.get(body_id), layer)
 
 
 func set_scenic_reflections(on: bool) -> void:
@@ -328,6 +352,7 @@ uniform vec4 emission_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy : hint_range(0.0, 2.0) = 0.0;
 uniform bool zebra_on = false;
 uniform bool section_on = false;
+uniform float overlay_bias = 0.0;
 
 varying vec3 world_normal;
 varying vec3 model_position;
@@ -336,6 +361,7 @@ void vertex() {
 	// VERTEX is model space here. fragment() sees VERTEX in view space,
 	// so the clip has to ride a varying. section_point / section_normal
 	// are model coordinates (the uniform run_display_tests pins).
+	VERTEX += NORMAL * overlay_bias;
 	model_position = VERTEX;
 	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
@@ -2797,16 +2823,12 @@ func edge_direction(body_id: String, edge_id: String) -> Vector3:
 
 ## Face normal from tessellation (model space), or ZERO if unknown.
 func face_normal(body_id: String, face_id: String) -> Vector3:
-	if body_id == "" or face_id == "":
+	if body_id == "" or face_id == "" or doc == null or not doc.has_method("get_faces_mesh"):
 		return Vector3.ZERO
-	var node: MeshInstance3D = _body_nodes.get(body_id)
-	var faces: PackedStringArray = _face_ids.get(body_id, PackedStringArray())
-	var idx := faces.find(face_id)
-	if node == null or idx < 0 or node.mesh == null:
+	var mesh: ArrayMesh = doc.get_faces_mesh(body_id, PackedStringArray([face_id]))
+	if mesh == null or mesh.get_surface_count() < 1:
 		return Vector3.ZERO
-	if idx >= node.mesh.get_surface_count():
-		return Vector3.ZERO
-	var arrays: Array = node.mesh.surface_get_arrays(idx)
+	var arrays: Array = mesh.surface_get_arrays(0)
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	return normals[0] if normals.size() > 0 else Vector3.ZERO
 
@@ -2842,12 +2864,12 @@ func face_is_planar(body_id: String, face_id: String) -> bool:
 		var mn := minf(ext.x, minf(ext.y, ext.z))
 		if mx > 1e-6 and mn <= maxf(1e-4, mx * 0.02):
 			return true
-	var node := body_node(body_id)
-	var ids: PackedStringArray = doc.get_face_ids(body_id)
-	var idx := ids.find(face_id)
-	if node == null or node.mesh == null or idx < 0 or idx >= node.mesh.get_surface_count():
+	if not doc.has_method("get_faces_mesh"):
 		return false
-	var arrays: Array = node.mesh.surface_get_arrays(idx)
+	var mesh: ArrayMesh = doc.get_faces_mesh(body_id, PackedStringArray([face_id]))
+	if mesh == null or mesh.get_surface_count() < 1:
+		return false
+	var arrays: Array = mesh.surface_get_arrays(0)
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	if normals.is_empty():
 		return false
@@ -3158,76 +3180,29 @@ func _apply_selection_materials() -> void:
 				edges.material_override = _selected_edge_material
 			else:
 				edges.material_override = _edge_material
-		for i in range(node.mesh.get_surface_count() if node.mesh else 0):
-			var face_here := faces[i] if i < faces.size() else ""
-			var face_selected: bool = face_here != "" \
-				and (face_here == selected_face or selected_faces.has(face_here))
-			var face_preview: bool = face_here != "" and preview_faces.has(face_here) \
-				and not face_selected
-			var face_hovered: bool = face_here != "" and face_here == hovered_face \
-				and not face_selected and not face_preview
-			var body_hovered: bool = body_id == hovered_body and hovered_face == "" \
-				and hovered_edge == "" and not whole_body_selected and not face_selected
-			var mat: Material
-			var clip := section_enabled or zebra_enabled or thickness_paint_enabled or overhang_paint_enabled
-			if display_mode == DisplayMode.WIREFRAME:
-				if clip:
-					mat = _make_section_material(Color(0, 0, 0, 0))
-				else:
-					mat = _wireframe_hidden_material
-			elif face_here != "" and failing_ids.has(face_here):
-				if clip:
-					mat = _make_section_material(FAILING_COLOR, FAILING_COLOR, 0.35)
-				else:
-					mat = _failing_face_material
-			elif body_id != "" and failing_ids.has(body_id) and not face_selected:
-				if clip:
-					mat = _make_section_material(FAILING_COLOR, FAILING_COLOR, 0.35)
-				else:
-					mat = _failing_face_material
-			elif face_selected:
-				if clip:
-					mat = _make_section_material(
-						SELECTED_FACE_COLOR, SELECTED_FACE_COLOR, 0.35
-					)
-				else:
-					mat = _selected_face_material
-			elif face_here != "" and face_here == mate_anchor_face:
-				mat = _mate_anchor_material
-			elif face_preview:
-				if clip:
-					mat = _make_section_material(PREVIEW_TINT, PREVIEW_TINT, 0.3)
-				else:
-					mat = _preview_face_material
-			elif face_hovered:
-				if clip:
-					mat = _make_section_material(HOVER_FACE_COLOR)
-				else:
-					mat = _hover_face_material
-			elif whole_body_selected:
-				if clip:
-					mat = _make_section_material(SELECTED_BODY_COLOR)
-				else:
-					mat = _selected_body_material
-			elif body_hovered:
-				if clip:
-					mat = _make_section_material(HOVER_BODY_COLOR)
-				else:
-					mat = _hover_body_material
-			else:
-				if clip:
-					# Base albedo, with optional analysis paint highlight per face.
-					var c: Color = base.get_shader_parameter("albedo_color")
-					if thickness_paint_enabled and face_here != "" and _thin_faces.has(face_here):
-						# Thin faces: warm red/orange
-						c = Color(0.95, 0.35, 0.30)
-					elif overhang_paint_enabled and face_here != "" and _overhang_faces.has(face_here):
-						# Overhang faces: amber
-						c = Color(0.98, 0.70, 0.25)
-					mat = _make_section_material(c)
-				else:
-					mat = base
-			node.set_surface_override_material(i, mat)
+		var clip := section_enabled or zebra_enabled or thickness_paint_enabled \
+				or overhang_paint_enabled
+		var body_hovered: bool = body_id == hovered_body and hovered_face == "" \
+				and hovered_edge == "" and not whole_body_selected
+		var body_failing: bool = body_id != "" and failing_ids.has(body_id)
+		var mat: Material
+		if display_mode == DisplayMode.WIREFRAME:
+			mat = _make_section_material(Color(0, 0, 0, 0)) if clip else _wireframe_hidden_material
+		elif body_failing:
+			mat = _make_section_material(FAILING_COLOR, FAILING_COLOR, 0.35) if clip \
+					else _failing_body_material
+		elif whole_body_selected:
+			mat = _make_section_material(SELECTED_BODY_COLOR) if clip else _selected_body_material
+		elif body_hovered:
+			mat = _make_section_material(HOVER_BODY_COLOR) if clip else _hover_body_material
+		elif clip:
+			var c: Color = base.get_shader_parameter("albedo_color")
+			mat = _make_section_material(c)
+		else:
+			mat = base
+		if node.mesh != null and node.mesh.get_surface_count() > 0:
+			node.set_surface_override_material(0, mat)
+		_apply_face_overlays(body_id, node, faces, clip)
 	# Instances: v1 skips section/display shading; only honor WIREFRAME hide.
 	for iid in _instance_nodes:
 		var inode: MeshInstance3D = _instance_nodes[iid]
@@ -3235,6 +3210,70 @@ func _apply_selection_materials() -> void:
 		if _instance_materials.has(iid):
 			inode.material_override = _instance_materials[iid]
 	_rebuild_selection_corners()
+
+
+func _overlay_section(color: Color, emission: Color = Color(0, 0, 0),
+		energy: float = 0.0) -> ShaderMaterial:
+	return _stamp_overlay(_make_section_material(color, emission, energy))
+
+
+func _apply_face_overlays(body_id: String, node: MeshInstance3D, faces: PackedStringArray,
+		clip: bool) -> void:
+	if display_mode == DisplayMode.WIREFRAME or node == null or doc == null \
+			or not doc.has_method("get_faces_mesh"):
+		FaceOverlay.clear_all(node)
+		return
+	var buckets := {
+		FaceOverlay.FAILING: PackedStringArray(),
+		FaceOverlay.SELECTED: PackedStringArray(),
+		FaceOverlay.MATE: PackedStringArray(),
+		FaceOverlay.PREVIEW: PackedStringArray(),
+		FaceOverlay.HOVER: PackedStringArray(),
+		FaceOverlay.THIN: PackedStringArray(),
+		FaceOverlay.OVERHANG: PackedStringArray(),
+	}
+	for face_here in faces:
+		if face_here == "":
+			continue
+		var face_selected: bool = face_here == selected_face or selected_faces.has(face_here)
+		if failing_ids.has(face_here):
+			_bucket_face(buckets, FaceOverlay.FAILING, face_here)
+		elif face_selected:
+			_bucket_face(buckets, FaceOverlay.SELECTED, face_here)
+		elif face_here == mate_anchor_face:
+			_bucket_face(buckets, FaceOverlay.MATE, face_here)
+		elif preview_faces.has(face_here):
+			_bucket_face(buckets, FaceOverlay.PREVIEW, face_here)
+		elif face_here == hovered_face:
+			_bucket_face(buckets, FaceOverlay.HOVER, face_here)
+		elif thickness_paint_enabled and _thin_faces.has(face_here):
+			_bucket_face(buckets, FaceOverlay.THIN, face_here)
+		elif overhang_paint_enabled and _overhang_faces.has(face_here):
+			_bucket_face(buckets, FaceOverlay.OVERHANG, face_here)
+	var mats := {
+		FaceOverlay.FAILING: _overlay_section(FAILING_COLOR, FAILING_COLOR, 0.35) if clip \
+				else _failing_face_material,
+		FaceOverlay.SELECTED: _overlay_section(SELECTED_FACE_COLOR, SELECTED_FACE_COLOR, 0.35) \
+				if clip else _selected_face_material,
+		FaceOverlay.MATE: _mate_anchor_material,
+		FaceOverlay.PREVIEW: _overlay_section(PREVIEW_TINT, PREVIEW_TINT, 0.3) if clip \
+				else _preview_face_material,
+		FaceOverlay.HOVER: _overlay_section(HOVER_FACE_COLOR) if clip else _hover_face_material,
+		FaceOverlay.THIN: _overlay_section(Color(0.95, 0.35, 0.30)) if clip \
+				else _overlay_shader_material(Color(0.95, 0.35, 0.30)),
+		FaceOverlay.OVERHANG: _overlay_section(Color(0.98, 0.70, 0.25)) if clip \
+				else _overlay_shader_material(Color(0.98, 0.70, 0.25)),
+	}
+	for layer in FaceOverlay.LAYERS:
+		var ids: PackedStringArray = buckets[layer]
+		var mesh: ArrayMesh = doc.get_faces_mesh(body_id, ids) if ids.size() > 0 else null
+		FaceOverlay.apply(node, layer, mesh, mats[layer])
+
+
+func _bucket_face(buckets: Dictionary, layer: String, face_id: String) -> void:
+	var ids: PackedStringArray = buckets[layer]
+	ids.append(face_id)
+	buckets[layer] = ids
 
 
 ## AABB corners are dimmed (survey #6): node stays, mesh is empty.

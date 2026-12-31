@@ -1,5 +1,8 @@
 #include <catch.hpp>
 #include <cmath>
+#include <unordered_set>
+
+#include <BRepAlgoAPI_Cut.hxx>
 
 #include "sx/document.hpp"
 #include "sx/shape_utils.hpp"
@@ -62,4 +65,25 @@ TEST_CASE("tessellated sphere approximates surface area", "[tess]") {
     }
     double exact = 4.0 * 3.14159265358979 * 25.0;
     REQUIRE(tri_area == Approx(exact).epsilon(0.02));  // within 2%
+}
+
+TEST_CASE("tessellation emits a polyline for every edge after a cut", "[tess]") {
+    Document doc;
+    auto body_id = doc.add_body(shape::make_box(100, 20, 10), "B");
+    (void)tessellate_body(doc, body_id);
+
+    shape::Placement p;
+    p.origin = {50.0, 10.0, -5.0};
+    BRepAlgoAPI_Cut cut(doc.body(body_id)->shape, shape::make_cylinder(4.0, 20.0, p));
+    REQUIRE(cut.IsDone());
+    doc.replace_body_shape(body_id, cut.Shape());
+
+    BodyMesh mesh = tessellate_body(doc, body_id);
+    const auto& eids = doc.body(body_id)->subshape_ids.at(EntityKind::Edge);
+    std::unordered_set<EntityId> have;
+    for (const auto& el : mesh.edges) {
+        REQUIRE(el.points.size() >= 6);
+        have.insert(el.edge);
+    }
+    for (const auto& id : eids) REQUIRE(have.count(id) == 1);
 }

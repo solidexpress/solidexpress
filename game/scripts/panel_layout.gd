@@ -39,6 +39,7 @@ const WORK_SHEET := 2
 const WORK_FORM := 3
 const WORK_CAM := 4
 const WORK_SIM := 5
+const WORK_PRINT := 6
 
 
 
@@ -692,19 +693,23 @@ func _update_mode_overlays() -> void:
 		if _main.view != null and _main.view.doc != null:
 			flat = _main.view.doc.sheet_flat_length(30.0, 30.0, 1.5, 0.44, 1.5)
 		_main.sheet_metal_view.show_split(_main._work_mode == WORK_SHEET, flat, 0.44)
+	var print_ws: bool = _main._work_mode == WORK_FORM or _main._work_mode == WORK_PRINT
 	if _main.print_strip != null:
-		_main.print_strip.visible = _main._work_mode == WORK_FORM
-		if _main._work_mode == WORK_FORM and _main.print_strip.has_method("sync_from_doc"):
+		_main.print_strip.visible = print_ws
+		if print_ws and _main.print_strip.has_method("sync_from_doc"):
 			_main.print_strip.sync_from_doc()
 		var checks = _named(_main, "PrintChecksPanel")
 		var fitp = _named(_main, "PrintFitPanel")
-		if _main._work_mode != WORK_FORM:
+		var clp = _named(_main, "PrintChecklistPanel")
+		if not print_ws:
 			if checks is Control:
 				(checks as Control).visible = false
 			if fitp is Control:
 				(fitp as Control).visible = false
+			if clp is Control:
+				(clp as Control).visible = false
 	if _main.view != null and _main.view.has_method("set_print_preview"):
-		_main.view.call("set_print_preview", _main._work_mode == WORK_FORM)
+		_main.view.call("set_print_preview", print_ws)
 	if _main.cam_rail != null:
 		_main.cam_rail.visible = _main._work_mode == WORK_CAM
 		if _main._work_mode != WORK_CAM:
@@ -716,7 +721,7 @@ func _update_mode_overlays() -> void:
 		var on := false
 		if _main.print_strip != null and is_instance_valid(_main.print_strip._bed_toggle):
 			on = _main.print_strip._bed_toggle.button_pressed
-		_main.bed_ghost.visible = (_main._work_mode == WORK_FORM) and on
+		_main.bed_ghost.visible = print_ws and on
 
 
 func _update_left_rail() -> void:
@@ -747,7 +752,8 @@ func _update_left_rail() -> void:
 	var has_body: bool = _main.view.selected_body != ""
 	_main.ops_panel.visible = has_body and _main._work_mode == WORK_MODEL
 	if _main._work_mode == WORK_CAM or _main._work_mode == WORK_SIM or _main._work_mode == WORK_DRAW \
-			or _main._work_mode == WORK_SHEET or _main._work_mode == WORK_FORM:
+			or _main._work_mode == WORK_SHEET or _main._work_mode == WORK_FORM \
+			or _main._work_mode == WORK_PRINT:
 		_main.palette.visible = false
 		_main.ops_panel.visible = false
 		return

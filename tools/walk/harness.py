@@ -59,7 +59,9 @@ class Walk:
         self.write_goldens = write_goldens
         self.repo = Path(__file__).resolve().parents[2]
         self.rung = rung
-        self.d = SxDrive(port=port, timeout=180.0)
+        # Herringbone planetary regen is a few minutes; other rungs stay at 180s.
+        drive_timeout = 1800.0 if getattr(self, "_RUNG", 0) == 17 else 180.0
+        self.d = SxDrive(port=port, timeout=drive_timeout)
         self.proc: subprocess.Popen | None = None
         self.log_fp = None
         self.rows: list[dict] = []

@@ -13,10 +13,13 @@
 
 #include <functional>
 #include <memory>
+#include <string>
+#include <unordered_map>
 
 #include "sx/command.hpp"
 #include "sx/commands_basic.hpp"
 #include "sx/document.hpp"
+#include "sx/tessellate.hpp"
 
 namespace sx_godot {
 
@@ -139,9 +142,12 @@ public:
     godot::String kind() const;
     void set_kind(const godot::String& kind);
 
-    // Tessellation: ArrayMesh with one surface per face; surface index order
-    // matches get_face_ids(body_id).
+    // Tessellation: one ArrayMesh surface for the whole body (one draw call).
     godot::Ref<godot::ArrayMesh> get_mesh(const godot::String& body_id) const;
+    // Triangles of the named faces only, packed into one surface (hover / select
+    // overlays). Empty face_ids yields an empty mesh.
+    godot::Ref<godot::ArrayMesh> get_faces_mesh(const godot::String& body_id,
+                                               const godot::PackedStringArray& face_ids) const;
     // Filled cross-section of one body on the plane (model space). One surface.
     godot::Ref<godot::ArrayMesh> section_cap_mesh(const godot::String& body_id,
                                                   const godot::Vector3& point,
@@ -477,6 +483,15 @@ public:
     godot::Dictionary in_context_lip(const godot::Dictionary& args);
     godot::Dictionary in_context_status_query(const godot::String& id) const;
     godot::Dictionary in_context_update(const godot::String& id);
+    godot::Dictionary insert_text(const godot::Dictionary& args);
+    godot::Dictionary insert_snap_tab(const godot::Dictionary& args);
+    godot::Dictionary insert_project_cut(const godot::Dictionary& args);
+    godot::Dictionary build_enclosure(const godot::String& stage, const godot::String& board_path);
+    bool write_board_step(const godot::String& path);
+    godot::Dictionary auto_split_for_bed(const godot::Dictionary& args);
+    godot::Dictionary split_colour_bands(const godot::Dictionary& args);
+    godot::Dictionary make_printable_checklist() const;
+    godot::Dictionary insert_dovetail_connector(const godot::Dictionary& args);
 
     // --- drawing document ---
     godot::String ensure_drawing_sheet();
@@ -527,6 +542,9 @@ public:
                                              const godot::String& fit, double distance_mm);
     godot::Dictionary build_hinge(const godot::String& stage, const godot::Dictionary& params);
     godot::Dictionary hinge_dims() const;
+    godot::Dictionary add_gear(const godot::Dictionary& params);
+    godot::Dictionary build_planetary(const godot::Dictionary& params);
+    godot::Dictionary gearbox_dims() const;
     bool print_set_orientation(const godot::Variant& rot_or_face);
     godot::Dictionary generate_clearance_gauge(const godot::Dictionary& spec);
     godot::Dictionary measure_gauge_gaps();
@@ -586,6 +604,11 @@ private:
     std::string last_export_error_;
     godot::Dictionary last_op_result_;
     sx::CommandStack stack_;
+    mutable uint64_t tess_cache_rev_ = ~uint64_t{0};
+    mutable std::unordered_map<sx::EntityId, sx::BodyMesh> tess_cache_;
+    mutable std::unordered_map<sx::EntityId, std::string> tess_cache_fp_;
+
+    const sx::BodyMesh* cached_tessellation(const sx::EntityId& body_id) const;
 };
 
 }  // namespace sx_godot

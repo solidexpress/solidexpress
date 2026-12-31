@@ -144,6 +144,8 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("kind"), &SxDocument::kind);
     ClassDB::bind_method(D_METHOD("set_kind", "kind"), &SxDocument::set_kind);
     ClassDB::bind_method(D_METHOD("get_mesh", "body_id"), &SxDocument::get_mesh);
+    ClassDB::bind_method(D_METHOD("get_faces_mesh", "body_id", "face_ids"),
+                         &SxDocument::get_faces_mesh);
     ClassDB::bind_method(D_METHOD("section_cap_mesh", "body_id", "point", "normal"),
                          &SxDocument::section_cap_mesh);
     ClassDB::bind_method(D_METHOD("get_face_ids", "body_id"), &SxDocument::get_face_ids);
@@ -395,6 +397,17 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("in_context_status_query", "id"),
                          &SxDocument::in_context_status_query);
     ClassDB::bind_method(D_METHOD("in_context_update", "id"), &SxDocument::in_context_update);
+    ClassDB::bind_method(D_METHOD("insert_text", "args"), &SxDocument::insert_text);
+    ClassDB::bind_method(D_METHOD("insert_snap_tab", "args"), &SxDocument::insert_snap_tab);
+    ClassDB::bind_method(D_METHOD("insert_project_cut", "args"), &SxDocument::insert_project_cut);
+    ClassDB::bind_method(D_METHOD("build_enclosure", "stage", "board_path"),
+                         &SxDocument::build_enclosure, DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("write_board_step", "path"), &SxDocument::write_board_step);
+    ClassDB::bind_method(D_METHOD("auto_split_for_bed", "args"), &SxDocument::auto_split_for_bed);
+    ClassDB::bind_method(D_METHOD("split_colour_bands", "args"), &SxDocument::split_colour_bands);
+    ClassDB::bind_method(D_METHOD("make_printable_checklist"), &SxDocument::make_printable_checklist);
+    ClassDB::bind_method(D_METHOD("insert_dovetail_connector", "args"),
+                         &SxDocument::insert_dovetail_connector);
     ClassDB::bind_method(D_METHOD("ensure_drawing_sheet"), &SxDocument::ensure_drawing_sheet);
     ClassDB::bind_method(D_METHOD("add_drawing_dim", "entity_a", "entity_b"),
                          &SxDocument::add_drawing_dim, DEFVAL(String()));
@@ -451,6 +464,11 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("build_hinge", "stage", "params"), &SxDocument::build_hinge,
                          DEFVAL(String("print")), DEFVAL(Dictionary()));
     ClassDB::bind_method(D_METHOD("hinge_dims"), &SxDocument::hinge_dims);
+    ClassDB::bind_method(D_METHOD("add_gear", "params"), &SxDocument::add_gear,
+                         DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("build_planetary", "params"), &SxDocument::build_planetary,
+                         DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("gearbox_dims"), &SxDocument::gearbox_dims);
     ClassDB::bind_method(D_METHOD("print_set_orientation", "rot_or_face"),
                          &SxDocument::print_set_orientation);
     ClassDB::bind_method(D_METHOD("generate_clearance_gauge", "spec"),

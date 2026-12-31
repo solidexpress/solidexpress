@@ -206,7 +206,7 @@ func test_mesh() -> void:
 	var box_id: String = doc.add_box(10, 10, 10, Vector3.ZERO)
 	var mesh: ArrayMesh = doc.get_mesh(box_id)
 	check(mesh != null, "mesh returned")
-	check(mesh.get_surface_count() == 6, "box mesh has 6 surfaces (one per face)")
+	check(mesh.get_surface_count() == 1, "box mesh is a single surface")
 	var face_ids: PackedStringArray = doc.get_face_ids(box_id)
 	check(face_ids.size() == 6, "6 face ids")
 	var edges: Dictionary = doc.get_edge_lines(box_id)
@@ -214,7 +214,7 @@ func test_mesh() -> void:
 
 	var cyl_id: String = doc.add_cylinder(5, 10, Vector3(50, 0, 0))
 	var cyl_mesh: ArrayMesh = doc.get_mesh(cyl_id)
-	check(cyl_mesh.get_surface_count() == 3, "cylinder mesh has 3 surfaces")
+	check(cyl_mesh.get_surface_count() == 1, "cylinder mesh is a single surface")
 
 
 func test_pick() -> void:

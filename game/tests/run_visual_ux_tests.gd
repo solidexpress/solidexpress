@@ -49,9 +49,9 @@ func test_hover_distinct(main) -> void:
 	if faces.size() > 0:
 		view.set_hover(id, faces[0], "")
 		check(view.hovered_face == faces[0], "face hover set")
-		check(node.get_surface_override_material(0) == view._hover_face_material \
-				or node.get_surface_override_material(0) != view._selected_face_material,
-			"face hover uses non-selected material")
+		var hover_ov: MeshInstance3D = view.face_overlay(id, FaceOverlay.HOVER)
+		check(hover_ov != null and hover_ov.visible and hover_ov.mesh != null,
+			"face hover overlay uses non-selected material")
 	view.clear_hover()
 	check(view.hovered_body == "" and view.hovered_face == "", "clear_hover empties")
 

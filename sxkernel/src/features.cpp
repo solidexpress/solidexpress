@@ -95,6 +95,7 @@ bool user_no_target(const Feature& f) {
     return !f.params.contains("target") || f.params.value("target", "").empty();
 }
 bool in_context_body(const Feature& f) { return f.params.value("kind", "pad") != "link"; }
+bool text_creates_body(const Feature& f) { return f.params.value("mode", "raise") == "flush"; }
 
 }  // namespace
 
@@ -136,6 +137,7 @@ const FeatureTypeInfo kFeatureTypes[] = {
     {FeatureType::Datum, "datum", never_body},
     {FeatureType::ClearanceGauge, "clearance_gauge", always_body},
     {FeatureType::SplitBody, "split_body", always_body},
+    {FeatureType::Text, "text", text_creates_body},
 };
 
 static_assert(sizeof(kFeatureTypes) / sizeof(kFeatureTypes[0]) == kFeatureTypeCount);
@@ -1211,6 +1213,7 @@ bool FeatureGraph::apply(Document& doc, Feature& f,
             apply_datum,
             apply_clearance_gauge,
             apply_split_body,
+            apply_text,
         };
         static_assert(sizeof(kApplyHandlers) / sizeof(kApplyHandlers[0]) == kFeatureTypeCount);
         const auto idx = static_cast<size_t>(f.type);

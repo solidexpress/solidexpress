@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -190,10 +192,70 @@ def test_workflow_mentions_builders() -> None:
         pass
 
 
+def test_bundled_stdio_newline_delimited_json() -> None:
+    with tempfile.TemporaryDirectory() as raw:
+        td = Path(raw)
+        repo = _fake_repo(td)
+        shutil.copyfile(ROOT / "tools" / "mcp" / "sx_mcp.py", repo / "tools" / "mcp" / "sx_mcp.py")
+        staging = td / "staging"
+        stage_unified(
+            platform="linux-x86_64",
+            version="0.1.7",
+            export_dir=_fake_export(td, "linux-x86_64"),
+            repo=repo,
+            staging=staging,
+        )
+        bundle = build_mcpb(staging=staging, out_dir=td, version="0.1.7", platform="linux-x86_64")
+        extracted = td / "extracted"
+        with zipfile.ZipFile(bundle) as zf:
+            zf.extractall(extracted)
+            manifest = json.loads(zf.read("manifest.json"))
+        entry = extracted / manifest["server"]["entry_point"]
+        tricky = "first\nsecond\r\ncaf\u00e9"
+        requests = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                        "clientInfo": {"name": "bundle-test", "version": "0"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": tricky},
+        ]
+        payload = b"".join(
+            json.dumps(req, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+            for req in requests
+        )
+        env = os.environ.copy()
+        env["SX_APP_BIN"] = str(extracted / "SolidExpress.x86_64")
+        proc = subprocess.run(
+            [sys.executable, "-B", str(entry)],
+            input=payload,
+            capture_output=True,
+            env=env,
+            cwd=str(extracted),
+            timeout=30,
+        )
+        if proc.returncode != 0:
+            fail(f"bundled MCP server exit {proc.returncode}: {proc.stderr[-400:]!r}")
+        out = proc.stdout
+        if b"content-length" in out.lower():
+            fail(f"bundled MCP stdout contains Content-Length headers: {out[:300]!r}")
+        if not out.endswith(b"\n") or out.count(b"\n") != 2:
+            fail(f"expected two newline-terminated bundled MCP responses: {out[:300]!r}")
+        msgs = []
+        for chunk in out.split(b"\n")[:-1]:
+            if not chunk or b"\n" in chunk or b"\r" in chunk:
+                fail(f"embedded newline or empty bundled MCP response: {out[:300]!r}")
+            msgs.append(json.loads((chunk + b"\n").decode("utf-8")))
+        if [m.get("id") for m in msgs] != [1, 2] or "result" not in msgs[0]:
+            fail(f"unexpected bundled MCP responses: {msgs}")
+        if (msgs[1].get("error") or {}).get("message") != f"unknown method {tricky}":
+            fail(f"bundled MCP response did not preserve multiline content: {msgs[1]}")
+
+
 def main() -> int:
     test_manifest_helper()
     test_mcpb_and_server_json()
     test_workflow_mentions_builders()
+    test_bundled_stdio_newline_delimited_json()
     print("ok build_mcpb")
     return 0
 

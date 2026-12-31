@@ -13,6 +13,9 @@ var _hinge: CommandHinge
 var _sim: CommandSim
 var _macro: CommandMacro
 var _split: CommandSplit
+var _text: CommandText
+var _printx: CommandPrint
+var _gear: CommandGear
 
 
 func bind(owner: CommandBus) -> void:
@@ -30,6 +33,12 @@ func bind(owner: CommandBus) -> void:
 	_macro.bind(bus)
 	_split = CommandSplit.new()
 	_split.bind(bus)
+	_text = CommandText.new()
+	_text.bind(bus)
+	_printx = CommandPrint.new()
+	_printx.bind(bus)
+	_gear = CommandGear.new()
+	_gear.bind(bus)
 
 
 func _r(name: String, ctx: String, undo: String, apply: String, schema: Array = [], desc: String = "") -> void:
