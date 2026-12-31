@@ -33,6 +33,7 @@
 #include <BRepOffsetAPI_MakeOffset.hxx>
 #include <BRepOffsetAPI_MakeOffsetShape.hxx>
 #include <BRepOffsetAPI_MakeThickSolid.hxx>
+#include <BRepOffset_Mode.hxx>
 #include <GeomAbs_JoinType.hxx>
 #include <Bnd_Box.hxx>
 #include <BRepOffsetAPI_ThruSections.hxx>
@@ -1494,10 +1495,32 @@ bool apply_offset(ApplyCtx& ctx) {
                     result = clip_z(result, b[2], b[5] + std::abs(offset) + 1.0);
             }
         } else {
-            BRepOffsetAPI_MakeOffsetShape mk;
-            mk.PerformByJoin(tb->shape, offset, 1e-3);
-            if (!mk.IsDone()) return ctx.fail("offset failed");
-            result = mk.Shape();
+            auto try_join = [&](Standard_Boolean intersection) -> TopoDS_Shape {
+                try {
+                    BRepOffsetAPI_MakeOffsetShape mk;
+                    mk.PerformByJoin(tb->shape, offset, 1e-3, BRepOffset_Skin, intersection,
+                                     Standard_False, GeomAbs_Arc, Standard_True);
+                    if (mk.IsDone() && !mk.Shape().IsNull() &&
+                        shape::count(mk.Shape()).solids >= 1 &&
+                        std::abs(shape::volume(mk.Shape())) > 1e-9)
+                        return mk.Shape();
+                } catch (...) {
+                }
+                return {};
+            };
+            result = try_join(Standard_False);
+            if (result.IsNull()) result = try_join(Standard_True);
+            if (result.IsNull()) {
+                try {
+                    BRepOffsetAPI_MakeOffsetShape mk;
+                    mk.PerformBySimple(tb->shape, offset);
+                    if (mk.IsDone() && !mk.Shape().IsNull()) result = mk.Shape();
+                } catch (...) {
+                }
+            }
+            if (result.IsNull() || shape::count(result).solids < 1) {
+                return ctx.fail("offset failed");
+            }
         }
         if (result.IsNull()) return ctx.fail("offset result invalid");
         put_body(ctx.doc, ctx.feature.output_body, result, ctx.feature.name);

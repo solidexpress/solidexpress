@@ -61,8 +61,24 @@ local assign/`let`; multi-`for`; postfix `[i]`/`.xyz`; nested
 module/function; recursive `children()` / `$children`; string customizer
 skip; half-sphere minkowski kernel.
 
+## Foundation-14b-2 audit fixes
+
+P1 remainder F-12, F-16, F-17, F-18 plus a curated real-world corpus ratchet:
+
+- List comprehensions (`for` / `let` / `if` / `each`, nested generators)
+  fold to constant arrays during flatten so `polygon` / `polyhedron`
+  generators work.
+- `projection(cut)`, `resize`, `rotate(a, v)` Rodrigues, positional
+  `cube(..., true)`, and `assert(...)` / `echo(...)` expression prefixes.
+- Relative `include` / `use` against the importing file with a canonical
+  cycle guard; missing libraries warn instead of crashing.
+- `!` / `&&` / `||` / `undef` in P30c and IfBlock; polyhedron vertex
+  expressions; `for_block` `cut_compound` fuzzy retry; 3D offset of
+  hollow minkowski solids.
+
 ## Tests
 
-- Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` plus
+- Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` /
+  `[f12]` `[f16]` `[f17]` `[f18]` plus idiom scripts 31–36 and
   Godot `openscad_import_tests` (`tier=ci`) and `test_mcp_parity` (import +
   if/for/transform/hull/polyhedron/region_boolean on CommandBus + MCP list).

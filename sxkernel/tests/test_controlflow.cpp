@@ -145,4 +145,38 @@ TEST_CASE("comparisons and trig evaluate in P30c", "[controlflow][exact_value]")
     REQUIRE(eval_expression("sin(90)", {}) == Approx(1.0).margin(1e-9));
     REQUIRE(eval_expression("min(3,1,2)", {}) == Approx(1.0));
     REQUIRE(eval_expression("true && false", {}) == Approx(0.0));
+    REQUIRE(eval_expression("!(0)", {}) == Approx(1.0));
+    REQUIRE(eval_expression("!(1)", {}) == Approx(0.0));
+    REQUIRE(eval_expression("undef == undef", {}) == Approx(1.0));
+    REQUIRE(eval_expression("5 == undef", {}) == Approx(0.0));
+    REQUIRE(eval_expression("!(lid) || undef", {{"lid", 0}}) == Approx(1.0));
+}
+
+TEST_CASE("for_block cut_compound coplanar iterations", "[controlflow][features][f18]") {
+    Document doc;
+    Feature loop;
+    loop.type = FeatureType::ForBlock;
+    loop.name = "Cuts";
+    loop.params = {
+        {"var", "i"},
+        {"start", 0},
+        {"step", 1},
+        {"end", 1},
+        {"combine", "cut_compound"},
+        {"steps",
+         json::array({json{{"type", "primitive"},
+                           {"params",
+                            json{{"kind", "box"},
+                                 {"a", 12},
+                                 {"b", 10},
+                                 {"c", 4},
+                                 {"origin", json::array({"=i * 8", 0, 0})}}}}})},
+    };
+    auto fid = doc.graph().add(std::move(loop));
+    std::string err;
+    REQUIRE(doc.graph().regenerate(doc, &err));
+    const Feature* f = doc.graph().feature(fid);
+    REQUIRE(f);
+    REQUIRE(doc.body(f->output_body));
+    REQUIRE(shape::volume(doc.body(f->output_body)->shape) > 1.0);
 }

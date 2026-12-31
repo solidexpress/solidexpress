@@ -131,3 +131,34 @@ union() {
     REQUIRE(mk_seen >= 6);
     REQUIRE(std::abs(v1 - v0) > 1.0);
 }
+
+TEST_CASE("openscad idiom corpus F-12 F-16 F-17 F-18", "[openscad][corpus][idiom]") {
+    auto dir = corpus_dir();
+    const char* names[] = {
+        "31_listcomp_polygon.scad", "32_projection_extrude.scad", "33_resize_rotate_v.scad",
+        "34_include_use.scad",      "35_undef_if.scad",           "36_hollow_minkowski.scad",
+    };
+    int n = 0, ok = 0, solids = 0;
+    for (const char* name : names) {
+        ++n;
+        fs::path p = dir / name;
+        REQUIRE(fs::exists(p));
+        std::ifstream in(p);
+        std::ostringstream os;
+        os << in.rdbuf();
+        Document doc;
+        auto r = import_openscad(doc, os.str(), p.string());
+        INFO(name << " ok=" << r.ok << " msg=" << r.message
+                  << " solids=" << r.extra.value("valid_solids", 0));
+        if (r.ok) ++ok;
+        if (r.extra.value("valid_solids", 0) > 0) ++solids;
+        REQUIRE(r.ok);
+        REQUIRE(r.extra.value("valid_solids", 0) >= 1);
+        double vol = 0;
+        for (const auto& id : doc.body_ids())
+            if (const Body* b = doc.body(id)) vol += shape::volume(b->shape);
+        REQUIRE(vol > 1.0);
+    }
+    REQUIRE(ok == n);
+    REQUIRE(solids == n);
+}

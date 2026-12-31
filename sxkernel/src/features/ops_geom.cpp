@@ -3,6 +3,12 @@
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
+#include <BRepAlgoAPI_Section.hxx>
+#include <BRepBndLib.hxx>
+#include <Bnd_Box.hxx>
+#include <ShapeAnalysis_FreeBounds.hxx>
+#include <TopTools_HSequenceOfShape.hxx>
+#include <gp_Mat.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_GTransform.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
@@ -23,6 +29,7 @@
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <GProp_GProps.hxx>
+#include <Geom_Curve.hxx>
 #include <Geom_Plane.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
@@ -486,11 +493,57 @@ bool apply_transform(ApplyCtx& ctx) {
     auto targets = gather_targets(ctx);
     targets.insert(targets.end(), produced.begin(), produced.end());
     if (targets.empty()) return ctx.fail("transform has no target");
-    std::vector<TopoDS_Shape> shapes;
+    json newsize = ctx.params.contains("newsize") ? ctx.params["newsize"] : json();
+    json auto_p = ctx.params.contains("auto") ? ctx.params["auto"] : json(false);
+    std::vector<TopoDS_Shape> raw;
     for (const auto& id : targets) {
         const Body* b = ctx.doc.body(id);
-        if (!b) continue;
-        TopoDS_Shape t = transform_shape(b->shape, m);
+        if (b && !b->shape.IsNull()) raw.push_back(b->shape);
+    }
+    if (!newsize.is_null() && newsize.is_array() && !raw.empty()) {
+        Bnd_Box box;
+        box.SetGap(0.0);
+        for (const auto& s : raw) BRepBndLib::Add(s, box);
+        if (!box.IsVoid()) {
+            double x0, y0, z0, x1, y1, z1;
+            box.Get(x0, y0, z0, x1, y1, z1);
+            double sz[3] = {std::max(x1 - x0, 1e-15), std::max(y1 - y0, 1e-15),
+                            std::max(z1 - z0, 1e-15)};
+            double want[3] = {0, 0, 0};
+            bool auto_ax[3] = {false, false, false};
+            if (auto_p.is_boolean() && auto_p.get<bool>())
+                auto_ax[0] = auto_ax[1] = auto_ax[2] = true;
+            else if (auto_p.is_array()) {
+                for (size_t i = 0; i < 3 && i < auto_p.size(); ++i) {
+                    if (auto_p[i].is_boolean())
+                        auto_ax[i] = auto_p[i].get<bool>();
+                    else if (auto_p[i].is_number())
+                        auto_ax[i] = auto_p[i].get<double>() != 0.0;
+                }
+            }
+            int specified = 0;
+            double last_scale = 1.0;
+            double sc[3] = {1, 1, 1};
+            for (int i = 0; i < 3; ++i) {
+                if (static_cast<int>(newsize.size()) > i)
+                    want[i] = json_number(newsize[static_cast<size_t>(i)], ctx.env, 0.0);
+                if (std::abs(want[i]) > 1e-15) {
+                    sc[i] = want[i] / sz[i];
+                    last_scale = sc[i];
+                    specified++;
+                }
+            }
+            for (int i = 0; i < 3; ++i) {
+                if (std::abs(want[i]) <= 1e-15 && auto_ax[i] && specified > 0) sc[i] = last_scale;
+            }
+            m[0] = sc[0];
+            m[5] = sc[1];
+            m[10] = sc[2];
+        }
+    }
+    std::vector<TopoDS_Shape> shapes;
+    for (const auto& s : raw) {
+        TopoDS_Shape t = transform_shape(s, m);
         if (t.IsNull()) return ctx.fail("transform failed");
         shapes.push_back(t);
     }
@@ -579,14 +632,15 @@ bool apply_polyhedron(ApplyCtx& ctx) {
     std::vector<gp_Pnt> pts;
     for (const auto& v : verts) {
         if (!v.is_array() || v.size() < 3) return ctx.fail("polyhedron vertex must be xyz");
-        pts.push_back(gp_Pnt(v[0].get<double>(), v[1].get<double>(), v[2].get<double>()));
+        pts.push_back(gp_Pnt(json_number(v[0], ctx.env, 0.0), json_number(v[1], ctx.env, 0.0),
+                             json_number(v[2], ctx.env, 0.0)));
     }
     std::vector<TopoDS_Face> ofaces;
     for (const auto& f : faces) {
         if (!f.is_array() || f.size() < 3) continue;
         std::vector<int> idx;
         for (const auto& i : f) {
-            int k = i.is_number() ? static_cast<int>(i.get<double>()) : -1;
+            int k = static_cast<int>(std::lround(json_number(i, ctx.env, -1.0)));
             if (k < 0 || k >= static_cast<int>(pts.size())) return ctx.fail("polyhedron face index");
             idx.push_back(k);
         }
@@ -611,6 +665,144 @@ bool apply_region_boolean(ApplyCtx& ctx) {
     auto targets = gather_targets(ctx);
     targets.insert(targets.end(), produced.begin(), produced.end());
     const std::string op = ctx.params.value("op", "union");
+    auto wires_to_face = [](const TopoDS_Shape& edges) -> TopoDS_Shape {
+        if (edges.IsNull()) return {};
+        Handle(TopTools_HSequenceOfShape) seq = new TopTools_HSequenceOfShape();
+        for (TopExp_Explorer ex(edges, TopAbs_EDGE); ex.More(); ex.Next()) seq->Append(ex.Current());
+        if (seq->IsEmpty()) {
+            for (TopExp_Explorer ex(edges, TopAbs_WIRE); ex.More(); ex.Next()) {
+                BRepBuilderAPI_MakeFace face(TopoDS::Wire(ex.Current()), true);
+                if (face.IsDone()) return face.Face();
+            }
+            for (TopExp_Explorer ex(edges, TopAbs_FACE); ex.More(); ex.Next())
+                return ex.Current();
+            return {};
+        }
+        Handle(TopTools_HSequenceOfShape) closed = new TopTools_HSequenceOfShape();
+        ShapeAnalysis_FreeBounds::ConnectEdgesToWires(seq, 1e-6, Standard_False, closed);
+        auto face_of_wire = [](const TopoDS_Wire& w) -> TopoDS_Shape {
+            if (w.IsNull()) return {};
+            BRepBuilderAPI_MakeFace face(w, true);
+            return face.IsDone() ? TopoDS_Shape(face.Face()) : TopoDS_Shape{};
+        };
+        if (!closed.IsNull() && !closed->IsEmpty()) {
+            TopoDS_Shape acc;
+            for (int i = 1; i <= closed->Length(); ++i) {
+                TopoDS_Shape f = face_of_wire(TopoDS::Wire(closed->Value(i)));
+                if (f.IsNull()) continue;
+                if (acc.IsNull())
+                    acc = f;
+                else {
+                    BRepAlgoAPI_Fuse fuse(acc, f);
+                    if (fuse.IsDone()) acc = fuse.Shape();
+                }
+            }
+            if (!acc.IsNull()) return acc;
+        }
+        BRepBuilderAPI_MakeWire mk;
+        int n = 0;
+        for (TopExp_Explorer ex(edges, TopAbs_EDGE); ex.More(); ex.Next()) {
+            mk.Add(TopoDS::Edge(ex.Current()));
+            ++n;
+        }
+        if (n == 0 || !mk.IsDone()) return {};
+        return face_of_wire(mk.Wire());
+    };
+    auto xy_bbox_face = [](const TopoDS_Shape& s) -> TopoDS_Shape {
+        Bnd_Box box;
+        box.SetGap(0.0);
+        BRepBndLib::Add(s, box);
+        if (box.IsVoid()) return {};
+        double x0, y0, z0, x1, y1, z1;
+        box.Get(x0, y0, z0, x1, y1, z1);
+        if (x1 - x0 < 1e-12 || y1 - y0 < 1e-12) return {};
+        BRepBuilderAPI_MakePolygon poly;
+        poly.Add(gp_Pnt(x0, y0, 0));
+        poly.Add(gp_Pnt(x1, y0, 0));
+        poly.Add(gp_Pnt(x1, y1, 0));
+        poly.Add(gp_Pnt(x0, y1, 0));
+        poly.Close();
+        BRepBuilderAPI_MakeFace mk(poly.Wire(), true);
+        return mk.IsDone() ? TopoDS_Shape(mk.Face()) : TopoDS_Shape{};
+    };
+    auto usable_face = [&](const TopoDS_Shape& face) -> TopoDS_Shape {
+        if (face.IsNull()) return {};
+        // Flattened solids still expose degenerate 3D faces; only keep a
+        // planar region with real XY area.
+        double a = 0.0;
+        try {
+            a = std::abs(shape::area(face));
+        } catch (...) {
+            a = 0.0;
+        }
+        if (a > 1e-8) return face;
+        return {};
+    };
+    auto project_xy = [&](const TopoDS_Shape& s, bool cut) -> TopoDS_Shape {
+        if (s.IsNull()) return {};
+        try {
+            if (cut) {
+                BRepAlgoAPI_Section sec(s, gp_Pln(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), false);
+                sec.ComputePCurveOn1(true);
+                sec.Approximation(true);
+                sec.Build();
+                if (sec.IsDone() && !sec.Shape().IsNull()) {
+                    TopoDS_Shape face = usable_face(wires_to_face(sec.Shape()));
+                    if (!face.IsNull()) return face;
+                }
+                return xy_bbox_face(s);
+            }
+            // Silhouette: project edges onto Z=0, ignoring leftover 3D faces
+            // from a GTransform squash (those have ~0 area and break extrude).
+            Handle(TopTools_HSequenceOfShape) seq = new TopTools_HSequenceOfShape();
+            for (TopExp_Explorer ex(s, TopAbs_EDGE); ex.More(); ex.Next()) {
+                const TopoDS_Edge& e = TopoDS::Edge(ex.Current());
+                double f1 = 0, f2 = 0;
+                Handle(Geom_Curve) c = BRep_Tool::Curve(e, f1, f2);
+                if (c.IsNull()) continue;
+                gp_Pnt p1 = c->Value(f1);
+                gp_Pnt p2 = c->Value(f2);
+                p1.SetZ(0);
+                p2.SetZ(0);
+                if (p1.Distance(p2) < 1e-9) continue;
+                BRepBuilderAPI_MakeEdge mk(p1, p2);
+                if (mk.IsDone()) seq->Append(mk.Edge());
+            }
+            if (!seq->IsEmpty()) {
+                Handle(TopTools_HSequenceOfShape) closed = new TopTools_HSequenceOfShape();
+                ShapeAnalysis_FreeBounds::ConnectEdgesToWires(seq, 1e-6, Standard_False, closed);
+                TopoDS_Shape acc;
+                for (int i = 1; !closed.IsNull() && i <= closed->Length(); ++i) {
+                    BRepBuilderAPI_MakeFace mk(TopoDS::Wire(closed->Value(i)), true);
+                    if (!mk.IsDone()) continue;
+                    TopoDS_Shape f = usable_face(mk.Face());
+                    if (f.IsNull()) continue;
+                    if (acc.IsNull())
+                        acc = f;
+                    else {
+                        BRepAlgoAPI_Fuse fuse(acc, f);
+                        if (fuse.IsDone()) acc = fuse.Shape();
+                    }
+                }
+                if (!acc.IsNull()) return acc;
+            }
+            return xy_bbox_face(s);
+        } catch (...) {
+            return xy_bbox_face(s);
+        }
+    };
+    if (op == "project" || op == "section") {
+        if (targets.empty()) return ctx.fail("projection needs a child");
+        const Body* b = ctx.doc.body(targets[0]);
+        if (!b || b->shape.IsNull()) return ctx.fail("projection missing body");
+        TopoDS_Shape face = project_xy(b->shape, op == "section");
+        if (face.IsNull()) return ctx.fail("projection failed");
+        put_body(ctx.doc, ctx.feature.output_body, face, ctx.feature.name);
+        for (const auto& id : produced) {
+            if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);
+        }
+        return true;
+    }
     if (op == "offset") {
         if (targets.empty()) return ctx.fail("offset needs a profile");
         const Body* b = ctx.doc.body(targets[0]);

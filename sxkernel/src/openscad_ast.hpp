@@ -36,6 +36,8 @@ enum class Kind {
     Offset,
     LinearExtrude,
     RotateExtrude,
+    Projection,
+    Resize,
     If,
     For,
     ModuleCall,
@@ -93,6 +95,10 @@ inline const char* kind_name(Kind k) {
             return "linear_extrude";
         case Kind::RotateExtrude:
             return "rotate_extrude";
+        case Kind::Projection:
+            return "projection";
+        case Kind::Resize:
+            return "resize";
         case Kind::If:
             return "if";
         case Kind::For:
@@ -130,6 +136,8 @@ inline Kind kind_from(const std::string& s) {
     if (s == "offset") return Kind::Offset;
     if (s == "linear_extrude") return Kind::LinearExtrude;
     if (s == "rotate_extrude") return Kind::RotateExtrude;
+    if (s == "projection") return Kind::Projection;
+    if (s == "resize") return Kind::Resize;
     if (s == "if") return Kind::If;
     if (s == "for" || s == "intersection_for") return Kind::For;
     if (s == "group" || s == "render") return Kind::Group;
@@ -193,7 +201,7 @@ struct ParseResult {
     Script script;
 };
 
-ParseResult parse_openscad(const std::string& src);
+ParseResult parse_openscad(const std::string& src, const std::string& path = {});
 
 // Inline modules / non-recursive functions. Mutates script.body.
 void flatten_modules(Script& script);
