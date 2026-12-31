@@ -1297,7 +1297,7 @@ bool apply_offset(ApplyCtx& ctx) {
             return false;
         if (produced.empty()) return ctx.fail("offset steps produced no geometry");
         const Body* tb = ctx.doc.body(produced[0]);
-        if (!tb) return ctx.fail("offset missing body");
+        if (!tb || tb->shape.IsNull()) return ctx.fail("offset missing body");
         double offset = num_param(ctx.params, "offset",
                                   num_param(ctx.params, "r", 0.0, ctx.env), ctx.env);
         const std::string mode = ctx.params.value("mode", std::string("3d"));
@@ -1353,7 +1353,7 @@ bool apply_offset(ApplyCtx& ctx) {
     if (ctx.target_inactive("target")) return true;
     EntityId target = ctx.find_feature_body("target");
     const Body* tb = ctx.doc.body(target);
-    if (!tb) return ctx.fail("missing target body");
+    if (!tb || tb->shape.IsNull()) return ctx.fail("missing target body");
     double offset = num_param(ctx.params, "offset", 0.0, ctx.env);
     BRepOffsetAPI_MakeOffsetShape mk;
     mk.PerformByJoin(tb->shape, offset, 1e-3);

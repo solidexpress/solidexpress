@@ -42,6 +42,7 @@ gp_Dir dir_from(const nlohmann::json& a) {
 
 void put_body(Document& doc, const EntityId& id, const TopoDS_Shape& shape,
               const std::string& name) {
+    if (shape.IsNull()) throw std::runtime_error("null body shape");
     if (doc.body(id)) doc.replace_body_shape(id, shape);
     else doc.add_body(shape, name, id);
 }

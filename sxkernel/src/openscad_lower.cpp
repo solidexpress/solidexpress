@@ -54,12 +54,12 @@ bool vec3_of(const json& j, double v[3]) {
     return false;
 }
 
-bool is_translate(const Node& n, double v[3], const Node** child) {
+bool is_translate(const Node& n, double v[3], Node* child) {
     if (n.kind != Kind::Translate || n.children.empty()) return false;
     json t = n.args.contains("v") ? n.args["v"] : n.args.value("_pos", json::array());
     if (t.is_array() && !t.empty() && t[0].is_array()) t = t[0];
     if (!vec3_of(t, v)) return false;
-    *child = &n.children[0];
+    if (child) *child = n.children[0];
     return true;
 }
 
@@ -186,13 +186,16 @@ bool lower_one(Node& n, LowerResult& st) {
             Node& a = n.children[0];
             if (a.kind == Kind::Offset && a.args.value("mode", "") == "3d" &&
                 a.children.size() == 1) {
-                // If the subtracted child matches the offset child, this is a shell.
+                // Move the offset node out first. `n.children = a.children` would
+                // destroy `a` (it aliases n.children[0]) while copying its
+                // children — heap-use-after-free, SIGSEGV on macOS Clang.
+                Node offset = std::move(a);
                 n.kind = Kind::Offset;
-                n.args = a.args;
+                n.args = std::move(offset.args);
                 n.args["mode"] = "shell";
                 n.lowered = true;
                 n.lower_tier = "fake_shell";
-                n.children = a.children;
+                n.children = std::move(offset.children);
                 st.lowered++;
                 st.tiers.push_back("fake_shell");
                 return true;
@@ -230,14 +233,14 @@ bool lower_one(Node& n, LowerResult& st) {
 
     // Translation factoring: minkowski(A, translate(v) B) -> translate(v) minkowski(A,B)
     double tv[3];
-    const Node* inner = nullptr;
+    Node inner;
     if (is_translate(b, tv, &inner)) {
         Node m;
         m.kind = Kind::Minkowski;
         m.line = n.line;
         m.args["_synthetic"] = true;
         m.children.push_back(std::move(a));
-        m.children.push_back(*inner);
+        m.children.push_back(std::move(inner));
         Node wrapped = make_translate(tv, std::move(m), n.line);
         n = std::move(wrapped);
         st.tiers.push_back("translate_factor");
@@ -249,7 +252,7 @@ bool lower_one(Node& n, LowerResult& st) {
         m.kind = Kind::Minkowski;
         m.line = n.line;
         m.args["_synthetic"] = true;
-        m.children.push_back(*inner);
+        m.children.push_back(std::move(inner));
         m.children.push_back(std::move(b));
         Node wrapped = make_translate(tv, std::move(m), n.line);
         n = std::move(wrapped);

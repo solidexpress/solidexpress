@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <sstream>
 
@@ -45,6 +46,8 @@ TEST_CASE("openscad corpus import + minkowski ladder", "[openscad][corpus][minko
     REQUIRE(files.size() >= 25);
     for (const auto& p : files) {
         ++n;
+        INFO("corpus file: " << p.filename().string());
+        std::cerr << "corpus: " << p.filename().string() << std::endl;
         std::ifstream in(p);
         std::ostringstream os;
         os << in.rdbuf();

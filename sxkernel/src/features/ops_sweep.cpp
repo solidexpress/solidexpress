@@ -318,7 +318,7 @@ bool apply_sweep(ApplyCtx& ctx) {
                     if (pf && pf->type == FeatureType::Path) {
                         // Prefer live params on the path feature (regenerated earlier).
                         path = pf->params.value("path", json::array());
-                        const json& rails = pf->params.value("sketches", json::array());
+                        json rails = pf->params.value("sketches", json::array());
                         const std::string mode = pf->params.value("mode", "join_endpoints");
                         if (mode == "bridge_spline" && rails.is_array()) {
                             std::vector<gp_Pnt> controls;

@@ -721,7 +721,7 @@ std::string expr_to_formula(const json& j) {
         if (j.contains("call")) {
             std::ostringstream os;
             os << j["call"].get<std::string>() << "(";
-            const json& args = j.value("args", json::array());
+            json args = j.value("args", json::array());
             for (size_t i = 0; i < args.size(); ++i) {
                 if (i) os << ",";
                 os << expr_to_formula(args[i]);

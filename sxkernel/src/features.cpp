@@ -377,7 +377,7 @@ TopoDS_Shape build_primitive_feature(const json& p,
         return face.Face();
     }
     if (kind == "polygon") {
-        const json& pts = p.contains("points") ? p["points"] : json::array();
+        json pts = p.contains("points") ? p["points"] : json::array();
         if (!pts.is_array() || pts.size() < 3) throw std::runtime_error("polygon needs 3+ points");
         BRepBuilderAPI_MakePolygon poly;
         for (const auto& pt : pts) {
@@ -1292,9 +1292,11 @@ bool FeatureGraph::apply(Document& doc, Feature& f,
         }
         return kApplyHandlers[idx](ctx);
     } catch (const Standard_Failure& e) {
-        return fail(e.GetMessageString());
+        const char* m = e.what();
+        return fail(m ? m : "OCCT failure");
     } catch (const std::exception& e) {
-        return fail(e.what());
+        const char* m = e.what();
+        return fail(m ? m : "exception");
     }
 }
 

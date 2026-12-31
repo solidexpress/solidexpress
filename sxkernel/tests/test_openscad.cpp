@@ -7,6 +7,26 @@
 
 using namespace sx;
 
+TEST_CASE("openscad nested union of formula cubes", "[openscad][import]") {
+    Document doc;
+    const char* src = R"(
+w = 40; // [20:2:80]
+t = 4; // [2:0.5:8]
+union() {
+  cube([w, t, 12]);
+  cube([t, w, 12]);
+}
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    REQUIRE(doc.body_ids().size() >= 1);
+    double vol = 0;
+    for (const auto& id : doc.body_ids())
+        if (const Body* b = doc.body(id)) vol += shape::volume(b->shape);
+    // Two overlapping 40×4×12 boxes share a 4×4×12 corner.
+    REQUIRE(vol == Approx(40 * 4 * 12 + 4 * 40 * 12 - 4 * 4 * 12).margin(1.0));
+}
+
 TEST_CASE("openscad cube customizer import", "[openscad][import]") {
     Document doc;
     const char* src = R"(
@@ -83,6 +103,27 @@ minkowski() {
     auto r = import_openscad(doc, src);
     REQUIRE(r.minkowski.seen >= 2);
     REQUIRE(r.minkowski.lowered >= 1);
+}
+
+TEST_CASE("minkowski fake-shell difference lowers without UAF", "[openscad][minkowski]") {
+    Document doc;
+    const char* src = R"(
+difference() {
+  minkowski() {
+    cube([24, 16, 10]);
+    sphere(r = 1.5);
+  }
+  cube([24, 16, 10]);
+}
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.minkowski.seen >= 1);
+    REQUIRE(r.minkowski.lowered >= 1);
+    bool hit = false;
+    for (const auto& t : r.minkowski.tiers)
+        if (t == "fake_shell") hit = true;
+    REQUIRE(hit);
+    REQUIRE(r.ok);
 }
 
 TEST_CASE("minkowski diagnostic on exotic pair", "[openscad][minkowski]") {
