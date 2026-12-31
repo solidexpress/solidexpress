@@ -1185,7 +1185,7 @@ json eval_comp(const json& j, const std::map<std::string, json>& env) {
         json acc = json::array();
         json binds = j.value("binds", json::array());
         bool failed = false;
-        std::function<void(size_t, std::map<std::string, json>)> walk =
+        std::function<void(size_t, std::map<std::string, json>)> iter_binds =
             [&](size_t idx, std::map<std::string, json> cur) {
                 if (failed) return;
                 if (idx >= binds.size()) {
@@ -1210,10 +1210,10 @@ json eval_comp(const json& j, const std::map<std::string, json>& env) {
                 for (const auto& val : vals) {
                     auto nxt = cur;
                     nxt[var] = val;
-                    walk(idx + 1, std::move(nxt));
+                    iter_binds(idx + 1, std::move(nxt));
                 }
             };
-        walk(0, inner);
+        iter_binds(0, inner);
         if (failed) return j;
         return acc;
     }
