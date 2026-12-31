@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.9 — 2026-12-31
+
+- Fixed MCP stdio framing to use newline-delimited JSON, as required by standard MCP clients (#329).
+- Official MCP Registry packaging now generates `server.json` for `express.solid/solidexpress`, with a manual publishing workflow using `solid.express` domain verification (#327).
+
 ## 0.1.8 — 2026-12-29
 
 - Parameter sheet and customizer, with the `sx_customize_cli` command-line tool (#321).
