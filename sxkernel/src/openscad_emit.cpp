@@ -301,6 +301,8 @@ json emit_node(const Node& n, const std::string& combine_hint) {
         case Kind::Let:
             if (n.children.size() == 1) return emit_node(n.children[0], combine_hint);
             return boolean_of("fuse", n.children, "group");
+        case Kind::Assign:
+            return json();
         case Kind::Cube:
             return primitive_cube(n);
         case Kind::Cylinder:
@@ -367,16 +369,44 @@ json emit_node(const Node& n, const std::string& combine_hint) {
                                            : (n.args.contains("delta") ? n.args["delta"] : json(0));
             params["r"] = as_param(rv);
             params["offset"] = params["r"];
-            params["mode"] = n.args.value("mode", "2d");
+            std::string mode = n.args.value("mode", "2d");
+            if (mode.empty()) mode = "2d";
+            std::string join = "round";
+            if (n.args.contains("join_type") && n.args["join_type"].is_string()) {
+                join = n.args["join_type"].get<std::string>();
+            } else if (n.args.contains("r") && !n.args.contains("delta")) {
+                join = "round";
+            } else {
+                bool chamfer = false;
+                if (n.args.contains("chamfer")) {
+                    if (n.args["chamfer"].is_boolean())
+                        chamfer = n.args["chamfer"].get<bool>();
+                    else if (n.args["chamfer"].is_number())
+                        chamfer = n.args["chamfer"].get<double>() != 0.0;
+                }
+                if (chamfer)
+                    join = "chamfer";
+                else if (n.args.contains("delta"))
+                    join = "miter";
+            }
+            params["mode"] = mode;
+            params["join_type"] = join;
             if (n.args.contains("extra_h")) params["extra_h"] = as_param(n.args["extra_h"]);
             if (n.args.contains("h")) params["h"] = as_param(n.args["h"]);
+            if (n.args.contains("r2")) params["r2"] = as_param(n.args["r2"]);
+            if (n.args.contains("dx")) params["dx"] = as_param(n.args["dx"]);
+            if (n.args.contains("dy")) params["dy"] = as_param(n.args["dy"]);
+            if (n.args.contains("dz")) params["dz"] = as_param(n.args["dz"]);
+            if (n.args.contains("center")) params["center"] = n.args["center"];
+            if (n.args.contains("kernel_center")) params["kernel_center"] = n.args["kernel_center"];
             if (n.lowered) params["lower_tier"] = n.lower_tier;
-            if (params["mode"] == "2d") {
-                return feat("region_boolean", "offset",
-                            json{{"op", "offset"},
-                                 {"r", params["r"]},
-                                 {"steps", steps},
-                                 {"lower_tier", n.lower_tier}});
+            if (mode == "2d") {
+                json rb = json{{"op", "offset"},
+                               {"r", params["r"]},
+                               {"steps", steps},
+                               {"join_type", join}};
+                if (n.lowered) rb["lower_tier"] = n.lower_tier;
+                return feat("region_boolean", "offset", std::move(rb));
             }
             return feat("offset", "offset", std::move(params));
         }
@@ -459,11 +489,17 @@ json emit_node(const Node& n, const std::string& combine_hint) {
                 ang_rad = ang.get<double>() * 3.14159265358979323846 / 180.0;
             else
                 ang_rad = "=(" + formula_of(ang) + ")*pi/180";
+            // OpenSCAD 2D lives in XY; rotate_extrude revolves the XZ profile
+            // obtained by (X, Y, 0) -> (X, 0, Y) = +90° about X.
+            json profile = emit_list(n.children, "union");
+            json mapped = json::array(
+                {wrap_transform(rotate_matrix(json::array({90.0, 0.0, 0.0})), std::move(profile),
+                                "rotate_extrude_xy_to_xz")});
             json params = {{"angle", ang_rad},
                            {"op", "new"},
                            {"axis_point", json::array({0.0, 0.0, 0.0})},
                            {"axis_dir", json::array({0.0, 0.0, 1.0})},
-                           {"steps", emit_list(n.children, "union")}};
+                           {"steps", std::move(mapped)}};
             return feat("revolve", "rotate_extrude", std::move(params));
         }
         case Kind::If: {

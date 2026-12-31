@@ -135,11 +135,43 @@ bool is_convex_prim(const Node& n) {
            n.kind == Kind::Hull;
 }
 
-bool looks_kernel(const Node& n) {
-    double x;
-    double s[3];
-    double h, r2;
-    return is_sphere(n, &x) || is_circle(n, &x) || is_cylinder(n, &x, &h, &r2) || is_box(n, s);
+bool node_equal(const Node& a, const Node& b) {
+    if (a.kind != b.kind || a.name != b.name || a.condition != b.condition || a.var != b.var)
+        return false;
+    if (a.args.dump() != b.args.dump()) return false;
+    if (a.range.dump() != b.range.dump()) return false;
+    if (a.children.size() != b.children.size()) return false;
+    for (size_t i = 0; i < a.children.size(); ++i) {
+        if (!node_equal(a.children[i], b.children[i])) return false;
+    }
+    return true;
+}
+
+bool is_half_space_clipped_sphere(const Node& n, double* r, bool* keep_bottom) {
+    if (n.kind != Kind::Difference || n.children.size() < 2) return false;
+    if (!is_sphere(n.children[0], r)) return false;
+    double v[3] = {0, 0, 0};
+    Node box_n;
+    if (is_translate(n.children[1], v, &box_n)) {
+        // v filled
+    } else {
+        box_n = n.children[1];
+    }
+    double sz[3];
+    if (!is_box(box_n, sz)) return false;
+    const double x0 = v[0], y0 = v[1], z0 = v[2];
+    const bool covers_xy =
+        x0 <= -*r + 1e-6 && x0 + sz[0] >= *r - 1e-6 && y0 <= -*r + 1e-6 && y0 + sz[1] >= *r - 1e-6;
+    if (!covers_xy) return false;
+    if (z0 >= -1e-4 && z0 + sz[2] >= *r - 1e-4) {
+        if (keep_bottom) *keep_bottom = true;
+        return true;
+    }
+    if (z0 + sz[2] <= 1e-4 && z0 <= -*r + 1e-4) {
+        if (keep_bottom) *keep_bottom = false;
+        return true;
+    }
+    return false;
 }
 
 Node make_offset(Node child, double r, const std::string& mode, const std::string& tier, int line) {
@@ -182,10 +214,10 @@ bool lower_one(Node& n, LowerResult& st) {
     lower_list(n.children, st);
     if (n.kind != Kind::Minkowski) {
         // fake-shell: difference { minkowski-lowered-as-offset; original }
-        if (n.kind == Kind::Difference && n.children.size() >= 2) {
+        if (n.kind == Kind::Difference && n.children.size() == 2) {
             Node& a = n.children[0];
             if (a.kind == Kind::Offset && a.args.value("mode", "") == "3d" &&
-                a.children.size() == 1) {
+                a.children.size() == 1 && node_equal(n.children[1], a.children[0])) {
                 // Move the offset node out first. `n.children = a.children` would
                 // destroy `a` (it aliases n.children[0]) while copying its
                 // children — heap-use-after-free, SIGSEGV on macOS Clang.
@@ -228,8 +260,14 @@ bool lower_one(Node& n, LowerResult& st) {
     }
     Node a = n.children[0];
     Node b = n.children[1];
-    // Commutativity: kernel as second operand.
-    if (looks_kernel(a) && !looks_kernel(b)) std::swap(a, b);
+    // Commutativity: round kernels (sphere/cylinder/circle) as second operand.
+    // Do not swap a box with a non-kernel second child — that turns
+    // minkowski(cube, clipped-sphere) into box_kernel of the difference.
+    double kr = 0, kh = 0, kr2 = -1;
+    auto round_kernel = [&](const Node& x) {
+        return is_sphere(x, &kr) || is_circle(x, &kr) || is_cylinder(x, &kr, &kh, &kr2);
+    };
+    if (round_kernel(a) && !round_kernel(b)) std::swap(a, b);
 
     // Translation factoring: minkowski(A, translate(v) B) -> translate(v) minkowski(A,B)
     double tv[3];
@@ -297,11 +335,14 @@ bool lower_one(Node& n, LowerResult& st) {
         return true;
     }
 
-    // Cylinder rounding on 2D / prisms
+    // Cylinder rounding on 2D / prisms: XY radial expand + Z height h.
     if (is_cylinder(b, &r, &h, &r2) && (r2 < 0 || std::abs(r - r2) < 1e-9)) {
         const bool d2 = node_is_2d(a);
-        Node o = make_offset(std::move(a), r, d2 ? "prism" : "3d", "cylinder_round", n.line);
+        const char* mode = d2 ? "prism" : "radial";
+        Node o = make_offset(std::move(a), r, mode, "cylinder_round", n.line);
         o.args["extra_h"] = h;
+        if (b.args.contains("center") && b.args["center"].is_boolean())
+            o.args["center"] = b.args["center"];
         n = std::move(o);
         st.lowered++;
         st.tiers.push_back("cylinder_round");
@@ -310,8 +351,13 @@ bool lower_one(Node& n, LowerResult& st) {
 
     // Cone chamfer
     if (is_cone(b, &r, &h) || (is_cylinder(b, &r, &h, &r2) && r2 >= 0 && std::abs(r - r2) > 1e-9)) {
-        Node o = make_offset(std::move(a), std::max(r, r2 < 0 ? r : r2), "chamfer", "cone_chamfer",
-                             n.line);
+        double r_top = r2;
+        if (r_top < 0) {
+            double ignore_h = 0;
+            is_cylinder(b, &r, &h, &r_top);
+        }
+        Node o = make_offset(std::move(a), r, "chamfer", "cone_chamfer", n.line);
+        o.args["r2"] = r_top < 0 ? r : r_top;
         o.args["h"] = h;
         n = std::move(o);
         st.lowered++;
@@ -319,13 +365,33 @@ bool lower_one(Node& n, LowerResult& st) {
         return true;
     }
 
-    // Axis-aligned box kernel
+    // Clipped half-sphere kernel before box_kernel (cube + difference).
+    bool keep_bottom = true;
+    if (is_half_space_clipped_sphere(b, &r, &keep_bottom)) {
+        Node o = make_offset(std::move(a), r, keep_bottom ? "bottom_round" : "top_round",
+                             "half_sphere", n.line);
+        n = std::move(o);
+        st.lowered++;
+        st.tiers.push_back("half_sphere");
+        return true;
+    }
+    if (is_half_space_clipped_sphere(a, &r, &keep_bottom) && (is_box(b, sz) || is_convex_prim(b))) {
+        Node o = make_offset(std::move(b), r, keep_bottom ? "bottom_round" : "top_round",
+                             "half_sphere", n.line);
+        n = std::move(o);
+        st.lowered++;
+        st.tiers.push_back("half_sphere");
+        return true;
+    }
+
+    // Axis-aligned box kernel: per-axis expand, not isotropic max/2.
     if (is_box(b, sz)) {
-        Node o = make_offset(std::move(a), std::max(sz[0], std::max(sz[1], sz[2])) * 0.5, "expand",
-                             "box_kernel", n.line);
+        Node o = make_offset(std::move(a), 0.0, "expand", "box_kernel", n.line);
         o.args["dx"] = sz[0];
         o.args["dy"] = sz[1];
         o.args["dz"] = sz[2];
+        if (b.args.contains("center") && b.args["center"].is_boolean())
+            o.args["kernel_center"] = b.args["center"];
         n = std::move(o);
         st.lowered++;
         st.tiers.push_back("box_kernel");

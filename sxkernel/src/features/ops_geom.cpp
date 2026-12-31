@@ -13,9 +13,12 @@
 #include <BRepBuilderAPI_Sewing.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
 #include <BRepGProp.hxx>
+#include <BRepFilletAPI_MakeFillet2d.hxx>
 #include <BRepOffsetAPI_MakeOffset.hxx>
 #include <BRepOffsetAPI_ThruSections.hxx>
 #include <GeomAbs_JoinType.hxx>
+#include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
+#include <TopoDS_Vertex.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
@@ -284,6 +287,73 @@ TopoDS_Wire first_wire(const TopoDS_Shape& s) {
     for (TopExp_Explorer ex(s, TopAbs_WIRE); ex.More(); ex.Next())
         return TopoDS::Wire(ex.Current());
     return {};
+}
+
+namespace {
+
+TopoDS_Shape chamfer_2d_face(const TopoDS_Face& face, double d) {
+    if (face.IsNull() || d <= 1e-12) return face;
+    try {
+        BRepFilletAPI_MakeFillet2d mk(face);
+        TopTools_IndexedDataMapOfShapeListOfShape v2e;
+        TopExp::MapShapesAndAncestors(face, TopAbs_VERTEX, TopAbs_EDGE, v2e);
+        int added = 0;
+        for (int i = 1; i <= v2e.Extent(); ++i) {
+            const auto& edges = v2e.FindFromIndex(i);
+            if (edges.Extent() < 2) continue;
+            TopoDS_Edge e1, e2;
+            int n = 0;
+            for (const TopoDS_Shape& es : edges) {
+                if (n == 0) e1 = TopoDS::Edge(es);
+                else if (n == 1) e2 = TopoDS::Edge(es);
+                ++n;
+            }
+            if (e1.IsNull() || e2.IsNull()) continue;
+            mk.AddChamfer(e1, e2, d, d);
+            ++added;
+        }
+        if (added == 0) return face;
+        mk.Build();
+        if (!mk.IsDone()) return face;
+        return mk.Shape();
+    } catch (...) {
+        return face;
+    }
+}
+
+}  // namespace
+
+TopoDS_Shape offset_profile_2d(const TopoDS_Shape& profile, double r, const std::string& join_type) {
+    if (profile.IsNull()) return {};
+    TopoDS_Wire wire = first_wire(profile);
+    if (wire.IsNull()) {
+        for (TopExp_Explorer ex(profile, TopAbs_EDGE); ex.More(); ex.Next()) {
+            BRepBuilderAPI_MakeWire mk;
+            mk.Add(TopoDS::Edge(ex.Current()));
+            if (mk.IsDone()) wire = mk.Wire();
+            break;
+        }
+    }
+    if (wire.IsNull()) return {};
+    GeomAbs_JoinType jt = GeomAbs_Arc;
+    if (join_type == "miter" || join_type == "chamfer" || join_type == "intersection")
+        jt = GeomAbs_Intersection;
+    TopoDS_Wire ow = wire;
+    if (std::abs(r) > 1e-15) {
+        BRepOffsetAPI_MakeOffset mk(wire, jt);
+        mk.Perform(r);
+        if (!mk.IsDone()) return {};
+        ow = first_wire(mk.Shape());
+        if (ow.IsNull()) return {};
+    }
+    BRepBuilderAPI_MakeFace face(ow, true);
+    if (!face.IsDone()) return {};
+    TopoDS_Shape out = face.Face();
+    if (join_type == "chamfer" && std::abs(r) > 1e-12) {
+        TopoDS_Shape ch = chamfer_2d_face(TopoDS::Face(out), std::abs(r));
+        if (!ch.IsNull()) out = ch;
+    }
+    return out;
 }
 
 std::vector<gp_Pnt> shape_vertices(const TopoDS_Shape& s) {
@@ -560,14 +630,10 @@ bool apply_region_boolean(ApplyCtx& ctx) {
             }
         }
         if (wire.IsNull()) return ctx.fail("offset needs a wire");
-        BRepOffsetAPI_MakeOffset mk(wire, GeomAbs_Arc);
-        mk.Perform(r);
-        if (!mk.IsDone()) return ctx.fail("2d offset failed");
-        TopoDS_Wire ow = first_wire(mk.Shape());
-        if (ow.IsNull()) return ctx.fail("2d offset produced no wire");
-        BRepBuilderAPI_MakeFace face(ow, true);
-        if (!face.IsDone()) return ctx.fail("2d offset face failed");
-        put_body(ctx.doc, ctx.feature.output_body, face.Face(), ctx.feature.name);
+        const std::string join = ctx.params.value("join_type", std::string("round"));
+        TopoDS_Shape face = offset_profile_2d(wire, r, join);
+        if (face.IsNull()) return ctx.fail("2d offset failed");
+        put_body(ctx.doc, ctx.feature.output_body, face, ctx.feature.name);
         return true;
     }
     std::vector<TopoDS_Shape> faces;

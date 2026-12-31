@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -45,6 +46,7 @@ enum class Tok {
     Not,
     Question,
     Colon,
+    Dot,
 };
 
 struct Token {
@@ -167,6 +169,7 @@ struct Lexer {
             t.num = std::strtod(t.text.c_str(), nullptr);
             return t;
         }
+        if (c == '.') return eat(Tok::Dot, 1);
         if (std::isalpha(static_cast<unsigned char>(c)) || c == '_' || c == '$') {
             size_t start = i;
             ++i;
@@ -192,7 +195,16 @@ struct Parser {
     std::string error;
     int err_line = 0;
 
+    std::vector<ModuleDef*> module_stack;
+
     explicit Parser(const std::string& src) : lex(src) { tok = lex.next(); }
+
+    std::vector<ModuleDef>& dest_modules() {
+        return module_stack.empty() ? script.modules : module_stack.back()->locals;
+    }
+    std::vector<FunctionDef>& dest_functions() {
+        return module_stack.empty() ? script.functions : module_stack.back()->local_fns;
+    }
 
     [[noreturn]] void fail(const std::string& m) {
         err_line = tok.line;
@@ -301,7 +313,7 @@ struct Parser {
         return parse_primary();
     }
 
-    json parse_primary() {
+    json parse_atom() {
         if (tok.kind == Tok::Number) {
             json v = tok.num;
             tok = lex.next();
@@ -326,20 +338,49 @@ struct Parser {
             if (name == "false") return false;
             if (name == "undef") return nullptr;
             if (name == "PI" || name == "pi") return 3.14159265358979323846;
+            if (name == "let" && tok.kind == Tok::LParen) {
+                auto args = parse_arglist();
+                json body = parse_expr();
+                return json{{"let", true}, {"named", args.first}, {"body", body}};
+            }
             if (tok.kind == Tok::LParen) {
                 auto args = parse_arglist();
-                json call = {{"call", name}, {"args", args.second}, {"named", args.first}};
-                return call;
-            }
-            if (tok.kind == Tok::LBrack) {
-                tok = lex.next();
-                json idx = parse_expr();
-                expect(Tok::RBrack, "']'");
-                return json{{"index", name}, {"i", idx}};
+                return json{{"call", name}, {"args", args.second}, {"named", args.first}};
             }
             return json{{"id", name}};
         }
         fail("unexpected expression");
+    }
+
+    json parse_primary() {
+        json v = parse_atom();
+        for (;;) {
+            if (tok.kind == Tok::LBrack) {
+                tok = lex.next();
+                json idx = parse_expr();
+                expect(Tok::RBrack, "']'");
+                v = json{{"index", v}, {"i", idx}};
+                continue;
+            }
+            if (tok.kind == Tok::Dot) {
+                tok = lex.next();
+                if (tok.kind != Tok::Ident) fail("expected .x / .y / .z");
+                int axis = -1;
+                if (tok.text == "x" || tok.text == "r")
+                    axis = 0;
+                else if (tok.text == "y")
+                    axis = 1;
+                else if (tok.text == "z")
+                    axis = 2;
+                else
+                    fail("expected .x / .y / .z");
+                tok = lex.next();
+                v = json{{"index", v}, {"i", axis}};
+                continue;
+            }
+            break;
+        }
+        return v;
     }
 
     std::pair<json, json> parse_arglist() {
@@ -447,6 +488,7 @@ struct Parser {
         n.kind = Kind::If;
         n.line = line;
         n.condition = expr_to_formula(cond);
+        n.args["_cond"] = cond;
         n.children.push_back(parse_statement(false));  // then
         if (is_ident("else")) {
             tok = lex.next();
@@ -460,20 +502,37 @@ struct Parser {
         bool is_inter = is_ident("intersection_for");
         tok = lex.next();
         expect(Tok::LParen, "'('");
-        Node n;
-        n.kind = Kind::For;
-        n.line = line;
-        if (is_inter) n.args["combine"] = "intersection";
-        if (tok.kind == Tok::Ident) {
-            n.var = tok.text;
+        std::vector<std::pair<std::string, json>> binds;
+        while (tok.kind == Tok::Ident) {
+            std::string var = tok.text;
             tok = lex.next();
             expect(Tok::Equals, "'='");
             json rng = parse_expr();
-            n.range = rng;
+            binds.emplace_back(std::move(var), std::move(rng));
+            if (!eat(Tok::Comma)) break;
         }
         expect(Tok::RParen, "')'");
-        n.children.push_back(parse_statement(false));
-        return n;
+        Node body = parse_statement(false);
+        if (binds.empty()) {
+            Node n;
+            n.kind = Kind::For;
+            n.line = line;
+            if (is_inter) n.args["combine"] = "intersection";
+            n.children.push_back(std::move(body));
+            return n;
+        }
+        Node acc = std::move(body);
+        for (int i = static_cast<int>(binds.size()) - 1; i >= 0; --i) {
+            Node n;
+            n.kind = Kind::For;
+            n.line = line;
+            if (is_inter) n.args["combine"] = "intersection";
+            n.var = binds[static_cast<size_t>(i)].first;
+            n.range = binds[static_cast<size_t>(i)].second;
+            n.children.push_back(std::move(acc));
+            acc = std::move(n);
+        }
+        return acc;
     }
 
     Node parse_statement(bool top = false) {
@@ -491,6 +550,18 @@ struct Parser {
         }
         if (is_ident("if")) return parse_if();
         if (is_ident("for") || is_ident("intersection_for")) return parse_for();
+        if (is_ident("module")) {
+            parse_module();
+            Node empty;
+            empty.kind = Kind::Empty;
+            return empty;
+        }
+        if (is_ident("function")) {
+            parse_function();
+            Node empty;
+            empty.kind = Kind::Empty;
+            return empty;
+        }
         if (is_ident("let")) {
             int line = tok.line;
             tok = lex.next();
@@ -516,15 +587,35 @@ struct Parser {
                 if (top) {
                     CustomizerVar v;
                     v.name = name;
-                    v.expr = expr_to_formula(val);
                     v.comment = lex.pending_comment;
-                    v.meta = parse_customizer_meta(v.comment, v.expr);
+                    if (val.is_string()) {
+                        v.is_string = true;
+                        v.string_value = val.get<std::string>();
+                        v.expr = v.string_value;
+                        v.value = val;
+                        v.meta["type"] = "string";
+                    } else if (val.is_array()) {
+                        v.value = val;
+                        v.expr = expr_to_formula(val);
+                        v.meta["type"] = "array";
+                    } else {
+                        v.expr = expr_to_formula(val);
+                        if (val.is_number() || val.is_boolean()) v.value = val;
+                    }
+                    json extra = parse_customizer_meta(v.comment, v.expr);
+                    for (auto it = extra.begin(); it != extra.end(); ++it) v.meta[it.key()] = it.value();
                     script.variables.push_back(std::move(v));
+                    Node empty;
+                    empty.kind = Kind::Empty;
+                    empty.line = line;
+                    return empty;
                 }
-                Node empty;
-                empty.kind = Kind::Empty;
-                empty.line = line;
-                return empty;
+                Node a;
+                a.kind = Kind::Assign;
+                a.name = name;
+                a.line = line;
+                a.args["value"] = val;
+                return a;
             }
             if (tok.kind == Tok::LParen) {
                 return parse_call_node(name, line);
@@ -621,12 +712,14 @@ struct Parser {
             }
         }
         expect(Tok::RParen, "')'");
+        module_stack.push_back(&m);
         Node body = parse_statement(false);
+        module_stack.pop_back();
         if (body.kind == Kind::Group)
             m.body = std::move(body.children);
         else
             m.body.push_back(std::move(body));
-        script.modules.push_back(std::move(m));
+        dest_modules().push_back(std::move(m));
     }
 
     void parse_function() {
@@ -653,7 +746,7 @@ struct Parser {
         f.expr = expr_to_formula(e);
         expect(Tok::Semicolon, "';'");
         if (f.expr.find(f.name + "(") != std::string::npos) f.recursive = true;
-        script.functions.push_back(std::move(f));
+        dest_functions().push_back(std::move(f));
     }
 
     void parse_script() {
@@ -733,21 +826,113 @@ std::string expr_to_formula(const json& j) {
             return expr_to_formula(j["start"]) + ":" + expr_to_formula(j["step"]) + ":" +
                    expr_to_formula(j["end"]);
         }
-        if (j.contains("index"))
-            return j["index"].get<std::string>() + "[" + expr_to_formula(j["i"]) + "]";
+        if (j.contains("index")) {
+            const json& base = j["index"];
+            json idx = j.contains("i") ? j["i"] : json(0);
+            int k = 0;
+            bool have_k = false;
+            if (idx.is_number()) {
+                k = static_cast<int>(idx.get<double>());
+                have_k = true;
+            }
+            if (base.is_array() && have_k && k >= 0 && k < static_cast<int>(base.size()))
+                return expr_to_formula(base[static_cast<size_t>(k)]);
+            if (base.is_string())
+                return base.get<std::string>() + "[" + expr_to_formula(idx) + "]";
+            return expr_to_formula(base) + "[" + expr_to_formula(idx) + "]";
+        }
+        if (j.contains("let") && j.contains("body")) return expr_to_formula(j["body"]);
     }
     return "0";
 }
 
 std::string json_to_formula(const json& j) { return expr_to_formula(j); }
 
-Node subst_node(const Node& n, const std::map<std::string, json>& env);
+json subst_json(const json& j, const std::map<std::string, json>& env);
+
+bool json_as_int(const json& j, int* out) {
+    if (!out) return false;
+    if (j.is_number_integer()) {
+        *out = static_cast<int>(j.get<int64_t>());
+        return true;
+    }
+    if (j.is_number()) {
+        double d = j.get<double>();
+        if (std::abs(d - std::round(d)) > 1e-9) return false;
+        *out = static_cast<int>(std::lround(d));
+        return true;
+    }
+    return false;
+}
+
+double apply_binop(const std::string& op, double a, double b) {
+    if (op == "+") return a + b;
+    if (op == "-") return a - b;
+    if (op == "*") return a * b;
+    if (op == "/") return b != 0.0 ? a / b : 0.0;
+    if (op == "%") return b != 0.0 ? std::fmod(a, b) : 0.0;
+    if (op == "^") return std::pow(a, b);
+    if (op == "==") return a == b ? 1.0 : 0.0;
+    if (op == "!=") return a != b ? 1.0 : 0.0;
+    if (op == "<") return a < b ? 1.0 : 0.0;
+    if (op == ">") return a > b ? 1.0 : 0.0;
+    if (op == "<=") return a <= b ? 1.0 : 0.0;
+    if (op == ">=") return a >= b ? 1.0 : 0.0;
+    if (op == "&&") return (a != 0.0 && b != 0.0) ? 1.0 : 0.0;
+    if (op == "||") return (a != 0.0 || b != 0.0) ? 1.0 : 0.0;
+    return 0.0;
+}
+
+json fold_index(json base, json idx, const std::map<std::string, json>& env) {
+    if (base.is_string()) {
+        auto it = env.find(base.get<std::string>());
+        if (it != env.end()) base = it->second;
+    }
+    if (base.is_object() && base.contains("id") && base["id"].is_string()) {
+        auto it = env.find(base["id"].get<std::string>());
+        if (it != env.end()) base = it->second;
+    }
+    int k = 0;
+    if (base.is_array() && json_as_int(idx, &k)) {
+        if (k < 0) k += static_cast<int>(base.size());
+        if (k >= 0 && k < static_cast<int>(base.size())) return base[static_cast<size_t>(k)];
+    }
+    return json{{"index", std::move(base)}, {"i", std::move(idx)}};
+}
 
 json subst_json(const json& j, const std::map<std::string, json>& env) {
     if (j.is_object() && j.contains("id") && j["id"].is_string()) {
         auto it = env.find(j["id"].get<std::string>());
         if (it != env.end()) return it->second;
         return j;
+    }
+    if (j.is_object() && j.contains("index")) {
+        json base = subst_json(j["index"], env);
+        json idx = subst_json(j.value("i", json(0)), env);
+        return fold_index(std::move(base), std::move(idx), env);
+    }
+    if (j.is_object() && j.contains("let") && j.contains("body")) {
+        std::map<std::string, json> inner = env;
+        json named = j.value("named", json::object());
+        if (named.is_object()) {
+            for (auto it = named.begin(); it != named.end(); ++it)
+                inner[it.key()] = subst_json(it.value(), inner);
+        }
+        return subst_json(j["body"], inner);
+    }
+    if (j.is_object() && j.contains("op") && j["op"].is_string()) {
+        std::string op = j["op"].get<std::string>();
+        json a = j.contains("a") ? subst_json(j["a"], env) : json();
+        json b = j.contains("b") ? subst_json(j["b"], env) : json();
+        json c = j.contains("c") ? subst_json(j["c"], env) : json();
+        if (op == "neg" && a.is_number()) return -a.get<double>();
+        if (op == "!" && a.is_number()) return a.get<double>() == 0.0 ? 1.0 : 0.0;
+        if (op == "?" && a.is_number()) return a.get<double>() != 0.0 ? b : c;
+        if (a.is_number() && b.is_number()) return apply_binop(op, a.get<double>(), b.get<double>());
+        json o = {{"op", op}, {"a", a}};
+        if (!b.is_null() && !b.is_discarded()) o["b"] = b;
+        if (!c.is_null() && !c.is_discarded()) o["c"] = c;
+        return o;
     }
     if (j.is_array()) {
         json o = json::array();
@@ -770,15 +955,8 @@ Node subst_node(const Node& n, const std::map<std::string, json>& env) {
     Node o = n;
     o.args = subst_json(n.args, env);
     o.range = subst_json(n.range, env);
-    o.condition = n.condition;
-    for (auto& kv : env) {
-        // crude identifier replace in condition formula
-        std::string pat = kv.first;
-        if (o.condition.find(pat) != std::string::npos && kv.second.is_number()) {
-            std::ostringstream os;
-            os << kv.second.get<double>();
-            // leave as-is; emit evaluates via P30c env
-        }
+    if (o.args.contains("_cond")) {
+        o.condition = expr_to_formula(o.args["_cond"]);
     }
     o.children.clear();
     for (const auto& c : n.children) o.children.push_back(subst_node(c, env));
@@ -837,50 +1015,196 @@ Node inline_node(Node n, const Script& script) {
     return n;
 }
 
-std::vector<Node> expand_nodes(const std::vector<Node>& nodes, Script& script, int depth);
+struct ExpandCtx {
+    Script& script;
+    const std::vector<Node>* call_children = nullptr;
+    std::map<std::string, json> env;
+    int depth = 0;
+    int nodes = 0;
+    static constexpr int kMaxDepth = 32;
+    static constexpr int kMaxNodes = 50000;
 
-std::vector<Node> expand_call(const Node& n, Script& script, int depth) {
-    if (depth > 32) {
-        script.warnings.push_back("module recursion depth exceeded at line " +
-                                  std::to_string(n.line));
+    bool budget_ok() {
+        if (nodes > kMaxNodes) {
+            script.warnings.push_back("module expansion exceeded " + std::to_string(kMaxNodes) +
+                                      " nodes");
+            return false;
+        }
+        return true;
+    }
+};
+
+std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx);
+
+bool is_children_call(const Node& n) { return n.kind == Kind::ModuleCall && n.name == "children"; }
+
+std::vector<Node> resolve_children_call(const Node& n, const std::vector<Node>& kids) {
+    json pos = n.args.value("_pos", json::array());
+    if (n.args.contains("i") && n.args["i"].is_number())
+        pos = json::array({n.args["i"]});
+    if (pos.empty()) return kids;
+    int k = 0;
+    if (!json_as_int(pos[0], &k)) return {};
+    if (k < 0) k += static_cast<int>(kids.size());
+    if (k < 0 || k >= static_cast<int>(kids.size())) return {};
+    return {kids[static_cast<size_t>(k)]};
+}
+
+void splice_children_calls(Node& n, const std::vector<Node>& kids) {
+    std::vector<Node> next;
+    next.reserve(n.children.size());
+    for (auto& c : n.children) {
+        if (is_children_call(c)) {
+            auto repl = resolve_children_call(c, kids);
+            next.insert(next.end(), repl.begin(), repl.end());
+            continue;
+        }
+        splice_children_calls(c, kids);
+        next.push_back(std::move(c));
+    }
+    n.children = std::move(next);
+}
+
+std::optional<bool> const_if_value(const Node& n, const std::map<std::string, json>& env) {
+    json cond = n.args.contains("_cond") ? subst_json(n.args["_cond"], env) : json();
+    if (cond.is_boolean()) return cond.get<bool>();
+    if (cond.is_number()) return cond.get<double>() != 0.0;
+    std::map<std::string, double> denv;
+    for (const auto& kv : env) {
+        if (kv.second.is_number()) denv[kv.first] = kv.second.get<double>();
+        else if (kv.second.is_boolean()) denv[kv.first] = kv.second.get<bool>() ? 1.0 : 0.0;
+    }
+    try {
+        std::string f = n.condition;
+        if (f.empty() && !cond.is_null()) f = expr_to_formula(cond);
+        if (f.empty()) return std::nullopt;
+        double v = eval_expression(f, denv);
+        return v != 0.0;
+    } catch (...) {
+        return std::nullopt;
+    }
+}
+
+std::vector<Node> expand_call(const Node& n, ExpandCtx& ctx);
+
+std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
+    std::vector<Node> out;
+    std::map<std::string, json> saved = ctx.env;
+    for (const auto& n : nodes) {
+        if (!ctx.budget_ok()) break;
+        if (n.kind == Kind::Empty) continue;
+        if (n.kind == Kind::Assign) {
+            json val = n.args.contains("value") ? n.args["value"] : json();
+            ctx.env[n.name] = subst_json(val, ctx.env);
+            continue;
+        }
+        if (n.kind == Kind::Let) {
+            std::map<std::string, json> inner = ctx.env;
+            for (auto it = n.args.begin(); it != n.args.end(); ++it) {
+                if (it.key().empty() || it.key()[0] == '_') continue;
+                inner[it.key()] = subst_json(it.value(), inner);
+            }
+            std::map<std::string, json> prev = ctx.env;
+            ctx.env = std::move(inner);
+            auto e = expand_body(n.children, ctx);
+            ctx.env = std::move(prev);
+            out.insert(out.end(), e.begin(), e.end());
+            continue;
+        }
+        if (n.kind == Kind::If) {
+            auto cv = const_if_value(n, ctx.env);
+            if (cv.has_value()) {
+                if (*cv && !n.children.empty()) {
+                    auto e = expand_body(n.children[0].kind == Kind::Group ? n.children[0].children
+                                                                          : std::vector<Node>{n.children[0]},
+                                         ctx);
+                    out.insert(out.end(), e.begin(), e.end());
+                } else if (!*cv && n.children.size() > 1) {
+                    auto e = expand_body(n.children[1].kind == Kind::Group ? n.children[1].children
+                                                                          : std::vector<Node>{n.children[1]},
+                                         ctx);
+                    out.insert(out.end(), e.begin(), e.end());
+                }
+                continue;
+            }
+        }
+        if (is_children_call(n) && ctx.call_children) {
+            Node call = subst_node(n, ctx.env);
+            auto repl = resolve_children_call(call, *ctx.call_children);
+            auto e = expand_body(repl, ctx);
+            out.insert(out.end(), e.begin(), e.end());
+            continue;
+        }
+        if (n.kind == Kind::ModuleCall && find_mod(ctx.script, n.name)) {
+            Node call = subst_node(n, ctx.env);
+            if (ctx.call_children) splice_children_calls(call, *ctx.call_children);
+            auto e = expand_call(call, ctx);
+            out.insert(out.end(), e.begin(), e.end());
+            continue;
+        }
+        Node c = subst_node(n, ctx.env);
+        if (ctx.call_children) splice_children_calls(c, *ctx.call_children);
+        auto kids_env = ctx.env;
+        const std::vector<Node>* prev_kids = ctx.call_children;
+        c.children = expand_body(c.children, ctx);
+        ctx.call_children = prev_kids;
+        ctx.env = std::move(kids_env);
+        out.push_back(std::move(c));
+        ctx.nodes += 1;
+    }
+    ctx.env = std::move(saved);
+    return out;
+}
+
+struct ScopeInject {
+    Script& script;
+    size_t nmod = 0;
+    size_t nfn = 0;
+    ScopeInject(Script& s, const ModuleDef& m) : script(s) {
+        nmod = m.locals.size();
+        nfn = m.local_fns.size();
+        script.modules.insert(script.modules.begin(), m.locals.begin(), m.locals.end());
+        script.functions.insert(script.functions.begin(), m.local_fns.begin(), m.local_fns.end());
+    }
+    ~ScopeInject() {
+        if (nmod > 0 && nmod <= script.modules.size())
+            script.modules.erase(script.modules.begin(), script.modules.begin() + static_cast<long>(nmod));
+        if (nfn > 0 && nfn <= script.functions.size())
+            script.functions.erase(script.functions.begin(),
+                                   script.functions.begin() + static_cast<long>(nfn));
+    }
+};
+
+std::vector<Node> expand_call(const Node& n, ExpandCtx& ctx) {
+    if (ctx.depth > ExpandCtx::kMaxDepth) {
+        ctx.script.warnings.push_back("module recursion depth exceeded at line " +
+                                      std::to_string(n.line));
         return {};
     }
-    const ModuleDef* m = find_mod(script, n.name);
-    if (!m) return {n};
-    std::map<std::string, json> env;
-    for (const auto& p : m->params) env[p.first] = p.second;
+    if (!ctx.budget_ok()) return {};
+    const ModuleDef* found = find_mod(ctx.script, n.name);
+    if (!found) return {n};
+    ModuleDef m = *found;  // copy: ScopeInject may reallocate script.modules
+    std::map<std::string, json> env = ctx.env;
+    for (const auto& p : m.params) env[p.first] = subst_json(p.second, env);
     json pos = n.args.value("_pos", json::array());
     size_t pi = 0;
-    for (const auto& p : m->params) {
-        if (n.args.contains(p.first))
+    for (const auto& p : m.params) {
+        if (n.args.contains(p.first) && p.first != "_pos")
             env[p.first] = n.args[p.first];
         else if (pi < pos.size())
             env[p.first] = pos[pi++];
     }
-    std::vector<Node> body;
-    for (const auto& c : m->body) {
-        if (c.kind == Kind::ModuleCall && c.name == "children") {
-            body.insert(body.end(), n.children.begin(), n.children.end());
-            continue;
-        }
-        body.push_back(subst_node(c, env));
-    }
-    return expand_nodes(body, script, depth + 1);
-}
-
-std::vector<Node> expand_nodes(const std::vector<Node>& nodes, Script& script, int depth) {
-    std::vector<Node> out;
-    for (const auto& n : nodes) {
-        if (n.kind == Kind::ModuleCall && find_mod(script, n.name)) {
-            auto e = expand_call(n, script, depth);
-            out.insert(out.end(), e.begin(), e.end());
-            continue;
-        }
-        Node c = n;
-        c.children = expand_nodes(n.children, script, depth);
-        out.push_back(std::move(c));
-    }
-    return out;
+    env["$children"] = static_cast<double>(n.children.size());
+    ScopeInject inject(ctx.script, m);
+    ExpandCtx inner = ctx;
+    inner.env = std::move(env);
+    inner.call_children = &n.children;
+    inner.depth = ctx.depth + 1;
+    auto body = expand_body(m.body, inner);
+    for (auto& bn : body) bn = inline_node(std::move(bn), ctx.script);
+    ctx.nodes = inner.nodes;
+    return body;
 }
 
 }  // namespace
@@ -909,7 +1233,19 @@ void flatten_modules(Script& script) {
             script.warnings.push_back("parameter-dependent recursion in function " + f.name +
                                       " at line " + std::to_string(f.line));
     }
-    script.body = expand_nodes(script.body, script, 0);
+    std::map<std::string, json> literals;
+    for (const auto& v : script.variables) {
+        if (v.is_string)
+            literals[v.name] = v.string_value;
+        else if (v.value.is_array())
+            literals[v.name] = v.value;
+    }
+    if (!literals.empty()) {
+        for (auto& n : script.body) n = subst_node(n, literals);
+    }
+    ExpandCtx ctx{script};
+    ctx.env = std::move(literals);
+    script.body = expand_body(script.body, ctx);
     for (auto& n : script.body) n = inline_node(std::move(n), script);
 }
 
