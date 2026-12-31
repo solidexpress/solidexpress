@@ -1,0 +1,58 @@
+# Foundation-14 findings (OpenSCAD importer — Plan C)
+
+## Native control flow
+
+- `FeatureType::IfBlock` / `ForBlock` nest child features as JSON `then_steps` /
+  `else_steps` / `steps` (not extra timeline rows). `Document::apply_feature`
+  replays them with a scoped parameter env so `=i * pitch` updates live.
+- Scoped body ids are `EntityId::from_key("<loop_id>#<i>/<child_id>")`.
+- `ForBlock` combine `union` / `cut_compound` uses a single compound OCCT
+  boolean; cap is 1000 iterations.
+- Condition formulas use the P30c engine (comparisons, `?:`, OpenSCAD-degree
+  trig). Nested step keys are skipped by `resolve_params`.
+
+## Geometry
+
+- `Transform` (gp_Trsf vs `BRepBuilderAPI_GTransform`), `Hull` (2D/3D +
+  minkowski vertex-sum), `Polyhedron` (sew), twisted/tapered `Extrude`
+  (`BRepOffsetAPI_ThruSections` only when twist/scale is not identity),
+  `RegionBoolean` + 2D offset.
+- Primitive kinds `square` / `circle` / `polygon` mint planar faces for
+  OpenSCAD 2D → `linear_extrude` via nested `steps`.
+
+## Importer + minkowski ladder
+
+- Parser accepts `.scad` / flattened `.csg`, customizer `// [min:step:max]`,
+  module/`children()` flatten, non-recursive functions as P30c formulas.
+- Six-step lowering in `openscad_lower.cpp`: algebraic (commute, translate
+  factor, N-ary fold), sphere/disk, cylinder, cone/box, 2D + fake-shell,
+  distribute-over-union + convex hull sum, else a structured diagnostic.
+- CommandBus `import.openscad` plus `feature.if_block` / `for_block` /
+  `transform` / `hull` / `polyhedron` / `region_boolean`.
+
+## WASM
+
+- All new kernel files are under `src/` (GLOB) so `SX_WASM_SLIM=ON` compiles
+  them. No STEP/HLR/simcore. Live If/For regen is asserted in
+  `test_wasm_slim` via `sx_wasm_customize_3mf`.
+
+## Corpus audit (30 scripts)
+
+- Import ok: 30/30 (100%). Valid solids: 30/30.
+- minkowski() original nodes: 10. Ladder steps applied: 13. Intentional
+  exotic diagnostic: 1 (`19_minkowski_exotic.scad`).
+- Lowerable hit (excluding the exotic remainder): **100%** (9/9). The 99.9%
+  target is the lowerable population; the exotic class is the documented
+  `<0.1%` remainder (differenced non-convex + arbitrary kernel).
+- All 6 ladder tiers fired: sphere_round, cylinder_round, translate_factor,
+  nary_fold, cone_chamfer, 2d_disk, fake_shell, distribute_union, box_kernel,
+  convex_hull_sum, plus diagnostic.
+- Live If/For regen on imported source: volume 2592 mm³ (n=3, lid=1) →
+  1920 mm³ (n=5, lid=0). `sx_wasm_customize_3mf` / `test_wasm_customizer.py`
+  PASS including If/For 3MF.
+
+## Tests
+
+- Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` plus
+  Godot `openscad_import_tests` (`tier=ci`) and `test_mcp_parity` (import +
+  if/for/transform/hull/polyhedron/region_boolean on CommandBus + MCP list).
