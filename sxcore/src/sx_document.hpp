@@ -550,6 +550,13 @@ public:
     godot::Dictionary add_gear(const godot::Dictionary& params);
     godot::Dictionary build_planetary(const godot::Dictionary& params);
     godot::Dictionary gearbox_dims() const;
+    godot::Dictionary build_manifold(const godot::Dictionary& params);
+    godot::Dictionary check_manifold_channels(const godot::Dictionary& args);
+    godot::Dictionary manifold_dims() const;
+    godot::Dictionary insert_heat_set_insert(const godot::Dictionary& args);
+    godot::Dictionary insert_captive_nut(const godot::Dictionary& args);
+    godot::Dictionary catalog_fitting(const godot::String& id) const;
+    godot::Dictionary catalog_insert_and_mate(const godot::Dictionary& args);
     bool print_set_orientation(const godot::Variant& rot_or_face);
     godot::Dictionary generate_clearance_gauge(const godot::Dictionary& spec);
     godot::Dictionary measure_gauge_gaps();

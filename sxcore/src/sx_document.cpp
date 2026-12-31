@@ -473,6 +473,18 @@ void SxDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("build_planetary", "params"), &SxDocument::build_planetary,
                          DEFVAL(Dictionary()));
     ClassDB::bind_method(D_METHOD("gearbox_dims"), &SxDocument::gearbox_dims);
+    ClassDB::bind_method(D_METHOD("build_manifold", "params"), &SxDocument::build_manifold,
+                         DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("check_manifold_channels", "args"),
+                         &SxDocument::check_manifold_channels, DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("manifold_dims"), &SxDocument::manifold_dims);
+    ClassDB::bind_method(D_METHOD("insert_heat_set_insert", "args"),
+                         &SxDocument::insert_heat_set_insert, DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("insert_captive_nut", "args"), &SxDocument::insert_captive_nut,
+                         DEFVAL(Dictionary()));
+    ClassDB::bind_method(D_METHOD("catalog_fitting", "id"), &SxDocument::catalog_fitting);
+    ClassDB::bind_method(D_METHOD("catalog_insert_and_mate", "args"),
+                         &SxDocument::catalog_insert_and_mate, DEFVAL(Dictionary()));
     ClassDB::bind_method(D_METHOD("print_set_orientation", "rot_or_face"),
                          &SxDocument::print_set_orientation);
     ClassDB::bind_method(D_METHOD("generate_clearance_gauge", "spec"),

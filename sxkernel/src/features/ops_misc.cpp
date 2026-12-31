@@ -371,6 +371,9 @@ bool apply_user_feature(ApplyCtx& ctx) {
                 if (params.contains("recipe") && params["recipe"].is_string()) {
                     const std::string recipe = params["recipe"].get<std::string>();
                     if (recipe == "snap_tab") return apply_snap_tab(ctx);
+                    if (recipe == "heat_set_insert") return apply_heat_set_insert(ctx);
+                    if (recipe == "captive_nut") return apply_captive_nut(ctx);
+                    if (recipe == "manifold") return true;
                     if (recipe == "dovetail_connector" || recipe == "dovetail" ||
                         recipe == "peg_connector" || recipe == "peg" ||
                         recipe == "dowel_connector" || recipe == "dowel" ||

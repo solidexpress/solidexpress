@@ -106,6 +106,8 @@ bool apply_clearance_gauge(ApplyCtx& ctx);
 bool apply_split_body(ApplyCtx& ctx);
 bool apply_text(ApplyCtx& ctx);
 bool apply_snap_tab(ApplyCtx& ctx);
+bool apply_heat_set_insert(ApplyCtx& ctx);
+bool apply_captive_nut(ApplyCtx& ctx);
 bool apply_print_connector(ApplyCtx& ctx);
 bool apply_if_block(ApplyCtx& ctx);
 bool apply_for_block(ApplyCtx& ctx);
