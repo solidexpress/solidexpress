@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Windows Rust linker setup and latest-release selection."""
+"""Check Windows Rust linker setup, latest-release selection, and saved macOS intermediates."""
 from pathlib import Path
 import re
 import unittest
@@ -94,6 +94,90 @@ class ReleaseFixTest(unittest.TestCase):
             value = eval(expr, {"__builtins__": {}}, {"needs": type("N", (), needs)()})
             with self.subTest(states=states):
                 self.assertEqual(value, "true" if all(s == "success" for s in states) else "false")
+
+
+def job_block(text, job):
+    """Return the YAML for one top-level job in release.yml."""
+    start = text.index(f"\n  {job}:\n")
+    rest = text[start + 1:]
+    nxt = re.search(r"\n  [A-Za-z0-9_-]+:\n", rest)
+    return rest[: nxt.start()] if nxt else rest
+
+
+class MacosIntermediateArtifactTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("release.yml")
+        self.build = job_block(self.text, "macos-build")
+        self.macos = job_block(self.text, "macos")
+
+    def test_exported_app_is_saved_before_signing(self):
+        export = self.build.index("      - name: Export macOS release\n")
+        upload = self.build.index("      - name: Upload exported macOS app (before signing)\n")
+        self.assertLess(export, upload)
+        step = self.build[upload:]
+        self.assertIn("uses: actions/upload-artifact@v4", step)
+        self.assertIn("name: macos-exported-app", step)
+        self.assertIn("retention-days: 7", step)
+        self.assertIn("if-no-files-found: error", step)
+        # tar keeps the executable bits and framework symlinks of the .app.
+        self.assertIn("tar -czpf", self.build)
+        # Signing and notarization happen only in the dependent job.
+        self.assertNotIn("sign-and-notarize.sh", self.build)
+        self.assertNotIn("APPLE_CERTIFICATE", self.build)
+
+    def test_sign_and_notarize_retry_without_rebuilding(self):
+        self.assertIn("\n    needs: macos-build\n", self.macos)
+        download = self.macos.index("name: macos-exported-app")
+        restore = self.macos.index("      - name: Restore exported macOS app\n")
+        sign = self.macos.index("      - name: Sign app (Developer ID)\n")
+        dmg = self.macos.index("      - name: Build DMG\n")
+        save = self.macos.index("      - name: Upload macOS build before notarization\n")
+        notarize = self.macos.index("      - name: Sign, notarize, and staple DMG\n")
+        final = self.macos.index("      - name: Upload macOS artifact\n")
+        self.assertLess(download, restore)
+        self.assertLess(restore, sign)
+        self.assertLess(sign, dmg)
+        self.assertLess(dmg, save)
+        self.assertLess(save, notarize)
+        self.assertLess(notarize, final)
+        self.assertIn("tar -xzpf", self.macos[restore:sign])
+        pre = self.macos[save:notarize]
+        self.assertIn("name: macos-pre-notarize", pre)
+        self.assertIn("retention-days: 7", pre)
+        self.assertIn("if: always()", self.macos[self.macos.index("      - name: Save macOS build before notarization\n"):notarize])
+        # Intermediate artifacts must never be mistaken for the final release artifact.
+        self.assertNotIn("name: SolidExpress-macos\n", self.build)
+        self.assertNotIn("macos-pre-notarize", self.build)
+        self.assertIn("name: SolidExpress-macos\n", self.macos[final:])
+        # The expensive compile stays out of the retry job.
+        for heavy in ("install_occt.sh", "export-macos.sh", "rust-toolchain"):
+            self.assertNotIn(heavy, self.macos)
+
+    def test_publish_still_gates_on_notarized_macos(self):
+        publish = job_block(self.text, "publish")
+        self.assertIn("needs: [linux, windows, macos]", publish)
+        self.assertIn("name: SolidExpress-macos\n", publish)
+        self.assertNotIn("macos-exported-app", publish)
+        self.assertNotIn("macos-pre-notarize", publish)
+        self.assertNotIn("macos-build", publish)
+
+    def test_macos_jobs_use_apple_silicon_runner_choice(self):
+        for job in (self.build, self.macos):
+            self.assertIn("runs-on: ${{ inputs.macos_runner || 'macos-15' }}", job)
+        self.assertNotIn("intel", self.text)
+        inputs = self.text.split("  workflow_dispatch:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn("macos_runner:", inputs)
+        options = re.findall(r"^          - (macos\S*)$", inputs, re.M)
+        self.assertEqual(options, ["macos-15", "macos-26"])
+        self.assertIn('default: "macos-15"', inputs)
+
+    def test_occt_cache_directory_exists_before_restore(self):
+        prep = self.build.index("      - name: Prepare OCCT cache directory\n")
+        cache = self.build.index("      - name: Cache OCCT ")
+        self.assertLess(prep, cache)
+        step = self.build[prep:cache]
+        self.assertIn('sudo mkdir -p "/opt/occt-${OCCT_VERSION}"', step)
+        self.assertIn('sudo chown "$(id -u):$(id -g)" "/opt/occt-${OCCT_VERSION}"', step)
 
 
 if __name__ == "__main__":
