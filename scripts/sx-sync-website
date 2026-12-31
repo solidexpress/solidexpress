@@ -44,12 +44,15 @@ fi
 rsync -a --delete \
   --exclude '.git' \
   --exclude '.github' \
+  --exclude '/.well-known/' \
   --exclude 'assets/movies/' \
   --exclude '*.webm' \
   --exclude '*.mp4' \
   --exclude '*.avi' \
   --exclude '*.mov' \
   --exclude '*.vtt' \
+  --exclude '.gitignore' \
+  --exclude 'README.md' \
   "$SRC/" "$SITE/"
 
 echo "sx-sync-website: synced $SRC → $SITE"
