@@ -271,8 +271,8 @@ std::vector<ManifoldPort> ports_from_json(const nlohmann::json& j) {
 
 std::vector<ManifoldPort> ports_on_document(const Document& doc) {
     for (const auto& f : doc.graph().timeline()) {
-        if (f.params.is_object() && f.params.value("recipe", "") == "manifold" &&
-            f.params.contains("ports"))
+        if (f.params.is_object() && f.params.contains("recipe") && f.params["recipe"].is_string() &&
+            f.params["recipe"].get<std::string>() == "manifold" && f.params.contains("ports"))
             return ports_from_json(f.params["ports"]);
     }
     return {};

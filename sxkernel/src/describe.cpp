@@ -537,11 +537,14 @@ nlohmann::json describe_document(const Document& doc, bool compact) {
     {
         nlohmann::json man = nlohmann::json::object();
         for (const auto& f : doc.graph().timeline()) {
-            if (!f.params.is_object() || f.params.value("recipe", "") != "manifold") continue;
+            if (!f.params.is_object() || !f.params.contains("recipe") ||
+                !f.params["recipe"].is_string() || f.params["recipe"].get<std::string>() != "manifold")
+                continue;
             man["feature"] = f.id.str();
             man["body"] = f.output_body.is_null() ? "" : f.output_body.str();
             if (f.params.contains("ports")) man["ports"] = f.params["ports"];
-            man["gallery_radius_mm"] = f.params.value("gallery_radius_mm", 0.0);
+            if (f.params.contains("gallery_radius_mm") && f.params["gallery_radius_mm"].is_number())
+                man["gallery_radius_mm"] = f.params["gallery_radius_mm"].get<double>();
             break;
         }
         if (!man.empty()) out["manifold"] = man;
@@ -838,7 +841,9 @@ nlohmann::json verify_spec(const Document& doc, const nlohmann::json& spec) {
         EntityId bid;
         std::vector<ManifoldPort> ports;
         for (const auto& f : doc.graph().timeline()) {
-            if (!f.params.is_object() || f.params.value("recipe", "") != "manifold") continue;
+            if (!f.params.is_object() || !f.params.contains("recipe") ||
+                !f.params["recipe"].is_string() || f.params["recipe"].get<std::string>() != "manifold")
+                continue;
             bid = f.output_body;
             if (f.params.contains("ports") && f.params["ports"].is_array()) {
                 for (const auto& pj : f.params["ports"]) {
