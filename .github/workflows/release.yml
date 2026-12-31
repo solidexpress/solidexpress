@@ -513,6 +513,7 @@ jobs:
           rsync -a --delete \
             --exclude '.git' \
             --exclude '.github' \
+            --exclude '/.well-known/' \
             --exclude 'assets/movies/' \
             --exclude '*.webm' \
             --exclude '*.mp4' \

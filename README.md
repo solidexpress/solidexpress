@@ -69,7 +69,7 @@ The script finds the app automatically when it stays in the extracted bundle. If
 
 Download the `.mcpb` file for your platform from the [latest release](https://github.com/solidexpress/solidexpress/releases/latest) and install it in a client that supports MCP bundles. Its `manifest.json` already defines the `python3` or `python` command and the `tools/mcp/sx_mcp.py` entry point. Python 3.10+ is still required.
 
-**Official MCP Registry:** the registry name is `io.github.solidexpress/solidexpress`. Each release starting with v0.1.8 generates a `server.json` describing these three bundles for the [Official MCP Registry](https://registry.modelcontextprotocol.io). You can always install directly from the latest GitHub release.
+**Official MCP Registry:** the registry name is `express.solid/solidexpress`. Each release starting with v0.1.8 generates a `server.json` describing these three bundles for the [Official MCP Registry](https://registry.modelcontextprotocol.io). You can always install directly from the latest GitHub release.
 
 ## Parameter Sheet and headless customizer
 
