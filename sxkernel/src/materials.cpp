@@ -5,7 +5,7 @@
 #include <mutex>
 #include <unordered_map>
 
-#include <simcore.h>
+#include "sx/simcore_link.hpp"
 
 namespace sx::materials {
 namespace {

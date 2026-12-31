@@ -77,6 +77,12 @@ bool apply_import(ApplyCtx& ctx) {
                 const double scale = num_param(params, "scale", 1.0, env);
                 const bool is_stl = f.type == FeatureType::ImportStl;
 
+#if defined(SX_WASM_SLIM)
+                (void)is_stl;
+                (void)path;
+                (void)scale;
+                return fail("import not available in the slim customizer");
+#else
                 Document tmp;
                 std::string ierr;
                 auto ids = is_stl ? interop::import_stl(tmp, path, &ierr)
@@ -107,6 +113,7 @@ bool apply_import(ApplyCtx& ctx) {
                 }
                 put_body(doc, f.output_body, result, f.name);
                 return true;
+#endif
             
 }
 bool apply_direct_edit(ApplyCtx& ctx) {

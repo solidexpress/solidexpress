@@ -1,6 +1,6 @@
 #include "sx/aki.hpp"
 
-#include <simcore.h>
+#include "sx/simcore_link.hpp"
 
 #include <BRepAdaptor_Surface.hxx>
 #include <TopAbs_ShapeEnum.hxx>

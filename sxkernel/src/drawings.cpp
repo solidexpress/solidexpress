@@ -6,9 +6,11 @@
 #include <BRep_Tool.hxx>
 #include <Geom_Curve.hxx>
 #include <GCPnts_QuasiUniformDeflection.hxx>
+#if !defined(SX_WASM_SLIM)
 #include <HLRAlgo_Projector.hxx>
 #include <HLRBRep_Algo.hxx>
 #include <HLRBRep_HLRToShape.hxx>
+#endif
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Compound.hxx>
@@ -26,6 +28,7 @@ namespace sx::drawings {
 
 namespace {
 
+#if !defined(SX_WASM_SLIM)
 constexpr double kDeflection = 0.05;  // mm chord tolerance for edge sampling
 
 void collect_polylines(const TopoDS_Shape& compound, std::vector<Polyline2>& out) {
@@ -72,11 +75,17 @@ void grow_bounds(ViewProjection& v) {
     }
 }
 
+#endif
 }  // namespace
 
 ViewProjection project(const TopoDS_Shape& shape, const gp_Dir& view_dir, const gp_Dir& up) {
     ViewProjection out;
     if (shape.IsNull()) return out;
+#if defined(SX_WASM_SLIM)
+    (void)view_dir;
+    (void)up;
+    return out;
+#else
 
     // Projector frame: N points from the model toward the viewer; sheet X
     // completes a right-handed frame so that sheet Y is `up`.
@@ -97,6 +106,7 @@ ViewProjection project(const TopoDS_Shape& shape, const gp_Dir& view_dir, const 
     collect_polylines(extractor.OutLineHCompound(), out.hidden);
     grow_bounds(out);
     return out;
+#endif
 }
 
 namespace {

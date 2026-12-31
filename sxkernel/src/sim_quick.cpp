@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include <simcore.h>
+#include "sx/simcore_link.hpp"
 
 #include "sx/document.hpp"
 #include "sx/fea.hpp"

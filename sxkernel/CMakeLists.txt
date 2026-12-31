@@ -4,6 +4,38 @@
 # editing this file (merge-conflict avoidance is worth the non-idiomatic glob).
 file(GLOB SXKERNEL_SOURCES CONFIGURE_DEPENDS src/*.cpp src/features/*.cpp)
 
+if(SX_WASM_SLIM)
+    # Core B-Rep + parameters + tessellation + 3MF (miniz). No DE/HLR/simcore.
+    add_library(sxkernel_core STATIC ${SXKERNEL_SOURCES} wasm/sx_customizer_wasm.cpp)
+    target_compile_definitions(sxkernel_core PUBLIC SX_WASM_SLIM=1)
+    target_include_directories(sxkernel_core PUBLIC include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_include_directories(sxkernel_core SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
+    target_link_libraries(sxkernel_core
+        PUBLIC
+            TKernel TKMath TKG2d TKG3d TKGeomBase TKBRep TKGeomAlgo TKTopAlgo
+            TKPrim TKBO TKShHealing TKBool TKFillet TKOffset TKFeat TKMesh
+            miniz
+            sx_json
+            planegcs
+    )
+    add_library(sxkernel ALIAS sxkernel_core)
+    if(SX_BUILD_TESTS)
+        add_executable(test_wasm_slim tests/test_wasm_slim.cpp)
+        target_include_directories(test_wasm_slim PRIVATE
+            ${CMAKE_SOURCE_DIR}/thirdparty/catch2
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(test_wasm_slim PRIVATE sxkernel_core)
+        enable_testing()
+        add_test(NAME test_wasm_slim COMMAND test_wasm_slim)
+    endif()
+    if(MSVC)
+        target_link_libraries(sxkernel_core PUBLIC legacy_stdio_definitions.lib)
+    endif()
+    return()
+endif()
+
+
 # OCCT data-exchange libs differ by version (7.6: TKSTEP/TKIGES/TKSTL;
 # 7.7+/8.x: TKDESTEP/TKDEIGES/TKDESTL). SolidExpress pins OCCT 8.0.1
 # (packaging/occt.version); the 7.6 names remain only as a local fallback.

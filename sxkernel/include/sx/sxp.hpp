@@ -2,6 +2,7 @@
 // .sxp container: zip with manifest.json, breps/<uuid>.brep, cards/<uuid>.md.
 
 #include <array>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,8 @@ class Document;
 // Returns true on success. On failure, err (if non-null) receives a message.
 bool save_sxp(const Document& doc, const std::string& path, std::string* err = nullptr);
 bool load_sxp(Document& doc, const std::string& path, std::string* err = nullptr);
+bool load_sxp_from_memory(Document& doc, const void* data, std::size_t n, std::string* err = nullptr);
+bool save_sxp_to_memory(const Document& doc, std::string* bytes, std::string* err = nullptr);
 
 // Multi-doc Insert Components (SolidWorks Video 5): load an external .sxp into
 // a temp document, deep-copy every body into `dest` under fresh EntityIds, and

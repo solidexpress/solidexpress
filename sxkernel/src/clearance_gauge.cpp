@@ -14,7 +14,7 @@
 #include <gp_Pnt.hxx>
 #include <gp_Vec.hxx>
 
-#include <simcore.h>
+#include "sx/simcore_link.hpp"
 
 #include <algorithm>
 #include <cctype>
