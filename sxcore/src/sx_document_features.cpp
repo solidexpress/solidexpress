@@ -163,6 +163,22 @@ Array SxDocument::graph_features() const {
         if (f.params.contains("context")) ctx_id = to_gd(f.params["context"].get<std::string>());
         d["context_id"] = ctx_id;
         d["context_stale"] = !ctx_id.is_empty() && sx::is_context_stale(*doc_, parse_id(ctx_id));
+        if (f.type == sx::FeatureType::IfBlock) {
+            d["condition"] = f.params.contains("condition")
+                                 ? to_gd(f.params["condition"].is_string()
+                                             ? f.params["condition"].get<std::string>()
+                                             : f.params["condition"].dump())
+                                 : String();
+            d["evaluated_branch"] = f.params.contains("last_branch") &&
+                                            f.params["last_branch"].is_string()
+                                        ? to_gd(f.params["last_branch"].get<std::string>())
+                                        : String();
+        }
+        if (f.type == sx::FeatureType::ForBlock) {
+            d["var"] = to_gd(f.params.value("var", f.params.value("variable", "i")));
+            d["combine"] = to_gd(f.params.value("combine", "union"));
+            d["iteration_count"] = f.params.value("last_iterations", 0);
+        }
         out.push_back(d);
     }
     return out;

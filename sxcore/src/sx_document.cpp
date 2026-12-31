@@ -203,6 +203,10 @@ void SxDocument::_bind_methods() {
                          &SxDocument::graph_add_import_step);
     ClassDB::bind_method(D_METHOD("graph_add_import_stl", "path", "scale"),
                          &SxDocument::graph_add_import_stl);
+    ClassDB::bind_method(D_METHOD("graph_add_feature", "type", "params_json", "name"),
+                         &SxDocument::graph_add_feature, DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("import_openscad", "source", "path"),
+                         &SxDocument::import_openscad, DEFVAL(String()), DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("export_3mf_for_body", "body_id", "path"),
                          &SxDocument::export_3mf_for_body);
     ClassDB::bind_method(D_METHOD("graph_add_boolean", "op", "target_fid", "tool_fid"),

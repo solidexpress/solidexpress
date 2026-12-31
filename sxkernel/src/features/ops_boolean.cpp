@@ -194,29 +194,92 @@ HonestBoolean HonestBoolean::cut(const TopoDS_Shape& a, const TopoDS_Shape& b) {
 }
 
 bool apply_boolean(ApplyCtx& ctx) {
-    if (ctx.target_inactive("target") || ctx.target_inactive("tool")) return true;
+    if (ctx.feature.params.contains("steps") && ctx.feature.params["steps"].is_array() &&
+        !ctx.feature.params["steps"].empty()) {
+        std::vector<EntityId> produced;
+        if (!apply_nested_steps(ctx, ctx.feature.params["steps"], ctx.env, 0, &produced))
+            return false;
+        std::vector<TopoDS_Shape> shapes;
+        for (const auto& id : produced) {
+            const Body* b = ctx.doc.body(id);
+            if (b && !b->shape.IsNull()) shapes.push_back(b->shape);
+        }
+        if (shapes.empty()) return ctx.fail("boolean steps produced no geometry");
+        std::string op = ctx.params.value("op", "fuse");
+        HonestBoolean hb;
+        if (op == "cut") {
+            hb = shapes.size() == 1 ? HonestBoolean{} : compound_cut(shapes[0], std::vector<TopoDS_Shape>(
+                                                            shapes.begin() + 1, shapes.end()));
+            if (shapes.size() == 1) hb.shape = shapes[0];
+        } else if (op == "common") {
+            hb = compound_common(shapes);
+        } else {
+            hb = compound_fuse(shapes);
+            if (shapes.size() == 1) hb.shape = shapes[0];
+        }
+        if (shapes.size() > 1 && !HonestBoolean::usable(hb.shape))
+            return ctx.fail("boolean failed");
+        if (shapes.size() == 1) hb.shape = shapes[0];
+        put_body(ctx.doc, ctx.feature.output_body, hb.shape, ctx.feature.name);
+        for (const auto& id : produced) {
+            if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);
+        }
+        return true;
+    }
+    if (ctx.target_inactive("target")) return true;
     EntityId target = ctx.find_feature_body("target");
-    EntityId tool = ctx.find_feature_body("tool");
     const Body* tb = ctx.doc.body(target);
-    const Body* ob = ctx.doc.body(tool);
-    if (!tb || !ob) return ctx.fail("missing boolean operand body");
+    if (!tb) return ctx.fail("missing boolean operand body");
+    std::vector<EntityId> tool_ids;
+    std::vector<TopoDS_Shape> tools;
+    auto add_tool = [&](const EntityId& id) {
+        const Body* ob = ctx.doc.body(id);
+        if (!ob) return false;
+        tool_ids.push_back(id);
+        tools.push_back(ob->shape);
+        return true;
+    };
+    if (ctx.params.contains("tools") && ctx.params["tools"].is_array() &&
+        !ctx.params["tools"].empty()) {
+        for (const auto& t : ctx.params["tools"]) {
+            if (!t.is_string()) continue;
+            EntityId raw = EntityId::from_string(t.get<std::string>());
+            const Feature* f = ctx.graph.feature(raw);
+            EntityId bid = f ? f->output_body : raw;
+            if (ctx.target_inactive("tool") && f && f->suppressed) continue;
+            if (!add_tool(bid)) return ctx.fail("missing boolean operand body");
+        }
+    } else {
+        if (ctx.target_inactive("tool")) return true;
+        EntityId tool = ctx.find_feature_body("tool");
+        if (!add_tool(tool)) return ctx.fail("missing boolean operand body");
+    }
+    if (tools.empty()) return true;
     std::string op = ctx.params.value("op", "fuse");
     HonestBoolean hb;
     if (op == "cut")
-        hb = HonestBoolean::cut(tb->shape, ob->shape);
+        hb = tools.size() == 1 ? HonestBoolean::cut(tb->shape, tools[0])
+                               : compound_cut(tb->shape, tools);
     else if (op == "common") {
-        TopoDS_Shape result = BRepAlgoAPI_Common(tb->shape, ob->shape).Shape();
-        if (result.IsNull()) return ctx.fail("boolean failed");
-        ctx.doc.replace_body_shape(target, result);
-        ctx.doc.remove_body(tool);
+        std::vector<TopoDS_Shape> all;
+        all.push_back(tb->shape);
+        all.insert(all.end(), tools.begin(), tools.end());
+        hb = compound_common(all);
+        if (!HonestBoolean::usable(hb.shape)) return ctx.fail("boolean failed");
+        ctx.doc.replace_body_shape(target, hb.shape);
+        for (const auto& id : tool_ids) ctx.doc.remove_body(id);
         return true;
-    } else
-        hb = HonestBoolean::fuse(tb->shape, ob->shape);
+    } else {
+        std::vector<TopoDS_Shape> all;
+        all.push_back(tb->shape);
+        all.insert(all.end(), tools.begin(), tools.end());
+        hb = tools.size() == 1 ? HonestBoolean::fuse(tb->shape, tools[0]) : compound_fuse(all);
+    }
     if (!HonestBoolean::usable(hb.shape)) {
         std::vector<EntityId> ids = hb.result.ids;
         if (ids.empty()) {
             if (!target.is_null()) ids.push_back(target);
-            if (!tool.is_null()) ids.push_back(tool);
+            ids.insert(ids.end(), tool_ids.begin(), tool_ids.end());
         }
         const ResultState st = hb.result.state == ResultState::Okay
                                    ? ResultState::DidntConverge
@@ -232,7 +295,7 @@ bool apply_boolean(ApplyCtx& ctx) {
         ctx.graph.set_last_result(std::move(note));
     }
     ctx.doc.replace_body_shape(target, hb.shape);
-    ctx.doc.remove_body(tool);
+    for (const auto& id : tool_ids) ctx.doc.remove_body(id);
     return true;
 }
 

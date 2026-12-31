@@ -251,6 +251,11 @@ public:
     godot::String graph_add_import_step(const godot::String& path, double scale);
     // Import an STL mesh as a timeline BASE feature (uniform scale).
     godot::String graph_add_import_stl(const godot::String& path, double scale);
+    // Generic timeline feature (IfBlock/ForBlock/Transform/Hull/Polyhedron/…).
+    godot::String graph_add_feature(const godot::String& type, const godot::String& params_json,
+                                    const godot::String& name = godot::String());
+    // OpenSCAD .scad / .csg importer. Pass source text, or path when source is empty.
+    godot::Dictionary import_openscad(const godot::String& source, const godot::String& path);
     // Body-level boolean on the timeline. op: "fuse" | "cut" | "common".
     // Target keeps the result; tool feature's body is consumed on regenerate.
     godot::String graph_add_boolean(const godot::String& op, const godot::String& target_fid,

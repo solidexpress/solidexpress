@@ -28,7 +28,27 @@ static int hexval(char c) {
     return -1;
 }
 
+EntityId EntityId::from_key(const std::string& key) {
+    // FNV-1a 128-bit-ish: two 64-bit hashes with distinct offsets.
+    uint64_t a = 14695981039346656037ull;
+    uint64_t b = 1099511628211ull ^ 0x9E3779B97F4A7C15ull;
+    for (unsigned char c : key) {
+        a ^= c;
+        a *= 1099511628211ull;
+        b ^= static_cast<unsigned char>(c + 1);
+        b *= 1099511628211ull;
+    }
+    EntityId id;
+    std::memcpy(id.bytes.data(), &a, 8);
+    std::memcpy(id.bytes.data() + 8, &b, 8);
+    id.bytes[6] = static_cast<uint8_t>((id.bytes[6] & 0x0F) | 0x50);  // version 5
+    id.bytes[8] = static_cast<uint8_t>((id.bytes[8] & 0x3F) | 0x80);
+    return id;
+}
+
 EntityId EntityId::from_string(const std::string& s) {
+    // Foundation-4 scoped ids: "<loop_id>#<i>/<child_id>" — hash to UUID.
+    if (s.find('#') != std::string::npos) return from_key(s);
     EntityId id;
     size_t bi = 0;
     int hi = -1;

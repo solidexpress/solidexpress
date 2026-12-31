@@ -17,11 +17,15 @@ double eval_with_lookup(const std::string& expr,
     return eval_exact_expr(expr, lookup, ExactKind::Scalar);
 }
 
+bool skip_resolve_key(const std::string& k) {
+    return k == "then_steps" || k == "else_steps" || k == "steps" || k == "children";
+}
+
 void resolve_value(json& j, const std::map<std::string, double>& env) {
     if (j.is_object()) {
-        for (auto& [k, v] : j.items()) {
-            (void)k;
-            resolve_value(v, env);
+        for (auto it = j.begin(); it != j.end(); ++it) {
+            if (skip_resolve_key(it.key())) continue;
+            resolve_value(it.value(), env);
         }
     } else if (j.is_array()) {
         for (auto& v : j) resolve_value(v, env);
@@ -230,7 +234,7 @@ double eval_expression(const std::string& expr,
 
 double num_param(const json& params, const char* key, double def,
                  const std::map<std::string, double>& env) {
-    if (!params.contains(key)) return def;
+    if (!key || !params.is_object() || !params.contains(key)) return def;
     const json& v = params.at(key);
     if (v.is_number()) return v.get<double>();
     if (v.is_string()) {

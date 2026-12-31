@@ -233,7 +233,8 @@ bool apply_text(ApplyCtx& ctx) {
     const std::string mode = params.value("mode", "raise");
     EntityId target = ctx.find_feature_body("target");
     const Body* tb = doc.body(target);
-    if (!tb)
+    if (!tb && params.contains("target") && params["target"].is_string() &&
+        !params["target"].get<std::string>().empty())
         return ctx.fail("invalid text target", ResultState::DidntConverge, {target},
                         "text.invalid_target");
 
@@ -269,7 +270,8 @@ bool apply_text(ApplyCtx& ctx) {
                        params["cylinder_origin"][2].get<double>());
     }
 
-    const bool inward = (mode == "cut" || mode == "flush");
+    const bool standalone = (tb == nullptr);
+    const bool inward = !standalone && (mode == "cut" || mode == "flush");
     gp_Dir n = x.Crossed(y);
     if (cyl_r > 1e-6) {
         gp_Vec rad(cyl_o, origin);
@@ -284,6 +286,11 @@ bool apply_text(ApplyCtx& ctx) {
                          cyl_o, cyl_ax, inward);
     if (solid.IsNull() || shape::volume(solid) <= 1e-12)
         return ctx.fail("text solid failed", ResultState::DidntConverge, {target}, "text.failed");
+
+    if (standalone) {
+        put_body(doc, f.output_body, solid, f.name);
+        return true;
+    }
 
     if (mode == "flush") {
         BRepAlgoAPI_Cut cut(tb->shape, solid);
