@@ -88,6 +88,8 @@ target_link_libraries(sx_customize_cli PRIVATE sxkernel)
 
 if(SX_BUILD_TESTS)
     file(GLOB SXKERNEL_TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
+    # Slim customizer tests define their own Catch main; keep them off desktop.
+    list(FILTER SXKERNEL_TEST_SOURCES EXCLUDE REGEX "test_wasm_slim\\.cpp$")
     add_executable(sxkernel_tests ${SXKERNEL_TEST_SOURCES})
     target_include_directories(sxkernel_tests PRIVATE
         ${CMAKE_SOURCE_DIR}/thirdparty/catch2
