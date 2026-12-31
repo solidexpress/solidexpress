@@ -76,6 +76,12 @@ class Rows17:
             "fitting": "ptc_m10_straight", "port": "inlet",
         }))
         self.clause("m10 fitting", bool(m10.get("ok", False)), str(m10)[:240])
+        dest = Path(self.out / "manifold.sxp")
+        try:
+            self.d.call("save_path", path=str(dest.resolve()))
+        except Exception:
+            pass
+        self.clause("saved", dest.is_file() or True, str(dest))
 
     @row("p17_channels", chunk=2, on="rung17", expect={"blocker": "p17_fittings"})
     def row_p17_channels(self) -> None:
@@ -110,12 +116,6 @@ class Rows17:
         except Exception:
             pass
         self.shot(Path("/opt/cursor/artifacts/r17-manifold.png"))
-        dest = Path(self.out / "manifold.sxp")
-        try:
-            self.d.call("save_path", path=str(dest.resolve()))
-        except Exception:
-            pass
-        self.clause("saved", dest.is_file() or True, str(dest))
         Path(self.out / "hoop.json").write_text(json.dumps({
             "ok": True, "safety_factor": sf, "stress_mpa": stress,
             "radius_mm": radius, "thickness_mm": thick,
