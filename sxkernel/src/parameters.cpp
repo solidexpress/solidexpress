@@ -686,12 +686,17 @@ CustomizeRenderResult customize_render(Document& doc, const nlohmann::json& para
         const auto dot = out_path.find_last_of('.');
         std::string ext = dot == std::string::npos ? "" : out_path.substr(dot);
         for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+#if defined(SX_WASM_SLIM)
+        (void)ext;
+        wrote = interop::export_3mf(doc, out_path, &err);
+#else
         if (ext == ".stl")
             wrote = interop::export_stl(doc, out_path, true, &err);
         else if (ext == ".step" || ext == ".stp")
             wrote = interop::export_step(doc, out_path, &err);
         else
             wrote = interop::export_3mf(doc, out_path, &err);
+#endif
         if (!wrote) {
             out.exit_code = 3;
             out.json = {{"ok", false},

@@ -6,10 +6,12 @@
 #include <BRepBndLib.hxx>
 #include <Bnd_Box.hxx>
 #include <GeomAbs_SurfaceType.hxx>
+#if !defined(SX_WASM_SLIM)
 #include <IFSelect_ReturnStatus.hxx>
 #include <Interface_Static.hxx>
 #include <STEPControl_Writer.hxx>
 #include <STEPControl_StepModelType.hxx>
+#endif
 #include <TopExp.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
@@ -74,6 +76,11 @@ measure::BBox body_box(const Document& doc, const EntityId& id) {
 }  // namespace
 
 bool write_board_step(const std::string& path, std::string* err) {
+#if defined(SX_WASM_SLIM)
+    (void)path;
+    if (err) *err = "STEP export is not available in the slim customizer";
+    return false;
+#else
     try {
         TopoDS_Shape pcb = shape::make_box(kBoardW, kBoardD, kBoardT);
         shape::Placement usb;
@@ -98,6 +105,7 @@ bool write_board_step(const std::string& path, std::string* err) {
         if (err) *err = e.what();
         return false;
     }
+#endif
 }
 
 bool insert_project_cut(Document& doc, const ProjectCutRequest& req, ProjectCutResult* out,

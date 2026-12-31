@@ -26,7 +26,12 @@ endif()
 option(SX_BUILD_GDEXTENSION "Build the sxcore Godot GDExtension" ON)
 option(SX_BUILD_TESTS "Build kernel unit tests" ON)
 option(SX_BUILD_VOICE "Build sxvoice with whisper.cpp when vendored" OFF)
+option(SX_WASM_SLIM "3MF-only slim kernel: no DE/HLR/simcore/Godot (WASM customizer)" OFF)
 enable_testing()
+if(SX_WASM_SLIM)
+    set(SX_BUILD_GDEXTENSION OFF CACHE BOOL "GDExtension disabled for SX_WASM_SLIM" FORCE)
+    add_compile_definitions(SX_WASM_SLIM=1)
+endif()
 
 # --- system deps ---
 find_package(OpenCASCADE REQUIRED)
@@ -46,17 +51,24 @@ target_include_directories(sx_json INTERFACE thirdparty)
 
 # --- simcore (MIT OR Apache-2.0): zero-GPL kinematics + mesh clearance FFI ---
 # Pin v0.5.0 / ca6d4816. Builds simcore-ffi via cargo; OCCT stays out of simcore.
-include(FetchContent)
-FetchContent_Declare(simcore
-    GIT_REPOSITORY https://github.com/snadrus/simcore.git
-    GIT_TAG        ca6d4816
-    GIT_SHALLOW    FALSE
-)
-FetchContent_MakeAvailable(simcore)
+# Slim WASM customizer never fetches or links simcore.
+if(NOT SX_WASM_SLIM)
+    include(FetchContent)
+    FetchContent_Declare(simcore
+        GIT_REPOSITORY https://github.com/snadrus/simcore.git
+        GIT_TAG        ca6d4816
+        GIT_SHALLOW    FALSE
+    )
+    FetchContent_MakeAvailable(simcore)
+endif()
 
-# --- vendored: PlaneGCS (LGPL-2.1+, MUST stay a shared library) ---
+# --- vendored: PlaneGCS (LGPL-2.1+). Desktop: shared (LGPL). Slim/WASM: static.
 file(GLOB PLANEGCS_SOURCES thirdparty/planegcs/*.cpp)
-add_library(planegcs SHARED ${PLANEGCS_SOURCES})
+if(SX_WASM_SLIM OR EMSCRIPTEN)
+    add_library(planegcs STATIC ${PLANEGCS_SOURCES})
+else()
+    add_library(planegcs SHARED ${PLANEGCS_SOURCES})
+endif()
 target_include_directories(planegcs PUBLIC thirdparty/planegcs thirdparty/planegcs-shim)
 target_link_libraries(planegcs PUBLIC Eigen3::Eigen Boost::headers)
 target_include_directories(planegcs SYSTEM PUBLIC ${Boost_INCLUDE_DIRS})
@@ -70,9 +82,11 @@ endif()
 # libsxcore resolves PlaneGCS via RUNPATH=$ORIGIN, so the shared library must
 # sit beside it in game/bin (fresh checkouts previously left it in build/,
 # breaking every Godot suite and the packaged Linux bundle).
+if(NOT SX_WASM_SLIM)
 set_target_properties(planegcs PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/game/bin"
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/game/bin")
+endif()
 # Sibling lookup for packaged releases (game/bin or next to the Godot binary).
 if(APPLE)
   set_target_properties(planegcs PROPERTIES
@@ -87,6 +101,7 @@ elseif(UNIX)
 endif()
 
 add_subdirectory(sxkernel)
+if(NOT SX_WASM_SLIM)
 # Always build sxvoice (stub by default). Whisper links only when SX_BUILD_VOICE=ON
 # and thirdparty/whisper.cpp is present — see sxvoice/CMakeLists.txt.
 add_subdirectory(sxvoice)
@@ -94,6 +109,7 @@ add_subdirectory(sxvoice)
 # Headless CLI — links sxkernel only (Wave 3.8).
 add_executable(sxcli sxcli/main.cpp)
 target_link_libraries(sxcli PRIVATE sxkernel)
+endif()
 
 if(SX_BUILD_GDEXTENSION)
     # Pin the API to the exact 4.7-stable binary in tools/godot (dumped via

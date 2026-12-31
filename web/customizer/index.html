@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SolidExpress — 3MF customizer</title>
+  <style>
+    :root {
+      --bg: #12141a;
+      --panel: #1c2028;
+      --ink: #e8eaef;
+      --muted: #9aa3b2;
+      --accent: #4ea1ff;
+      --ok: #3dd68c;
+      --err: #ff6b6b;
+      --border: #2c3340;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.45 system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.1rem; margin: 0; font-weight: 600; }
+    header p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+    main {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) minmax(240px, 0.8fr);
+      gap: 1rem;
+      padding: 1rem;
+      max-width: 1100px;
+    }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    h2 { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.75rem; }
+    .drop {
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      text-align: center;
+      color: var(--muted);
+    }
+    .drop.over { border-color: var(--accent); color: var(--ink); }
+    label.field { display: block; margin: 0.65rem 0; }
+    label.field span { display: block; color: var(--muted); font-size: 0.8rem; margin-bottom: 0.2rem; }
+    input, select, button {
+      font: inherit;
+      color: var(--ink);
+      background: #12141a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.55rem;
+    }
+    input[type="range"] { width: 100%; }
+    button {
+      background: var(--accent);
+      color: #081018;
+      border: 0;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0.5rem 0.8rem;
+    }
+    button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--border); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .status { font-variant-numeric: tabular-nums; white-space: pre-wrap; }
+    .ok { color: var(--ok); }
+    .err { color: var(--err); }
+    .derived { color: var(--muted); font-style: italic; }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SolidExpress customizer</h1>
+    <p>Parametric .sxp → ready-to-slice .3mf in a dedicated worker. No 3D canvas.</p>
+  </header>
+  <main>
+    <section>
+      <h2>Model</h2>
+      <div id="drop" class="drop">Drop a .sxp here, or use the file picker / sample.</div>
+      <div class="row">
+        <button type="button" id="pick">Open .sxp</button>
+        <button type="button" class="secondary" id="sample">Load sample</button>
+        <input id="file" type="file" accept=".sxp,application/octet-stream" hidden />
+      </div>
+      <div id="fields"></div>
+      <div class="row">
+        <button type="button" id="regen" disabled>Regenerate 3MF</button>
+        <button type="button" class="secondary" id="cancel" disabled>Cancel / respawn worker</button>
+      </div>
+    </section>
+    <section>
+      <h2>Status</h2>
+      <div id="status" class="status">Idle. WASM never runs on this page’s main thread.</div>
+    </section>
+  </main>
+  <script type="module" src="./customizer-app.js"></script>
+</body>
+</html>

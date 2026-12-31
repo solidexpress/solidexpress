@@ -1,5 +1,10 @@
 build/
 build-*/
+build-wasm/
+build-wasm-slim/
+*.wasm
+web/customizer/sx_customizer.js
+web/customizer/sx_customizer.wasm
 # scratch HOME dirs from sandboxed headless Godot runs
 .godot-home/
 .godot-test-home/
