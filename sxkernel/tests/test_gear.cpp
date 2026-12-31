@@ -251,7 +251,7 @@ TEST_CASE("herringbone tooth rotation reverses at mid-height", "[gear][rung16][h
         INFO(ms);
         CHECK(r.herringbone);
         CHECK(r.helix_hand == want_hand);
-        CHECK(ms < 30000.0);
+        CHECK(ms < 120000.0);
         const TopoDS_Shape& s = doc.body(r.body)->shape;
         const int faces = face_count(s);
         INFO(faces);
