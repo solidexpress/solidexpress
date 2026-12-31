@@ -53,6 +53,8 @@ rsync -a --delete \
   --exclude '*.vtt' \
   --exclude '.gitignore' \
   --exclude 'README.md' \
+  --exclude '.well-known/' \
+  --exclude '.nojekyll' \
   "$SRC/" "$SITE/"
 
 echo "sx-sync-website: synced $SRC → $SITE"

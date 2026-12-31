@@ -62,12 +62,36 @@ MCP Registry bundles (ZIP with root `manifest.json` 0.3) and checksums:
 - `solidexpress-mcp-<version>-macos-universal.mcpb` (+ `.sha256`)
 - `solidexpress-mcp-<version>-windows-x64.mcpb` (+ `.sha256`)
 - `server.json` — generated in the `publish` job after all platform
-  artifacts are downloaded (`name`: `io.github.solidexpress/solidexpress`,
+  artifacts are downloaded (`name`: `express.solid/solidexpress`; releases up to
+  v0.1.8 used `io.github.solidexpress/solidexpress`),
   one `registryType: mcpb` package per platform).
 
 Builders: `packaging/release/build_unified.py` and
 `packaging/release/build_mcpb.py`. Outputs stay under `dist/releases/`
 (gitignored). Do not publish these to PyPI or ghcr from this workflow.
+
+### Publish to the Official MCP Registry
+
+The release workflow only attaches the bundles and `server.json` to the GitHub
+Release. Once the release is public with all three platform bundles, run
+**publish-mcp-registry** manually from `main`:
+
+```bash
+gh workflow run publish-mcp-registry.yml -R solidexpress/solidexpress --ref main -f tag=v0.1.8
+```
+
+Add `-f dry_run=true` to verify without publishing. The workflow downloads
+`server.json` from that release, checks that all three bundles are publicly
+downloadable and match their checksums, validates the document with the
+Official MCP Registry, and authenticates as the `solid.express` domain with
+`mcp-publisher login http --domain solid.express`. The Ed25519 private key (hex
+seed) is the repository secret `MCP_REGISTRY_PRIVATE_KEY`; its public key is
+published at `https://solid.express/.well-known/mcp-registry-auth`
+(`v=MCPv1; k=ed25519; p=...`). The server is published as
+`express.solid/solidexpress`. If the release's `server.json` still carries the
+legacy name `io.github.solidexpress/solidexpress` (v0.1.8 and earlier), the
+preflight verifies it and rewrites only the `name` field before validation.
+Rerunning with identical metadata accepts an existing identical registry version.
 
 ## CI release (recommended)
 

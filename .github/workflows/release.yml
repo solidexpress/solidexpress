@@ -665,6 +665,8 @@ jobs:
             --exclude '*.avi' \
             --exclude '*.mov' \
             --exclude '*.vtt' \
+            --exclude '.well-known/' \
+            --exclude '.nojekyll' \
             --exclude '.gitignore' \
             --exclude 'README.md' \
             website/ pages/
