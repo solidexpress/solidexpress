@@ -1,6 +1,8 @@
 name: publish-mcp-registry
 
 # Manual only: run from main after the GitHub Release and all its assets are live.
+# Publishes express.solid/solidexpress, authenticated by the solid.express domain
+# (HTTP proof at https://solid.express/.well-known/mcp-registry-auth).
 on:
   workflow_dispatch:
     inputs:
@@ -27,9 +29,10 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write
     env:
       RELEASE_TAG: ${{ inputs.tag }}
+      MCP_DOMAIN: solid.express
+      MCP_SERVER_NAME: express.solid/solidexpress
       MCP_PUBLISHER_VERSION: v1.8.53
       MCP_PUBLISHER_SHA256: b9517fc6841361743e14153002a62c0ffc1ec69e51579427cfcd7715bfa7edfa
 
@@ -51,9 +54,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # Saves server.json as express.solid/solidexpress, rewriting the legacy
+          # GitHub-namespace name used by v0.1.8 and earlier.
           python3 packaging/release/verify_mcp_registry.py \
             --tag "$RELEASE_TAG" \
             --out-dir "$RUNNER_TEMP/mcp-registry"
+          python3 - "$RUNNER_TEMP/mcp-registry/server.json" "$MCP_SERVER_NAME" <<'PY'
+          import json, sys
+          doc = json.load(open(sys.argv[1], encoding="utf-8"))
+          if doc.get("name") != sys.argv[2]:
+              raise SystemExit(f"server.json name is {doc.get('name')!r}, expected {sys.argv[2]!r}")
+          print(f"server.json name: {doc['name']} version: {doc.get('version')}")
+          PY
 
       - name: Install pinned mcp-publisher
         run: |
@@ -72,11 +84,39 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/mcp-publisher/mcp-publisher" validate "$RUNNER_TEMP/mcp-registry/server.json"
 
-      - name: Authenticate with GitHub Actions OIDC
-        if: ${{ !inputs.dry_run }}
+      - name: Check the solid.express domain proof
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/mcp-publisher/mcp-publisher" login github-oidc
+          proof="$(curl --fail --silent --show-error --location --retry 3 \
+            --header 'Accept: text/plain' \
+            "https://$MCP_DOMAIN/.well-known/mcp-registry-auth")"
+          if ! grep -Eq '^v=MCPv1; k=ed25519; p=[A-Za-z0-9+/]{43}=$' <<< "$proof"; then
+            echo "::error::https://$MCP_DOMAIN/.well-known/mcp-registry-auth does not publish an Ed25519 MCPv1 proof record."
+            exit 1
+          fi
+          echo "Domain proof record is published:"
+          grep -E '^v=MCPv1;' <<< "$proof"
+
+      - name: Authenticate with solid.express domain (HTTP)
+        if: ${{ !inputs.dry_run }}
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${MCP_PRIVATE_KEY:-}" ]]; then
+            echo "::error::Repository secret MCP_REGISTRY_PRIVATE_KEY is not set."
+            exit 1
+          fi
+          # mcp-publisher reads the hex Ed25519 seed from a file, so the key
+          # never appears on a command line or in the log.
+          key_file="$RUNNER_TEMP/mcp-registry-key.hex"
+          umask 077
+          printf '%s' "$MCP_PRIVATE_KEY" > "$key_file"
+          unset MCP_PRIVATE_KEY
+          status=0
+          "$RUNNER_TEMP/mcp-publisher/mcp-publisher" login http --domain solid.express --private-key-file "$key_file" || status=$?
+          rm -f "$key_file"
+          exit "$status"
 
       - name: Publish to the Official MCP Registry
         if: ${{ !inputs.dry_run }}
@@ -86,10 +126,10 @@ jobs:
           {
             echo "### MCP Registry"
             echo ""
-            echo "Published or confirmed io.github.solidexpress/solidexpress for $RELEASE_TAG."
+            echo "Published or confirmed $MCP_SERVER_NAME for $RELEASE_TAG."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record dry run
         if: ${{ inputs.dry_run }}
         run: |
-          echo "Dry run: verified $RELEASE_TAG. Nothing was published to the MCP Registry." >> "$GITHUB_STEP_SUMMARY"
+          echo "Dry run: verified $RELEASE_TAG for $MCP_SERVER_NAME. Nothing was published to the MCP Registry." >> "$GITHUB_STEP_SUMMARY"

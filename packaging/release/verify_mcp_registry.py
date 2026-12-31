@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Download and verify a published SolidExpress release before MCP Registry submission."""
+"""Download and verify a published SolidExpress release before MCP Registry submission.
+
+The saved server.json always uses the registry name express.solid/solidexpress.
+A release published under the legacy name io.github.solidexpress/solidexpress
+(v0.1.8 and earlier) is accepted and only its name field is rewritten.
+"""
 from __future__ import annotations
 
 import argparse
@@ -20,7 +25,15 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 from build_mcpb import SCHEMA_URL
-from common import MCP_ENTRY, PLATFORMS, PLATFORM_TO_MCPB_OS, SERVER_NAME, download_url, mcpb_name
+from common import (
+    LEGACY_SERVER_NAMES,
+    MCP_ENTRY,
+    PLATFORMS,
+    PLATFORM_TO_MCPB_OS,
+    SERVER_NAME,
+    download_url,
+    mcpb_name,
+)
 
 REPO = "solidexpress/solidexpress"
 TAG_RE = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
@@ -156,7 +169,11 @@ def verify(tag: str, out_dir: Path, *, fetch_release=get_release, fetch=download
     doc = parse_json(original, "server.json")
     require(isinstance(doc, dict), "server.json must be an object")
     require(doc.get("$schema") == SCHEMA_URL, "Unexpected server.json $schema")
-    require(doc.get("name") == SERVER_NAME, f"Expected server name {SERVER_NAME}")
+    published_name = doc.get("name")
+    require(
+        published_name == SERVER_NAME or published_name in LEGACY_SERVER_NAMES,
+        f"Expected server name {SERVER_NAME} (or legacy {', '.join(LEGACY_SERVER_NAMES)})",
+    )
     require(doc.get("version") == version, f"server.json version does not match {tag}")
     description = doc.get("description")
     require(isinstance(description, str) and 1 <= len(description) <= 100,
@@ -222,7 +239,15 @@ def verify(tag: str, out_dir: Path, *, fetch_release=get_release, fetch=download
 
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "server.json"
-    out.write_bytes(original)
+    if published_name == SERVER_NAME:
+        out.write_bytes(original)
+    else:
+        # v0.1.8 and earlier releases carry the GitHub namespace in their
+        # published server.json. Everything else was verified above, so only
+        # the registry name changes; packages and SHA-256s stay as published.
+        doc["name"] = SERVER_NAME
+        out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        print(f"Rewrote server.json name {published_name} -> {SERVER_NAME}")
     return out
 
 

@@ -62,7 +62,8 @@ MCP Registry bundles (ZIP with root `manifest.json` 0.3) and checksums:
 - `solidexpress-mcp-<version>-macos-universal.mcpb` (+ `.sha256`)
 - `solidexpress-mcp-<version>-windows-x64.mcpb` (+ `.sha256`)
 - `server.json` — generated in the `publish` job after all platform
-  artifacts are downloaded (`name`: `io.github.solidexpress/solidexpress`,
+  artifacts are downloaded (`name`: `express.solid/solidexpress`; releases up to
+  v0.1.8 used `io.github.solidexpress/solidexpress`),
   one `registryType: mcpb` package per platform).
 
 Builders: `packaging/release/build_unified.py` and
@@ -82,9 +83,15 @@ gh workflow run publish-mcp-registry.yml -R solidexpress/solidexpress --ref main
 Add `-f dry_run=true` to verify without publishing. The workflow downloads
 `server.json` from that release, checks that all three bundles are publicly
 downloadable and match their checksums, validates the document with the
-Official MCP Registry, and authenticates with GitHub Actions OIDC. No additional
-repository secret is required. Rerunning with identical metadata accepts an
-existing identical registry version.
+Official MCP Registry, and authenticates as the `solid.express` domain with
+`mcp-publisher login http --domain solid.express`. The Ed25519 private key (hex
+seed) is the repository secret `MCP_REGISTRY_PRIVATE_KEY`; its public key is
+published at `https://solid.express/.well-known/mcp-registry-auth`
+(`v=MCPv1; k=ed25519; p=...`). The server is published as
+`express.solid/solidexpress`. If the release's `server.json` still carries the
+legacy name `io.github.solidexpress/solidexpress` (v0.1.8 and earlier), the
+preflight verifies it and rewrites only the `name` field before validation.
+Rerunning with identical metadata accepts an existing identical registry version.
 
 ## CI release (recommended)
 

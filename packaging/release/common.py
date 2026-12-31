@@ -27,7 +27,9 @@ ARCHIVE_EXT = {
 
 MCP_ENTRY = "tools/mcp/sx_mcp.py"
 
-SERVER_NAME = "io.github.solidexpress/solidexpress"
+SERVER_NAME = "express.solid/solidexpress"
+# Releases up to v0.1.8 published server.json under the GitHub namespace.
+LEGACY_SERVER_NAMES = ("io.github.solidexpress/solidexpress",)
 SERVER_TITLE = "SolidExpress"
 # server.schema.json description maxLength is 100.
 SERVER_DESCRIPTION = (

@@ -141,7 +141,7 @@ def test_mcpb_and_server_json() -> None:
         doc = json.loads(sj.read_text(encoding="utf-8"))
         if doc.get("$schema") != SCHEMA_URL:
             fail(f"$schema {doc.get('$schema')}")
-        if doc.get("name") != "io.github.solidexpress/solidexpress":
+        if doc.get("name") != "express.solid/solidexpress":
             fail(f"registry name {doc.get('name')}")
         pkgs = doc.get("packages") or []
         if len(pkgs) != 3:

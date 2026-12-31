@@ -88,6 +88,15 @@ class VerifyTests(unittest.TestCase):
 
     def test_verified_release_preserves_server_json(self):
         self.assertEqual(self.run_verify().read_bytes(), self.files["server.json"])
+        self.assertEqual(json.loads(self.files["server.json"])["name"], "express.solid/solidexpress")
+
+    def test_legacy_github_namespace_is_rewritten(self):
+        self.edit_doc(lambda d: d.update(name="io.github.solidexpress/solidexpress"))
+        published = json.loads(self.files["server.json"])
+        saved = json.loads(self.run_verify().read_bytes())
+        self.assertEqual(saved["name"], "express.solid/solidexpress")
+        published["name"] = "express.solid/solidexpress"
+        self.assertEqual(saved, published)
 
     def test_draft_release(self):
         self.release["draft"] = True
@@ -147,7 +156,7 @@ class VerifyTests(unittest.TestCase):
             self.run_verify(fetch_release=fetch_release)
         self.assertFalse((self.out / "server.json").exists())
 
-    def test_workflow_is_manual_and_uses_oidc(self):
+    def test_workflow_is_manual_and_uses_domain_login(self):
         text = (ROOT / ".github/workflows/publish-mcp-registry.yml").read_text()
         self.assertNotIn("\t", text)
         trigger = text.split("\non:\n", 1)[1].split("\npermissions:\n", 1)[0]
@@ -155,12 +164,19 @@ class VerifyTests(unittest.TestCase):
         for forbidden in ("\n  push:", "\n  pull_request:", "\n  release:", "\n  schedule:"):
             self.assertNotIn(forbidden, "\n" + trigger)
         for required in (
-            "id-token: write",
             "packaging/release/verify_mcp_registry.py",
-            'mcp-publisher" login github-oidc',
+            'mcp-publisher" login http --domain solid.express --private-key-file',
+            "MCP_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}",
+            "https://solid.express/.well-known/mcp-registry-auth",
             'mcp-publisher" publish --skip-existing',
+            'mcp-publisher" validate',
         ):
             self.assertIn(required, text)
+        for forbidden in ("id-token: write", "github-oidc", "--private-key ", "io.github.solidexpress"):
+            self.assertNotIn(forbidden, text)
+        # The private key is written to a mode-600 file, never put on a command line.
+        self.assertIn('printf \'%s\' "$MCP_PRIVATE_KEY" > "$key_file"', text)
+        self.assertNotIn("--private-key \"", text)
         try:
             import yaml  # type: ignore
             yaml.safe_load(text)
