@@ -32,38 +32,51 @@ static gp_Ax2 to_ax2(const Placement& p) {
 }
 
 TopoDS_Shape make_box(double dx, double dy, double dz, const Placement& p) {
-    return BRepPrimAPI_MakeBox(to_ax2(p), dx, dy, dz).Shape();
+    if (dx <= 0.0 || dy <= 0.0 || dz <= 0.0) return {};
+    BRepPrimAPI_MakeBox mk(to_ax2(p), dx, dy, dz);
+    return mk.Shape();
 }
 
 TopoDS_Shape make_cylinder(double radius, double height, const Placement& p) {
-    return BRepPrimAPI_MakeCylinder(to_ax2(p), radius, height).Shape();
+    if (radius <= 0.0 || height <= 0.0) return {};
+    BRepPrimAPI_MakeCylinder mk(to_ax2(p), radius, height);
+    return mk.Shape();
 }
 
 TopoDS_Shape make_sphere(double radius, const Placement& p) {
-    return BRepPrimAPI_MakeSphere(to_ax2(p), radius).Shape();
+    if (radius <= 0.0) return {};
+    BRepPrimAPI_MakeSphere mk(to_ax2(p), radius);
+    return mk.Shape();
 }
 
 TopoDS_Shape make_cone(double r1, double r2, double height, const Placement& p) {
-    return BRepPrimAPI_MakeCone(to_ax2(p), r1, r2, height).Shape();
+    if (height <= 0.0 || (r1 <= 0.0 && r2 <= 0.0)) return {};
+    BRepPrimAPI_MakeCone mk(to_ax2(p), r1, r2, height);
+    return mk.Shape();
 }
 
 TopoDS_Shape make_torus(double major_r, double minor_r, const Placement& p) {
-    return BRepPrimAPI_MakeTorus(to_ax2(p), major_r, minor_r).Shape();
+    if (major_r <= 0.0 || minor_r <= 0.0) return {};
+    BRepPrimAPI_MakeTorus mk(to_ax2(p), major_r, minor_r);
+    return mk.Shape();
 }
 
 double volume(const TopoDS_Shape& s) {
+    if (s.IsNull()) return 0.0;
     GProp_GProps props;
     BRepGProp::VolumeProperties(s, props);
     return props.Mass();
 }
 
 double area(const TopoDS_Shape& s) {
+    if (s.IsNull()) return 0.0;
     GProp_GProps props;
     BRepGProp::SurfaceProperties(s, props);
     return props.Mass();
 }
 
 std::array<double, 3> center_of_mass(const TopoDS_Shape& s) {
+    if (s.IsNull()) return {0, 0, 0};
     GProp_GProps props;
     BRepGProp::VolumeProperties(s, props);
     gp_Pnt c = props.CentreOfMass();
@@ -71,6 +84,7 @@ std::array<double, 3> center_of_mass(const TopoDS_Shape& s) {
 }
 
 TopoCounts count(const TopoDS_Shape& s) {
+    if (s.IsNull()) return {};
     // TopExp::MapShapes deduplicates shared subshapes (an edge belongs to two
     // faces but counts once), unlike TopExp_Explorer.
     auto unique_count = [&s](TopAbs_ShapeEnum kind) {

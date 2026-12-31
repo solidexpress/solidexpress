@@ -251,6 +251,11 @@ public:
     godot::String graph_add_import_step(const godot::String& path, double scale);
     // Import an STL mesh as a timeline BASE feature (uniform scale).
     godot::String graph_add_import_stl(const godot::String& path, double scale);
+    // Generic timeline feature (IfBlock/ForBlock/Transform/Hull/Polyhedron/…).
+    godot::String graph_add_feature(const godot::String& type, const godot::String& params_json,
+                                    const godot::String& name = godot::String());
+    // OpenSCAD .scad / .csg importer. Pass source text, or path when source is empty.
+    godot::Dictionary import_openscad(const godot::String& source, const godot::String& path);
     // Body-level boolean on the timeline. op: "fuse" | "cut" | "common".
     // Target keeps the result; tool feature's body is consumed on regenerate.
     godot::String graph_add_boolean(const godot::String& op, const godot::String& target_fid,
@@ -545,6 +550,13 @@ public:
     godot::Dictionary add_gear(const godot::Dictionary& params);
     godot::Dictionary build_planetary(const godot::Dictionary& params);
     godot::Dictionary gearbox_dims() const;
+    godot::Dictionary build_manifold(const godot::Dictionary& params);
+    godot::Dictionary check_manifold_channels(const godot::Dictionary& args);
+    godot::Dictionary manifold_dims() const;
+    godot::Dictionary insert_heat_set_insert(const godot::Dictionary& args);
+    godot::Dictionary insert_captive_nut(const godot::Dictionary& args);
+    godot::Dictionary catalog_fitting(const godot::String& id) const;
+    godot::Dictionary catalog_insert_and_mate(const godot::Dictionary& args);
     bool print_set_orientation(const godot::Variant& rot_or_face);
     godot::Dictionary generate_clearance_gauge(const godot::Dictionary& spec);
     godot::Dictionary measure_gauge_gaps();

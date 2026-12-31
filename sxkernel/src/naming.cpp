@@ -139,6 +139,7 @@ std::string quantized_key(const Signature& s, EntityKind kind) {
 }
 
 std::vector<Signature> signatures(const TopoDS_Shape& shape, EntityKind kind) {
+    if (shape.IsNull()) return {};
     sx::occt::ShapeIndexedMap map;
     TopExp::MapShapes(shape, occt_kind(kind), map);
     std::vector<Signature> out;

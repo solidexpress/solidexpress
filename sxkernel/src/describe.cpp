@@ -30,6 +30,7 @@
 #include "sx/entity.hpp"
 #include "sx/features.hpp"
 #include "sx/in_context.hpp"
+#include "sx/manifold.hpp"
 #include "sx/xref.hpp"
 #include "sx/joints.hpp"
 #include "sx/mates.hpp"
@@ -229,6 +230,16 @@ nlohmann::json feature_json(const Feature& f) {
     if (f.params.contains("source")) j["source"] = f.params["source"];
     if (f.params.contains("mode")) j["mode"] = f.params["mode"];
     if (f.params.contains("fit")) j["fit"] = f.params["fit"];
+    if (f.type == FeatureType::IfBlock) {
+        j["condition"] = f.params.value("condition", nlohmann::json(""));
+        j["evaluated_branch"] = f.params.value("last_branch", "");
+        j["condition_value"] = f.params.value("last_condition", 0.0);
+    }
+    if (f.type == FeatureType::ForBlock) {
+        j["var"] = f.params.value("var", f.params.value("variable", "i"));
+        j["combine"] = f.params.value("combine", "union");
+        j["iteration_count"] = f.params.value("last_iterations", 0);
+    }
     return j;
 }
 
@@ -523,6 +534,21 @@ nlohmann::json describe_document(const Document& doc, bool compact) {
     out["print_bed_edges"] = bed_e;
     out["printable_checklist"] = printable_checklist_json(make_printable_checklist(doc));
     out["materials"] = materials::list_json();
+    {
+        nlohmann::json man = nlohmann::json::object();
+        for (const auto& f : doc.graph().timeline()) {
+            if (!f.params.is_object() || !f.params.contains("recipe") ||
+                !f.params["recipe"].is_string() || f.params["recipe"].get<std::string>() != "manifold")
+                continue;
+            man["feature"] = f.id.str();
+            man["body"] = f.output_body.is_null() ? "" : f.output_body.str();
+            if (f.params.contains("ports")) man["ports"] = f.params["ports"];
+            if (f.params.contains("gallery_radius_mm") && f.params["gallery_radius_mm"].is_number())
+                man["gallery_radius_mm"] = f.params["gallery_radius_mm"].get<double>();
+            break;
+        }
+        if (!man.empty()) out["manifold"] = man;
+    }
     nlohmann::json xrefs = nlohmann::json::array();
     for (const auto& c : doc.contexts()) {
         xrefs.push_back({{"id", c.id.str()},
@@ -809,6 +835,53 @@ nlohmann::json verify_spec(const Document& doc, const nlohmann::json& spec) {
                         {"fits_bed", report.fits_bed},
                         {"thin_faces", thin},
                         {"digest", report.digest}};
+    }
+    if (spec.contains("manifold")) {
+        const auto& ms = spec["manifold"];
+        EntityId bid;
+        std::vector<ManifoldPort> ports;
+        for (const auto& f : doc.graph().timeline()) {
+            if (!f.params.is_object() || !f.params.contains("recipe") ||
+                !f.params["recipe"].is_string() || f.params["recipe"].get<std::string>() != "manifold")
+                continue;
+            bid = f.output_body;
+            if (f.params.contains("ports") && f.params["ports"].is_array()) {
+                for (const auto& pj : f.params["ports"]) {
+                    ManifoldPort p;
+                    p.name = pj.value("name", "");
+                    p.role = pj.value("role", "");
+                    p.thread = pj.value("thread", "");
+                    p.radius_mm = pj.value("radius_mm", 3.0);
+                    p.depth_mm = pj.value("depth_mm", 12.0);
+                    if (pj.contains("origin") && pj["origin"].is_array() && pj["origin"].size() >= 3)
+                        p.origin = {pj["origin"][0].get<double>(), pj["origin"][1].get<double>(),
+                                    pj["origin"][2].get<double>()};
+                    if (pj.contains("axis") && pj["axis"].is_array() && pj["axis"].size() >= 3)
+                        p.axis = {pj["axis"][0].get<double>(), pj["axis"][1].get<double>(),
+                                  pj["axis"][2].get<double>()};
+                    if (pj.contains("probe") && pj["probe"].is_array() && pj["probe"].size() >= 3)
+                        p.probe = {pj["probe"][0].get<double>(), pj["probe"][1].get<double>(),
+                                   pj["probe"][2].get<double>()};
+                    ports.push_back(p);
+                }
+            }
+            break;
+        }
+        ManifoldCheck chk;
+        const bool ran = !bid.is_null() &&
+                         check_manifold_channels(doc, bid, ports, doc.active_fit_profile().nozzle_mm,
+                                                 &chk, nullptr);
+        if (ms.contains("connected")) {
+            add("manifold.connected", chk.message.empty() ? "ports reach gallery" : chk.message,
+                ran && chk.connected == ms["connected"].get<bool>());
+        }
+        if (ms.contains("min_wall_mm")) {
+            add("manifold.min_wall", "wall to channel",
+                ran && chk.min_wall_mm + 1e-9 >= ms["min_wall_mm"].get<double>());
+        }
+        out["manifold"] = {{"connected", chk.connected},
+                           {"min_wall_mm", chk.min_wall_mm},
+                           {"code", chk.code}};
     }
     out["diffs"] = diffs;
     std::ostringstream en;

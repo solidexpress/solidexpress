@@ -1,0 +1,383 @@
+#include "ops.hpp"
+
+#include <BRepAlgoAPI_Common.hxx>
+#include <BRepAlgoAPI_Cut.hxx>
+#include <BRepAlgoAPI_Fuse.hxx>
+#include <TopTools_ListOfShape.hxx>
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+
+#include "sx/features.hpp"
+#include "sx/shape_utils.hpp"
+#include "sx/variables.hpp"
+
+using nlohmann::json;
+
+namespace sx::feature_ops {
+namespace {
+
+constexpr int kForCap = 1000;
+
+std::string strip_eq(std::string s) {
+    if (!s.empty() && s[0] == '=') s.erase(s.begin());
+    return s;
+}
+
+double eval_formula(const json& v, const std::map<std::string, double>& env, double def) {
+    if (v.is_number()) return v.get<double>();
+    if (v.is_boolean()) return v.get<bool>() ? 1.0 : 0.0;
+    if (!v.is_string()) return def;
+    std::string s = strip_eq(v.get<std::string>());
+    if (s.empty()) return def;
+    return eval_expression(s, env);
+}
+
+void stamp_nested(Feature& child, const EntityId& parent, int iter, int index) {
+    if (child.id.is_null()) {
+        child.id = EntityId::from_key(parent.str() + "#feat/" + std::to_string(index));
+    }
+    if (feature_creates_body(child) && child.output_body.is_null()) {
+        child.output_body =
+            EntityId::from_key(parent.str() + "#" + std::to_string(iter) + "/" + child.id.str());
+    }
+}
+
+void collect_produced(const Feature& child, std::vector<EntityId>* produced) {
+    if (!produced) return;
+    if (!child.output_body.is_null()) produced->push_back(child.output_body);
+    for (const auto& id : child.output_bodies) {
+        if (!id.is_null()) produced->push_back(id);
+    }
+}
+
+json rewrite_formulas(json node, const std::string& var) {
+    if (var.empty()) return node;
+    if (node.is_string()) {
+        std::string s = node.get<std::string>();
+        if (!s.empty() && s[0] != '=' && s.find(var) != std::string::npos) {
+            if (s.find('#') == std::string::npos && s.size() < 80) return json("=" + s);
+        }
+        return node;
+    }
+    if (node.is_array()) {
+        for (auto& x : node) x = rewrite_formulas(x, var);
+        return node;
+    }
+    if (node.is_object()) {
+        for (auto it = node.begin(); it != node.end(); ++it) {
+            if (it.key() == "then_steps" || it.key() == "else_steps" || it.key() == "steps" ||
+                it.key() == "type" || it.key() == "id" || it.key() == "name" ||
+                it.key() == "output_body" || it.key() == "output_bodies")
+                continue;
+            it.value() = rewrite_formulas(it.value(), var);
+        }
+    }
+    return node;
+}
+
+}  // namespace
+
+std::vector<Feature> features_from_steps(const json& steps) {
+    std::vector<Feature> out;
+    if (!steps.is_array()) return out;
+    for (const auto& j : steps) {
+        if (!j.is_object() || !j.contains("type") || !j["type"].is_string()) continue;
+        Feature f;
+        try {
+            f.type = feature_type_from_string(j["type"].get<std::string>());
+        } catch (...) {
+            continue;
+        }
+        if (j.contains("id") && j["id"].is_string()) {
+            try {
+                f.id = EntityId::from_string(j["id"].get<std::string>());
+            } catch (...) {
+            }
+        }
+        f.name = j.value("name", std::string(to_string(f.type)));
+        f.suppressed = j.value("suppressed", false);
+        f.params = j.value("params", json::object());
+        if (j.contains("output_body") && j["output_body"].is_string()) {
+            try {
+                f.output_body = EntityId::from_string(j["output_body"].get<std::string>());
+            } catch (...) {
+            }
+        }
+        if (j.contains("output_bodies") && j["output_bodies"].is_array()) {
+            for (const auto& s : j["output_bodies"]) {
+                if (!s.is_string()) continue;
+                try {
+                    f.output_bodies.push_back(EntityId::from_string(s.get<std::string>()));
+                } catch (...) {
+                }
+            }
+        }
+        out.push_back(std::move(f));
+    }
+    return out;
+}
+
+bool apply_nested_steps(ApplyCtx& ctx, const json& steps, const std::map<std::string, double>& env,
+                        int iter, std::vector<EntityId>* produced) {
+    auto children = features_from_steps(steps);
+    for (int i = 0; i < static_cast<int>(children.size()); ++i) {
+        Feature& child = children[static_cast<size_t>(i)];
+        if (child.suppressed) continue;
+        stamp_nested(child, ctx.feature.id, iter, i);
+        if (!ctx.graph.apply_feature(ctx.doc, child, env, ctx.err)) return false;
+        collect_produced(child, produced);
+    }
+    return true;
+}
+
+namespace {
+
+std::vector<TopoDS_Shape> shapes_of(Document& doc, const std::vector<EntityId>& ids) {
+    std::vector<TopoDS_Shape> out;
+    for (const auto& id : ids) {
+        const Body* b = doc.body(id);
+        if (b && !b->shape.IsNull()) out.push_back(b->shape);
+    }
+    return out;
+}
+
+void drop_bodies(Document& doc, const std::vector<EntityId>& ids, const EntityId& keep) {
+    for (const auto& id : ids) {
+        if (id == keep) continue;
+        if (doc.body(id)) doc.remove_body(id);
+    }
+}
+
+HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
+    HonestBoolean out;
+    if (shapes.empty()) return out;
+    if (shapes.size() == 1) {
+        out.shape = shapes[0];
+        return out;
+    }
+    TopoDS_Shape acc = shapes[0];
+    for (size_t i = 1; i < shapes.size(); ++i) {
+        HonestBoolean hb = HonestBoolean::fuse(acc, shapes[i]);
+        if (!HonestBoolean::usable(hb.shape)) {
+            BRepAlgoAPI_Fuse op;
+            TopTools_ListOfShape args, tools;
+            args.Append(acc);
+            tools.Append(shapes[i]);
+            op.SetArguments(args);
+            op.SetTools(tools);
+            op.Build();
+            if (!op.IsDone() || op.Shape().IsNull()) return hb;
+            hb.shape = op.Shape();
+            if (!HonestBoolean::usable(hb.shape)) return hb;
+        }
+        acc = hb.shape;
+        out = hb;
+    }
+    out.shape = acc;
+    return out;
+}
+
+HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shape>& tools) {
+    HonestBoolean out;
+    if (tools.empty()) {
+        out.shape = target;
+        return out;
+    }
+    BRepAlgoAPI_Cut op;
+    TopTools_ListOfShape args, tlist;
+    args.Append(target);
+    for (const auto& t : tools) tlist.Append(t);
+    op.SetArguments(args);
+    op.SetTools(tlist);
+    op.Build();
+    if (op.IsDone() && !op.Shape().IsNull() && HonestBoolean::usable(op.Shape())) {
+        out.shape = op.Shape();
+        return out;
+    }
+    TopoDS_Shape acc = target;
+    for (const auto& t : tools) {
+        HonestBoolean hb = HonestBoolean::cut(acc, t);
+        if (!HonestBoolean::usable(hb.shape)) return hb;
+        acc = hb.shape;
+        out = hb;
+    }
+    out.shape = acc;
+    return out;
+}
+
+HonestBoolean common_many(const std::vector<TopoDS_Shape>& shapes) {
+    HonestBoolean out;
+    if (shapes.empty()) return out;
+    TopoDS_Shape acc = shapes[0];
+    for (size_t i = 1; i < shapes.size(); ++i) {
+        BRepAlgoAPI_Common op(acc, shapes[i]);
+        TopoDS_Shape r = op.IsDone() ? op.Shape() : TopoDS_Shape{};
+        if (r.IsNull() || !HonestBoolean::usable(r)) {
+            out.result.state = ResultState::DidntConverge;
+            out.result.message = "boolean failed";
+            return out;
+        }
+        acc = r;
+    }
+    out.shape = acc;
+    return out;
+}
+
+}  // namespace
+
+HonestBoolean compound_fuse(const std::vector<TopoDS_Shape>& shapes) { return fuse_many(shapes); }
+
+HonestBoolean compound_cut(const TopoDS_Shape& target, const std::vector<TopoDS_Shape>& tools) {
+    return cut_many(target, tools);
+}
+
+HonestBoolean compound_common(const std::vector<TopoDS_Shape>& shapes) { return common_many(shapes); }
+
+bool apply_if_block(ApplyCtx& ctx) {
+    json raw_condition = ctx.feature.params.contains("condition") ? ctx.feature.params["condition"]
+                                                                  : ctx.params.value("condition", json(1));
+    double cond = 0.0;
+    try {
+        cond = eval_formula(raw_condition, ctx.env, 0.0);
+    } catch (const std::exception& e) {
+        return ctx.fail(std::string("if condition: ") + (e.what() ? e.what() : "eval failed"));
+    }
+    const bool take_then = cond != 0.0;
+    ctx.feature.params["last_branch"] = take_then ? "then" : "else";
+    ctx.feature.params["last_condition"] = cond;
+    // Copy by value: nlohmann json::value() returns a prvalue, and a mixed
+    // `?:` of two prvalues bound to `const json&` dangles on Apple Clang
+    // (lifetime is not extended the way GCC does). Nested then/else steps
+    // then SIGSEGV while iterating a freed array.
+    json steps = take_then ? ctx.feature.params.value("then_steps", json::array())
+                           : ctx.feature.params.value("else_steps", json::array());
+    std::vector<EntityId> produced;
+    if (!apply_nested_steps(ctx, steps, ctx.env, take_then ? 1 : 0, &produced)) return false;
+    auto shapes = shapes_of(ctx.doc, produced);
+    if (shapes.empty()) {
+        if (ctx.doc.body(ctx.feature.output_body)) ctx.doc.remove_body(ctx.feature.output_body);
+        return true;
+    }
+    HonestBoolean hb = fuse_many(shapes);
+    if (shapes.size() > 1 && !HonestBoolean::usable(hb.shape))
+        return ctx.fail("if_block combine failed");
+    TopoDS_Shape result = shapes.size() == 1 ? shapes[0] : hb.shape;
+    put_body(ctx.doc, ctx.feature.output_body, result, ctx.feature.name);
+    drop_bodies(ctx.doc, produced, ctx.feature.output_body);
+    return true;
+}
+
+bool apply_for_block(ApplyCtx& ctx) {
+    const json& p = ctx.feature.params;
+    const std::string var = p.value("var", p.value("variable", "i"));
+    if (var.empty()) return ctx.fail("for_block missing loop variable");
+    const std::string combine = p.value("combine", "union");
+    std::vector<double> values;
+    if (p.contains("list") && p["list"].is_array()) {
+        for (const auto& item : p["list"]) {
+            try {
+                values.push_back(eval_formula(item, ctx.env, 0.0));
+            } catch (const std::exception& e) {
+                return ctx.fail(std::string("for list: ") + e.what());
+            }
+        }
+    } else {
+        double start = 0, step = 1, end = 0;
+        try {
+            start = eval_formula(p.contains("start") ? p["start"] : json(0), ctx.env, 0);
+            step = eval_formula(p.contains("step") ? p["step"] : json(1), ctx.env, 1);
+            end = eval_formula(p.contains("end") ? p["end"] : json(0), ctx.env, 0);
+        } catch (const std::exception& e) {
+            return ctx.fail(std::string("for range: ") + e.what());
+        }
+        if (std::abs(step) < 1e-15) return ctx.fail("for_block step must be non-zero");
+        // OpenSCAD for(i = [start:step:end]) includes end when it lands exactly.
+        const int guard = kForCap + 2;
+        for (int n = 0; n < guard; ++n) {
+            const double v = start + step * static_cast<double>(n);
+            if (step > 0.0 && v > end + 1e-12) break;
+            if (step < 0.0 && v < end - 1e-12) break;
+            values.push_back(v);
+            if (static_cast<int>(values.size()) > kForCap)
+                return ctx.fail("for_block exceeds 1000 iterations");
+        }
+    }
+    if (static_cast<int>(values.size()) > kForCap)
+        return ctx.fail("for_block exceeds 1000 iterations");
+    ctx.feature.params["last_iterations"] = static_cast<int>(values.size());
+
+    json steps = p.value("steps", json::array());
+    steps = rewrite_formulas(steps, var);
+
+    std::vector<EntityId> all_produced;
+    std::vector<std::vector<EntityId>> per_iter;
+    for (int i = 0; i < static_cast<int>(values.size()); ++i) {
+        auto env = ctx.env;
+        env[var] = values[static_cast<size_t>(i)];
+        std::vector<EntityId> produced;
+        if (!apply_nested_steps(ctx, steps, env, i, &produced)) return false;
+        per_iter.push_back(produced);
+        all_produced.insert(all_produced.end(), produced.begin(), produced.end());
+    }
+
+    auto iter_shapes = [&](const std::vector<EntityId>& ids) { return shapes_of(ctx.doc, ids); };
+
+    if (combine == "separate_bodies") {
+        ctx.feature.output_bodies.clear();
+        for (const auto& ids : per_iter) {
+            auto sh = iter_shapes(ids);
+            if (sh.empty()) continue;
+            HonestBoolean hb = fuse_many(sh);
+            TopoDS_Shape s = sh.size() == 1 ? sh[0] : hb.shape;
+            if (s.IsNull()) continue;
+            EntityId bid = EntityId::from_key(ctx.feature.id.str() + "#iter/" +
+                                              std::to_string(static_cast<int>(ctx.feature.output_bodies.size())));
+            put_body(ctx.doc, bid, s, ctx.feature.name + " [" +
+                                         std::to_string(ctx.feature.output_bodies.size() + 1) + "]");
+            ctx.feature.output_bodies.push_back(bid);
+        }
+        if (!ctx.feature.output_bodies.empty()) {
+            ctx.feature.output_body = ctx.feature.output_bodies.front();
+        }
+        drop_bodies(ctx.doc, all_produced, ctx.feature.output_body);
+        return true;
+    }
+
+    std::vector<TopoDS_Shape> chunks;
+    for (const auto& ids : per_iter) {
+        auto sh = iter_shapes(ids);
+        if (sh.empty()) continue;
+        if (sh.size() == 1)
+            chunks.push_back(sh[0]);
+        else {
+            HonestBoolean hb = fuse_many(sh);
+            if (!HonestBoolean::usable(hb.shape)) return ctx.fail("for_block inner combine failed");
+            chunks.push_back(hb.shape);
+        }
+    }
+    if (chunks.empty()) {
+        if (ctx.doc.body(ctx.feature.output_body)) ctx.doc.remove_body(ctx.feature.output_body);
+        return true;
+    }
+    HonestBoolean hb;
+    if (combine == "cut_compound") {
+        if (chunks.size() == 1)
+            hb.shape = chunks[0];
+        else
+            hb = cut_many(chunks[0], std::vector<TopoDS_Shape>(chunks.begin() + 1, chunks.end()));
+        if (!HonestBoolean::usable(hb.shape) && chunks.size() > 1)
+            return ctx.fail("for_block cut_compound failed");
+    } else {
+        hb = fuse_many(chunks);
+        if (chunks.size() > 1 && !HonestBoolean::usable(hb.shape))
+            return ctx.fail("for_block union failed");
+        if (chunks.size() == 1) hb.shape = chunks[0];
+    }
+    put_body(ctx.doc, ctx.feature.output_body, hb.shape, ctx.feature.name);
+    drop_bodies(ctx.doc, all_produced, ctx.feature.output_body);
+    return true;
+}
+
+}  // namespace sx::feature_ops

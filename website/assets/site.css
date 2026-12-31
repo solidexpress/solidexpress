@@ -112,3 +112,9 @@ footer{text-align:center;color:var(--muted);padding:2rem 1.5rem;border-top:1px s
   main{padding-top:1.5rem}
 }
 @media (prefers-reduced-motion:reduce){.film,.film .play,.film .media video{transition:none}}
+
+/* MCP and customizer documentation */
+main pre{background:#0b111b;border:1px solid var(--border);border-radius:10px;padding:1rem;overflow-x:auto;line-height:1.5}
+main pre code{background:none;padding:0}
+main li code,main p code{overflow-wrap:anywhere}
+.panel>p{color:var(--muted);margin:.5rem 0}

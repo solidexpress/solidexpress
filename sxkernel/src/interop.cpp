@@ -19,6 +19,7 @@
 #include <TopExp_Explorer.hxx>
 #include <TopoDS_Shell.hxx>
 #include <TopoDS_Solid.hxx>
+#if !defined(SX_WASM_SLIM)
 #include <IFSelect_ReturnStatus.hxx>
 #include <IGESControl_Reader.hxx>
 #include <IGESControl_Writer.hxx>
@@ -27,6 +28,7 @@
 #include <STEPControl_Writer.hxx>
 #include <StlAPI_Reader.hxx>
 #include <StlAPI_Writer.hxx>
+#endif
 #include <TopExp.hxx>
 #include "sx/occt_types.hpp"
 #include <TopoDS.hxx>
@@ -102,6 +104,28 @@ TopoDS_Shape make_compound(const Document& doc) {
 
 }  // namespace
 
+#if defined(SX_WASM_SLIM)
+bool export_step(const Document&, const std::string&, std::string* err) {
+    set_err(err, "STEP export is not available in the slim customizer");
+    return false;
+}
+std::vector<EntityId> import_step(Document&, const std::string&, std::string* err) {
+    set_err(err, "STEP import is not available in the slim customizer");
+    return {};
+}
+bool export_iges(const Document&, const std::string&, std::string* err) {
+    set_err(err, "IGES export is not available in the slim customizer");
+    return false;
+}
+std::vector<EntityId> import_iges(Document&, const std::string&, std::string* err) {
+    set_err(err, "IGES import is not available in the slim customizer");
+    return {};
+}
+std::vector<EntityId> import_stl(Document&, const std::string&, std::string* err) {
+    set_err(err, "STL import is not available in the slim customizer");
+    return {};
+}
+#else
 bool export_step(const Document& doc, const std::string& path, std::string* err) {
     try {
         auto ids = doc.body_ids();
@@ -218,6 +242,7 @@ std::vector<EntityId> import_iges(Document& doc, const std::string& path, std::s
         return {};
     }
 }
+#endif
 
 namespace {
 
@@ -369,6 +394,7 @@ bool export_stl(const Document& doc, const std::string& path, bool binary, std::
     }
 }
 
+#if !defined(SX_WASM_SLIM)
 std::vector<EntityId> import_stl(Document& doc, const std::string& path, std::string* err) {
     try {
         TopoDS_Shape shape;
@@ -386,6 +412,7 @@ std::vector<EntityId> import_stl(Document& doc, const std::string& path, std::st
         return {};
     }
 }
+#endif
 
 TopoDS_Shape heal_shape(const TopoDS_Shape& shape, std::string* report) {
     if (shape.IsNull()) {
@@ -646,10 +673,10 @@ std::string rels_xml() {
            "</Relationships>";
 }
 
-bool write_3mf_zip(const std::string& path, const std::string& xml, std::string* err) {
+bool write_3mf_zip_bytes(const std::string& xml, std::string* bytes, std::string* err) {
     mz_zip_archive zip{};
-    if (!mz_zip_writer_init_file(&zip, path.c_str(), 0)) {
-        set_err(err, "cannot create " + path);
+    if (!mz_zip_writer_init_heap(&zip, 0, xml.size() + 4096)) {
+        set_err(err, "cannot create 3MF zip");
         return false;
     }
     auto add = [&](const char* name, const std::string& data) {
@@ -658,9 +685,30 @@ bool write_3mf_zip(const std::string& path, const std::string& xml, std::string*
     };
     bool ok = add("[Content_Types].xml", ctypes_xml()) && add("_rels/.rels", rels_xml()) &&
               add("3D/3dmodel.model", xml);
-    ok = ok && mz_zip_writer_finalize_archive(&zip) == MZ_TRUE;
+    void* p = nullptr;
+    size_t n = 0;
+    ok = ok && mz_zip_writer_finalize_heap_archive(&zip, &p, &n) == MZ_TRUE;
+    if (ok && p && n > 0 && bytes) bytes->assign(static_cast<char*>(p), n);
+    mz_free(p);
     mz_zip_writer_end(&zip);
     if (!ok) {
+        set_err(err, "3MF zip write failed");
+        return false;
+    }
+    if (err) err->clear();
+    return true;
+}
+
+bool write_3mf_zip(const std::string& path, const std::string& xml, std::string* err) {
+    std::string bytes;
+    if (!write_3mf_zip_bytes(xml, &bytes, err)) return false;
+    std::ofstream out(path, std::ios::binary);
+    if (!out) {
+        set_err(err, "cannot create " + path);
+        return false;
+    }
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    if (!out) {
         set_err(err, "3MF zip write failed");
         std::remove(path.c_str());
         return false;
@@ -865,7 +913,100 @@ bool export_3mf(const Document& doc, const std::string& path, std::string* err) 
                   << trsf_attr(objects[i].trsf) << "\"/>\n";
         }
         model << "  </build>\n</model>\n";
+        if (path.empty()) {
+            set_err(err, "empty 3MF path");
+            return false;
+        }
         return write_3mf_zip(path, model.str(), err);
+    } catch (const std::exception& e) {
+        set_err(err, std::string("3MF export: ") + e.what());
+        return false;
+    }
+}
+
+bool export_3mf_bytes(const Document& doc, std::string* bytes, std::string* err) {
+    try {
+        auto objects = collect_mf_objects(doc);
+        bool any = false;
+        for (const auto& o : objects) {
+            if (!o.mesh.indices.empty()) any = true;
+        }
+        if (!any) {
+            set_err(err, "no tessellated triangles to export");
+            return false;
+        }
+        const PrintSetup& ps = doc.print_setup();
+        auto identity = [](double x, double y, double z) {
+            return std::array<double, 3>{x, y, z};
+        };
+        if (doc.instances().empty()) {
+            for (const auto& o : objects) {
+                if (!mesh_edges_closed(o.mesh, identity, err)) return false;
+            }
+        }
+        std::vector<std::string> mat_names;
+        auto mat_index = [&](const std::string& name) -> int {
+            auto it = std::find(mat_names.begin(), mat_names.end(), name);
+            if (it != mat_names.end())
+                return static_cast<int>(std::distance(mat_names.begin(), it));
+            mat_names.push_back(name);
+            return static_cast<int>(mat_names.size() - 1);
+        };
+        for (const auto& o : objects) mat_index(o.material.empty() ? "Unspecified" : o.material);
+
+        std::ostringstream model;
+        model << std::setprecision(17);
+        model << model_header(ps);
+        model << "  <resources>\n";
+        model << "    <basematerials id=\"1\">\n";
+        for (const auto& name : mat_names) {
+            std::array<float, 3> col{0.66f, 0.67f, 0.70f};
+            for (const auto& o : objects) {
+                if ((o.material.empty() ? "Unspecified" : o.material) == name) {
+                    col = o.color;
+                    break;
+                }
+            }
+            model << "      <base name=\"" << xml_escape(name) << "\" displaycolor=\""
+                  << color_hex(col) << "\"/>\n";
+        }
+        model << "    </basematerials>\n";
+        model << "    <m:colorgroup id=\"2\">\n";
+        for (const auto& name : mat_names) {
+            std::array<float, 3> col{0.66f, 0.67f, 0.70f};
+            for (const auto& o : objects) {
+                if ((o.material.empty() ? "Unspecified" : o.material) == name) {
+                    col = o.color;
+                    break;
+                }
+            }
+            model << "      <m:color color=\"" << color_hex(col) << "\"/>\n";
+        }
+        model << "    </m:colorgroup>\n";
+        int oid = 3;
+        std::vector<int> object_ids;
+        object_ids.reserve(objects.size());
+        for (const auto& o : objects) {
+            if (o.mesh.indices.empty()) {
+                object_ids.push_back(-1);
+                continue;
+            }
+            const int pi = mat_index(o.material.empty() ? "Unspecified" : o.material);
+            model << "    <object id=\"" << oid << "\" type=\"model\" name=\""
+                  << xml_escape(o.name) << "\" pid=\"1\" pindex=\"" << pi << "\">\n";
+            write_mesh_xml(model, o.mesh);
+            model << "    </object>\n";
+            object_ids.push_back(oid);
+            ++oid;
+        }
+        model << "  </resources>\n  <build>\n";
+        for (size_t i = 0; i < objects.size(); ++i) {
+            if (object_ids[i] < 0) continue;
+            model << "    <item objectid=\"" << object_ids[i] << "\" transform=\""
+                  << trsf_attr(objects[i].trsf) << "\"/>\n";
+        }
+        model << "  </build>\n</model>\n";
+        return write_3mf_zip_bytes(model.str(), bytes, err);
     } catch (const std::exception& e) {
         set_err(err, std::string("3MF export: ") + e.what());
         return false;
@@ -946,26 +1087,9 @@ bool export_3mf_for_body(const Document& doc, const EntityId& body, const std::s
             "<Relationship Target=\"/3D/3dmodel.model\" Id=\"rel0\" "
             "Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\"/>"
             "</Relationships>";
-        mz_zip_archive zip{};
-        if (!mz_zip_writer_init_file(&zip, path.c_str(), 0)) {
-            set_err(err, "cannot create " + path);
-            return false;
-        }
-        auto add = [&](const char* name, const std::string& data) {
-            return mz_zip_writer_add_mem(&zip, name, data.data(), data.size(),
-                                         MZ_DEFAULT_COMPRESSION) == MZ_TRUE;
-        };
-        bool ok = add("[Content_Types].xml", ctypes) && add("_rels/.rels", rels) &&
-                  add("3D/3dmodel.model", xml);
-        ok = ok && mz_zip_writer_finalize_archive(&zip) == MZ_TRUE;
-        mz_zip_writer_end(&zip);
-        if (!ok) {
-            set_err(err, "3MF zip write failed");
-            std::remove(path.c_str());
-            return false;
-        }
-        if (err) err->clear();
-        return true;
+        (void)ctypes;
+        (void)rels;
+        return write_3mf_zip(path, xml, err);
     } catch (const std::exception& e) {
         set_err(err, std::string("3MF export: ") + e.what());
         return false;

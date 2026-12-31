@@ -14,7 +14,9 @@ struct EntityId {
     std::array<uint8_t, 16> bytes{};
 
     static EntityId generate();                    // random v4 UUID
-    static EntityId from_string(const std::string& s);  // parses canonical hex form
+    static EntityId from_string(const std::string& s);  // UUID, or scoped key (hashed)
+    // Deterministic UUID from an arbitrary key (Foundation-4 scoped ids).
+    static EntityId from_key(const std::string& key);
     std::string str() const;                       // "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
 
     bool is_null() const;

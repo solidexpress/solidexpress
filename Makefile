@@ -77,6 +77,7 @@ test-tools:
 	python3 tools/test_check_rung14.py
 	python3 tools/test_check_rung15.py
 	python3 tools/test_check_rung16.py
+	python3 tools/test_check_rung17.py
 	python3 tools/test_state_snapshot.py
 	python3 tools/test_sx_exact.py
 	python3 tools/lint_suites.py

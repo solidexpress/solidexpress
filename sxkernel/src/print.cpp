@@ -45,7 +45,7 @@
 #include "sx/print_profile.hpp"
 #include "sx/tessellate.hpp"
 
-#include <simcore.h>
+#include "sx/simcore_link.hpp"
 
 namespace sx {
 namespace {

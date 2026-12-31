@@ -1,0 +1,4 @@
+script=tests/run_openscad_import_tests.gd
+tier=ci
+timeout=90
+render=dummy

@@ -2,6 +2,8 @@
 
 #include <miniz.h>
 
+#include <cstddef>
+
 #include <BRepBuilderAPI_Copy.hxx>
 #include <type_traits>
 
@@ -28,12 +30,7 @@ namespace sx {
 
 static constexpr int kFormatVersion = 1;
 
-bool save_sxp(const Document& doc, const std::string& path, std::string* err) {
-    mz_zip_archive zip{};
-    if (!mz_zip_writer_init_file(&zip, path.c_str(), 0)) {
-        if (err) *err = "cannot create " + path;
-        return false;
-    }
+static bool fill_sxp_zip(const Document& doc, mz_zip_archive& zip) {
     auto add = [&](const std::string& name, const std::string& data) {
         return mz_zip_writer_add_mem(&zip, name.c_str(), data.data(), data.size(),
                                      MZ_DEFAULT_COMPRESSION) == MZ_TRUE;
@@ -140,9 +137,36 @@ bool save_sxp(const Document& doc, const std::string& path, std::string* err) {
         ok = ok && add("print_profiles.json", pj.dump(2));
     }
     ok = ok && add("manifest.json", manifest.dump(2));
+    return ok;
+}
+
+bool save_sxp(const Document& doc, const std::string& path, std::string* err) {
+    mz_zip_archive zip{};
+    if (!mz_zip_writer_init_file(&zip, path.c_str(), 0)) {
+        if (err) *err = "cannot create " + path;
+        return false;
+    }
+    bool ok = fill_sxp_zip(doc, zip);
     ok = ok && mz_zip_writer_finalize_archive(&zip) == MZ_TRUE;
     mz_zip_writer_end(&zip);
     if (!ok && err) *err = "zip write failed for " + path;
+    return ok;
+}
+
+bool save_sxp_to_memory(const Document& doc, std::string* bytes, std::string* err) {
+    mz_zip_archive zip{};
+    if (!mz_zip_writer_init_heap(&zip, 0, 256 * 1024)) {
+        if (err) *err = "cannot create .sxp";
+        return false;
+    }
+    bool ok = fill_sxp_zip(doc, zip);
+    void* p = nullptr;
+    size_t n = 0;
+    ok = ok && mz_zip_writer_finalize_heap_archive(&zip, &p, &n) == MZ_TRUE;
+    if (ok && p && n > 0 && bytes) bytes->assign(static_cast<char*>(p), n);
+    mz_free(p);
+    mz_zip_writer_end(&zip);
+    if (!ok && err) *err = "zip write failed";
     return ok;
 }
 
@@ -161,16 +185,7 @@ static std::string read_entry(mz_zip_archive& zip, const std::string& name, bool
     return data;
 }
 
-bool load_sxp(Document& doc, const std::string& path, std::string* err) {
-    mz_zip_archive zip{};
-    if (!mz_zip_reader_init_file(&zip, path.c_str(), 0)) {
-        if (err) *err = "cannot open " + path;
-        return false;
-    }
-    struct Closer {
-        mz_zip_archive* z;
-        ~Closer() { mz_zip_reader_end(z); }
-    } closer{&zip};
+static bool load_sxp_zip(Document& doc, mz_zip_archive& zip, std::string* err) {
 
     bool found = false;
     std::string manifest_text = read_entry(zip, "manifest.json", &found);
@@ -475,6 +490,32 @@ bool load_sxp(Document& doc, const std::string& path, std::string* err) {
         if (!card->notes.empty()) doc.cards().set_notes(card->id, card->notes);
     }
     return true;
+}
+
+bool load_sxp(Document& doc, const std::string& path, std::string* err) {
+    mz_zip_archive zip{};
+    if (!mz_zip_reader_init_file(&zip, path.c_str(), 0)) {
+        if (err) *err = "cannot open " + path;
+        return false;
+    }
+    struct Closer {
+        mz_zip_archive* z;
+        ~Closer() { mz_zip_reader_end(z); }
+    } closer{&zip};
+    return load_sxp_zip(doc, zip, err);
+}
+
+bool load_sxp_from_memory(Document& doc, const void* data, std::size_t n, std::string* err) {
+    mz_zip_archive zip{};
+    if (!data || n == 0 || !mz_zip_reader_init_mem(&zip, data, n, 0)) {
+        if (err) *err = "cannot parse .sxp";
+        return false;
+    }
+    struct Closer {
+        mz_zip_archive* z;
+        ~Closer() { mz_zip_reader_end(z); }
+    } closer{&zip};
+    return load_sxp_zip(doc, zip, err);
 }
 
 bool insert_sxp(Document& dest, const std::string& path,

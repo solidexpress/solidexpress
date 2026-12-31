@@ -4,6 +4,7 @@
 #include <cmath>
 #include <functional>
 #include <stdexcept>
+#include <vector>
 
 namespace sx {
 namespace {
@@ -11,7 +12,7 @@ namespace {
 using Lookup = std::function<double(const std::string&)>;
 
 bool is_ident_start(unsigned char c) {
-    return std::isalpha(c) || c == '_';
+    return std::isalpha(c) || c == '_' || c == '$';
 }
 
 bool is_ident_cont(unsigned char c) {
@@ -119,14 +120,194 @@ struct Parser {
         error("unknown unit");
     }
 
+    double call_fn(const std::string& name, const std::vector<double>& a) {
+        auto need = [&](size_t n) {
+            if (a.size() < n) error(name + ": too few arguments");
+        };
+        const double deg = 3.14159265358979323846 / 180.0;
+        if (name == "sin") {
+            need(1);
+            return std::sin(a[0] * deg);
+        }
+        if (name == "cos") {
+            need(1);
+            return std::cos(a[0] * deg);
+        }
+        if (name == "tan") {
+            need(1);
+            return std::tan(a[0] * deg);
+        }
+        if (name == "asin") {
+            need(1);
+            return std::asin(a[0]) / deg;
+        }
+        if (name == "acos") {
+            need(1);
+            return std::acos(a[0]) / deg;
+        }
+        if (name == "atan") {
+            need(1);
+            return std::atan(a[0]) / deg;
+        }
+        if (name == "atan2") {
+            need(2);
+            return std::atan2(a[0], a[1]) / deg;
+        }
+        if (name == "abs") {
+            need(1);
+            return std::fabs(a[0]);
+        }
+        if (name == "sign") {
+            need(1);
+            return a[0] < 0 ? -1.0 : (a[0] > 0 ? 1.0 : 0.0);
+        }
+        if (name == "floor") {
+            need(1);
+            return std::floor(a[0]);
+        }
+        if (name == "ceil") {
+            need(1);
+            return std::ceil(a[0]);
+        }
+        if (name == "round") {
+            need(1);
+            return std::round(a[0]);
+        }
+        if (name == "sqrt") {
+            need(1);
+            return std::sqrt(a[0]);
+        }
+        if (name == "pow") {
+            need(2);
+            return std::pow(a[0], a[1]);
+        }
+        if (name == "exp") {
+            need(1);
+            return std::exp(a[0]);
+        }
+        if (name == "ln" || name == "log") {
+            need(1);
+            return std::log(a[0]);
+        }
+        if (name == "log10") {
+            need(1);
+            return std::log10(a[0]);
+        }
+        if (name == "hypot") {
+            need(2);
+            return std::hypot(a[0], a[1]);
+        }
+        if (name == "min") {
+            if (a.empty()) error("min: too few arguments");
+            double m = a[0];
+            for (size_t k = 1; k < a.size(); ++k) m = std::min(m, a[k]);
+            return m;
+        }
+        if (name == "max") {
+            if (a.empty()) error("max: too few arguments");
+            double m = a[0];
+            for (size_t k = 1; k < a.size(); ++k) m = std::max(m, a[k]);
+            return m;
+        }
+        if (name == "len") {
+            return static_cast<double>(a.size());
+        }
+        error("unknown function: " + name);
+    }
+
     double parse() {
         skip();
         if (i >= s.size()) error("empty input");
-        double v = expr();
+        double v = ternary();
         std::string u = try_unit();
         if (!u.empty()) v = apply_unit(v, u);
         skip();
         if (i != s.size()) error("unexpected trailing input");
+        return v;
+    }
+
+    bool match_op(const char* op) {
+        skip();
+        size_t n = 0;
+        while (op[n]) ++n;
+        if (i + n > s.size()) return false;
+        for (size_t k = 0; k < n; ++k) {
+            if (s[i + k] != op[k]) return false;
+        }
+        i += n;
+        return true;
+    }
+
+    double ternary() {
+        double c = or_expr();
+        skip();
+        if (i < s.size() && s[i] == '?') {
+            ++i;
+            double a = ternary();
+            skip();
+            if (i >= s.size() || s[i] != ':') error("expected ':'");
+            ++i;
+            double b = ternary();
+            return c != 0.0 ? a : b;
+        }
+        return c;
+    }
+
+    double or_expr() {
+        double v = and_expr();
+        for (;;) {
+            size_t save = i;
+            if (!match_op("||")) {
+                i = save;
+                break;
+            }
+            double r = and_expr();
+            v = (v != 0.0 || r != 0.0) ? 1.0 : 0.0;
+        }
+        return v;
+    }
+
+    double and_expr() {
+        double v = cmp();
+        for (;;) {
+            size_t save = i;
+            if (!match_op("&&")) {
+                i = save;
+                break;
+            }
+            double r = cmp();
+            v = (v != 0.0 && r != 0.0) ? 1.0 : 0.0;
+        }
+        return v;
+    }
+
+    double cmp() {
+        double v = expr();
+        skip();
+        if (i + 1 < s.size() && s[i] == '=' && s[i + 1] == '=') {
+            i += 2;
+            return v == expr() ? 1.0 : 0.0;
+        }
+        if (i + 1 < s.size() && s[i] == '!' && s[i + 1] == '=') {
+            i += 2;
+            return v != expr() ? 1.0 : 0.0;
+        }
+        if (i + 1 < s.size() && s[i] == '<' && s[i + 1] == '=') {
+            i += 2;
+            return v <= expr() ? 1.0 : 0.0;
+        }
+        if (i + 1 < s.size() && s[i] == '>' && s[i + 1] == '=') {
+            i += 2;
+            return v >= expr() ? 1.0 : 0.0;
+        }
+        if (i < s.size() && s[i] == '<') {
+            ++i;
+            return v < expr() ? 1.0 : 0.0;
+        }
+        if (i < s.size() && s[i] == '>') {
+            ++i;
+            return v > expr() ? 1.0 : 0.0;
+        }
         return v;
     }
 
@@ -161,6 +342,11 @@ struct Parser {
                 double d = factor();
                 if (d == 0.0) error("division by zero");
                 v /= d;
+            } else if (i < s.size() && s[i] == '%') {
+                ++i;
+                double d = factor();
+                if (d == 0.0) error("division by zero");
+                v = std::fmod(v, d);
             } else
                 break;
         }
@@ -170,6 +356,10 @@ struct Parser {
 
     double factor() {
         skip();
+        if (i < s.size() && s[i] == '!') {
+            ++i;
+            return factor() == 0.0 ? 1.0 : 0.0;
+        }
         if (i < s.size() && s[i] == '-') {
             ++i;
             return -factor();
@@ -178,7 +368,13 @@ struct Parser {
             ++i;
             return factor();
         }
-        return primary();
+        double v = primary();
+        skip();
+        if (i < s.size() && s[i] == '^') {
+            ++i;
+            v = std::pow(v, factor());
+        }
+        return v;
     }
 
     double number_token() {
@@ -267,7 +463,34 @@ struct Parser {
                 ++i;
                 while (i < s.size() && is_ident_cont(static_cast<unsigned char>(s[i]))) ++i;
             }
-            return lookup(s.substr(start, i - start));
+            const std::string name = s.substr(start, i - start);
+            skip();
+            if (i < s.size() && s[i] == '(') {
+                ++i;
+                std::vector<double> args;
+                skip();
+                if (i < s.size() && s[i] != ')') {
+                    args.push_back(ternary());
+                    for (;;) {
+                        skip();
+                        if (i < s.size() && s[i] == ',') {
+                            ++i;
+                            args.push_back(ternary());
+                        } else
+                            break;
+                    }
+                }
+                skip();
+                if (i >= s.size() || s[i] != ')') error("expected ')'");
+                ++i;
+                return call_fn(name, args);
+            }
+            if (name == "true" || name == "PI" || name == "pi") {
+                if (name == "true") return 1.0;
+                return 3.14159265358979323846;
+            }
+            if (name == "false") return 0.0;
+            return lookup(name);
         }
 
         error("unexpected character");

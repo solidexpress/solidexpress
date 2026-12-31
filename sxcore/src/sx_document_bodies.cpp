@@ -447,6 +447,9 @@ static Dictionary material_to_dict(const sx::materials::Material& m) {
     d["standard"] = to_gd(m.standard);
     d["youngs_modulus_mpa"] = m.youngs_modulus_mpa;
     d["poissons_ratio"] = m.poissons_ratio;
+    d["yield_strength_mpa"] = m.yield_strength_mpa;
+    d["ultimate_strength_mpa"] = m.ultimate_strength_mpa;
+    if (m.sigma_t_xy_mpa) d["sigma_t_xy_mpa"] = *m.sigma_t_xy_mpa;
     d["source"] = to_gd(m.source);
     if (m.hdt_c) d["hdt_c"] = *m.hdt_c;
     if (m.e_xy_mpa) d["E_xy"] = *m.e_xy_mpa;

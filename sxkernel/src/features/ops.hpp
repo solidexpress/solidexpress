@@ -106,7 +106,32 @@ bool apply_clearance_gauge(ApplyCtx& ctx);
 bool apply_split_body(ApplyCtx& ctx);
 bool apply_text(ApplyCtx& ctx);
 bool apply_snap_tab(ApplyCtx& ctx);
+bool apply_heat_set_insert(ApplyCtx& ctx);
+bool apply_captive_nut(ApplyCtx& ctx);
 bool apply_print_connector(ApplyCtx& ctx);
+bool apply_if_block(ApplyCtx& ctx);
+bool apply_for_block(ApplyCtx& ctx);
+bool apply_transform(ApplyCtx& ctx);
+bool apply_hull(ApplyCtx& ctx);
+bool apply_polyhedron(ApplyCtx& ctx);
+bool apply_region_boolean(ApplyCtx& ctx);
+
+// Nested child steps stored as JSON feature objects (If/For/Transform/Hull).
+std::vector<Feature> features_from_steps(const nlohmann::json& steps);
+bool apply_nested_steps(ApplyCtx& ctx, const nlohmann::json& steps,
+                        const std::map<std::string, double>& env, int iter,
+                        std::vector<EntityId>* produced);
+
+// Twisted / tapered extrude via ThruSections. Returns null when twist==0
+// and both scales == 1 (caller keeps the straight prism).
+TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& travel,
+                                   double twist_deg, double scale_x, double scale_y);
+
+// 2D / 3D convex hull helpers (no GPL deps).
+TopoDS_Shape convex_hull_2d(const std::vector<gp_Pnt>& pts);
+TopoDS_Shape convex_hull_3d(const std::vector<gp_Pnt>& pts);
+std::vector<gp_Pnt> shape_vertices(const TopoDS_Shape& s);
+TopoDS_Wire first_wire(const TopoDS_Shape& s);
 
 inline constexpr double k_hole_nudge = 1.0;
 inline constexpr double k_hole_through = 1e6;
@@ -165,6 +190,10 @@ struct HonestBoolean {
     static bool fuse_keeps(const TopoDS_Shape& body, const TopoDS_Shape& tool,
                            const TopoDS_Shape& fused);
 };
+HonestBoolean compound_fuse(const std::vector<TopoDS_Shape>& shapes);
+HonestBoolean compound_cut(const TopoDS_Shape& target,
+                           const std::vector<TopoDS_Shape>& tools);
+HonestBoolean compound_common(const std::vector<TopoDS_Shape>& shapes);
 inline gp_Pnt sketch_uv_to_3d(const SketchPlane& pl, double u, double v) {
     return gp_Pnt(pl.origin[0] + pl.x_dir[0] * u + pl.y_dir[0] * v,
                   pl.origin[1] + pl.x_dir[1] * u + pl.y_dir[1] * v,

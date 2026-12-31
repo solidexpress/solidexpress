@@ -147,6 +147,11 @@ RUNG16_ROWS = [
     "p16_build", "p16_ratio", "p16_sweep", "p16_clearance", "p16_overhangs", "p16_export",
 ]
 
+# Rung-17 threaded manifold (CLI walk index 18).
+RUNG17_ROWS = [
+    "p17_build", "p17_pockets", "p17_fittings", "p17_channels", "p17_hoop", "p17_export",
+]
+
 # Simulator Stage A.
 SIM_A_ROWS = [
     "c_sim_chrome", "c_sim_vase", "c_sim_poses", "c_sim_drop", "c_sim_flap",
@@ -322,6 +327,14 @@ _RUNG_SPEC = {
         "report_title": "rung-16 walk",
         "checkpoint_after": (),
     },
+    "rung17": {
+        "checker": "check_rung17.py",
+        "checkpoints": {2: "manifold.sxp"},
+        "canonical": RUNG17_ROWS,
+        "chunk_start": checkpoint_reload,
+        "report_title": "rung-17 walk",
+        "checkpoint_after": (),
+    },
 }
 
 
@@ -387,4 +400,5 @@ RUNG13: Rung | None = None
 RUNG14: Rung | None = None
 RUNG15: Rung | None = None
 RUNG16: Rung | None = None
+RUNG17: Rung | None = None
 SIM_A: Rung | None = None

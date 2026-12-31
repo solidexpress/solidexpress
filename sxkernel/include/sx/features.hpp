@@ -89,7 +89,21 @@ enum class FeatureType {
                 //          stroke_mm, origin, x_dir, y_dir, face,
                 //          cylinder_radius, cylinder_axis}
                 // raise/cut modify target; flush output_body = inlay
+    IfBlock,    // params: {condition: formula, then_steps: [...], else_steps?: [...]}
+                // output_body = combined result of the taken branch
+    ForBlock,   // params: {var, start, step, end} OR {var, list: [...]},
+                //          combine: union|cut_compound|separate_bodies,
+                //          steps: [child features], cap 1000
+    Transform,  // params: {matrix: 16-float row-major 4x4, target? | steps?}
+    Hull,       // params: {dim: "2d"|"3d", targets?: [fid], steps?: [...]}
+    Polyhedron, // params: {vertices: [[x,y,z],...], faces: [[i,j,k],...]}
+    RegionBoolean, // 2D union|difference|intersection|offset on planar faces
+                   // params: {op, targets?: [fid], steps?: [...],
+                   //          r?: offset radius, delta?: offset delta}
 };
+
+// True when this feature mints output_body (or would, given current params).
+bool feature_creates_body(const Feature& f);
 
 const char* to_string(FeatureType t);
 FeatureType feature_type_from_string(const std::string& s);
@@ -117,7 +131,7 @@ struct FeatureTypeInfo {
 };
 
 extern const FeatureTypeInfo kFeatureTypes[];
-inline constexpr int kFeatureTypeCount = 38;
+inline constexpr int kFeatureTypeCount = 44;
 
 class FeatureGraph {
 public:
@@ -171,6 +185,10 @@ public:
     // replays the timeline. On failure, err names the offending feature and
     // the document is left with features applied up to that point.
     bool regenerate(Document& doc, std::string* err = nullptr);
+
+    // Apply one feature (timeline row or nested If/For child) against `env`.
+    bool apply_feature(Document& doc, Feature& f, const std::map<std::string, double>& env,
+                       std::string* err = nullptr);
 
     nlohmann::json to_json() const;
     static FeatureGraph from_json(const nlohmann::json& j);

@@ -16,6 +16,8 @@ var _split: CommandSplit
 var _text: CommandText
 var _printx: CommandPrint
 var _gear: CommandGear
+var _openscad: CommandOpenscad
+var _manifold: CommandManifold
 
 
 func bind(owner: CommandBus) -> void:
@@ -39,6 +41,10 @@ func bind(owner: CommandBus) -> void:
 	_printx.bind(bus)
 	_gear = CommandGear.new()
 	_gear.bind(bus)
+	_openscad = CommandOpenscad.new()
+	_openscad.bind(bus)
+	_manifold = CommandManifold.new()
+	_manifold.bind(bus)
 
 
 func _r(name: String, ctx: String, undo: String, apply: String, schema: Array = [], desc: String = "") -> void:
@@ -381,6 +387,8 @@ func _import(args: Dictionary) -> Dictionary:
 	var ids: PackedStringArray
 	if path.to_lower().ends_with(".stl"):
 		ids = doc.import_stl(path)
+	elif path.to_lower().ends_with(".scad") or path.to_lower().ends_with(".csg"):
+		return bus.run("import.openscad", {"path": path})
 	elif path.to_lower().ends_with(".dxf"):
 		var fid := str(doc.import_dxf(path)) if doc.has_method("import_dxf") else ""
 		if fid == "":
