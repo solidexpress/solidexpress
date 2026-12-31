@@ -537,7 +537,7 @@ nlohmann::json describe_document(const Document& doc, bool compact) {
     {
         nlohmann::json man = nlohmann::json::object();
         for (const auto& f : doc.graph().timeline()) {
-            if (f.params.value("recipe", "") != "manifold") continue;
+            if (!f.params.is_object() || f.params.value("recipe", "") != "manifold") continue;
             man["feature"] = f.id.str();
             man["body"] = f.output_body.is_null() ? "" : f.output_body.str();
             if (f.params.contains("ports")) man["ports"] = f.params["ports"];
@@ -838,7 +838,7 @@ nlohmann::json verify_spec(const Document& doc, const nlohmann::json& spec) {
         EntityId bid;
         std::vector<ManifoldPort> ports;
         for (const auto& f : doc.graph().timeline()) {
-            if (f.params.value("recipe", "") != "manifold") continue;
+            if (!f.params.is_object() || f.params.value("recipe", "") != "manifold") continue;
             bid = f.output_body;
             if (f.params.contains("ports") && f.params["ports"].is_array()) {
                 for (const auto& pj : f.params["ports"]) {
