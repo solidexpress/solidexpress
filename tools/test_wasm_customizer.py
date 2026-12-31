@@ -84,9 +84,11 @@ def worker_ui_smoke() -> None:
     index = (web / "index.html").read_text(encoding="utf-8")
     app = (web / "customizer-app.js").read_text(encoding="utf-8")
     worker = (web / "worker.js").read_text(encoding="utf-8")
-    for needle in ("customizer-app.js", "worker.js", "Load sample", "Regenerate 3MF"):
+    for needle in ("customizer-app.js", "Load sample", "Regenerate 3MF"):
         if needle not in index:
             raise SystemExit(f"FAIL: index.html missing {needle}")
+    if "worker.js" not in app:
+        raise SystemExit("FAIL: customizer-app.js does not spawn worker.js")
     for msg in ("load_sxp", "get_schema", "customize_3mf", "cancel"):
         if msg not in worker:
             raise SystemExit(f"FAIL: worker.js missing protocol {msg}")
