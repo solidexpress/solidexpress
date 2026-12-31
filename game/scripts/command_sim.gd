@@ -49,6 +49,8 @@ func bind(owner: CommandBus) -> void:
 				bus._arg("pressure_mpa", "number"),
 				bus._arg("radius_mm", "length", "mm"),
 				bus._arg("thickness_mm", "length", "mm"),
+				bus._arg("material", "text"),
+				bus._arg("yield_mpa", "number"),
 			], "Thin-wall hoop stress p r / t")
 	bus._register("sim.quick.beam", "Model", "sim.quick.beam", "none",
 			Callable(self, "_beam"), [
@@ -157,9 +159,25 @@ func _hoop(args: Dictionary) -> Dictionary:
 	var doc = _doc()
 	if doc == null:
 		return bus.refuse("sim.quick.hoop", "no document", {"code": "sim.no_document"})
+	var yield_mpa := float(args.get("yield_mpa", 0.0))
+	var mat := str(args.get("material", "PETG"))
+	if yield_mpa <= 0.0 and doc != null:
+		for m in doc.material_list():
+			if str(m.get("name", "")).to_lower() == mat.to_lower() or str(m.get("id", "")).to_lower() == mat.to_lower():
+				yield_mpa = float(m.get("yield_strength_mpa", 0.0))
+				if yield_mpa <= 0.0:
+					yield_mpa = float(m.get("sigma_t_xy_mpa", m.get("sigma_t", 0.0)))
+				break
+		if yield_mpa <= 0.0:
+			yield_mpa = 50.0 if mat.to_lower() in ["petg", "pla"] else 0.0
 	var r: Dictionary = doc.sim_quick_hoop(
 			float(args.get("pressure_mpa", 1.0)), float(args.get("radius_mm", 10.0)),
 			float(args.get("thickness_mm", 1.0)))
+	var stress := float(r.get("value", 0.0))
+	if yield_mpa > 0.0 and stress > 0.0:
+		r["yield_mpa"] = yield_mpa
+		r["safety_factor"] = yield_mpa / stress
+		r["material"] = mat
 	return bus._ok(r)
 
 
