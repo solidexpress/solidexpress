@@ -112,5 +112,6 @@ if(SX_BUILD_TESTS)
 endif()
 
 if(MSVC)
-  target_link_libraries(sxkernel PUBLIC legacy_stdio_definitions.lib)
+  # Rust's Windows synchronization functions are provided by Synchronization.lib.
+  target_link_libraries(sxkernel PUBLIC legacy_stdio_definitions.lib synchronization.lib)
 endif()

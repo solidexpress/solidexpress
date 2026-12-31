@@ -104,7 +104,7 @@ jobs:
       LD_LIBRARY_PATH: /opt/occt-8.0.1/lib
       OCCT_PREFIX: /opt/occt-8.0.1
       SX_CONFIRM_DIR: ${{ github.workspace }}/build/confirm
-      SX_WALK_JOBS: "1"
+      SX_WALK_JOBS: "2"
       LIBGL_ALWAYS_SOFTWARE: "1"
     steps:
       - uses: actions/checkout@v4

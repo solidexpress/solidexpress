@@ -11,6 +11,14 @@ on:
         required: false
         default: ""
         type: string
+      macos_runner:
+        description: "Apple Silicon (arm64) runner for the macOS build and notarization jobs. macos-14 was retired on 2026-11-02; macos-26 is a separate arm64 pool if macos-15 is stuck in the capacity queue."
+        required: false
+        default: "macos-15"
+        type: choice
+        options:
+          - macos-15
+          - macos-26
 
 permissions:
   contents: write
@@ -264,6 +272,55 @@ jobs:
             echo "Restored VCPKG_ROOT=$SX_VCPKG_ROOT"
           fi
 
+      # Git Bash can put Git for Windows' coreutils link.exe ahead of MSVC.
+      # Keep this inline so rebuilding an older release tag also gets the fix.
+      - name: Use Microsoft linker for Rust
+        shell: pwsh
+        run: |
+          if (-not $env:VCToolsInstallDir) {
+            throw 'VCToolsInstallDir is not set; the MSVC developer environment is required.'
+          }
+          $linker = Join-Path $env:VCToolsInstallDir 'bin\Hostx64\x64\link.exe'
+          if (-not (Test-Path -LiteralPath $linker -PathType Leaf)) {
+            throw "Microsoft linker not found: $linker"
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$linker`n")
+          [System.IO.File]::AppendAllText($env:GITHUB_PATH, "$(Split-Path -Parent $linker)`n")
+          Write-Host "Using Microsoft linker: $linker"
+
+      # Manual rebuilds check out the original release tag, whose CMake files
+      # may not link the Windows library needed by the Rust simulator.
+      - name: Link Windows synchronization library
+        shell: bash
+        run: |
+          set -euo pipefail
+          py=python3
+          if ! python3 -c '' >/dev/null 2>&1; then py=python; fi
+          "$py" - <<'PY'
+          from pathlib import Path
+
+          kernel = Path("sxkernel/CMakeLists.txt")
+          if kernel.exists() and b"simcore::ffi" in kernel.read_bytes():
+              for path, target, scope in (
+                  (kernel, "sxkernel", "PUBLIC"),
+                  (Path("sxcore/CMakeLists.txt"), "sxcore", "PRIVATE"),
+              ):
+                  if not path.exists():
+                      continue
+                  content = path.read_bytes()
+                  if b"synchronization.lib" in content.lower():
+                      continue
+                  if target == "sxcore" and b"synchronization.lib" in kernel.read_bytes().lower():
+                      continue
+                  addition = (
+                      "\n# Windows release: simcore synchronization library\n"
+                      "if(MSVC)\n"
+                      f"  target_link_libraries({target} {scope} synchronization.lib)\n"
+                      "endif()\n"
+                  )
+                  path.write_bytes(content + addition.encode("utf-8"))
+          PY
+
       - name: Export Windows release
         shell: bash
         run: |
@@ -319,15 +376,12 @@ jobs:
             dist/releases/solidexpress-mcp-*.mcpb
             dist/releases/solidexpress-mcp-*.mcpb.sha256
 
-  macos:
-    runs-on: macos-15
-    env:
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+  # Split in two so a signing/notarization failure never throws away the compiled
+  # app: macos-build uploads the exported .app (tar, keeps modes + symlinks) as
+  # artifact macos-exported-app, and macos signs, packages, notarizes, and staples.
+  # "Re-run failed jobs" then retries only macos (+ publish) from that artifact.
+  macos-build:
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -341,6 +395,14 @@ jobs:
 
       - name: Rust toolchain (simcore::ffi)
         uses: dtolnay/rust-toolchain@stable
+
+      # The cache lives under /opt, which the runner user cannot create.
+      # Without this, restoring fails with "Cannot mkdir: Permission denied"
+      # and OCCT is rebuilt from source on every run.
+      - name: Prepare OCCT cache directory
+        run: |
+          sudo mkdir -p "/opt/occt-${OCCT_VERSION}"
+          sudo chown "$(id -u):$(id -g)" "/opt/occt-${OCCT_VERSION}"
 
       - name: Cache OCCT ${{ env.OCCT_VERSION }}
         uses: actions/cache@v4
@@ -380,6 +442,63 @@ jobs:
           chmod +x scripts/release/export-macos.sh
           ./scripts/release/export-macos.sh
 
+      - name: Package exported macOS app
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          mkdir -p "$RUNNER_TEMP/macos-exported-app"
+          tar -czpf "$RUNNER_TEMP/macos-exported-app/SolidExpress-${VER}-macos-exported.tar.gz" \
+            -C dist/releases "SolidExpress-${VER}-macos"
+
+      - name: Upload exported macOS app (before signing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-exported-app
+          path: ${{ runner.temp }}/macos-exported-app/SolidExpress-*-macos-exported.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  macos:
+    needs: macos-build
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
+    env:
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          submodules: recursive
+
+      - name: Resolve version
+        id: ver
+        run: |
+          ref_name="${{ inputs.tag || github.ref_name }}"
+          if [[ "${ref_name}" =~ ^v(.+)$ ]]; then
+            echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sync VERSION
+        run: echo "${{ steps.ver.outputs.version }}" > VERSION
+
+      - name: Download exported macOS app
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-exported-app
+          path: ${{ runner.temp }}/macos-exported-app
+
+      - name: Restore exported macOS app
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          mkdir -p dist/releases
+          tar -xzpf "$RUNNER_TEMP/macos-exported-app/SolidExpress-${VER}-macos-exported.tar.gz" -C dist/releases
+          test -d "dist/releases/SolidExpress-${VER}-macos/SolidExpress.app/Contents"
+
       - name: Sign app (Developer ID)
         run: |
           chmod +x packaging/macos/sign-and-notarize.sh
@@ -406,6 +525,30 @@ jobs:
           chmod +x packaging/macos/create-dmg.sh
           ./packaging/macos/create-dmg.sh
 
+      - name: Save macOS build before notarization
+        if: always()
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          mkdir -p "$RUNNER_TEMP/macos-pre-notarize"
+          items=()
+          for item in "SolidExpress-${VER}-macos" "SolidExpress-${VER}-macos.dmg" \
+            "solidexpress-${VER}-macos-universal-unified.tar.gz" "solidexpress-${VER}-macos-universal-unified.tar.gz.sha256" \
+            "solidexpress-mcp-${VER}-macos-universal.mcpb" "solidexpress-mcp-${VER}-macos-universal.mcpb.sha256"; do
+            if [[ -e "dist/releases/${item}" ]]; then items+=("$item"); fi
+          done
+          if [[ ${#items[@]} -eq 0 ]]; then echo "nothing to save"; exit 0; fi
+          tar -czpf "$RUNNER_TEMP/macos-pre-notarize/SolidExpress-${VER}-macos-pre-notarize.tar.gz" \
+            -C dist/releases "${items[@]}"
+
+      - name: Upload macOS build before notarization
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-pre-notarize
+          path: ${{ runner.temp }}/macos-pre-notarize/SolidExpress-*-macos-pre-notarize.tar.gz
+          retention-days: 7
+          if-no-files-found: warn
+
       - name: Sign, notarize, and staple DMG
         run: |
           ./packaging/macos/sign-and-notarize.sh dmg \
@@ -422,7 +565,6 @@ jobs:
             dist/releases/solidexpress-*-unified.tar.gz.sha256
             dist/releases/solidexpress-mcp-*.mcpb
             dist/releases/solidexpress-mcp-*.mcpb.sha256
-
   publish:
     needs: [linux, windows, macos]
     if: always() && !cancelled() && (needs.linux.result == 'success' || needs.windows.result == 'success' || needs.macos.result == 'success')
@@ -478,6 +620,9 @@ jobs:
           files: dist/releases/*
           generate_release_notes: true
           fail_on_unmatched_files: false
+          # The website serves downloads from the latest release. Keep the
+          # previous latest release if any platform build did not succeed.
+          make_latest: ${{ (needs.linux.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success') && 'true' || 'false' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
