@@ -1,0 +1,545 @@
+#include "openscad_ast.hpp"
+
+#include "sx/features.hpp"
+#include "sx/openscad_import.hpp"
+
+#include <cmath>
+#include <sstream>
+
+namespace sx::oscad {
+namespace {
+
+json ident_matrix() {
+    return json::array({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1});
+}
+
+json translate_matrix(const json& v) {
+    json m = ident_matrix();
+    json t = v;
+    if (t.is_array() && !t.empty() && t[0].is_array()) t = t[0];
+    if (t.is_array()) {
+        if (t.size() > 0) m[3] = as_param(t[0]);
+        if (t.size() > 1) m[7] = as_param(t[1]);
+        if (t.size() > 2) m[11] = as_param(t[2]);
+    } else {
+        m[3] = as_param(t);
+    }
+    return m;
+}
+
+json scale_matrix(const json& v) {
+    json m = ident_matrix();
+    json t = v;
+    if (t.is_array() && !t.empty() && t[0].is_array()) t = t[0];
+    if (t.is_number() || t.is_object() || t.is_string()) {
+        json s = as_param(t);
+        m[0] = m[5] = m[10] = s;
+        return m;
+    }
+    if (t.is_array()) {
+        if (t.size() > 0) m[0] = as_param(t[0]);
+        if (t.size() > 1) m[5] = as_param(t[1]);
+        if (t.size() > 2) m[10] = as_param(t[2]);
+    }
+    return m;
+}
+
+json rotate_matrix(const json& v) {
+    // OpenSCAD rotate([x,y,z]) degrees, XYZ intrinsic. Emit numeric when possible;
+    // otherwise a Z-only formula via cos/sin (P30c uses degrees).
+    json t = v;
+    if (t.is_array() && !t.empty() && t[0].is_array()) t = t[0];
+    double x = 0, y = 0, z = 0;
+    bool numeric = true;
+    auto num = [&](const json& j, double* o) {
+        if (j.is_number()) {
+            *o = j.get<double>();
+            return true;
+        }
+        numeric = false;
+        return false;
+    };
+    if (t.is_number()) {
+        z = t.get<double>();
+    } else if (t.is_array()) {
+        if (t.size() > 0) num(t[0], &x);
+        if (t.size() > 1) num(t[1], &y);
+        if (t.size() > 2) num(t[2], &z);
+        if (t.size() == 1) {
+            z = x;
+            x = 0;
+        }
+    } else {
+        numeric = false;
+    }
+    json m = ident_matrix();
+    if (!numeric) {
+        json a = t.is_array() && t.size() == 1 ? t[0] : (t.is_array() && t.size() > 2 ? t[2] : t);
+        std::string f = formula_of(a);
+        m[0] = "=" + std::string("cos(") + f + ")";
+        m[1] = "=" + std::string("-sin(") + f + ")";
+        m[4] = "=" + std::string("sin(") + f + ")";
+        m[5] = "=" + std::string("cos(") + f + ")";
+        return m;
+    }
+    const double kPi = 3.14159265358979323846;
+    auto rx = x * kPi / 180.0, ry = y * kPi / 180.0, rz = z * kPi / 180.0;
+    double cx = std::cos(rx), sx = std::sin(rx);
+    double cy = std::cos(ry), sy = std::sin(ry);
+    double cz = std::cos(rz), sz = std::sin(rz);
+    // R = Rz * Ry * Rx
+    double r00 = cz * cy;
+    double r01 = cz * sy * sx - sz * cx;
+    double r02 = cz * sy * cx + sz * sx;
+    double r10 = sz * cy;
+    double r11 = sz * sy * sx + cz * cx;
+    double r12 = sz * sy * cx - cz * sx;
+    double r20 = -sy;
+    double r21 = cy * sx;
+    double r22 = cy * cx;
+    m[0] = r00;
+    m[1] = r01;
+    m[2] = r02;
+    m[4] = r10;
+    m[5] = r11;
+    m[6] = r12;
+    m[8] = r20;
+    m[9] = r21;
+    m[10] = r22;
+    return m;
+}
+
+json mirror_matrix(const json& v) {
+    json t = v;
+    if (t.is_array() && !t.empty() && t[0].is_array()) t = t[0];
+    double n[3] = {1, 0, 0};
+    if (t.is_array()) {
+        for (size_t i = 0; i < 3 && i < t.size(); ++i)
+            if (t[i].is_number()) n[i] = t[i].get<double>();
+    }
+    double len = std::hypot(n[0], std::hypot(n[1], n[2]));
+    if (len < 1e-15) len = 1;
+    n[0] /= len;
+    n[1] /= len;
+    n[2] /= len;
+    json m = ident_matrix();
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) m[i * 4 + j] = (i == j ? 1.0 : 0.0) - 2.0 * n[i] * n[j];
+    return m;
+}
+
+json arg_or_pos(const Node& n, const char* key, size_t idx) {
+    if (n.args.contains(key)) return n.args[key];
+    json pos = n.args.value("_pos", json::array());
+    if (idx < pos.size()) return pos[idx];
+    return json();
+}
+
+json feat(const std::string& type, const std::string& name, json params) {
+    return json{{"type", type}, {"name", name}, {"params", std::move(params)}};
+}
+
+json wrap_transform(json matrix, json children, const std::string& name, json color = json()) {
+    json params;
+    params["matrix"] = std::move(matrix);
+    params["consume"] = true;
+    params["steps"] = children.is_array() ? std::move(children) : json::array();
+    if (!color.is_null() && !color.is_discarded()) params["color"] = std::move(color);
+    return feat("transform", name, std::move(params));
+}
+
+json emit_node(const Node& n, const std::string& combine_hint);
+
+json emit_list(const std::vector<Node>& nodes, const std::string& combine) {
+    json steps = json::array();
+    for (const auto& c : nodes) {
+        if (c.kind == Kind::Empty) continue;
+        json e = emit_node(c, combine);
+        if (e.is_array()) {
+            for (auto& x : e) steps.push_back(std::move(x));
+        } else if (!e.is_null() && e.is_object()) {
+            steps.push_back(std::move(e));
+        }
+    }
+    return steps;
+}
+
+json boolean_of(const std::string& op, const std::vector<Node>& children, const std::string& name) {
+    json steps = emit_list(children, op == "cut" ? "cut_compound" : "union");
+    if (steps.empty()) return json();
+    if (steps.size() == 1 && op == "fuse") return steps[0];
+    // Hoist If/For onto the timeline so they stay native editable blocks.
+    if (op == "fuse") {
+        for (const auto& s : steps) {
+            if (s.is_object()) {
+                const std::string t = s.value("type", "");
+                if (t == "if_block" || t == "for_block") return steps;
+            }
+        }
+    }
+    return feat("boolean", name, json{{"op", op}, {"steps", std::move(steps)}});
+}
+
+json primitive_cube(const Node& n) {
+    json size = arg_or_pos(n, "size", 0);
+    json a = 1, b = 1, c = 1;
+    if (size.is_number() || size.is_object() || size.is_string()) {
+        a = b = c = as_param(size);
+    } else if (size.is_array()) {
+        if (size.size() > 0) a = as_param(size[0]);
+        if (size.size() > 1) b = as_param(size[1]);
+        if (size.size() > 2) c = as_param(size[2]);
+    }
+    json params = {{"kind", "box"}, {"a", a}, {"b", b}, {"c", c}};
+    json center = n.args.contains("center") ? n.args["center"] : json(false);
+    bool cen = center.is_boolean() ? center.get<bool>() : false;
+    if (cen) {
+        auto half = [](const json& v) -> json {
+            if (v.is_number()) return -v.get<double>() * 0.5;
+            std::string f = v.is_string() ? v.get<std::string>() : formula_of(v);
+            if (!f.empty() && f[0] == '=') f.erase(f.begin());
+            return "=-(" + f + ")/2";
+        };
+        params["origin"] = json::array({half(a), half(b), half(c)});
+    }
+    return feat("primitive", "cube", std::move(params));
+}
+
+json primitive_cyl(const Node& n) {
+    json h = arg_or_pos(n, "h", 0);
+    json r = n.args.contains("r") ? n.args["r"] : json();
+    json d = n.args.contains("d") ? n.args["d"] : json();
+    json r1 = n.args.contains("r1") ? n.args["r1"] : json();
+    json r2 = n.args.contains("r2") ? n.args["r2"] : json();
+    json pos = n.args.value("_pos", json::array());
+    if (h.is_null() && pos.size() > 0) h = pos[0];
+    if (r.is_null() && pos.size() > 1) r = pos[1];
+    if (r.is_null() && !d.is_null()) {
+        if (d.is_number())
+            r = d.get<double>() * 0.5;
+        else
+            r = json("=" + formula_of(d) + "/2");
+    }
+    if (r.is_null()) r = 1;
+    if (h.is_null()) h = 1;
+    json params;
+    bool cone = (!r1.is_null() && !r2.is_null()) || n.args.contains("d1");
+    if (cone) {
+        if (r1.is_null() && n.args.contains("d1")) r1 = json("=" + formula_of(n.args["d1"]) + "/2");
+        if (r2.is_null() && n.args.contains("d2")) r2 = json("=" + formula_of(n.args["d2"]) + "/2");
+        params = {{"kind", "cone"},
+                  {"a", as_param(r1.is_null() ? r : r1)},
+                  {"b", as_param(r2.is_null() ? r : r2)},
+                  {"c", as_param(h)}};
+    } else {
+        params = {{"kind", "cylinder"}, {"a", as_param(r)}, {"b", as_param(h)}, {"c", 0}};
+    }
+    json center = n.args.value("center", json(false));
+    if (center.is_boolean() && center.get<bool>()) {
+        if (h.is_number())
+            params["origin"] = json::array({0, 0, -h.get<double>() * 0.5});
+        else {
+            std::string f = formula_of(h);
+            if (!f.empty() && f[0] == '=') f.erase(f.begin());
+            params["origin"] = json::array({0, 0, "=-(" + f + ")/2"});
+        }
+    }
+    return feat("primitive", "cylinder", std::move(params));
+}
+
+json primitive_sphere(const Node& n) {
+    json r = n.args.contains("r") ? n.args["r"] : json();
+    json d = n.args.contains("d") ? n.args["d"] : json();
+    json pos = n.args.value("_pos", json::array());
+    if (r.is_null() && pos.size() > 0) r = pos[0];
+    if (r.is_null() && !d.is_null()) {
+        r = d.is_number() ? json(d.get<double>() * 0.5) : json("=" + formula_of(d) + "/2");
+    }
+    if (r.is_null()) r = 1;
+    return feat("primitive", "sphere", json{{"kind", "sphere"}, {"a", as_param(r)}, {"b", 0}, {"c", 0}});
+}
+
+json primitive_square(const Node& n) {
+    json size = arg_or_pos(n, "size", 0);
+    json a = 1, b = 1;
+    if (size.is_number() || size.is_object() || size.is_string()) {
+        a = b = as_param(size);
+    } else if (size.is_array()) {
+        if (size.size() > 0) a = as_param(size[0]);
+        if (size.size() > 1) b = as_param(size[1]);
+    }
+    json params = {{"kind", "square"}, {"a", a}, {"b", b}, {"c", 0}};
+    json center = n.args.value("center", json(false));
+    if (center.is_boolean() && center.get<bool>()) {
+        auto half = [](const json& v) -> json {
+            if (v.is_number()) return -v.get<double>() * 0.5;
+            std::string f = v.is_string() ? v.get<std::string>() : formula_of(v);
+            if (!f.empty() && f[0] == '=') f.erase(f.begin());
+            return "=-(" + f + ")/2";
+        };
+        params["origin"] = json::array({half(a), half(b), 0});
+    }
+    return feat("primitive", "square", std::move(params));
+}
+
+json primitive_circle(const Node& n) {
+    json r = n.args.contains("r") ? n.args["r"] : json();
+    json d = n.args.contains("d") ? n.args["d"] : json();
+    json pos = n.args.value("_pos", json::array());
+    if (r.is_null() && pos.size() > 0) r = pos[0];
+    if (r.is_null() && !d.is_null())
+        r = d.is_number() ? json(d.get<double>() * 0.5) : json("=" + formula_of(d) + "/2");
+    if (r.is_null()) r = 1;
+    return feat("primitive", "circle", json{{"kind", "circle"}, {"a", as_param(r)}, {"b", 0}, {"c", 0}});
+}
+
+json emit_node(const Node& n, const std::string& combine_hint) {
+    switch (n.kind) {
+        case Kind::Empty:
+            return json();
+        case Kind::Group:
+        case Kind::Let:
+            if (n.children.size() == 1) return emit_node(n.children[0], combine_hint);
+            return boolean_of("fuse", n.children, "group");
+        case Kind::Cube:
+            return primitive_cube(n);
+        case Kind::Cylinder:
+            return primitive_cyl(n);
+        case Kind::Sphere:
+            return primitive_sphere(n);
+        case Kind::Square:
+            return primitive_square(n);
+        case Kind::Circle:
+            return primitive_circle(n);
+        case Kind::Polygon: {
+            json pts = n.args.contains("points") ? n.args["points"] : arg_or_pos(n, "points", 0);
+            return feat("primitive", "polygon",
+                        json{{"kind", "polygon"}, {"points", pts.is_null() ? json::array() : pts}});
+        }
+        case Kind::Polyhedron: {
+            json verts = n.args.contains("points") ? n.args["points"] : n.args.value("vertices", json::array());
+            json faces = n.args.contains("faces") ? n.args["faces"] : n.args.value("triangles", json::array());
+            json pos = n.args.value("_pos", json::array());
+            if (verts.empty() && pos.size() > 0) verts = pos[0];
+            if (faces.empty() && pos.size() > 1) faces = pos[1];
+            return feat("polyhedron", "polyhedron", json{{"vertices", verts}, {"faces", faces}});
+        }
+        case Kind::Text: {
+            json t = n.args.contains("text") ? n.args["text"] : arg_or_pos(n, "text", 0);
+            json h = n.args.contains("size") ? n.args["size"] : json(10);
+            return feat("text", "text",
+                        json{{"text", t.is_string() ? t : json(formula_of(t))},
+                             {"mode", "raise"},
+                             {"height", as_param(h)},
+                             {"depth", 1}});
+        }
+        case Kind::Union:
+            return boolean_of("fuse", n.children, "union");
+        case Kind::Difference:
+            return boolean_of("cut", n.children, "difference");
+        case Kind::Intersection:
+            return boolean_of("common", n.children, "intersection");
+        case Kind::Hull: {
+            json steps = emit_list(n.children, "union");
+            std::string dim = n.args.value("dim", "3d");
+            if (!n.args.contains("dim") && !n.children.empty()) {
+                bool d2 = true;
+                for (const auto& c : n.children) {
+                    if (c.kind != Kind::Square && c.kind != Kind::Circle &&
+                        c.kind != Kind::Polygon && c.kind != Kind::Offset &&
+                        c.kind != Kind::Text) {
+                        d2 = false;
+                        break;
+                    }
+                }
+                if (d2) dim = "2d";
+            }
+            json params = {{"dim", dim}, {"steps", steps}};
+            if (n.args.value("minkowski_sum", false)) params["minkowski_sum"] = true;
+            if (n.lowered) params["lower_tier"] = n.lower_tier;
+            return feat("hull", "hull", std::move(params));
+        }
+        case Kind::Offset: {
+            json steps = emit_list(n.children, "union");
+            json params;
+            params["steps"] = steps;
+            json rv = n.args.contains("r") ? n.args["r"]
+                                           : (n.args.contains("delta") ? n.args["delta"] : json(0));
+            params["r"] = as_param(rv);
+            params["offset"] = params["r"];
+            params["mode"] = n.args.value("mode", "2d");
+            if (n.args.contains("extra_h")) params["extra_h"] = as_param(n.args["extra_h"]);
+            if (n.args.contains("h")) params["h"] = as_param(n.args["h"]);
+            if (n.lowered) params["lower_tier"] = n.lower_tier;
+            if (params["mode"] == "2d") {
+                return feat("region_boolean", "offset",
+                            json{{"op", "offset"},
+                                 {"r", params["r"]},
+                                 {"steps", steps},
+                                 {"lower_tier", n.lower_tier}});
+            }
+            return feat("offset", "offset", std::move(params));
+        }
+        case Kind::Translate: {
+            json v = n.args.contains("v") ? n.args["v"] : arg_or_pos(n, "v", 0);
+            return wrap_transform(translate_matrix(v), emit_list(n.children, combine_hint), "translate");
+        }
+        case Kind::Rotate: {
+            json v = n.args.contains("a") ? n.args["a"]
+                                          : (n.args.contains("v") ? n.args["v"] : arg_or_pos(n, "a", 0));
+            return wrap_transform(rotate_matrix(v), emit_list(n.children, combine_hint), "rotate");
+        }
+        case Kind::Scale: {
+            json v = n.args.contains("v") ? n.args["v"] : arg_or_pos(n, "v", 0);
+            return wrap_transform(scale_matrix(v), emit_list(n.children, combine_hint), "scale");
+        }
+        case Kind::Mirror: {
+            json v = n.args.contains("v") ? n.args["v"] : arg_or_pos(n, "v", 0);
+            return wrap_transform(mirror_matrix(v), emit_list(n.children, combine_hint), "mirror");
+        }
+        case Kind::Multmatrix: {
+            json m = n.args.contains("m") ? n.args["m"] : arg_or_pos(n, "m", 0);
+            json flat = json::array();
+            if (m.is_array()) {
+                for (const auto& row : m) {
+                    if (row.is_array()) {
+                        for (const auto& x : row) flat.push_back(as_param(x));
+                    } else {
+                        flat.push_back(as_param(row));
+                    }
+                }
+            }
+            while (flat.size() < 16) flat.push_back(0);
+            return wrap_transform(flat, emit_list(n.children, combine_hint), "multmatrix");
+        }
+        case Kind::Color: {
+            json c = n.args.contains("c") ? n.args["c"] : arg_or_pos(n, "c", 0);
+            json col = json::array({0.7, 0.7, 0.7});
+            if (c.is_array() && c.size() >= 3) {
+                col = json::array({as_param(c[0]), as_param(c[1]), as_param(c[2])});
+            }
+            return wrap_transform(ident_matrix(), emit_list(n.children, combine_hint), "color", col);
+        }
+        case Kind::LinearExtrude: {
+            if (n.children.size() == 1 && n.children[0].kind == Kind::Text) {
+                const Node& t = n.children[0];
+                json txt = t.args.contains("text") ? t.args["text"] : arg_or_pos(t, "text", 0);
+                json size = t.args.contains("size") ? t.args["size"] : json(10);
+                json h = n.args.contains("height") ? n.args["height"] : arg_or_pos(n, "height", 0);
+                return feat("text", "text",
+                            json{{"text", txt.is_string() ? txt : json(formula_of(txt))},
+                                 {"mode", "raise"},
+                                 {"height", as_param(size)},
+                                 {"depth", as_param(h.is_null() ? json(1) : h)}});
+            }
+            json h = n.args.contains("height") ? n.args["height"] : arg_or_pos(n, "height", 0);
+            json twist = n.args.value("twist", json(0));
+            json sc = n.args.value("scale", json(1));
+            json sx = 1, sy = 1;
+            if (sc.is_number() || sc.is_object() || sc.is_string())
+                sx = sy = as_param(sc);
+            else if (sc.is_array()) {
+                if (sc.size() > 0) sx = as_param(sc[0]);
+                if (sc.size() > 1) sy = as_param(sc[1]);
+            }
+            json params = {{"distance", as_param(h.is_null() ? json(1) : h)},
+                           {"op", "new"},
+                           {"twist_deg", as_param(twist)},
+                           {"scale_x", sx},
+                           {"scale_y", sy},
+                           {"steps", emit_list(n.children, "union")}};
+            json center = n.args.value("center", json(false));
+            if (center.is_boolean() && center.get<bool>()) params["symmetric"] = true;
+            return feat("extrude", "linear_extrude", std::move(params));
+        }
+        case Kind::RotateExtrude: {
+            json ang = n.args.contains("angle") ? n.args["angle"] : json(360);
+            json ang_rad;
+            if (ang.is_number())
+                ang_rad = ang.get<double>() * 3.14159265358979323846 / 180.0;
+            else
+                ang_rad = "=(" + formula_of(ang) + ")*pi/180";
+            json params = {{"angle", ang_rad},
+                           {"op", "new"},
+                           {"axis_point", json::array({0.0, 0.0, 0.0})},
+                           {"axis_dir", json::array({0.0, 0.0, 1.0})},
+                           {"steps", emit_list(n.children, "union")}};
+            return feat("revolve", "rotate_extrude", std::move(params));
+        }
+        case Kind::If: {
+            json then_s = json::array();
+            json else_s = json::array();
+            if (!n.children.empty()) {
+                json t = emit_node(n.children[0], combine_hint);
+                if (t.is_array())
+                    then_s = t;
+                else if (t.is_object())
+                    then_s = json::array({t});
+            }
+            if (n.children.size() > 1) {
+                json e = emit_node(n.children[1], combine_hint);
+                if (e.is_array())
+                    else_s = e;
+                else if (e.is_object())
+                    else_s = json::array({e});
+            }
+            json params = {{"condition", n.condition.empty() ? json(1) : json("=" + n.condition)},
+                           {"then_steps", then_s}};
+            if (!else_s.empty()) params["else_steps"] = else_s;
+            return feat("if_block", "if", std::move(params));
+        }
+        case Kind::For: {
+            json params;
+            params["var"] = n.var.empty() ? "i" : n.var;
+            std::string combine = n.args.value("combine", combine_hint);
+            if (combine == "intersection")
+                combine = "cut_compound";
+            else if (combine == "difference")
+                combine = "cut_compound";
+            else if (combine != "cut_compound" && combine != "separate_bodies")
+                combine = "union";
+            params["combine"] = combine;
+            json rng = n.range;
+            if (rng.is_object() && rng.value("range", false)) {
+                params["start"] = as_param(rng["start"]);
+                params["step"] = as_param(rng["step"]);
+                params["end"] = as_param(rng["end"]);
+            } else if (rng.is_array()) {
+                json list = json::array();
+                for (const auto& x : rng) list.push_back(as_param(x));
+                params["list"] = list;
+            } else if (rng.is_object() && rng.contains("start")) {
+                params["start"] = as_param(rng["start"]);
+                params["step"] = as_param(rng.value("step", json(1)));
+                params["end"] = as_param(rng["end"]);
+            }
+            json steps = emit_list(n.children, combine);
+            params["steps"] = steps;
+            return feat("for_block", "for", std::move(params));
+        }
+        case Kind::Minkowski: {
+            // Unlowered: emit diagnostic-only empty group so import does not crash.
+            json params = {{"op", "fuse"},
+                           {"steps", emit_list(n.children, "union")},
+                           {"_unlowered", true},
+                           {"_diag", n.args.value("_diag", json("minkowski not lowered"))}};
+            return feat("boolean", "minkowski", std::move(params));
+        }
+        case Kind::ModuleCall:
+            return json();
+    }
+    return json();
+}
+
+}  // namespace
+
+std::vector<json> emit_features(const std::vector<Node>& nodes) {
+    json steps = emit_list(nodes, "union");
+    std::vector<json> out;
+    if (steps.is_array()) {
+        for (auto& s : steps) out.push_back(std::move(s));
+    }
+    return out;
+}
+
+}  // namespace sx::oscad
