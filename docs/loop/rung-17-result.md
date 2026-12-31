@@ -46,6 +46,9 @@ SF = 250 (Catch2 `[manifold]`).
 - Godot `rung17_tests.suite` (tier=ci): 18 checks, 0 failures
 - MCP parity: 197 CommandBus names; Godot mcp_parity 341 checks, 0 failures
 - Walk 18 twice: 6/6 PASS (step names identical)
+- `SX_WALK_JOBS=2 ./tools/confirm_all.sh` → **CONFIRM_EXIT:0**
+  (kernel 698 cases / 14123 assertions; Godot 193 suites 0 failed;
+  walks 1–18 rc=0 including Walk 18 `6 rows PASS 6`)
 
 ## Commands
 
