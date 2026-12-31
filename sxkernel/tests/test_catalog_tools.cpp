@@ -30,3 +30,20 @@ TEST_CASE("mechanic-tool catalog exposes hex socket + open-end", "[wave6_5][cata
     CHECK(has_open_af10);
 }
 
+TEST_CASE("pneumatic fittings expose port_axis and seat_face mate refs", "[catalog][rung17]") {
+    auto f = catalog::find_fitting("ptc_m5_straight");
+    REQUIRE(f);
+    bool axis = false, seat = false;
+    for (const auto& m : f->mate_refs) {
+        if (m.name == "port_axis" && m.kind == "axis") axis = true;
+        if (m.name == "seat_face" && m.kind == "plane") seat = true;
+    }
+    CHECK(axis);
+    CHECK(seat);
+    auto plug = catalog::find_fitting("hex_plug_m10");
+    REQUIRE(plug);
+    auto elbow = catalog::find_fitting("ptc_m5_elbow");
+    REQUIRE(elbow);
+    CHECK(elbow->kind == "elbow");
+}
+

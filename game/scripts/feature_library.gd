@@ -98,7 +98,7 @@ static func builtins() -> Array:
 		_slot("connectors", "dowel_connector", "Dowel connector", "R15 slot"),
 		_slot("connectors", "snap_connector", "Snap connector", "R15 slot"),
 		_slot("connectors", "thread_connector", "Thread connector", "R15 slot"),
-		_slot("fastener_pockets", "heat_set_insert_pocket", "Heat-set insert pocket", "R17 slot"),
+		# heat_set_insert and captive_nut are real builtin JSON (game/feature_library/).
 		_slot("living_hinges", "living_hinge", "Living hinge", "slot"),
 		_slot("tool_catalog", "open_end_head", "Open-end head", "slot"),
 		_slot("tool_catalog", "hex_socket", "Hex socket", "slot"),

@@ -1,0 +1,28 @@
+{
+  "schema": "sx_custom_feature_v1",
+  "id": "heat_set_insert",
+  "name": "Heat-set insert pocket",
+  "category": "fastener_pockets",
+  "version": "1",
+  "description": "M3/M4/M5 brass heat-set insert pocket with tapered lead-in and bolt clearance from PrinterFitProfile.",
+  "tags": ["insert", "heat-set", "fastener"],
+  "placeholder": false,
+  "params": [
+    {"default": "M3", "kind": "text", "name": "size"},
+    {"default": "press", "kind": "fit_class", "name": "clearance_fit"},
+    {"default": 0.0, "kind": "length", "name": "x", "unit": "mm"},
+    {"default": 0.0, "kind": "length", "name": "y", "unit": "mm"},
+    {"default": 0.0, "kind": "length", "name": "z", "unit": "mm"}
+  ],
+  "inputs": [],
+  "steps": [
+    {
+      "cmd": "feature.heat_set_insert",
+      "args": {
+        "size": "$param.size",
+        "clearance_fit": "$param.clearance_fit",
+        "origin": ["$param.x", "$param.y", "$param.z"]
+      }
+    }
+  ]
+}

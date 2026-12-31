@@ -17,6 +17,7 @@ var _text: CommandText
 var _printx: CommandPrint
 var _gear: CommandGear
 var _openscad: CommandOpenscad
+var _manifold: CommandManifold
 
 
 func bind(owner: CommandBus) -> void:
@@ -42,6 +43,8 @@ func bind(owner: CommandBus) -> void:
 	_gear.bind(bus)
 	_openscad = CommandOpenscad.new()
 	_openscad.bind(bus)
+	_manifold = CommandManifold.new()
+	_manifold.bind(bus)
 
 
 func _r(name: String, ctx: String, undo: String, apply: String, schema: Array = [], desc: String = "") -> void:

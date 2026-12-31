@@ -47,7 +47,7 @@ def main() -> int:
     extra_gd = ""
     for extra in ("command_clamp.gd", "command_pliers.gd", "command_hinge.gd",
                   "command_split.gd", "command_text.gd", "command_print.gd",
-                  "command_gear.gd", "command_openscad.gd"):
+                  "command_gear.gd", "command_openscad.gd", "command_manifold.gd"):
         extra_path = ROOT / "game/scripts" / extra
         if extra_path.is_file():
             extra_gd += extra_path.read_text(encoding="utf-8")
@@ -104,6 +104,13 @@ def main() -> int:
         "feature.hull",
         "feature.polyhedron",
         "feature.region_boolean",
+        "manifold.build",
+        "manifold.check_channels",
+        "manifold.dims",
+        "feature.heat_set_insert",
+        "feature.captive_nut",
+        "catalog.insert_and_mate",
+        "catalog.fitting",
     ):
         if name not in bus and name not in mcp_gd and name not in extra_gd:
             fail("command %s not registered" % name)

@@ -36,7 +36,8 @@ QuickReport cantilever_check(double force_n, double length_mm, double e_mpa, dou
     return r;
 }
 
-QuickReport hoop_check(double pressure_mpa, double radius_mm, double thickness_mm) {
+QuickReport hoop_check(double pressure_mpa, double radius_mm, double thickness_mm,
+                       double yield_mpa) {
     QuickReport r;
     r.kind = "hoop";
     r.unit = "MPa";
@@ -53,6 +54,9 @@ QuickReport hoop_check(double pressure_mpa, double radius_mm, double thickness_m
     r.extra["pressure_mpa"] = pressure_mpa;
     r.extra["radius_mm"] = radius_mm;
     r.extra["thickness_mm"] = thickness_mm;
+    r.extra["yield_mpa"] = yield_mpa;
+    const double denom = thin > 1e-12 ? thin : 1e-12;
+    r.extra["safety_factor"] = yield_mpa > 0.0 ? yield_mpa / denom : 0.0;
     return r;
 }
 

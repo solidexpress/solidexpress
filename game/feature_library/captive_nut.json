@@ -1,0 +1,28 @@
+{
+  "schema": "sx_custom_feature_v1",
+  "id": "captive_nut",
+  "name": "Captive nut pocket",
+  "category": "fastener_pockets",
+  "version": "1",
+  "description": "M3/M4/M5 hex nut trap plus bolt clearance slot from PrinterFitProfile.",
+  "tags": ["nut", "captive", "fastener"],
+  "placeholder": false,
+  "params": [
+    {"default": "M3", "kind": "text", "name": "size"},
+    {"default": "slide", "kind": "fit_class", "name": "clearance_fit"},
+    {"default": 0.0, "kind": "length", "name": "x", "unit": "mm"},
+    {"default": 0.0, "kind": "length", "name": "y", "unit": "mm"},
+    {"default": 0.0, "kind": "length", "name": "z", "unit": "mm"}
+  ],
+  "inputs": [],
+  "steps": [
+    {
+      "cmd": "feature.captive_nut",
+      "args": {
+        "size": "$param.size",
+        "clearance_fit": "$param.clearance_fit",
+        "origin": ["$param.x", "$param.y", "$param.z"]
+      }
+    }
+  ]
+}
