@@ -102,12 +102,15 @@ TopoDS_Shape transform_shape(const TopoDS_Shape& s, const double m[16]) {
         if (!non_uniform) {
             bool uniform = false;
             gp_Trsf rigid = rigid_from_matrix(m, &uniform);
-            return BRepBuilderAPI_Transform(s, rigid, true).Shape();
+            BRepBuilderAPI_Transform tr(s, rigid, true);
+            return tr.IsDone() ? tr.Shape() : TopoDS_Shape{};
         }
-        return BRepBuilderAPI_GTransform(s, gtrsf_from_matrix(m), true).Shape();
+        BRepBuilderAPI_GTransform gtr(s, gtrsf_from_matrix(m), true);
+        return gtr.IsDone() ? gtr.Shape() : TopoDS_Shape{};
     } catch (...) {
         try {
-            return BRepBuilderAPI_GTransform(s, gtrsf_from_matrix(m), true).Shape();
+            BRepBuilderAPI_GTransform gtr(s, gtrsf_from_matrix(m), true);
+            return gtr.IsDone() ? gtr.Shape() : TopoDS_Shape{};
         } catch (...) {
             return {};
         }
@@ -495,10 +498,12 @@ bool apply_hull(ApplyCtx& ctx) {
 }
 
 bool apply_polyhedron(ApplyCtx& ctx) {
-    const json& verts = ctx.params.contains("vertices") ? ctx.params["vertices"]
-                                                        : ctx.feature.params.value("vertices", json::array());
-    const json& faces = ctx.params.contains("faces") ? ctx.params["faces"]
-                                                     : ctx.feature.params.value("faces", json::array());
+    // By-value copies: mixed lvalue/`json::value()` ternary bound to
+    // `const json&` is a dangling reference on Clang (macOS SIGSEGV).
+    json verts = ctx.params.contains("vertices") ? ctx.params["vertices"]
+                                                 : ctx.feature.params.value("vertices", json::array());
+    json faces = ctx.params.contains("faces") ? ctx.params["faces"]
+                                              : ctx.feature.params.value("faces", json::array());
     if (!verts.is_array() || verts.size() < 4 || !faces.is_array() || faces.empty())
         return ctx.fail("polyhedron needs vertices and faces");
     std::vector<gp_Pnt> pts;
@@ -573,12 +578,16 @@ bool apply_region_boolean(ApplyCtx& ctx) {
     if (faces.empty()) return ctx.fail("region_boolean has no profiles");
     TopoDS_Shape acc = faces[0];
     for (size_t i = 1; i < faces.size(); ++i) {
-        if (op == "difference")
-            acc = BRepAlgoAPI_Cut(acc, faces[i]).Shape();
-        else if (op == "intersection")
-            acc = BRepAlgoAPI_Common(acc, faces[i]).Shape();
-        else
-            acc = BRepAlgoAPI_Fuse(acc, faces[i]).Shape();
+        if (op == "difference") {
+            BRepAlgoAPI_Cut opx(acc, faces[i]);
+            acc = opx.IsDone() ? opx.Shape() : TopoDS_Shape{};
+        } else if (op == "intersection") {
+            BRepAlgoAPI_Common opx(acc, faces[i]);
+            acc = opx.IsDone() ? opx.Shape() : TopoDS_Shape{};
+        } else {
+            BRepAlgoAPI_Fuse opx(acc, faces[i]);
+            acc = opx.IsDone() ? opx.Shape() : TopoDS_Shape{};
+        }
         if (acc.IsNull()) return ctx.fail("2d boolean failed");
     }
     put_body(ctx.doc, ctx.feature.output_body, acc, ctx.feature.name);

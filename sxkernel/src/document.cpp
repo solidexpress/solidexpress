@@ -100,7 +100,7 @@ EntityId Document::add_body(const TopoDS_Shape& shape, const std::string& name,
     b->id = keep_id.is_null() ? EntityId::generate() : keep_id;
     b->name = name;
     b->shape = shape;
-    register_subshapes(*b, /*fresh_ids=*/true);
+    if (!shape.IsNull()) register_subshapes(*b, /*fresh_ids=*/true);
 
     Body* raw = b.get();
     body_index_[b->id] = bodies_.size();
@@ -123,6 +123,7 @@ void Document::restore_body(Body&& body) {
 void Document::replace_body_shape(const EntityId& body_id, const TopoDS_Shape& shape) {
     Body* b = body_mut(body_id);
     if (!b) return;
+    if (shape.IsNull()) return;
     // Topological naming: geometrically match new subshapes against the old
     // shape so surviving faces/edges/vertices keep their EntityIds (and
     // therefore their cards, aliases, and selections).
@@ -274,6 +275,7 @@ EntityId Document::subshape_id(const EntityId& body_id, EntityKind kind, int ind
 }
 
 void Document::register_subshapes(Body& b, bool fresh_ids) {
+    if (b.shape.IsNull()) return;
     for (const auto& [kind, abs] : kSubKinds) {
         sx::occt::ShapeIndexedMap map;
         TopExp::MapShapes(b.shape, abs, map);
@@ -304,6 +306,11 @@ void Document::regenerate_cards_for_body(const Body& b) {
     bc.id = b.id;
     bc.kind = EntityKind::Body;
     bc.title = b.name;
+    if (b.shape.IsNull()) {
+        bc.digest = "empty body `" + b.name + "`";
+        cards_->upsert(std::move(bc));
+        return;
+    }
     auto tc = shape::count(b.shape);
     bc.digest = "solid body `" + b.name + "` with " + std::to_string(tc.faces) +
                 " faces, " + std::to_string(tc.edges) + " edges, volume " +

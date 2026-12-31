@@ -212,7 +212,8 @@ HonestBoolean common_many(const std::vector<TopoDS_Shape>& shapes) {
     if (shapes.empty()) return out;
     TopoDS_Shape acc = shapes[0];
     for (size_t i = 1; i < shapes.size(); ++i) {
-        TopoDS_Shape r = BRepAlgoAPI_Common(acc, shapes[i]).Shape();
+        BRepAlgoAPI_Common op(acc, shapes[i]);
+        TopoDS_Shape r = op.IsDone() ? op.Shape() : TopoDS_Shape{};
         if (r.IsNull() || !HonestBoolean::usable(r)) {
             out.result.state = ResultState::DidntConverge;
             out.result.message = "boolean failed";
@@ -241,13 +242,17 @@ bool apply_if_block(ApplyCtx& ctx) {
     try {
         cond = eval_formula(raw_condition, ctx.env, 0.0);
     } catch (const std::exception& e) {
-        return ctx.fail(std::string("if condition: ") + e.what());
+        return ctx.fail(std::string("if condition: ") + (e.what() ? e.what() : "eval failed"));
     }
     const bool take_then = cond != 0.0;
     ctx.feature.params["last_branch"] = take_then ? "then" : "else";
     ctx.feature.params["last_condition"] = cond;
-    const json& steps = take_then ? ctx.feature.params.value("then_steps", json::array())
-                                  : ctx.feature.params.value("else_steps", json::array());
+    // Copy by value: nlohmann json::value() returns a prvalue, and a mixed
+    // `?:` of two prvalues bound to `const json&` dangles on Apple Clang
+    // (lifetime is not extended the way GCC does). Nested then/else steps
+    // then SIGSEGV while iterating a freed array.
+    json steps = take_then ? ctx.feature.params.value("then_steps", json::array())
+                           : ctx.feature.params.value("else_steps", json::array());
     std::vector<EntityId> produced;
     if (!apply_nested_steps(ctx, steps, ctx.env, take_then ? 1 : 0, &produced)) return false;
     auto shapes = shapes_of(ctx.doc, produced);

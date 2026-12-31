@@ -356,6 +356,7 @@ bool apply_primitive(ApplyCtx& ctx) {
     (void)feature;
 
                 TopoDS_Shape shape = build_primitive_feature(params, env);
+                if (shape.IsNull()) return fail("primitive produced no geometry");
                 // Rebuilding into a live body routes through replace_body_shape,
                 // which runs the naming service so subshape ids survive edits.
                 put_body(doc, f.output_body, shape, f.name);
