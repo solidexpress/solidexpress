@@ -248,21 +248,12 @@ func _miss_screen_point(ctx: FilmContext) -> Vector2:
 
 func _hover_material_state(view: DocumentView, body: String, want_hover: bool) -> bool:
 	var hover_mat: Material = view.get("_hover_face_material")
-	var nodes: Dictionary = view.get("_body_nodes")
-	var node := nodes.get(body) as MeshInstance3D
-	if node == null or node.mesh == null:
-		return false
-	var faces_map: Dictionary = view.get("_face_ids")
-	var faces: PackedStringArray = faces_map.get(body, PackedStringArray())
+	var ov: MeshInstance3D = view.face_overlay(body, FaceOverlay.HOVER) \
+			if view.has_method("face_overlay") else null
 	if want_hover:
-		for i in faces.size():
-			if str(faces[i]) == view.hovered_face:
-				return node.get_surface_override_material(i) == hover_mat
-		return false
-	for i in node.mesh.get_surface_count():
-		if node.get_surface_override_material(i) == hover_mat:
-			return false
-	return true
+		return ov != null and ov.visible and ov.mesh != null and ov.mesh.get_surface_count() > 0 \
+				and (hover_mat == null or ov.material_override == hover_mat)
+	return ov == null or not ov.visible or ov.mesh == null
 
 
 func _lit_tools(rows: VBoxContainer) -> Array[String]:

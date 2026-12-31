@@ -74,6 +74,7 @@
 #include <exception>
 #include <functional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 using namespace godot;
@@ -513,68 +514,111 @@ void SxDocument::set_kind(const String& kind) {
     doc_->set_kind(to_std(kind) == "assembly" ? sx::Document::Kind::Assembly
                                              : sx::Document::Kind::Part);
 }
-Ref<ArrayMesh> SxDocument::get_mesh(const String& body_id) const {
+namespace {
+
+void append_face_mesh(PackedVector3Array& positions, PackedVector3Array& normals,
+                      PackedInt32Array& indices, const sx::FaceMesh& fm) {
+    const size_t n = fm.positions.size() / 3;
+    if (n == 0 || fm.indices.empty()) return;
+    const int32_t base = static_cast<int32_t>(positions.size());
+    const int64_t old = positions.size();
+    positions.resize(old + static_cast<int64_t>(n));
+    normals.resize(old + static_cast<int64_t>(n));
+    for (size_t i = 0; i < n; ++i) {
+        positions[old + static_cast<int64_t>(i)] =
+            Vector3(fm.positions[3 * i], fm.positions[3 * i + 1], fm.positions[3 * i + 2]);
+        normals[old + static_cast<int64_t>(i)] =
+            Vector3(fm.normals[3 * i], fm.normals[3 * i + 1], fm.normals[3 * i + 2]);
+    }
+    const int64_t i0 = indices.size();
+    indices.resize(i0 + static_cast<int64_t>(fm.indices.size()));
+    for (size_t i = 0; i < fm.indices.size(); ++i)
+        indices[i0 + static_cast<int64_t>(i)] = base + static_cast<int32_t>(fm.indices[i]);
+}
+
+Ref<ArrayMesh> mesh_from_faces(const std::vector<sx::FaceMesh>& faces,
+                               const std::unordered_set<sx::EntityId>* filter) {
     Ref<ArrayMesh> mesh;
     mesh.instantiate();
-    auto id = parse_id(body_id);
-    if (id.is_null() || !doc_->body(id)) return mesh;
-
-    sx::BodyMesh bm;
-    try {
-        bm = sx::tessellate_body(*doc_, id);
-    } catch (const std::exception& e) {
-        sx::log::error(std::string("tessellate failed: ") + e.what());
-        return mesh;
-    }
-
-    // Godot RenderingServer::MAX_MESH_SURFACES is 256. One surface per B-rep
-    // face is the pick mapping; when a body has more faces, pack several faces
-    // into each surface so add_surface never exceeds the cap.
-    constexpr int kMaxSurfaces = 256;
-    const int nfaces = static_cast<int>(bm.faces.size());
-    const int group = nfaces <= kMaxSurfaces ? 1
-                                             : (nfaces + kMaxSurfaces - 1) / kMaxSurfaces;
-
     PackedVector3Array positions;
     PackedVector3Array normals;
     PackedInt32Array indices;
-    int in_group = 0;
-    auto flush = [&]() {
-        if (positions.is_empty() || indices.is_empty()) return;
-        Array arrays;
-        arrays.resize(Mesh::ARRAY_MAX);
-        arrays[Mesh::ARRAY_VERTEX] = positions;
-        arrays[Mesh::ARRAY_NORMAL] = normals;
-        arrays[Mesh::ARRAY_INDEX] = indices;
-        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-        positions.clear();
-        normals.clear();
-        indices.clear();
-    };
-    for (const auto& fm : bm.faces) {
-        const size_t n = fm.positions.size() / 3;
-        if (n == 0 || fm.indices.empty()) continue;
-        const int32_t base = static_cast<int32_t>(positions.size());
-        const int64_t old = positions.size();
-        positions.resize(old + static_cast<int64_t>(n));
-        normals.resize(old + static_cast<int64_t>(n));
-        for (size_t i = 0; i < n; ++i) {
-            positions[old + static_cast<int64_t>(i)] =
-                Vector3(fm.positions[3 * i], fm.positions[3 * i + 1], fm.positions[3 * i + 2]);
-            normals[old + static_cast<int64_t>(i)] =
-                Vector3(fm.normals[3 * i], fm.normals[3 * i + 1], fm.normals[3 * i + 2]);
-        }
-        const int64_t i0 = indices.size();
-        indices.resize(i0 + static_cast<int64_t>(fm.indices.size()));
-        for (size_t i = 0; i < fm.indices.size(); ++i)
-            indices[i0 + static_cast<int64_t>(i)] = base + static_cast<int32_t>(fm.indices[i]);
-        if (++in_group >= group) {
-            flush();
-            in_group = 0;
-        }
+    for (const auto& fm : faces) {
+        if (filter != nullptr && filter->find(fm.face) == filter->end()) continue;
+        append_face_mesh(positions, normals, indices, fm);
     }
-    flush();
+    if (positions.is_empty() || indices.is_empty()) return mesh;
+    Array arrays;
+    arrays.resize(Mesh::ARRAY_MAX);
+    arrays[Mesh::ARRAY_VERTEX] = positions;
+    arrays[Mesh::ARRAY_NORMAL] = normals;
+    arrays[Mesh::ARRAY_INDEX] = indices;
+    mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
     return mesh;
+}
+
+}  // namespace
+
+const sx::BodyMesh* SxDocument::cached_tessellation(const sx::EntityId& body_id) const {
+    if (!doc_ || body_id.is_null() || !doc_->body(body_id)) return nullptr;
+    const sx::Body* body = doc_->body(body_id);
+    const uint64_t rev = doc_->revision();
+    if (tess_cache_rev_ != rev) {
+        tess_cache_.clear();
+        tess_cache_fp_.clear();
+        tess_cache_rev_ = rev;
+    }
+    std::string fp;
+    auto add_kind = [&](sx::EntityKind k) {
+        auto kit = body->subshape_ids.find(k);
+        if (kit == body->subshape_ids.end()) return;
+        for (const auto& id : kit->second) fp.append(id.str());
+    };
+    add_kind(sx::EntityKind::Face);
+    add_kind(sx::EntityKind::Edge);
+    auto it = tess_cache_.find(body_id);
+    if (it != tess_cache_.end()) {
+        auto fp_it = tess_cache_fp_.find(body_id);
+        if (fp_it != tess_cache_fp_.end() && fp_it->second == fp) return &it->second;
+        tess_cache_.erase(it);
+    }
+    try {
+        tess_cache_[body_id] = sx::tessellate_body(*doc_, body_id);
+        tess_cache_fp_[body_id] = std::move(fp);
+    } catch (const std::exception& e) {
+        sx::log::error(std::string("tessellate failed: ") + e.what());
+        return nullptr;
+    }
+    return &tess_cache_[body_id];
+}
+
+Ref<ArrayMesh> SxDocument::get_mesh(const String& body_id) const {
+    auto id = parse_id(body_id);
+    const sx::BodyMesh* bm = cached_tessellation(id);
+    if (!bm) {
+        Ref<ArrayMesh> empty;
+        empty.instantiate();
+        return empty;
+    }
+    return mesh_from_faces(bm->faces, nullptr);
+}
+
+Ref<ArrayMesh> SxDocument::get_faces_mesh(const String& body_id,
+                                         const PackedStringArray& face_ids) const {
+    Ref<ArrayMesh> empty;
+    empty.instantiate();
+    if (face_ids.is_empty()) return empty;
+    auto id = parse_id(body_id);
+    const sx::BodyMesh* bm = cached_tessellation(id);
+    if (!bm) return empty;
+    std::unordered_set<sx::EntityId> want;
+    want.reserve(static_cast<size_t>(face_ids.size()));
+    for (int i = 0; i < face_ids.size(); ++i) {
+        auto fid = parse_id(face_ids[i]);
+        if (!fid.is_null()) want.insert(fid);
+    }
+    if (want.empty()) return empty;
+    return mesh_from_faces(bm->faces, &want);
 }
 Ref<ArrayMesh> SxDocument::section_cap_mesh(const String& body_id, const Vector3& point,
                                            const Vector3& normal) const {
@@ -634,14 +678,9 @@ PackedStringArray SxDocument::get_edge_ids(const String& body_id) const {
 Dictionary SxDocument::get_edge_lines(const String& body_id) const {
     Dictionary out;
     auto id = parse_id(body_id);
-    if (id.is_null() || !doc_->body(id)) return out;
-    sx::BodyMesh bm;
-    try {
-        bm = sx::tessellate_body(*doc_, id);
-    } catch (...) {
-        return out;
-    }
-    for (const auto& el : bm.edges) {
+    const sx::BodyMesh* bm = cached_tessellation(id);
+    if (!bm) return out;
+    for (const auto& el : bm->edges) {
         PackedVector3Array pts;
         const size_t n = el.points.size() / 3;
         pts.resize(static_cast<int64_t>(n));
