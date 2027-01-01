@@ -131,6 +131,13 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
 TopoDS_Shape convex_hull_2d(const std::vector<gp_Pnt>& pts);
 TopoDS_Shape convex_hull_3d(const std::vector<gp_Pnt>& pts);
 std::vector<gp_Pnt> shape_vertices(const TopoDS_Shape& s);
+// Convex-hull extreme vertices (analytic sphere/cylinder/cone rings +
+// vertices). Used by hull() and minkowski {a+b} so round radii survive
+// without summing raw tessellation points.
+std::vector<gp_Pnt> extreme_hull_points(const TopoDS_Shape& s, int ring = 24);
+bool shape_is_planar_region(const TopoDS_Shape& s);
+TopoDS_Shape planar_xy_boolean(const std::string& op, const std::vector<TopoDS_Shape>& faces);
+TopoDS_Shape combine_planar_profiles(const std::vector<TopoDS_Shape>& faces);
 TopoDS_Wire first_wire(const TopoDS_Shape& s);
 // 2D profile offset. join_type: "round" (arc), "miter" (intersection), "chamfer".
 TopoDS_Shape offset_profile_2d(const TopoDS_Shape& profile, double r, const std::string& join_type);

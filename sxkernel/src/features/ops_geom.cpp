@@ -1,15 +1,20 @@
 #include "ops.hpp"
 
 #include <BRepAdaptor_Curve.hxx>
+#include <BRepAdaptor_Surface.hxx>
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
 #include <BRepAlgoAPI_Section.hxx>
 #include <BRepBndLib.hxx>
 #include <Bnd_Box.hxx>
+#include <GeomAbs_CurveType.hxx>
+#include <GeomAbs_SurfaceType.hxx>
 #include <ShapeAnalysis_FreeBounds.hxx>
 #include <TopTools_HSequenceOfShape.hxx>
+#include <TopTools_ListOfShape.hxx>
 #include <gp_Mat.hxx>
+#include <gp_Sphere.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_GTransform.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
@@ -381,6 +386,7 @@ std::vector<gp_Pnt> sample_shape_points(const TopoDS_Shape& s, int per_edge = 24
         if (e.IsNull()) continue;
         try {
             BRepAdaptor_Curve c(e);
+            if (c.GetType() == GeomAbs_Line) continue;
             const double u0 = c.FirstParameter();
             const double u1 = c.LastParameter();
             const int n = std::max(2, per_edge);
@@ -392,6 +398,221 @@ std::vector<gp_Pnt> sample_shape_points(const TopoDS_Shape& s, int per_edge = 24
         }
     }
     return out;
+}
+
+namespace {
+
+void add_sphere_samples(std::vector<gp_Pnt>& out, const gp_Pnt& c, double r, int ring) {
+    if (r <= 1e-12) {
+        out.push_back(c);
+        return;
+    }
+    const double pi = 3.14159265358979323846;
+    const int nlat = std::max(4, ring / 3);
+    const int nlon = std::max(8, ring);
+    for (int iz = 0; iz <= nlat; ++iz) {
+        const double a = (-0.5 + static_cast<double>(iz) / static_cast<double>(nlat)) * pi;
+        const double cz = std::sin(a);
+        const double cr = std::cos(a);
+        const int n = (iz == 0 || iz == nlat) ? 1 : nlon;
+        for (int k = 0; k < n; ++k) {
+            const double t = static_cast<double>(k) / static_cast<double>(n) * 2.0 * pi;
+            out.push_back(gp_Pnt(c.X() + r * cr * std::cos(t), c.Y() + r * cr * std::sin(t),
+                                 c.Z() + r * cz));
+        }
+    }
+}
+
+void add_analytic_face_samples(std::vector<gp_Pnt>& out, const TopoDS_Face& face, int ring) {
+    try {
+        BRepAdaptor_Surface surf(face);
+        const GeomAbs_SurfaceType ty = surf.GetType();
+        if (ty == GeomAbs_Sphere) {
+            gp_Sphere sp = surf.Sphere();
+            add_sphere_samples(out, sp.Location(), sp.Radius(), ring);
+            return;
+        }
+        // Cylinder / cone keep circular-edge samples from sample_shape_points;
+        // OCCT v-parameter radius is easy to get wrong and inflates minkowski.
+    } catch (...) {
+    }
+}
+
+std::vector<gp_Pnt> unique_hull_vertices(const std::vector<gp_Pnt>& pts) {
+    std::vector<V3> p;
+    p.reserve(pts.size());
+    for (const auto& q : pts) p.push_back({q.X(), q.Y(), q.Z()});
+    std::vector<V3> uniq;
+    for (const auto& v : p) {
+        bool dup = false;
+        for (const auto& u : uniq) {
+            if (std::hypot(v.x - u.x, v.y - u.y, v.z - u.z) < 1e-9) {
+                dup = true;
+                break;
+            }
+        }
+        if (!dup) uniq.push_back(v);
+    }
+    if (uniq.size() < 4) {
+        std::vector<gp_Pnt> out;
+        for (const auto& v : uniq) out.push_back(gp_Pnt(v.x, v.y, v.z));
+        return out;
+    }
+    auto faces = hull3(uniq);
+    std::vector<char> used(uniq.size(), 0);
+    for (const auto& f : faces) {
+        if (f.a >= 0 && f.a < static_cast<int>(uniq.size())) used[static_cast<size_t>(f.a)] = 1;
+        if (f.b >= 0 && f.b < static_cast<int>(uniq.size())) used[static_cast<size_t>(f.b)] = 1;
+        if (f.c >= 0 && f.c < static_cast<int>(uniq.size())) used[static_cast<size_t>(f.c)] = 1;
+    }
+    std::vector<gp_Pnt> out;
+    for (size_t i = 0; i < uniq.size(); ++i) {
+        if (used[i]) out.push_back(gp_Pnt(uniq[i].x, uniq[i].y, uniq[i].z));
+    }
+    if (out.size() < 4) {
+        for (const auto& v : uniq) out.push_back(gp_Pnt(v.x, v.y, v.z));
+    }
+    return out;
+}
+
+TopoDS_Shape fuse_planar(const TopoDS_Shape& a, const TopoDS_Shape& b) {
+    if (a.IsNull()) return b;
+    if (b.IsNull()) return a;
+    BRepAlgoAPI_Fuse op;
+    TopTools_ListOfShape args, tools;
+    args.Append(a);
+    tools.Append(b);
+    op.SetArguments(args);
+    op.SetTools(tools);
+    op.SetFuzzyValue(1.0e-4);
+    op.Build();
+    if (op.IsDone() && !op.Shape().IsNull()) return op.Shape();
+    BRep_Builder bb;
+    TopoDS_Compound c;
+    bb.MakeCompound(c);
+    bb.Add(c, a);
+    bb.Add(c, b);
+    return c;
+}
+
+TopoDS_Shape boolean_planar(const std::string& opname, const TopoDS_Shape& a,
+                            const TopoDS_Shape& b) {
+    if (a.IsNull()) return {};
+    if (b.IsNull()) return a;
+    TopTools_ListOfShape args, tools;
+    args.Append(a);
+    tools.Append(b);
+    auto run = [&](auto&& op) -> TopoDS_Shape {
+        op.SetArguments(args);
+        op.SetTools(tools);
+        op.SetFuzzyValue(1.0e-4);
+        op.Build();
+        if (op.IsDone() && !op.Shape().IsNull()) return op.Shape();
+        return {};
+    };
+    if (opname == "difference" || opname == "cut" || opname == "cut_compound") {
+        BRepAlgoAPI_Cut op;
+        return run(op);
+    }
+    if (opname == "intersection" || opname == "common") {
+        BRepAlgoAPI_Common op;
+        return run(op);
+    }
+    BRepAlgoAPI_Fuse op;
+    return run(op);
+}
+
+TopoDS_Shape flatten_to_xy(const TopoDS_Shape& s) {
+    if (s.IsNull()) return {};
+    TopoDS_Shape acc;
+    int nfaces = 0;
+    for (TopExp_Explorer fx(s, TopAbs_FACE); fx.More(); fx.Next()) {
+        TopoDS_Face f = TopoDS::Face(fx.Current());
+        if (f.IsNull()) continue;
+        ++nfaces;
+        try {
+            BRepAdaptor_Surface surf(f);
+            if (surf.GetType() == GeomAbs_Plane) {
+                gp_Pln pl = surf.Plane();
+                gp_Dir n = pl.Axis().Direction();
+                if (n.Z() < -1e-9) f.Reverse();
+                const double z = pl.Location().Z();
+                if (std::abs(std::abs(n.Z()) - 1.0) < 1e-6 && std::abs(z) > 1e-9) {
+                    gp_Trsf tr;
+                    tr.SetTranslation(gp_Vec(0, 0, -z));
+                    TopoDS_Shape t = BRepBuilderAPI_Transform(f, tr, true).Shape();
+                    if (!t.IsNull()) f = TopoDS::Face(t);
+                }
+            }
+        } catch (...) {
+        }
+        double area = 0.0;
+        try {
+            area = std::abs(shape::area(f));
+        } catch (...) {
+            area = 0.0;
+        }
+        if (area < 1e-10) continue;
+        acc = acc.IsNull() ? TopoDS_Shape(f) : fuse_planar(acc, f);
+    }
+    if (!acc.IsNull()) return acc;
+    if (nfaces == 0) {
+        Handle(TopTools_HSequenceOfShape) seq = new TopTools_HSequenceOfShape();
+        for (TopExp_Explorer ex(s, TopAbs_EDGE); ex.More(); ex.Next()) seq->Append(ex.Current());
+        if (!seq->IsEmpty()) {
+            Handle(TopTools_HSequenceOfShape) closed = new TopTools_HSequenceOfShape();
+            ShapeAnalysis_FreeBounds::ConnectEdgesToWires(seq, 1e-6, Standard_False, closed);
+            for (int i = 1; !closed.IsNull() && i <= closed->Length(); ++i) {
+                BRepBuilderAPI_MakeFace mk(TopoDS::Wire(closed->Value(i)), true);
+                if (mk.IsDone()) acc = acc.IsNull() ? TopoDS_Shape(mk.Face()) : fuse_planar(acc, mk.Face());
+            }
+        }
+    }
+    return acc;
+}
+
+}  // namespace
+
+std::vector<gp_Pnt> extreme_hull_points(const TopoDS_Shape& s, int ring) {
+    if (s.IsNull()) return {};
+    std::vector<gp_Pnt> pts = sample_shape_points(s, ring);
+    for (TopExp_Explorer fx(s, TopAbs_FACE); fx.More(); fx.Next())
+        add_analytic_face_samples(pts, TopoDS::Face(fx.Current()), ring);
+    return unique_hull_vertices(pts);
+}
+
+bool shape_is_planar_region(const TopoDS_Shape& s) {
+    if (s.IsNull()) return false;
+    if (shape::count(s).solids >= 1) {
+        try {
+            if (std::abs(shape::volume(s)) > 1.0e-9) return false;
+        } catch (...) {
+        }
+    }
+    try {
+        return std::abs(shape::area(s)) > 1.0e-8;
+    } catch (...) {
+        return false;
+    }
+}
+
+TopoDS_Shape planar_xy_boolean(const std::string& op, const std::vector<TopoDS_Shape>& faces) {
+    std::vector<TopoDS_Shape> flat;
+    for (const auto& f : faces) {
+        TopoDS_Shape p = flatten_to_xy(f);
+        if (!p.IsNull()) flat.push_back(p);
+    }
+    if (flat.empty()) return {};
+    TopoDS_Shape acc = flat[0];
+    for (size_t i = 1; i < flat.size(); ++i) {
+        acc = boolean_planar(op, acc, flat[i]);
+        if (acc.IsNull()) return {};
+    }
+    return acc;
+}
+
+TopoDS_Shape combine_planar_profiles(const std::vector<TopoDS_Shape>& faces) {
+    return planar_xy_boolean("union", faces);
 }
 
 TopoDS_Shape convex_hull_2d(const std::vector<gp_Pnt>& pts) {
@@ -478,7 +699,8 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
         gp_Trsf tr;
         tr.SetTranslation(travel * t);
         gp_Trsf rot;
-        rot.SetRotation(axis, (twist_deg * t) * 3.14159265358979323846 / 180.0);
+        // OpenSCAD: twist > 0 is clockwise looking down +Z = −radians about +Z.
+        rot.SetRotation(axis, (-twist_deg * t) * 3.14159265358979323846 / 180.0);
         const double sx = 1.0 + (scale_x - 1.0) * t;
         const double sy = 1.0 + (scale_y - 1.0) * t;
         gp_Trsf both = tr;
@@ -617,12 +839,6 @@ bool apply_hull(ApplyCtx& ctx) {
     auto targets = gather_targets(ctx);
     targets.insert(targets.end(), produced.begin(), produced.end());
     std::vector<gp_Pnt> pts;
-    for (const auto& id : targets) {
-        const Body* b = ctx.doc.body(id);
-        if (!b) continue;
-        auto v = shape_vertices(b->shape);
-        pts.insert(pts.end(), v.begin(), v.end());
-    }
     if (ctx.params.contains("points") && ctx.params["points"].is_array()) {
         for (const auto& p : ctx.params["points"]) {
             if (!p.is_array() || p.size() < 2) continue;
@@ -634,14 +850,21 @@ bool apply_hull(ApplyCtx& ctx) {
         const Body* ba = ctx.doc.body(produced[0]);
         const Body* bb = ctx.doc.body(produced[1]);
         if (!ba || !bb) return ctx.fail("minkowski hull missing operands");
-        auto va = sample_shape_points(ba->shape, 32);
-        auto vb = sample_shape_points(bb->shape, 32);
+        auto va = extreme_hull_points(ba->shape, 24);
+        auto vb = extreme_hull_points(bb->shape, 24);
         pts.clear();
         pts.reserve(va.size() * vb.size());
         for (const auto& a : va) {
             for (const auto& b : vb) {
                 pts.push_back(gp_Pnt(a.X() + b.X(), a.Y() + b.Y(), a.Z() + b.Z()));
             }
+        }
+    } else {
+        for (const auto& id : targets) {
+            const Body* b = ctx.doc.body(id);
+            if (!b) continue;
+            auto v = extreme_hull_points(b->shape, 24);
+            pts.insert(pts.end(), v.begin(), v.end());
         }
     }
     if (pts.size() < 3) return ctx.fail("hull needs at least 3 points");
@@ -873,20 +1096,8 @@ bool apply_region_boolean(ApplyCtx& ctx) {
         if (b && !b->shape.IsNull()) faces.push_back(b->shape);
     }
     if (faces.empty()) return ctx.fail("region_boolean has no profiles");
-    TopoDS_Shape acc = faces[0];
-    for (size_t i = 1; i < faces.size(); ++i) {
-        if (op == "difference") {
-            BRepAlgoAPI_Cut opx(acc, faces[i]);
-            acc = opx.IsDone() ? opx.Shape() : TopoDS_Shape{};
-        } else if (op == "intersection") {
-            BRepAlgoAPI_Common opx(acc, faces[i]);
-            acc = opx.IsDone() ? opx.Shape() : TopoDS_Shape{};
-        } else {
-            BRepAlgoAPI_Fuse opx(acc, faces[i]);
-            acc = opx.IsDone() ? opx.Shape() : TopoDS_Shape{};
-        }
-        if (acc.IsNull()) return ctx.fail("2d boolean failed");
-    }
+    TopoDS_Shape acc = planar_xy_boolean(op, faces);
+    if (acc.IsNull()) return ctx.fail("2d boolean failed");
     put_body(ctx.doc, ctx.feature.output_body, acc, ctx.feature.name);
     for (const auto& id : produced) {
         if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);

@@ -206,6 +206,23 @@ bool apply_boolean(ApplyCtx& ctx) {
         }
         if (shapes.empty()) return ctx.fail("boolean steps produced no geometry");
         std::string op = ctx.params.value("op", "fuse");
+        bool all_planar = !shapes.empty();
+        for (const auto& s : shapes) {
+            if (!shape_is_planar_region(s)) {
+                all_planar = false;
+                break;
+            }
+        }
+        if (all_planar) {
+            std::string rb = op == "cut" ? "difference" : (op == "common" ? "intersection" : "union");
+            TopoDS_Shape acc = planar_xy_boolean(rb, shapes);
+            if (acc.IsNull()) return ctx.fail("boolean failed");
+            put_body(ctx.doc, ctx.feature.output_body, acc, ctx.feature.name);
+            for (const auto& id : produced) {
+                if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);
+            }
+            return true;
+        }
         HonestBoolean hb;
         if (op == "cut") {
             hb = shapes.size() == 1 ? HonestBoolean{} : compound_cut(shapes[0], std::vector<TopoDS_Shape>(

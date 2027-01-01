@@ -207,10 +207,50 @@ json emit_list(const std::vector<Node>& nodes, const std::string& combine) {
     return steps;
 }
 
+bool node_is_2d(const Node& n) {
+    if (n.kind == Kind::Square || n.kind == Kind::Circle || n.kind == Kind::Polygon ||
+        n.kind == Kind::Text || n.kind == Kind::Projection)
+        return true;
+    if (n.kind == Kind::Offset) {
+        const std::string mode = n.args.value("mode", std::string("2d"));
+        return mode == "2d" || mode == "prism";
+    }
+    if (n.kind == Kind::Hull || n.kind == Kind::Union || n.kind == Kind::Difference ||
+        n.kind == Kind::Intersection || n.kind == Kind::Minkowski || n.kind == Kind::Translate ||
+        n.kind == Kind::Rotate || n.kind == Kind::Scale || n.kind == Kind::Color ||
+        n.kind == Kind::Group || n.kind == Kind::If || n.kind == Kind::For ||
+        n.kind == Kind::Resize || n.kind == Kind::Mirror || n.kind == Kind::Multmatrix ||
+        n.kind == Kind::Let) {
+        if (n.children.empty()) return false;
+        for (const auto& c : n.children) {
+            if (c.kind == Kind::Empty || c.kind == Kind::Assign) continue;
+            return node_is_2d(c);
+        }
+        return false;
+    }
+    return false;
+}
+
 json boolean_of(const std::string& op, const std::vector<Node>& children, const std::string& name) {
     json steps = emit_list(children, op == "cut" ? "cut_compound" : "union");
     if (steps.empty()) return json();
     if (steps.size() == 1 && op == "fuse") return steps[0];
+    bool d2 = !children.empty();
+    for (const auto& c : children) {
+        if (c.kind == Kind::Empty || c.kind == Kind::Assign) continue;
+        if (!node_is_2d(c)) {
+            d2 = false;
+            break;
+        }
+    }
+    if (d2) {
+        std::string rb = "union";
+        if (op == "cut")
+            rb = "difference";
+        else if (op == "common")
+            rb = "intersection";
+        return feat("region_boolean", name, json{{"op", rb}, {"steps", std::move(steps)}});
+    }
     // Hoist If/For onto the timeline so they stay native editable blocks.
     if (op == "fuse") {
         for (const auto& s : steps) {

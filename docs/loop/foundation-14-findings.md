@@ -99,6 +99,23 @@ Highest-leverage regen failures and silent geometry mismatches vs OpenSCAD
 - Convex cube+cone minkowski uses exact `{a+b}` hull (`cone_chamfer`); hollow
   `sphere_round` dilates with vertex spheres + edge cylinders + face prisms.
 
+## Foundation-14b-4 parity pass
+
+Ten remaining mismatches vs OpenSCAD 2021.01 (67-STL audit):
+
+- 2D `difference`/`union`/`intersection` (and `for_block` of planar faces)
+  go through `region_boolean` with `SetFuzzyValue(1e-4)` and Z=0 faces.
+- Vector `+`/`-`/`*` on primitive and transform args (including loop vars).
+- User function calls assigned to variables (`h = pow_rec(2, 3)`).
+- `children(i)` with a computed / loop index unrolls during flatten.
+- `hull()` samples spherical and cylindrical faces at the true radius.
+- `linear_extrude` / `rotate_extrude` union every 2D child, not just the first.
+- `undef` ternary folds inside customizer / local assignments.
+- `lookup(key, [[k,v],…])` linear interpolation; trailing commas in arg lists.
+- `linear_extrude(twist=…)` clockwise-positive about −Z (OpenSCAD convention).
+- Minkowski `{a+b}` uses convex-hull extreme vertices; module recursion
+  stops at depth 24 / 4096 nodes with a warning instead of crashing.
+
 ## Tests
 
 - Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` /

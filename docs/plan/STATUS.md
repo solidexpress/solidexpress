@@ -2,6 +2,17 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Foundation-14b-4 — OpenSCAD geometry parity pass IV
+
+Ten surgical importer/kernel fixes from the 67-STL audit: 2D `region_boolean`
+(fuzzy planar faces) feeding extrude; vector arithmetic in primitive/transform
+args and `for` loops; user-function results assigned to variables; computed
+`children(i)`; `hull()` sphere/cylinder radius samples; `linear_extrude` of
+every 2D child; `undef` ternary in assignments; `lookup()` + trailing commas;
+clockwise `twist`; minkowski extreme-vertex `{a+b}` (`cone_chamfer` <500 ms)
+and recursive-module expansion cap. Catch2 `[openscad][f14b4]`. Branch
+`cursor/f14b4-openscad-parity-4-20270101`.
+
 ## Foundation-14b-3 — OpenSCAD geometry parity pass III
 
 Importer/kernel: formula sanitization + CSG modifiers; `for_block` fuzzy

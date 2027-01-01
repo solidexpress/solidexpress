@@ -2,6 +2,7 @@
 
 #include "sx/variables.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -444,6 +445,7 @@ struct Parser {
                     pos.push_back(parse_expr());
                 }
                 if (!eat(Tok::Comma)) break;
+                if (tok.kind == Tok::RParen) break;
             }
         }
         expect(Tok::RParen, "')'");
@@ -738,7 +740,7 @@ struct Parser {
                         v.expr = "undef";
                     } else {
                         v.expr = expr_to_formula(val);
-                        if (val.is_number() || val.is_boolean()) v.value = val;
+                        v.value = val;
                     }
                     json extra = parse_customizer_meta(v.comment, v.expr);
                     for (auto it = extra.begin(); it != extra.end(); ++it) v.meta[it.key()] = it.value();
@@ -847,6 +849,7 @@ struct Parser {
                 if (eat(Tok::Equals)) def = parse_expr();
                 m.params.emplace_back(pn, def);
                 if (!eat(Tok::Comma)) break;
+                if (tok.kind == Tok::RParen) break;
             }
         }
         expect(Tok::RParen, "')'");
@@ -875,6 +878,7 @@ struct Parser {
                 tok = lex.next();
                 if (eat(Tok::Equals)) (void)parse_expr();
                 if (!eat(Tok::Comma)) break;
+                if (tok.kind == Tok::RParen) break;
             }
         }
         expect(Tok::RParen, "')'");
@@ -1089,6 +1093,8 @@ std::string json_to_formula(const json& j) { return expr_to_formula(j); }
 json subst_json(const json& j, const std::map<std::string, json>& env);
 json eval_comp(const json& j, const std::map<std::string, json>& env);
 
+bool json_as_double(const json& j, double* out);
+
 bool json_as_int(const json& j, int* out) {
     if (!out) return false;
     if (j.is_number_integer()) {
@@ -1120,6 +1126,90 @@ double apply_binop(const std::string& op, double a, double b) {
     if (op == "&&") return (a != 0.0 && b != 0.0) ? 1.0 : 0.0;
     if (op == "||") return (a != 0.0 || b != 0.0) ? 1.0 : 0.0;
     return 0.0;
+}
+
+json vec_binop(const std::string& op, const json& a, const json& b) {
+    const bool a_arr = a.is_array();
+    const bool b_arr = b.is_array();
+    if (!a_arr && !b_arr) return json();
+    const size_t na = a_arr ? a.size() : 1;
+    const size_t nb = b_arr ? b.size() : 1;
+    const size_t n = std::max(na, nb);
+    json out = json::array();
+    for (size_t i = 0; i < n; ++i) {
+        json ai = a_arr ? (i < a.size() ? a[i] : json(0.0)) : a;
+        json bi = b_arr ? (i < b.size() ? b[i] : json(0.0)) : b;
+        if (ai.is_number() && bi.is_number())
+            out.push_back(apply_binop(op, ai.get<double>(), bi.get<double>()));
+        else
+            out.push_back(json{{"op", op}, {"a", ai}, {"b", bi}});
+    }
+    return out;
+}
+
+json eval_builtin_call(const std::string& name, json args, const json& named) {
+    (void)named;
+    if (!args.is_array()) args = json::array();
+    auto num_at = [&](size_t i, double* o) -> bool {
+        return i < args.size() && json_as_double(args[i], o);
+    };
+    const double deg = 3.14159265358979323846 / 180.0;
+    double x = 0, y = 0;
+    if (name == "sin" && num_at(0, &x)) return std::sin(x * deg);
+    if (name == "cos" && num_at(0, &x)) return std::cos(x * deg);
+    if (name == "tan" && num_at(0, &x)) return std::tan(x * deg);
+    if (name == "asin" && num_at(0, &x)) return std::asin(x) / deg;
+    if (name == "acos" && num_at(0, &x)) return std::acos(x) / deg;
+    if (name == "atan" && num_at(0, &x)) return std::atan(x) / deg;
+    if (name == "atan2" && num_at(0, &x) && num_at(1, &y)) return std::atan2(x, y) / deg;
+    if (name == "abs" && num_at(0, &x)) return std::fabs(x);
+    if (name == "sign" && num_at(0, &x)) return x < 0 ? -1.0 : (x > 0 ? 1.0 : 0.0);
+    if (name == "floor" && num_at(0, &x)) return std::floor(x);
+    if (name == "ceil" && num_at(0, &x)) return std::ceil(x);
+    if (name == "round" && num_at(0, &x)) return std::round(x);
+    if (name == "sqrt" && num_at(0, &x)) return std::sqrt(x);
+    if (name == "pow" && num_at(0, &x) && num_at(1, &y)) return std::pow(x, y);
+    if (name == "exp" && num_at(0, &x)) return std::exp(x);
+    if ((name == "ln" || name == "log") && num_at(0, &x)) return std::log(x);
+    if (name == "log10" && num_at(0, &x)) return std::log10(x);
+    if (name == "hypot" && num_at(0, &x) && num_at(1, &y)) return std::hypot(x, y);
+    if (name == "min" || name == "max") {
+        if (args.empty()) return json();
+        double m = 0;
+        if (!json_as_double(args[0], &m)) return json();
+        for (size_t i = 1; i < args.size(); ++i) {
+            double v = 0;
+            if (!json_as_double(args[i], &v)) return json();
+            m = (name == "min") ? std::min(m, v) : std::max(m, v);
+        }
+        return m;
+    }
+    if (name == "lookup" && args.size() >= 2 && args[1].is_array()) {
+        double key = 0;
+        if (!json_as_double(args[0], &key)) return json();
+        struct KV {
+            double k, v;
+        };
+        std::vector<KV> tab;
+        for (const auto& row : args[1]) {
+            if (!row.is_array() || row.size() < 2) continue;
+            double rk = 0, rv = 0;
+            if (!json_as_double(row[0], &rk) || !json_as_double(row[1], &rv)) continue;
+            tab.push_back({rk, rv});
+        }
+        if (tab.empty()) return json();
+        std::sort(tab.begin(), tab.end(), [](const KV& a, const KV& b) { return a.k < b.k; });
+        if (key <= tab.front().k) return tab.front().v;
+        if (key >= tab.back().k) return tab.back().v;
+        for (size_t i = 1; i < tab.size(); ++i) {
+            if (key <= tab[i].k) {
+                const double t = (key - tab[i - 1].k) / (tab[i].k - tab[i - 1].k);
+                return tab[i - 1].v + t * (tab[i].v - tab[i - 1].v);
+            }
+        }
+        return tab.back().v;
+    }
+    return json();
 }
 
 bool json_truthy(const json& j) {
@@ -1269,6 +1359,18 @@ json fold_index(json base, json idx, const std::map<std::string, json>& env) {
 
 json subst_json(const json& j, const std::map<std::string, json>& env) {
     if (j.is_object() && j.contains("comp")) return eval_comp(j, env);
+    if (j.is_object() && j.contains("call") && j["call"].is_string()) {
+        json args = j.value("args", json::array());
+        json named = j.value("named", json::object());
+        if (args.is_array())
+            for (auto& a : args) a = subst_json(a, env);
+        if (named.is_object())
+            for (auto it = named.begin(); it != named.end(); ++it)
+                it.value() = subst_json(it.value(), env);
+        json folded = eval_builtin_call(j["call"].get<std::string>(), args, named);
+        if (!folded.is_null() && !folded.is_discarded()) return folded;
+        return json{{"call", j["call"]}, {"args", std::move(args)}, {"named", std::move(named)}};
+    }
     if (j.is_object() && j.contains("id") && j["id"].is_string()) {
         auto it = env.find(j["id"].get<std::string>());
         if (it != env.end()) return it->second;
@@ -1297,6 +1399,16 @@ json subst_json(const json& j, const std::map<std::string, json>& env) {
             return x.is_null() || (x.is_object() && x.contains("undef"));
         };
         if (op == "neg" && a.is_number()) return -a.get<double>();
+        if (op == "neg" && a.is_array()) {
+            json o = json::array();
+            for (const auto& x : a) {
+                if (x.is_number())
+                    o.push_back(-x.get<double>());
+                else
+                    o.push_back(json{{"op", "neg"}, {"a", x}});
+            }
+            return o;
+        }
         if (op == "!") {
             if (is_undef(a)) return 1.0;
             if (a.is_boolean()) return a.get<bool>() ? 0.0 : 1.0;
@@ -1319,6 +1431,10 @@ json subst_json(const json& j, const std::map<std::string, json>& env) {
             return (op == "&&") ? json(ta && tb ? 1.0 : 0.0) : json(ta || tb ? 1.0 : 0.0);
         }
         if (a.is_number() && b.is_number()) return apply_binop(op, a.get<double>(), b.get<double>());
+        if (a.is_array() || b.is_array()) {
+            json v = vec_binop(op, a, b);
+            if (v.is_array()) return v;
+        }
         json o = {{"op", op}, {"a", a}};
         if (!b.is_null() && !b.is_discarded()) o["b"] = b;
         if (!c.is_null() && !c.is_discarded()) o["c"] = c;
@@ -1380,16 +1496,19 @@ json inline_calls(json j, const Script& script, int depth);
 json inline_calls(json j, const Script& script, int depth) {
     if (depth > 64) return json(0.0);
     if (j.is_object() && j.contains("call") && j["call"].is_string()) {
+        json args = j.value("args", json::array());
+        json named = j.value("named", json::object());
+        if (args.is_array())
+            for (auto& a : args) a = inline_calls(std::move(a), script, depth + 1);
+        if (named.is_object())
+            for (auto it = named.begin(); it != named.end(); ++it)
+                it.value() = inline_calls(it.value(), script, depth + 1);
         const FunctionDef* f = find_fn(script, j["call"].get<std::string>());
         if (f && !f->ast.is_null()) {
-            json args = j.value("args", json::array());
-            json named = j.value("named", json::object());
-            if (args.is_array())
-                for (auto& a : args) a = inline_calls(std::move(a), script, depth + 1);
-            if (named.is_object())
-                for (auto it = named.begin(); it != named.end(); ++it)
-                    it.value() = inline_calls(it.value(), script, depth + 1);
             std::map<std::string, json> env;
+            if (g_fold_constants) {
+                for (const auto& kv : *g_fold_constants) env[kv.first] = kv.second;
+            }
             for (size_t i = 0; i < f->params.size(); ++i) {
                 const std::string& pn = f->params[i];
                 if (named.is_object() && named.contains(pn))
@@ -1400,6 +1519,9 @@ json inline_calls(json j, const Script& script, int depth) {
             json body = subst_json(f->ast, env);
             return inline_calls(std::move(body), script, depth + 1);
         }
+        json folded = eval_builtin_call(j["call"].get<std::string>(), args, named);
+        if (!folded.is_null() && !folded.is_discarded()) return folded;
+        return json{{"call", j["call"]}, {"args", std::move(args)}, {"named", std::move(named)}};
     }
     if (j.is_array()) {
         for (auto& x : j) x = inline_calls(x, script, depth);
@@ -1426,13 +1548,24 @@ struct ExpandCtx {
     std::map<std::string, json> env;
     int depth = 0;
     int nodes = 0;
-    static constexpr int kMaxDepth = 32;
-    static constexpr int kMaxNodes = 50000;
+    bool budget_warned = false;
+    static constexpr int kMaxDepth = 24;
+    static constexpr int kMaxNodes = 4096;
 
     bool budget_ok() {
-        if (nodes > kMaxNodes) {
-            script.warnings.push_back("module expansion exceeded " + std::to_string(kMaxNodes) +
-                                      " nodes");
+        if (depth >= kMaxDepth) {
+            if (!budget_warned) {
+                script.warnings.push_back("module recursion depth exceeded");
+                budget_warned = true;
+            }
+            return false;
+        }
+        if (nodes >= kMaxNodes) {
+            if (!budget_warned) {
+                script.warnings.push_back("module expansion exceeded " + std::to_string(kMaxNodes) +
+                                          " nodes");
+                budget_warned = true;
+            }
             return false;
         }
         return true;
@@ -1445,14 +1578,30 @@ bool is_children_call(const Node& n) { return n.kind == Kind::ModuleCall && n.na
 
 std::vector<Node> resolve_children_call(const Node& n, const std::vector<Node>& kids) {
     json pos = n.args.value("_pos", json::array());
-    if (n.args.contains("i") && n.args["i"].is_number())
-        pos = json::array({n.args["i"]});
+    if (n.args.contains("i")) pos = json::array({n.args["i"]});
     if (pos.empty()) return kids;
     int k = 0;
-    if (!json_as_int(pos[0], &k)) return {};
+    json idx = pos[0];
+    if (!json_as_int(idx, &k)) {
+        try {
+            std::map<std::string, double> denv;
+            double v = eval_expression(expr_to_formula(idx), denv);
+            if (!std::isfinite(v)) return {};
+            k = static_cast<int>(std::lround(v));
+        } catch (...) {
+            return {};
+        }
+    }
     if (k < 0) k += static_cast<int>(kids.size());
     if (k < 0 || k >= static_cast<int>(kids.size())) return {};
     return {kids[static_cast<size_t>(k)]};
+}
+
+bool node_contains_children(const Node& n) {
+    if (is_children_call(n)) return true;
+    for (const auto& c : n.children)
+        if (node_contains_children(c)) return true;
+    return false;
 }
 
 void splice_children_calls(Node& n, const std::vector<Node>& kids) {
@@ -1508,6 +1657,8 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
     for (const auto& n : nodes) {
         if (n.kind == Kind::Assign) {
             json val = n.args.contains("value") ? n.args["value"] : json();
+            val = subst_json(val, ctx.env);
+            val = inline_calls(std::move(val), ctx.script, 0);
             ctx.env[n.name] = subst_json(val, ctx.env);
         }
     }
@@ -1548,7 +1699,8 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
         if (n.kind == Kind::For) {
             const std::string combine = n.args.value("combine", std::string("union"));
             std::vector<json> vals;
-            if ((combine == "intersection" || combine == "common") &&
+            const bool unroll_children = node_contains_children(n);
+            if ((combine == "intersection" || combine == "common" || unroll_children) &&
                 range_values_const(n.range, ctx.env, &vals)) {
                 std::vector<Node> parts;
                 for (const auto& val : vals) {
@@ -1558,6 +1710,10 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
                     auto e = expand_body(n.children, ctx);
                     ctx.env = std::move(prev);
                     parts.insert(parts.end(), e.begin(), e.end());
+                }
+                if (unroll_children && combine != "intersection" && combine != "common") {
+                    out.insert(out.end(), parts.begin(), parts.end());
+                    continue;
                 }
                 Node acc;
                 acc.kind = Kind::Intersection;
@@ -1619,12 +1775,15 @@ struct ScopeInject {
 
 std::vector<Node> expand_call(const Node& n, ExpandCtx& ctx) {
     ctx.nodes += 1;
-    if (ctx.depth > ExpandCtx::kMaxDepth) {
-        ctx.script.warnings.push_back("module recursion depth exceeded at line " +
-                                      std::to_string(n.line));
+    if (!ctx.budget_ok()) return {};
+    if (ctx.depth >= ExpandCtx::kMaxDepth) {
+        if (!ctx.budget_warned) {
+            ctx.script.warnings.push_back("module recursion depth exceeded at line " +
+                                          std::to_string(n.line));
+            ctx.budget_warned = true;
+        }
         return {};
     }
-    if (!ctx.budget_ok()) return {};
     const ModuleDef* found = find_mod(ctx.script, n.name);
     if (!found) return {n};
     ModuleDef m = *found;  // copy: ScopeInject may reallocate script.modules
@@ -1647,6 +1806,7 @@ std::vector<Node> expand_call(const Node& n, ExpandCtx& ctx) {
     auto body = expand_body(m.body, inner);
     for (auto& bn : body) bn = inline_node(std::move(bn), ctx.script);
     ctx.nodes = inner.nodes;
+    ctx.budget_warned = inner.budget_warned;
     return body;
 }
 
@@ -1678,40 +1838,48 @@ void flatten_modules(Script& script) {
     constants["$fn"] = 0.0;
     constants["$fa"] = 12.0;
     constants["$fs"] = 2.0;
-    for (const auto& v : script.variables) {
-        if (v.is_string)
-            literals[v.name] = v.string_value;
-        else if (v.value.is_array())
-            literals[v.name] = v.value;
-        else if (v.value.is_number() || v.value.is_boolean())
-            constants[v.name] = v.value;
-        else if (v.value.is_object() && v.value.contains("undef"))
-            constants[v.name] = v.value;
-        else if (v.expr == "undef")
-            constants[v.name] = json{{"undef", true}};
-    }
     g_fold_constants = &constants;
+    std::map<std::string, json> computed;
     for (auto& v : script.variables) {
-        if (v.value.is_array() || v.value.is_object())
-            v.value = subst_json(v.value, constants);
-        if (v.value.is_array()) literals[v.name] = v.value;
+        if (v.is_string) {
+            literals[v.name] = v.string_value;
+            continue;
+        }
+        const bool simple_num = v.value.is_number() || v.value.is_boolean();
+        json val = v.value;
+        if (val.is_null() && v.expr == "undef") val = json{{"undef", true}};
+        val = subst_json(val, constants);
+        val = inline_calls(std::move(val), script, 0);
+        val = subst_json(val, constants);
+        v.value = val;
+        if (val.is_number() || val.is_boolean()) {
+            constants[v.name] = val;
+            v.expr = expr_to_formula(val);
+            if (!simple_num) computed[v.name] = val;
+        } else if (val.is_array()) {
+            literals[v.name] = val;
+            constants[v.name] = val;
+            v.expr = expr_to_formula(val);
+        } else if (val.is_object() && val.contains("undef")) {
+            constants[v.name] = val;
+            computed[v.name] = val;
+            v.expr = "undef";
+        } else if (v.expr == "undef") {
+            constants[v.name] = json{{"undef", true}};
+            computed[v.name] = constants[v.name];
+        }
     }
     if (!literals.empty()) {
         for (auto& n : script.body) n = subst_node(n, literals);
     }
     ExpandCtx ctx{script};
-    ctx.env = literals;
+    ctx.env = computed;
+    for (const auto& kv : literals) ctx.env[kv.first] = kv.second;
     ctx.env["$t"] = 0.0;
     ctx.env["$preview"] = 1.0;
     ctx.env["$fn"] = 0.0;
     ctx.env["$fa"] = 12.0;
     ctx.env["$fs"] = 2.0;
-    for (const auto& v : script.variables) {
-        if (v.value.is_object() && v.value.contains("undef"))
-            ctx.env[v.name] = v.value;
-        else if (v.expr == "undef")
-            ctx.env[v.name] = json{{"undef", true}};
-    }
     script.body = expand_body(script.body, ctx);
     for (auto& n : script.body) n = inline_node(std::move(n), script);
     std::function<void(const Node&, std::map<std::string, json>, std::vector<Node>*)> unroll_for =

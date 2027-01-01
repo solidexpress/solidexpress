@@ -445,6 +445,25 @@ bool apply_for_block(ApplyCtx& ctx) {
         if (ctx.doc.body(ctx.feature.output_body)) ctx.doc.remove_body(ctx.feature.output_body);
         return true;
     }
+    bool all_planar = !chunks.empty();
+    for (const auto& s : chunks) {
+        if (!shape_is_planar_region(s)) {
+            all_planar = false;
+            break;
+        }
+    }
+    if (all_planar) {
+        std::string rb = "union";
+        if (combine == "cut_compound")
+            rb = "difference";
+        else if (combine == "common" || combine == "intersection")
+            rb = "intersection";
+        TopoDS_Shape acc = planar_xy_boolean(rb, chunks);
+        if (acc.IsNull()) return ctx.fail("for_block 2d combine failed");
+        put_body(ctx.doc, ctx.feature.output_body, acc, ctx.feature.name);
+        drop_bodies(ctx.doc, all_produced, ctx.feature.output_body);
+        return true;
+    }
     HonestBoolean hb;
     if (combine == "cut_compound") {
         if (chunks.size() == 1)
