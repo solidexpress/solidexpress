@@ -11,7 +11,8 @@ args and `for` loops; user-function results assigned to variables; computed
 every 2D child; `undef` ternary in assignments; `lookup()` + trailing commas;
 clockwise `twist`; minkowski extreme-vertex `{a+b}` (`cone_chamfer` <500 ms)
 and recursive-module expansion cap. Catch2 `[openscad][f14b4]`. Branch
-`cursor/f14b4-openscad-parity-4-20270101`.
+`cursor/f14b4-openscad-parity-4-20270101`. `SX_WALK_JOBS=2 ./tools/confirm_all.sh`
+→ **`CONFIRM_EXIT:0`**.
 
 ## Foundation-14b-3 — OpenSCAD geometry parity pass III
 
