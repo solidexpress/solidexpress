@@ -1068,3 +1068,192 @@ rec(40);
     REQUIRE(warned);
 }
 
+TEST_CASE("F14b5 module param shadows customizer in minkowski tray",
+          "[openscad][minkowski][f14b5]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+size = [60, 40, 20];
+radius = 4;
+wall = 2;
+module rounded_box(size, radius) {
+  minkowski() {
+    cube(size - 2 * [radius, radius, radius], center = true);
+    sphere(r = radius);
+  }
+}
+translate([0, 0, size.z / 2])
+difference() {
+  rounded_box(size, radius);
+  translate([0, 0, wall])
+    rounded_box([size.x - 2 * wall, size.y - 2 * wall, size.z], radius - wall);
+  translate([0, 0, size.z - radius])
+    cube([size.x + 1, size.y + 1, size.z], center = true);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.dx == Approx(60.0).margin(1.2));
+    REQUIRE(m.dy == Approx(40.0).margin(1.2));
+    REQUIRE(m.dz == Approx(16.0).margin(1.2));
+    REQUIRE(m.vol > 4000.0);
+}
+
+TEST_CASE("F14b5 unary plus lookup in for loop", "[openscad][import][f14b5]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+function get_cylinder_h(p) = lookup(p, [
+  [ -200, 5 ],
+  [ -50, 20 ],
+  [ -20, 18 ],
+  [ +80, 25 ],
+  [ +150, 2 ]
+]);
+for (i = [-100:5:+100]) {
+  translate([ i, 0, -30 ]) cylinder(r1 = 6, r2 = 2, h = get_cylinder_h(i)*3);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.vol > 5000.0);
+    REQUIRE(m.dx == Approx(212.0).margin(2.0));
+}
+
+TEST_CASE("F14b5 list for-range, 2d index and modulo", "[openscad][import][f14b5]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+module roundedBox(size, radius, sidesonly) {
+  rot = [ [0,0,0], [90,0,90], [90,90,0] ];
+  if (sidesonly) {
+    cube(size - [2*radius,0,0], true);
+    cube(size - [0,2*radius,0], true);
+    for (x = [radius-size[0]/2, -radius+size[0]/2],
+         y = [radius-size[1]/2, -radius+size[1]/2]) {
+      translate([x,y,0]) cylinder(r=radius, h=size[2], center=true);
+    }
+  } else {
+    cube([size[0], size[1]-radius*2, size[2]-radius*2], center=true);
+    cube([size[0]-radius*2, size[1], size[2]-radius*2], center=true);
+    cube([size[0]-radius*2, size[1]-radius*2, size[2]], center=true);
+    for (axis = [0:2]) {
+      for (x = [radius-size[axis]/2, -radius+size[axis]/2],
+           y = [radius-size[(axis+1)%3]/2, -radius+size[(axis+1)%3]/2]) {
+        rotate(rot[axis])
+          translate([x,y,0])
+            cylinder(h=size[(axis+2)%3]-2*radius, r=radius, center=true);
+      }
+    }
+    for (x = [radius-size[0]/2, -radius+size[0]/2],
+         y = [radius-size[1]/2, -radius+size[1]/2],
+         z = [radius-size[2]/2, -radius+size[2]/2]) {
+      translate([x,y,z]) sphere(radius);
+    }
+  }
+}
+roundedBox([20, 30, 40], 5, true);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.dx == Approx(20.0).margin(0.6));
+    REQUIRE(m.dy == Approx(30.0).margin(0.6));
+    REQUIRE(m.dz == Approx(40.0).margin(0.6));
+}
+
+TEST_CASE("F14b5 positional negative offset ring and tapered extrude",
+          "[openscad][geom][f14b5]") {
+    Document ring;
+    auto rr = import_openscad(ring, R"(
+linear_extrude(height = 20)
+  difference() {
+    offset(1) circle(15);
+    offset(-1) circle(15);
+  }
+)");
+    INFO(rr.message);
+    REQUIRE(rr.ok);
+    auto mr = measure_doc(ring);
+    REQUIRE(mr.valid);
+    REQUIRE(mr.vol == Approx(3769.91).margin(80.0));
+    REQUIRE(mr.dx == Approx(32.0).margin(0.8));
+    REQUIRE(mr.dz == Approx(20.0).margin(0.3));
+
+    Document taper;
+    auto rt = import_openscad(taper, R"(
+linear_extrude(height = 20, scale = 0.5)
+  offset(10) square(50, center = true);
+)");
+    INFO(rt.message);
+    REQUIRE(rt.ok);
+    auto mt = measure_doc(taper);
+    REQUIRE(mt.valid);
+    REQUIRE(mt.dz == Approx(20.0).margin(0.3));
+    // Round-join offset(10) of a 50 mm square is not a 70 mm square: the
+    // corners are arcs, area ≈ 4814 mm². Frustum to scale 0.5 is ≈ 56166 mm³.
+    REQUIRE(mt.vol == Approx(56166.0).margin(800.0));
+}
+
+TEST_CASE("F14b5 module recursion is fast", "[openscad][import][f14b5]") {
+    Document doc;
+    auto t0 = std::chrono::steady_clock::now();
+    auto r = import_openscad(doc, R"(
+module rec(n) {
+  if (n <= 0) cube(1);
+  else {
+    cube(n);
+    rec(n - 1);
+    rec(n - 1);
+  }
+}
+rec(12);
+)");
+    auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                  .count();
+    INFO(r.message);
+    INFO("module_recursion_ms=" << ms);
+    REQUIRE(ms < 1000.0);
+}
+
+TEST_CASE("F14b5 for_block sequential cut skips a degenerate tool",
+          "[openscad][import][f14b5]") {
+    Document doc;
+    const char* src =
+        "n = 2;\n"
+        "difference() {\n"
+        "  cube([20, 20, 10]);\n"
+        "  for (i = [0:n]) {\n"
+        "    translate([i == 1 ? 100 : 5 + i * 5, 5, -1]) cube([3, 3, 12]);\n"
+        "  }\n"
+        "}\n";
+    auto r = import_openscad(doc, src);
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol == Approx(20 * 20 * 10 - 2 * 3 * 3 * 10).margin(8.0));
+}
+
+TEST_CASE("F14b5 centered text bbox", "[openscad][geom][f14b5]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+linear_extrude(height = 2)
+  text("A", size = 10, halign = "center", valign = "center");
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.dz == Approx(2.0).margin(0.3));
+    REQUIRE(m.y0 < 0.0);
+    REQUIRE(m.y1 > 0.0);
+    REQUIRE(m.x0 < 0.0);
+    REQUIRE(m.x1 > 0.0);
+    REQUIRE(std::abs(m.y0 + m.y1) < 3.0);
+    REQUIRE(std::abs(m.x0 + m.x1) < 4.0);
+}
+

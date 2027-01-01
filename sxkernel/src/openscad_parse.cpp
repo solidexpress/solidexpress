@@ -17,6 +17,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 
 namespace sx::oscad {
 namespace {
@@ -1093,6 +1094,19 @@ std::string json_to_formula(const json& j) { return expr_to_formula(j); }
 json subst_json(const json& j, const std::map<std::string, json>& env);
 json eval_comp(const json& j, const std::map<std::string, json>& env);
 
+std::map<std::string, json> env_with_constants(const std::map<std::string, json>& env) {
+    std::map<std::string, json> out = env;
+    if (g_fold_constants) {
+        for (const auto& kv : *g_fold_constants) {
+            if (!out.count(kv.first)) out[kv.first] = kv.second;
+        }
+    }
+    return out;
+}
+
+json fold_expr(json j, const std::map<std::string, json>& env, const Script* script = nullptr,
+               int depth = 0);
+
 bool json_as_double(const json& j, double* out);
 
 bool json_as_int(const json& j, int* out) {
@@ -1542,18 +1556,37 @@ Node inline_node(Node n, const Script& script) {
     return n;
 }
 
+json fold_expr(json j, const std::map<std::string, json>& env, const Script* script, int depth) {
+    if (depth > 32) return j;
+    auto folded_env = env_with_constants(env);
+    j = subst_json(std::move(j), folded_env);
+    if (script) j = inline_calls(std::move(j), *script, 0);
+    j = subst_json(std::move(j), folded_env);
+    return j;
+}
+
 struct ExpandCtx {
     Script& script;
     const std::vector<Node>* call_children = nullptr;
     std::map<std::string, json> env;
-    int depth = 0;
+    int depth = 0;       // recursive module depth only
+    int rec_calls = 0;   // recursive module invocations
     int nodes = 0;
     bool budget_warned = false;
-    static constexpr int kMaxDepth = 24;
-    static constexpr int kMaxNodes = 4096;
+    std::vector<std::string> stack;
+    static constexpr int kMaxRecDepth = 16;
+    static constexpr int kMaxRecCalls = 500;
+    static constexpr int kMaxNodes = 64000;
 
     bool budget_ok() {
-        if (depth >= kMaxDepth) {
+        if (depth >= kMaxRecDepth) {
+            if (!budget_warned) {
+                script.warnings.push_back("module recursion depth exceeded");
+                budget_warned = true;
+            }
+            return false;
+        }
+        if (rec_calls >= kMaxRecCalls) {
             if (!budget_warned) {
                 script.warnings.push_back("module recursion depth exceeded");
                 budget_warned = true;
@@ -1569,6 +1602,10 @@ struct ExpandCtx {
             return false;
         }
         return true;
+    }
+
+    bool is_recursive(const std::string& name) const {
+        return std::find(stack.begin(), stack.end(), name) != stack.end();
     }
 };
 
@@ -1699,9 +1736,31 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
         if (n.kind == Kind::For) {
             const std::string combine = n.args.value("combine", std::string("union"));
             std::vector<json> vals;
-            const bool unroll_children = node_contains_children(n);
-            if ((combine == "intersection" || combine == "common" || unroll_children) &&
-                range_values_const(n.range, ctx.env, &vals)) {
+            auto json_needs_fold = [](auto&& self, const json& j) -> bool {
+                if (j.is_object()) {
+                    if (j.contains("call") || j.contains("index")) return true;
+                    for (auto it = j.begin(); it != j.end(); ++it)
+                        if (self(self, it.value())) return true;
+                } else if (j.is_array()) {
+                    for (const auto& x : j)
+                        if (self(self, x)) return true;
+                }
+                return false;
+            };
+            auto node_needs_fold = [&](auto&& self, const Node& nd) -> bool {
+                if (is_children_call(nd)) return true;
+                if (json_needs_fold(json_needs_fold, nd.args)) return true;
+                if (json_needs_fold(json_needs_fold, nd.range)) return true;
+                for (const auto& c : nd.children)
+                    if (self(self, c)) return true;
+                return false;
+            };
+            // Keep a native ForBlock when the range is parametric or the body
+            // is already numeric (F-09). Unroll const ranges that still contain
+            // function calls / vector indexing so lookup(i) and rot[axis] fold.
+            const bool unroll = range_values_const(n.range, ctx.env, &vals) && !vals.empty() &&
+                                node_needs_fold(node_needs_fold, n);
+            if (unroll) {
                 std::vector<Node> parts;
                 for (const auto& val : vals) {
                     if (!ctx.budget_ok()) break;
@@ -1711,15 +1770,27 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
                     ctx.env = std::move(prev);
                     parts.insert(parts.end(), e.begin(), e.end());
                 }
-                if (unroll_children && combine != "intersection" && combine != "common") {
-                    out.insert(out.end(), parts.begin(), parts.end());
-                    continue;
+                if (combine == "intersection" || combine == "common") {
+                    Node acc;
+                    acc.kind = Kind::Intersection;
+                    acc.line = n.line;
+                    acc.children = std::move(parts);
+                    out.push_back(std::move(acc));
+                } else if (combine == "difference") {
+                    Node acc;
+                    acc.kind = Kind::Difference;
+                    acc.line = n.line;
+                    acc.children = std::move(parts);
+                    out.push_back(std::move(acc));
+                } else if (parts.size() == 1) {
+                    out.push_back(std::move(parts[0]));
+                } else if (!parts.empty()) {
+                    Node acc;
+                    acc.kind = Kind::Union;
+                    acc.line = n.line;
+                    acc.children = std::move(parts);
+                    out.push_back(std::move(acc));
                 }
-                Node acc;
-                acc.kind = Kind::Intersection;
-                acc.line = n.line;
-                acc.children = std::move(parts);
-                out.push_back(std::move(acc));
                 continue;
             }
         }
@@ -1741,6 +1812,7 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
             ctx.script.warnings.push_back("unknown module '" + n.name + "'");
         }
         Node c = subst_node(n, ctx.env);
+        c = inline_node(std::move(c), ctx.script);
         if (ctx.call_children) splice_children_calls(c, *ctx.call_children);
         auto kids_env = ctx.env;
         const std::vector<Node>* prev_kids = ctx.call_children;
@@ -1775,8 +1847,9 @@ struct ScopeInject {
 
 std::vector<Node> expand_call(const Node& n, ExpandCtx& ctx) {
     ctx.nodes += 1;
-    if (!ctx.budget_ok()) return {};
-    if (ctx.depth >= ExpandCtx::kMaxDepth) {
+    const bool recursive = ctx.is_recursive(n.name);
+    if (recursive && (ctx.depth + 1 >= ExpandCtx::kMaxRecDepth ||
+                      ctx.rec_calls + 1 >= ExpandCtx::kMaxRecCalls)) {
         if (!ctx.budget_warned) {
             ctx.script.warnings.push_back("module recursion depth exceeded at line " +
                                           std::to_string(n.line));
@@ -1784,29 +1857,41 @@ std::vector<Node> expand_call(const Node& n, ExpandCtx& ctx) {
         }
         return {};
     }
+    if (!ctx.budget_ok()) return {};
     const ModuleDef* found = find_mod(ctx.script, n.name);
     if (!found) return {n};
     ModuleDef m = *found;  // copy: ScopeInject may reallocate script.modules
+    // Module parameters must shadow top-level customizer ids. Fold call
+    // arguments against customizer constants, then bind those values so
+    // `sphere(r=radius)` inside `module rounded_box(..., radius)` uses the
+    // argument (not the customizer) and minkowski lowering sees a number.
+    auto fold_env = env_with_constants(ctx.env);
     std::map<std::string, json> env = ctx.env;
-    for (const auto& p : m.params) env[p.first] = subst_json(p.second, env);
     json pos = n.args.value("_pos", json::array());
     size_t pi = 0;
     for (const auto& p : m.params) {
+        json raw = p.second;
         if (n.args.contains(p.first) && p.first != "_pos")
-            env[p.first] = n.args[p.first];
+            raw = n.args[p.first];
         else if (pi < pos.size())
-            env[p.first] = pos[pi++];
+            raw = pos[pi++];
+        env[p.first] = fold_expr(std::move(raw), fold_env, &ctx.script, 0);
     }
     env["$children"] = static_cast<double>(n.children.size());
     ScopeInject inject(ctx.script, m);
     ExpandCtx inner = ctx;
     inner.env = std::move(env);
     inner.call_children = &n.children;
-    inner.depth = ctx.depth + 1;
+    inner.stack.push_back(n.name);
+    if (recursive) {
+        inner.depth = ctx.depth + 1;
+        inner.rec_calls = ctx.rec_calls + 1;
+    }
     auto body = expand_body(m.body, inner);
     for (auto& bn : body) bn = inline_node(std::move(bn), ctx.script);
     ctx.nodes = inner.nodes;
     ctx.budget_warned = inner.budget_warned;
+    ctx.rec_calls = inner.rec_calls;
     return body;
 }
 

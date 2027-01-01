@@ -2,6 +2,8 @@
 
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <Geom_Circle.hxx>
+#include <gp_Circ.hxx>
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
@@ -348,22 +350,69 @@ TopoDS_Shape offset_profile_2d(const TopoDS_Shape& profile, double r, const std:
         }
     }
     if (wire.IsNull()) return {};
+    auto face_of = [](const TopoDS_Wire& w) -> TopoDS_Shape {
+        if (w.IsNull()) return {};
+        BRepBuilderAPI_MakeFace face(w, true);
+        return face.IsDone() ? TopoDS_Shape(face.Face()) : TopoDS_Shape{};
+    };
+    if (std::abs(r) <= 1e-15) return face_of(wire);
+
+    // Exact circle: grow/shrink radius (OpenSCAD offset(r) on circle(R)).
+    int nedges = 0;
+    TopoDS_Edge only;
+    for (TopExp_Explorer ex(wire, TopAbs_EDGE); ex.More(); ex.Next()) {
+        ++nedges;
+        only = TopoDS::Edge(ex.Current());
+        if (nedges > 1) break;
+    }
+    if (nedges == 1 && !only.IsNull()) {
+        try {
+            BRepAdaptor_Curve c(only);
+            if (c.GetType() == GeomAbs_Circle) {
+                gp_Circ circ = c.Circle();
+                const double nr = circ.Radius() + r;
+                if (nr > 1e-9) {
+                    circ.SetRadius(nr);
+                    BRepBuilderAPI_MakeEdge edge(circ);
+                    BRepBuilderAPI_MakeWire w(edge.Edge());
+                    if (w.IsDone()) {
+                        TopoDS_Shape f = face_of(w.Wire());
+                        if (!f.IsNull()) return f;
+                    }
+                }
+            }
+        } catch (...) {
+        }
+    }
+
     GeomAbs_JoinType jt = GeomAbs_Arc;
     if (join_type == "miter" || join_type == "chamfer" || join_type == "intersection")
         jt = GeomAbs_Intersection;
-    TopoDS_Wire ow = wire;
-    if (std::abs(r) > 1e-15) {
-        BRepOffsetAPI_MakeOffset mk(wire, jt);
-        mk.Perform(r);
-        if (!mk.IsDone()) return {};
-        ow = first_wire(mk.Shape());
-        if (ow.IsNull()) return {};
-    }
-    BRepBuilderAPI_MakeFace face(ow, true);
-    if (!face.IsDone()) return {};
-    TopoDS_Shape out = face.Face();
-    if (join_type == "chamfer" && std::abs(r) > 1e-12) {
-        TopoDS_Shape ch = chamfer_2d_face(TopoDS::Face(out), std::abs(r));
+    auto try_offset = [&](bool from_face) -> TopoDS_Wire {
+        try {
+            if (from_face) {
+                TopoDS_Shape f = face_of(wire);
+                if (f.IsNull()) return {};
+                BRepOffsetAPI_MakeOffset mk(TopoDS::Face(f), jt);
+                mk.Perform(r);
+                if (!mk.IsDone()) return {};
+                return first_wire(mk.Shape());
+            }
+            BRepOffsetAPI_MakeOffset mk(wire, jt);
+            mk.Perform(r);
+            if (!mk.IsDone()) return {};
+            return first_wire(mk.Shape());
+        } catch (...) {
+            return {};
+        }
+    };
+    TopoDS_Wire ow = try_offset(false);
+    if (ow.IsNull()) ow = try_offset(true);
+    if (ow.IsNull()) return {};
+    TopoDS_Shape out = face_of(ow);
+    if (out.IsNull()) return {};
+    if (join_type == "chamfer" && r > 1e-12) {
+        TopoDS_Shape ch = chamfer_2d_face(TopoDS::Face(out), r);
         if (!ch.IsNull()) out = ch;
     }
     return out;
@@ -575,10 +624,17 @@ TopoDS_Shape flatten_to_xy(const TopoDS_Shape& s) {
 
 std::vector<gp_Pnt> extreme_hull_points(const TopoDS_Shape& s, int ring) {
     if (s.IsNull()) return {};
-    std::vector<gp_Pnt> pts = sample_shape_points(s, ring);
+    const int analytic_ring = std::max(8, std::min(ring, 24));
+    std::vector<gp_Pnt> analytic;
     for (TopExp_Explorer fx(s, TopAbs_FACE); fx.More(); fx.Next())
-        add_analytic_face_samples(pts, TopoDS::Face(fx.Current()), ring);
-    return unique_hull_vertices(pts);
+        add_analytic_face_samples(analytic, TopoDS::Face(fx.Current()), analytic_ring);
+    if (!analytic.empty()) {
+        auto verts = shape_vertices(s);
+        analytic.insert(analytic.end(), verts.begin(), verts.end());
+        return unique_hull_vertices(analytic);
+    }
+    // Non-analytic tessellation stays coarse so hull-of-many-children stays fast.
+    return unique_hull_vertices(sample_shape_points(s, 8));
 }
 
 bool shape_is_planar_region(const TopoDS_Shape& s) {
@@ -688,14 +744,7 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
     gp_Pnt origin = gp.CentreOfMass();
     axis.SetLocation(origin);
 
-    int n = std::max(16, static_cast<int>(std::abs(twist_deg) / 5.0) + 4);
-    if (std::abs(twist_deg) < 1e-12) n = 8;
-    // OpenSCAD linear_extrude twist is a ruled loft of rotated/scaled slices.
-    BRepOffsetAPI_ThruSections loft(Standard_True, Standard_True, 1e-6);
-    loft.CheckCompatibility(Standard_False);
-    bool added = false;
-    for (int i = 0; i <= n; ++i) {
-        const double t = static_cast<double>(i) / static_cast<double>(n);
+    auto section_at = [&](double t) -> TopoDS_Shape {
         gp_Trsf tr;
         tr.SetTranslation(travel * t);
         gp_Trsf rot;
@@ -708,9 +757,7 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
         const bool apex = std::abs(sx) < 1e-9 && std::abs(sy) < 1e-9;
         if (apex) {
             gp_Pnt tip = origin.Transformed(both);
-            loft.AddVertex(BRepBuilderAPI_MakeVertex(tip).Vertex());
-            added = true;
-            continue;
+            return BRepBuilderAPI_MakeVertex(tip).Vertex();
         }
         TopoDS_Shape sec = profile;
         if (std::abs(sx - 1.0) > 1e-12 || std::abs(sy - 1.0) > 1e-12) {
@@ -723,12 +770,73 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
             } catch (...) {
             }
         }
-        sec = BRepBuilderAPI_Transform(sec, both, true).Shape();
-        TopoDS_Wire wire;
-        for (TopExp_Explorer ex(sec, TopAbs_WIRE); ex.More(); ex.Next()) {
-            wire = TopoDS::Wire(ex.Current());
-            break;
+        return BRepBuilderAPI_Transform(sec, both, true).Shape();
+    };
+
+    auto wires_of = [](const TopoDS_Shape& s) {
+        std::vector<TopoDS_Wire> ws;
+        if (s.IsNull()) return ws;
+        for (TopExp_Explorer ex(s, TopAbs_WIRE); ex.More(); ex.Next())
+            ws.push_back(TopoDS::Wire(ex.Current()));
+        return ws;
+    };
+
+    auto loft_pair = [](const TopoDS_Wire& a, const TopoDS_Wire& b) -> TopoDS_Shape {
+        if (a.IsNull() || b.IsNull()) return {};
+        try {
+            BRepOffsetAPI_ThruSections loft(Standard_True, Standard_True, 1e-6);
+            loft.CheckCompatibility(Standard_False);
+            loft.AddWire(a);
+            loft.AddWire(b);
+            loft.Build();
+            if (!loft.IsDone()) return {};
+            return loft.Shape();
+        } catch (...) {
+            return {};
         }
+    };
+
+    // Non-twisted taper: two ruled sections, every wire (outer + holes).
+    if (std::abs(twist_deg) < 1e-12) {
+        TopoDS_Shape bot = section_at(0.0);
+        TopoDS_Shape top = section_at(1.0);
+        auto wb = wires_of(bot);
+        auto wt = wires_of(top);
+        const size_t n = std::min(wb.size(), wt.size());
+        if (n == 0) return {};
+        TopoDS_Shape acc;
+        for (size_t i = 0; i < n; ++i) {
+            TopoDS_Shape solid = loft_pair(wb[i], wt[i]);
+            if (solid.IsNull() || shape::count(solid).solids < 1) continue;
+            if (acc.IsNull()) {
+                acc = solid;
+                continue;
+            }
+            if (i == 0)
+                acc = solid;
+            else {
+                BRepAlgoAPI_Cut cut(acc, solid);
+                if (cut.IsDone() && !cut.Shape().IsNull()) acc = cut.Shape();
+            }
+        }
+        return acc;
+    }
+
+    int n = std::max(16, static_cast<int>(std::abs(twist_deg) / 5.0) + 4);
+    // OpenSCAD linear_extrude twist is a ruled loft of rotated/scaled slices.
+    BRepOffsetAPI_ThruSections loft(Standard_True, Standard_True, 1e-6);
+    loft.CheckCompatibility(Standard_False);
+    bool added = false;
+    for (int i = 0; i <= n; ++i) {
+        const double t = static_cast<double>(i) / static_cast<double>(n);
+        TopoDS_Shape sec = section_at(t);
+        if (sec.IsNull()) continue;
+        if (sec.ShapeType() == TopAbs_VERTEX) {
+            loft.AddVertex(TopoDS::Vertex(sec));
+            added = true;
+            continue;
+        }
+        TopoDS_Wire wire = first_wire(sec);
         if (wire.IsNull()) continue;
         loft.AddWire(wire);
         added = true;
@@ -1088,6 +1196,9 @@ bool apply_region_boolean(ApplyCtx& ctx) {
         TopoDS_Shape face = offset_profile_2d(wire, r, join);
         if (face.IsNull()) return ctx.fail("2d offset failed");
         put_body(ctx.doc, ctx.feature.output_body, face, ctx.feature.name);
+        for (const auto& id : produced) {
+            if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);
+        }
         return true;
     }
     std::vector<TopoDS_Shape> faces;

@@ -116,6 +116,29 @@ Ten remaining mismatches vs OpenSCAD 2021.01 (67-STL audit):
 - Minkowski `{a+b}` uses convex-hull extreme vertices; module recursion
   stops at depth 24 / 4096 nodes with a warning instead of crashing.
 
+## Foundation-14b-5 parity pass
+
+Remaining official/real-world minkowski, offset, and control-flow gaps:
+
+- Module parameters shadow top-level customizer ids and fold to numbers so
+  `minkowski { cube; sphere(r=radius) }` lowers (`Basics__minkowski` tray
+  bbox `[60,40,16]` after top trim).
+- Constant `for` ranges unroll (including `[expr, expr]` lists) so
+  `lookup(i, …)` / `rot[axis]` / `size[(axis+1)%3]` become numbers; unary `+`
+  in ranges and tables.
+- `offset(10)` positional ≡ `offset(r=10)`; negative inward 2D offset;
+  non-twisted `linear_extrude(scale=)` is a two-section ruled loft of every
+  wire (holes kept).
+- Non-recursive expansion 64 000 nodes; recursive depth 16 / 500 calls so
+  `module_recursion` finishes in <1 s while `HeaterMeter` can expand.
+- `for_block` compound cut skips a degenerate tool instead of aborting;
+  `intersection` retries at fuzzy `1e-4` and per-solid. Nested OpenSCAD
+  `for` inside `difference()` unions iterations so the parent boolean
+  cuts the tools (a parent `cut_compound` hint no longer subtracts
+  iterations from each other).
+- `text(halign, valign)` shifts to OpenSCAD cap-height alignment; 2D text is
+  a planar profile; `rotate_extrude` revolves every face and unions.
+
 ## Tests
 
 - Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` /

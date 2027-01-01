@@ -740,11 +740,30 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                         }
                         return out;
                     };
-                    result = revol_any(face);
+                    auto revol_all_faces = [&](const TopoDS_Shape& src) -> TopoDS_Shape {
+                        std::vector<TopoDS_Shape> faces;
+                        for (TopExp_Explorer fx(src, TopAbs_FACE); fx.More(); fx.Next())
+                            faces.push_back(fx.Current());
+                        if (faces.empty()) return revol_any(src);
+                        if (faces.size() == 1) return revol_any(faces[0]);
+                        TopoDS_Shape acc;
+                        for (const auto& fce : faces) {
+                            TopoDS_Shape one = revol_any(fce);
+                            if (one.IsNull() || shape::count(one).solids < 1) continue;
+                            if (acc.IsNull()) {
+                                acc = one;
+                                continue;
+                            }
+                            BRepAlgoAPI_Fuse fuse(acc, one);
+                            if (fuse.IsDone() && !fuse.Shape().IsNull()) acc = fuse.Shape();
+                        }
+                        return acc;
+                    };
+                    result = revol_all_faces(face);
                     if (result.IsNull() && skf && skf->sketch) {
                         auto regions = skf->sketch->contour_faces(nullptr);
                         for (const auto& c : regions) {
-                            result = revol_any(c);
+                            result = revol_all_faces(c);
                             if (!result.IsNull()) break;
                         }
                     }

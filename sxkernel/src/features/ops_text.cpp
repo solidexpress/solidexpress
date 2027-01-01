@@ -2,6 +2,8 @@
 
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_MakePolygon.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRep_Builder.hxx>
@@ -160,9 +162,68 @@ TopoDS_Shape fuse_all(const std::vector<TopoDS_Shape>& parts) {
     return acc;
 }
 
+double text_advance_width(const std::string& text, double height) {
+    const double sx = height / 6.0;
+    const double adv = 5.0 * sx;
+    return adv * static_cast<double>(text.size());
+}
+
+gp_Pnt aligned_text_origin(const gp_Pnt& origin, const gp_Dir& x, const gp_Dir& y,
+                           const std::string& text, double height, const std::string& halign,
+                           const std::string& valign) {
+    const double w = text_advance_width(text, height);
+    double dx = 0.0, dy = 0.0;
+    if (halign == "center")
+        dx = -0.5 * w;
+    else if (halign == "right")
+        dx = -w;
+    if (valign == "center")
+        dy = -0.5 * height;
+    else if (valign == "top")
+        dy = -height;
+    else if (valign == "bottom")
+        dy = 0.0;
+    return origin.Translated(gp_Vec(x) * dx + gp_Vec(y) * dy);
+}
+
+TopoDS_Shape stroke_quad_2d(const gp_Pnt& a, const gp_Pnt& b, double width, const gp_Dir& x,
+                            const gp_Dir& y) {
+    gp_Vec along(a, b);
+    double len = along.Magnitude();
+    if (len < 1e-9) {
+        const double h = 0.5 * width;
+        BRepBuilderAPI_MakePolygon poly;
+        poly.Add(a.Translated(gp_Vec(x) * (-h) + gp_Vec(y) * (-h)));
+        poly.Add(a.Translated(gp_Vec(x) * (h) + gp_Vec(y) * (-h)));
+        poly.Add(a.Translated(gp_Vec(x) * (h) + gp_Vec(y) * (h)));
+        poly.Add(a.Translated(gp_Vec(x) * (-h) + gp_Vec(y) * (h)));
+        poly.Close();
+        if (!poly.IsDone()) return {};
+        BRepBuilderAPI_MakeFace face(poly.Wire(), true);
+        return face.IsDone() ? TopoDS_Shape(face.Face()) : TopoDS_Shape{};
+    }
+    along.Normalize();
+    gp_Dir z = x.Crossed(y);
+    gp_Dir side = z.Crossed(gp_Dir(along));
+    const double h = 0.5 * width;
+    const gp_Pnt p0 = a.Translated(gp_Vec(along) * (-h) + gp_Vec(side) * (-h));
+    const gp_Pnt p1 = b.Translated(gp_Vec(along) * (h) + gp_Vec(side) * (-h));
+    const gp_Pnt p2 = b.Translated(gp_Vec(along) * (h) + gp_Vec(side) * (h));
+    const gp_Pnt p3 = a.Translated(gp_Vec(along) * (-h) + gp_Vec(side) * (h));
+    BRepBuilderAPI_MakePolygon poly;
+    poly.Add(p0);
+    poly.Add(p1);
+    poly.Add(p2);
+    poly.Add(p3);
+    poly.Close();
+    if (!poly.IsDone()) return {};
+    BRepBuilderAPI_MakeFace face(poly.Wire(), true);
+    return face.IsDone() ? TopoDS_Shape(face.Face()) : TopoDS_Shape{};
+}
+
 TopoDS_Shape build_text_solid(const std::string& text, double height, double stroke, double depth,
                               const gp_Pnt& origin, const gp_Dir& x, const gp_Dir& y, double cyl_r,
-                              const gp_Pnt& cyl_o, const gp_Dir& cyl_ax, bool inward) {
+                              const gp_Pnt& cyl_o, const gp_Dir& cyl_ax, bool inward, bool planar) {
     const double sy = height / 6.0;
     const double sx = sy;
     const double adv = 5.0 * sx;
@@ -190,6 +251,10 @@ TopoDS_Shape build_text_solid(const std::string& text, double height, double str
                 ub.SetX(ub.X() + cursor / sx);
                 const gp_Pnt a = map_uv(ua, sx, sy, origin, x, y, cyl_r, cyl_o, cyl_ax);
                 const gp_Pnt b = map_uv(ub, sx, sy, origin, x, y, cyl_r, cyl_o, cyl_ax);
+                if (planar) {
+                    parts.push_back(stroke_quad_2d(a, b, stroke, x, y));
+                    continue;
+                }
                 gp_Dir local_n = n;
                 if (cyl_r > 1e-6) {
                     gp_Vec rad(cyl_o, a);
@@ -256,6 +321,8 @@ bool apply_text(ApplyCtx& ctx) {
         origin = gp_Pnt(params["origin"][0].get<double>(), params["origin"][1].get<double>(),
                         params["origin"][2].get<double>());
     }
+    const std::string halign = params.value("halign", std::string("left"));
+    const std::string valign = params.value("valign", std::string("baseline"));
     gp_Dir x(1, 0, 0), y(0, 1, 0);
     if (params.contains("x_dir")) unit3(params["x_dir"], x);
     if (params.contains("y_dir")) unit3(params["y_dir"], y);
@@ -271,6 +338,7 @@ bool apply_text(ApplyCtx& ctx) {
     }
 
     const bool standalone = (tb == nullptr);
+    const bool planar = (mode == "2d" || (standalone && depth <= 1e-12));
     const bool inward = !standalone && (mode == "cut" || mode == "flush");
     gp_Dir n = x.Crossed(y);
     if (cyl_r > 1e-6) {
@@ -278,14 +346,23 @@ bool apply_text(ApplyCtx& ctx) {
         rad -= gp_Vec(cyl_ax) * rad.Dot(gp_Vec(cyl_ax));
         if (rad.Magnitude() > 1e-9) n = gp_Dir(rad);
     }
-    gp_Pnt placed = origin;
+    gp_Pnt placed = aligned_text_origin(origin, x, y, text, height, halign, valign);
     if (inward) placed.Translate(gp_Vec(n) * 0.05);
 
     TopoDS_Shape solid =
         build_text_solid(text, height, stroke, depth + (inward ? 0.1 : 0.0), placed, x, y, cyl_r,
-                         cyl_o, cyl_ax, inward);
-    if (solid.IsNull() || shape::volume(solid) <= 1e-12)
+                         cyl_o, cyl_ax, inward, planar);
+    if (solid.IsNull())
         return ctx.fail("text solid failed", ResultState::DidntConverge, {target}, "text.failed");
+    if (!planar) {
+        try {
+            if (shape::volume(solid) <= 1e-12)
+                return ctx.fail("text solid failed", ResultState::DidntConverge, {target},
+                                "text.failed");
+        } catch (...) {
+            return ctx.fail("text solid failed", ResultState::DidntConverge, {target}, "text.failed");
+        }
+    }
 
     if (standalone) {
         put_body(doc, f.output_body, solid, f.name);

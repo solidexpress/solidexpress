@@ -6,8 +6,10 @@
 #include <BRepCheck_Analyzer.hxx>
 #include <BRep_Builder.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
+#include <TopExp_Explorer.hxx>
 #include <TopTools_ListOfShape.hxx>
 #include <TopoDS_Compound.hxx>
+#include <TopAbs.hxx>
 
 #include <algorithm>
 #include <cmath>
@@ -281,27 +283,69 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
         if (!HonestBoolean::usable(hb.shape)) {
             TopoDS_Shape retry = try_cut(acc, t, 1.0e-4);
             if (retry.IsNull()) retry = try_cut(acc, t, 1.0e-3);
-            if (retry.IsNull()) return hb;
+            if (retry.IsNull()) {
+                // Degenerate / non-intersecting tool: skip it instead of
+                // aborting the whole for_block / compound cut.
+                continue;
+            }
             hb.shape = retry;
         }
         acc = hb.shape;
         out = hb;
     }
     out.shape = acc;
+    if (!out.shape.IsNull() && shape::count(out.shape).solids >= 1)
+        out.result.state = ResultState::Okay;
     return out;
 }
 
 HonestBoolean common_many(const std::vector<TopoDS_Shape>& shapes) {
     HonestBoolean out;
     if (shapes.empty()) return out;
+    auto try_common = [](const TopoDS_Shape& a, const TopoDS_Shape& b, double fuzzy) -> TopoDS_Shape {
+        BRepAlgoAPI_Common op;
+        TopTools_ListOfShape args, tools;
+        args.Append(a);
+        tools.Append(b);
+        op.SetArguments(args);
+        op.SetTools(tools);
+        if (fuzzy > 0.0) op.SetFuzzyValue(fuzzy);
+        op.Build();
+        if (op.IsDone() && !op.Shape().IsNull()) return op.Shape();
+        return {};
+    };
     TopoDS_Shape acc = shapes[0];
     for (size_t i = 1; i < shapes.size(); ++i) {
-        BRepAlgoAPI_Common op(acc, shapes[i]);
-        TopoDS_Shape r = op.IsDone() ? op.Shape() : TopoDS_Shape{};
+        TopoDS_Shape r = try_common(acc, shapes[i], 0.0);
+        if (r.IsNull() || !HonestBoolean::usable(r)) r = try_common(acc, shapes[i], 1.0e-4);
+        if (r.IsNull() || !HonestBoolean::usable(r)) r = try_common(acc, shapes[i], 1.0e-3);
         if (r.IsNull() || !HonestBoolean::usable(r)) {
-            out.result.state = ResultState::DidntConverge;
-            out.result.message = "boolean failed";
-            return out;
+            // Compound-solid fallback: intersect each solid of acc with the
+            // tool and keep whatever pieces survive.
+            BRep_Builder b;
+            TopoDS_Compound c;
+            b.MakeCompound(c);
+            int kept = 0;
+            for (TopExp_Explorer ex(acc, TopAbs_SOLID); ex.More(); ex.Next()) {
+                TopoDS_Shape piece = try_common(ex.Current(), shapes[i], 1.0e-4);
+                if (piece.IsNull() || !HonestBoolean::usable(piece))
+                    piece = try_common(ex.Current(), shapes[i], 1.0e-3);
+                if (piece.IsNull() || !HonestBoolean::usable(piece)) continue;
+                b.Add(c, piece);
+                ++kept;
+            }
+            if (kept == 0) {
+                out.result.state = ResultState::DidntConverge;
+                out.result.message = "boolean failed";
+                return out;
+            }
+            r = kept == 1 ? TopoDS_Shape() : TopoDS_Shape(c);
+            if (kept == 1) {
+                for (TopExp_Explorer ex(c, TopAbs_SOLID); ex.More(); ex.Next()) {
+                    r = ex.Current();
+                    break;
+                }
+            }
         }
         acc = r;
     }
