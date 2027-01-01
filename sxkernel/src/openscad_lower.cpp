@@ -350,17 +350,21 @@ bool lower_one(Node& n, LowerResult& st) {
         return true;
     }
 
-    // Cone chamfer
+    // Cone chamfer: convex solid + cone is the exact hull of {a+b}.
     if (is_cone(b, &r, &h) || (is_cylinder(b, &r, &h, &r2) && r2 >= 0 && std::abs(r - r2) > 1e-9)) {
         double r_top = r2;
         if (r_top < 0) {
             double ignore_h = 0;
             is_cylinder(b, &r, &h, &r_top);
         }
-        Node o = make_offset(std::move(a), r, "chamfer", "cone_chamfer", n.line);
-        o.args["r2"] = r_top < 0 ? r : r_top;
-        o.args["h"] = h;
-        n = std::move(o);
+        if (is_convex_prim(a)) {
+            n = make_hull_sum(std::move(a), std::move(b), "cone_chamfer", n.line);
+        } else {
+            Node o = make_offset(std::move(a), r, "chamfer", "cone_chamfer", n.line);
+            o.args["r2"] = r_top < 0 ? r : r_top;
+            o.args["h"] = h;
+            n = std::move(o);
+        }
         st.lowered++;
         st.tiers.push_back("cone_chamfer");
         return true;

@@ -76,6 +76,29 @@ P1 remainder F-12, F-16, F-17, F-18 plus a curated real-world corpus ratchet:
   expressions; `for_block` `cut_compound` fuzzy retry; 3D offset of
   hollow minkowski solids.
 
+## Foundation-14b-3 parity pass
+
+Highest-leverage regen failures and silent geometry mismatches vs OpenSCAD
+2021.01:
+
+- Formula emit no longer leaks `[` / `undef` / comments into VariableTable;
+  OpenSCAD `#` / `%` / `!` / `*` modifiers (`%`/`*` skip, `#` keeps, `!` isolates).
+- `for_block` empty iterations skip; cut/union fall back to sequential fuzzy
+  fuse/cut + UnifySameDomain instead of aborting regen.
+- Empty `translate`/`rotate`/`scale`/`mirror`/`multmatrix` is a no-op.
+- Defaults `$t=0` (plus `$preview`/`$fn`/`$fa`/`$fs`); module assignments hoist;
+  recursive user functions (depth 64); module expansion stops at depth 32 /
+  50k nodes.
+- STL export drops bodies with zero solids (consumed 2D profiles).
+- `intersection_for` unrolls to a real intersection; hull `for` loops unroll
+  constant ranges during flatten so every corner child is in the hull.
+- `undef` stays NaN through P30c so `(opt==undef && w>10)?12:4` is 12.
+- Positional `cylinder(h, r1, r2)` is not `center=true`.
+- Twisted `linear_extrude` is a ruled ThruSections loft; `scale=0` is an apex
+  vertex.
+- Convex cube+cone minkowski uses exact `{a+b}` hull (`cone_chamfer`); hollow
+  `sphere_round` dilates with vertex spheres + edge cylinders + face prisms.
+
 ## Tests
 
 - Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` /

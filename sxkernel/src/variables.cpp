@@ -3,6 +3,7 @@
 #include "sx/exact_value.hpp"
 
 #include <cctype>
+#include <cmath>
 #include <functional>
 #include <set>
 #include <stdexcept>
@@ -31,7 +32,14 @@ void resolve_value(json& j, const std::map<std::string, double>& env) {
         for (auto& v : j) resolve_value(v, env);
     } else if (j.is_string()) {
         const std::string& s = j.get_ref<const std::string&>();
-        if (!s.empty() && s[0] == '=') j = eval_expression(s.substr(1), env);
+        if (!s.empty() && s[0] == '=') {
+            try {
+                double v = eval_expression(s.substr(1), env);
+                if (!std::isnan(v)) j = v;
+            } catch (...) {
+                // Leave the formula string; apply handlers use json_number defaults.
+            }
+        }
     }
 }
 
@@ -233,15 +241,18 @@ double eval_expression(const std::string& expr,
 }
 
 double json_number(const json& j, const std::map<std::string, double>& env, double def) {
-    if (j.is_number()) return j.get<double>();
+    if (j.is_number()) {
+        double v = j.get<double>();
+        return std::isnan(v) ? def : v;
+    }
     if (j.is_boolean()) return j.get<bool>() ? 1.0 : 0.0;
     if (j.is_null()) return def;
     if (j.is_string()) {
         const std::string& s = j.get_ref<const std::string&>();
         if (s.empty()) return def;
         try {
-            if (s[0] == '=') return eval_expression(s.substr(1), env);
-            return eval_expression(s, env);
+            double v = (s[0] == '=') ? eval_expression(s.substr(1), env) : eval_expression(s, env);
+            return std::isnan(v) ? def : v;
         } catch (...) {
             return def;
         }
@@ -253,12 +264,18 @@ double num_param(const json& params, const char* key, double def,
                  const std::map<std::string, double>& env) {
     if (!key || !params.is_object() || !params.contains(key)) return def;
     const json& v = params.at(key);
-    if (v.is_number()) return v.get<double>();
+    if (v.is_number()) {
+        double n = v.get<double>();
+        return std::isnan(n) ? def : n;
+    }
     if (v.is_string()) {
         const std::string& s = v.get_ref<const std::string&>();
-        if (!s.empty() && s[0] == '=') return eval_expression(s.substr(1), env);
+        if (!s.empty() && s[0] == '=') {
+            double n = eval_expression(s.substr(1), env);
+            return std::isnan(n) ? def : n;
+        }
         auto parsed = parse_exact(s, env, ExactKind::Length);
-        if (parsed.ok) return parsed.value;
+        if (parsed.ok) return std::isnan(parsed.value) ? def : parsed.value;
         throw std::runtime_error(std::string("param '") + key + "': " + parsed.error);
     }
     throw std::runtime_error(std::string("param '") + key + "' is not numeric");

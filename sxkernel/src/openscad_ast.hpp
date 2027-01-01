@@ -155,6 +155,7 @@ struct Node {
     json range = json::object();
     int line = 0;
     bool lowered = false;
+    bool root = false;  // OpenSCAD `!` modifier: isolate as CSG root
     std::string lower_tier;
 };
 

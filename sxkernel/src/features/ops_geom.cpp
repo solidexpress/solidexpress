@@ -1,5 +1,6 @@
 #include "ops.hpp"
 
+#include <BRepAdaptor_Curve.hxx>
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
@@ -15,6 +16,7 @@
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakePolygon.hxx>
 #include <BRepBuilderAPI_MakeSolid.hxx>
+#include <BRepBuilderAPI_MakeVertex.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepBuilderAPI_Sewing.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
@@ -93,11 +95,10 @@ gp_GTrsf gtrsf_from_matrix(const double m[16]) {
     return t;
 }
 
-bool read_matrix(const json& p, double m[16]) {
+bool read_matrix(const json& p, double m[16], const std::map<std::string, double>& env) {
     if (!p.contains("matrix") || !p["matrix"].is_array() || p["matrix"].size() < 16) return false;
     for (int i = 0; i < 16; ++i) {
-        const auto& v = p["matrix"][i];
-        m[i] = v.is_number() ? v.get<double>() : 0.0;
+        m[i] = json_number(p["matrix"][i], env, 0.0);
     }
     return true;
 }
@@ -372,6 +373,27 @@ std::vector<gp_Pnt> shape_vertices(const TopoDS_Shape& s) {
     return out;
 }
 
+std::vector<gp_Pnt> sample_shape_points(const TopoDS_Shape& s, int per_edge = 24) {
+    std::vector<gp_Pnt> out = shape_vertices(s);
+    if (s.IsNull()) return out;
+    for (TopExp_Explorer ex(s, TopAbs_EDGE); ex.More(); ex.Next()) {
+        TopoDS_Edge e = TopoDS::Edge(ex.Current());
+        if (e.IsNull()) continue;
+        try {
+            BRepAdaptor_Curve c(e);
+            const double u0 = c.FirstParameter();
+            const double u1 = c.LastParameter();
+            const int n = std::max(2, per_edge);
+            for (int i = 0; i <= n; ++i) {
+                const double t = static_cast<double>(i) / static_cast<double>(n);
+                out.push_back(c.Value(u0 + (u1 - u0) * t));
+            }
+        } catch (...) {
+        }
+    }
+    return out;
+}
+
 TopoDS_Shape convex_hull_2d(const std::vector<gp_Pnt>& pts) {
     std::vector<V2> p;
     p.reserve(pts.size());
@@ -445,10 +467,12 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
     gp_Pnt origin = gp.CentreOfMass();
     axis.SetLocation(origin);
 
-    int n = std::max(8, static_cast<int>(std::abs(twist_deg) / 12.0) + 3);
-    if (std::abs(twist_deg) < 1e-12) n = 4;
-    BRepOffsetAPI_ThruSections loft(Standard_True, Standard_False, 1e-6);
+    int n = std::max(16, static_cast<int>(std::abs(twist_deg) / 5.0) + 4);
+    if (std::abs(twist_deg) < 1e-12) n = 8;
+    // OpenSCAD linear_extrude twist is a ruled loft of rotated/scaled slices.
+    BRepOffsetAPI_ThruSections loft(Standard_True, Standard_True, 1e-6);
     loft.CheckCompatibility(Standard_False);
+    bool added = false;
     for (int i = 0; i <= n; ++i) {
         const double t = static_cast<double>(i) / static_cast<double>(n);
         gp_Trsf tr;
@@ -457,6 +481,15 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
         rot.SetRotation(axis, (twist_deg * t) * 3.14159265358979323846 / 180.0);
         const double sx = 1.0 + (scale_x - 1.0) * t;
         const double sy = 1.0 + (scale_y - 1.0) * t;
+        gp_Trsf both = tr;
+        both.Multiply(rot);
+        const bool apex = std::abs(sx) < 1e-9 && std::abs(sy) < 1e-9;
+        if (apex) {
+            gp_Pnt tip = origin.Transformed(both);
+            loft.AddVertex(BRepBuilderAPI_MakeVertex(tip).Vertex());
+            added = true;
+            continue;
+        }
         TopoDS_Shape sec = profile;
         if (std::abs(sx - 1.0) > 1e-12 || std::abs(sy - 1.0) > 1e-12) {
             double sm[16] = {sx, 0, 0, origin.X() * (1.0 - sx),
@@ -468,8 +501,6 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
             } catch (...) {
             }
         }
-        gp_Trsf both = tr;
-        both.Multiply(rot);
         sec = BRepBuilderAPI_Transform(sec, both, true).Shape();
         TopoDS_Wire wire;
         for (TopExp_Explorer ex(sec, TopAbs_WIRE); ex.More(); ex.Next()) {
@@ -478,7 +509,9 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
         }
         if (wire.IsNull()) continue;
         loft.AddWire(wire);
+        added = true;
     }
+    if (!added) return {};
     loft.Build();
     if (!loft.IsDone()) return {};
     return loft.Shape();
@@ -486,13 +519,16 @@ TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& tr
 
 bool apply_transform(ApplyCtx& ctx) {
     double m[16];
-    if (!read_matrix(ctx.params, m) && !read_matrix(ctx.feature.params, m))
+    if (!read_matrix(ctx.params, m, ctx.env) && !read_matrix(ctx.feature.params, m, ctx.env))
         return ctx.fail("transform needs a 4x4 matrix");
     std::vector<EntityId> produced;
     if (!apply_optional_steps(ctx, &produced)) return false;
     auto targets = gather_targets(ctx);
     targets.insert(targets.end(), produced.begin(), produced.end());
-    if (targets.empty()) return ctx.fail("transform has no target");
+    if (targets.empty()) {
+        if (ctx.doc.body(ctx.feature.output_body)) ctx.doc.remove_body(ctx.feature.output_body);
+        return true;
+    }
     json newsize = ctx.params.contains("newsize") ? ctx.params["newsize"] : json();
     json auto_p = ctx.params.contains("auto") ? ctx.params["auto"] : json(false);
     std::vector<TopoDS_Shape> raw;
@@ -547,7 +583,10 @@ bool apply_transform(ApplyCtx& ctx) {
         if (t.IsNull()) return ctx.fail("transform failed");
         shapes.push_back(t);
     }
-    if (shapes.empty()) return ctx.fail("transform has no geometry");
+    if (shapes.empty()) {
+        if (ctx.doc.body(ctx.feature.output_body)) ctx.doc.remove_body(ctx.feature.output_body);
+        return true;
+    }
     TopoDS_Shape result = shapes[0];
     if (shapes.size() > 1) {
         HonestBoolean hb = compound_fuse(shapes);
@@ -595,8 +634,8 @@ bool apply_hull(ApplyCtx& ctx) {
         const Body* ba = ctx.doc.body(produced[0]);
         const Body* bb = ctx.doc.body(produced[1]);
         if (!ba || !bb) return ctx.fail("minkowski hull missing operands");
-        auto va = shape_vertices(ba->shape);
-        auto vb = shape_vertices(bb->shape);
+        auto va = sample_shape_points(ba->shape, 32);
+        auto vb = sample_shape_points(bb->shape, 32);
         pts.clear();
         pts.reserve(va.size() * vb.size());
         for (const auto& a : va) {

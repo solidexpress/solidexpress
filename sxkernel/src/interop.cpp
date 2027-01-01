@@ -252,6 +252,9 @@ PrintTriMesh collect_print_mesh(const Document& doc) {
     const double lin = ps.mesh_linear > 0.0 ? ps.mesh_linear : 0.01;
     const double ang = ps.mesh_angular > 0.0 ? ps.mesh_angular : 0.1;
     for (const auto& id : doc.body_ids()) {
+        const Body* body = doc.body(id);
+        if (!body || body->shape.IsNull()) continue;
+        if (shape::count(body->shape).solids < 1) continue;
         PrintTriMesh bm = tessellate_print(doc, id, lin, ang);
         const uint32_t base = static_cast<uint32_t>(m.positions.size() / 3);
         m.positions.insert(m.positions.end(), bm.positions.begin(), bm.positions.end());

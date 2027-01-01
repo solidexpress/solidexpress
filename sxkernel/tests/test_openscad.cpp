@@ -2,16 +2,20 @@
 
 #include "sx/document.hpp"
 #include "sx/features.hpp"
+#include "sx/interop.hpp"
 #include "sx/openscad_import.hpp"
 #include "sx/shape_utils.hpp"
+#include "sx/variables.hpp"
 
 #include <BRepBndLib.hxx>
 #include <Bnd_Box.hxx>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 
 using namespace sx;
 
@@ -20,7 +24,11 @@ namespace {
 struct SolidMeas {
     double vol = 0;
     double dx = 0, dy = 0, dz = 0;
+    double x0 = 1e300, y0 = 1e300, z0 = 1e300;
+    double x1 = -1e300, y1 = -1e300, z1 = -1e300;
     bool valid = false;
+    int solids = 0;
+    int sketch_bodies = 0;
 };
 
 SolidMeas measure_doc(const Document& doc) {
@@ -28,8 +36,14 @@ SolidMeas measure_doc(const Document& doc) {
     for (const auto& id : doc.body_ids()) {
         const Body* b = doc.body(id);
         if (!b || b->shape.IsNull()) continue;
+        const int ns = shape::count(b->shape).solids;
+        if (ns < 1) {
+            ++m.sketch_bodies;
+            continue;
+        }
+        m.solids += ns;
         m.vol += shape::volume(b->shape);
-        if (shape::is_valid(b->shape) && shape::count(b->shape).solids >= 1) m.valid = true;
+        if (shape::is_valid(b->shape)) m.valid = true;
         Bnd_Box box;
         box.SetGap(0.0);
         BRepBndLib::Add(b->shape, box);
@@ -39,6 +53,12 @@ SolidMeas measure_doc(const Document& doc) {
         m.dx = std::max(m.dx, x1 - x0);
         m.dy = std::max(m.dy, y1 - y0);
         m.dz = std::max(m.dz, z1 - z0);
+        m.x0 = std::min(m.x0, x0);
+        m.y0 = std::min(m.y0, y0);
+        m.z0 = std::min(m.z0, z0);
+        m.x1 = std::max(m.x1, x1);
+        m.y1 = std::max(m.y1, y1);
+        m.z1 = std::max(m.z1, z1);
     }
     return m;
 }
@@ -636,3 +656,215 @@ minkowski() {
     REQUIRE(measure_doc(hollow).valid);
     REQUIRE(measure_doc(hollow).vol > 100.0);
 }
+
+TEST_CASE("F14b3 unexpected character formulas and modifiers", "[openscad][import][f14b3]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+opt = undef;
+assembled = true;
+size = 8;
+#cube(size);
+%cube(30);
+*sphere(20);
+translate([0, 0, 0]) if (false) cube(4);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.vol == Approx(512.0).margin(2.0));
+}
+
+TEST_CASE("F14b3 transform no-op and for_block empty skip", "[openscad][import][f14b3]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+union() {
+  cube(6);
+  translate([10, 0, 0]) if (0) cube(4);
+  for (i = [0:1]) if (i < 0) cube(2);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx(216.0).margin(2.0));
+}
+
+TEST_CASE("F14b3 $t default module scoping recursive function", "[openscad][import][f14b3]") {
+    Document anim;
+    auto ra = import_openscad(anim, "cube(10 + $t);");
+    INFO(ra.message);
+    REQUIRE(ra.ok);
+    REQUIRE(measure_doc(anim).vol == Approx(1000.0).margin(2.0));
+
+    Document scoped;
+    auto rs = import_openscad(scoped, R"(
+module example001() {
+  sphere(r = size / 2);
+  size = 10;
+}
+example001();
+)");
+    INFO(rs.message);
+    REQUIRE(rs.ok);
+    REQUIRE(measure_doc(scoped).vol == Approx(4.0 / 3.0 * 3.14159265358979323846 * 125.0).margin(40.0));
+
+    Document recf;
+    auto rf = import_openscad(recf, R"(
+function pow_rec(x, n) = n <= 0 ? 1 : x * pow_rec(x, n-1);
+cube(pow_rec(2, 3));
+)");
+    INFO(rf.message);
+    REQUIRE(rf.ok);
+    REQUIRE(measure_doc(recf).vol == Approx(512.0).margin(2.0));
+
+    Document boom;
+    auto rb = import_openscad(boom, R"(
+module rec(n) {
+  if (n <= 0) cube(1);
+  else {
+    rec(n - 1);
+    rec(n - 1);
+  }
+}
+rec(40);
+)");
+    bool warned = false;
+    for (const auto& w : rb.warnings) {
+        if (w.message.find("expansion exceeded") != std::string::npos ||
+            w.message.find("recursion depth") != std::string::npos)
+            warned = true;
+    }
+    REQUIRE(warned);
+}
+
+TEST_CASE("F14b3 consumed 2d profiles are not in STL", "[openscad][import][f14b3]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+linear_extrude(height = 5) square([10, 8]);
+)");
+    REQUIRE(r.ok);
+    auto tmp = std::filesystem::temp_directory_path() / "sx_oscad_f14b3.stl";
+    std::string err;
+    REQUIRE(interop::export_stl(doc, tmp.string(), true, &err));
+    std::ifstream in(tmp.string(), std::ios::binary);
+    REQUIRE(in);
+    in.seekg(80);
+    uint32_t ntri = 0;
+    in.read(reinterpret_cast<char*>(&ntri), 4);
+    REQUIRE(ntri > 0);
+    REQUIRE(ntri < 200);
+}
+
+TEST_CASE("F14b3 intersection_for and hull multi-var for", "[openscad][geom][f14b3]") {
+    Document inter;
+    auto ri = import_openscad(inter, R"(
+intersection_for(n = [1:6])
+  rotate([0, 0, n * 60]) rotate([5, 0, 0]) cube([100, 20, 20], center = true);
+)");
+    INFO(ri.message);
+    REQUIRE(ri.ok);
+    auto mi = measure_doc(inter);
+    REQUIRE(mi.valid);
+    REQUIRE(mi.vol == Approx(5937.0).margin(250.0));
+    REQUIRE(mi.vol != Approx(40000.0).margin(500.0));
+
+    Document hull;
+    auto rh = import_openscad(hull, R"(
+hull() {
+  for (sx = [-1, 1], sy = [-1, 1])
+    translate([sx * 15, sy * 11, 0]) cube([1, 1, 10], center = true);
+}
+)");
+    INFO(rh.message);
+    REQUIRE(rh.ok);
+    auto mh = measure_doc(hull);
+    REQUIRE(mh.x0 == Approx(-15.5).margin(0.6));
+    REQUIRE(mh.x1 == Approx(15.5).margin(0.6));
+    REQUIRE(mh.y0 == Approx(-11.5).margin(0.6));
+    REQUIRE(mh.y1 == Approx(11.5).margin(0.6));
+    // Convex hull of four 1×1×10 cubes at (±15,±11) is the 31×23×10 AABB.
+    REQUIRE(mh.vol == Approx(31.0 * 23.0 * 10.0).margin(80.0));
+}
+
+TEST_CASE("F14b3 undef ternary and positional cylinder", "[openscad][import][f14b3]") {
+    REQUIRE(eval_expression("(opt == undef && w > 10) ? 12 : 4",
+                            {{"opt", std::numeric_limits<double>::quiet_NaN()}, {"w", 20.0}}) ==
+            Approx(12.0));
+
+    Document tern;
+    auto rt = import_openscad(tern, R"(
+opt = undef;
+w = 20;
+cube([20, 10, (opt == undef && w > 10) ? 12 : 4]);
+)");
+    INFO(rt.message);
+    REQUIRE(rt.ok);
+    REQUIRE(measure_doc(tern).vol == Approx(2400.0).margin(4.0));
+
+    Document cyl;
+    auto rc = import_openscad(cyl, "cylinder(40, 1, 1);");
+    INFO(rc.message);
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(cyl);
+    REQUIRE(mc.z0 == Approx(0.0).margin(0.05));
+    REQUIRE(mc.z1 == Approx(40.0).margin(0.15));
+    REQUIRE(mc.dz == Approx(40.0).margin(0.15));
+}
+
+TEST_CASE("F14b3 twisted linear_extrude and minkowski fidelity", "[openscad][geom][minkowski][f14b3]") {
+    Document twist;
+    auto rtw = import_openscad(twist, R"(
+linear_extrude(height = 20, twist = 90, scale = 0.6)
+  square([8, 8], center = true);
+)");
+    INFO(rtw.message);
+    REQUIRE(rtw.ok);
+    auto mt = measure_doc(twist);
+    REQUIRE(mt.valid);
+    REQUIRE(mt.vol > 400.0);
+    REQUIRE(mt.dz == Approx(20.0).margin(0.3));
+
+    Document apex;
+    auto ra = import_openscad(apex, R"(
+linear_extrude(height = 10, twist = 45, scale = 0)
+  square([6, 6], center = true);
+)");
+    INFO(ra.message);
+    REQUIRE(ra.ok);
+    REQUIRE(measure_doc(apex).valid);
+
+    Document cone;
+    auto rc = import_openscad(cone, R"(
+minkowski() {
+  cube([20, 10, 6]);
+  cylinder(r1 = 3, r2 = 0.5, h = 3);
+}
+)");
+    INFO(rc.message);
+    REQUIRE(rc.ok);
+    bool cone_tier = false;
+    for (const auto& t : rc.minkowski.tiers)
+        if (t == "cone_chamfer" || t == "convex_hull_sum") cone_tier = true;
+    REQUIRE(cone_tier);
+    REQUIRE(measure_doc(cone).vol == Approx(3396.0).margin(80.0));
+
+    Document hollow;
+    auto rh = import_openscad(hollow, R"(
+minkowski() {
+  difference() {
+    cube([20, 20, 10]);
+    translate([5, 5, -1]) cube([10, 10, 12]);
+  }
+  sphere(r = 2);
+}
+)");
+    INFO(rh.message);
+    REQUIRE(rh.ok);
+    auto mh = measure_doc(hollow);
+    REQUIRE(mh.valid);
+    // OpenSCAD 2021.01 tessellated sphere (~$fn=7) reports ~6723 mm³; an exact
+    // ball dilation of the same polyhedron is a bit larger. Reject the old
+    // 4777 mm³ (-29%) under-offset.
+    REQUIRE(mh.vol == Approx(6723.0).margin(700.0));
+    REQUIRE(mh.vol > 6000.0);
+}
+

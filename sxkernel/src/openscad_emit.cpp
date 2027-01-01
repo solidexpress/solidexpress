@@ -4,6 +4,7 @@
 #include "sx/openscad_import.hpp"
 
 #include <cmath>
+#include <functional>
 #include <sstream>
 
 namespace sx::oscad {
@@ -180,10 +181,12 @@ json feat(const std::string& type, const std::string& name, json params) {
 }
 
 json wrap_transform(json matrix, json children, const std::string& name, json color = json()) {
+    json steps = children.is_array() ? std::move(children) : json::array();
+    if (steps.empty()) return json();
     json params;
     params["matrix"] = std::move(matrix);
     params["consume"] = true;
-    params["steps"] = children.is_array() ? std::move(children) : json::array();
+    params["steps"] = std::move(steps);
     if (!color.is_null() && !color.is_discarded()) params["color"] = std::move(color);
     return feat("transform", name, std::move(params));
 }
@@ -250,14 +253,28 @@ json primitive_cube(const Node& n) {
 }
 
 json primitive_cyl(const Node& n) {
-    json h = arg_or_pos(n, "h", 0);
+    json h = n.args.contains("h") ? n.args["h"] : json();
     json r = n.args.contains("r") ? n.args["r"] : json();
     json d = n.args.contains("d") ? n.args["d"] : json();
     json r1 = n.args.contains("r1") ? n.args["r1"] : json();
     json r2 = n.args.contains("r2") ? n.args["r2"] : json();
+    json center = n.args.contains("center") ? n.args["center"] : json();
     json pos = n.args.value("_pos", json::array());
-    if (h.is_null() && pos.size() > 0) h = pos[0];
-    if (r.is_null() && pos.size() > 1) r = pos[1];
+    size_t npos = pos.size();
+    // Trailing boolean is center=; a third numeric positional is r2, never center.
+    if (npos > 0 && pos.back().is_boolean()) {
+        if (center.is_null()) center = pos.back();
+        npos -= 1;
+    }
+    if (h.is_null() && npos > 0) h = pos[0];
+    if (r.is_null() && r1.is_null() && npos >= 2) {
+        if (npos >= 3) {
+            r1 = pos[1];
+            r2 = pos[2];
+        } else {
+            r = pos[1];
+        }
+    }
     if (r.is_null() && !d.is_null()) {
         if (d.is_number())
             r = d.get<double>() * 0.5;
@@ -267,7 +284,16 @@ json primitive_cyl(const Node& n) {
     if (r.is_null()) r = 1;
     if (h.is_null()) h = 1;
     json params;
-    bool cone = (!r1.is_null() && !r2.is_null()) || n.args.contains("d1");
+    bool cone = (!r1.is_null() && !r2.is_null()) || n.args.contains("d1") || n.args.contains("d2");
+    auto same_radius = [](const json& a, const json& b) {
+        if (a.is_number() && b.is_number())
+            return std::abs(a.get<double>() - b.get<double>()) < 1e-12;
+        return false;
+    };
+    if (cone && same_radius(r1.is_null() ? r : r1, r2.is_null() ? r : r2)) {
+        if (r.is_null()) r = r1.is_null() ? r2 : r1;
+        cone = false;
+    }
     if (cone) {
         if (r1.is_null() && n.args.contains("d1")) r1 = json("=" + formula_of(n.args["d1"]) + "/2");
         if (r2.is_null() && n.args.contains("d2")) r2 = json("=" + formula_of(n.args["d2"]) + "/2");
@@ -278,14 +304,7 @@ json primitive_cyl(const Node& n) {
     } else {
         params = {{"kind", "cylinder"}, {"a", as_param(r)}, {"b", as_param(h)}, {"c", 0}};
     }
-    json center = n.args.contains("center") ? n.args["center"] : json();
-    if (center.is_null()) {
-        json posc = n.args.value("_pos", json::array());
-        if (posc.size() >= 3 && (posc.back().is_boolean() || posc.back().is_number()))
-            center = posc.back();
-        else
-            center = json(false);
-    }
+    if (center.is_null()) center = json(false);
     bool cen = center.is_boolean() ? center.get<bool>()
                                   : (center.is_number() && center.get<double>() != 0.0);
     if (cen) {
@@ -403,6 +422,18 @@ json emit_node(const Node& n, const std::string& combine_hint) {
             return boolean_of("common", n.children, "intersection");
         case Kind::Hull: {
             json steps = emit_list(n.children, "union");
+            std::function<void(json&)> mark_separate = [&](json& st) {
+                if (!st.is_array()) return;
+                for (auto& s : st) {
+                    if (!s.is_object()) continue;
+                    if (s.value("type", "") == "for_block" && s.contains("params") &&
+                        s["params"].is_object()) {
+                        s["params"]["combine"] = "separate_bodies";
+                        if (s["params"].contains("steps")) mark_separate(s["params"]["steps"]);
+                    }
+                }
+            };
+            mark_separate(steps);
             std::string dim = n.args.value("dim", "3d");
             if (!n.args.contains("dim") && !n.children.empty()) {
                 bool d2 = true;

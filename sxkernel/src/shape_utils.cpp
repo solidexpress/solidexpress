@@ -51,6 +51,10 @@ TopoDS_Shape make_sphere(double radius, const Placement& p) {
 
 TopoDS_Shape make_cone(double r1, double r2, double height, const Placement& p) {
     if (height <= 0.0 || (r1 <= 0.0 && r2 <= 0.0)) return {};
+    if (std::abs(r1 - r2) < 1e-12) {
+        if (r1 <= 0.0) return {};
+        return make_cylinder(r1, height, p);
+    }
     BRepPrimAPI_MakeCone mk(to_ax2(p), r1, r2, height);
     return mk.Shape();
 }

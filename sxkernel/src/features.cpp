@@ -329,7 +329,9 @@ namespace feature_ops {
 shape::Placement placement_from(const json& p) {
     shape::Placement pl;
     if (p.contains("origin") && p["origin"].is_array() && p["origin"].size() == 3)
-        for (int i = 0; i < 3; ++i) pl.origin[i] = p["origin"][i].get<double>();
+        for (int i = 0; i < 3; ++i) {
+            if (p["origin"][i].is_number()) pl.origin[i] = p["origin"][i].get<double>();
+        }
     // Optional axis frame — used when a primitive has been rotated in-place.
     if (p.contains("z_dir") && p["z_dir"].is_array() && p["z_dir"].size() == 3)
         for (int i = 0; i < 3; ++i) pl.z_dir[i] = p["z_dir"][i].get<double>();
