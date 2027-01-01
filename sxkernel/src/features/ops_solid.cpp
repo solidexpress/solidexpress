@@ -18,6 +18,8 @@
 #include <BRepOffsetAPI_ThruSections.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
 #include <BRepPrimAPI_MakeRevol.hxx>
+#include <BRep_Builder.hxx>
+#include <TopoDS_Compound.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Tool.hxx>
 #include <Bnd_Box.hxx>
@@ -381,8 +383,22 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                 }
                 TopoDS_Shape profile_body_face;
                 if (!produced_profile.empty()) {
-                    const Body* pb = doc.body(produced_profile[0]);
-                    if (pb) profile_body_face = pb->shape;
+                    std::vector<TopoDS_Shape> profiles;
+                    for (const auto& id : produced_profile) {
+                        const Body* pb = doc.body(id);
+                        if (pb && !pb->shape.IsNull()) profiles.push_back(pb->shape);
+                    }
+                    if (profiles.size() == 1)
+                        profile_body_face = profiles[0];
+                    else if (profiles.size() > 1)
+                        profile_body_face = combine_planar_profiles(profiles);
+                    if (profile_body_face.IsNull() && !profiles.empty()) {
+                        BRep_Builder b;
+                        TopoDS_Compound c;
+                        b.MakeCompound(c);
+                        for (const auto& s : profiles) b.Add(c, s);
+                        profile_body_face = c;
+                    }
                 }
                 if (params.contains("profile_body") && params["profile_body"].is_string()) {
                     EntityId pbid =

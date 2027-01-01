@@ -11,6 +11,7 @@
 #include <Bnd_Box.hxx>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -350,6 +351,24 @@ TEST_CASE("F-06 offset chamfer join distinct from round/miter", "[openscad][geom
     REQUIRE(rm.ok);
     auto mm = measure_doc(miter);
     REQUIRE(mm.vol == Approx(18720.0).margin(20.0));
+}
+
+TEST_CASE("F14b4 minkowski union lbracket is a solid", "[openscad][minkowski][f14b4]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+minkowski() {
+  union() {
+    cube([30, 4, 8]);
+    cube([4, 24, 8]);
+  }
+  cube([2, 2, 2]);
+}
+)");
+    INFO(r.message << " extra=" << r.extra.dump());
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.vol > 100.0);
 }
 
 TEST_CASE("F-07 box_kernel per-axis expand and cone_chamfer bbox", "[openscad][minkowski]") {
@@ -866,5 +885,186 @@ minkowski() {
     // 4777 mm³ (-29%) under-offset.
     REQUIRE(mh.vol == Approx(6723.0).margin(700.0));
     REQUIRE(mh.vol > 6000.0);
+}
+
+TEST_CASE("F14b4 2d boolean into linear_extrude", "[openscad][import][f14b4]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+linear_extrude(height = 5)
+  difference() {
+    square([10, 8]);
+    translate([2, 2]) square([3, 3]);
+  }
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx((10 * 8 - 3 * 3) * 5.0).margin(4.0));
+}
+
+TEST_CASE("F14b4 vector arithmetic in cube and for-loop translate", "[openscad][import][f14b4]") {
+    Document cube;
+    auto rc = import_openscad(cube, "cube([10, 10, 10] - [2, 2, 0]);");
+    INFO(rc.message);
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(cube);
+    REQUIRE(mc.vol == Approx(8.0 * 8.0 * 10.0).margin(2.0));
+
+    Document loop;
+    auto rl = import_openscad(loop, R"(
+for (a = [0:90:270]) translate(10 * [cos(a), sin(a), 0]) cube(4);
+)");
+    INFO(rl.message);
+    REQUIRE(rl.ok);
+    auto ml = measure_doc(loop);
+    REQUIRE(ml.vol == Approx(4.0 * 4.0 * 4.0 * 4.0).margin(4.0));
+    REQUIRE(ml.dx == Approx(24.0).margin(0.6));
+    REQUIRE(ml.dy == Approx(24.0).margin(0.6));
+}
+
+TEST_CASE("F14b4 user function assigned to variable", "[openscad][import][f14b4]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+function pow_rec(x, n) = n <= 0 ? 1 : x * pow_rec(x, n-1);
+h = pow_rec(2, 3);
+cube([10, 10, h]);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx(800.0).margin(2.0));
+}
+
+TEST_CASE("F14b4 computed children(i) in for loop", "[openscad][import][f14b4]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+module row() {
+  for (i = [0 : $children - 1]) translate([i * 10, 0, 0]) children(i);
+}
+row() {
+  cube(4);
+  cube(4);
+  cube(4);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.vol == Approx(3.0 * 64.0).margin(4.0));
+    REQUIRE(m.x1 - m.x0 == Approx(24.0).margin(0.6));
+}
+
+TEST_CASE("F14b4 hull of two spheres is a capsule", "[openscad][geom][f14b4]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+hull() {
+  translate([-10, 0, 0]) sphere(r = 5);
+  translate([10, 0, 0]) sphere(r = 5);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.dx == Approx(30.0).margin(0.8));
+    REQUIRE(m.dy == Approx(10.0).margin(0.8));
+    REQUIRE(m.dz == Approx(10.0).margin(0.8));
+    REQUIRE(m.vol == Approx(2094.4).margin(120.0));
+}
+
+TEST_CASE("F14b4 linear_extrude all 2d children", "[openscad][geom][f14b4]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+linear_extrude(5) {
+  square([3, 2]);
+  translate([5, 0]) square([3, 2]);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx(60.0).margin(1.0));
+}
+
+TEST_CASE("F14b4 ternary undef assigned to variable", "[openscad][import][f14b4]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+opt = undef;
+w = 20;
+h = (opt == undef && w > 10) ? 12 : 4;
+cube([20, 10, h]);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx(2400.0).margin(4.0));
+}
+
+TEST_CASE("F14b4 lookup builtin and trailing comma", "[openscad][import][f14b4]") {
+    Document look;
+    auto rl = import_openscad(look, R"(
+v = lookup(5, [[0, 0], [10, 20]]);
+cube([v, 10, 10]);
+)");
+    INFO(rl.message);
+    REQUIRE(rl.ok);
+    REQUIRE(measure_doc(look).vol == Approx(1000.0).margin(2.0));
+
+    Document trail;
+    auto rt = import_openscad(trail, R"(
+module foo(a = 1, b = 2,) cube([a, b, 10]);
+foo(4, 5,);
+)");
+    INFO(rt.message);
+    REQUIRE(rt.ok);
+    REQUIRE(measure_doc(trail).vol == Approx(200.0).margin(2.0));
+}
+
+TEST_CASE("F14b4 twisted linear_extrude clockwise sign", "[openscad][geom][f14b4]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+linear_extrude(height = 20, twist = 90, scale = 0.6)
+  square([8, 8], center = true);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.dz == Approx(20.0).margin(0.3));
+    REQUIRE(m.vol > 500.0);
+    REQUIRE(m.vol < 900.0);
+}
+
+TEST_CASE("F14b4 cone_chamfer timing and module recursion cap", "[openscad][minkowski][f14b4]") {
+    Document cone;
+    auto t0 = std::chrono::steady_clock::now();
+    auto rc = import_openscad(cone, R"(
+minkowski() {
+  cube([20, 10, 6]);
+  cylinder(r1 = 3, r2 = 0.5, h = 3);
+}
+)");
+    auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                  .count();
+    INFO(rc.message);
+    INFO("cone_chamfer_ms=" << ms);
+    REQUIRE(rc.ok);
+    REQUIRE(measure_doc(cone).vol == Approx(3396.0).margin(80.0));
+    REQUIRE(ms < 500.0);
+
+    Document boom;
+    auto rb = import_openscad(boom, R"(
+module rec(n) {
+  if (n <= 0) cube(1);
+  else {
+    rec(n - 1);
+    rec(n - 1);
+  }
+}
+rec(40);
+)");
+    bool warned = false;
+    for (const auto& w : rb.warnings) {
+        if (w.message.find("expansion exceeded") != std::string::npos ||
+            w.message.find("recursion depth") != std::string::npos)
+            warned = true;
+    }
+    REQUIRE(warned);
 }
 
