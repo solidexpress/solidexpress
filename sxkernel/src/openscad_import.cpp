@@ -26,6 +26,11 @@ std::string read_file(const std::string& path, std::string* err) {
 
 void add_customizer_vars(FeatureGraph& g, const std::vector<oscad::CustomizerVar>& vars) {
     for (const auto& v : vars) {
+        if (v.is_string || (v.meta.contains("type") && v.meta["type"] == "array")) {
+            // String/array customizer values are substituted during flatten.
+            // Do not feed them to the numeric VariableTable evaluator.
+            continue;
+        }
         std::string expr = v.expr.empty() ? "0" : v.expr;
         g.variables().set(v.name, expr);
         VariableMeta m;

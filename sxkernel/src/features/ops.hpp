@@ -132,6 +132,8 @@ TopoDS_Shape convex_hull_2d(const std::vector<gp_Pnt>& pts);
 TopoDS_Shape convex_hull_3d(const std::vector<gp_Pnt>& pts);
 std::vector<gp_Pnt> shape_vertices(const TopoDS_Shape& s);
 TopoDS_Wire first_wire(const TopoDS_Shape& s);
+// 2D profile offset. join_type: "round" (arc), "miter" (intersection), "chamfer".
+TopoDS_Shape offset_profile_2d(const TopoDS_Shape& profile, double r, const std::string& join_type);
 
 inline constexpr double k_hole_nudge = 1.0;
 inline constexpr double k_hole_through = 1e6;

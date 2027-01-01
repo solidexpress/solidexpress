@@ -51,6 +51,16 @@
   1920 mm³ (n=5, lid=0). `sx_wasm_customize_3mf` / `test_wasm_customizer.py`
   PASS including If/For 3MF.
 
+## Foundation-14b-1 audit fixes (this branch)
+
+P0 F-01–F-07 and P1 F-08–F-11, F-13–F-15: fake_shell only when the
+cutout is the original solid; cylinder_round is radial XY + `extra_h`;
+array index fold; const-`if` + expansion budget; rotate_extrude XY→XZ;
+2D offset `join_type`; box_kernel per-axis expand; cone chamfer loft;
+local assign/`let`; multi-`for`; postfix `[i]`/`.xyz`; nested
+module/function; recursive `children()` / `$children`; string customizer
+skip; half-sphere minkowski kernel.
+
 ## Tests
 
 - Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` plus

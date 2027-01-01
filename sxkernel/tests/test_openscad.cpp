@@ -5,7 +5,43 @@
 #include "sx/openscad_import.hpp"
 #include "sx/shape_utils.hpp"
 
+#include <BRepBndLib.hxx>
+#include <Bnd_Box.hxx>
+
+#include <algorithm>
+#include <cmath>
+
 using namespace sx;
+
+namespace {
+
+struct SolidMeas {
+    double vol = 0;
+    double dx = 0, dy = 0, dz = 0;
+    bool valid = false;
+};
+
+SolidMeas measure_doc(const Document& doc) {
+    SolidMeas m;
+    for (const auto& id : doc.body_ids()) {
+        const Body* b = doc.body(id);
+        if (!b || b->shape.IsNull()) continue;
+        m.vol += shape::volume(b->shape);
+        if (shape::is_valid(b->shape) && shape::count(b->shape).solids >= 1) m.valid = true;
+        Bnd_Box box;
+        box.SetGap(0.0);
+        BRepBndLib::Add(b->shape, box);
+        if (box.IsVoid()) continue;
+        double x0, y0, z0, x1, y1, z1;
+        box.Get(x0, y0, z0, x1, y1, z1);
+        m.dx = std::max(m.dx, x1 - x0);
+        m.dy = std::max(m.dy, y1 - y0);
+        m.dz = std::max(m.dz, z1 - z0);
+    }
+    return m;
+}
+
+}  // namespace
 
 TEST_CASE("openscad nested union of formula cubes", "[openscad][import]") {
     Document doc;
@@ -162,4 +198,275 @@ linear_extrude(height = 20, twist = 45, scale = 0.6)
 )";
     auto r = import_openscad(doc, src);
     REQUIRE(r.ok);
+}
+
+TEST_CASE("F-01 fake_shell does not swallow extra difference children", "[openscad][minkowski]") {
+    Document doc;
+    const char* src = R"(
+difference() {
+  minkowski() {
+    cube([30, 20, 10]);
+    sphere(r = 2);
+  }
+  translate([15, 10, -1]) cylinder(r = 3, h = 20);
+}
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    bool fake = false;
+    for (const auto& t : r.minkowski.tiers)
+        if (t == "fake_shell") fake = true;
+    REQUIRE_FALSE(fake);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol > 8000.0);
+    REQUIRE(m.vol < 11100.0);
+}
+
+TEST_CASE("F-02 cylinder_round XY radial + extra_h", "[openscad][minkowski]") {
+    Document doc;
+    const char* src = R"(
+minkowski() {
+  cube([20, 10, 6]);
+  cylinder(r = 2, h = 4);
+}
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.dx == Approx(24.0).margin(0.2));
+    REQUIRE(m.dy == Approx(14.0).margin(0.2));
+    REQUIRE(m.dz == Approx(10.0).margin(0.2));
+    REQUIRE(m.vol == Approx(3325.7).margin(8.0));
+    REQUIRE(m.vol != Approx(3205.9).margin(2.0));
+}
+
+TEST_CASE("F-03 array-bound module parameter index", "[openscad][import]") {
+    Document doc;
+    const char* src = R"(
+module box(s) { cube([s[0], s[1], s[2]]); }
+box([10, 20, 5]);
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol == Approx(1000.0).margin(1.0));
+}
+
+TEST_CASE("F-04 recursive module const-if prune and node budget", "[openscad][import]") {
+    Document linear;
+    const char* src = R"(
+module rec(n) {
+  if (n <= 0) cube(1);
+  else {
+    cube([n, 1, 1]);
+    rec(n - 1);
+  }
+}
+rec(6);
+)";
+    auto r = import_openscad(linear, src);
+    REQUIRE(r.ok);
+    auto m = measure_doc(linear);
+    REQUIRE(m.valid);
+
+    Document boom;
+    const char* src2 = R"(
+module rec(n) {
+  if (n <= 0) cube(1);
+  else {
+    rec(n - 1);
+    rec(n - 1);
+  }
+}
+rec(20);
+)";
+    auto r2 = import_openscad(boom, src2);
+    bool warned = false;
+    for (const auto& w : r2.warnings) {
+        if (w.message.find("expansion exceeded") != std::string::npos ||
+            w.message.find("recursion depth") != std::string::npos)
+            warned = true;
+    }
+    REQUIRE(warned);
+}
+
+TEST_CASE("F-05 rotate_extrude maps XY profile into XZ", "[openscad][geom]") {
+    Document doc;
+    const char* src = R"(
+rotate_extrude(angle = 180) translate([10, 0, 0]) square([4, 8]);
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.dz == Approx(8.0).margin(0.3));
+    REQUIRE(m.vol == Approx(1206.4).margin(25.0));
+}
+
+TEST_CASE("F-06 offset chamfer join distinct from round/miter", "[openscad][geom]") {
+    Document chamfer;
+    auto rc = import_openscad(chamfer,
+                              "linear_extrude(20) offset(delta=3, chamfer=true) square([30,20], "
+                              "center=true);");
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(chamfer);
+    REQUIRE(mc.vol == Approx(18360.0).margin(20.0));
+
+    Document roundd;
+    auto rr = import_openscad(roundd,
+                              "linear_extrude(20) offset(r=3) square([30,20], center=true);");
+    REQUIRE(rr.ok);
+    auto mr = measure_doc(roundd);
+    REQUIRE(mr.vol == Approx(18565.5).margin(20.0));
+
+    Document miter;
+    auto rm = import_openscad(miter,
+                              "linear_extrude(20) offset(delta=3) square([30,20], center=true);");
+    REQUIRE(rm.ok);
+    auto mm = measure_doc(miter);
+    REQUIRE(mm.vol == Approx(18720.0).margin(20.0));
+}
+
+TEST_CASE("F-07 box_kernel per-axis expand and cone_chamfer bbox", "[openscad][minkowski]") {
+    Document box;
+    auto rb = import_openscad(box, "minkowski() { cube([20,10,6]); cube([4,6,2]); }");
+    REQUIRE(rb.ok);
+    auto mb = measure_doc(box);
+    REQUIRE(mb.dx == Approx(24.0).margin(0.2));
+    REQUIRE(mb.dy == Approx(16.0).margin(0.2));
+    REQUIRE(mb.dz == Approx(8.0).margin(0.2));
+    REQUIRE(mb.vol == Approx(3072.0).margin(2.0));
+    REQUIRE(mb.vol != Approx(4611.0).margin(5.0));
+
+    Document cone;
+    auto rc = import_openscad(cone,
+                              "minkowski() { cube([20,10,6]); cylinder(r1=3, r2=0.5, h=3); }");
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(cone);
+    REQUIRE(mc.valid);
+    REQUIRE(mc.dx == Approx(26.0).margin(0.4));
+    REQUIRE(mc.dy == Approx(16.0).margin(0.4));
+    REQUIRE(mc.dz == Approx(9.0).margin(0.4));
+}
+
+TEST_CASE("F-08 local assign and let()", "[openscad][import]") {
+    Document doc;
+    const char* src = R"(
+module box() {
+  a = 10;
+  b = 4;
+  let(c = 5) cube([a, b, c]);
+}
+box();
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx(200.0).margin(1.0));
+}
+
+TEST_CASE("F-09 multi-variable for desugars", "[openscad][controlflow]") {
+    Document doc;
+    const char* src = R"(
+for (x = [0:1], y = [0:1]) translate([x * 6, y * 6, 0]) cube(4);
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    bool saw_for = false;
+    int fors = 0;
+    for (const auto& f : doc.graph().timeline()) {
+        if (f.type == FeatureType::ForBlock) {
+            saw_for = true;
+            ++fors;
+        }
+    }
+    REQUIRE(saw_for);
+    REQUIRE(fors >= 1);
+    auto m = measure_doc(doc);
+    REQUIRE(m.vol == Approx(4 * 4 * 4 * 4).margin(2.0));
+}
+
+TEST_CASE("F-10 postfix index and .z", "[openscad][import]") {
+    Document doc;
+    const char* src = R"(
+s = [10, 20, 8];
+cube([s.x, s[1], s.z / 2]);
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx(10 * 20 * 4).margin(1.0));
+}
+
+TEST_CASE("F-11 nested module in module body", "[openscad][import]") {
+    Document doc;
+    const char* src = R"(
+module outer(s) {
+  module inner() { cube(s); }
+  inner();
+}
+outer(5);
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx(125.0).margin(1.0));
+}
+
+TEST_CASE("F-13 children() nested in translate and $children", "[openscad][import]") {
+    Document doc;
+    const char* src = R"(
+module wrap() {
+  translate([2, 0, 0]) children();
+  if ($children > 0) translate([0, 8, 0]) children(0);
+}
+wrap() cube(4);
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx(128.0).margin(2.0));
+}
+
+TEST_CASE("F-14 string customizer vars skip numeric evaluator", "[openscad][import]") {
+    Document doc;
+    const char* src = R"(
+font = "Liberation Sans";
+label = "Welcome";
+cube([8, 8, 8]);
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).vol == Approx(512.0).margin(1.0));
+}
+
+TEST_CASE("F-15 half-sphere minkowski kernel lowers", "[openscad][minkowski]") {
+    Document doc;
+    const char* src = R"(
+minkowski() {
+  cube([20, 15, 10]);
+  difference() {
+    sphere(r = 3);
+    translate([-5, -5, 0]) cube([10, 10, 5]);
+  }
+}
+)";
+    auto r = import_openscad(doc, src);
+    REQUIRE(r.ok);
+    bool hit = false;
+    std::string tiers;
+    for (const auto& t : r.minkowski.tiers) {
+        if (t == "half_sphere") hit = true;
+        if (!tiers.empty()) tiers += ",";
+        tiers += t;
+    }
+    INFO("tiers=" << tiers << " seen=" << r.minkowski.seen << " lowered=" << r.minkowski.lowered
+                  << " diag=" << r.minkowski.diagnostic << " msg=" << r.message);
+    REQUIRE(hit);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.dx == Approx(26.0).margin(0.5));
+    REQUIRE(m.dy == Approx(21.0).margin(0.5));
+    REQUIRE(m.dz == Approx(13.0).margin(0.5));
+    REQUIRE(m.vol > 3000.0);
+    REQUIRE(m.vol < 8285.0);
 }

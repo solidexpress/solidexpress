@@ -10,6 +10,7 @@
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_MakePolygon.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
@@ -34,8 +35,10 @@
 #include <BRepOffsetAPI_MakeThickSolid.hxx>
 #include <GeomAbs_JoinType.hxx>
 #include <Bnd_Box.hxx>
+#include <BRepOffsetAPI_ThruSections.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
+#include <BRepAdaptor_Surface.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <TopoDS.hxx>
@@ -1289,6 +1292,67 @@ bool apply_shell(ApplyCtx& ctx) {
     return true;
 }
 
+namespace {
+
+bool shape_aabb(const TopoDS_Shape& s, double b[6]) {
+    Bnd_Box box;
+    box.SetGap(0.0);
+    BRepBndLib::Add(s, box);
+    if (box.IsVoid()) return false;
+    box.SetGap(0.0);
+    box.Get(b[0], b[1], b[2], b[3], b[4], b[5]);
+    return true;
+}
+
+TopoDS_Wire xy_min_wire(const TopoDS_Shape& s) {
+    TopoDS_Face best;
+    double best_area = -1.0;
+    double best_z = 1e99;
+    for (TopExp_Explorer ex(s, TopAbs_FACE); ex.More(); ex.Next()) {
+        TopoDS_Face f = TopoDS::Face(ex.Current());
+        BRepAdaptor_Surface surf(f);
+        if (surf.GetType() != GeomAbs_Plane) continue;
+        gp_Dir n = surf.Plane().Axis().Direction();
+        if (std::abs(n.Z()) < 0.95) continue;
+        const double a = std::abs(shape::area(f));
+        GProp_GProps pr;
+        BRepGProp::SurfaceProperties(f, pr);
+        const double z = pr.CentreOfMass().Z();
+        if (a > best_area + 1e-9 || (std::abs(a - best_area) <= 1e-9 && z < best_z)) {
+            best_area = a;
+            best_z = z;
+            best = f;
+        }
+    }
+    if (!best.IsNull()) return first_wire(best);
+    double b[6];
+    if (!shape_aabb(s, b)) return {};
+    BRepBuilderAPI_MakePolygon poly;
+    poly.Add(gp_Pnt(b[0], b[1], b[2]));
+    poly.Add(gp_Pnt(b[3], b[1], b[2]));
+    poly.Add(gp_Pnt(b[3], b[4], b[2]));
+    poly.Add(gp_Pnt(b[0], b[4], b[2]));
+    poly.Close();
+    return poly.IsDone() ? poly.Wire() : TopoDS_Wire();
+}
+
+TopoDS_Shape clip_z(const TopoDS_Shape& s, double zmin, double zmax) {
+    double b[6];
+    if (!shape_aabb(s, b)) return s;
+    const double pad = 1.0;
+    try {
+        BRepPrimAPI_MakeBox box(gp_Pnt(b[0] - pad, b[1] - pad, zmin),
+                                (b[3] - b[0]) + 2 * pad, (b[4] - b[1]) + 2 * pad,
+                                std::max(zmax - zmin, 1e-6));
+        BRepAlgoAPI_Common common(s, box.Shape());
+        if (common.IsDone() && !common.Shape().IsNull()) return common.Shape();
+    } catch (...) {
+    }
+    return s;
+}
+
+}  // namespace
+
 bool apply_offset(ApplyCtx& ctx) {
     std::vector<EntityId> produced;
     if (ctx.feature.params.contains("steps") && ctx.feature.params["steps"].is_array() &&
@@ -1301,26 +1365,62 @@ bool apply_offset(ApplyCtx& ctx) {
         double offset = num_param(ctx.params, "offset",
                                   num_param(ctx.params, "r", 0.0, ctx.env), ctx.env);
         const std::string mode = ctx.params.value("mode", std::string("3d"));
+        const std::string join = ctx.params.value("join_type", std::string("round"));
         TopoDS_Shape result;
         if (mode == "2d" || mode == "prism") {
-            TopoDS_Wire wire;
-            for (TopExp_Explorer ex(tb->shape, TopAbs_WIRE); ex.More(); ex.Next()) {
-                wire = TopoDS::Wire(ex.Current());
-                break;
-            }
-            if (wire.IsNull()) return ctx.fail("2d offset needs a wire");
-            BRepOffsetAPI_MakeOffset mk(wire, GeomAbs_Arc);
-            mk.Perform(offset);
-            if (!mk.IsDone()) return ctx.fail("2d offset failed");
-            TopoDS_Wire ow = first_wire(mk.Shape());
-            if (ow.IsNull()) return ctx.fail("2d offset produced no wire");
-            BRepBuilderAPI_MakeFace face(ow, true);
-            if (!face.IsDone()) return ctx.fail("2d offset face failed");
-            result = face.Face();
+            TopoDS_Shape face = offset_profile_2d(tb->shape, offset, join);
+            if (face.IsNull()) return ctx.fail("2d offset failed");
+            result = face;
             const double extra_h = num_param(ctx.params, "extra_h", 0.0, ctx.env);
             if (mode == "prism" && extra_h > 1e-9) {
                 result = BRepPrimAPI_MakePrism(result, gp_Vec(0, 0, extra_h)).Shape();
             }
+        } else if (mode == "radial") {
+            double b[6];
+            if (!shape_aabb(tb->shape, b)) return ctx.fail("radial offset bbox failed");
+            TopoDS_Wire w = xy_min_wire(tb->shape);
+            if (w.IsNull()) return ctx.fail("radial offset needs an XY profile");
+            TopoDS_Shape face = offset_profile_2d(w, offset, "round");
+            if (face.IsNull()) return ctx.fail("radial XY offset failed");
+            const double extra_h = num_param(ctx.params, "extra_h", 0.0, ctx.env);
+            const double height = (b[5] - b[2]) + extra_h;
+            if (height <= 1e-12) return ctx.fail("radial offset height");
+            result = BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, height)).Shape();
+            bool center = false;
+            if (ctx.params.contains("center") && ctx.params["center"].is_boolean())
+                center = ctx.params["center"].get<bool>();
+            const double z0 = b[2] + (center ? -extra_h * 0.5 : 0.0);
+            Bnd_Box fb;
+            BRepBndLib::Add(result, fb);
+            double x0, y0, zmin, x1, y1, zmax;
+            if (!fb.IsVoid()) {
+                fb.Get(x0, y0, zmin, x1, y1, zmax);
+                if (std::abs(zmin - z0) > 1e-9) {
+                    gp_Trsf t;
+                    t.SetTranslation(gp_Vec(0, 0, z0 - zmin));
+                    result = BRepBuilderAPI_Transform(result, t, true).Shape();
+                }
+            }
+        } else if (mode == "expand") {
+            double b[6];
+            if (!shape_aabb(tb->shape, b)) return ctx.fail("expand bbox failed");
+            const double dx = num_param(ctx.params, "dx", 0.0, ctx.env);
+            const double dy = num_param(ctx.params, "dy", 0.0, ctx.env);
+            const double dz = num_param(ctx.params, "dz", 0.0, ctx.env);
+            double ox = b[0], oy = b[1], oz = b[2];
+            bool kcenter = false;
+            if (ctx.params.contains("kernel_center") && ctx.params["kernel_center"].is_boolean())
+                kcenter = ctx.params["kernel_center"].get<bool>();
+            if (kcenter) {
+                ox -= dx * 0.5;
+                oy -= dy * 0.5;
+                oz -= dz * 0.5;
+            }
+            const double sx = (b[3] - b[0]) + dx;
+            const double sy = (b[4] - b[1]) + dy;
+            const double sz = (b[5] - b[2]) + dz;
+            if (sx <= 1e-12 || sy <= 1e-12 || sz <= 1e-12) return ctx.fail("expand size");
+            result = BRepPrimAPI_MakeBox(gp_Pnt(ox, oy, oz), sx, sy, sz).Shape();
         } else if (mode == "shell") {
             BRepOffsetAPI_MakeOffsetShape mk;
             mk.PerformByJoin(tb->shape, offset, 1e-3);
@@ -1329,14 +1429,70 @@ bool apply_offset(ApplyCtx& ctx) {
             if (!HonestBoolean::usable(hb.shape)) return ctx.fail("shell cut failed");
             result = hb.shape;
         } else if (mode == "chamfer") {
-            BRepFilletAPI_MakeChamfer mk(tb->shape);
-            const double d = std::abs(offset);
-            sx::occt::ShapeIndexedMap edges;
-            TopExp::MapShapes(tb->shape, TopAbs_EDGE, edges);
-            for (int i = 1; i <= edges.Extent(); ++i) mk.Add(d, TopoDS::Edge(edges(i)));
-            mk.Build();
-            if (!mk.IsDone()) return ctx.fail("chamfer offset failed");
+            double b[6];
+            if (!shape_aabb(tb->shape, b)) return ctx.fail("chamfer bbox failed");
+            TopoDS_Wire w = xy_min_wire(tb->shape);
+            if (w.IsNull()) return ctx.fail("chamfer offset needs an XY profile");
+            const double r1 = offset;
+            const double r2 = num_param(ctx.params, "r2", r1, ctx.env);
+            const double extra_h = num_param(ctx.params, "h", 0.0, ctx.env);
+            TopoDS_Shape f1 = offset_profile_2d(w, r1, "round");
+            TopoDS_Shape f2 = offset_profile_2d(w, r2, "round");
+            if (f1.IsNull() || f2.IsNull()) return ctx.fail("chamfer profile offset failed");
+            TopoDS_Wire w1 = first_wire(f1);
+            TopoDS_Wire w2 = first_wire(f2);
+            if (w1.IsNull() || w2.IsNull()) return ctx.fail("chamfer wires failed");
+            const double z0 = b[2];
+            const double z1 = b[5] + extra_h;
+            Bnd_Box wb;
+            BRepBndLib::Add(w1, wb);
+            double wx0, wy0, wz0, wx1, wy1, wz1;
+            if (!wb.IsVoid()) {
+                wb.Get(wx0, wy0, wz0, wx1, wy1, wz1);
+                if (std::abs(wz0 - z0) > 1e-9) {
+                    gp_Trsf t;
+                    t.SetTranslation(gp_Vec(0, 0, z0 - wz0));
+                    w1 = TopoDS::Wire(BRepBuilderAPI_Transform(w1, t, true).Shape());
+                }
+            }
+            gp_Trsf t2;
+            t2.SetTranslation(gp_Vec(0, 0, z1 - z0));
+            w2 = TopoDS::Wire(BRepBuilderAPI_Transform(w1, t2, true).Shape());
+            // Rebuild top wire from f2 then move to z1 — radius r2, not a copy of w1.
+            {
+                TopoDS_Wire raw2 = first_wire(f2);
+                Bnd_Box b2;
+                BRepBndLib::Add(raw2, b2);
+                double a0, a1, a2, a3, a4, a5;
+                if (!b2.IsVoid()) {
+                    b2.Get(a0, a1, a2, a3, a4, a5);
+                    gp_Trsf tt;
+                    tt.SetTranslation(gp_Vec(0, 0, z1 - a2));
+                    w2 = TopoDS::Wire(BRepBuilderAPI_Transform(raw2, tt, true).Shape());
+                }
+            }
+            try {
+                BRepOffsetAPI_ThruSections loft(Standard_True, Standard_True, 1e-6);
+                loft.AddWire(w1);
+                loft.AddWire(w2);
+                loft.Build();
+                if (!loft.IsDone()) return ctx.fail("chamfer offset failed");
+                result = loft.Shape();
+            } catch (...) {
+                return ctx.fail("chamfer offset failed");
+            }
+        } else if (mode == "bottom_round" || mode == "top_round") {
+            BRepOffsetAPI_MakeOffsetShape mk;
+            mk.PerformByJoin(tb->shape, offset, 1e-3);
+            if (!mk.IsDone()) return ctx.fail("half-sphere offset failed");
             result = mk.Shape();
+            double b[6];
+            if (shape_aabb(tb->shape, b)) {
+                if (mode == "bottom_round")
+                    result = clip_z(result, b[2] - std::abs(offset) - 1.0, b[5]);
+                else
+                    result = clip_z(result, b[2], b[5] + std::abs(offset) + 1.0);
+            }
         } else {
             BRepOffsetAPI_MakeOffsetShape mk;
             mk.PerformByJoin(tb->shape, offset, 1e-3);

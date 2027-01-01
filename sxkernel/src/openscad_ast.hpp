@@ -40,6 +40,7 @@ enum class Kind {
     For,
     ModuleCall,
     Let,
+    Assign,
 };
 
 inline const char* kind_name(Kind k) {
@@ -100,6 +101,8 @@ inline const char* kind_name(Kind k) {
             return "module_call";
         case Kind::Let:
             return "let";
+        case Kind::Assign:
+            return "assign";
     }
     return "empty";
 }
@@ -152,13 +155,9 @@ struct CustomizerVar {
     std::string expr;
     std::string comment;
     json meta = json::object();  // min, max, step, choices, label
-};
-
-struct ModuleDef {
-    std::string name;
-    std::vector<std::pair<std::string, json>> params;  // name -> default expr/json
-    std::vector<Node> body;
-    int line = 0;
+    bool is_string = false;
+    std::string string_value;
+    json value = nullptr;  // string / array literals substituted at flatten
 };
 
 struct FunctionDef {
@@ -168,6 +167,15 @@ struct FunctionDef {
     json ast;
     int line = 0;
     bool recursive = false;
+};
+
+struct ModuleDef {
+    std::string name;
+    std::vector<std::pair<std::string, json>> params;  // name -> default expr/json
+    std::vector<Node> body;
+    int line = 0;
+    std::vector<ModuleDef> locals;
+    std::vector<FunctionDef> local_fns;
 };
 
 struct Script {
