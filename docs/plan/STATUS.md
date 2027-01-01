@@ -2,6 +2,20 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Foundation-14b-5 — OpenSCAD geometry parity pass V
+
+Module-parameter shadowing of customizer ids so `Basics__minkowski` minkowski
+kernels fold to numbers; unary `+` / `lookup()` in unrolled `for` loops;
+list-of-expression `for` ranges, `rot[axis]`, and `%`; positional/negative 2D
+`offset()`; two-section tapered `linear_extrude(scale=…)`; non-recursive
+expansion budget 64k with recursive depth 16 / 500 calls; `for_block` sequential
+cut skip; fuzzy compound `intersection`; multi-face `rotate_extrude`;
+`text` halign/valign. Catch2 `[openscad][f14b5]`. Nested `for` in
+`difference()` unions iterations (parent boolean cuts) instead of
+`cut_compound` among tools. Branch
+`cursor/f14b5-openscad-parity-5-20270101`. `SX_WALK_JOBS=2 ./tools/confirm_all.sh`
+→ **`CONFIRM_EXIT:0`**.
+
 ## Foundation-14b-4 — OpenSCAD geometry parity pass IV
 
 Ten surgical importer/kernel fixes from the 67-STL audit: 2D `region_boolean`

@@ -185,3 +185,36 @@ TEST_CASE("for_block cut_compound coplanar iterations", "[controlflow][features]
     REQUIRE(doc.body(f->output_body));
     REQUIRE(shape::volume(doc.body(f->output_body)->shape) > 1.0);
 }
+
+TEST_CASE("for_block cut_compound skips a non-intersecting tool", "[controlflow][features][f14b5]") {
+    Document doc;
+    Feature loop;
+    loop.type = FeatureType::ForBlock;
+    loop.name = "CutsSkip";
+    loop.params = {
+        {"var", "i"},
+        {"start", 0},
+        {"step", 1},
+        {"end", 2},
+        {"combine", "cut_compound"},
+        {"steps",
+         json::array({json{{"type", "primitive"},
+                           {"params",
+                            json{{"kind", "box"},
+                                 {"a", 12},
+                                 {"b", 10},
+                                 {"c", 4},
+                                 {"origin", json::array({"=i == 2 ? 100 : i * 6", 0, 0})}}}}})},
+    };
+    auto fid = doc.graph().add(std::move(loop));
+    std::string err;
+    REQUIRE(doc.graph().regenerate(doc, &err));
+    INFO(err);
+    const Feature* f = doc.graph().feature(fid);
+    REQUIRE(f);
+    REQUIRE(doc.body(f->output_body));
+    const double vol = shape::volume(doc.body(f->output_body)->shape);
+    // i=0 stock 12x10x4 minus overlapping i=1 box; i=2 misses and is skipped.
+    REQUIRE(vol > 1.0);
+    REQUIRE(vol < 12.0 * 10.0 * 4.0 - 1.0);
+}

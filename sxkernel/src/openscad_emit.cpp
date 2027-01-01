@@ -448,11 +448,15 @@ json emit_node(const Node& n, const std::string& combine_hint) {
         case Kind::Text: {
             json t = n.args.contains("text") ? n.args["text"] : arg_or_pos(n, "text", 0);
             json h = n.args.contains("size") ? n.args["size"] : json(10);
+            json ha = n.args.contains("halign") ? n.args["halign"] : json("left");
+            json va = n.args.contains("valign") ? n.args["valign"] : json("baseline");
             return feat("text", "text",
                         json{{"text", t.is_string() ? t : json(formula_of(t))},
-                             {"mode", "raise"},
+                             {"mode", "2d"},
                              {"height", as_param(h)},
-                             {"depth", 1}});
+                             {"depth", 0},
+                             {"halign", ha.is_string() ? ha : json("left")},
+                             {"valign", va.is_string() ? va : json("baseline")}});
         }
         case Kind::Union:
             return boolean_of("fuse", n.children, "union");
@@ -497,7 +501,9 @@ json emit_node(const Node& n, const std::string& combine_hint) {
             json params;
             params["steps"] = steps;
             json rv = n.args.contains("r") ? n.args["r"]
-                                           : (n.args.contains("delta") ? n.args["delta"] : json(0));
+                                           : (n.args.contains("delta") ? n.args["delta"]
+                                                                      : arg_or_pos(n, "r", 0));
+            if (rv.is_null()) rv = json(0);
             params["r"] = as_param(rv);
             params["offset"] = params["r"];
             std::string mode = n.args.value("mode", "2d");
@@ -620,11 +626,15 @@ json emit_node(const Node& n, const std::string& combine_hint) {
                 json txt = t.args.contains("text") ? t.args["text"] : arg_or_pos(t, "text", 0);
                 json size = t.args.contains("size") ? t.args["size"] : json(10);
                 json h = n.args.contains("height") ? n.args["height"] : arg_or_pos(n, "height", 0);
+                json ha = t.args.contains("halign") ? t.args["halign"] : json("left");
+                json va = t.args.contains("valign") ? t.args["valign"] : json("baseline");
                 return feat("text", "text",
                             json{{"text", txt.is_string() ? txt : json(formula_of(txt))},
                                  {"mode", "raise"},
                                  {"height", as_param(size)},
-                                 {"depth", as_param(h.is_null() ? json(1) : h)}});
+                                 {"depth", as_param(h.is_null() ? json(1) : h)},
+                                 {"halign", ha.is_string() ? ha : json("left")},
+                                 {"valign", va.is_string() ? va : json("baseline")}});
             }
             json h = n.args.contains("height") ? n.args["height"] : arg_or_pos(n, "height", 0);
             json twist = n.args.value("twist", json(0));
@@ -691,12 +701,16 @@ json emit_node(const Node& n, const std::string& combine_hint) {
         case Kind::For: {
             json params;
             params["var"] = n.var.empty() ? "i" : n.var;
-            std::string combine = n.args.value("combine", combine_hint);
+            // OpenSCAD `for` always unions iterations. A parent `difference()`
+            // used to pass combine_hint "cut_compound", which cut the first
+            // iteration with the rest (dropping tools, aborting on a miss).
+            // Only `intersection_for` / an explicit combine arg may override.
+            std::string combine = n.args.value("combine", "union");
             if (combine == "intersection")
                 combine = "common";
             else if (combine == "difference")
                 combine = "cut_compound";
-            else if (combine != "cut_compound" && combine != "separate_bodies")
+            else if (combine != "separate_bodies")
                 combine = "union";
             params["combine"] = combine;
             json rng = n.range;
