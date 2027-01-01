@@ -1,5 +1,7 @@
 #include "openscad_ast.hpp"
 
+#include "sx/variables.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -37,7 +39,27 @@ bool as_number(const json& j, double* out) {
         *out = j.get<bool>() ? 1.0 : 0.0;
         return true;
     }
-    return false;
+    if (!out) return false;
+    std::string f = formula_of(j);
+    if (f.empty() || f == "undef" || f == "true" || f == "false") {
+        if (f == "true") {
+            *out = 1.0;
+            return true;
+        }
+        if (f == "false") {
+            *out = 0.0;
+            return true;
+        }
+        return false;
+    }
+    try {
+        double v = eval_expression(f, {});
+        if (!std::isfinite(v)) return false;
+        *out = v;
+        return true;
+    } catch (...) {
+        return false;
+    }
 }
 
 bool vec3_of(const json& j, double v[3]) {
@@ -94,17 +116,20 @@ bool is_cylinder(const Node& n, double* r, double* h, double* r2) {
     *h = 1;
     *r2 = -1;
     json pos = n.args.value("_pos", json::array());
-    if (n.args.contains("h") && n.args["h"].is_number()) *h = n.args["h"].get<double>();
-    else if (pos.size() >= 1 && pos[0].is_number()) *h = pos[0].get<double>();
-    if (n.args.contains("r") && n.args["r"].is_number()) *r = n.args["r"].get<double>();
-    else if (n.args.contains("d") && n.args["d"].is_number())
-        *r = n.args["d"].get<double>() * 0.5;
-    else if (pos.size() >= 2 && pos[1].is_number())
-        *r = pos[1].get<double>();
-    if (n.args.contains("r1") && n.args["r1"].is_number()) *r = n.args["r1"].get<double>();
-    if (n.args.contains("r2") && n.args["r2"].is_number()) *r2 = n.args["r2"].get<double>();
-    if (n.args.contains("d1") && n.args["d1"].is_number()) *r = n.args["d1"].get<double>() * 0.5;
-    if (n.args.contains("d2") && n.args["d2"].is_number()) *r2 = n.args["d2"].get<double>() * 0.5;
+    double v = 0;
+    if (n.args.contains("h") && as_number(n.args["h"], &v)) *h = v;
+    else if (pos.size() >= 1 && as_number(pos[0], &v))
+        *h = v;
+    if (n.args.contains("r") && as_number(n.args["r"], &v))
+        *r = v;
+    else if (n.args.contains("d") && as_number(n.args["d"], &v))
+        *r = v * 0.5;
+    else if (pos.size() >= 2 && as_number(pos[1], &v))
+        *r = v;
+    if (n.args.contains("r1") && as_number(n.args["r1"], &v)) *r = v;
+    if (n.args.contains("r2") && as_number(n.args["r2"], &v)) *r2 = v;
+    if (n.args.contains("d1") && as_number(n.args["d1"], &v)) *r = v * 0.5;
+    if (n.args.contains("d2") && as_number(n.args["d2"], &v)) *r2 = v * 0.5;
     return true;
 }
 

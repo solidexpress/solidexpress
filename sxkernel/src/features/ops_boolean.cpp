@@ -213,10 +213,18 @@ bool apply_boolean(ApplyCtx& ctx) {
                 break;
             }
         }
+        auto drop_produced = [&]() {
+            for (const auto& id : produced) {
+                if (ctx.doc.body(id)) ctx.doc.remove_body(id);
+            }
+        };
         if (all_planar) {
             std::string rb = op == "cut" ? "difference" : (op == "common" ? "intersection" : "union");
             TopoDS_Shape acc = planar_xy_boolean(rb, shapes);
-            if (acc.IsNull()) return ctx.fail("boolean failed");
+            if (acc.IsNull()) {
+                drop_produced();
+                return ctx.fail("boolean failed");
+            }
             put_body(ctx.doc, ctx.feature.output_body, acc, ctx.feature.name);
             for (const auto& id : produced) {
                 if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);
@@ -234,8 +242,10 @@ bool apply_boolean(ApplyCtx& ctx) {
             hb = compound_fuse(shapes);
             if (shapes.size() == 1) hb.shape = shapes[0];
         }
-        if (shapes.size() > 1 && !HonestBoolean::usable(hb.shape))
+        if (shapes.size() > 1 && !HonestBoolean::usable(hb.shape)) {
+            drop_produced();
             return ctx.fail("boolean failed");
+        }
         if (shapes.size() == 1) hb.shape = shapes[0];
         put_body(ctx.doc, ctx.feature.output_body, hb.shape, ctx.feature.name);
         for (const auto& id : produced) {

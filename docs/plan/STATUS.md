@@ -2,6 +2,18 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Foundation-14b-6 — OpenSCAD geometry parity pass VI
+
+Restore `intersection_for` / transform-bound `for` unrolling (`Old__example014`,
+`for (a=[0,180]) rotate(a)`); unroll loops whose body calls a `children()`
+module (`Old__example018`); keep string values for `==`/`!=` and evaluate
+`str()`; fold expression `r`/`d1`/`d2` for `cylinder` + `minkowski` Z span;
+scope last-assignment-wins hoist (`Parametric__candleStand`); nested list
+index + `rotate(angle, axis)`; digit-leading identifiers (`8bit_polyfont`) and
+`/usr/share/openscad/libraries`; robust `intersection` (no leftover cutters)
+and n-ary fuse for `Old__example019` <10 s. Catch2 `[openscad][f14b6]`. Branch
+`cursor/f14b6-openscad-parity-6-20270101`.
+
 ## Foundation-14b-5 — OpenSCAD geometry parity pass V
 
 Module-parameter shadowing of customizer ids so `Basics__minkowski` minkowski

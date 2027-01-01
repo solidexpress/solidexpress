@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -167,17 +168,57 @@ struct Lexer {
         }
         if (std::isdigit(static_cast<unsigned char>(c)) ||
             (c == '.' && i + 1 < s.size() && std::isdigit(static_cast<unsigned char>(s[i + 1])))) {
-            size_t start = i;
-            while (i < s.size() && (std::isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.'))
-                ++i;
-            if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
-                ++i;
-                if (i < s.size() && (s[i] == '+' || s[i] == '-')) ++i;
-                while (i < s.size() && std::isdigit(static_cast<unsigned char>(s[i]))) ++i;
+            // OpenSCAD: longest of NUMBER vs IDENT. `1e-3`/`1E5` stay numbers;
+            // `8bit_polyfont` is an identifier (digit-leading + letter).
+            const size_t start = i;
+            auto is_dig = [&](size_t k) {
+                return k < s.size() && std::isdigit(static_cast<unsigned char>(s[k]));
+            };
+            auto is_idc = [&](size_t k) {
+                if (k >= s.size()) return false;
+                unsigned char ch = static_cast<unsigned char>(s[k]);
+                return std::isalnum(ch) || s[k] == '_' || s[k] == '$';
+            };
+            size_t j = start;
+            if (s[j] == '.') {
+                ++j;
+                while (is_dig(j)) ++j;
+            } else {
+                while (is_dig(j)) ++j;
+                if (j < s.size() && s[j] == '.') {
+                    ++j;
+                    while (is_dig(j)) ++j;
+                }
+            }
+            if (j < s.size() && (s[j] == 'e' || s[j] == 'E')) {
+                size_t e = j + 1;
+                if (e < s.size() && (s[e] == '+' || s[e] == '-')) ++e;
+                if (is_dig(e)) {
+                    ++e;
+                    while (is_dig(e)) ++e;
+                    j = e;
+                }
+            }
+            const size_t num_end = j;
+            size_t id_end = start;
+            size_t k = start;
+            while (is_dig(k)) ++k;
+            if (k < s.size() && (std::isalpha(static_cast<unsigned char>(s[k])) || s[k] == '_' ||
+                                 s[k] == '$')) {
+                ++k;
+                while (is_idc(k)) ++k;
+                id_end = k;
+            }
+            if (id_end > num_end) {
+                t.kind = Tok::Ident;
+                t.text = s.substr(start, id_end - start);
+                i = id_end;
+                return t;
             }
             t.kind = Tok::Number;
-            t.text = s.substr(start, i - start);
+            t.text = s.substr(start, num_end - start);
             t.num = std::strtod(t.text.c_str(), nullptr);
+            i = num_end;
             return t;
         }
         if (c == '.') return eat(Tok::Dot, 1);
@@ -930,9 +971,13 @@ struct Parser {
         if (!source_dir.empty()) {
             fs::path cand = fs::path(source_dir) / rel;
             if (exists_file(cand)) return canonical_key(cand);
+            fs::path lib = fs::path(source_dir) / "libraries" / rel;
+            if (exists_file(lib)) return canonical_key(lib);
         }
         fs::path cwd = fs::current_path(ec) / rel;
         if (!ec && exists_file(cwd)) return canonical_key(cwd);
+        const fs::path system_lib = fs::path("/usr/share/openscad/libraries") / rel;
+        if (exists_file(system_lib)) return canonical_key(system_lib);
         return {};
     }
 
@@ -1161,6 +1206,8 @@ json vec_binop(const std::string& op, const json& a, const json& b) {
     return out;
 }
 
+std::string json_to_str(const json& j);
+
 json eval_builtin_call(const std::string& name, json args, const json& named) {
     (void)named;
     if (!args.is_array()) args = json::array();
@@ -1223,7 +1270,61 @@ json eval_builtin_call(const std::string& name, json args, const json& named) {
         }
         return tab.back().v;
     }
+    if (name == "str") {
+        std::string out;
+        for (const auto& a : args) out += json_to_str(a);
+        return out;
+    }
+    if (name == "is_list") {
+        if (args.empty()) return 0.0;
+        if (args[0].is_object() && (args[0].contains("id") || args[0].contains("op") ||
+                                    args[0].contains("call") || args[0].contains("index")))
+            return json();
+        return args[0].is_array() ? 1.0 : 0.0;
+    }
+    if (name == "is_string") {
+        if (args.empty()) return 0.0;
+        if (args[0].is_object() && (args[0].contains("id") || args[0].contains("call"))) return json();
+        return args[0].is_string() ? 1.0 : 0.0;
+    }
+    if (name == "is_num" || name == "is_number") {
+        if (args.empty()) return 0.0;
+        if (args[0].is_object() && (args[0].contains("id") || args[0].contains("call"))) return json();
+        return args[0].is_number() ? 1.0 : 0.0;
+    }
+    if (name == "len") {
+        if (args.empty()) return json();
+        if (args[0].is_array()) return static_cast<double>(args[0].size());
+        if (args[0].is_string()) return static_cast<double>(args[0].get<std::string>().size());
+        return json();
+    }
     return json();
+}
+
+std::string json_to_str(const json& j) {
+    if (j.is_string()) return j.get<std::string>();
+    if (j.is_boolean()) return j.get<bool>() ? "true" : "false";
+    if (j.is_null() || (j.is_object() && j.contains("undef"))) return "undef";
+    if (j.is_number()) {
+        double x = j.get<double>();
+        if (std::isfinite(x) && std::abs(x - std::round(x)) < 1e-12 && std::abs(x) < 1e15) {
+            return std::to_string(static_cast<long long>(std::llround(x)));
+        }
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "%g", x);
+        return buf;
+    }
+    if (j.is_array()) {
+        std::string s = "[";
+        for (size_t i = 0; i < j.size(); ++i) {
+            if (i) s += ", ";
+            s += json_to_str(j[i]);
+        }
+        s += "]";
+        return s;
+    }
+    if (j.is_object() && j.contains("call")) return expr_to_formula(j);
+    return expr_to_formula(j);
 }
 
 bool json_truthy(const json& j) {
@@ -1438,6 +1539,14 @@ json subst_json(const json& j, const std::map<std::string, json>& env) {
             return (is_undef(a) && is_undef(b)) ? json(1.0) : json(0.0);
         if (op == "!=" && (is_undef(a) || is_undef(b)))
             return (is_undef(a) && is_undef(b)) ? json(0.0) : json(1.0);
+        if ((op == "==" || op == "!=") && a.is_string() && b.is_string()) {
+            const bool eq = a.get<std::string>() == b.get<std::string>();
+            return (op == "==") ? json(eq ? 1.0 : 0.0) : json(eq ? 0.0 : 1.0);
+        }
+        if ((op == "==" || op == "!=") && a.is_string() && b.is_number())
+            return op == "==" ? json(0.0) : json(1.0);
+        if ((op == "==" || op == "!=") && a.is_number() && b.is_string())
+            return op == "==" ? json(0.0) : json(1.0);
         if ((op == "&&" || op == "||") && (a.is_number() || a.is_boolean() || is_undef(a)) &&
             (b.is_number() || b.is_boolean() || is_undef(b))) {
             bool ta = json_truthy(a);
@@ -1474,10 +1583,7 @@ json subst_json(const json& j, const std::map<std::string, json>& env) {
         for (auto it = j.begin(); it != j.end(); ++it) o[it.key()] = subst_json(it.value(), env);
         return o;
     }
-    if (j.is_string()) {
-        auto it = env.find(j.get<std::string>());
-        if (it != env.end()) return it->second;
-    }
+    // JSON strings are OpenSCAD string values, not identifiers.
     return j;
 }
 
@@ -1690,13 +1796,27 @@ bool range_values_const(const json& rng, const std::map<std::string, json>& env,
 std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
     std::vector<Node> out;
     std::map<std::string, json> saved = ctx.env;
-    // OpenSCAD assignments are scope-wide (usable before the line they appear).
-    for (const auto& n : nodes) {
-        if (n.kind == Kind::Assign) {
-            json val = n.args.contains("value") ? n.args["value"] : json();
-            val = subst_json(val, ctx.env);
-            val = inline_calls(std::move(val), ctx.script, 0);
-            ctx.env[n.name] = subst_json(val, ctx.env);
+    // OpenSCAD assignments are scope-wide last-assignment-wins: later
+    // bindings are visible to earlier geometry (and to earlier RHS).
+    {
+        std::map<std::string, json> last;
+        for (const auto& n : nodes) {
+            if (n.kind == Kind::Assign && !n.name.empty())
+                last[n.name] = n.args.contains("value") ? n.args["value"] : json();
+        }
+        for (int pass = 0; pass < 8; ++pass) {
+            bool progress = false;
+            for (auto& kv : last) {
+                json val = subst_json(kv.second, ctx.env);
+                val = inline_calls(std::move(val), ctx.script, 0);
+                val = subst_json(val, ctx.env);
+                auto it = ctx.env.find(kv.first);
+                if (it == ctx.env.end() || it->second.dump() != val.dump()) {
+                    ctx.env[kv.first] = val;
+                    progress = true;
+                }
+            }
+            if (!progress) break;
         }
     }
     for (const auto& n : nodes) {
@@ -1755,11 +1875,65 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
                     if (self(self, c)) return true;
                 return false;
             };
+            auto json_mentions_id = [&](auto&& self, const json& j, const std::string& var) -> bool {
+                if (var.empty()) return false;
+                if (j.is_object()) {
+                    if (j.contains("id") && j["id"].is_string() && j["id"].get<std::string>() == var)
+                        return true;
+                    for (auto it = j.begin(); it != j.end(); ++it)
+                        if (self(self, it.value(), var)) return true;
+                } else if (j.is_array()) {
+                    for (const auto& x : j)
+                        if (self(self, x, var)) return true;
+                }
+                return false;
+            };
+            auto is_xform = [](Kind k) {
+                return k == Kind::Rotate || k == Kind::Translate || k == Kind::Scale ||
+                       k == Kind::Mirror || k == Kind::Multmatrix;
+            };
+            auto xform_uses_var = [&](auto&& self, const Node& nd, const std::string& var) -> bool {
+                if (is_xform(nd.kind) && json_mentions_id(json_mentions_id, nd.args, var)) return true;
+                for (const auto& c : nd.children)
+                    if (self(self, c, var)) return true;
+                return false;
+            };
+            auto invokes_children_mod = [&](auto&& self, const Node& nd, int depth) -> bool {
+                if (depth > 16) return false;
+                if (is_children_call(nd)) return true;
+                if (nd.kind == Kind::ModuleCall) {
+                    if (!nd.children.empty() && find_mod(ctx.script, nd.name)) return true;
+                    const ModuleDef* m = find_mod(ctx.script, nd.name);
+                    if (m) {
+                        for (const auto& b : m->body)
+                            if (self(self, b, depth + 1)) return true;
+                    }
+                }
+                for (const auto& c : nd.children)
+                    if (self(self, c, depth)) return true;
+                return false;
+            };
+            auto range_non_scalar = [](const std::vector<json>& vs) {
+                for (const auto& v : vs) {
+                    if (v.is_array() || v.is_object() || v.is_string()) return true;
+                }
+                return false;
+            };
             // Keep a native ForBlock when the range is parametric or the body
             // is already numeric (F-09). Unroll const ranges that still contain
             // function calls / vector indexing so lookup(i) and rot[axis] fold.
-            const bool unroll = range_values_const(n.range, ctx.env, &vals) && !vals.empty() &&
-                                node_needs_fold(node_needs_fold, n);
+            // Always unroll intersection_for, vector-valued lists, and bodies
+            // that invoke children() (including via a module). Scalar
+            // `for (a=[0,180]) rotate(a)` stays a ForBlock so F-09 regen works.
+            const bool const_range = range_values_const(n.range, ctx.env, &vals) && !vals.empty();
+            json folded_range = subst_json(n.range, ctx.env);
+            const bool list_range = folded_range.is_array();
+            const bool unroll =
+                const_range &&
+                (combine == "intersection" || combine == "common" || combine == "difference" ||
+                 node_needs_fold(node_needs_fold, n) ||
+                 invokes_children_mod(invokes_children_mod, n, 0) || range_non_scalar(vals) ||
+                 (list_range && xform_uses_var(xform_uses_var, n, n.var)));
             if (unroll) {
                 std::vector<Node> parts;
                 for (const auto& val : vals) {
@@ -1925,10 +2099,13 @@ void flatten_modules(Script& script) {
     constants["$fs"] = 2.0;
     g_fold_constants = &constants;
     std::map<std::string, json> computed;
-    for (auto& v : script.variables) {
+    auto bind_var = [&](CustomizerVar& v) {
         if (v.is_string) {
-            literals[v.name] = v.string_value;
-            continue;
+            json s = v.string_value;
+            literals[v.name] = s;
+            constants[v.name] = s;
+            computed[v.name] = s;
+            return;
         }
         const bool simple_num = v.value.is_number() || v.value.is_boolean();
         json val = v.value;
@@ -1941,9 +2118,14 @@ void flatten_modules(Script& script) {
             constants[v.name] = val;
             v.expr = expr_to_formula(val);
             if (!simple_num) computed[v.name] = val;
+        } else if (val.is_string()) {
+            literals[v.name] = val;
+            constants[v.name] = val;
+            computed[v.name] = val;
         } else if (val.is_array()) {
             literals[v.name] = val;
             constants[v.name] = val;
+            computed[v.name] = val;
             v.expr = expr_to_formula(val);
         } else if (val.is_object() && val.contains("undef")) {
             constants[v.name] = val;
@@ -1953,6 +2135,9 @@ void flatten_modules(Script& script) {
             constants[v.name] = json{{"undef", true}};
             computed[v.name] = constants[v.name];
         }
+    };
+    for (int pass = 0; pass < 8; ++pass) {
+        for (auto& v : script.variables) bind_var(v);
     }
     if (!literals.empty()) {
         for (auto& n : script.body) n = subst_node(n, literals);
@@ -2004,8 +2189,9 @@ void flatten_modules(Script& script) {
         if (!geom_env.count(kv.first)) geom_env[kv.first] = kv.second;
     }
     std::function<void(Node&)> fold_geom = [&](Node& n) {
-        if (n.kind == Kind::Polygon || n.kind == Kind::Polyhedron)
-            n.args = subst_json(n.args, geom_env);
+        // Fold customizer constants into primitive/transform args so minkowski
+        // and cylinder(d1,d2) see numbers, but leave If/For parametric (F-09).
+        if (n.kind != Kind::If && n.kind != Kind::For) n.args = subst_json(n.args, geom_env);
         for (auto& c : n.children) fold_geom(c);
     };
     for (auto& n : script.body) fold_geom(n);

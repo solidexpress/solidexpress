@@ -321,27 +321,36 @@ json primitive_cyl(const Node& n) {
         else
             r = json("=" + formula_of(d) + "/2");
     }
-    if (r.is_null()) r = 1;
+    auto half_dim = [](const json& d) -> json {
+        if (d.is_number()) return d.get<double>() * 0.5;
+        if (d.is_boolean()) return d.get<bool>() ? 0.5 : 0.0;
+        std::string f = formula_of(d);
+        if (f.empty() || f == "undef") return 0.0;
+        return json("=" + f + "/2");
+    };
+    if (r1.is_null() && n.args.contains("d1")) r1 = half_dim(n.args["d1"]);
+    if (r2.is_null() && n.args.contains("d2")) r2 = half_dim(n.args["d2"]);
+    if (r.is_null() && r1.is_null() && r2.is_null()) r = 1;
     if (h.is_null()) h = 1;
     json params;
-    bool cone = (!r1.is_null() && !r2.is_null()) || n.args.contains("d1") || n.args.contains("d2");
+    bool cone = !r1.is_null() || !r2.is_null();
     auto same_radius = [](const json& a, const json& b) {
         if (a.is_number() && b.is_number())
             return std::abs(a.get<double>() - b.get<double>()) < 1e-12;
         return false;
     };
-    if (cone && same_radius(r1.is_null() ? r : r1, r2.is_null() ? r : r2)) {
-        if (r.is_null()) r = r1.is_null() ? r2 : r1;
+    if (cone && !r1.is_null() && !r2.is_null() && same_radius(r1, r2)) {
+        if (r.is_null()) r = r1;
         cone = false;
     }
     if (cone) {
-        if (r1.is_null() && n.args.contains("d1")) r1 = json("=" + formula_of(n.args["d1"]) + "/2");
-        if (r2.is_null() && n.args.contains("d2")) r2 = json("=" + formula_of(n.args["d2"]) + "/2");
         params = {{"kind", "cone"},
                   {"a", as_param(r1.is_null() ? r : r1)},
                   {"b", as_param(r2.is_null() ? r : r2)},
                   {"c", as_param(h)}};
     } else {
+        if (r.is_null()) r = r1.is_null() ? r2 : r1;
+        if (r.is_null()) r = 1;
         params = {{"kind", "cylinder"}, {"a", as_param(r)}, {"b", as_param(h)}, {"c", 0}};
     }
     if (center.is_null()) center = json(false);
