@@ -12,7 +12,8 @@ scope last-assignment-wins hoist (`Parametric__candleStand`); nested list
 index + `rotate(angle, axis)`; digit-leading identifiers (`8bit_polyfont`) and
 `/usr/share/openscad/libraries`; robust `intersection` (no leftover cutters)
 and n-ary fuse for `Old__example019` <10 s. Catch2 `[openscad][f14b6]`. Branch
-`cursor/f14b6-openscad-parity-6-20270101`.
+`cursor/f14b6-openscad-parity-6-20270101`. `SX_WALK_JOBS=2 ./tools/confirm_all.sh`
+→ **`CONFIRM_EXIT:0`**.
 
 ## Foundation-14b-5 — OpenSCAD geometry parity pass V
 
