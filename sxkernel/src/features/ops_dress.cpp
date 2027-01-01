@@ -28,6 +28,8 @@
 #include <GProp_GProps.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
+#include <TopTools_IndexedMapOfShape.hxx>
+#include <TopTools_ListOfShape.hxx>
 #include "sx/occt_types.hpp"
 #include <BRepOffsetAPI_DraftAngle.hxx>
 #include <BRepOffsetAPI_MakeOffset.hxx>
@@ -38,7 +40,9 @@
 #include <Bnd_Box.hxx>
 #include <BRepOffsetAPI_ThruSections.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
+#include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
+#include <BRepPrimAPI_MakeSphere.hxx>
 #include <BRepAdaptor_Surface.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <GeomAbs_SurfaceType.hxx>
@@ -1337,6 +1341,86 @@ TopoDS_Wire xy_min_wire(const TopoDS_Shape& s) {
     return poly.IsDone() ? poly.Wire() : TopoDS_Wire();
 }
 
+TopoDS_Shape fuse_tolerant(const TopoDS_Shape& a, const TopoDS_Shape& b) {
+    if (a.IsNull()) return b;
+    if (b.IsNull()) return a;
+    HonestBoolean hb = HonestBoolean::fuse(a, b);
+    if (HonestBoolean::usable(hb.shape)) return hb.shape;
+    try {
+        BRepAlgoAPI_Fuse op;
+        TopTools_ListOfShape args, tools;
+        args.Append(a);
+        tools.Append(b);
+        op.SetArguments(args);
+        op.SetTools(tools);
+        op.SetFuzzyValue(1.0e-4);
+        op.Build();
+        if (op.IsDone() && !op.Shape().IsNull() && shape::count(op.Shape()).solids >= 1)
+            return op.Shape();
+    } catch (...) {
+    }
+    return a;
+}
+
+gp_Dir face_outward_normal(const TopoDS_Face& f, const TopoDS_Shape& solid) {
+    BRepAdaptor_Surface surf(f);
+    gp_Dir n(0, 0, 1);
+    if (surf.GetType() == GeomAbs_Plane) n = surf.Plane().Axis().Direction();
+    if (f.Orientation() == TopAbs_REVERSED) n.Reverse();
+    GProp_GProps pr;
+    BRepGProp::SurfaceProperties(f, pr);
+    gp_Pnt c = pr.CentreOfMass();
+    gp_Pnt probe = c.Translated(gp_Vec(n) * 1.0e-3);
+    try {
+        BRepClass3d_SolidClassifier cls(solid, probe, 1.0e-7);
+        if (cls.State() == TopAbs_IN) n.Reverse();
+    } catch (...) {
+    }
+    return n;
+}
+
+TopoDS_Shape dilate_with_ball(const TopoDS_Shape& s, double r) {
+    if (s.IsNull() || r <= 1e-12) return s;
+    TopoDS_Shape acc = s;
+    TopTools_IndexedMapOfShape verts;
+    TopExp::MapShapes(s, TopAbs_VERTEX, verts);
+    for (int i = 1; i <= verts.Extent(); ++i) {
+        gp_Pnt p = BRep_Tool::Pnt(TopoDS::Vertex(verts(i)));
+        try {
+            TopoDS_Shape sph = BRepPrimAPI_MakeSphere(gp_Ax2(p, gp_Dir(0, 0, 1)), r).Shape();
+            acc = fuse_tolerant(acc, sph);
+        } catch (...) {
+        }
+    }
+    TopTools_IndexedMapOfShape edges;
+    TopExp::MapShapes(s, TopAbs_EDGE, edges);
+    for (int i = 1; i <= edges.Extent(); ++i) {
+        TopoDS_Edge e = TopoDS::Edge(edges(i));
+        if (e.IsNull()) continue;
+        try {
+            BRepAdaptor_Curve c(e);
+            gp_Pnt p0 = c.Value(c.FirstParameter());
+            gp_Pnt p1 = c.Value(c.LastParameter());
+            const double len = p0.Distance(p1);
+            if (len < 1e-9) continue;
+            gp_Dir d(gp_Vec(p0, p1));
+            TopoDS_Shape cyl = BRepPrimAPI_MakeCylinder(gp_Ax2(p0, d), r, len).Shape();
+            acc = fuse_tolerant(acc, cyl);
+        } catch (...) {
+        }
+    }
+    for (TopExp_Explorer fx(s, TopAbs_FACE); fx.More(); fx.Next()) {
+        TopoDS_Face f = TopoDS::Face(fx.Current());
+        try {
+            gp_Dir n = face_outward_normal(f, s);
+            TopoDS_Shape prism = BRepPrimAPI_MakePrism(f, gp_Vec(n) * r).Shape();
+            acc = fuse_tolerant(acc, prism);
+        } catch (...) {
+        }
+    }
+    return acc;
+}
+
 TopoDS_Shape clip_z(const TopoDS_Shape& s, double zmin, double zmax) {
     double b[6];
     if (!shape_aabb(s, b)) return s;
@@ -1517,6 +1601,23 @@ bool apply_offset(ApplyCtx& ctx) {
                     if (mk.IsDone() && !mk.Shape().IsNull()) result = mk.Shape();
                 } catch (...) {
                 }
+            }
+            const double v0 = std::abs(shape::volume(tb->shape));
+            auto grown_enough = [&](const TopoDS_Shape& cand) {
+                if (cand.IsNull() || shape::count(cand).solids < 1) return false;
+                double b0[6], b1[6];
+                if (!shape_aabb(tb->shape, b0) || !shape_aabb(cand, b1)) return false;
+                const double dx0 = b0[3] - b0[0], dy0 = b0[4] - b0[1], dz0 = b0[5] - b0[2];
+                const double dx1 = b1[3] - b1[0], dy1 = b1[4] - b1[1], dz1 = b1[5] - b1[2];
+                const double need = std::abs(offset) * 1.5;
+                return (dx1 - dx0) >= need && (dy1 - dy0) >= need && (dz1 - dz0) >= need &&
+                       std::abs(shape::volume(cand)) > v0 + 1.0;
+            };
+            if (!grown_enough(result)) {
+                TopoDS_Shape dil = dilate_with_ball(tb->shape, std::abs(offset));
+                if (grown_enough(dil) || (result.IsNull() && !dil.IsNull())) result = dil;
+                else if (!dil.IsNull() && std::abs(shape::volume(dil)) > std::abs(shape::volume(result)))
+                    result = dil;
             }
             if (result.IsNull() || shape::count(result).solids < 1) {
                 return ctx.fail("offset failed");

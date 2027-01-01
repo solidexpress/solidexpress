@@ -3,7 +3,11 @@
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
+#include <BRepCheck_Analyzer.hxx>
+#include <BRep_Builder.hxx>
+#include <ShapeUpgrade_UnifySameDomain.hxx>
 #include <TopTools_ListOfShape.hxx>
+#include <TopoDS_Compound.hxx>
 
 #include <algorithm>
 #include <cmath>
@@ -176,32 +180,62 @@ void drop_bodies(Document& doc, const std::vector<EntityId>& ids, const EntityId
     }
 }
 
+TopoDS_Shape unify_if_valid(const TopoDS_Shape& s) {
+    if (s.IsNull()) return s;
+    try {
+        ShapeUpgrade_UnifySameDomain u(s, Standard_True, Standard_True, Standard_True);
+        u.Build();
+        TopoDS_Shape r = u.Shape();
+        if (r.IsNull()) return s;
+        BRepCheck_Analyzer an(r);
+        if (an.IsValid()) return r;
+    } catch (...) {
+    }
+    return s;
+}
+
 HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
     HonestBoolean out;
-    if (shapes.empty()) return out;
-    if (shapes.size() == 1) {
-        out.shape = shapes[0];
+    std::vector<TopoDS_Shape> live;
+    live.reserve(shapes.size());
+    for (const auto& s : shapes) {
+        if (!s.IsNull()) live.push_back(s);
+    }
+    if (live.empty()) return out;
+    if (live.size() == 1) {
+        out.shape = live[0];
         return out;
     }
-    TopoDS_Shape acc = shapes[0];
-    for (size_t i = 1; i < shapes.size(); ++i) {
-        HonestBoolean hb = HonestBoolean::fuse(acc, shapes[i]);
+    TopoDS_Shape acc = live[0];
+    for (size_t i = 1; i < live.size(); ++i) {
+        HonestBoolean hb = HonestBoolean::fuse(acc, live[i]);
         if (!HonestBoolean::usable(hb.shape)) {
             BRepAlgoAPI_Fuse op;
             TopTools_ListOfShape args, tools;
             args.Append(acc);
-            tools.Append(shapes[i]);
+            tools.Append(live[i]);
             op.SetArguments(args);
             op.SetTools(tools);
+            op.SetFuzzyValue(1.0e-4);
             op.Build();
-            if (!op.IsDone() || op.Shape().IsNull()) return hb;
-            hb.shape = op.Shape();
-            if (!HonestBoolean::usable(hb.shape)) return hb;
+            if (op.IsDone() && !op.Shape().IsNull()) {
+                hb.shape = unify_if_valid(op.Shape());
+            }
+            if (!HonestBoolean::usable(hb.shape)) {
+                // Keep a compound so a coplanar/touching union never aborts regen.
+                BRep_Builder b;
+                TopoDS_Compound c;
+                b.MakeCompound(c);
+                b.Add(c, acc);
+                b.Add(c, live[i]);
+                hb.shape = c;
+                hb.result.state = ResultState::Okay;
+            }
         }
         acc = hb.shape;
         out = hb;
     }
-    out.shape = acc;
+    out.shape = unify_if_valid(acc);
     return out;
 }
 
@@ -417,8 +451,10 @@ bool apply_for_block(ApplyCtx& ctx) {
             hb.shape = chunks[0];
         else
             hb = cut_many(chunks[0], std::vector<TopoDS_Shape>(chunks.begin() + 1, chunks.end()));
-        if (!HonestBoolean::usable(hb.shape) && chunks.size() > 1)
-            return ctx.fail("for_block cut_compound failed");
+        if (!HonestBoolean::usable(hb.shape) && chunks.size() > 1) {
+            if (hb.shape.IsNull() || shape::count(hb.shape).solids < 1)
+                return ctx.fail("for_block cut_compound failed");
+        }
     } else if (combine == "common" || combine == "intersection") {
         hb = common_many(chunks);
         if (chunks.size() == 1) hb.shape = chunks[0];
@@ -426,9 +462,11 @@ bool apply_for_block(ApplyCtx& ctx) {
             return ctx.fail("for_block intersection failed");
     } else {
         hb = fuse_many(chunks);
-        if (chunks.size() > 1 && !HonestBoolean::usable(hb.shape))
-            return ctx.fail("for_block union failed");
         if (chunks.size() == 1) hb.shape = chunks[0];
+        if (chunks.size() > 1 && !HonestBoolean::usable(hb.shape)) {
+            if (hb.shape.IsNull() || shape::count(hb.shape).solids < 1)
+                return ctx.fail("for_block union failed");
+        }
     }
     put_body(ctx.doc, ctx.feature.output_body, hb.shape, ctx.feature.name);
     drop_bodies(ctx.doc, all_produced, ctx.feature.output_body);

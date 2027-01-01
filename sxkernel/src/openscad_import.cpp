@@ -24,7 +24,33 @@ std::string read_file(const std::string& path, std::string* err) {
     return os.str();
 }
 
+bool formula_is_numeric(const std::string& expr) {
+    if (expr.empty() || expr == "undef" || expr == "true" || expr == "false") return true;
+    if (expr.find('[') != std::string::npos || expr.find('{') != std::string::npos ||
+        expr.find('#') != std::string::npos || expr.find('"') != std::string::npos)
+        return false;
+    try {
+        eval_expression(expr, {});
+        return true;
+    } catch (const std::exception& e) {
+        const char* w = e.what();
+        std::string m = w ? w : "";
+        if (m.find("unexpected character") != std::string::npos) return false;
+        return true;
+    }
+}
+
 void add_customizer_vars(FeatureGraph& g, const std::vector<oscad::CustomizerVar>& vars) {
+    auto ensure = [&](const char* name, const char* expr) {
+        if (!g.variables().contains(name)) g.variables().set(name, expr);
+    };
+    ensure("$t", "0");
+    ensure("$preview", "1");
+    ensure("$fn", "0");
+    ensure("$fa", "12");
+    ensure("$fs", "2");
+    ensure("$vpd", "140");
+    ensure("$vpf", "22.5");
     for (const auto& v : vars) {
         if (v.is_string || (v.meta.contains("type") && v.meta["type"] == "array")) {
             // String/array customizer values are substituted during flatten.
@@ -32,6 +58,8 @@ void add_customizer_vars(FeatureGraph& g, const std::vector<oscad::CustomizerVar
             continue;
         }
         std::string expr = v.expr.empty() ? "0" : v.expr;
+        if (expr == "undef") expr = "undef";
+        if (!formula_is_numeric(expr) && expr != "undef") continue;
         g.variables().set(v.name, expr);
         VariableMeta m;
         m.label = v.name;

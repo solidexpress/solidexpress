@@ -10,6 +10,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <limits>
+
 using namespace sx;
 using nlohmann::json;
 
@@ -150,6 +152,9 @@ TEST_CASE("comparisons and trig evaluate in P30c", "[controlflow][exact_value]")
     REQUIRE(eval_expression("undef == undef", {}) == Approx(1.0));
     REQUIRE(eval_expression("5 == undef", {}) == Approx(0.0));
     REQUIRE(eval_expression("!(lid) || undef", {{"lid", 0}}) == Approx(1.0));
+    REQUIRE(eval_expression("(opt == undef && w > 10) ? 12 : 4",
+                            {{"opt", std::numeric_limits<double>::quiet_NaN()}, {"w", 20}}) ==
+            Approx(12.0));
 }
 
 TEST_CASE("for_block cut_compound coplanar iterations", "[controlflow][features][f18]") {

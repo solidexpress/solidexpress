@@ -523,7 +523,8 @@ double eval_exact_expr(const std::string& expr, const std::function<double(const
     std::string text = trim_copy(expr);
     Parser p(text, lookup, kind);
     double v = p.parse();
-    if (std::isnan(v)) return 0.0;
+    // Preserve NaN so OpenSCAD `undef` stays distinguishable in `==` / `&&`.
+    if (std::isnan(v)) return v;
     if (!std::isfinite(v)) throw std::runtime_error("not a finite number");
     return v;
 }
