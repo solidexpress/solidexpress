@@ -55,19 +55,65 @@ if [[ ! -f "$OCCT_PREFIX/lib/cmake/opencascade/OpenCASCADEConfig.cmake" ]]; then
     -DUSE_RAPIDJSON=OFF \
     -DUSE_TK=OFF \
     -DUSE_FREEIMAGE=OFF \
-    -DUSE_VTK=OFF
+    -DUSE_VTK=OFF \
+    -DCMAKE_CXX_FLAGS="-include mutex"
   cmake --build "$WORK/build" -j "$JOBS"
   cmake --install "$WORK/build"
 fi
 
 echo "==> configuring sxkernel_wasm"
+# Locate header-only Eigen3 and create an isolated Boost header stub so host
+# /usr/include does not shadow Emscripten sysroot headers during cross-compile.
+EIGEN3_DIR="${SX_WASM_EIGEN3_DIR:-}"
+if [[ -z "$EIGEN3_DIR" ]]; then
+  for d in /usr/share/eigen3/cmake /usr/lib/cmake/eigen3 /opt/homebrew/share/eigen3/cmake; do
+    if [[ -f "$d/Eigen3Config.cmake" ]]; then
+      EIGEN3_DIR="$d"
+      break
+    fi
+  done
+fi
+
+BOOST_DIR="${SX_WASM_BOOST_DIR:-}"
+if [[ -z "$BOOST_DIR" ]]; then
+  BOOST_INC="${SX_WASM_BOOST_INCLUDE_DIR:-}"
+  if [[ -z "$BOOST_INC" ]]; then
+    for d in /usr/include /usr/local/include /opt/homebrew/include; do
+      if [[ -d "$d/boost" ]]; then
+        BOOST_INC="$d"
+        break
+      fi
+    done
+  fi
+  if [[ -n "$BOOST_INC" ]]; then
+    BOOST_DIR="$OUT/boost-stub"
+    mkdir -p "$BOOST_DIR/include"
+    ln -sfn "$BOOST_INC/boost" "$BOOST_DIR/include/boost"
+    cat > "$BOOST_DIR/BoostConfig.cmake" <<EOF_BOOST
+set(Boost_VERSION 1.83.0)
+if(NOT TARGET Boost::headers)
+  add_library(Boost::headers INTERFACE IMPORTED)
+  set_target_properties(Boost::headers PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$BOOST_DIR/include")
+endif()
+set(Boost_INCLUDE_DIRS "$BOOST_DIR/include")
+set(Boost_FOUND TRUE)
+EOF_BOOST
+  fi
+fi
+
+EXTRA_CMAKE_ARGS=()
+[[ -n "$EIGEN3_DIR" ]] && EXTRA_CMAKE_ARGS+=("-DEigen3_DIR=$EIGEN3_DIR")
+[[ -n "$BOOST_DIR" ]] && EXTRA_CMAKE_ARGS+=("-DBoost_DIR=$BOOST_DIR")
+
 emcmake cmake -S "$ROOT" -B "$OUT/sx" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DSX_WASM_SLIM=ON \
   -DSX_BUILD_GDEXTENSION=OFF \
   -DSX_BUILD_TESTS=OFF \
+  -DCMAKE_CXX_FLAGS="-fexceptions" \
   -DCMAKE_PREFIX_PATH="$OCCT_PREFIX" \
-  -DOpenCASCADE_DIR="$OCCT_PREFIX/lib/cmake/opencascade"
+  -DOpenCASCADE_DIR="$OCCT_PREFIX/lib/cmake/opencascade" \
+  "${EXTRA_CMAKE_ARGS[@]}"
 
 # Link the customizer entry as a MODULARIZE module. CMake already built
 # sxkernel_core as a static archive; emcc wraps it for the worker.
@@ -81,7 +127,7 @@ if [[ ! -f "$GCS" ]]; then
 fi
 
 echo "==> linking sx_customizer.js / .wasm"
-emcc -Os -flto \
+em++ -Os -flto -fexceptions \
   -s ALLOW_MEMORY_GROWTH=1 \
   -s MODULARIZE=1 \
   -s EXPORT_NAME=createSxCustomizer \
