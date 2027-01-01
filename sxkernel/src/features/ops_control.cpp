@@ -9,9 +9,12 @@
 #include <cmath>
 #include <map>
 
+#include "sx/exact_value.hpp"
 #include "sx/features.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/variables.hpp"
+
+#include <limits>
 
 using nlohmann::json;
 
@@ -28,10 +31,33 @@ std::string strip_eq(std::string s) {
 double eval_formula(const json& v, const std::map<std::string, double>& env, double def) {
     if (v.is_number()) return v.get<double>();
     if (v.is_boolean()) return v.get<bool>() ? 1.0 : 0.0;
+    if (v.is_null()) return def;
     if (!v.is_string()) return def;
     std::string s = strip_eq(v.get<std::string>());
     if (s.empty()) return def;
     return eval_expression(s, env);
+}
+
+double eval_formula_undef(const json& v, const std::map<std::string, double>& env, double def) {
+    if (v.is_number()) return v.get<double>();
+    if (v.is_boolean()) return v.get<bool>() ? 1.0 : 0.0;
+    if (v.is_null()) return def;
+    if (!v.is_string()) return def;
+    std::string s = strip_eq(v.get<std::string>());
+    if (s.empty()) return def;
+    try {
+        return eval_exact_expr(
+            s,
+            [&](const std::string& name) -> double {
+                auto it = env.find(name);
+                if (it != env.end()) return it->second;
+                if (name == "undef") return std::numeric_limits<double>::quiet_NaN();
+                return std::numeric_limits<double>::quiet_NaN();
+            },
+            ExactKind::Scalar);
+    } catch (...) {
+        return def;
+    }
 }
 
 void stamp_nested(Feature& child, const EntityId& parent, int iter, int index) {
@@ -185,6 +211,19 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
         out.shape = target;
         return out;
     }
+    auto try_cut = [](const TopoDS_Shape& a, const TopoDS_Shape& b, double fuzzy) -> TopoDS_Shape {
+        BRepAlgoAPI_Cut op;
+        TopTools_ListOfShape args, tlist;
+        args.Append(a);
+        tlist.Append(b);
+        op.SetArguments(args);
+        op.SetTools(tlist);
+        if (fuzzy > 0.0) op.SetFuzzyValue(fuzzy);
+        op.Build();
+        if (op.IsDone() && !op.Shape().IsNull() && HonestBoolean::usable(op.Shape()))
+            return op.Shape();
+        return {};
+    };
     BRepAlgoAPI_Cut op;
     TopTools_ListOfShape args, tlist;
     args.Append(target);
@@ -196,10 +235,21 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
         out.shape = op.Shape();
         return out;
     }
+    op.SetFuzzyValue(1.0e-5);
+    op.Build();
+    if (op.IsDone() && !op.Shape().IsNull() && HonestBoolean::usable(op.Shape())) {
+        out.shape = op.Shape();
+        return out;
+    }
     TopoDS_Shape acc = target;
     for (const auto& t : tools) {
         HonestBoolean hb = HonestBoolean::cut(acc, t);
-        if (!HonestBoolean::usable(hb.shape)) return hb;
+        if (!HonestBoolean::usable(hb.shape)) {
+            TopoDS_Shape retry = try_cut(acc, t, 1.0e-4);
+            if (retry.IsNull()) retry = try_cut(acc, t, 1.0e-3);
+            if (retry.IsNull()) return hb;
+            hb.shape = retry;
+        }
         acc = hb.shape;
         out = hb;
     }
@@ -240,7 +290,7 @@ bool apply_if_block(ApplyCtx& ctx) {
                                                                   : ctx.params.value("condition", json(1));
     double cond = 0.0;
     try {
-        cond = eval_formula(raw_condition, ctx.env, 0.0);
+        cond = eval_formula_undef(raw_condition, ctx.env, 0.0);
     } catch (const std::exception& e) {
         return ctx.fail(std::string("if condition: ") + (e.what() ? e.what() : "eval failed"));
     }
@@ -369,6 +419,11 @@ bool apply_for_block(ApplyCtx& ctx) {
             hb = cut_many(chunks[0], std::vector<TopoDS_Shape>(chunks.begin() + 1, chunks.end()));
         if (!HonestBoolean::usable(hb.shape) && chunks.size() > 1)
             return ctx.fail("for_block cut_compound failed");
+    } else if (combine == "common" || combine == "intersection") {
+        hb = common_many(chunks);
+        if (chunks.size() == 1) hb.shape = chunks[0];
+        if (!HonestBoolean::usable(hb.shape) && chunks.size() > 1)
+            return ctx.fail("for_block intersection failed");
     } else {
         hb = fuse_many(chunks);
         if (chunks.size() > 1 && !HonestBoolean::usable(hb.shape))

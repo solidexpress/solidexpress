@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 
 using namespace sx;
 
@@ -469,4 +471,168 @@ minkowski() {
     REQUIRE(m.dz == Approx(13.0).margin(0.5));
     REQUIRE(m.vol > 3000.0);
     REQUIRE(m.vol < 8285.0);
+}
+
+TEST_CASE("F-12 list comprehensions fold into polygon and polyhedron", "[openscad][import][f12]") {
+    Document poly;
+    const char* src = R"(
+linear_extrude(height = 4)
+  polygon([for (i = [0:3]) [i < 2 ? 0 : 10, (i == 1 || i == 2) ? 10 : 0]]);
+)";
+    auto r = import_openscad(poly, src);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(poly).vol == Approx(400.0).margin(2.0));
+
+    Document nested;
+    auto rn = import_openscad(nested, R"(
+linear_extrude(2)
+  polygon([for (i = [0:3]) let (x = i < 2 ? 0 : 12,
+                                 y = (i == 1 || i == 2) ? 6 : 0) [x, y]]);
+)");
+    INFO(rn.message);
+    REQUIRE(rn.ok);
+    REQUIRE(measure_doc(nested).vol == Approx(144.0).margin(3.0));
+
+    Document eachd;
+    auto re = import_openscad(eachd, R"(
+linear_extrude(3) polygon([each [[0,0],[7,0],[7,5],[0,5]]]);
+)");
+    REQUIRE(re.ok);
+    REQUIRE(measure_doc(eachd).vol == Approx(105.0).margin(2.0));
+
+    Document tet;
+    const char* psrc = R"(
+h = 5;
+polyhedron(points = [[0,0,0],[4,0,0],[0,4,0],[1,1,h*2/2]],
+           faces = [[0,1,2],[0,1,3],[0,2,3],[1,2,3]]);
+)";
+    auto rp = import_openscad(tet, psrc);
+    REQUIRE(rp.ok);
+    REQUIRE(measure_doc(tet).valid);
+    REQUIRE(measure_doc(tet).vol > 1.0);
+}
+
+TEST_CASE("F-16 projection resize rotate-axis positional center prefixes", "[openscad][import][f16]") {
+    Document proj;
+    auto rp = import_openscad(proj, R"(
+linear_extrude(height = 5)
+  projection(cut = true) translate([0, 0, -5]) cube([10, 20, 30]);
+)");
+    INFO(rp.message);
+    REQUIRE(rp.ok);
+    auto mp = measure_doc(proj);
+    REQUIRE(mp.valid);
+    REQUIRE(mp.vol == Approx(1000.0).margin(20.0));
+
+    Document proj2;
+    auto rp2 = import_openscad(proj2, R"(
+linear_extrude(height = 4)
+  projection(cut = false) cube([8, 6, 12]);
+)");
+    REQUIRE(rp2.ok);
+    REQUIRE(measure_doc(proj2).vol == Approx(8 * 6 * 4).margin(5.0));
+
+    Document rs;
+    auto rr = import_openscad(rs, "resize([20, 0, 0], auto = true) cube([10, 10, 10]);");
+    REQUIRE(rr.ok);
+    auto mr = measure_doc(rs);
+    REQUIRE(mr.dx == Approx(20.0).margin(0.3));
+    REQUIRE(mr.dy == Approx(20.0).margin(0.3));
+    REQUIRE(mr.dz == Approx(20.0).margin(0.3));
+
+    Document rot;
+    auto ro = import_openscad(rot, "rotate(a = 90, v = [0, 1, 0]) cube([10, 4, 2]);");
+    REQUIRE(ro.ok);
+    auto mo = measure_doc(rot);
+    REQUIRE(mo.dx == Approx(2.0).margin(0.3));
+    REQUIRE(mo.dz == Approx(10.0).margin(0.3));
+
+    Document cen;
+    auto rc = import_openscad(cen, "cube([10, 8, 6], true);");
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(cen);
+    REQUIRE(mc.vol == Approx(480.0).margin(1.0));
+    REQUIRE(mc.dx == Approx(10.0).margin(0.2));
+
+    Document pref;
+    auto ra = import_openscad(pref, "x = assert(true) 5; echo(x) cube(x);");
+    REQUIRE(ra.ok);
+    REQUIRE(measure_doc(pref).vol == Approx(125.0).margin(1.0));
+}
+
+TEST_CASE("F-17 local include and use with cycle and missing files", "[openscad][import][f17]") {
+    namespace fs = std::filesystem;
+    auto dir = fs::temp_directory_path() / "sx_oscad_f17";
+    fs::create_directories(dir);
+    {
+        std::ofstream((dir / "peg.scad").string()) << "module peg(s=4) { cube(s); }\ncube(1);\n";
+        std::ofstream((dir / "main_inc.scad").string()) << "include <peg.scad>\npeg(5);\n";
+        std::ofstream((dir / "main_use.scad").string()) << "use <peg.scad>\npeg(6);\n";
+        std::ofstream((dir / "missing.scad").string())
+            << "include <no_such_lib.scad>\ncube(3);\n";
+        std::ofstream((dir / "a.scad").string()) << "include <b.scad>\n";
+        std::ofstream((dir / "b.scad").string()) << "include <a.scad>\ncube(2);\n";
+    }
+    Document inc;
+    auto ri = import_openscad(inc, "", (dir / "main_inc.scad").string());
+    std::string wjoin;
+    for (const auto& w : ri.warnings) {
+        if (!wjoin.empty()) wjoin += "; ";
+        wjoin += w.message;
+    }
+    INFO("inc ok=" << ri.ok << " msg=" << ri.message << " extra=" << ri.extra.dump()
+                   << " warnings=" << wjoin);
+    REQUIRE(ri.ok);
+    // include inlines cube(1) and peg(5)
+    REQUIRE(measure_doc(inc).vol == Approx(125.0 + 1.0).margin(2.0));
+
+    Document use;
+    auto ru = import_openscad(use, "", (dir / "main_use.scad").string());
+    REQUIRE(ru.ok);
+    REQUIRE(measure_doc(use).vol == Approx(216.0).margin(2.0));
+
+    Document miss;
+    auto rm = import_openscad(miss, "", (dir / "missing.scad").string());
+    REQUIRE(rm.ok);
+    REQUIRE(measure_doc(miss).vol == Approx(27.0).margin(1.0));
+    bool warned = false;
+    for (const auto& w : rm.warnings) {
+        if (w.message.find("not found") != std::string::npos) warned = true;
+    }
+    REQUIRE(warned);
+
+    Document cyc;
+    auto rcy = import_openscad(cyc, "", (dir / "a.scad").string());
+    REQUIRE(rcy.ok);
+}
+
+TEST_CASE("F-18 undef if, polyhedron expr, hollow minkowski", "[openscad][import][f18]") {
+    Document iff;
+    auto ri = import_openscad(iff, R"(
+flag = 1;
+if (!(flag == undef) && flag) cube(6);
+else cube(2);
+)");
+    REQUIRE(ri.ok);
+    REQUIRE(measure_doc(iff).vol == Approx(216.0).margin(2.0));
+    iff.graph().variables().set("flag", "0");
+    std::string err;
+    REQUIRE(iff.graph().regenerate(iff, &err));
+    REQUIRE(measure_doc(iff).vol == Approx(8.0).margin(1.0));
+
+    Document hollow;
+    auto rh = import_openscad(hollow, R"(
+minkowski() {
+  difference() {
+    cube([20, 16, 10]);
+    translate([2, 2, 2]) cube([16, 12, 8]);
+  }
+  sphere(r = 1);
+}
+)");
+    INFO(rh.message << " solids=" << rh.extra.dump());
+    REQUIRE(rh.ok);
+    REQUIRE(rh.extra.value("valid_solids", 0) >= 1);
+    REQUIRE(measure_doc(hollow).valid);
+    REQUIRE(measure_doc(hollow).vol > 100.0);
 }

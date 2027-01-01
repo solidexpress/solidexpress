@@ -77,7 +77,7 @@ OpenScadImportResult import_openscad(Document& doc, const std::string& source,
             return r;
         }
     }
-    auto parsed = oscad::parse_openscad(src);
+    auto parsed = oscad::parse_openscad(src, path);
     if (!parsed.ok) {
         r.code = "openscad.parse";
         r.message = parsed.error;
@@ -85,6 +85,8 @@ OpenScadImportResult import_openscad(Document& doc, const std::string& source,
         return r;
     }
     oscad::flatten_modules(parsed.script);
+    r.extra["modules"] = static_cast<int>(parsed.script.modules.size());
+    r.extra["body_nodes"] = static_cast<int>(parsed.script.body.size());
     for (const auto& w : parsed.script.warnings) {
         OpenScadWarning ow;
         ow.code = "openscad.flatten";

@@ -232,6 +232,23 @@ double eval_expression(const std::string& expr,
     });
 }
 
+double json_number(const json& j, const std::map<std::string, double>& env, double def) {
+    if (j.is_number()) return j.get<double>();
+    if (j.is_boolean()) return j.get<bool>() ? 1.0 : 0.0;
+    if (j.is_null()) return def;
+    if (j.is_string()) {
+        const std::string& s = j.get_ref<const std::string&>();
+        if (s.empty()) return def;
+        try {
+            if (s[0] == '=') return eval_expression(s.substr(1), env);
+            return eval_expression(s, env);
+        } catch (...) {
+            return def;
+        }
+    }
+    return def;
+}
+
 double num_param(const json& params, const char* key, double def,
                  const std::map<std::string, double>& env) {
     if (!key || !params.is_object() || !params.contains(key)) return def;

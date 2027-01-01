@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -118,6 +119,15 @@ struct Parser {
             return v;
         }
         error("unknown unit");
+    }
+
+    static bool truthy(double x) { return !std::isnan(x) && x != 0.0; }
+
+    static double eq_undef(double a, double b) {
+        const bool ua = std::isnan(a);
+        const bool ub = std::isnan(b);
+        if (ua || ub) return (ua && ub) ? 1.0 : 0.0;
+        return a == b ? 1.0 : 0.0;
     }
 
     double call_fn(const std::string& name, const std::vector<double>& a) {
@@ -248,7 +258,7 @@ struct Parser {
             if (i >= s.size() || s[i] != ':') error("expected ':'");
             ++i;
             double b = ternary();
-            return c != 0.0 ? a : b;
+            return truthy(c) ? a : b;
         }
         return c;
     }
@@ -262,7 +272,7 @@ struct Parser {
                 break;
             }
             double r = and_expr();
-            v = (v != 0.0 || r != 0.0) ? 1.0 : 0.0;
+            v = (truthy(v) || truthy(r)) ? 1.0 : 0.0;
         }
         return v;
     }
@@ -276,7 +286,7 @@ struct Parser {
                 break;
             }
             double r = cmp();
-            v = (v != 0.0 && r != 0.0) ? 1.0 : 0.0;
+            v = (truthy(v) && truthy(r)) ? 1.0 : 0.0;
         }
         return v;
     }
@@ -286,11 +296,11 @@ struct Parser {
         skip();
         if (i + 1 < s.size() && s[i] == '=' && s[i + 1] == '=') {
             i += 2;
-            return v == expr() ? 1.0 : 0.0;
+            return eq_undef(v, expr());
         }
         if (i + 1 < s.size() && s[i] == '!' && s[i + 1] == '=') {
             i += 2;
-            return v != expr() ? 1.0 : 0.0;
+            return eq_undef(v, expr()) == 0.0 ? 1.0 : 0.0;
         }
         if (i + 1 < s.size() && s[i] == '<' && s[i + 1] == '=') {
             i += 2;
@@ -358,7 +368,7 @@ struct Parser {
         skip();
         if (i < s.size() && s[i] == '!') {
             ++i;
-            return factor() == 0.0 ? 1.0 : 0.0;
+            return truthy(factor()) ? 0.0 : 1.0;
         }
         if (i < s.size() && s[i] == '-') {
             ++i;
@@ -432,7 +442,7 @@ struct Parser {
 
         if (s[i] == '(') {
             ++i;
-            double v = expr();
+            double v = ternary();
             skip();
             if (i >= s.size() || s[i] != ')') error("expected ')'");
             ++i;
@@ -490,6 +500,7 @@ struct Parser {
                 return 3.14159265358979323846;
             }
             if (name == "false") return 0.0;
+            if (name == "undef") return std::numeric_limits<double>::quiet_NaN();
             return lookup(name);
         }
 
@@ -512,6 +523,7 @@ double eval_exact_expr(const std::string& expr, const std::function<double(const
     std::string text = trim_copy(expr);
     Parser p(text, lookup, kind);
     double v = p.parse();
+    if (std::isnan(v)) return 0.0;
     if (!std::isfinite(v)) throw std::runtime_error("not a finite number");
     return v;
 }
@@ -528,6 +540,7 @@ ExactValue parse_exact(const std::string& text, const std::map<std::string, doub
             return it->second;
         }, kind);
         out.value = p.parse();
+        if (std::isnan(out.value)) out.value = 0.0;
         if (!std::isfinite(out.value)) {
             out.error = "not a finite number";
             return out;

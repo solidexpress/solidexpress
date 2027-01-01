@@ -82,6 +82,10 @@ double eval_expression(const std::string& expr,
 double num_param(const nlohmann::json& params, const char* key, double def,
                  const std::map<std::string, double>& env);
 
+// Number / bool / "=" formula string. Objects and other types yield `def`.
+double json_number(const nlohmann::json& j, const std::map<std::string, double>& env,
+                   double def = 0.0);
+
 // Deep-copy `params`, replacing every string value that starts with '=' with
 // its evaluated numeric result.
 nlohmann::json resolve_params(nlohmann::json params,

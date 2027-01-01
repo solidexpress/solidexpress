@@ -20,7 +20,8 @@ bool node_is_2d(const Node& n) {
     if (n.kind == Kind::Hull || n.kind == Kind::Union || n.kind == Kind::Difference ||
         n.kind == Kind::Intersection || n.kind == Kind::Minkowski || n.kind == Kind::Translate ||
         n.kind == Kind::Rotate || n.kind == Kind::Scale || n.kind == Kind::Color ||
-        n.kind == Kind::Group || n.kind == Kind::If || n.kind == Kind::For) {
+        n.kind == Kind::Group || n.kind == Kind::If || n.kind == Kind::For ||
+        n.kind == Kind::Projection || n.kind == Kind::Resize) {
         if (n.children.empty()) return false;
         return node_is_2d(n.children[0]);
     }
