@@ -15,6 +15,7 @@ struct GlyphLoops {
     // Closed polylines in the glyph's local XY (already scaled + advanced).
     std::vector<std::vector<gp_Pnt>> loops;
     double advance = 0.0;
+    int glyph = 0;
 };
 
 struct Layout {
@@ -22,6 +23,8 @@ struct Layout {
     double width = 0.0;
     double ascend = 0.0;
     double descend = 0.0;
+    double outline_scale = 1.0;
+    std::string font_spec;
 };
 
 // Load Liberation Sans (or Arial/Helvetica fallback). Empty path uses

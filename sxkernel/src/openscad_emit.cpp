@@ -293,7 +293,14 @@ void splice_emit(const Node& n, const std::string& combine, bool flatten_union, 
     json e = emit_node(copy, combine);
     if (flatten_union) mark_leaf_tools(e);
     if (e.is_array()) {
-        for (auto& x : e) steps.push_back(std::move(x));
+        // A nested union() that unwraps If/For must stay one fused body
+        // when it is the first child of difference() (candleStand).
+        if (!flatten_union && e.size() > 1) {
+            steps.push_back(feat("boolean", "union",
+                                 json{{"op", "fuse"}, {"steps", std::move(e)}}));
+        } else {
+            for (auto& x : e) steps.push_back(std::move(x));
+        }
     } else if (!e.is_null() && e.is_object()) {
         steps.push_back(std::move(e));
     }
@@ -311,6 +318,13 @@ json boolean_of(const std::string& op, const std::vector<Node>& children, const 
     }
     if (steps.empty()) return json();
     if (steps.size() == 1 && op == "fuse") return steps[0];
+    // Top-level union() unwraps If/For onto the timeline (live regen).
+    // Nested under difference() is re-wrapped in splice_emit.
+    if (op == "fuse") {
+        for (const auto& c : children) {
+            if (c.kind == Kind::If || c.kind == Kind::For) return steps;
+        }
+    }
     bool d2 = !children.empty();
     for (const auto& c : children) {
         if (c.kind == Kind::Empty || c.kind == Kind::Assign) continue;
@@ -326,15 +340,6 @@ json boolean_of(const std::string& op, const std::vector<Node>& children, const 
         else if (op == "common")
             rb = "intersection";
         return feat("region_boolean", name, json{{"op", rb}, {"steps", std::move(steps)}});
-    }
-    // Hoist If/For onto the timeline so they stay native editable blocks.
-    if (op == "fuse") {
-        for (const auto& s : steps) {
-            if (s.is_object()) {
-                const std::string t = s.value("type", "");
-                if (t == "if_block" || t == "for_block") return steps;
-            }
-        }
     }
     return feat("boolean", name, json{{"op", op}, {"steps", std::move(steps)}});
 }
@@ -494,7 +499,10 @@ json primitive_circle(const Node& n) {
     if (r.is_null() && !d.is_null())
         r = d.is_number() ? json(d.get<double>() * 0.5) : json("=" + formula_of(d) + "/2");
     if (r.is_null()) r = 1;
-    return feat("primitive", "circle", json{{"kind", "circle"}, {"a", as_param(r)}, {"b", 0}, {"c", 0}});
+    json params = json{{"kind", "circle"}, {"a", as_param(r)}, {"b", 0}, {"c", 0}};
+    json fn = n.args.contains("$fn") ? n.args["$fn"] : json();
+    if (!fn.is_null()) params["fn"] = as_param(fn);
+    return feat("primitive", "circle", std::move(params));
 }
 
 json emit_node(const Node& n, const std::string& combine_hint) {
@@ -644,7 +652,12 @@ json emit_node(const Node& n, const std::string& combine_hint) {
             params["join_type"] = join;
             if (n.args.contains("extra_h")) params["extra_h"] = as_param(n.args["extra_h"]);
             if (n.args.contains("h")) params["h"] = as_param(n.args["h"]);
+            if (n.args.contains("r1")) params["r1"] = as_param(n.args["r1"]);
             if (n.args.contains("r2")) params["r2"] = as_param(n.args["r2"]);
+            if (n.args.contains("ir1")) params["ir1"] = as_param(n.args["ir1"]);
+            if (n.args.contains("ir2")) params["ir2"] = as_param(n.args["ir2"]);
+            if (n.args.contains("ih")) params["ih"] = as_param(n.args["ih"]);
+            if (n.args.contains("iz")) params["iz"] = as_param(n.args["iz"]);
             if (n.args.contains("dx")) params["dx"] = as_param(n.args["dx"]);
             if (n.args.contains("dy")) params["dy"] = as_param(n.args["dy"]);
             if (n.args.contains("dz")) params["dz"] = as_param(n.args["dz"]);
@@ -758,6 +771,7 @@ json emit_node(const Node& n, const std::string& combine_hint) {
                            {"scale_x", sx},
                            {"scale_y", sy},
                            {"steps", emit_list(n.children, "union")}};
+            if (n.args.contains("slices")) params["slices"] = as_param(n.args["slices"]);
             json center = n.args.value("center", json(false));
             if (center.is_boolean() && center.get<bool>()) params["symmetric"] = true;
             return feat("extrude", "linear_extrude", std::move(params));
@@ -859,6 +873,10 @@ std::vector<json> emit_features(const std::vector<Node>& nodes) {
     if (steps.is_array()) {
         for (auto& s : steps) out.push_back(std::move(s));
     }
+    // Keep independent top-level objects as separate bodies. OpenSCAD's
+    // implicit union of a *module* body is applied during expand_call
+    // (2–32 children). Wrapping the whole document fused GEB's four
+    // colored objects into one failing boolean (F14b10).
     return out;
 }
 

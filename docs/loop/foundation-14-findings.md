@@ -174,6 +174,40 @@ Remaining official/real-world minkowski, offset, and control-flow gaps:
   n-ary `BRepAlgoAPI_Cut` of 219 bars hangs. Skip subshape naming on
   compounds with >64 solids so 3-level sponges finish in ~1 s.
 
+## Foundation-14b-10 parity pass
+
+- `$fn` on `circle` / `cylinder` / cone is a regular n-gon only for `3..24`.
+  `$fn=256` (and unset / `$fn=0`) keeps OCCT analytic geometry so Project-Box
+  `snap_box` cannot emit 256-edge polygon cylinders.
+- Document-level objects stay separate bodies. A *module* with 2–32 geometry
+  children is still one CSG union (shoji `roof3()`), without fusing GEB's four
+  colored top-level objects into a failing boolean.
+- Convex pyramid/hull ⊕ sphere lowers to `{a+b}` hull-sum (one solid) instead
+  of a 3d offset that grows an inner cavity. A covering z-slab cutter clips
+  convex leftovers by intersecting edges with the plane (BOP often no-ops on
+  a spherical sample cap). Analytic tapered cups ⊕ ball rebuild as 24-gon
+  frustums so XY grows uniformly. `apply_boolean` still refuses unusable
+  results; smaller solids are not discarded.
+- Recursive module expansion is not wrapped in `union()` so F14b5 `rec(12)`
+  stays sibling features.
+
+## Foundation-14b-11 parity pass
+
+- Twist origin is `(0,0)`, not the profile centroid. `linear_extrude(twist)`
+  lofts horizontal XY sections at `z_k = H·k/N` (ThruSections, ≤90° per
+  chunk). Caps sit at `z=0` and `z=H`; no Frenet pipe and no Z-scale clip.
+- Hollow frustum ⊕ ball: outer radii `+r`, inner radii `-r`, cavity floor
+  `z0+r` so the cup bottom is filled and the top is a ring.
+- Intersection/half-space-clipped convex ⊕ sphere or cylinder is hull-sum
+  (shoji `roof` minkowski no longer 3d-offsets the clip).
+- `projection(cut=true)` builds planar faces with holes from section wires
+  (mesh-plane contour when a whole-solid Section would hang);
+  `cut=false` flattens the largest XY-facing planar face (holes kept;
+  never a convex hull; dense ≥40-face solids skip whole-solid mesh/Section).
+- `intersection` with a covering XY slab clips Z when BOP Common fails.
+- `union(){ …; for() … }` stays one boolean (for-block nested, not spliced
+  as difference tools).
+
 ## Tests
 
 - Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` /

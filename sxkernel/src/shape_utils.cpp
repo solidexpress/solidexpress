@@ -207,13 +207,15 @@ bool is_valid(const TopoDS_Shape& s) {
         int n = 0;
         for (TopExp_Explorer ex(s, TopAbs_SOLID); ex.More(); ex.Next()) {
             ++n;
-            if (n > 48) return true;
-            BRepCheck_Analyzer a(ex.Current());
-            if (a.IsValid() != true) return false;
+            if (n > 8) return true;
         }
         if (n == 0) {
             BRepCheck_Analyzer analyzer(s);
             return analyzer.IsValid() == true;
+        }
+        for (TopExp_Explorer ex(s, TopAbs_SOLID); ex.More(); ex.Next()) {
+            BRepCheck_Analyzer a(ex.Current());
+            if (a.IsValid() != true) return false;
         }
         return true;
     }

@@ -2,6 +2,43 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Foundation-14b-11 — OpenSCAD geometry parity pass XI (final 7)
+
+Twisted `linear_extrude` rotates about the 2D origin with **horizontal** XY
+sections at `z_k = H·k/N` (ThruSections in ≤90° chunks — not a Frenet pipe).
+Hollow
+tapered cup ⊕ sphere rebuilds as a 24-gon frustum with the cavity floor
+raised by `r`. Clipped convex ⊕ sphere is `{a+b}` hull-sum (shoji roof
+<5 s). `projection(cut)` uses section or mesh-plane loops with holes;
+`projection()` flattens the largest XY-facing planar face (holes kept, never
+a convex hull). Covering-box
+`intersection` clips in Z. Nested `union()` under `difference()` stays
+one fused body so candleStand holders are not cutters. Catch2
+`[openscad][f14b11]`. Branch `cursor/f14b11-openscad-parity-11-20270101`.
+`SX_WALK_JOBS=2 ./tools/confirm_all.sh` → **`CONFIRM_EXIT:0`**.
+
+## Foundation-14b-10 — OpenSCAD geometry parity pass X
+
+Cap explicit `$fn` faceting to `3..24` (analytic circle/cylinder above that, so
+`$fn=256` snap-box cylinders stay OCCT solids). Stop wrapping the whole
+document in an implicit `union()`; non-recursive module bodies of 2–32 children
+still fuse (recursive dumps stay sibling features). Convex pyramid ⊕ sphere uses
+`{a+b}` hull-sum. Half-space cuts clip convex leftovers at the plane. Analytic
+cone ⊕ ball rebuilds as a 24-gon frustum (no silent `keep_outer`,
+`HonestBoolean::usable` still gates `apply_boolean`). Catch2 `[openscad][f14b10]`.
+Branch `cursor/f14b10-openscad-parity-10-20270101`.
+
+## Foundation-14b-9 — OpenSCAD geometry parity pass IX
+
+Cached TTF bytes/`stbtt_fontinfo` with chord-tolerance flattening; one
+`MakePrism` of a `text()` glyph-face compound and AABB-disjoint union as a
+compound (no per-letter `BRepAlgoAPI_Fuse`); AABB culling of multi-solid
+`difference()` against an axis-aligned box tool; explicit `$fn>=3` on 2D
+`circle()` / 3D `cylinder()` as regular polygons; 2D `offset()` of TTF glyph
+faces (holes kept); polyline chamfer offset (no `MakeFillet2d`); vertex-rebuild
+of faceted pyramids after non-uniform scale so bottom cuts sit at `z=0`. Catch2
+`[openscad][f14b9]`. Branch `cursor/f14b9-openscad-parity-9-20270101`.
+
 ## Foundation-14b-8 — OpenSCAD geometry parity pass VIII
 
 TrueType 2D `text()` (Liberation Sans Regular/Bold via vendored stb_truetype,
