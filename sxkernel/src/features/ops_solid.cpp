@@ -643,12 +643,14 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                     const double twist_deg = num_param(params, "twist_deg", 0.0, env);
                     const double scale_x = num_param(params, "scale_x", 1.0, env);
                     const double scale_y = num_param(params, "scale_y", 1.0, env);
+                    const int slices =
+                        static_cast<int>(std::lround(num_param(params, "slices", -1.0, env)));
                     if (std::abs(draft_deg) >= 75.0)
                         return fail("draft angle too large");
                     if (std::abs(twist_deg) > 1e-9 || std::abs(scale_x - 1.0) > 1e-9 ||
                         std::abs(scale_y - 1.0) > 1e-9) {
                         result = twisted_tapered_prism(profile, dir * dist, twist_deg, scale_x,
-                                                       scale_y);
+                                                       scale_y, slices);
                         if (result.IsNull()) return fail("twisted/tapered extrude failed");
                     } else if (std::abs(draft_deg) > 1e-9) {
                         const gp_Vec travel = dir * dist;
@@ -663,7 +665,7 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                     } else {
                         result = BRepPrimAPI_MakePrism(profile, dir * dist).Shape();
                         // Dense TTF compounds: one prism of many faces. Per-solid
-                        // BRepCheck/ShapeFix here is the 5s+ text() bottleneck.
+                        // BRepCheck/ShapeFix here is the 5s+ text() slow path.
                         int nfaces = 0;
                         for (TopExp_Explorer fx(profile, TopAbs_FACE); fx.More(); fx.Next()) {
                             ++nfaces;

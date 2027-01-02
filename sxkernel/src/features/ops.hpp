@@ -125,7 +125,8 @@ bool apply_nested_steps(ApplyCtx& ctx, const nlohmann::json& steps,
 // Twisted / tapered extrude via ThruSections. Returns null when twist==0
 // and both scales == 1 (caller keeps the straight prism).
 TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& travel,
-                                   double twist_deg, double scale_x, double scale_y);
+                                   double twist_deg, double scale_x, double scale_y,
+                                   int slices = -1);
 
 // 2D / 3D convex hull helpers (no GPL deps).
 TopoDS_Shape convex_hull_2d(const std::vector<gp_Pnt>& pts);

@@ -191,6 +191,23 @@ Remaining official/real-world minkowski, offset, and control-flow gaps:
 - Recursive module expansion is not wrapped in `union()` so F14b5 `rec(12)`
   stays sibling features.
 
+## Foundation-14b-11 parity pass
+
+- Twist origin is `(0,0)`, not the profile centroid. `linear_extrude(twist)`
+  lofts horizontal XY sections at `z_k = H·k/N` (ThruSections, ≤90° per
+  chunk). Caps sit at `z=0` and `z=H`; no Frenet pipe and no Z-scale clip.
+- Hollow frustum ⊕ ball: outer radii `+r`, inner radii `-r`, cavity floor
+  `z0+r` so the cup bottom is filled and the top is a ring.
+- Intersection/half-space-clipped convex ⊕ sphere or cylinder is hull-sum
+  (shoji `roof` minkowski no longer 3d-offsets the clip).
+- `projection(cut=true)` builds planar faces with holes from section wires
+  (mesh-plane contour when a whole-solid Section would hang);
+  `cut=false` flattens the largest XY-facing planar face (holes kept;
+  never a convex hull; dense ≥40-face solids skip whole-solid mesh/Section).
+- `intersection` with a covering XY slab clips Z when BOP Common fails.
+- `union(){ …; for() … }` stays one boolean (for-block nested, not spliced
+  as difference tools).
+
 ## Tests
 
 - Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` /

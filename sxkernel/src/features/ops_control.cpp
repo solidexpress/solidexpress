@@ -247,7 +247,7 @@ HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
         return out;
     }
     // Disjoint occupancy (TTF letters, ring-of-children) stays a compound —
-    // BRepAlgoAPI_Fuse of non-overlapping solids is the text() 5s bottleneck.
+    // BRepAlgoAPI_Fuse of non-overlapping solids is the text() 5s slow path.
     std::vector<double> boxes(live.size() * 6, 0.0);
     std::vector<char> has_box(live.size(), 0);
     for (size_t i = 0; i < live.size(); ++i) has_box[i] = aabb_of(live[i], &boxes[i * 6]) ? 1 : 0;
@@ -990,6 +990,35 @@ HonestBoolean common_many(const std::vector<TopoDS_Shape>& shapes) {
         TopoDS_Shape ha = prepare(a);
         TopoDS_Shape hb = prepare(b);
         r = once(ha, hb);
+        if (!r.IsNull()) return r;
+        // Half-space / covering AABB: BOP Common of a hollow case against a
+        // split slab often fails (HeaterMeter hm-case-43). Clip to the box.
+        auto clip_to_box = [&](const TopoDS_Shape& solid, const TopoDS_Shape& boxish) -> TopoDS_Shape {
+            double sb[6], tb[6];
+            if (!aabb_of(solid, sb) || !aabb_of(boxish, tb)) return {};
+            // Prefer a real AABB solid; a notched split slab still clips in Z.
+            const bool covers_xy = tb[0] <= sb[0] + 1.5 && tb[1] <= sb[1] + 1.5 &&
+                                   tb[3] >= sb[3] - 1.5 && tb[4] >= sb[4] - 1.5;
+            if (!covers_xy) return {};
+            const double z0 = std::max(sb[2], tb[2]);
+            const double z1 = std::min(sb[5], tb[5]);
+            if (z1 - z0 < 1e-6) return {};
+            const double pad = 2.0;
+            try {
+                BRepPrimAPI_MakeBox keep(gp_Pnt(sb[0] - pad, sb[1] - pad, z0),
+                                         (sb[3] - sb[0]) + 2 * pad, (sb[4] - sb[1]) + 2 * pad,
+                                         std::max(z1 - z0, 1e-6));
+                TopoDS_Shape c = try_common(solid, keep.Shape(), 1.0e-3);
+                if (vol_ok(c, solid, keep.Shape())) return c;
+                BRepAlgoAPI_Common op(solid, keep.Shape());
+                if (op.IsDone() && !op.Shape().IsNull() && shape::count(op.Shape()).solids >= 1)
+                    return op.Shape();
+            } catch (...) {
+            }
+            return {};
+        };
+        r = clip_to_box(ha.IsNull() ? a : ha, hb.IsNull() ? b : hb);
+        if (r.IsNull()) r = clip_to_box(hb.IsNull() ? b : hb, ha.IsNull() ? a : ha);
         if (!r.IsNull()) return r;
         // Solid-by-solid: never keep an un-intersected tool.
         BRep_Builder bb;

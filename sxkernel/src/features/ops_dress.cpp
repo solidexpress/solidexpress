@@ -1528,8 +1528,8 @@ TopoDS_Shape faceted_from_horizontal_circles(const TopoDS_Shape& s, int fn,
     }
     if (have_inner && inner_top.z - inner_bot.z > 1e-6 && inner_bot.r > e + 1e-6) {
         shape::Placement ip;
-        ip.origin = {cx, cy, inner_bot.z};
-        const double ih = inner_top.z - inner_bot.z;
+        ip.origin = {cx, cy, inner_bot.z + e};
+        const double ih = std::max(inner_top.z - inner_bot.z, 1e-6) + e;
         TopoDS_Shape inner = shape::make_faceted_frustum(
             std::max(inner_bot.r - e, 1e-6), std::max(inner_top.r - e, 1e-6), ih,
             std::max(8, fn), ip);
@@ -1776,6 +1776,31 @@ bool apply_offset(ApplyCtx& ctx) {
                 result = loft.Shape();
             } catch (...) {
                 return ctx.fail("chamfer offset failed");
+            }
+        } else if (mode == "hollow_frustum") {
+            const double r1 = num_param(ctx.params, "r1", 0.0, ctx.env);
+            const double r2 = num_param(ctx.params, "r2", r1, ctx.env);
+            const double h = num_param(ctx.params, "h", 0.0, ctx.env);
+            const double ir1 = num_param(ctx.params, "ir1", 0.0, ctx.env);
+            const double ir2 = num_param(ctx.params, "ir2", ir1, ctx.env);
+            const double ih = num_param(ctx.params, "ih", 0.0, ctx.env);
+            const double iz = num_param(ctx.params, "iz", 0.0, ctx.env);
+            const double e = std::abs(offset);
+            shape::Placement pl;
+            pl.origin = {0, 0, -e};
+            const double oh = h + 2.0 * e;
+            result = shape::make_faceted_frustum(r1 + e, r2 + e, oh, 24, pl);
+            if (result.IsNull()) return ctx.fail("hollow frustum outer failed");
+            if (ir1 > e + 1e-6 || ir2 > e + 1e-6) {
+                shape::Placement ip;
+                ip.origin = {0, 0, iz + e};
+                const double inner_h = std::max(ih, 1e-6) + e;
+                TopoDS_Shape inner = shape::make_faceted_frustum(
+                    std::max(ir1 - e, 1e-6), std::max(ir2 - e, 1e-6), inner_h, 24, ip);
+                if (!inner.IsNull()) {
+                    HonestBoolean hb = HonestBoolean::cut(result, inner);
+                    if (HonestBoolean::usable(hb.shape)) result = hb.shape;
+                }
             }
         } else if (mode == "bottom_round" || mode == "top_round") {
             BRepOffsetAPI_MakeOffsetShape mk;

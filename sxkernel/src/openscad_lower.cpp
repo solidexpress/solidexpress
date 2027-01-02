@@ -173,6 +173,59 @@ bool is_convex_or_xformed(const Node& n) {
     return false;
 }
 
+bool is_halfspace_box(const Node& n) {
+    const Node* x = &n;
+    int guard = 0;
+    while (x && guard++ < 8) {
+        if (x->kind == Kind::Translate || x->kind == Kind::Rotate || x->kind == Kind::Scale ||
+            x->kind == Kind::Mirror || x->kind == Kind::Multmatrix || x->kind == Kind::Color ||
+            x->kind == Kind::Resize) {
+            if (x->children.size() != 1) return false;
+            x = &x->children[0];
+            continue;
+        }
+        break;
+    }
+    if (!x) return false;
+    double sz[3];
+    if (!is_box(*x, sz)) return false;
+    const double mx = std::max(sz[0], std::max(sz[1], sz[2]));
+    return mx >= 40.0;
+}
+
+bool is_convex_csg(const Node& n) {
+    if (is_convex_or_xformed(n)) return true;
+    if (n.kind == Kind::Intersection && !n.children.empty()) {
+        for (const auto& c : n.children) {
+            if (c.kind == Kind::Empty || c.kind == Kind::Assign) continue;
+            if (!is_convex_csg(c)) return false;
+        }
+        return true;
+    }
+    if (n.kind == Kind::Difference && n.children.size() >= 2) {
+        const Node* pos = nullptr;
+        for (const auto& c : n.children) {
+            if (c.kind == Kind::Empty || c.kind == Kind::Assign) continue;
+            if (!pos) {
+                pos = &c;
+                continue;
+            }
+            if (!is_halfspace_box(c)) return false;
+        }
+        return pos && is_convex_csg(*pos);
+    }
+    if ((n.kind == Kind::Group || n.kind == Kind::Union) && n.children.size() == 1)
+        return is_convex_csg(n.children[0]);
+    return false;
+}
+
+bool is_translated_cylinder(const Node& n, double* r, double* h, double* r2, double zoff[3]) {
+    zoff[0] = zoff[1] = zoff[2] = 0;
+    Node inner;
+    if (is_translate(n, zoff, &inner)) return is_cylinder(inner, r, h, r2);
+    return is_cylinder(n, r, h, r2);
+}
+
 bool node_equal(const Node& a, const Node& b) {
     if (a.kind != b.kind || a.name != b.name || a.condition != b.condition || a.var != b.var)
         return false;
@@ -367,6 +420,9 @@ bool lower_one(Node& n, LowerResult& st) {
     if (is_sphere(b, &r) || (node_is_2d(a) && is_circle(b, &r))) {
         auto pyramidish = [&](auto&& self, const Node& x) -> bool {
             if (x.kind == Kind::Hull) return true;
+            if ((x.kind == Kind::Intersection || x.kind == Kind::Difference) &&
+                is_convex_csg(x))
+                return true;
             double cr = 0, ch = 0, cr2 = -1;
             if (is_cone(x, &cr, &ch)) return true;
             if (is_cylinder(x, &cr, &ch, &cr2) && cr2 >= 0 && std::abs(cr - cr2) > 1e-9)
@@ -377,8 +433,41 @@ bool lower_one(Node& n, LowerResult& st) {
                 return self(self, x.children[0]);
             return false;
         };
-        // Convex pyramid/hull ⊕ sphere is the vertex-sum hull. 3d offset of a
-        // faceted pyramid often grows a second inner solid.
+        // Hollow tapered cup ⊕ ball: expand outer frustum, shrink inner, and
+        // raise the cavity floor by r so the bottom stays filled.
+        if (!node_is_2d(a) && is_sphere(b, &r) && a.kind == Kind::Difference) {
+            const Node* outer = nullptr;
+            const Node* inner = nullptr;
+            for (const auto& c : a.children) {
+                if (c.kind == Kind::Empty || c.kind == Kind::Assign) continue;
+                if (!outer)
+                    outer = &c;
+                else {
+                    inner = &c;
+                    break;
+                }
+            }
+            double or1 = 0, oh = 0, or2 = -1, ir1 = 0, ih = 0, ir2 = -1, tv[3];
+            if (outer && inner && is_cylinder(*outer, &or1, &oh, &or2) &&
+                is_translated_cylinder(*inner, &ir1, &ih, &ir2, tv)) {
+                Node o = make_offset(*outer, r, "hollow_frustum", "sphere_round", n.line);
+                o.args["r1"] = or1;
+                o.args["r2"] = or2 < 0 ? or1 : or2;
+                o.args["h"] = oh;
+                o.args["ir1"] = ir1;
+                o.args["ir2"] = ir2 < 0 ? ir1 : ir2;
+                o.args["ih"] = ih;
+                o.args["iz"] = tv[2];
+                n = std::move(o);
+                st.lowered++;
+                st.tiers.push_back("sphere_round");
+                st.tiers.push_back("hollow_frustum");
+                return true;
+            }
+        }
+        // Convex pyramid/hull/clipped-convex ⊕ sphere is the vertex-sum hull.
+        // 3d offset of a faceted pyramid often grows a second inner solid and
+        // is the 19s path on shoji-lamps__roof.
         if (!node_is_2d(a) && is_sphere(b, &r) && pyramidish(pyramidish, a)) {
             n = make_hull_sum(std::move(a), std::move(b), "convex_hull_sum", n.line);
             st.lowered++;
@@ -394,6 +483,15 @@ bool lower_one(Node& n, LowerResult& st) {
     }
 
     // Cylinder rounding on 2D / prisms: XY radial expand + Z height h.
+    // A sloped/clipped convex solid ⊕ disk is {a+b} (Model-M keycap corners),
+    // not an XY-only radial of the bottom wire. Plain cubes stay cylinder_round.
+    if (is_cylinder(b, &r, &h, &r2) && (r2 < 0 || std::abs(r - r2) < 1e-9) && !node_is_2d(a) &&
+        is_convex_csg(a) && !is_convex_or_xformed(a)) {
+        n = make_hull_sum(std::move(a), std::move(b), "convex_hull_sum", n.line);
+        st.lowered++;
+        st.tiers.push_back("convex_hull_sum");
+        return true;
+    }
     if (is_cylinder(b, &r, &h, &r2) && (r2 < 0 || std::abs(r - r2) < 1e-9)) {
         const bool d2 = node_is_2d(a);
         const char* mode = d2 ? "prism" : "radial";

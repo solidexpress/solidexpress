@@ -7,8 +7,11 @@
 #include "sx/shape_utils.hpp"
 #include "sx/variables.hpp"
 
+#include <BRepAlgoAPI_Common.hxx>
 #include <BRepBndLib.hxx>
+#include <BRepPrimAPI_MakeBox.hxx>
 #include <Bnd_Box.hxx>
+#include <gp_Pnt.hxx>
 
 #include <algorithm>
 #include <chrono>
@@ -2279,5 +2282,292 @@ color("MediumSlateBlue")
     REQUIRE(watertight >= 4);
     REQUIRE(geb_vol > 80.0);
     REQUIRE(geb_vol < 320.0);
+}
+
+TEST_CASE("F14b11 shoji roof-style clipped pyramid minkowski is fast",
+          "[openscad][f14b11][minkowski]") {
+    auto t0 = std::chrono::steady_clock::now();
+    Document doc;
+    auto r = import_openscad(doc, R"(
+R = 1;
+HR = 12;
+W2 = 100;
+module cube_center(dims) { translate([-dims[0]/2, -dims[1]/2, 0]) cube(dims); }
+difference() {
+  minkowski() {
+    sphere(d = R, $fn = 32);
+    union() {
+      minkowski() {
+        scale([0.8, 1, 1]) rotate([0, 0, 45])
+          cylinder(d1 = W2 * sqrt(2) - R * 2, d2 = 0, h = HR, $fn = 4);
+        cube_center([W2 * 0.2, 1, 1]);
+      }
+      translate([0, 0, 1])
+        intersection() {
+          minkowski() {
+            scale([0.8, 1, 1]) rotate([0, 0, 45])
+              cylinder(d1 = W2 * sqrt(2) - R * 2, d2 = 0, h = HR, $fn = 4);
+            cube_center([W2 * 0.2, 1, 1]);
+          }
+          cube_center([60, 51, 100]);
+        }
+    }
+  }
+  scale([1, 1, -1]) cube_center([500, 500, 100]);
+}
+)");
+    auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                  .count();
+    INFO(r.message);
+    INFO("shoji_roof_ms=" << ms);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids == 1);
+    REQUIRE(m.z0 == Approx(0.0).margin(0.05));
+    REQUIRE(ms < 5000.0);
+}
+
+TEST_CASE("F14b11 ParametricCase feet cup is solid at the bottom and a ring at the top",
+          "[openscad][f14b11][minkowski]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+feet_r = 15;
+feet_h = 10;
+wall = 2;
+difference() {
+  minkowski() {
+    difference() {
+      $fn = 40;
+      cylinder(r1 = feet_r, r2 = feet_r - wall, h = feet_h);
+      translate([0, 0, wall]) cylinder(r1 = feet_r - wall, r2 = feet_r - wall * 2, h = feet_h);
+    }
+    sphere(r = 1, $fn = 10);
+  }
+  translate([-feet_r * 2, -feet_r * 2, -10]) cube([feet_r * 4, feet_r * 4, 10]);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids == 1);
+    REQUIRE(m.z0 == Approx(0.0).margin(0.15));
+    REQUIRE(m.x1 == Approx(16.0).margin(0.6));
+    REQUIRE(m.z1 == Approx(11.0).margin(0.8));
+    const Body* b = doc.body(doc.body_ids()[0]);
+    REQUIRE(b);
+    REQUIRE(shape::is_valid(b->shape));
+    auto slab_area = [&](double z) {
+        BRepPrimAPI_MakeBox slab(gp_Pnt(-40, -40, z - 0.05), 80, 80, 0.1);
+        BRepAlgoAPI_Common common(b->shape, slab.Shape());
+        if (!common.IsDone() || common.Shape().IsNull()) return 0.0;
+        return std::abs(shape::volume(common.Shape())) / 0.1;
+    };
+    const double bot = slab_area(2.5);
+    const double top = slab_area(10.4);
+    INFO("feet_bot_area=" << bot << " top_area=" << top << " vol=" << m.vol);
+    REQUIRE(bot > 500.0);
+    REQUIRE(top < bot * 0.7);
+    REQUIRE(top > 150.0);
+    REQUIRE(top < 450.0);
+}
+
+TEST_CASE("F14b11 off-origin twisted linear_extrude is a helix",
+          "[openscad][f14b11][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+linear_extrude(height = 40, twist = 360 * 3, slices = 24)
+  translate([20, 0]) circle(r = 3);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    INFO("helix bbox dx=" << m.dx << " dz=" << m.dz << " vol=" << m.vol << " solids=" << m.solids);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.dx > 40.0);
+    REQUIRE(m.z0 == Approx(0.0).margin(0.05));
+    REQUIRE(m.z1 == Approx(40.0).margin(0.05));
+    REQUIRE(m.dz == Approx(40.0).margin(0.8));
+    const double pi = 3.14159265358979323846;
+    // Horizontal XY sections: Cavalieri volume is area × height, not a
+    // Frenet-pipe path length (that would be ~10k and a tilted section).
+    const double area_h = pi * 9.0 * 40.0;
+    REQUIRE(m.vol == Approx(area_h).margin(400.0));
+    REQUIRE(m.vol < 4000.0);
+}
+
+TEST_CASE("F14b11 projection cut and silhouette stay closed planar faces",
+          "[openscad][f14b11][geom]") {
+    Document cut;
+    auto rc = import_openscad(cut, R"(
+linear_extrude(height = 1)
+  projection(cut = true) translate([0, 0, 0])
+    difference() {
+      cylinder(r = 10, h = 4, center = true);
+      cylinder(r = 4, h = 5, center = true);
+    }
+)");
+    INFO(rc.message);
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(cut);
+    REQUIRE(mc.valid);
+    REQUIRE(mc.solids == 1);
+    const double pi = 3.14159265358979323846;
+    REQUIRE(mc.vol == Approx(pi * (100.0 - 16.0)).margin(25.0));
+
+    Document sil;
+    auto rs = import_openscad(sil, R"(
+linear_extrude(height = 1)
+  projection(cut = false)
+    difference() {
+      sphere(r = 10);
+      cylinder(r = 3, h = 30, center = true);
+    }
+)");
+    INFO(rs.message);
+    REQUIRE(rs.ok);
+    auto ms = measure_doc(sil);
+    REQUIRE(ms.valid);
+    REQUIRE(ms.solids == 1);
+    REQUIRE(ms.vol < pi * 100.0 + 15.0);
+    REQUIRE(ms.vol > pi * (100.0 - 9.0) - 40.0);
+}
+
+TEST_CASE("F14b11 Model-M style keycap cavity is a single hollow solid",
+          "[openscad][f14b11][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+AX=20; AY=20; H=12; EZ=10; WallThickness=2; CORNER_RADIUS=2;
+module keycap() {
+  scale([AX/(AX+2*CORNER_RADIUS), AY/(AY+2*CORNER_RADIUS), 1])
+  translate([CORNER_RADIUS, CORNER_RADIUS, 0.01])
+  minkowski() {
+    difference() {
+      cube([AX, AY, H]);
+      translate([0, 0, EZ]) rotate([0, -20, 0]) translate([-100, 0, 0]) cube([200, 200, 200]);
+    }
+    cylinder(h=0.01, r=CORNER_RADIUS, $fs=0.6);
+  }
+}
+difference() {
+  keycap();
+  translate([WallThickness, WallThickness, 0])
+    scale([1-2*WallThickness/AX, 1-2*WallThickness/AY, 1-WallThickness/H]) keycap();
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids == 1);
+    REQUIRE(m.z0 == Approx(0.0).margin(0.2));
+    REQUIRE(m.vol > 200.0);
+    REQUIRE(m.vol < 2800.0);
+    const Body* b = doc.body(doc.body_ids()[0]);
+    REQUIRE(b);
+    REQUIRE(shape::is_valid(b->shape));
+}
+
+TEST_CASE("F14b11 HeaterMeter-style split intersection yields a case half",
+          "[openscad][f14b11][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+w=40; d=30; h=20; wall=2;
+module shell() {
+  difference() {
+    cube([w, d, h]);
+    translate([wall, wall, wall]) cube([w-2*wall, d-2*wall, h]);
+  }
+}
+intersection() {
+  shell();
+  cube([w+4, d+4, 12]);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.z1 == Approx(12.0).margin(0.4));
+    REQUIRE(m.vol > 200.0);
+    REQUIRE(m.vol < 6000.0);
+    REQUIRE(m.vol < 40.0 * 30.0 * 12.0 * 0.7);
+}
+
+TEST_CASE("F14b11 candleStand-style holder ring fuses to one solid",
+          "[openscad][f14b11][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+length=50;
+cylinder(length, width-2);
+radius=25;
+count=7;
+centerCandle=true;
+candleSize=7;
+width=4;
+holeSize=3;
+CenterCandleWidth=4;
+heightOfSupport=3;
+widthOfSupport=3;
+heightOfRing=4;
+widthOfRing=23;
+translate([0,0,length-candleSize/2])
+if(centerCandle){
+ difference(){
+  cylinder(candleSize,r=CenterCandleWidth);
+  cylinder(candleSize+1,r=CenterCandleWidth-2);
+ }
+}
+module make_ring_of(radius, count){
+ for (a = [0 : count - 1]) {
+  angle = a * 360 / count;
+  translate(radius * [cos(angle), -sin(angle), 0])
+  children();
+ }
+}
+module make(radius, count, candleSize, length){
+ difference(){
+  union(){
+   make_ring_of(radius, count){ cylinder(candleSize,r=width); }
+   for (a = [0 : count - 1]) {
+    rotate(a*360/count) {
+     translate([0, -width/2, 0]) cube([radius, widthOfSupport, heightOfSupport]);
+    }
+   }
+   linear_extrude(heightOfRing, convexity=2)
+    difference(){
+     circle(radius);
+     circle(widthOfRing);
+    }
+  }
+  make_ring_of(radius, count){ cylinder(candleSize+1,r=holeSize); }
+ }
+}
+translate([0,0,length-candleSize/2]){
+ make(radius, count,candleSize,length);
+ make_ring_of(radius, count){ cylinder(1,r=width); }
+}
+for (a = [0 : count - 1]) {
+ rotate(a*360/count) {
+  translate([0, -width/2, 0]) cube([radius, widthOfSupport, heightOfSupport]);
+ }
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol > 4500.0);
+    REQUIRE(m.vol < 6500.0);
+    int fused = 0;
+    for (const auto& id : doc.body_ids()) {
+        const Body* b = doc.body(id);
+        if (!b || b->shape.IsNull()) continue;
+        if (shape::count(b->shape).solids >= 1) ++fused;
+    }
+    REQUIRE(fused <= 6);
 }
 
