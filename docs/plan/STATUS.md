@@ -15,6 +15,7 @@ a convex hull). Covering-box
 `intersection` clips in Z. Nested `union()` under `difference()` stays
 one fused body so candleStand holders are not cutters. Catch2
 `[openscad][f14b11]`. Branch `cursor/f14b11-openscad-parity-11-20270101`.
+`SX_WALK_JOBS=2 ./tools/confirm_all.sh` → **`CONFIRM_EXIT:0`**.
 
 ## Foundation-14b-10 — OpenSCAD geometry parity pass X
 
