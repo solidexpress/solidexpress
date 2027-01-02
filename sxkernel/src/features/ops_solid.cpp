@@ -399,6 +399,16 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                         for (const auto& s : profiles) b.Add(c, s);
                         profile_body_face = c;
                     }
+                    if (!profile_body_face.IsNull()) {
+                        std::vector<TopoDS_Shape> faces;
+                        for (TopExp_Explorer fx(profile_body_face, TopAbs_FACE); fx.More();
+                             fx.Next())
+                            faces.push_back(fx.Current());
+                        if (faces.size() > 1) {
+                            TopoDS_Shape united = combine_planar_profiles(faces);
+                            if (!united.IsNull()) profile_body_face = united;
+                        }
+                    }
                 }
                 if (params.contains("profile_body") && params["profile_body"].is_string()) {
                     EntityId pbid =

@@ -204,7 +204,16 @@ bool apply_boolean(ApplyCtx& ctx) {
             const Body* b = ctx.doc.body(id);
             if (b && !b->shape.IsNull()) shapes.push_back(b->shape);
         }
-        if (shapes.empty()) return ctx.fail("boolean steps produced no geometry");
+        auto drop_produced = [&]() {
+            for (const auto& id : produced) {
+                if (ctx.doc.body(id)) ctx.doc.remove_body(id);
+            }
+        };
+        if (shapes.empty()) {
+            drop_produced();
+            if (ctx.doc.body(ctx.feature.output_body)) ctx.doc.remove_body(ctx.feature.output_body);
+            return true;
+        }
         std::string op = ctx.params.value("op", "fuse");
         bool all_planar = !shapes.empty();
         for (const auto& s : shapes) {
@@ -213,11 +222,6 @@ bool apply_boolean(ApplyCtx& ctx) {
                 break;
             }
         }
-        auto drop_produced = [&]() {
-            for (const auto& id : produced) {
-                if (ctx.doc.body(id)) ctx.doc.remove_body(id);
-            }
-        };
         if (all_planar) {
             std::string rb = op == "cut" ? "difference" : (op == "common" ? "intersection" : "union");
             TopoDS_Shape acc = planar_xy_boolean(rb, shapes);

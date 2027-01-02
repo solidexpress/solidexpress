@@ -2,6 +2,18 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Foundation-14b-7 — OpenSCAD geometry parity pass VII
+
+Flatten `union`/`group`/`for` under `hull()` so nested loops keep analytic
+samples; convex Minkowski `{a+b}` for rotated/scaled cones and polyhedra
+before `box_kernel`; n-ary batched cuts for Menger-style differences <10 s;
+positional `text(t, size, …)` plus 2D filled glyphs and `linear_extrude(center)`;
+`search()` binding in module and file scope; empty `group`/`union` branches
+skipped; non-uniform `scale` via NURBS `GTransform`; 3-way extruded-text
+`intersection`. Catch2 `[openscad][f14b7]`. Branch
+`cursor/f14b7-openscad-parity-7-20270101`. `SX_WALK_JOBS=2 ./tools/confirm_all.sh`
+→ **`CONFIRM_EXIT:0`**.
+
 ## Foundation-14b-6 — OpenSCAD geometry parity pass VI
 
 Restore `intersection_for` / transform-bound `for` unrolling (`Old__example014`,

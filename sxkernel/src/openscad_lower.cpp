@@ -161,6 +161,18 @@ bool is_convex_prim(const Node& n) {
            n.kind == Kind::Hull;
 }
 
+bool is_convex_or_xformed(const Node& n) {
+    if (is_convex_prim(n)) return true;
+    if ((n.kind == Kind::Translate || n.kind == Kind::Rotate || n.kind == Kind::Scale ||
+         n.kind == Kind::Mirror || n.kind == Kind::Multmatrix || n.kind == Kind::Color ||
+         n.kind == Kind::Resize) &&
+        n.children.size() == 1)
+        return is_convex_or_xformed(n.children[0]);
+    if ((n.kind == Kind::Group || n.kind == Kind::Union) && n.children.size() == 1)
+        return is_convex_or_xformed(n.children[0]);
+    return false;
+}
+
 bool node_equal(const Node& a, const Node& b) {
     if (a.kind != b.kind || a.name != b.name || a.condition != b.condition || a.var != b.var)
         return false;
@@ -414,8 +426,18 @@ bool lower_one(Node& n, LowerResult& st) {
         return true;
     }
 
+    // Convex-on-convex (including rotated/scaled cones and polyhedra): hull of
+    // vertex sums {a+b}. Must run before box_kernel so a cube kernel does not
+    // collapse a transformed cone to an AABB.
+    if (is_convex_or_xformed(a) && is_convex_or_xformed(b)) {
+        n = make_hull_sum(std::move(a), std::move(b), "convex_hull_sum", n.line);
+        st.lowered++;
+        st.tiers.push_back("convex_hull_sum");
+        return true;
+    }
+
     // Axis-aligned box kernel: per-axis expand, not isotropic max/2.
-    if (is_box(b, sz)) {
+    if (is_box(b, sz) && !is_convex_or_xformed(a)) {
         Node o = make_offset(std::move(a), 0.0, "expand", "box_kernel", n.line);
         o.args["dx"] = sz[0];
         o.args["dy"] = sz[1];
@@ -450,14 +472,6 @@ bool lower_one(Node& n, LowerResult& st) {
         n = std::move(o);
         st.lowered++;
         st.tiers.push_back("2d_minkowski");
-        return true;
-    }
-
-    // Convex-on-convex 3D hull of {a+b}
-    if (is_convex_prim(a) && is_convex_prim(b)) {
-        n = make_hull_sum(std::move(a), std::move(b), "convex_hull_sum", n.line);
-        st.lowered++;
-        st.tiers.push_back("convex_hull_sum");
         return true;
     }
 

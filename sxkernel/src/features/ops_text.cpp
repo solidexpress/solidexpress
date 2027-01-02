@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cctype>
 #include <map>
 #include <sstream>
@@ -162,16 +163,181 @@ TopoDS_Shape fuse_all(const std::vector<TopoDS_Shape>& parts) {
     return acc;
 }
 
-double text_advance_width(const std::string& text, double height) {
-    const double sx = height / 6.0;
-    const double adv = 5.0 * sx;
+// 5×7 bitmap rows, bit 0 = leftmost column. Stored top-to-bottom.
+const uint8_t* glyph_bits5x7(char ch) {
+    static const uint8_t kEmpty[7] = {0, 0, 0, 0, 0, 0, 0};
+    switch (std::toupper(static_cast<unsigned char>(ch))) {
+        case 'A': {
+            static const uint8_t g[7] = {0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11};
+            return g;
+        }
+        case 'B': {
+            static const uint8_t g[7] = {0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e};
+            return g;
+        }
+        case 'C': {
+            static const uint8_t g[7] = {0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e};
+            return g;
+        }
+        case 'D': {
+            static const uint8_t g[7] = {0x1e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1e};
+            return g;
+        }
+        case 'E': {
+            static const uint8_t g[7] = {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f};
+            return g;
+        }
+        case 'F': {
+            static const uint8_t g[7] = {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10};
+            return g;
+        }
+        case 'G': {
+            static const uint8_t g[7] = {0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0f};
+            return g;
+        }
+        case 'H': {
+            static const uint8_t g[7] = {0x11, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11};
+            return g;
+        }
+        case 'I': {
+            static const uint8_t g[7] = {0x0e, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0e};
+            return g;
+        }
+        case 'J': {
+            static const uint8_t g[7] = {0x01, 0x01, 0x01, 0x01, 0x11, 0x11, 0x0e};
+            return g;
+        }
+        case 'K': {
+            static const uint8_t g[7] = {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11};
+            return g;
+        }
+        case 'L': {
+            static const uint8_t g[7] = {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f};
+            return g;
+        }
+        case 'M': {
+            static const uint8_t g[7] = {0x11, 0x1b, 0x15, 0x15, 0x11, 0x11, 0x11};
+            return g;
+        }
+        case 'N': {
+            static const uint8_t g[7] = {0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11};
+            return g;
+        }
+        case 'O': {
+            static const uint8_t g[7] = {0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e};
+            return g;
+        }
+        case 'P': {
+            static const uint8_t g[7] = {0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10};
+            return g;
+        }
+        case 'Q': {
+            static const uint8_t g[7] = {0x0e, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0d};
+            return g;
+        }
+        case 'R': {
+            static const uint8_t g[7] = {0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11};
+            return g;
+        }
+        case 'S': {
+            static const uint8_t g[7] = {0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e};
+            return g;
+        }
+        case 'T': {
+            static const uint8_t g[7] = {0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04};
+            return g;
+        }
+        case 'U': {
+            static const uint8_t g[7] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e};
+            return g;
+        }
+        case 'V': {
+            static const uint8_t g[7] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x0a, 0x04};
+            return g;
+        }
+        case 'W': {
+            static const uint8_t g[7] = {0x11, 0x11, 0x11, 0x15, 0x15, 0x1b, 0x11};
+            return g;
+        }
+        case 'X': {
+            static const uint8_t g[7] = {0x11, 0x11, 0x0a, 0x04, 0x0a, 0x11, 0x11};
+            return g;
+        }
+        case 'Y': {
+            static const uint8_t g[7] = {0x11, 0x11, 0x0a, 0x04, 0x04, 0x04, 0x04};
+            return g;
+        }
+        case 'Z': {
+            static const uint8_t g[7] = {0x1f, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1f};
+            return g;
+        }
+        case '0': {
+            static const uint8_t g[7] = {0x0e, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0e};
+            return g;
+        }
+        case '1': {
+            static const uint8_t g[7] = {0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e};
+            return g;
+        }
+        case '2': {
+            static const uint8_t g[7] = {0x0e, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1f};
+            return g;
+        }
+        case '3': {
+            static const uint8_t g[7] = {0x1f, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0e};
+            return g;
+        }
+        case '4': {
+            static const uint8_t g[7] = {0x02, 0x06, 0x0a, 0x12, 0x1f, 0x02, 0x02};
+            return g;
+        }
+        case '5': {
+            static const uint8_t g[7] = {0x1f, 0x10, 0x1e, 0x01, 0x01, 0x11, 0x0e};
+            return g;
+        }
+        case '6': {
+            static const uint8_t g[7] = {0x06, 0x08, 0x10, 0x1e, 0x11, 0x11, 0x0e};
+            return g;
+        }
+        case '7': {
+            static const uint8_t g[7] = {0x1f, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08};
+            return g;
+        }
+        case '8': {
+            static const uint8_t g[7] = {0x0e, 0x11, 0x11, 0x0e, 0x11, 0x11, 0x0e};
+            return g;
+        }
+        case '9': {
+            static const uint8_t g[7] = {0x0e, 0x11, 0x11, 0x0f, 0x01, 0x02, 0x0c};
+            return g;
+        }
+        default:
+            return kEmpty;
+    }
+}
+
+TopoDS_Shape pixel_quad(const gp_Pnt& o, double sx, double sy, const gp_Dir& x, const gp_Dir& y) {
+    BRepBuilderAPI_MakePolygon poly;
+    poly.Add(o);
+    poly.Add(o.Translated(gp_Vec(x) * sx));
+    poly.Add(o.Translated(gp_Vec(x) * sx + gp_Vec(y) * sy));
+    poly.Add(o.Translated(gp_Vec(y) * sy));
+    poly.Close();
+    if (!poly.IsDone()) return {};
+    BRepBuilderAPI_MakeFace face(poly.Wire(), true);
+    return face.IsDone() ? TopoDS_Shape(face.Face()) : TopoDS_Shape{};
+}
+
+double text_advance_width(const std::string& text, double height, double spacing = 1.0) {
+    const double sx = height / 7.0;
+    const double adv = 6.0 * sx * spacing;
     return adv * static_cast<double>(text.size());
 }
 
 gp_Pnt aligned_text_origin(const gp_Pnt& origin, const gp_Dir& x, const gp_Dir& y,
                            const std::string& text, double height, const std::string& halign,
-                           const std::string& valign) {
-    const double w = text_advance_width(text, height);
+                           const std::string& valign, double spacing = 1.0) {
+    const double w = text_advance_width(text, height, spacing);
     double dx = 0.0, dy = 0.0;
     if (halign == "center")
         dx = -0.5 * w;
@@ -223,10 +389,40 @@ TopoDS_Shape stroke_quad_2d(const gp_Pnt& a, const gp_Pnt& b, double width, cons
 
 TopoDS_Shape build_text_solid(const std::string& text, double height, double stroke, double depth,
                               const gp_Pnt& origin, const gp_Dir& x, const gp_Dir& y, double cyl_r,
-                              const gp_Pnt& cyl_o, const gp_Dir& cyl_ax, bool inward, bool planar) {
+                              const gp_Pnt& cyl_o, const gp_Dir& cyl_ax, bool inward, bool planar,
+                              double spacing = 1.0) {
+    if (planar) {
+        const double sy = height / 7.0;
+        const double sx = sy;
+        const double adv = 6.0 * sx * (spacing <= 1e-12 ? 1.0 : spacing);
+        std::vector<TopoDS_Shape> parts;
+        double cursor = 0.0;
+        for (unsigned char uc : text) {
+            const char ch = static_cast<char>(uc);
+            if (ch == ' ') {
+                cursor += adv;
+                continue;
+            }
+            const uint8_t* bits = glyph_bits5x7(ch);
+            for (int row = 0; row < 7; ++row) {
+                const uint8_t line = bits[row];
+                for (int col = 0; col < 5; ++col) {
+                    if (((line >> (4 - col)) & 1) == 0) continue;
+                    const double u = cursor + static_cast<double>(col) * sx;
+                    const double v = static_cast<double>(6 - row) * sy;
+                    gp_Pnt o = origin.Translated(gp_Vec(x) * u + gp_Vec(y) * v);
+                    parts.push_back(pixel_quad(o, sx * 1.02, sy * 1.02, x, y));
+                }
+            }
+            cursor += adv;
+        }
+        if (parts.empty()) return {};
+        TopoDS_Shape fused = combine_planar_profiles(parts);
+        return fused.IsNull() ? fuse_all(parts) : fused;
+    }
     const double sy = height / 6.0;
     const double sx = sy;
-    const double adv = 5.0 * sx;
+    const double adv = 5.0 * sx * (spacing <= 1e-12 ? 1.0 : spacing);
     gp_Dir n = x.Crossed(y);
     if (cyl_r > 1e-6) n = gp_Dir(origin.XYZ() - cyl_o.XYZ());
     if (inward) n.Reverse();
@@ -304,6 +500,7 @@ bool apply_text(ApplyCtx& ctx) {
                         "text.invalid_target");
 
     const double height = num_param(params, "height", 8.0, env);
+    const double spacing = num_param(params, "spacing", 1.0, env);
     const double depth = num_param(params, "depth", 0.8, env);
     double stroke = num_param(params, "stroke_mm", 0.0, env);
     if (stroke <= 1e-9) stroke = ::sx::default_text_stroke_mm(height);
@@ -346,12 +543,12 @@ bool apply_text(ApplyCtx& ctx) {
         rad -= gp_Vec(cyl_ax) * rad.Dot(gp_Vec(cyl_ax));
         if (rad.Magnitude() > 1e-9) n = gp_Dir(rad);
     }
-    gp_Pnt placed = aligned_text_origin(origin, x, y, text, height, halign, valign);
+    gp_Pnt placed = aligned_text_origin(origin, x, y, text, height, halign, valign, spacing);
     if (inward) placed.Translate(gp_Vec(n) * 0.05);
 
     TopoDS_Shape solid =
         build_text_solid(text, height, stroke, depth + (inward ? 0.1 : 0.0), placed, x, y, cyl_r,
-                         cyl_o, cyl_ax, inward, planar);
+                         cyl_o, cyl_ax, inward, planar, spacing);
     if (solid.IsNull())
         return ctx.fail("text solid failed", ResultState::DidntConverge, {target}, "text.failed");
     if (!planar) {

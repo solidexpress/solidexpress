@@ -231,8 +231,36 @@ bool node_is_2d(const Node& n) {
     return false;
 }
 
+void splice_emit(const Node& n, const std::string& combine, bool flatten_union, json& steps) {
+    if (n.kind == Kind::Empty || n.kind == Kind::Assign) return;
+    if (n.kind == Kind::Group || (flatten_union && n.kind == Kind::Union)) {
+        for (const auto& c : n.children) splice_emit(c, combine, flatten_union, steps);
+        return;
+    }
+    Node copy = n;
+    if (flatten_union && copy.kind == Kind::For) {
+        const std::string cur = copy.args.value("combine", std::string("union"));
+        if (cur != "intersection" && cur != "common" && cur != "difference")
+            copy.args["combine"] = "separate_bodies";
+    }
+    json e = emit_node(copy, combine);
+    if (e.is_array()) {
+        for (auto& x : e) steps.push_back(std::move(x));
+    } else if (!e.is_null() && e.is_object()) {
+        steps.push_back(std::move(e));
+    }
+}
+
 json boolean_of(const std::string& op, const std::vector<Node>& children, const std::string& name) {
-    json steps = emit_list(children, op == "cut" ? "cut_compound" : "union");
+    json steps = json::array();
+    bool first_geom = true;
+    const std::string combine = op == "cut" ? "cut_compound" : "union";
+    for (const auto& c : children) {
+        if (c.kind == Kind::Empty || c.kind == Kind::Assign) continue;
+        const bool flatten_tools = (op == "cut" && !first_geom);
+        splice_emit(c, combine, flatten_tools, steps);
+        first_geom = false;
+    }
     if (steps.empty()) return json();
     if (steps.size() == 1 && op == "fuse") return steps[0];
     bool d2 = !children.empty();
@@ -455,17 +483,30 @@ json emit_node(const Node& n, const std::string& combine_hint) {
                              {"faces", as_param(faces.is_null() ? json::array() : faces)}});
         }
         case Kind::Text: {
-            json t = n.args.contains("text") ? n.args["text"] : arg_or_pos(n, "text", 0);
-            json h = n.args.contains("size") ? n.args["size"] : json(10);
-            json ha = n.args.contains("halign") ? n.args["halign"] : json("left");
-            json va = n.args.contains("valign") ? n.args["valign"] : json("baseline");
-            return feat("text", "text",
-                        json{{"text", t.is_string() ? t : json(formula_of(t))},
-                             {"mode", "2d"},
-                             {"height", as_param(h)},
-                             {"depth", 0},
-                             {"halign", ha.is_string() ? ha : json("left")},
-                             {"valign", va.is_string() ? va : json("baseline")}});
+            json t = arg_or_pos(n, "text", 0);
+            json h = arg_or_pos(n, "size", 1);
+            if (h.is_null()) h = json(10);
+            json font = arg_or_pos(n, "font", 2);
+            json ha = arg_or_pos(n, "halign", 3);
+            json va = arg_or_pos(n, "valign", 4);
+            json sp = arg_or_pos(n, "spacing", 5);
+            json dir = arg_or_pos(n, "direction", 6);
+            json lang = arg_or_pos(n, "language", 7);
+            json script = arg_or_pos(n, "script", 8);
+            if (ha.is_null() || !ha.is_string()) ha = json("left");
+            if (va.is_null() || !va.is_string()) va = json("baseline");
+            json params = json{{"text", t.is_string() ? t : json(formula_of(t))},
+                               {"mode", "2d"},
+                               {"height", as_param(h)},
+                               {"depth", 0},
+                               {"halign", ha},
+                               {"valign", va},
+                               {"spacing", sp.is_null() ? json(1) : as_param(sp)}};
+            if (font.is_string()) params["font"] = font;
+            if (dir.is_string()) params["direction"] = dir;
+            if (lang.is_string()) params["language"] = lang;
+            if (script.is_string()) params["script"] = script;
+            return feat("text", "text", std::move(params));
         }
         case Kind::Union:
             return boolean_of("fuse", n.children, "union");
@@ -474,7 +515,8 @@ json emit_node(const Node& n, const std::string& combine_hint) {
         case Kind::Intersection:
             return boolean_of("common", n.children, "intersection");
         case Kind::Hull: {
-            json steps = emit_list(n.children, "union");
+            json steps = json::array();
+            for (const auto& c : n.children) splice_emit(c, "union", true, steps);
             std::function<void(json&)> mark_separate = [&](json& st) {
                 if (!st.is_array()) return;
                 for (auto& s : st) {
@@ -630,21 +672,6 @@ json emit_node(const Node& n, const std::string& combine_hint) {
             return wrap_transform(ident_matrix(), emit_list(n.children, combine_hint), "color", col);
         }
         case Kind::LinearExtrude: {
-            if (n.children.size() == 1 && n.children[0].kind == Kind::Text) {
-                const Node& t = n.children[0];
-                json txt = t.args.contains("text") ? t.args["text"] : arg_or_pos(t, "text", 0);
-                json size = t.args.contains("size") ? t.args["size"] : json(10);
-                json h = n.args.contains("height") ? n.args["height"] : arg_or_pos(n, "height", 0);
-                json ha = t.args.contains("halign") ? t.args["halign"] : json("left");
-                json va = t.args.contains("valign") ? t.args["valign"] : json("baseline");
-                return feat("text", "text",
-                            json{{"text", txt.is_string() ? txt : json(formula_of(txt))},
-                                 {"mode", "raise"},
-                                 {"height", as_param(size)},
-                                 {"depth", as_param(h.is_null() ? json(1) : h)},
-                                 {"halign", ha.is_string() ? ha : json("left")},
-                                 {"valign", va.is_string() ? va : json("baseline")}});
-            }
             json h = n.args.contains("height") ? n.args["height"] : arg_or_pos(n, "height", 0);
             json twist = n.args.value("twist", json(0));
             json sc = n.args.value("scale", json(1));
