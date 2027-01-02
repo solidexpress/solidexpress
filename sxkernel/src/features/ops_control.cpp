@@ -15,8 +15,10 @@
 #include <cmath>
 #include <map>
 
+#include "sx/bounded_fuzzy.hpp"
 #include "sx/exact_value.hpp"
 #include "sx/features.hpp"
+#include "sx/interop.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/variables.hpp"
 
@@ -196,6 +198,21 @@ TopoDS_Shape unify_if_valid(const TopoDS_Shape& s) {
     return s;
 }
 
+TopoDS_Shape nary_fuse(const std::vector<TopoDS_Shape>& live, double fuzzy) {
+    if (live.empty()) return {};
+    if (live.size() == 1) return live[0];
+    BRepAlgoAPI_Fuse op;
+    TopTools_ListOfShape args, tools;
+    args.Append(live[0]);
+    for (size_t i = 1; i < live.size(); ++i) tools.Append(live[i]);
+    op.SetArguments(args);
+    op.SetTools(tools);
+    if (fuzzy > 0.0) op.SetFuzzyValue(fuzzy);
+    op.Build();
+    if (op.IsDone() && !op.Shape().IsNull()) return op.Shape();
+    return {};
+}
+
 HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
     HonestBoolean out;
     std::vector<TopoDS_Shape> live;
@@ -206,6 +223,14 @@ HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
     if (live.empty()) return out;
     if (live.size() == 1) {
         out.shape = live[0];
+        return out;
+    }
+    // One n-ary fuse instead of N sequential honest ladders (example019).
+    TopoDS_Shape nary = nary_fuse(live, 0.0);
+    if (nary.IsNull() || !HonestBoolean::usable(nary)) nary = nary_fuse(live, 1.0e-5);
+    if (nary.IsNull() || !HonestBoolean::usable(nary)) nary = nary_fuse(live, 1.0e-4);
+    if (!nary.IsNull() && HonestBoolean::usable(nary)) {
+        out.shape = unify_if_valid(nary);
         return out;
     }
     TopoDS_Shape acc = live[0];
@@ -302,6 +327,13 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
 HonestBoolean common_many(const std::vector<TopoDS_Shape>& shapes) {
     HonestBoolean out;
     if (shapes.empty()) return out;
+    auto prepare = [](const TopoDS_Shape& s) -> TopoDS_Shape {
+        if (s.IsNull()) return {};
+        std::string report;
+        TopoDS_Shape h = interop::heal_shape(s, &report);
+        if (h.IsNull() || !shape::count(h).solids) h = s;
+        return unify_if_valid(h);
+    };
     auto try_common = [](const TopoDS_Shape& a, const TopoDS_Shape& b, double fuzzy) -> TopoDS_Shape {
         BRepAlgoAPI_Common op;
         TopTools_ListOfShape args, tools;
@@ -314,38 +346,68 @@ HonestBoolean common_many(const std::vector<TopoDS_Shape>& shapes) {
         if (op.IsDone() && !op.Shape().IsNull()) return op.Shape();
         return {};
     };
-    TopoDS_Shape acc = shapes[0];
-    for (size_t i = 1; i < shapes.size(); ++i) {
-        TopoDS_Shape r = try_common(acc, shapes[i], 0.0);
-        if (r.IsNull() || !HonestBoolean::usable(r)) r = try_common(acc, shapes[i], 1.0e-4);
-        if (r.IsNull() || !HonestBoolean::usable(r)) r = try_common(acc, shapes[i], 1.0e-3);
-        if (r.IsNull() || !HonestBoolean::usable(r)) {
-            // Compound-solid fallback: intersect each solid of acc with the
-            // tool and keep whatever pieces survive.
-            BRep_Builder b;
-            TopoDS_Compound c;
-            b.MakeCompound(c);
-            int kept = 0;
-            for (TopExp_Explorer ex(acc, TopAbs_SOLID); ex.More(); ex.Next()) {
-                TopoDS_Shape piece = try_common(ex.Current(), shapes[i], 1.0e-4);
-                if (piece.IsNull() || !HonestBoolean::usable(piece))
-                    piece = try_common(ex.Current(), shapes[i], 1.0e-3);
-                if (piece.IsNull() || !HonestBoolean::usable(piece)) continue;
-                b.Add(c, piece);
-                ++kept;
-            }
-            if (kept == 0) {
-                out.result.state = ResultState::DidntConverge;
-                out.result.message = "boolean failed";
-                return out;
-            }
-            r = kept == 1 ? TopoDS_Shape() : TopoDS_Shape(c);
-            if (kept == 1) {
-                for (TopExp_Explorer ex(c, TopAbs_SOLID); ex.More(); ex.Next()) {
-                    r = ex.Current();
-                    break;
+    auto vol_ok = [](const TopoDS_Shape& r, const TopoDS_Shape& a, const TopoDS_Shape& b) {
+        if (r.IsNull() || !HonestBoolean::usable(r)) return false;
+        try {
+            const double vr = std::abs(shape::volume(r));
+            const double va = std::abs(shape::volume(a));
+            const double vb = std::abs(shape::volume(b));
+            const double cap = std::min(va, vb);
+            if (vr > cap * 1.05 + 1.0) return false;
+        } catch (...) {
+            return false;
+        }
+        return true;
+    };
+    auto take_common = [&](const TopoDS_Shape& a, const TopoDS_Shape& b) -> TopoDS_Shape {
+        std::vector<double> fuzz = sx::fuzzy_ladder(a, b);
+        fuzz.push_back(1.0e-3);
+        fuzz.push_back(1.0e-2);
+        auto once = [&](const TopoDS_Shape& aa, const TopoDS_Shape& bb) -> TopoDS_Shape {
+            for (double f : fuzz) {
+                TopoDS_Shape r = try_common(aa, bb, f);
+                if (vol_ok(r, aa, bb)) return r;
+                if (!r.IsNull()) {
+                    std::string report;
+                    TopoDS_Shape healed = interop::heal_shape(r, &report);
+                    if (vol_ok(healed, aa, bb)) return healed;
                 }
             }
+            return {};
+        };
+        TopoDS_Shape r = once(a, b);
+        if (!r.IsNull()) return r;
+        TopoDS_Shape ha = prepare(a);
+        TopoDS_Shape hb = prepare(b);
+        r = once(ha, hb);
+        if (!r.IsNull()) return r;
+        // Solid-by-solid: never keep an un-intersected tool.
+        BRep_Builder bb;
+        TopoDS_Compound c;
+        bb.MakeCompound(c);
+        int kept = 0;
+        for (TopExp_Explorer ex(ha.IsNull() ? a : ha, TopAbs_SOLID); ex.More(); ex.Next()) {
+            for (TopExp_Explorer ey(hb.IsNull() ? b : hb, TopAbs_SOLID); ey.More(); ey.Next()) {
+                TopoDS_Shape piece = once(ex.Current(), ey.Current());
+                if (piece.IsNull() || !vol_ok(piece, ex.Current(), ey.Current())) continue;
+                bb.Add(c, piece);
+                ++kept;
+            }
+        }
+        if (kept == 0) return {};
+        if (kept == 1) {
+            for (TopExp_Explorer ex(c, TopAbs_SOLID); ex.More(); ex.Next()) return ex.Current();
+        }
+        return c;
+    };
+    TopoDS_Shape acc = shapes[0];
+    for (size_t i = 1; i < shapes.size(); ++i) {
+        TopoDS_Shape r = take_common(acc, shapes[i]);
+        if (r.IsNull() || (!HonestBoolean::usable(r) && shape::count(r).solids < 1)) {
+            out.result.state = ResultState::DidntConverge;
+            out.result.message = "boolean failed";
+            out.shape = {};
+            return out;
         }
         acc = r;
     }

@@ -1257,3 +1257,231 @@ linear_extrude(height = 2)
     REQUIRE(std::abs(m.x0 + m.x1) < 4.0);
 }
 
+TEST_CASE("F14b6 intersection_for vector rotate unrolls", "[openscad][f14b6][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+intersection_for(i = [
+  [0, 0, 0],
+  [10, 20, 300],
+  [200, 40, 57],
+  [20, 88, 57]
+])
+  rotate(i) cube([100, 20, 20], center = true);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol == Approx(5937.0).margin(400.0));
+    REQUIRE(m.vol < 20000.0);
+}
+
+TEST_CASE("F14b6 for rotate scalar copies both angles", "[openscad][f14b6][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+for (a = [0, 180]) rotate(a) translate([10, 0, 0]) cube([4, 4, 4], center = true);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol == Approx(128.0).margin(4.0));
+    REQUIRE(m.dx == Approx(24.0).margin(0.6));
+    REQUIRE(m.x0 == Approx(-12.0).margin(0.6));
+    REQUIRE(m.x1 == Approx(12.0).margin(0.6));
+}
+
+TEST_CASE("F14b6 for over module that uses children()", "[openscad][f14b6][import]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+module step(len, mod) {
+  for (i = [0:$children-1]) {
+    translate([ len*(i - ($children-1)/2), 0, 0 ]) children((i+mod) % $children);
+  }
+}
+for (i = [1:2]) {
+  translate([0, i * 20, 0]) step(10, i) {
+    cube(4, true);
+    cube(4, true);
+  }
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.vol == Approx(4 * 64.0).margin(8.0));
+}
+
+TEST_CASE("F14b6 string equality and str()", "[openscad][f14b6][import]") {
+    Document assembled;
+    auto ra = import_openscad(assembled, R"(
+mode = "assembled";
+if (mode == "parts") cube(1);
+if (mode == "exploded") cube(2);
+if (mode == "assembled") cube(10);
+if ("Both" != "Top") cube([1, 1, 1]);
+)");
+    INFO(ra.message);
+    REQUIRE(ra.ok);
+    REQUIRE(measure_doc(assembled).vol == Approx(1000.0 + 1.0).margin(4.0));
+
+    Document parts;
+    auto rp = import_openscad(parts, R"(
+mode = "parts";
+if (mode == "parts") cube(3);
+if (mode == "assembled") cube(10);
+)");
+    INFO(rp.message);
+    REQUIRE(rp.ok);
+    REQUIRE(measure_doc(parts).vol == Approx(27.0).margin(1.0));
+
+    Document txt;
+    auto rt = import_openscad(txt, R"(
+linear_extrude(height = 1)
+  text(str(2, " objects "), size = 8);
+)");
+    INFO(rt.message);
+    REQUIRE(rt.ok);
+    auto mt = measure_doc(txt);
+    REQUIRE(mt.valid);
+    REQUIRE(mt.dx > 20.0);
+}
+
+TEST_CASE("F14b6 minkowski expression r and cylinder d1/d2", "[openscad][f14b6][minkowski]") {
+    Document mk;
+    auto rm = import_openscad(mk, R"(
+minkowski() {
+  cube([20, 10, 6]);
+  cylinder(r = 2 * wall_thickness, h = 4);
+}
+wall_thickness = 2;
+)");
+    INFO(rm.message);
+    REQUIRE(rm.ok);
+    auto mm = measure_doc(mk);
+    REQUIRE(mm.valid);
+    REQUIRE(mm.dx == Approx(28.0).margin(0.4));
+    REQUIRE(mm.dy == Approx(18.0).margin(0.4));
+    REQUIRE(mm.dz == Approx(10.0).margin(0.4));
+    REQUIRE(mm.z0 == Approx(0.0).margin(0.2));
+    REQUIRE(mm.z1 == Approx(10.0).margin(0.2));
+
+    Document cone;
+    auto rc = import_openscad(cone, R"(
+W2 = 10;
+R = 1;
+HR = 8;
+cylinder(d1 = W2 * sqrt(2) - R * 2, d2 = 0, h = HR, $fn = 4);
+)");
+    INFO(rc.message);
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(cone);
+    REQUIRE(mc.valid);
+    const double r1 = (10.0 * std::sqrt(2.0) - 2.0) * 0.5;
+    REQUIRE(mc.dz == Approx(8.0).margin(0.2));
+    REQUIRE(mc.dx == Approx(2.0 * r1).margin(0.8));
+    REQUIRE(mc.vol > 50.0);
+    REQUIRE(mc.vol < 4.0 * r1 * r1 * 8.0);
+}
+
+TEST_CASE("F14b6 scope assignment hoist last-wins", "[openscad][f14b6][import]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+cylinder(length, width - 2);
+width = 4;
+length = 10;
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.dz == Approx(10.0).margin(0.2));
+    REQUIRE(m.vol == Approx(3.141592653589793 * 4.0 * 10.0).margin(2.0));
+}
+
+TEST_CASE("F14b6 nested list indexing and rotate(angle, axis)", "[openscad][f14b6][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+for (i = [
+  [0, 0, [[10, 0]]],
+  [90, 0, [[10, 0]]]
+]) {
+  rotate(i[0], [0, 0, 1])
+    for (j = i[2]) translate([j[0], 0, j[1]]) cube(4, true);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol == Approx(128.0).margin(8.0));
+    // rotate(90, [0,0,1]) of translate([10,0,0]) cube(4,true) lands at (0,10);
+    // union with the 0° copy at (10,0) spans [-2,12] on X and Y (extent 14).
+    REQUIRE(m.dx == Approx(14.0).margin(1.2));
+    REQUIRE(m.dy == Approx(14.0).margin(1.2));
+}
+
+TEST_CASE("F14b6 digit-leading identifiers and number literals", "[openscad][f14b6][import]") {
+    Document ident;
+    auto ri = import_openscad(ident, R"(
+module 8bit_polyfont() { cube(5); }
+8bit_polyfont();
+)");
+    INFO(ri.message);
+    REQUIRE(ri.ok);
+    REQUIRE(measure_doc(ident).vol == Approx(125.0).margin(1.0));
+
+    Document nums;
+    auto rn = import_openscad(nums, "cube([1e1, 1.5, 1E1 * 0.1]);");
+    INFO(rn.message);
+    REQUIRE(rn.ok);
+    REQUIRE(measure_doc(nums).vol == Approx(10.0 * 1.5 * 1.0).margin(0.2));
+}
+
+TEST_CASE("F14b6 intersection robustness drops no cutter leftovers",
+          "[openscad][f14b6][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+intersection() {
+  cube([20, 6, 6], center = true);
+  rotate([90, 0, 0]) cube([20, 6, 6], center = true);
+  rotate([90, 0, 90]) cube([20, 6, 6], center = true);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids == 1);
+    REQUIRE(m.vol == Approx(216.0).margin(12.0));
+    REQUIRE(m.dx == Approx(6.0).margin(0.4));
+    REQUIRE(m.dy == Approx(6.0).margin(0.4));
+    REQUIRE(m.dz == Approx(6.0).margin(0.4));
+}
+
+TEST_CASE("F14b6 example019-style lookup for is under 10s", "[openscad][f14b6][import]") {
+    Document doc;
+    auto t0 = std::chrono::steady_clock::now();
+    auto r = import_openscad(doc, R"(
+function get_cylinder_h(p) = lookup(p, [
+  [ -200, 5 ],
+  [ -50, 20 ],
+  [ -20, 18 ],
+  [ +80, 25 ],
+  [ +150, 2 ]
+]);
+for (i = [-100:5:+100]) {
+  translate([ i, 0, -30 ]) cylinder(r1 = 6, r2 = 2, h = get_cylinder_h(i)*3);
+}
+)");
+    auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                  .count();
+    INFO(r.message);
+    INFO("example019_ms=" << ms);
+    REQUIRE(r.ok);
+    REQUIRE(measure_doc(doc).valid);
+    REQUIRE(ms < 10000.0);
+}
+
