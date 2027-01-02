@@ -662,6 +662,18 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                             return fail("draft prism failed");
                     } else {
                         result = BRepPrimAPI_MakePrism(profile, dir * dist).Shape();
+                        // Dense TTF compounds: one prism of many faces. Per-solid
+                        // BRepCheck/ShapeFix here is the 5s+ text() stall.
+                        int nfaces = 0;
+                        for (TopExp_Explorer fx(profile, TopAbs_FACE); fx.More(); fx.Next()) {
+                            ++nfaces;
+                            if (nfaces > 4) break;
+                        }
+                        if (nfaces <= 4 && !result.IsNull() && !shape::is_valid(result)) {
+                            std::string report;
+                            TopoDS_Shape healed = interop::heal_shape(result, &report);
+                            if (!healed.IsNull()) result = healed;
+                        }
                         if (result.IsNull() || shape::count(result).solids < 1) {
                             BRep_Builder bb;
                             TopoDS_Compound acc;

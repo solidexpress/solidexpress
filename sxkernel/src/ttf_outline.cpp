@@ -8,6 +8,7 @@
 
 #include <BRep_Builder.hxx>
 #include <TopoDS_Compound.hxx>
+#include <gp_Dir.hxx>
 #include <gp_Vec.hxx>
 
 #include <algorithm>
@@ -15,6 +16,8 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <map>
+#include <utility>
 #include <vector>
 
 namespace sx::ttf {
@@ -26,6 +29,8 @@ struct FontBlob {
     bool ok = false;
     int units_per_em = 2048;
     bool bold = false;
+    // Font-unit polylines keyed by glyph index (origin at 0). Flattened once.
+    std::map<int, std::vector<std::vector<std::pair<double, double>>>> glyphs;
 };
 
 FontBlob g_regular;
@@ -99,70 +104,114 @@ void try_load_pair() {
     if (!g_bold.ok) g_bold = g_regular;
 }
 
-const FontBlob& pick_font(const std::string& spec) {
+FontBlob& pick_font(const std::string& spec) {
     try_load_pair();
     if (wants_bold(spec) && g_bold.ok) return g_bold;
     return g_regular;
 }
 
-gp_Pnt qbez(const gp_Pnt& a, const gp_Pnt& c, const gp_Pnt& b, double t) {
-    const double u = 1.0 - t;
-    return gp_Pnt(u * u * a.X() + 2 * u * t * c.X() + t * t * b.X(),
-                  u * u * a.Y() + 2 * u * t * c.Y() + t * t * b.Y(), 0);
+int chord_segments(double x0, double y0, double cx, double cy, double x1, double y1) {
+    // Quadratic deviation from the chord is ~0.5 * |ctrl - midpoint|.
+    const double mx = 0.5 * (x0 + x1);
+    const double my = 0.5 * (y0 + y1);
+    const double dev = 0.5 * std::hypot(cx - mx, cy - my);
+    // Font units: a typical 10 mm glyph is ~0.007 mm/unit. Target ~0.05 mm.
+    if (dev < 12.0) return 2;
+    if (dev < 28.0) return 3;
+    return 4;
 }
 
-std::vector<std::vector<gp_Pnt>> contours_of(const FontBlob& font, int glyph, double scale,
-                                             double x0, double y0) {
-    std::vector<std::vector<gp_Pnt>> loops;
+int cubic_segments(double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1,
+                   double y1) {
+    const double d1 = std::hypot(c1x - x0, c1y - y0);
+    const double d2 = std::hypot(c2x - x1, c2y - y1);
+    const double dev = 0.5 * (d1 + d2);
+    if (dev < 12.0) return 2;
+    if (dev < 28.0) return 3;
+    return 4;
+}
+
+std::vector<std::vector<std::pair<double, double>>> flatten_glyph(const FontBlob& font, int glyph) {
+    std::vector<std::vector<std::pair<double, double>>> loops;
     stbtt_vertex* verts = nullptr;
     const int n = stbtt_GetGlyphShape(&font.info, glyph, &verts);
     if (n <= 0 || !verts) return loops;
-    std::vector<gp_Pnt> cur;
+    std::vector<std::pair<double, double>> cur;
     auto add = [&](double x, double y) {
-        gp_Pnt p(x0 + x * scale, y0 + y * scale, 0);
         if (!cur.empty()) {
-            const double dx = p.X() - cur.back().X();
-            const double dy = p.Y() - cur.back().Y();
-            if (dx * dx + dy * dy < 1e-14) return; // 1e-8 mm after scale
+            const double dx = x - cur.back().first;
+            const double dy = y - cur.back().second;
+            if (dx * dx + dy * dy < 0.25) return;  // 0.5 font-unit
         }
-        cur.push_back(p);
+        cur.emplace_back(x, y);
     };
-    gp_Pnt from(0, 0, 0);
-    constexpr int kBez = 8;
+    double fx = 0, fy = 0;
     for (int i = 0; i < n; ++i) {
         const stbtt_vertex& v = verts[i];
         if (v.type == STBTT_vmove) {
             if (cur.size() >= 3) loops.push_back(std::move(cur));
             cur.clear();
             add(v.x, v.y);
-            from = gp_Pnt(v.x, v.y, 0);
+            fx = v.x;
+            fy = v.y;
         } else if (v.type == STBTT_vline) {
             add(v.x, v.y);
-            from = gp_Pnt(v.x, v.y, 0);
+            fx = v.x;
+            fy = v.y;
         } else if (v.type == STBTT_vcurve) {
-            gp_Pnt ctrl(v.cx, v.cy, 0);
-            gp_Pnt to(v.x, v.y, 0);
-            for (int s = 1; s <= kBez; ++s) {
-                const double t = static_cast<double>(s) / static_cast<double>(kBez);
-                gp_Pnt p = qbez(from, ctrl, to, t);
-                add(p.X(), p.Y());
-            }
-            from = to;
-        } else if (v.type == STBTT_vcubic) {
-            gp_Pnt c1(v.cx, v.cy, 0), c2(v.cx1, v.cy1, 0), to(v.x, v.y, 0);
-            for (int s = 1; s <= kBez; ++s) {
-                const double t = static_cast<double>(s) / static_cast<double>(kBez);
+            const int ns = chord_segments(fx, fy, v.cx, v.cy, v.x, v.y);
+            for (int s = 1; s <= ns; ++s) {
+                const double t = static_cast<double>(s) / static_cast<double>(ns);
                 const double u = 1.0 - t;
-                gp_Pnt p(u * u * u * from.X() + 3 * u * u * t * c1.X() + 3 * u * t * t * c2.X() + t * t * t * to.X(),
-                         u * u * u * from.Y() + 3 * u * u * t * c1.Y() + 3 * u * t * t * c2.Y() + t * t * t * to.Y(),
-                         0);
-                add(p.X(), p.Y());
+                add(u * u * fx + 2 * u * t * v.cx + t * t * v.x,
+                    u * u * fy + 2 * u * t * v.cy + t * t * v.y);
             }
-            from = to;
+            fx = v.x;
+            fy = v.y;
+        } else if (v.type == STBTT_vcubic) {
+            const int ns = cubic_segments(fx, fy, v.cx, v.cy, v.cx1, v.cy1, v.x, v.y);
+            for (int s = 1; s <= ns; ++s) {
+                const double t = static_cast<double>(s) / static_cast<double>(ns);
+                const double u = 1.0 - t;
+                add(u * u * u * fx + 3 * u * u * t * v.cx + 3 * u * t * t * v.cx1 + t * t * t * v.x,
+                    u * u * u * fy + 3 * u * u * t * v.cy + 3 * u * t * t * v.cy1 + t * t * t * v.y);
+            }
+            fx = v.x;
+            fy = v.y;
         }
     }
     if (cur.size() >= 3) loops.push_back(std::move(cur));
     stbtt_FreeShape(&font.info, verts);
+    return loops;
+}
+
+const std::vector<std::vector<std::pair<double, double>>>& glyph_em(FontBlob& font, int glyph) {
+    auto it = font.glyphs.find(glyph);
+    if (it != font.glyphs.end()) return it->second;
+    auto loops = flatten_glyph(font, glyph);
+    auto ins = font.glyphs.emplace(glyph, std::move(loops));
+    return ins.first->second;
+}
+
+std::vector<std::vector<gp_Pnt>> contours_of(FontBlob& font, int glyph, double scale, double x0,
+                                             double y0) {
+    std::vector<std::vector<gp_Pnt>> loops;
+    const auto& em = glyph_em(font, glyph);
+    const double tol2 = 1.0e-8;  // mm² after scale (~0.0001 mm)
+    for (const auto& lp : em) {
+        std::vector<gp_Pnt> cur;
+        cur.reserve(lp.size());
+        for (const auto& q : lp) {
+            gp_Pnt p(x0 + q.first * scale, y0 + q.second * scale, 0);
+            if (!cur.empty()) {
+                const double dx = p.X() - cur.back().X();
+                const double dy = p.Y() - cur.back().Y();
+                if (dx * dx + dy * dy < tol2) continue;
+            }
+            cur.push_back(p);
+        }
+        if (cur.size() >= 3) loops.push_back(std::move(cur));
+    }
     return loops;
 }
 
@@ -208,7 +257,7 @@ bool load_font(const std::string& font_spec) {
 Layout layout_text(const std::string& text, double size, double spacing,
                    const std::string& font_spec) {
     Layout out;
-    const FontBlob& font = pick_font(font_spec);
+    FontBlob& font = pick_font(font_spec);
     if (!font.ok || size <= 1e-12) return out;
     const double os = size * (100.0 / 72.0) / static_cast<double>(font.units_per_em);
     const double advs = os / 1.024;
@@ -228,15 +277,15 @@ Layout layout_text(const std::string& text, double size, double spacing,
             ascend = std::max(ascend, asc);
             descend = std::max(descend, desc);
         }
-        if (cp != ' ' && gi != 0) {
-            g.loops = contours_of(font, gi, os, cursor, 0.0);
-        }
+        g.glyph = gi;
         cursor += g.advance;
         out.glyphs.push_back(std::move(g));
     }
     out.width = cursor;
     out.ascend = ascend;
     out.descend = descend;
+    out.outline_scale = os;
+    out.font_spec = font_spec;
     return out;
 }
 
@@ -271,16 +320,35 @@ TopoDS_Shape faces_of(const Layout& layout, const gp_Pnt& origin, const gp_Dir& 
         return o.Translated(gp_Vec(x) * p.X() + gp_Vec(y) * p.Y());
     };
     std::vector<TopoDS_Shape> parts;
+    FontBlob& font = pick_font(layout.font_spec);
+    double cursor = 0.0;
+    const bool used_cache = font.ok && layout.outline_scale > 1e-18;
     for (const auto& g : layout.glyphs) {
-        if (g.loops.empty()) continue;
         std::vector<std::vector<gp_Pnt>> mapped;
-        mapped.reserve(g.loops.size());
-        for (const auto& lp : g.loops) {
-            std::vector<gp_Pnt> m;
-            m.reserve(lp.size());
-            for (const auto& p : lp) m.push_back(map_pt(p));
-            mapped.push_back(std::move(m));
+        if (used_cache && g.glyph != 0) {
+            auto local = contours_of(font, g.glyph, 1.0, 0.0, 0.0);
+            mapped.reserve(local.size());
+            const double s = layout.outline_scale;
+            for (const auto& lp : local) {
+                std::vector<gp_Pnt> m;
+                m.reserve(lp.size());
+                for (const auto& p : lp) {
+                    m.push_back(o.Translated(gp_Vec(x) * (p.X() * s + cursor) +
+                                             gp_Vec(y) * (p.Y() * s)));
+                }
+                if (m.size() >= 3) mapped.push_back(std::move(m));
+            }
+        } else if (!g.loops.empty()) {
+            mapped.reserve(g.loops.size());
+            for (const auto& lp : g.loops) {
+                std::vector<gp_Pnt> m;
+                m.reserve(lp.size());
+                for (const auto& p : lp) m.push_back(map_pt(p));
+                mapped.push_back(std::move(m));
+            }
         }
+        cursor += g.advance;
+        if (mapped.empty()) continue;
         TopoDS_Shape f = glyph_faces(mapped);
         if (!f.IsNull()) parts.push_back(f);
     }

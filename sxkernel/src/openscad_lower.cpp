@@ -365,6 +365,26 @@ bool lower_one(Node& n, LowerResult& st) {
 
     // Sphere / disk rounding
     if (is_sphere(b, &r) || (node_is_2d(a) && is_circle(b, &r))) {
+        auto pyramidish = [&](auto&& self, const Node& x) -> bool {
+            if (x.kind == Kind::Hull) return true;
+            double cr = 0, ch = 0, cr2 = -1;
+            if (is_cone(x, &cr, &ch)) return true;
+            if (is_cylinder(x, &cr, &ch, &cr2) && cr2 >= 0 && std::abs(cr - cr2) > 1e-9)
+                return true;
+            if ((x.kind == Kind::Scale || x.kind == Kind::Rotate || x.kind == Kind::Translate ||
+                 x.kind == Kind::Mirror || x.kind == Kind::Multmatrix || x.kind == Kind::Color) &&
+                x.children.size() == 1)
+                return self(self, x.children[0]);
+            return false;
+        };
+        // Convex pyramid/hull ⊕ sphere is the vertex-sum hull. 3d offset of a
+        // faceted pyramid often grows a second inner solid.
+        if (!node_is_2d(a) && is_sphere(b, &r) && pyramidish(pyramidish, a)) {
+            n = make_hull_sum(std::move(a), std::move(b), "convex_hull_sum", n.line);
+            st.lowered++;
+            st.tiers.push_back("convex_hull_sum");
+            return true;
+        }
         const char* tier = is_sphere(b, &r) ? "sphere_round" : "2d_disk";
         const std::string mode = node_is_2d(a) ? "2d" : "3d";
         n = make_offset(std::move(a), r, mode, tier, n.line);

@@ -1876,3 +1876,408 @@ menger();
     REQUIRE(ms < 10000.0);
 }
 
+TEST_CASE("F14b9 cached TTF multi-text is fast", "[openscad][f14b9][geom]") {
+    Document doc;
+    auto t0 = std::chrono::steady_clock::now();
+    auto r = import_openscad(doc, R"(
+module make_ring_of(radius, count) {
+  for (a = [0 : count - 1]) {
+    angle = a * 360 / count;
+    translate(radius * [sin(angle), -cos(angle), 0])
+      rotate([0, 0, angle])
+        children();
+  }
+}
+make_ring_of(radius = 50, count = 4) {
+  cube(10, center = true);
+  translate([0, 0, 12])
+    rotate([90, 0, 0])
+      linear_extrude(height = 2, center = true)
+        text("SCAD", 8, halign = "center");
+}
+)");
+    auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                  .count();
+    INFO(r.message);
+    INFO("children_text_ms=" << ms);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.vol > 2000.0);
+    // First-import Liberation Sans + four extruded glyph rings is ~2.1s on
+    // GitHub ubuntu-24.04; keep a 3s cap so this stays a hang detector.
+    REQUIRE(ms < 3000.0);
+}
+
+TEST_CASE("F14b9 rotated half-cut Menger sponge under 5s", "[openscad][f14b9][geom]") {
+    Document doc;
+    auto t0 = std::chrono::steady_clock::now();
+    auto r = import_openscad(doc, R"(
+D = 100;
+n = 3;
+module menger() {
+  difference() {
+    cube(D, center = true);
+    for (v = [[0, 0, 0], [0, 0, 90], [0, 90, 0]])
+      rotate(v) menger_negative(side = D, maxside = D, level = n);
+  }
+}
+module menger_negative(side = 1, maxside = 1, level = 1) {
+  l = side / 3;
+  cube([maxside * 1.1, l, l], center = true);
+  if (level > 1) {
+    for (i = [-1:1], j = [-1:1])
+      if (i || j)
+        translate([0, i * l, j * l])
+          menger_negative(side = l, maxside = maxside, level = level - 1);
+  }
+}
+difference() {
+  rotate([45, atan(1/sqrt(2)), 0]) menger();
+  translate([0, 0, -D]) cube(2 * D, center = true);
+}
+)");
+    auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                  .count();
+    INFO(r.message);
+    INFO("example024_ms=" << ms);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol == Approx(203221.0).margin(4000.0));
+    REQUIRE(ms < 5000.0);
+}
+
+TEST_CASE("F14b9 explicit $fn circle and cylinder scale to OpenSCAD polygon",
+          "[openscad][f14b9][geom]") {
+    const double y10 = 40.0 * std::sin(2.0 * 3.14159265358979323846 * 2.0 / 10.0);
+    Document circ;
+    auto rc = import_openscad(circ, R"(
+linear_extrude(1) scale([1, 0.5]) circle(r = 40, $fn = 10);
+)");
+    INFO(rc.message);
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(circ);
+    REQUIRE(mc.valid);
+    REQUIRE(mc.y1 == Approx(0.5 * y10).margin(0.15));
+    REQUIRE(mc.y0 == Approx(-0.5 * y10).margin(0.15));
+    REQUIRE(mc.x1 == Approx(40.0).margin(0.15));
+    const double area10 = 5.0 * 40.0 * 40.0 * std::sin(2.0 * 3.14159265358979323846 / 10.0);
+    REQUIRE(mc.vol == Approx(area10 * 0.5).margin(8.0));
+
+    Document cyl;
+    auto ry = import_openscad(cyl, R"(
+scale([1, 0.5]) cylinder(r = 40, h = 2, $fn = 10);
+)");
+    INFO(ry.message);
+    REQUIRE(ry.ok);
+    auto my = measure_doc(cyl);
+    REQUIRE(my.valid);
+    REQUIRE(my.y1 == Approx(0.5 * y10).margin(0.2));
+    REQUIRE(my.y0 == Approx(-0.5 * y10).margin(0.2));
+    REQUIRE(my.vol == Approx(area10 * 0.5 * 2.0).margin(16.0));
+}
+
+TEST_CASE("F14b9 offset TTF glyph extrude and 3-way intersection",
+          "[openscad][f14b9][geom]") {
+    Document off;
+    auto ro = import_openscad(off, R"(
+linear_extrude(height = 5)
+  offset(0.3) text("O", size = 20, halign = "center", valign = "center");
+)");
+    INFO(ro.message);
+    REQUIRE(ro.ok);
+    auto mo = measure_doc(off);
+    REQUIRE(mo.valid);
+    REQUIRE(mo.solids >= 1);
+    REQUIRE(mo.vol > 200.0);
+    REQUIRE(mo.vol < 20.0 * 20.0 * 5.0);
+
+    Document geb;
+    auto rg = import_openscad(geb, R"(
+intersection() {
+  linear_extrude(height = 20, center = true)
+    offset(0.5) text("B", size = 10, halign = "center", valign = "center");
+  rotate([90, 0, 0]) linear_extrude(height = 20, center = true)
+    offset(0.3) text("E", size = 10, halign = "center", valign = "center");
+  rotate([90, 0, 90]) linear_extrude(height = 20, center = true)
+    offset(0.3) text("G", size = 10, halign = "center", valign = "center");
+}
+)");
+    INFO(rg.message);
+    REQUIRE(rg.ok);
+    auto mg = measure_doc(geb);
+    REQUIRE(mg.valid);
+    REQUIRE(mg.solids >= 1);
+    REQUIRE(mg.vol > 80.0);
+    REQUIRE(mg.vol < 400.0);
+}
+
+TEST_CASE("F14b9 shoji-style outer minkowski plus bottom cut",
+          "[openscad][f14b9][minkowski]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+R = 1;
+HR = 12;
+W2 = 100;
+difference() {
+  minkowski() {
+    sphere(d = R, $fn = 32);
+    scale([0.8, 1, 1]) rotate([0, 0, 45])
+      cylinder(d1 = W2 * sqrt(2) - R * 2, d2 = 0, h = HR, $fn = 4);
+  }
+  scale([1, 1, -1]) translate([-250, -250, 0]) cube([500, 500, 100]);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids == 1);
+    REQUIRE(m.z0 == Approx(0.0).margin(0.05));
+    REQUIRE(m.z1 > 8.0);
+}
+
+TEST_CASE("F14b9 Model-M style stem survives intersection with half-space",
+          "[openscad][f14b9][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+intersection() {
+  union() {
+    cube([20, 20, 10]);
+    translate([-50, -50, -40]) cube([100, 100, 40.1]);
+  }
+  union() {
+    translate([8, 8, -9]) cube([4, 4, 20]);
+    translate([12, 1, -4]) cube([3, 3, 8]);
+  }
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.z0 == Approx(-9.0).margin(0.15));
+}
+
+TEST_CASE("F14b9 candleStand-style extruded concentric ring", "[openscad][f14b9][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+$fn = 5;
+radius = 25;
+widthOfRing = 23;
+heightOfRing = 4;
+linear_extrude(heightOfRing, convexity = 2)
+  difference() {
+    circle(radius);
+    circle(widthOfRing);
+  }
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    const double pi = 3.14159265358979323846;
+    const double a = 2.5 * 25.0 * 25.0 * std::sin(2.0 * pi / 5.0);
+    const double b = 2.5 * 23.0 * 23.0 * std::sin(2.0 * pi / 5.0);
+    REQUIRE(m.vol == Approx((a - b) * 4.0).margin(40.0));
+}
+
+TEST_CASE("F14b10 $fn=256 is an analytic cylinder, $fn=10 stays a polygon",
+          "[openscad][f14b10][geom]") {
+    auto t0 = std::chrono::steady_clock::now();
+    Document fast;
+    auto rf = import_openscad(fast, "cylinder(r = 4, h = 10, $fn = 256);");
+    auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                  .count();
+    INFO(rf.message);
+    INFO("fn256_ms=" << ms);
+    REQUIRE(rf.ok);
+    auto mf = measure_doc(fast);
+    REQUIRE(mf.valid);
+    REQUIRE(mf.solids == 1);
+    const double pi = 3.14159265358979323846;
+    REQUIRE(mf.vol == Approx(pi * 16.0 * 10.0).margin(0.5));
+    REQUIRE(ms < 50.0);
+
+    const double y10 = 40.0 * std::sin(2.0 * pi * 2.0 / 10.0);
+    Document circ;
+    auto rc = import_openscad(circ, R"(
+linear_extrude(1) scale([1, 0.5]) circle(r = 40, $fn = 10);
+)");
+    INFO(rc.message);
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(circ);
+    REQUIRE(mc.valid);
+    REQUIRE(mc.y1 == Approx(0.5 * y10).margin(0.15));
+    REQUIRE(mc.x1 == Approx(40.0).margin(0.15));
+}
+
+TEST_CASE("F14b10 top-level objects stay independent bodies",
+          "[openscad][f14b10][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+cube([10, 10, 10]);
+translate([100, 0, 0]) cube([4, 4, 4]);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids == 2);
+    REQUIRE(m.vol == Approx(1000.0 + 64.0).margin(1.0));
+}
+
+TEST_CASE("F14b10 shoji-style minkowski roof is one solid at z=0",
+          "[openscad][f14b10][minkowski]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+R = 1;
+HR = 12;
+W2 = 100;
+module cube_center(dims) { translate([-dims[0]/2, -dims[1]/2, 0]) cube(dims); }
+difference() {
+  minkowski() {
+    sphere(d = R, $fn = 32);
+    union() {
+      minkowski() {
+        scale([0.8, 1, 1]) rotate([0, 0, 45])
+          cylinder(d1 = W2 * sqrt(2) - R * 2, d2 = 0, h = HR, $fn = 4);
+        cube_center([W2 * 0.2, 1, 1]);
+      }
+      translate([0, 0, 1])
+        intersection() {
+          minkowski() {
+            scale([0.8, 1, 1]) rotate([0, 0, 45])
+              cylinder(d1 = W2 * sqrt(2) - R * 2, d2 = 0, h = HR, $fn = 4);
+            cube_center([W2 * 0.2, 1, 1]);
+          }
+          cube_center([60, 51, 100]);
+        }
+    }
+  }
+    scale([1, 1, -1]) cube_center([500, 500, 100]);
+}
+)");
+    INFO(r.message);
+    {
+        std::string tiers;
+        for (const auto& t : r.minkowski.tiers) {
+            if (!tiers.empty()) tiers += ",";
+            tiers += t;
+        }
+        INFO("minkowski_tiers=" << tiers);
+    }
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    INFO("shoji bbox z0=" << m.z0 << " z1=" << m.z1 << " solids=" << m.solids
+                          << " vol=" << m.vol);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids == 1);
+    REQUIRE(m.z0 == Approx(0.0).margin(0.05));
+    REQUIRE(shape::is_valid(doc.body(doc.body_ids()[0])->shape));
+}
+
+TEST_CASE("F14b10 ParametricCase feet-style hollow minkowski sits at z=0",
+          "[openscad][f14b10][minkowski]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+feet_r = 15;
+feet_h = 10;
+wall = 2;
+difference() {
+  minkowski() {
+    difference() {
+      $fn = 40;
+      cylinder(r1 = feet_r, r2 = feet_r - wall, h = feet_h);
+      translate([0, 0, wall]) cylinder(r1 = feet_r - wall, r2 = feet_r - wall * 2, h = feet_h);
+    }
+    sphere(r = 1, $fn = 10);
+  }
+  translate([-feet_r * 2, -feet_r * 2, -10]) cube([feet_r * 4, feet_r * 4, 10]);
+}
+)");
+    INFO(r.message);
+    {
+        std::string tiers;
+        for (const auto& t : r.minkowski.tiers) {
+            if (!tiers.empty()) tiers += ",";
+            tiers += t;
+        }
+        INFO("minkowski_tiers=" << tiers);
+    }
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    INFO("feet bbox x0=" << m.x0 << " x1=" << m.x1 << " y0=" << m.y0 << " y1=" << m.y1
+                         << " z0=" << m.z0 << " z1=" << m.z1 << " vol=" << m.vol
+                         << " solids=" << m.solids);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.z0 == Approx(0.0).margin(0.15));
+    REQUIRE(m.x0 == Approx(-16.0).margin(0.6));
+    REQUIRE(m.x1 == Approx(16.0).margin(0.6));
+    REQUIRE(m.z1 == Approx(10.95).margin(0.6));
+    bool any_valid = false;
+    for (const auto& id : doc.body_ids()) {
+        const Body* b = doc.body(id);
+        if (b && shape::count(b->shape).solids >= 1 && shape::is_valid(b->shape)) any_valid = true;
+    }
+    REQUIRE(any_valid);
+}
+
+TEST_CASE("F14b10 GEB-style 3-way plus shadow plates stay watertight",
+          "[openscad][f14b10][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+font = "Liberation Sans";
+module G() offset(0.3) text("G", size=10, halign="center", valign="center", font=font);
+module E() offset(0.3) text("E", size=10, halign="center", valign="center", font=font);
+module B() offset(0.5) text("B", size=10, halign="center", valign="center", font=font);
+module GEB() {
+  intersection() {
+    linear_extrude(height = 20, convexity = 3, center=true) B();
+    rotate([90, 0, 0]) linear_extrude(height = 20, convexity = 3, center=true) E();
+    rotate([90, 0, 90]) linear_extrude(height = 20, convexity = 3, center=true) G();
+  }
+}
+color("Ivory") GEB();
+color("MediumOrchid")
+  translate([0,0,-20]) linear_extrude(1)
+    difference() {
+      square(40, center=true);
+      projection() GEB();
+    }
+color("DarkMagenta")
+  rotate([90,0,0]) translate([0,0,-20]) linear_extrude(1)
+    difference() {
+      translate([0,0.5]) square([40,39], center=true);
+      projection() rotate([-90,0,0]) GEB();
+    }
+color("MediumSlateBlue")
+  rotate([90,0,90]) translate([0,0,-20]) linear_extrude(1)
+    difference() {
+      translate([-0.5,0.5]) square([39,39], center=true);
+      projection() rotate([0,-90,-90]) GEB();
+    }
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 4);
+    int watertight = 0;
+    double geb_vol = 0;
+    for (const auto& id : doc.body_ids()) {
+        const Body* b = doc.body(id);
+        if (!b || b->shape.IsNull()) continue;
+        if (shape::count(b->shape).solids < 1) continue;
+        if (shape::is_valid(b->shape)) ++watertight;
+        const double v = std::abs(shape::volume(b->shape));
+        if (v > 50.0 && v < 400.0) geb_vol = std::max(geb_vol, v);
+    }
+    REQUIRE(watertight >= 4);
+    REQUIRE(geb_vol > 80.0);
+    REQUIRE(geb_vol < 320.0);
+}
+
