@@ -494,7 +494,10 @@ json primitive_circle(const Node& n) {
     if (r.is_null() && !d.is_null())
         r = d.is_number() ? json(d.get<double>() * 0.5) : json("=" + formula_of(d) + "/2");
     if (r.is_null()) r = 1;
-    return feat("primitive", "circle", json{{"kind", "circle"}, {"a", as_param(r)}, {"b", 0}, {"c", 0}});
+    json params = json{{"kind", "circle"}, {"a", as_param(r)}, {"b", 0}, {"c", 0}};
+    json fn = n.args.contains("$fn") ? n.args["$fn"] : json();
+    if (!fn.is_null()) params["fn"] = as_param(fn);
+    return feat("primitive", "circle", std::move(params));
 }
 
 json emit_node(const Node& n, const std::string& combine_hint) {
@@ -858,6 +861,24 @@ std::vector<json> emit_features(const std::vector<Node>& nodes) {
     std::vector<json> out;
     if (steps.is_array()) {
         for (auto& s : steps) out.push_back(std::move(s));
+    }
+    // Implicit OpenSCAD union of a few top-level objects (shoji roof). A
+    // recursive module can expand to thousands of sibling cubes — wrapping
+    // those in one n-ary fuse hangs OCCT (F14b5 rec(12)).
+    if (out.size() > 1 && out.size() <= 32) {
+        // Native If/For must stay on the timeline (F-09). Wrapping them in an
+        // implicit union hides the blocks from graph.timeline().
+        for (const auto& s : out) {
+            if (!s.is_object()) continue;
+            const std::string t = s.value("type", "");
+            if (t == "if_block" || t == "for_block") return out;
+        }
+        json fused = json{{"type", "boolean"},
+                          {"name", "union"},
+                          {"params", json{{"op", "fuse"}, {"steps", json::array()}}}};
+        fused["params"]["steps"] = json::array();
+        for (auto& s : out) fused["params"]["steps"].push_back(std::move(s));
+        return {std::move(fused)};
     }
     return out;
 }

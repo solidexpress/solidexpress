@@ -1445,6 +1445,22 @@ bool apply_offset(ApplyCtx& ctx) {
         if (!apply_nested_steps(ctx, ctx.feature.params["steps"], ctx.env, 0, &produced))
             return false;
         if (produced.empty()) return ctx.fail("offset steps produced no geometry");
+        std::vector<TopoDS_Shape> srcs;
+        for (const auto& id : produced) {
+            const Body* b = ctx.doc.body(id);
+            if (b && !b->shape.IsNull()) srcs.push_back(b->shape);
+        }
+        if (srcs.empty()) return ctx.fail("offset missing body");
+        TopoDS_Shape src = srcs[0];
+        if (srcs.size() > 1) {
+            if (shape_is_planar_region(srcs[0]))
+                src = combine_planar_profiles(srcs);
+            else {
+                HonestBoolean hb = compound_fuse(srcs);
+                src = HonestBoolean::usable(hb.shape) ? hb.shape : srcs[0];
+            }
+            if (src.IsNull()) src = srcs[0];
+        }
         const Body* tb = ctx.doc.body(produced[0]);
         if (!tb || tb->shape.IsNull()) return ctx.fail("offset missing body");
         double offset = num_param(ctx.params, "offset",
@@ -1453,7 +1469,7 @@ bool apply_offset(ApplyCtx& ctx) {
         const std::string join = ctx.params.value("join_type", std::string("round"));
         TopoDS_Shape result;
         if (mode == "2d" || mode == "prism") {
-            TopoDS_Shape face = offset_profile_2d(tb->shape, offset, join);
+            TopoDS_Shape face = offset_profile_2d(src, offset, join);
             if (face.IsNull()) return ctx.fail("2d offset failed");
             result = face;
             const double extra_h = num_param(ctx.params, "extra_h", 0.0, ctx.env);
@@ -1462,8 +1478,8 @@ bool apply_offset(ApplyCtx& ctx) {
             }
         } else if (mode == "radial") {
             double b[6];
-            if (!shape_aabb(tb->shape, b)) return ctx.fail("radial offset bbox failed");
-            TopoDS_Wire w = xy_min_wire(tb->shape);
+            if (!shape_aabb(src, b)) return ctx.fail("radial offset bbox failed");
+            TopoDS_Wire w = xy_min_wire(src);
             if (w.IsNull()) return ctx.fail("radial offset needs an XY profile");
             TopoDS_Shape face = offset_profile_2d(w, offset, "round");
             if (face.IsNull()) return ctx.fail("radial XY offset failed");
@@ -1488,7 +1504,7 @@ bool apply_offset(ApplyCtx& ctx) {
             }
         } else if (mode == "expand") {
             double b[6];
-            if (!shape_aabb(tb->shape, b)) return ctx.fail("expand bbox failed");
+            if (!shape_aabb(src, b)) return ctx.fail("expand bbox failed");
             const double dx = num_param(ctx.params, "dx", 0.0, ctx.env);
             const double dy = num_param(ctx.params, "dy", 0.0, ctx.env);
             const double dz = num_param(ctx.params, "dz", 0.0, ctx.env);
@@ -1508,15 +1524,15 @@ bool apply_offset(ApplyCtx& ctx) {
             result = BRepPrimAPI_MakeBox(gp_Pnt(ox, oy, oz), sx, sy, sz).Shape();
         } else if (mode == "shell") {
             BRepOffsetAPI_MakeOffsetShape mk;
-            mk.PerformByJoin(tb->shape, offset, 1e-3);
+            mk.PerformByJoin(src, offset, 1e-3);
             if (!mk.IsDone()) return ctx.fail("shell offset failed");
-            HonestBoolean hb = HonestBoolean::cut(mk.Shape(), tb->shape);
+            HonestBoolean hb = HonestBoolean::cut(mk.Shape(), src);
             if (!HonestBoolean::usable(hb.shape)) return ctx.fail("shell cut failed");
             result = hb.shape;
         } else if (mode == "chamfer") {
             double b[6];
-            if (!shape_aabb(tb->shape, b)) return ctx.fail("chamfer bbox failed");
-            TopoDS_Wire w = xy_min_wire(tb->shape);
+            if (!shape_aabb(src, b)) return ctx.fail("chamfer bbox failed");
+            TopoDS_Wire w = xy_min_wire(src);
             if (w.IsNull()) return ctx.fail("chamfer offset needs an XY profile");
             const double r1 = offset;
             const double r2 = num_param(ctx.params, "r2", r1, ctx.env);
@@ -1568,23 +1584,23 @@ bool apply_offset(ApplyCtx& ctx) {
             }
         } else if (mode == "bottom_round" || mode == "top_round") {
             BRepOffsetAPI_MakeOffsetShape mk;
-            mk.PerformByJoin(tb->shape, offset, 1e-3);
+            mk.PerformByJoin(src, offset, 1e-3);
             if (!mk.IsDone()) return ctx.fail("half-sphere offset failed");
             result = mk.Shape();
             double b[6];
-            if (shape_aabb(tb->shape, b)) {
+            if (shape_aabb(src, b)) {
                 if (mode == "bottom_round")
                     result = clip_z(result, b[2] - std::abs(offset) - 1.0, b[5]);
                 else
                     result = clip_z(result, b[2], b[5] + std::abs(offset) + 1.0);
             }
         } else {
-            if (shape::count(tb->shape).solids < 1)
+            if (shape::count(src).solids < 1)
                 return ctx.fail("offset needs a solid");
             auto try_join = [&](Standard_Boolean intersection) -> TopoDS_Shape {
                 try {
                     BRepOffsetAPI_MakeOffsetShape mk;
-                    mk.PerformByJoin(tb->shape, offset, 1e-3, BRepOffset_Skin, intersection,
+                    mk.PerformByJoin(src, offset, 1e-3, BRepOffset_Skin, intersection,
                                      Standard_False, GeomAbs_Arc, Standard_True);
                     if (mk.IsDone() && !mk.Shape().IsNull() &&
                         shape::count(mk.Shape()).solids >= 1 &&
@@ -1599,16 +1615,16 @@ bool apply_offset(ApplyCtx& ctx) {
             if (result.IsNull()) {
                 try {
                     BRepOffsetAPI_MakeOffsetShape mk;
-                    mk.PerformBySimple(tb->shape, offset);
+                    mk.PerformBySimple(src, offset);
                     if (mk.IsDone() && !mk.Shape().IsNull()) result = mk.Shape();
                 } catch (...) {
                 }
             }
-            const double v0 = std::abs(shape::volume(tb->shape));
+            const double v0 = std::abs(shape::volume(src));
             auto grown_enough = [&](const TopoDS_Shape& cand) {
                 if (cand.IsNull() || shape::count(cand).solids < 1) return false;
                 double b0[6], b1[6];
-                if (!shape_aabb(tb->shape, b0) || !shape_aabb(cand, b1)) return false;
+                if (!shape_aabb(src, b0) || !shape_aabb(cand, b1)) return false;
                 const double dx0 = b0[3] - b0[0], dy0 = b0[4] - b0[1], dz0 = b0[5] - b0[2];
                 const double dx1 = b1[3] - b1[0], dy1 = b1[4] - b1[1], dz1 = b1[5] - b1[2];
                 const double need = std::abs(offset) * 1.5;
@@ -1616,7 +1632,7 @@ bool apply_offset(ApplyCtx& ctx) {
                        std::abs(shape::volume(cand)) > v0 + 1.0;
             };
             if (!grown_enough(result)) {
-                TopoDS_Shape dil = dilate_with_ball(tb->shape, std::abs(offset));
+                TopoDS_Shape dil = dilate_with_ball(src, std::abs(offset));
                 if (grown_enough(dil) || (result.IsNull() && !dil.IsNull())) result = dil;
                 else if (!dil.IsNull() && std::abs(shape::volume(dil)) > std::abs(shape::volume(result)))
                     result = dil;

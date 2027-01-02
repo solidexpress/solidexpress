@@ -2,6 +2,17 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Foundation-14b-9 — OpenSCAD geometry parity pass IX
+
+Cached TTF bytes/`stbtt_fontinfo` with chord-tolerance flattening; one
+`MakePrism` of a `text()` glyph-face compound and AABB-disjoint union as a
+compound (no per-letter `BRepAlgoAPI_Fuse`); AABB culling of multi-solid
+`difference()` against an axis-aligned box tool; explicit `$fn>=3` on 2D
+`circle()` / 3D `cylinder()` as regular polygons; 2D `offset()` of TTF glyph
+faces (holes kept); polyline chamfer offset (no `MakeFillet2d`); vertex-rebuild
+of faceted pyramids after non-uniform scale so bottom cuts sit at `z=0`. Catch2
+`[openscad][f14b9]`. Branch `cursor/f14b9-openscad-parity-9-20270101`.
+
 ## Foundation-14b-8 — OpenSCAD geometry parity pass VIII
 
 TrueType 2D `text()` (Liberation Sans Regular/Bold via vendored stb_truetype,

@@ -379,6 +379,20 @@ TopoDS_Shape build_primitive_feature(const json& p,
         gp_Pnt o(pl.origin[0], pl.origin[1], pl.origin[2]);
         gp_Dir z(pl.z_dir[0], pl.z_dir[1], pl.z_dir[2]);
         gp_Dir x(pl.x_dir[0], pl.x_dir[1], pl.x_dir[2]);
+        if (fn >= 3) {
+            gp_Dir y = z.Crossed(x);
+            const double pi = 3.14159265358979323846;
+            BRepBuilderAPI_MakePolygon poly;
+            for (int i = 0; i < fn; ++i) {
+                const double ang = 2.0 * pi * static_cast<double>(i) / static_cast<double>(fn);
+                poly.Add(o.Translated(gp_Vec(x) * (a * std::cos(ang)) + gp_Vec(y) * (a * std::sin(ang))));
+            }
+            poly.Close();
+            if (!poly.IsDone()) throw std::runtime_error("circle face failed");
+            BRepBuilderAPI_MakeFace face(poly.Wire(), true);
+            if (!face.IsDone()) throw std::runtime_error("circle face failed");
+            return face.Face();
+        }
         gp_Circ circ(gp_Ax2(o, z, x), a);
         BRepBuilderAPI_MakeEdge edge(circ);
         BRepBuilderAPI_MakeWire wire(edge.Edge());

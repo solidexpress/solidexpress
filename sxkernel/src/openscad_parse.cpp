@@ -2103,6 +2103,11 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
         }
         Node c = subst_node(n, ctx.env);
         c = inline_node(std::move(c), ctx.script);
+        if ((c.kind == Kind::Circle || c.kind == Kind::Cylinder || c.kind == Kind::Sphere) &&
+            !c.args.contains("$fn")) {
+            auto it = ctx.env.find("$fn");
+            if (it != ctx.env.end()) c.args["$fn"] = it->second;
+        }
         if (ctx.call_children) splice_children_calls(c, *ctx.call_children);
         auto kids_env = ctx.env;
         const std::vector<Node>* prev_kids = ctx.call_children;
@@ -2261,11 +2266,9 @@ void flatten_modules(Script& script) {
     ExpandCtx ctx{script};
     ctx.env = computed;
     for (const auto& kv : literals) ctx.env[kv.first] = kv.second;
-    ctx.env["$t"] = 0.0;
-    ctx.env["$preview"] = 1.0;
-    ctx.env["$fn"] = 0.0;
-    ctx.env["$fa"] = 12.0;
-    ctx.env["$fs"] = 2.0;
+    for (const char* key : {"$t", "$preview", "$fn", "$fa", "$fs"}) {
+        if (!ctx.env.count(key) && constants.count(key)) ctx.env[key] = constants[key];
+    }
     script.body = expand_body(script.body, ctx);
     for (auto& n : script.body) n = inline_node(std::move(n), script);
     std::function<void(const Node&, std::map<std::string, json>, std::vector<Node>*)> unroll_for =

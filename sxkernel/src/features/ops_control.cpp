@@ -208,6 +208,10 @@ TopoDS_Shape unify_if_valid(const TopoDS_Shape& s) {
     return s;
 }
 
+void explode_solids(const TopoDS_Shape& s, std::vector<TopoDS_Shape>* out);
+bool aabb_of(const TopoDS_Shape& s, double b[6]);
+bool aabb_disjoint(const double a[6], const double b[6], double slop);
+
 TopoDS_Shape nary_fuse(const std::vector<TopoDS_Shape>& live, double fuzzy) {
     if (live.empty()) return {};
     if (live.size() == 1) return live[0];
@@ -235,44 +239,69 @@ HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
         out.shape = live[0];
         return out;
     }
-    // One n-ary fuse instead of N sequential honest ladders (example019).
-    TopoDS_Shape nary = nary_fuse(live, 0.0);
-    if (nary.IsNull() || !HonestBoolean::usable(nary)) nary = nary_fuse(live, 1.0e-5);
-    if (nary.IsNull() || !HonestBoolean::usable(nary)) nary = nary_fuse(live, 1.0e-4);
-    if (!nary.IsNull() && HonestBoolean::usable(nary)) {
-        out.shape = unify_if_valid(nary);
+    // Disjoint occupancy (TTF letters, ring-of-children) stays a compound —
+    // BRepAlgoAPI_Fuse of non-overlapping solids is the text() 5s bottleneck.
+    std::vector<double> boxes(live.size() * 6, 0.0);
+    std::vector<char> has_box(live.size(), 0);
+    for (size_t i = 0; i < live.size(); ++i) has_box[i] = aabb_of(live[i], &boxes[i * 6]) ? 1 : 0;
+    std::vector<int> parent(live.size());
+    for (size_t i = 0; i < live.size(); ++i) parent[i] = static_cast<int>(i);
+    auto find = [&](int x) {
+        while (parent[static_cast<size_t>(x)] != x) {
+            parent[static_cast<size_t>(x)] = parent[static_cast<size_t>(parent[static_cast<size_t>(x)])];
+            x = parent[static_cast<size_t>(x)];
+        }
+        return x;
+    };
+    auto unite = [&](int a, int b) {
+        a = find(a);
+        b = find(b);
+        if (a != b) parent[static_cast<size_t>(a)] = b;
+    };
+    for (size_t i = 0; i < live.size(); ++i) {
+        if (!has_box[i]) continue;
+        for (size_t j = i + 1; j < live.size(); ++j) {
+            if (!has_box[j]) continue;
+            if (!aabb_disjoint(&boxes[i * 6], &boxes[j * 6], 1.0e-6))
+                unite(static_cast<int>(i), static_cast<int>(j));
+        }
+    }
+    std::map<int, std::vector<TopoDS_Shape>> clusters;
+    for (size_t i = 0; i < live.size(); ++i) clusters[find(static_cast<int>(i))].push_back(live[i]);
+    std::vector<TopoDS_Shape> parts;
+    parts.reserve(clusters.size());
+    bool fused_any = false;
+    for (auto& kv : clusters) {
+        auto& cl = kv.second;
+        if (cl.size() == 1) {
+            parts.push_back(cl[0]);
+            continue;
+        }
+        fused_any = true;
+        TopoDS_Shape nary = nary_fuse(cl, 0.0);
+        if (nary.IsNull() || !HonestBoolean::usable(nary)) nary = nary_fuse(cl, 1.0e-5);
+        if (nary.IsNull() || !HonestBoolean::usable(nary)) nary = nary_fuse(cl, 1.0e-4);
+        if (!nary.IsNull() && HonestBoolean::usable(nary)) {
+            parts.push_back(cl.size() > 8 ? nary : unify_if_valid(nary));
+        } else {
+            BRep_Builder b;
+            TopoDS_Compound c;
+            b.MakeCompound(c);
+            for (const auto& s : cl) b.Add(c, s);
+            parts.push_back(c);
+        }
+    }
+    if (parts.size() == 1) {
+        out.shape = parts[0];
         return out;
     }
-    TopoDS_Shape acc = live[0];
-    for (size_t i = 1; i < live.size(); ++i) {
-        HonestBoolean hb = HonestBoolean::fuse(acc, live[i]);
-        if (!HonestBoolean::usable(hb.shape)) {
-            BRepAlgoAPI_Fuse op;
-            TopTools_ListOfShape args, tools;
-            args.Append(acc);
-            tools.Append(live[i]);
-            op.SetArguments(args);
-            op.SetTools(tools);
-            op.SetFuzzyValue(1.0e-4);
-            op.Build();
-            if (op.IsDone() && !op.Shape().IsNull()) {
-                hb.shape = unify_if_valid(op.Shape());
-            }
-            if (!HonestBoolean::usable(hb.shape)) {
-                // Keep a compound so a coplanar/touching union never aborts regen.
-                BRep_Builder b;
-                TopoDS_Compound c;
-                b.MakeCompound(c);
-                b.Add(c, acc);
-                b.Add(c, live[i]);
-                hb.shape = c;
-                hb.result.state = ResultState::Okay;
-            }
-        }
-        acc = hb.shape;
-        out = hb;
-    }
-    out.shape = unify_if_valid(acc);
+    BRep_Builder b;
+    TopoDS_Compound c;
+    b.MakeCompound(c);
+    for (const auto& s : parts) b.Add(c, s);
+    out.shape = c;
+    out.result.state = ResultState::Okay;
+    (void)fused_any;
     return out;
 }
 
@@ -285,6 +314,26 @@ void explode_solids(const TopoDS_Shape& s, std::vector<TopoDS_Shape>* out) {
         }
         if (n == 0) out->push_back(s);
     }
+}
+
+bool aabb_of(const TopoDS_Shape& s, double b[6]) {
+    if (s.IsNull()) return false;
+    Bnd_Box box;
+    box.SetGap(0.0);
+    BRepBndLib::Add(s, box);
+    if (box.IsVoid()) return false;
+    box.Get(b[0], b[1], b[2], b[3], b[4], b[5]);
+    return true;
+}
+
+bool aabb_disjoint(const double a[6], const double b[6], double slop) {
+    return a[3] < b[0] - slop || b[3] < a[0] - slop || a[4] < b[1] - slop || b[4] < a[1] - slop ||
+           a[5] < b[2] - slop || b[5] < a[2] - slop;
+}
+
+bool aabb_strictly_inside(const double inner[6], const double outer[6], double slop) {
+    return inner[0] >= outer[0] + slop && inner[1] >= outer[1] + slop && inner[2] >= outer[2] + slop &&
+           inner[3] <= outer[3] - slop && inner[4] <= outer[4] - slop && inner[5] <= outer[5] - slop;
 }
 
 bool aabb_of_box_solid(const TopoDS_Shape& s, double b[6]) {
@@ -468,6 +517,145 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
     if (flat.empty()) {
         out.shape = target;
         return out;
+    }
+    {
+        std::vector<TopoDS_Shape> tsolids;
+        explode_solids(target, &tsolids);
+        if (tsolids.size() > 8) {
+            struct ToolInfo {
+                TopoDS_Shape s;
+                double b[6]{};
+                bool aa_box = false;
+            };
+            std::vector<ToolInfo> tinfo;
+            tinfo.reserve(flat.size());
+            bool any_box = false;
+            for (const auto& t : flat) {
+                ToolInfo ti;
+                ti.s = t;
+                if (!aabb_of(t, ti.b)) continue;
+                double boxb[6];
+                ti.aa_box = aabb_of_box_solid(t, boxb);
+                if (ti.aa_box) {
+                    for (int i = 0; i < 6; ++i) ti.b[i] = boxb[i];
+                    any_box = true;
+                }
+                tinfo.push_back(ti);
+            }
+            if (!tinfo.empty()) {
+                BRep_Builder bb;
+                TopoDS_Compound kept;
+                bb.MakeCompound(kept);
+                int nkeep = 0;
+                std::vector<TopoDS_Shape> straddlers;
+                for (const auto& sol : tsolids) {
+                    double sb[6];
+                    if (!aabb_of(sol, sb)) {
+                        straddlers.push_back(sol);
+                        continue;
+                    }
+                    bool drop = false;
+                    bool hit = false;
+                    for (const auto& ti : tinfo) {
+                        if (any_box && ti.aa_box && aabb_strictly_inside(sb, ti.b, 1.0e-6)) {
+                            drop = true;
+                            break;
+                        }
+                        if (!aabb_disjoint(sb, ti.b, 1.0e-6)) hit = true;
+                    }
+                    if (drop) continue;
+                    if (!hit) {
+                        bb.Add(kept, sol);
+                        ++nkeep;
+                    } else {
+                        straddlers.push_back(sol);
+                    }
+                }
+                if (straddlers.empty()) {
+                    if (nkeep == 0) {
+                        out.shape = {};
+                        return out;
+                    }
+                    if (nkeep == 1) {
+                        for (TopExp_Explorer ex(kept, TopAbs_SOLID); ex.More(); ex.Next()) {
+                            out.shape = ex.Current();
+                            out.result.state = ResultState::Okay;
+                            return out;
+                        }
+                    }
+                    out.shape = kept;
+                    out.result.state = ResultState::Okay;
+                    return out;
+                }
+                if (straddlers.size() < tsolids.size()) {
+                    auto try_one = [](const TopoDS_Shape& a, const TopoDS_Shape& b,
+                                      double fuzzy) -> TopoDS_Shape {
+                        BRepAlgoAPI_Cut op;
+                        TopTools_ListOfShape args, tlist;
+                        args.Append(a);
+                        tlist.Append(b);
+                        op.SetArguments(args);
+                        op.SetTools(tlist);
+                        if (fuzzy > 0.0) op.SetFuzzyValue(fuzzy);
+                        op.Build();
+                        if (op.IsDone() && !op.Shape().IsNull() && HonestBoolean::usable(op.Shape()))
+                            return op.Shape();
+                        return {};
+                    };
+                    BRep_Builder mb;
+                    TopoDS_Compound mixed;
+                    mb.MakeCompound(mixed);
+                    int nout = 0;
+                    auto add_shape = [&](const TopoDS_Shape& s) {
+                        if (s.IsNull()) return;
+                        int ns = 0;
+                        for (TopExp_Explorer ex(s, TopAbs_SOLID); ex.More(); ex.Next()) {
+                            mb.Add(mixed, ex.Current());
+                            ++ns;
+                            ++nout;
+                        }
+                        if (ns == 0) {
+                            mb.Add(mixed, s);
+                            ++nout;
+                        }
+                    };
+                    if (nkeep > 0) add_shape(kept);
+                    for (const auto& sol : straddlers) {
+                        double sb[6];
+                        aabb_of(sol, sb);
+                        TopoDS_Shape acc = sol;
+                        for (const auto& ti : tinfo) {
+                            if (aabb_disjoint(sb, ti.b, 1.0e-6)) continue;
+                            TopoDS_Shape next = try_one(acc, ti.s, 0.0);
+                            if (next.IsNull()) next = try_one(acc, ti.s, 1.0e-5);
+                            if (next.IsNull()) {
+                                HonestBoolean hb = HonestBoolean::cut(acc, ti.s);
+                                if (!HonestBoolean::usable(hb.shape)) continue;
+                                next = hb.shape;
+                            }
+                            acc = next;
+                            if (acc.IsNull() || shape::count(acc).solids < 1) break;
+                            aabb_of(acc, sb);
+                        }
+                        if (!acc.IsNull() && shape::count(acc).solids >= 1) add_shape(acc);
+                    }
+                    if (nout == 0) {
+                        out.shape = {};
+                        return out;
+                    }
+                    if (nout == 1) {
+                        for (TopExp_Explorer ex(mixed, TopAbs_SOLID); ex.More(); ex.Next()) {
+                            out.shape = ex.Current();
+                            out.result.state = ResultState::Okay;
+                            return out;
+                        }
+                    }
+                    out.shape = mixed;
+                    out.result.state = ResultState::Okay;
+                    return out;
+                }
+            }
+        }
     }
     {
         double tb[6];
