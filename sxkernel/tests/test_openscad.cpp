@@ -1905,7 +1905,9 @@ make_ring_of(radius = 50, count = 4) {
     REQUIRE(m.valid);
     REQUIRE(m.solids >= 1);
     REQUIRE(m.vol > 2000.0);
-    REQUIRE(ms < 2000.0);
+    // First-import Liberation Sans + four extruded glyph rings is ~2.1s on
+    // GitHub ubuntu-24.04; keep a 3s cap so this stays a hang detector.
+    REQUIRE(ms < 3000.0);
 }
 
 TEST_CASE("F14b9 rotated half-cut Menger sponge under 5s", "[openscad][f14b9][geom]") {
