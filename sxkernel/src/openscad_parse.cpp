@@ -1209,7 +1209,6 @@ json vec_binop(const std::string& op, const json& a, const json& b) {
 std::string json_to_str(const json& j);
 
 json eval_builtin_call(const std::string& name, json args, const json& named) {
-    (void)named;
     if (!args.is_array()) args = json::array();
     auto num_at = [&](size_t i, double* o) -> bool {
         return i < args.size() && json_as_double(args[i], o);
@@ -1297,6 +1296,107 @@ json eval_builtin_call(const std::string& name, json args, const json& named) {
         if (args[0].is_array()) return static_cast<double>(args[0].size());
         if (args[0].is_string()) return static_cast<double>(args[0].get<std::string>().size());
         return json();
+    }
+    if (name == "search") {
+        auto search_eq = [](const json& a, const json& b) {
+            if (a.is_number() && b.is_number())
+                return std::abs(a.get<double>() - b.get<double>()) < 1e-12;
+            if (a.is_string() && b.is_string()) return a.get<std::string>() == b.get<std::string>();
+            if (a.is_boolean() && b.is_boolean()) return a.get<bool>() == b.get<bool>();
+            return a == b;
+        };
+        auto col_of = [](const json& row, int col) {
+            if (row.is_array()) {
+                if (col >= 0 && col < static_cast<int>(row.size())) return row[static_cast<size_t>(col)];
+                return json();
+            }
+            return row;
+        };
+        auto find_hits = [&](const json& needle, const json& table, int num_ret, int col) {
+            json hits = json::array();
+            const int cap = num_ret <= 0 ? 100000 : num_ret;
+            if (table.is_string()) {
+                const std::string t = table.get<std::string>();
+                std::string n;
+                if (needle.is_string())
+                    n = needle.get<std::string>();
+                else if (needle.is_number() || needle.is_boolean())
+                    n = json_to_str(needle);
+                else
+                    return hits;
+                if (n.empty()) return hits;
+                for (size_t i = 0; i + n.size() <= t.size(); ++i) {
+                    if (t.compare(i, n.size(), n) != 0) continue;
+                    hits.push_back(static_cast<double>(i));
+                    if (static_cast<int>(hits.size()) >= cap) break;
+                    if (n.size() > 1) continue;
+                }
+            } else if (table.is_array()) {
+                for (size_t i = 0; i < table.size(); ++i) {
+                    json cell = col_of(table[i], col);
+                    bool hit = search_eq(cell, needle);
+                    if (!hit && cell.is_string() && needle.is_string()) {
+                        const std::string& cs = cell.get<std::string>();
+                        const std::string& ns = needle.get<std::string>();
+                        hit = (cs == ns) || (ns.size() == 1 && cs.find(ns) != std::string::npos);
+                    }
+                    if (!hit) continue;
+                    hits.push_back(static_cast<double>(i));
+                    if (static_cast<int>(hits.size()) >= cap) break;
+                }
+            }
+            return hits;
+        };
+        if (args.size() < 2) return json::array();
+        json match = args[0];
+        json table = args[1];
+        int num_ret = 1;
+        int col = 0;
+        double tmp = 0;
+        if (args.size() > 2 && json_as_double(args[2], &tmp)) num_ret = static_cast<int>(std::lround(tmp));
+        if (args.size() > 3 && json_as_double(args[3], &tmp)) col = static_cast<int>(std::lround(tmp));
+        if (named.is_object()) {
+            if (named.contains("num_returns_per_match") && json_as_double(named["num_returns_per_match"], &tmp))
+                num_ret = static_cast<int>(std::lround(tmp));
+            if (named.contains("index_col_num") && json_as_double(named["index_col_num"], &tmp))
+                col = static_cast<int>(std::lround(tmp));
+        }
+        auto pack_one = [&](const json& needle) {
+            json hits = find_hits(needle, table, num_ret, col);
+            if (num_ret == 1) return hits;
+            return hits;
+        };
+        if (match.is_string() && table.is_string()) {
+            const std::string m = match.get<std::string>();
+            json out = json::array();
+            if (m.empty()) return out;
+            if (num_ret == 0 && m.size() == 1) return find_hits(match, table, 0, col);
+            for (unsigned char uc : m) {
+                json hits = find_hits(std::string(1, static_cast<char>(uc)), table, num_ret == 0 ? 0 : 1, col);
+                if (num_ret == 1) {
+                    if (hits.is_array() && !hits.empty()) out.push_back(hits[0]);
+                } else {
+                    out.push_back(std::move(hits));
+                }
+            }
+            return out;
+        }
+        if (match.is_array()) {
+            json out = json::array();
+            for (const auto& item : match) {
+                json hits = find_hits(item, table, num_ret == 0 ? 0 : num_ret, col);
+                if (num_ret == 1) {
+                    if (hits.is_array() && !hits.empty())
+                        out.push_back(hits[0]);
+                    else
+                        out.push_back(json::array());
+                } else {
+                    out.push_back(std::move(hits));
+                }
+            }
+            return out;
+        }
+        return pack_one(match);
     }
     return json();
 }
@@ -1898,6 +1998,17 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
                     if (self(self, c, var)) return true;
                 return false;
             };
+            auto if_uses_var = [&](auto&& self, const Node& nd, const std::string& var) -> bool {
+                if (var.empty()) return false;
+                if (nd.kind == Kind::If) {
+                    if (json_mentions_id(json_mentions_id, nd.args, var)) return true;
+                    if (!nd.condition.empty() && nd.condition.find(var) != std::string::npos)
+                        return true;
+                }
+                for (const auto& c : nd.children)
+                    if (self(self, c, var)) return true;
+                return false;
+            };
             auto invokes_children_mod = [&](auto&& self, const Node& nd, int depth) -> bool {
                 if (depth > 16) return false;
                 if (is_children_call(nd)) return true;
@@ -1933,6 +2044,7 @@ std::vector<Node> expand_body(const std::vector<Node>& nodes, ExpandCtx& ctx) {
                 (combine == "intersection" || combine == "common" || combine == "difference" ||
                  node_needs_fold(node_needs_fold, n) ||
                  invokes_children_mod(invokes_children_mod, n, 0) || range_non_scalar(vals) ||
+                 if_uses_var(if_uses_var, n, n.var) ||
                  (list_range && xform_uses_var(xform_uses_var, n, n.var)));
             if (unroll) {
                 std::vector<Node> parts;
@@ -2155,7 +2267,7 @@ void flatten_modules(Script& script) {
     std::function<void(const Node&, std::map<std::string, json>, std::vector<Node>*)> unroll_for =
         [&](const Node& n, std::map<std::string, json> env, std::vector<Node>* out) {
             if (n.kind == Kind::Empty) return;
-            if (n.kind == Kind::Group) {
+            if (n.kind == Kind::Group || n.kind == Kind::Union) {
                 for (const auto& c : n.children) unroll_for(c, env, out);
                 return;
             }

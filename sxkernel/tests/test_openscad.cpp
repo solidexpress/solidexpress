@@ -1485,3 +1485,241 @@ for (i = [-100:5:+100]) {
     REQUIRE(ms < 10000.0);
 }
 
+TEST_CASE("F14b7 hull flattens nested union and for", "[openscad][f14b7][geom]") {
+    Document u;
+    auto ru = import_openscad(u, R"(
+hull() {
+  union() {
+    cylinder(r = 5, h = 10);
+    translate([20, 0, 0]) cylinder(r = 5, h = 10);
+  }
+}
+)");
+    INFO(ru.message);
+    REQUIRE(ru.ok);
+    auto mu = measure_doc(u);
+    REQUIRE(mu.valid);
+    REQUIRE(mu.dx == Approx(30.0).margin(0.6));
+    REQUIRE(mu.dy == Approx(10.0).margin(0.6));
+    REQUIRE(mu.dz == Approx(10.0).margin(0.4));
+    REQUIRE(mu.vol > 2400.0);
+
+    Document f;
+    auto rf = import_openscad(f, R"(
+hull() {
+  for (x = [0, 20]) translate([x, 0, 0]) cylinder(r = 5, h = 10);
+}
+)");
+    INFO(rf.message);
+    REQUIRE(rf.ok);
+    auto mf = measure_doc(f);
+    REQUIRE(mf.valid);
+    REQUIRE(mf.dx == Approx(30.0).margin(0.6));
+    REQUIRE(mf.vol == Approx(mu.vol).margin(40.0));
+}
+
+TEST_CASE("F14b7 minkowski rotated cone plus cube is hull sum",
+          "[openscad][f14b7][minkowski]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+minkowski() {
+  rotate([0, 0, 45]) cylinder(d1 = 10, d2 = 0, h = 8, $fn = 4);
+  cube([2, 2, 2]);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    bool hull_sum = false;
+    for (const auto& t : r.minkowski.tiers)
+        if (t == "convex_hull_sum" || t == "cone_chamfer") hull_sum = true;
+    REQUIRE(hull_sum);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol > 50.0);
+    REQUIRE(m.vol < 800.0);
+    REQUIRE(m.dx < 30.0);
+    REQUIRE(m.dy < 30.0);
+}
+
+TEST_CASE("F14b7 batched multi-cut menger style is under 10s", "[openscad][f14b7][geom]") {
+    Document doc;
+    auto t0 = std::chrono::steady_clock::now();
+    auto r = import_openscad(doc, R"(
+difference() {
+  cube(30, center = true);
+  for (rot = [[0, 0, 0], [90, 0, 0], [0, 90, 0]])
+    rotate(rot)
+      for (t = [-1:1])
+        for (u = [-1:1])
+          if (t == 0 || u == 0)
+            translate([t * 10, u * 10, 0]) cube([10.1, 10.1, 31], center = true);
+}
+)");
+    auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                  .count();
+    INFO(r.message);
+    INFO("menger_ms=" << ms);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.vol > 4000.0);
+    REQUIRE(m.vol < 27000.0);
+    REQUIRE(ms < 10000.0);
+}
+
+TEST_CASE("F14b7 positional text size and centered extrude", "[openscad][f14b7][geom]") {
+    Document a;
+    auto ra = import_openscad(a, R"(
+linear_extrude(height = 1) text("AA", 6);
+)");
+    INFO(ra.message);
+    REQUIRE(ra.ok);
+    auto ma = measure_doc(a);
+    REQUIRE(ma.valid);
+
+    Document b;
+    auto rb = import_openscad(b, R"(
+linear_extrude(height = 1) text("AA", 10);
+)");
+    INFO(rb.message);
+    REQUIRE(rb.ok);
+    auto mb = measure_doc(b);
+    REQUIRE(mb.valid);
+    REQUIRE(ma.dx / mb.dx == Approx(0.6).margin(0.12));
+
+    Document c;
+    auto rc = import_openscad(c, R"(
+linear_extrude(height = 60, center = true)
+  text("A", size = 10, halign = "center", valign = "center");
+)");
+    INFO(rc.message);
+    REQUIRE(rc.ok);
+    auto mc = measure_doc(c);
+    REQUIRE(mc.valid);
+    REQUIRE(mc.z0 == Approx(-30.0).margin(1.5));
+    REQUIRE(mc.z1 == Approx(30.0).margin(1.5));
+    REQUIRE(std::abs(mc.x0 + mc.x1) < 5.0);
+    REQUIRE(std::abs(mc.y0 + mc.y1) < 5.0);
+}
+
+TEST_CASE("F14b7 search binds in module and file scope", "[openscad][f14b7][import]") {
+    Document file;
+    auto rf = import_openscad(file, R"(
+chars = "ABC";
+ids = search("C", chars);
+for (i = [0 : len(ids) - 1]) translate([ids[i] * 5, 0, 0]) cube(3);
+)");
+    INFO(rf.message);
+    REQUIRE(rf.ok);
+    auto mf = measure_doc(file);
+    REQUIRE(mf.valid);
+    REQUIRE(mf.vol == Approx(27.0).margin(1.0));
+    REQUIRE(mf.x0 == Approx(10.0).margin(0.4));
+
+    Document mod;
+    auto rm = import_openscad(mod, R"(
+module glyph(ch) {
+  ids = search(ch, "AB");
+  for (i = [0 : len(ids) - 1]) {
+    translate([ids[i] * 10, 0, 0]) cube(4);
+  }
+}
+glyph("B");
+)");
+    INFO(rm.message);
+    REQUIRE(rm.ok);
+    auto mm = measure_doc(mod);
+    REQUIRE(mm.valid);
+    REQUIRE(mm.vol == Approx(64.0).margin(2.0));
+    REQUIRE(mm.x0 == Approx(10.0).margin(0.4));
+}
+
+TEST_CASE("F14b7 empty group branches do not fail boolean", "[openscad][f14b7][import]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+mode = "assembled";
+union() {
+  cube(5);
+  if (0) cube(20);
+  if (mode == "parts") cube(9);
+  if (mode == "exploded") cube(8);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids == 1);
+    REQUIRE(m.vol == Approx(125.0).margin(2.0));
+}
+
+TEST_CASE("F14b7 non-uniform scale of cylinder and 3-way text intersection",
+          "[openscad][f14b7][geom]") {
+    Document sc;
+    auto rs = import_openscad(sc, R"(
+scale([1, 0.5]) cylinder(r = 10, h = 8, $fn = 24);
+)");
+    INFO(rs.message);
+    REQUIRE(rs.ok);
+    auto ms = measure_doc(sc);
+    INFO("scale_cyl dx=" << ms.dx << " dy=" << ms.dy << " dz=" << ms.dz << " vol=" << ms.vol);
+    REQUIRE(ms.valid);
+    REQUIRE(ms.vol == Approx(3.141592653589793 * 10.0 * 10.0 * 8.0 * 0.5).margin(80.0));
+    REQUIRE(ms.dy < ms.dx * 0.75);
+    REQUIRE(ms.dz == Approx(8.0).margin(0.4));
+
+    Document box;
+    auto rbx = import_openscad(box, "scale([1, 0.5]) cube([20, 20, 8]);");
+    INFO(rbx.message);
+    REQUIRE(rbx.ok);
+    auto mb = measure_doc(box);
+    REQUIRE(mb.dx == Approx(20.0).margin(0.4));
+    REQUIRE(mb.dy == Approx(10.0).margin(0.4));
+
+    Document geb;
+    auto rg = import_openscad(geb, R"(
+intersection() {
+  linear_extrude(height = 30, center = true)
+    text("G", size = 20, halign = "center", valign = "center");
+  rotate([90, 0, 0]) linear_extrude(height = 30, center = true)
+    text("E", size = 20, halign = "center", valign = "center");
+  rotate([90, 0, 90]) linear_extrude(height = 30, center = true)
+    text("B", size = 20, halign = "center", valign = "center");
+}
+)");
+    INFO(rg.message);
+    REQUIRE(rg.ok);
+    auto mg = measure_doc(geb);
+    REQUIRE(mg.valid);
+    REQUIRE(mg.solids >= 1);
+    REQUIRE(mg.vol > 50.0);
+}
+
+TEST_CASE("F14b7 rotate_extrude text and ring volume", "[openscad][f14b7][geom]") {
+    Document ring;
+    auto rr = import_openscad(ring, R"(
+rotate_extrude() translate([20, 0, 0]) square([4, 4]);
+)");
+    INFO(rr.message);
+    REQUIRE(rr.ok);
+    auto mr = measure_doc(ring);
+    REQUIRE(mr.valid);
+    const double expect = 3.141592653589793 * (24.0 * 24.0 - 20.0 * 20.0) * 4.0;
+    REQUIRE(mr.vol == Approx(expect).margin(40.0));
+
+    Document txt;
+    auto rt = import_openscad(txt, R"(
+rotate_extrude() text("  J", 8);
+)");
+    INFO(rt.message);
+    REQUIRE(rt.ok);
+    auto mt = measure_doc(txt);
+    REQUIRE(mt.valid);
+    REQUIRE(mt.solids >= 1);
+    REQUIRE(mt.vol > 50.0);
+    REQUIRE(mt.x0 < 0.0);
+    REQUIRE(mt.x1 > 0.0);
+    REQUIRE(std::abs(mt.x0 + mt.x1) < 8.0);
+}
+

@@ -139,6 +139,25 @@ Remaining official/real-world minkowski, offset, and control-flow gaps:
 - `text(halign, valign)` shifts to OpenSCAD cap-height alignment; 2D text is
   a planar profile; `rotate_extrude` revolves every face and unions.
 
+## Foundation-14b-7 parity pass
+
+- `hull()` recursively collects children of nested `union`/`group`/`for` so
+  `hull() { union() { … } }` matches a flat child list (analytic cylinder
+  samples, not a fused undersampled shell).
+- Minkowski of a transformed convex cone/polyhedron with a cube uses
+  convex `{a+b}` hull-sum instead of an AABB `box_kernel`.
+- Difference tools that are unions/`for` loops stay separate and cut in one
+  n-ary `BRepAlgoAPI_Cut` (Menger-style recursive holes).
+- `text()` positional args follow OpenSCAD order (`text, size, font, halign,
+  valign, spacing, …`); 2D text is a filled 5×7 glyph so
+  `linear_extrude(center=true)` and 3-way letter intersections work.
+- `search()` evaluates to a list and binds in module-local and file-scope
+  environments so `ids = search(…); for (i = [0:len(ids)-1])` works.
+- Empty conditional branches inside `group`/`union`/`difference` are skipped
+  instead of `boolean steps produced no geometry`.
+- Non-uniform `scale([sx,sy,sz])` NURBS-converts cylinders/circles before
+  `BRepBuilderAPI_GTransform`.
+
 ## Tests
 
 - Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` /

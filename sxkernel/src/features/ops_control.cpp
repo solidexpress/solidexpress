@@ -285,22 +285,28 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
             return op.Shape();
         return {};
     };
-    BRepAlgoAPI_Cut op;
-    TopTools_ListOfShape args, tlist;
-    args.Append(target);
-    for (const auto& t : tools) tlist.Append(t);
-    op.SetArguments(args);
-    op.SetTools(tlist);
-    op.Build();
-    if (op.IsDone() && !op.Shape().IsNull() && HonestBoolean::usable(op.Shape())) {
-        out.shape = op.Shape();
-        return out;
-    }
-    op.SetFuzzyValue(1.0e-5);
-    op.Build();
-    if (op.IsDone() && !op.Shape().IsNull() && HonestBoolean::usable(op.Shape())) {
-        out.shape = op.Shape();
-        return out;
+    auto nary_cut = [&](double fuzzy) -> TopoDS_Shape {
+        BRepAlgoAPI_Cut op;
+        TopTools_ListOfShape args, tlist;
+        args.Append(target);
+        for (const auto& t : tools) {
+            if (!t.IsNull()) tlist.Append(t);
+        }
+        if (tlist.IsEmpty()) return target;
+        op.SetArguments(args);
+        op.SetTools(tlist);
+        if (fuzzy > 0.0) op.SetFuzzyValue(fuzzy);
+        op.Build();
+        if (op.IsDone() && !op.Shape().IsNull() && HonestBoolean::usable(op.Shape()))
+            return op.Shape();
+        return {};
+    };
+    for (double fuzzy : {0.0, 1.0e-6, 1.0e-5, 1.0e-4, 1.0e-3}) {
+        TopoDS_Shape nary = nary_cut(fuzzy);
+        if (!nary.IsNull()) {
+            out.shape = nary;
+            return out;
+        }
     }
     TopoDS_Shape acc = target;
     for (const auto& t : tools) {

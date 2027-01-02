@@ -19,6 +19,7 @@
 #include <gp_Sphere.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_GTransform.hxx>
+#include <BRepBuilderAPI_NurbsConvert.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakePolygon.hxx>
@@ -116,6 +117,14 @@ TopoDS_Shape transform_shape(const TopoDS_Shape& s, const double m[16]) {
     const double sy = std::hypot(m[1], m[5], m[9]);
     const double sz = std::hypot(m[2], m[6], m[10]);
     const bool non_uniform = std::abs(sx - sy) > 1e-9 || std::abs(sy - sz) > 1e-9;
+    auto gtr_apply = [&](const TopoDS_Shape& src) -> TopoDS_Shape {
+        try {
+            BRepBuilderAPI_GTransform gtr(src, gtrsf_from_matrix(m), true);
+            return gtr.IsDone() ? gtr.Shape() : TopoDS_Shape{};
+        } catch (...) {
+            return {};
+        }
+    };
     try {
         if (!non_uniform) {
             bool uniform = false;
@@ -123,12 +132,19 @@ TopoDS_Shape transform_shape(const TopoDS_Shape& s, const double m[16]) {
             BRepBuilderAPI_Transform tr(s, rigid, true);
             return tr.IsDone() ? tr.Shape() : TopoDS_Shape{};
         }
-        BRepBuilderAPI_GTransform gtr(s, gtrsf_from_matrix(m), true);
-        return gtr.IsDone() ? gtr.Shape() : TopoDS_Shape{};
+        // Analytic cylinders/circles often "succeed" a non-uniform GTransform
+        // with a wrong bbox. Convert to NURBS first (OpenSCAD scale([sx,sy,sz])).
+        TopoDS_Shape nurbs = BRepBuilderAPI_NurbsConvert(s).Shape();
+        TopoDS_Shape out = gtr_apply(nurbs.IsNull() ? s : nurbs);
+        if (!out.IsNull()) return out;
+        out = gtr_apply(s);
+        if (!out.IsNull()) return out;
+        TopoDS_Shape copied = BRepBuilderAPI_Copy(s).Shape();
+        return gtr_apply(copied.IsNull() ? s : copied);
     } catch (...) {
         try {
-            BRepBuilderAPI_GTransform gtr(s, gtrsf_from_matrix(m), true);
-            return gtr.IsDone() ? gtr.Shape() : TopoDS_Shape{};
+            TopoDS_Shape nurbs = BRepBuilderAPI_NurbsConvert(s).Shape();
+            return gtr_apply(nurbs.IsNull() ? s : nurbs);
         } catch (...) {
             return {};
         }
