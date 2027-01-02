@@ -283,13 +283,20 @@ TopoDS_Shape transform_shape(const TopoDS_Shape& s, const double m[16]) {
                 return out;
             }
         }
+        auto fix_vol = [](TopoDS_Shape o) {
+            try {
+                if (!o.IsNull() && shape::volume(o) < 0.0) o.Reverse();
+            } catch (...) {
+            }
+            return o;
+        };
         TopoDS_Shape nurbs = BRepBuilderAPI_NurbsConvert(s).Shape();
         TopoDS_Shape out = gtr_apply(nurbs.IsNull() ? s : nurbs);
-        if (!out.IsNull()) return out;
+        if (!out.IsNull()) return fix_vol(out);
         out = gtr_apply(s);
-        if (!out.IsNull()) return out;
+        if (!out.IsNull()) return fix_vol(out);
         TopoDS_Shape copied = BRepBuilderAPI_Copy(s).Shape();
-        return gtr_apply(copied.IsNull() ? s : copied);
+        return fix_vol(gtr_apply(copied.IsNull() ? s : copied));
     } catch (...) {
         try {
             TopoDS_Shape out = gtr_apply(s);
@@ -1676,13 +1683,18 @@ bool apply_region_boolean(ApplyCtx& ctx) {
                 double f1 = 0, f2 = 0;
                 Handle(Geom_Curve) c = BRep_Tool::Curve(e, f1, f2);
                 if (c.IsNull()) continue;
-                gp_Pnt p1 = c->Value(f1);
-                gp_Pnt p2 = c->Value(f2);
-                p1.SetZ(0);
-                p2.SetZ(0);
-                if (p1.Distance(p2) < 1e-9) continue;
-                BRepBuilderAPI_MakeEdge mk(p1, p2);
-                if (mk.IsDone()) seq->Append(mk.Edge());
+                const int nseg = 24;
+                gp_Pnt prev = c->Value(f1);
+                prev.SetZ(0);
+                for (int k = 1; k <= nseg; ++k) {
+                    const double t = f1 + (f2 - f1) * static_cast<double>(k) / static_cast<double>(nseg);
+                    gp_Pnt p = c->Value(t);
+                    p.SetZ(0);
+                    if (prev.Distance(p) < 1e-9) continue;
+                    BRepBuilderAPI_MakeEdge mk(prev, p);
+                    if (mk.IsDone()) seq->Append(mk.Edge());
+                    prev = p;
+                }
             }
             if (!seq->IsEmpty()) {
                 Handle(TopTools_HSequenceOfShape) closed = new TopTools_HSequenceOfShape();

@@ -2,6 +2,17 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Foundation-14b-10 — OpenSCAD geometry parity pass X
+
+Cap explicit `$fn` faceting to `3..24` (analytic circle/cylinder above that, so
+`$fn=256` snap-box cylinders stay OCCT solids). Stop wrapping the whole
+document in an implicit `union()`; non-recursive module bodies of 2–32 children
+still fuse (recursive dumps stay sibling features). Convex pyramid ⊕ sphere uses
+`{a+b}` hull-sum. Half-space cuts clip convex leftovers at the plane. Analytic
+cone ⊕ ball rebuilds as a 24-gon frustum (no silent `keep_outer`,
+`HonestBoolean::usable` still gates `apply_boolean`). Catch2 `[openscad][f14b10]`.
+Branch `cursor/f14b10-openscad-parity-10-20270101`.
+
 ## Foundation-14b-9 — OpenSCAD geometry parity pass IX
 
 Cached TTF bytes/`stbtt_fontinfo` with chord-tolerance flattening; one

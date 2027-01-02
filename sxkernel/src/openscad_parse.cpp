@@ -2187,6 +2187,16 @@ std::vector<Node> expand_call(const Node& n, ExpandCtx& ctx) {
     ctx.nodes = inner.nodes;
     ctx.budget_warned = inner.budget_warned;
     ctx.rec_calls = inner.rec_calls;
+    // A module call is one CSG object: OpenSCAD unions the body. Do not wrap
+    // recursive expansions (F14b5 rec(12) must stay sibling features). Cap at
+    // 32 so a flat dump cannot become one giant fuse.
+    if (!recursive && body.size() >= 2 && body.size() <= 32) {
+        Node u;
+        u.kind = Kind::Union;
+        u.line = n.line;
+        u.children = std::move(body);
+        return {std::move(u)};
+    }
     return body;
 }
 

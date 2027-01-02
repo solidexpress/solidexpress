@@ -349,13 +349,16 @@ TopoDS_Shape build_primitive_feature(const json& p,
     auto pl = placement_from(p);
     if (kind == "box") return shape::make_box(a, b, c, pl);
     const int fn = static_cast<int>(std::lround(num_param(p, "fn", 0.0, env)));
+    // OpenSCAD $fn>24 means "smooth" — keep OCCT's analytic circle/cylinder.
+    // Only 3..24 is an intentional n-gon (triangle, hex, $fn=10 oval, …).
+    const bool faceted = fn >= 3 && fn <= 24;
     if (kind == "cylinder") {
-        if (fn >= 3) return shape::make_faceted_frustum(a, a, b, fn, pl);
+        if (faceted) return shape::make_faceted_frustum(a, a, b, fn, pl);
         return shape::make_cylinder(a, b, pl);
     }
     if (kind == "sphere") return shape::make_sphere(a, pl);
     if (kind == "cone") {
-        if (fn >= 3) return shape::make_faceted_frustum(a, b, c, fn, pl);
+        if (faceted) return shape::make_faceted_frustum(a, b, c, fn, pl);
         return shape::make_cone(a, b, c, pl);
     }
     if (kind == "torus") return shape::make_torus(a, b, pl);
@@ -379,7 +382,7 @@ TopoDS_Shape build_primitive_feature(const json& p,
         gp_Pnt o(pl.origin[0], pl.origin[1], pl.origin[2]);
         gp_Dir z(pl.z_dir[0], pl.z_dir[1], pl.z_dir[2]);
         gp_Dir x(pl.x_dir[0], pl.x_dir[1], pl.x_dir[2]);
-        if (fn >= 3) {
+        if (faceted) {
             gp_Dir y = z.Crossed(x);
             const double pi = 3.14159265358979323846;
             BRepBuilderAPI_MakePolygon poly;

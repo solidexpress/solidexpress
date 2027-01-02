@@ -1,5 +1,7 @@
 #include "ops.hpp"
 
+#include <BRepAdaptor_Curve.hxx>
+#include <BRepAdaptor_Surface.hxx>
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
@@ -8,10 +10,14 @@
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRep_Builder.hxx>
 #include <Bnd_Box.hxx>
+#include <GeomAbs_SurfaceType.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopTools_ListOfShape.hxx>
+#include <TopoDS.hxx>
 #include <TopoDS_Compound.hxx>
+#include <TopoDS_Edge.hxx>
+#include <TopoDS_Face.hxx>
 #include <TopAbs.hxx>
 
 #include <algorithm>
@@ -211,6 +217,7 @@ TopoDS_Shape unify_if_valid(const TopoDS_Shape& s) {
 void explode_solids(const TopoDS_Shape& s, std::vector<TopoDS_Shape>* out);
 bool aabb_of(const TopoDS_Shape& s, double b[6]);
 bool aabb_disjoint(const double a[6], const double b[6], double slop);
+bool aabb_strictly_inside(const double inner[6], const double outer[6], double slop);
 
 TopoDS_Shape nary_fuse(const std::vector<TopoDS_Shape>& live, double fuzzy) {
     if (live.empty()) return {};
@@ -273,6 +280,38 @@ HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
     bool fused_any = false;
     for (auto& kv : clusters) {
         auto& cl = kv.second;
+        if (cl.size() > 1) {
+            std::vector<char> drop(cl.size(), 0);
+            std::vector<double> cb(cl.size() * 6, 0.0);
+            std::vector<char> okb(cl.size(), 0);
+            for (size_t i = 0; i < cl.size(); ++i)
+                okb[i] = aabb_of(cl[i], &cb[i * 6]) ? 1 : 0;
+            for (size_t i = 0; i < cl.size(); ++i) {
+                if (!okb[i]) continue;
+                for (size_t j = 0; j < cl.size(); ++j) {
+                    if (i == j || !okb[j]) continue;
+                    if (aabb_strictly_inside(&cb[i * 6], &cb[j * 6], 1.0e-6)) {
+                        drop[i] = 1;
+                        break;
+                    }
+                    bool same = true;
+                    for (int k = 0; k < 6; ++k) {
+                        if (std::abs(cb[i * 6 + static_cast<size_t>(k)] -
+                                     cb[j * 6 + static_cast<size_t>(k)]) > 1.0e-4)
+                            same = false;
+                    }
+                    if (same && i > j) {
+                        drop[i] = 1;
+                        break;
+                    }
+                }
+            }
+            std::vector<TopoDS_Shape> slim;
+            slim.reserve(cl.size());
+            for (size_t i = 0; i < cl.size(); ++i)
+                if (!drop[i]) slim.push_back(cl[i]);
+            if (!slim.empty()) cl.swap(slim);
+        }
         if (cl.size() == 1) {
             parts.push_back(cl[0]);
             continue;
@@ -284,11 +323,34 @@ HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
         if (!nary.IsNull() && HonestBoolean::usable(nary)) {
             parts.push_back(cl.size() > 8 ? nary : unify_if_valid(nary));
         } else {
-            BRep_Builder b;
-            TopoDS_Compound c;
-            b.MakeCompound(c);
-            for (const auto& s : cl) b.Add(c, s);
-            parts.push_back(c);
+            TopoDS_Shape acc = cl[0];
+            bool ok = true;
+            for (size_t i = 1; i < cl.size(); ++i) {
+                TopoDS_Shape next;
+                HonestBoolean hb = HonestBoolean::fuse(acc, cl[i]);
+                if (HonestBoolean::usable(hb.shape)) next = hb.shape;
+                if (next.IsNull()) {
+                    for (double f : {1.0e-4, 1.0e-3, 1.0e-2}) {
+                        next = nary_fuse({acc, cl[i]}, f);
+                        if (!next.IsNull() && HonestBoolean::usable(next)) break;
+                        next = {};
+                    }
+                }
+                if (next.IsNull() || !HonestBoolean::usable(next)) {
+                    ok = false;
+                    break;
+                }
+                acc = next;
+            }
+            if (ok && HonestBoolean::usable(acc)) {
+                parts.push_back(cl.size() > 8 ? acc : unify_if_valid(acc));
+            } else {
+                BRep_Builder b;
+                TopoDS_Compound c;
+                b.MakeCompound(c);
+                for (const auto& s : cl) b.Add(c, s);
+                parts.push_back(c);
+            }
         }
     }
     if (parts.size() == 1) {
@@ -514,6 +576,12 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
     HonestBoolean out;
     std::vector<TopoDS_Shape> flat;
     for (const auto& t : tools) explode_solids(t, &flat);
+    for (auto& t : flat) {
+        try {
+            if (!t.IsNull() && shape::volume(t) < 0.0) t.Reverse();
+        } catch (...) {
+        }
+    }
     if (flat.empty()) {
         out.shape = target;
         return out;
@@ -759,6 +827,106 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
         acc = next;
         i = end;
     }
+    }
+    // Half-space box tools (z < 0 slab covering XY): clip leftovers the BOP missed.
+    if (!acc.IsNull()) {
+        double sb[6];
+        if (aabb_of(acc, sb)) {
+            for (const auto& t : flat) {
+                double tb[6];
+                if (!aabb_of(t, tb)) continue;
+                const bool covers_xy = tb[0] <= sb[0] + 1.0 && tb[1] <= sb[1] + 1.0 &&
+                                       tb[3] >= sb[3] - 1.0 && tb[4] >= sb[4] - 1.0;
+                if (!covers_xy) continue;
+                if (tb[5] < sb[5] - 1.0e-3 && tb[2] <= sb[2] + 1.0 && sb[2] < tb[5] - 1.0e-4) {
+                    const double pad = std::max(10.0, sb[5] - sb[2] + 2.0);
+                    const double zcut = tb[5];
+                    auto accept = [&](const TopoDS_Shape& cand) {
+                        if (cand.IsNull() || shape::count(cand).solids < 1) return false;
+                        if (!HonestBoolean::usable(cand)) return false;
+                        double cb[6];
+                        if (!aabb_of(cand, cb)) return false;
+                        if (cb[2] < zcut - 0.04 && cb[2] <= sb[2] + 1.0e-6) return false;
+                        acc = cand;
+                        aabb_of(acc, sb);
+                        return true;
+                    };
+                    try {
+                        std::string report;
+                        TopoDS_Shape healed = interop::heal_shape(acc, &report);
+                        if (!healed.IsNull() && shape::count(healed).solids >= 1) acc = healed;
+                    } catch (...) {
+                    }
+                    try {
+                        BRepPrimAPI_MakeBox keep(gp_Pnt(sb[0] - pad, sb[1] - pad, zcut),
+                                                 (sb[3] - sb[0]) + 2 * pad,
+                                                 (sb[4] - sb[1]) + 2 * pad,
+                                                 std::max(sb[5] - zcut, 1e-6) + pad);
+                        BRepAlgoAPI_Common common(acc, keep.Shape());
+                        if (common.IsDone() && accept(common.Shape())) continue;
+                    } catch (...) {
+                    }
+                    try {
+                        const double z0 = std::min(tb[2], sb[2]) - pad;
+                        const double z1 = zcut + 1.0e-3;
+                        BRepPrimAPI_MakeBox drop(gp_Pnt(sb[0] - pad, sb[1] - pad, z0),
+                                                 (sb[3] - sb[0]) + 2 * pad,
+                                                 (sb[4] - sb[1]) + 2 * pad,
+                                                 std::max(z1 - z0, 1e-6));
+                        BRepAlgoAPI_Cut cut;
+                        TopTools_ListOfShape args, tlist;
+                        args.Append(acc);
+                        tlist.Append(drop.Shape());
+                        cut.SetArguments(args);
+                        cut.SetTools(tlist);
+                        cut.SetFuzzyValue(1.0e-3);
+                        cut.Build();
+                        if (cut.IsDone() && accept(cut.Shape())) continue;
+                    } catch (...) {
+                    }
+                    // Convex polyhedron (minkowski hull-sum): drop vertices below
+                    // the plane and rebuild. BOP often no-ops when a spherical
+                    // sample cap sits on the cutter face.
+                    bool planar = true;
+                    for (TopExp_Explorer fx(acc, TopAbs_FACE); fx.More() && planar; fx.Next()) {
+                        try {
+                            BRepAdaptor_Surface surf(TopoDS::Face(fx.Current()));
+                            if (surf.GetType() != GeomAbs_Plane) planar = false;
+                        } catch (...) {
+                            planar = false;
+                        }
+                    }
+                    if (planar) {
+                        std::vector<gp_Pnt> keep_pts;
+                        auto consider = [&](const gp_Pnt& p) {
+                            if (p.Z() >= zcut - 1.0e-9) keep_pts.push_back(p);
+                        };
+                        for (TopExp_Explorer ex(acc, TopAbs_EDGE); ex.More(); ex.Next()) {
+                            try {
+                                BRepAdaptor_Curve c(TopoDS::Edge(ex.Current()));
+                                gp_Pnt p0 = c.Value(c.FirstParameter());
+                                gp_Pnt p1 = c.Value(c.LastParameter());
+                                consider(p0);
+                                consider(p1);
+                                const double z0e = p0.Z();
+                                const double z1e = p1.Z();
+                                if ((z0e - zcut) * (z1e - zcut) < 0.0) {
+                                    const double t = (zcut - z0e) / (z1e - z0e);
+                                    keep_pts.push_back(gp_Pnt(p0.X() + t * (p1.X() - p0.X()),
+                                                              p0.Y() + t * (p1.Y() - p0.Y()),
+                                                              zcut));
+                                }
+                            } catch (...) {
+                            }
+                        }
+                        if (keep_pts.size() >= 4) {
+                            TopoDS_Shape h = convex_hull_3d(keep_pts);
+                            if (!h.IsNull() && accept(h)) continue;
+                        }
+                    }
+                }
+            }
+        }
     }
     out.shape = acc;
     if (!out.shape.IsNull() && shape::count(out.shape).solids >= 1)

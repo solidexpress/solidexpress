@@ -174,6 +174,23 @@ Remaining official/real-world minkowski, offset, and control-flow gaps:
   n-ary `BRepAlgoAPI_Cut` of 219 bars hangs. Skip subshape naming on
   compounds with >64 solids so 3-level sponges finish in ~1 s.
 
+## Foundation-14b-10 parity pass
+
+- `$fn` on `circle` / `cylinder` / cone is a regular n-gon only for `3..24`.
+  `$fn=256` (and unset / `$fn=0`) keeps OCCT analytic geometry so Project-Box
+  `snap_box` cannot emit 256-edge polygon cylinders.
+- Document-level objects stay separate bodies. A *module* with 2–32 geometry
+  children is still one CSG union (shoji `roof3()`), without fusing GEB's four
+  colored top-level objects into a failing boolean.
+- Convex pyramid/hull ⊕ sphere lowers to `{a+b}` hull-sum (one solid) instead
+  of a 3d offset that grows an inner cavity. A covering z-slab cutter clips
+  convex leftovers by intersecting edges with the plane (BOP often no-ops on
+  a spherical sample cap). Analytic tapered cups ⊕ ball rebuild as 24-gon
+  frustums so XY grows uniformly. `apply_boolean` still refuses unusable
+  results; smaller solids are not discarded.
+- Recursive module expansion is not wrapped in `union()` so F14b5 `rec(12)`
+  stays sibling features.
+
 ## Tests
 
 - Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` /

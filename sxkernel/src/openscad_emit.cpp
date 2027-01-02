@@ -862,24 +862,10 @@ std::vector<json> emit_features(const std::vector<Node>& nodes) {
     if (steps.is_array()) {
         for (auto& s : steps) out.push_back(std::move(s));
     }
-    // Implicit OpenSCAD union of a few top-level objects (shoji roof). A
-    // recursive module can expand to thousands of sibling cubes — wrapping
-    // those in one n-ary fuse hangs OCCT (F14b5 rec(12)).
-    if (out.size() > 1 && out.size() <= 32) {
-        // Native If/For must stay on the timeline (F-09). Wrapping them in an
-        // implicit union hides the blocks from graph.timeline().
-        for (const auto& s : out) {
-            if (!s.is_object()) continue;
-            const std::string t = s.value("type", "");
-            if (t == "if_block" || t == "for_block") return out;
-        }
-        json fused = json{{"type", "boolean"},
-                          {"name", "union"},
-                          {"params", json{{"op", "fuse"}, {"steps", json::array()}}}};
-        fused["params"]["steps"] = json::array();
-        for (auto& s : out) fused["params"]["steps"].push_back(std::move(s));
-        return {std::move(fused)};
-    }
+    // Keep independent top-level objects as separate bodies. OpenSCAD's
+    // implicit union of a *module* body is applied during expand_call
+    // (2–32 children). Wrapping the whole document fused GEB's four
+    // colored objects into one failing boolean (F14b10).
     return out;
 }
 
