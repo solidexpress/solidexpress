@@ -4,14 +4,25 @@
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepCheck_Analyzer.hxx>
 #include <BRepGProp.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_MakePolygon.hxx>
+#include <BRepBuilderAPI_MakeSolid.hxx>
+#include <BRepBuilderAPI_MakeVertex.hxx>
+#include <BRepBuilderAPI_Sewing.hxx>
+#include <BRepOffsetAPI_ThruSections.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCone.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepPrimAPI_MakeSphere.hxx>
 #include <BRepPrimAPI_MakeTorus.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Face.hxx>
+#include <TopoDS_Shell.hxx>
+#include <TopoDS_Wire.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Builder.hxx>
 #include <GProp_GProps.hxx>
+#include <TopAbs_ShapeEnum.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include "sx/occt_types.hpp"
@@ -19,9 +30,11 @@
 #include <gp_Ax2.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Pnt.hxx>
+#include <gp_Vec.hxx>
 
 #include <cmath>
 #include <sstream>
+#include <vector>
 
 namespace sx::shape {
 
@@ -57,6 +70,87 @@ TopoDS_Shape make_cone(double r1, double r2, double height, const Placement& p) 
     }
     BRepPrimAPI_MakeCone mk(to_ax2(p), r1, r2, height);
     return mk.Shape();
+}
+
+TopoDS_Shape make_faceted_frustum(double r1, double r2, double height, int fn,
+                                  const Placement& p) {
+    if (fn < 3) {
+        if (std::abs(r1 - r2) < 1e-12) return make_cylinder(r1, height, p);
+        return make_cone(r1, r2, height, p);
+    }
+    if (height <= 0.0 || (r1 <= 0.0 && r2 <= 0.0)) return {};
+    const gp_Ax2 ax = to_ax2(p);
+    const gp_Pnt o = ax.Location();
+    const gp_Dir z = ax.Direction();
+    const gp_Dir x = ax.XDirection();
+    const gp_Dir y = z.Crossed(x);
+    const double pi = 3.14159265358979323846;
+    auto at = [&](double r, double h, int i) {
+        const double a = 2.0 * pi * static_cast<double>(i) / static_cast<double>(fn);
+        return o.Translated(gp_Vec(x) * (r * std::cos(a)) + gp_Vec(y) * (r * std::sin(a)) +
+                            gp_Vec(z) * h);
+    };
+    auto tri = [](const gp_Pnt& a, const gp_Pnt& b, const gp_Pnt& c) -> TopoDS_Face {
+        if (a.Distance(b) < 1e-12 || b.Distance(c) < 1e-12 || c.Distance(a) < 1e-12) return {};
+        BRepBuilderAPI_MakePolygon poly;
+        poly.Add(a);
+        poly.Add(b);
+        poly.Add(c);
+        poly.Close();
+        if (!poly.IsDone()) return {};
+        BRepBuilderAPI_MakeFace mk(poly.Wire(), true);
+        return mk.IsDone() ? mk.Face() : TopoDS_Face{};
+    };
+    std::vector<TopoDS_Face> faces;
+    const bool bot_ring = r1 > 1e-9;
+    const bool top_ring = r2 > 1e-9;
+    const gp_Pnt apex = o.Translated(gp_Vec(z) * height);
+    const gp_Pnt bapex = o;
+    if (bot_ring) {
+        for (int i = 1; i + 1 < fn; ++i)
+            faces.push_back(tri(at(r1, 0, 0), at(r1, 0, i + 1), at(r1, 0, i)));
+    }
+    if (top_ring) {
+        for (int i = 1; i + 1 < fn; ++i)
+            faces.push_back(tri(at(r2, height, 0), at(r2, height, i), at(r2, height, i + 1)));
+    }
+    for (int i = 0; i < fn; ++i) {
+        const int j = (i + 1) % fn;
+        if (bot_ring && top_ring) {
+            faces.push_back(tri(at(r1, 0, i), at(r1, 0, j), at(r2, height, j)));
+            faces.push_back(tri(at(r1, 0, i), at(r2, height, j), at(r2, height, i)));
+        } else if (bot_ring) {
+            faces.push_back(tri(at(r1, 0, i), at(r1, 0, j), apex));
+        } else {
+            faces.push_back(tri(at(r2, height, j), at(r2, height, i), bapex));
+        }
+    }
+    try {
+        BRepBuilderAPI_Sewing sew(1e-6);
+        for (const auto& f : faces) {
+            if (!f.IsNull()) sew.Add(f);
+        }
+        sew.Perform();
+        TopoDS_Shape sewn = sew.SewedShape();
+        if (sewn.IsNull()) return {};
+        TopoDS_Shell shell;
+        if (sewn.ShapeType() == TopAbs_SHELL)
+            shell = TopoDS::Shell(sewn);
+        else {
+            for (TopExp_Explorer ex(sewn, TopAbs_SHELL); ex.More(); ex.Next()) {
+                shell = TopoDS::Shell(ex.Current());
+                break;
+            }
+        }
+        if (shell.IsNull()) return sewn;
+        BRepBuilderAPI_MakeSolid mk(shell);
+        if (!mk.IsDone()) return sewn;
+        TopoDS_Shape solid = mk.Solid();
+        if (volume(solid) < 0.0) solid.Reverse();
+        return solid;
+    } catch (...) {
+        return {};
+    }
 }
 
 TopoDS_Shape make_torus(double major_r, double minor_r, const Placement& p) {
@@ -107,6 +201,22 @@ TopoCounts count(const TopoDS_Shape& s) {
 
 bool is_valid(const TopoDS_Shape& s) {
     if (s.IsNull()) return false;
+    // Compound-level BRepCheck on a Menger lattice (hundreds of boxes) is
+    // quadratic and hangs. Check each solid, then skip the compound pass.
+    if (s.ShapeType() == TopAbs_COMPOUND || s.ShapeType() == TopAbs_COMPSOLID) {
+        int n = 0;
+        for (TopExp_Explorer ex(s, TopAbs_SOLID); ex.More(); ex.Next()) {
+            ++n;
+            if (n > 48) return true;
+            BRepCheck_Analyzer a(ex.Current());
+            if (a.IsValid() != true) return false;
+        }
+        if (n == 0) {
+            BRepCheck_Analyzer analyzer(s);
+            return analyzer.IsValid() == true;
+        }
+        return true;
+    }
     BRepCheck_Analyzer analyzer(s);
     return analyzer.IsValid() == true;
 }

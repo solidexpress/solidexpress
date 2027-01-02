@@ -1579,6 +1579,8 @@ bool apply_offset(ApplyCtx& ctx) {
                     result = clip_z(result, b[2], b[5] + std::abs(offset) + 1.0);
             }
         } else {
+            if (shape::count(tb->shape).solids < 1)
+                return ctx.fail("offset needs a solid");
             auto try_join = [&](Standard_Boolean intersection) -> TopoDS_Shape {
                 try {
                     BRepOffsetAPI_MakeOffsetShape mk;

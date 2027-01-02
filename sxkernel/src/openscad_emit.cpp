@@ -180,13 +180,15 @@ json feat(const std::string& type, const std::string& name, json params) {
     return json{{"type", type}, {"name", name}, {"params", std::move(params)}};
 }
 
-json wrap_transform(json matrix, json children, const std::string& name, json color = json()) {
+json wrap_transform(json matrix, json children, const std::string& name, json color = json(),
+                    const std::string& combine = {}) {
     json steps = children.is_array() ? std::move(children) : json::array();
     if (steps.empty()) return json();
     json params;
     params["matrix"] = std::move(matrix);
     params["consume"] = true;
     params["steps"] = std::move(steps);
+    if (combine == "separate_bodies") params["combine"] = combine;
     if (!color.is_null() && !color.is_discarded()) params["color"] = std::move(color);
     return feat("transform", name, std::move(params));
 }
@@ -231,11 +233,56 @@ bool node_is_2d(const Node& n) {
     return false;
 }
 
+bool is_xform_kind(Kind k) {
+    return k == Kind::Translate || k == Kind::Rotate || k == Kind::Scale || k == Kind::Mirror ||
+           k == Kind::Multmatrix || k == Kind::Color;
+}
+
+void mark_leaf_tools(json& st) {
+    if (st.is_array()) {
+        for (auto& x : st) mark_leaf_tools(x);
+        return;
+    }
+    if (!st.is_object()) return;
+    const std::string t = st.value("type", "");
+    if (!st.contains("params") || !st["params"].is_object()) return;
+    if (t == "transform") {
+        st["params"]["combine"] = "separate_bodies";
+        if (st["params"].contains("steps")) mark_leaf_tools(st["params"]["steps"]);
+    } else if (t == "for_block") {
+        const std::string cur = st["params"].value("combine", std::string("union"));
+        if (cur != "intersection" && cur != "common" && cur != "difference" &&
+            cur != "cut_compound")
+            st["params"]["combine"] = "separate_bodies";
+        if (st["params"].contains("steps")) mark_leaf_tools(st["params"]["steps"]);
+    } else if (t == "if_block") {
+        st["params"]["combine"] = "separate_bodies";
+        if (st["params"].contains("then_steps")) mark_leaf_tools(st["params"]["then_steps"]);
+        if (st["params"].contains("else_steps")) mark_leaf_tools(st["params"]["else_steps"]);
+    } else if (t == "boolean" && st["params"].value("op", "") == "fuse" &&
+               st["params"].contains("steps")) {
+        mark_leaf_tools(st["params"]["steps"]);
+    }
+}
+
 void splice_emit(const Node& n, const std::string& combine, bool flatten_union, json& steps) {
     if (n.kind == Kind::Empty || n.kind == Kind::Assign) return;
     if (n.kind == Kind::Group || (flatten_union && n.kind == Kind::Union)) {
         for (const auto& c : n.children) splice_emit(c, combine, flatten_union, steps);
         return;
+    }
+    if (flatten_union && is_xform_kind(n.kind)) {
+        json leaves = json::array();
+        for (const auto& c : n.children) splice_emit(c, "union", true, leaves);
+        json e = emit_node(n, combine);
+        if (e.is_object() && e.value("type", "") == "transform" && e.contains("params") &&
+            e["params"].is_object()) {
+            e["params"]["steps"] = std::move(leaves);
+            e["params"]["combine"] = "separate_bodies";
+            mark_leaf_tools(e);
+            steps.push_back(std::move(e));
+            return;
+        }
     }
     Node copy = n;
     if (flatten_union && copy.kind == Kind::For) {
@@ -244,6 +291,7 @@ void splice_emit(const Node& n, const std::string& combine, bool flatten_union, 
             copy.args["combine"] = "separate_bodies";
     }
     json e = emit_node(copy, combine);
+    if (flatten_union) mark_leaf_tools(e);
     if (e.is_array()) {
         for (auto& x : e) steps.push_back(std::move(x));
     } else if (!e.is_null() && e.is_object()) {
@@ -384,7 +432,7 @@ json primitive_cyl(const Node& n) {
     if (center.is_null()) center = json(false);
     bool cen = center.is_boolean() ? center.get<bool>()
                                   : (center.is_number() && center.get<double>() != 0.0);
-    if (cen) {
+            if (cen) {
         if (h.is_number())
             params["origin"] = json::array({0, 0, -h.get<double>() * 0.5});
         else {
@@ -393,6 +441,8 @@ json primitive_cyl(const Node& n) {
             params["origin"] = json::array({0, 0, "=-(" + f + ")/2"});
         }
     }
+    json fn = n.args.contains("$fn") ? n.args["$fn"] : json();
+    if (!fn.is_null()) params["fn"] = as_param(fn);
     return feat("primitive", "cylinder", std::move(params));
 }
 
@@ -454,6 +504,11 @@ json emit_node(const Node& n, const std::string& combine_hint) {
         case Kind::Group:
         case Kind::Let:
             if (n.children.size() == 1) return emit_node(n.children[0], combine_hint);
+            if (combine_hint == "separate_bodies") {
+                json steps = emit_list(n.children, combine_hint);
+                return wrap_transform(ident_matrix(), std::move(steps), "group", json(),
+                                      combine_hint);
+            }
             return boolean_of("fuse", n.children, "group");
         case Kind::Assign:
             return json();
@@ -469,8 +524,11 @@ json emit_node(const Node& n, const std::string& combine_hint) {
             return primitive_circle(n);
         case Kind::Polygon: {
             json pts = n.args.contains("points") ? n.args["points"] : arg_or_pos(n, "points", 0);
+            json paths = n.args.contains("paths") ? n.args["paths"] : arg_or_pos(n, "paths", 1);
             pts = pts.is_null() ? json::array() : as_param(pts);
-            return feat("primitive", "polygon", json{{"kind", "polygon"}, {"points", pts}});
+            json params = json{{"kind", "polygon"}, {"points", pts}};
+            if (!paths.is_null()) params["paths"] = as_param(paths);
+            return feat("primitive", "polygon", std::move(params));
         }
         case Kind::Polyhedron: {
             json verts = n.args.contains("points") ? n.args["points"] : n.args.value("vertices", json::array());
@@ -509,6 +567,11 @@ json emit_node(const Node& n, const std::string& combine_hint) {
             return feat("text", "text", std::move(params));
         }
         case Kind::Union:
+            if (combine_hint == "separate_bodies") {
+                json steps = emit_list(n.children, combine_hint);
+                return wrap_transform(ident_matrix(), std::move(steps), "union", json(),
+                                      combine_hint);
+            }
             return boolean_of("fuse", n.children, "union");
         case Kind::Difference:
             return boolean_of("cut", n.children, "difference");
@@ -600,7 +663,8 @@ json emit_node(const Node& n, const std::string& combine_hint) {
         }
         case Kind::Translate: {
             json v = n.args.contains("v") ? n.args["v"] : arg_or_pos(n, "v", 0);
-            return wrap_transform(translate_matrix(v), emit_list(n.children, combine_hint), "translate");
+            return wrap_transform(translate_matrix(v), emit_list(n.children, combine_hint), "translate",
+                                  json(), combine_hint);
         }
         case Kind::Rotate: {
             json a = n.args.contains("a") ? n.args["a"] : arg_or_pos(n, "a", 0);
@@ -614,7 +678,8 @@ json emit_node(const Node& n, const std::string& combine_hint) {
                                               : (n.args.contains("v") ? n.args["v"] : arg_or_pos(n, "a", 0));
                 mat = rotate_matrix(v);
             }
-            return wrap_transform(mat, emit_list(n.children, combine_hint), "rotate");
+            return wrap_transform(mat, emit_list(n.children, combine_hint), "rotate", json(),
+                                  combine_hint);
         }
         case Kind::Resize: {
             json ns = n.args.contains("newsize") ? n.args["newsize"] : arg_or_pos(n, "newsize", 0);
@@ -628,6 +693,7 @@ json emit_node(const Node& n, const std::string& combine_hint) {
             params["auto"] = au;
             params["consume"] = true;
             params["steps"] = emit_list(n.children, combine_hint);
+            if (combine_hint == "separate_bodies") params["combine"] = combine_hint;
             return feat("transform", "resize", std::move(params));
         }
         case Kind::Projection: {
@@ -642,11 +708,13 @@ json emit_node(const Node& n, const std::string& combine_hint) {
         }
         case Kind::Scale: {
             json v = n.args.contains("v") ? n.args["v"] : arg_or_pos(n, "v", 0);
-            return wrap_transform(scale_matrix(v), emit_list(n.children, combine_hint), "scale");
+            return wrap_transform(scale_matrix(v), emit_list(n.children, combine_hint), "scale", json(),
+                                  combine_hint);
         }
         case Kind::Mirror: {
             json v = n.args.contains("v") ? n.args["v"] : arg_or_pos(n, "v", 0);
-            return wrap_transform(mirror_matrix(v), emit_list(n.children, combine_hint), "mirror");
+            return wrap_transform(mirror_matrix(v), emit_list(n.children, combine_hint), "mirror", json(),
+                                  combine_hint);
         }
         case Kind::Multmatrix: {
             json m = n.args.contains("m") ? n.args["m"] : arg_or_pos(n, "m", 0);
@@ -661,7 +729,8 @@ json emit_node(const Node& n, const std::string& combine_hint) {
                 }
             }
             while (flat.size() < 16) flat.push_back(0);
-            return wrap_transform(flat, emit_list(n.children, combine_hint), "multmatrix");
+            return wrap_transform(flat, emit_list(n.children, combine_hint), "multmatrix", json(),
+                                  combine_hint);
         }
         case Kind::Color: {
             json c = n.args.contains("c") ? n.args["c"] : arg_or_pos(n, "c", 0);
@@ -669,7 +738,8 @@ json emit_node(const Node& n, const std::string& combine_hint) {
             if (c.is_array() && c.size() >= 3) {
                 col = json::array({as_param(c[0]), as_param(c[1]), as_param(c[2])});
             }
-            return wrap_transform(ident_matrix(), emit_list(n.children, combine_hint), "color", col);
+            return wrap_transform(ident_matrix(), emit_list(n.children, combine_hint), "color", col,
+                                  combine_hint);
         }
         case Kind::LinearExtrude: {
             json h = n.args.contains("height") ? n.args["height"] : arg_or_pos(n, "height", 0);

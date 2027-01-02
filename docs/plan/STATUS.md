@@ -2,6 +2,16 @@
 
 Updated by agents on every merge. **Priority / what’s next:** [ROADMAP.md](ROADMAP.md). Task definitions: [implementation-plan.md](implementation-plan.md).
 
+## Foundation-14b-8 — OpenSCAD geometry parity pass VIII
+
+TrueType 2D `text()` (Liberation Sans Regular/Bold via vendored stb_truetype,
+holes, OpenSCAD size/advance/halign/valign); transformed `$fn` pyramid
+`{a+b}` Minkowski as a watertight solid; `search()` splits string matches
+against table rows; `polygon(points, paths)` faces with holes;
+`difference()` n-ary cut of leaf tools without pre-fusing. Catch2
+`[openscad][f14b8]`. Branch `cursor/f14b8-openscad-parity-8-20270101`.
+`SX_WALK_JOBS=2 ./tools/confirm_all.sh` → **`CONFIRM_EXIT:0`**.
+
 ## Foundation-14b-7 — OpenSCAD geometry parity pass VII
 
 Flatten `union`/`group`/`for` under `hull()` so nested loops keep analytic

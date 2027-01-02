@@ -75,6 +75,7 @@
 #include "sx/surface_ops.hpp"
 #include "sx/parameters.hpp"
 #include "sx/solver.hpp"
+#include "sx/variables.hpp"
 
 using nlohmann::json;
 
@@ -347,9 +348,16 @@ TopoDS_Shape build_primitive_feature(const json& p,
            c = num_param(p, "c", 10.0, env);
     auto pl = placement_from(p);
     if (kind == "box") return shape::make_box(a, b, c, pl);
-    if (kind == "cylinder") return shape::make_cylinder(a, b, pl);
+    const int fn = static_cast<int>(std::lround(num_param(p, "fn", 0.0, env)));
+    if (kind == "cylinder") {
+        if (fn >= 3) return shape::make_faceted_frustum(a, a, b, fn, pl);
+        return shape::make_cylinder(a, b, pl);
+    }
     if (kind == "sphere") return shape::make_sphere(a, pl);
-    if (kind == "cone") return shape::make_cone(a, b, c, pl);
+    if (kind == "cone") {
+        if (fn >= 3) return shape::make_faceted_frustum(a, b, c, fn, pl);
+        return shape::make_cone(a, b, c, pl);
+    }
     if (kind == "torus") return shape::make_torus(a, b, pl);
     if (kind == "square" || kind == "rect") {
         gp_Pnt o(pl.origin[0], pl.origin[1], pl.origin[2]);
@@ -381,18 +389,33 @@ TopoDS_Shape build_primitive_feature(const json& p,
     if (kind == "polygon") {
         json pts = p.contains("points") ? p["points"] : json::array();
         if (!pts.is_array() || pts.size() < 3) throw std::runtime_error("polygon needs 3+ points");
-        BRepBuilderAPI_MakePolygon poly;
-        for (const auto& pt : pts) {
-            if (!pt.is_array() || pt.size() < 2) continue;
-            double px = pt[0].is_number() ? pt[0].get<double>() : 0;
-            double py = pt[1].is_number() ? pt[1].get<double>() : 0;
-            poly.Add(gp_Pnt(px, py, 0));
+        auto pt_at = [&](int idx) -> gp_Pnt {
+            if (idx < 0 || idx >= static_cast<int>(pts.size())) return gp_Pnt(0, 0, 0);
+            const json& pt = pts[static_cast<size_t>(idx)];
+            if (!pt.is_array() || pt.size() < 2) return gp_Pnt(0, 0, 0);
+            return gp_Pnt(json_number(pt[0], env, 0.0), json_number(pt[1], env, 0.0), 0);
+        };
+        json paths = p.contains("paths") ? p["paths"] : json();
+        std::vector<std::vector<gp_Pnt>> loops;
+        if (paths.is_array() && !paths.empty()) {
+            for (const auto& path : paths) {
+                if (!path.is_array() || path.size() < 3) continue;
+                std::vector<gp_Pnt> loop;
+                for (const auto& ix : path) {
+                    const int k = static_cast<int>(std::lround(json_number(ix, env, -1.0)));
+                    loop.push_back(pt_at(k));
+                }
+                if (loop.size() >= 3) loops.push_back(std::move(loop));
+            }
         }
-        poly.Close();
-        if (!poly.IsDone()) throw std::runtime_error("polygon face failed");
-        BRepBuilderAPI_MakeFace face(poly.Wire(), true);
-        if (!face.IsDone()) throw std::runtime_error("polygon face failed");
-        return face.Face();
+        if (loops.empty()) {
+            std::vector<gp_Pnt> loop;
+            for (int i = 0; i < static_cast<int>(pts.size()); ++i) loop.push_back(pt_at(i));
+            loops.push_back(std::move(loop));
+        }
+        TopoDS_Shape face = feature_ops::planar_face_from_loops(loops);
+        if (face.IsNull()) throw std::runtime_error("polygon face failed");
+        return face;
     }
     throw std::runtime_error("unknown primitive kind: " + kind);
 }

@@ -3,8 +3,11 @@
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
+#include <BRepBndLib.hxx>
 #include <BRepCheck_Analyzer.hxx>
+#include <BRepPrimAPI_MakeBox.hxx>
 #include <BRep_Builder.hxx>
+#include <Bnd_Box.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopTools_ListOfShape.hxx>
@@ -12,8 +15,12 @@
 #include <TopAbs.hxx>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
+#include <vector>
+
+#include <gp_Pnt.hxx>
 
 #include "sx/bounded_fuzzy.hpp"
 #include "sx/exact_value.hpp"
@@ -80,10 +87,13 @@ void stamp_nested(Feature& child, const EntityId& parent, int iter, int index) {
 
 void collect_produced(const Feature& child, std::vector<EntityId>* produced) {
     if (!produced) return;
-    if (!child.output_body.is_null()) produced->push_back(child.output_body);
-    for (const auto& id : child.output_bodies) {
-        if (!id.is_null()) produced->push_back(id);
+    if (!child.output_bodies.empty()) {
+        for (const auto& id : child.output_bodies) {
+            if (!id.is_null()) produced->push_back(id);
+        }
+        return;
     }
+    if (!child.output_body.is_null()) produced->push_back(child.output_body);
 }
 
 json rewrite_formulas(json node, const std::string& var) {
@@ -266,11 +276,222 @@ HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
     return out;
 }
 
+void explode_solids(const TopoDS_Shape& s, std::vector<TopoDS_Shape>* out) {
+    if (!s.IsNull()) {
+        int n = 0;
+        for (TopExp_Explorer ex(s, TopAbs_SOLID); ex.More(); ex.Next()) {
+            out->push_back(ex.Current());
+            ++n;
+        }
+        if (n == 0) out->push_back(s);
+    }
+}
+
+bool aabb_of_box_solid(const TopoDS_Shape& s, double b[6]) {
+    if (s.IsNull()) return false;
+    const auto c = shape::count(s);
+    if (c.solids < 1 || c.faces > 8) return false;
+    Bnd_Box box;
+    box.SetGap(0.0);
+    BRepBndLib::Add(s, box);
+    if (box.IsVoid()) return false;
+    box.Get(b[0], b[1], b[2], b[3], b[4], b[5]);
+    const double vbox = (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
+    if (vbox <= 1e-12) return false;
+    double v = 0.0;
+    try {
+        v = std::abs(shape::volume(s));
+    } catch (...) {
+        return false;
+    }
+    return std::abs(v - vbox) <= 1.0e-3 * vbox + 1.0e-3;
+}
+
+void fill_uniform_axis(std::vector<double>* a, double a0, double a1, int n) {
+    a->clear();
+    if (n < 1) n = 1;
+    a->reserve(static_cast<size_t>(n) + 1);
+    for (int i = 0; i <= n; ++i)
+        a->push_back(a0 + (a1 - a0) * static_cast<double>(i) / static_cast<double>(n));
+}
+
+TopoDS_Shape cut_aabb_grid(const double tb[6], const std::vector<std::array<double, 6>>& tools) {
+    std::vector<double> xs = {tb[0], tb[3]};
+    std::vector<double> ys = {tb[1], tb[4]};
+    std::vector<double> zs = {tb[2], tb[5]};
+    for (const auto& t : tools) {
+        xs.push_back(std::max(tb[0], std::min(tb[3], t[0])));
+        xs.push_back(std::max(tb[0], std::min(tb[3], t[3])));
+        ys.push_back(std::max(tb[1], std::min(tb[4], t[1])));
+        ys.push_back(std::max(tb[1], std::min(tb[4], t[4])));
+        zs.push_back(std::max(tb[2], std::min(tb[5], t[2])));
+        zs.push_back(std::max(tb[2], std::min(tb[5], t[5])));
+    }
+    auto uniq = [](std::vector<double>& a) {
+        std::sort(a.begin(), a.end());
+        std::vector<double> b;
+        b.reserve(a.size());
+        for (double x : a) {
+            if (b.empty() || std::abs(x - b.back()) > 1e-4) b.push_back(x);
+        }
+        a.swap(b);
+    };
+    uniq(xs);
+    uniq(ys);
+    uniq(zs);
+    if (xs.size() < 2 || ys.size() < 2 || zs.size() < 2) return {};
+    int nx = static_cast<int>(xs.size()) - 1;
+    int ny = static_cast<int>(ys.size()) - 1;
+    int nz = static_cast<int>(zs.size()) - 1;
+    // Unique tool planes from nested 1.1*D bars explode the grid; fall back to
+    // a uniform lattice from the smallest cutter so Menger stays exact at 27³.
+    if (nx * ny * nz > 40000) {
+        const double spanx = tb[3] - tb[0];
+        const double spany = tb[4] - tb[1];
+        const double spanz = tb[5] - tb[2];
+        double smallest = std::min({spanx, spany, spanz});
+        for (const auto& t : tools) {
+            smallest = std::min({smallest, std::max(1e-6, t[3] - t[0]),
+                                 std::max(1e-6, t[4] - t[1]), std::max(1e-6, t[5] - t[2])});
+        }
+        auto bins = [&](double span) {
+            int n = std::max(1, static_cast<int>(std::lround(span / smallest)));
+            return std::min(n, 32);
+        };
+        fill_uniform_axis(&xs, tb[0], tb[3], bins(spanx));
+        fill_uniform_axis(&ys, tb[1], tb[4], bins(spany));
+        fill_uniform_axis(&zs, tb[2], tb[5], bins(spanz));
+        nx = static_cast<int>(xs.size()) - 1;
+        ny = static_cast<int>(ys.size()) - 1;
+        nz = static_cast<int>(zs.size()) - 1;
+    }
+    if (nx < 1 || ny < 1 || nz < 1) return {};
+    std::vector<char> keep(static_cast<size_t>(nx * ny * nz), 1);
+    auto id = [&](int i, int j, int k) {
+        return static_cast<size_t>((k * ny + j) * nx + i);
+    };
+    auto inside = [](const double b[6], double x, double y, double z) {
+        return x > b[0] - 1e-9 && x < b[3] + 1e-9 && y > b[1] - 1e-9 && y < b[4] + 1e-9 &&
+               z > b[2] - 1e-9 && z < b[5] + 1e-9;
+    };
+    for (int k = 0; k < nz; ++k) {
+        const double zc = 0.5 * (zs[static_cast<size_t>(k)] + zs[static_cast<size_t>(k + 1)]);
+        for (int j = 0; j < ny; ++j) {
+            const double yc = 0.5 * (ys[static_cast<size_t>(j)] + ys[static_cast<size_t>(j + 1)]);
+            for (int i = 0; i < nx; ++i) {
+                const double xc = 0.5 * (xs[static_cast<size_t>(i)] + xs[static_cast<size_t>(i + 1)]);
+                for (const auto& t : tools) {
+                    if (inside(t.data(), xc, yc, zc)) {
+                        keep[id(i, j, k)] = 0;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    std::vector<std::array<double, 6>> regions;
+    std::vector<char> used = keep;
+    for (int k = 0; k < nz; ++k) {
+        for (int j = 0; j < ny; ++j) {
+            for (int i = 0; i < nx; ++i) {
+                if (!used[id(i, j, k)]) continue;
+                int i1 = i;
+                while (i1 + 1 < nx && used[id(i1 + 1, j, k)]) ++i1;
+                int j1 = j;
+                bool grow_j = true;
+                while (grow_j && j1 + 1 < ny) {
+                    for (int ii = i; ii <= i1; ++ii) {
+                        if (!used[id(ii, j1 + 1, k)]) {
+                            grow_j = false;
+                            break;
+                        }
+                    }
+                    if (grow_j) ++j1;
+                }
+                int k1 = k;
+                bool grow_k = true;
+                while (grow_k && k1 + 1 < nz) {
+                    for (int jj = j; jj <= j1 && grow_k; ++jj) {
+                        for (int ii = i; ii <= i1; ++ii) {
+                            if (!used[id(ii, jj, k1 + 1)]) {
+                                grow_k = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (grow_k) ++k1;
+                }
+                for (int kk = k; kk <= k1; ++kk)
+                    for (int jj = j; jj <= j1; ++jj)
+                        for (int ii = i; ii <= i1; ++ii) used[id(ii, jj, kk)] = 0;
+                const double x0 = xs[static_cast<size_t>(i)];
+                const double y0 = ys[static_cast<size_t>(j)];
+                const double z0 = zs[static_cast<size_t>(k)];
+                const double x1 = xs[static_cast<size_t>(i1 + 1)];
+                const double y1 = ys[static_cast<size_t>(j1 + 1)];
+                const double z1 = zs[static_cast<size_t>(k1 + 1)];
+                if (x1 - x0 < 1e-12 || y1 - y0 < 1e-12 || z1 - z0 < 1e-12) continue;
+                regions.push_back({x0, y0, z0, x1, y1, z1});
+            }
+        }
+    }
+    if (regions.empty()) return {};
+    BRep_Builder bb;
+    TopoDS_Compound compound;
+    bb.MakeCompound(compound);
+    int nbox = 0;
+    for (const auto& r : regions) {
+        try {
+            TopoDS_Shape box = BRepPrimAPI_MakeBox(gp_Pnt(r[0], r[1], r[2]), r[3] - r[0],
+                                                   r[4] - r[1], r[5] - r[2])
+                                   .Shape();
+            if (box.IsNull()) continue;
+            bb.Add(compound, box);
+            ++nbox;
+        } catch (...) {
+        }
+    }
+    if (nbox == 0) return {};
+    if (nbox == 1) {
+        for (TopExp_Explorer ex(compound, TopAbs_SOLID); ex.More(); ex.Next()) return ex.Current();
+        return compound;
+    }
+    // Do not fuse remaining voxels: OCCT BOP/naming on a Menger lattice hangs.
+    // A compound of the leftover boxes has the same occupancy as the sponge.
+    return compound;
+}
+
 HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shape>& tools) {
     HonestBoolean out;
-    if (tools.empty()) {
+    std::vector<TopoDS_Shape> flat;
+    for (const auto& t : tools) explode_solids(t, &flat);
+    if (flat.empty()) {
         out.shape = target;
         return out;
+    }
+    {
+        double tb[6];
+        if (aabb_of_box_solid(target, tb) && flat.size() >= 8) {
+            std::vector<std::array<double, 6>> ab;
+            ab.reserve(flat.size());
+            bool ok = true;
+            for (const auto& t : flat) {
+                double b[6];
+                if (!aabb_of_box_solid(t, b)) {
+                    ok = false;
+                    break;
+                }
+                ab.push_back({b[0], b[1], b[2], b[3], b[4], b[5]});
+            }
+            if (ok) {
+                TopoDS_Shape g = cut_aabb_grid(tb, ab);
+                if (!g.IsNull() && shape::count(g).solids >= 1) {
+                    out.shape = g;
+                    out.result.state = ResultState::Okay;
+                    return out;
+                }
+            }
+        }
     }
     auto try_cut = [](const TopoDS_Shape& a, const TopoDS_Shape& b, double fuzzy) -> TopoDS_Shape {
         BRepAlgoAPI_Cut op;
@@ -285,14 +506,15 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
             return op.Shape();
         return {};
     };
-    auto nary_cut = [&](double fuzzy) -> TopoDS_Shape {
+    auto cut_group = [&](const TopoDS_Shape& base, size_t begin, size_t end,
+                         double fuzzy) -> TopoDS_Shape {
         BRepAlgoAPI_Cut op;
         TopTools_ListOfShape args, tlist;
-        args.Append(target);
-        for (const auto& t : tools) {
-            if (!t.IsNull()) tlist.Append(t);
+        args.Append(base);
+        for (size_t i = begin; i < end; ++i) {
+            if (!flat[i].IsNull()) tlist.Append(flat[i]);
         }
-        if (tlist.IsEmpty()) return target;
+        if (tlist.IsEmpty()) return base;
         op.SetArguments(args);
         op.SetTools(tlist);
         if (fuzzy > 0.0) op.SetFuzzyValue(fuzzy);
@@ -301,28 +523,54 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
             return op.Shape();
         return {};
     };
-    for (double fuzzy : {0.0, 1.0e-6, 1.0e-5, 1.0e-4, 1.0e-3}) {
-        TopoDS_Shape nary = nary_cut(fuzzy);
-        if (!nary.IsNull()) {
-            out.shape = nary;
-            return out;
+    // Overlapping n-ary tools (Menger bars) make one BOP hang. Axis-aligned
+    // box cutters are subtracted one at a time — no tool pre-fuse.
+    bool box_tools = !flat.empty();
+    for (const auto& t : flat) {
+        const auto c = shape::count(t);
+        if (c.solids < 1 || c.faces > 8) {
+            box_tools = false;
+            break;
         }
     }
+    constexpr size_t kBatch = 8;
     TopoDS_Shape acc = target;
-    for (const auto& t : tools) {
-        HonestBoolean hb = HonestBoolean::cut(acc, t);
-        if (!HonestBoolean::usable(hb.shape)) {
-            TopoDS_Shape retry = try_cut(acc, t, 1.0e-4);
-            if (retry.IsNull()) retry = try_cut(acc, t, 1.0e-3);
-            if (retry.IsNull()) {
-                // Degenerate / non-intersecting tool: skip it instead of
-                // aborting the whole for_block / compound cut.
-                continue;
+    if (box_tools) {
+        for (const auto& t : flat) {
+            TopoDS_Shape next = try_cut(acc, t, 0.0);
+            if (next.IsNull()) next = try_cut(acc, t, 1.0e-5);
+            if (next.IsNull()) {
+                HonestBoolean hb = HonestBoolean::cut(acc, t);
+                if (!HonestBoolean::usable(hb.shape)) continue;
+                next = hb.shape;
             }
-            hb.shape = retry;
+            acc = next;
         }
-        acc = hb.shape;
-        out = hb;
+    } else {
+    for (size_t i = 0; i < flat.size();) {
+        const size_t end = std::min(flat.size(), i + kBatch);
+        TopoDS_Shape next;
+        for (double fuzzy : {0.0, 1.0e-6, 1.0e-5, 1.0e-4, 1.0e-3}) {
+            next = cut_group(acc, i, end, fuzzy);
+            if (!next.IsNull()) break;
+        }
+        if (next.IsNull()) {
+            next = acc;
+            for (size_t j = i; j < end; ++j) {
+                HonestBoolean hb = HonestBoolean::cut(next, flat[j]);
+                if (!HonestBoolean::usable(hb.shape)) {
+                    TopoDS_Shape retry = try_cut(next, flat[j], 1.0e-4);
+                    if (retry.IsNull()) retry = try_cut(next, flat[j], 1.0e-3);
+                    if (retry.IsNull()) continue;
+                    next = retry;
+                } else {
+                    next = hb.shape;
+                }
+            }
+        }
+        acc = next;
+        i = end;
+    }
     }
     out.shape = acc;
     if (!out.shape.IsNull() && shape::count(out.shape).solids >= 1)
@@ -456,6 +704,20 @@ bool apply_if_block(ApplyCtx& ctx) {
         if (ctx.doc.body(ctx.feature.output_body)) ctx.doc.remove_body(ctx.feature.output_body);
         return true;
     }
+    const std::string combine = ctx.feature.params.value("combine", std::string("union"));
+    if (combine == "separate_bodies") {
+        ctx.feature.output_bodies.clear();
+        for (size_t i = 0; i < shapes.size(); ++i) {
+            EntityId bid = EntityId::from_key(ctx.feature.id.str() + "#if/" + std::to_string(i));
+            put_body(ctx.doc, bid, shapes[i],
+                     ctx.feature.name + " [" + std::to_string(i + 1) + "]");
+            ctx.feature.output_bodies.push_back(bid);
+        }
+        if (!ctx.feature.output_bodies.empty())
+            ctx.feature.output_body = ctx.feature.output_bodies.front();
+        drop_bodies(ctx.doc, produced, ctx.feature.output_body);
+        return true;
+    }
     HonestBoolean hb = fuse_many(shapes);
     if (shapes.size() > 1 && !HonestBoolean::usable(hb.shape))
         return ctx.fail("if_block combine failed");
@@ -524,15 +786,16 @@ bool apply_for_block(ApplyCtx& ctx) {
         ctx.feature.output_bodies.clear();
         for (const auto& ids : per_iter) {
             auto sh = iter_shapes(ids);
-            if (sh.empty()) continue;
-            HonestBoolean hb = fuse_many(sh);
-            TopoDS_Shape s = sh.size() == 1 ? sh[0] : hb.shape;
-            if (s.IsNull()) continue;
-            EntityId bid = EntityId::from_key(ctx.feature.id.str() + "#iter/" +
-                                              std::to_string(static_cast<int>(ctx.feature.output_bodies.size())));
-            put_body(ctx.doc, bid, s, ctx.feature.name + " [" +
-                                         std::to_string(ctx.feature.output_bodies.size() + 1) + "]");
-            ctx.feature.output_bodies.push_back(bid);
+            for (const auto& s : sh) {
+                if (s.IsNull()) continue;
+                EntityId bid = EntityId::from_key(
+                    ctx.feature.id.str() + "#iter/" +
+                    std::to_string(static_cast<int>(ctx.feature.output_bodies.size())));
+                put_body(ctx.doc, bid, s,
+                         ctx.feature.name + " [" +
+                             std::to_string(ctx.feature.output_bodies.size() + 1) + "]");
+                ctx.feature.output_bodies.push_back(bid);
+            }
         }
         if (!ctx.feature.output_bodies.empty()) {
             ctx.feature.output_body = ctx.feature.output_bodies.front();

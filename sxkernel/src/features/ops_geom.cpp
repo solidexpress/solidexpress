@@ -65,6 +65,7 @@
 #include <set>
 #include <vector>
 
+#include "sx/interop.hpp"
 #include "sx/shape_utils.hpp"
 #include "sx/variables.hpp"
 
@@ -125,6 +126,26 @@ TopoDS_Shape transform_shape(const TopoDS_Shape& s, const double m[16]) {
             return {};
         }
     };
+    auto has_round = [](const TopoDS_Shape& src) {
+        for (TopExp_Explorer fx(src, TopAbs_FACE); fx.More(); fx.Next()) {
+            try {
+                BRepAdaptor_Surface surf(TopoDS::Face(fx.Current()));
+                const GeomAbs_SurfaceType ty = surf.GetType();
+                if (ty == GeomAbs_Cylinder || ty == GeomAbs_Cone || ty == GeomAbs_Sphere ||
+                    ty == GeomAbs_Torus)
+                    return true;
+            } catch (...) {
+            }
+        }
+        for (TopExp_Explorer ex(src, TopAbs_EDGE); ex.More(); ex.Next()) {
+            try {
+                BRepAdaptor_Curve c(TopoDS::Edge(ex.Current()));
+                if (c.GetType() == GeomAbs_Circle) return true;
+            } catch (...) {
+            }
+        }
+        return false;
+    };
     try {
         if (!non_uniform) {
             bool uniform = false;
@@ -132,8 +153,12 @@ TopoDS_Shape transform_shape(const TopoDS_Shape& s, const double m[16]) {
             BRepBuilderAPI_Transform tr(s, rigid, true);
             return tr.IsDone() ? tr.Shape() : TopoDS_Shape{};
         }
-        // Analytic cylinders/circles often "succeed" a non-uniform GTransform
-        // with a wrong bbox. Convert to NURBS first (OpenSCAD scale([sx,sy,sz])).
+        // Faceted pyramids / boxes GTransform in place. Analytic cylinders
+        // need a NURBS convert or the bbox can stay unscaled.
+        if (!has_round(s)) {
+            TopoDS_Shape out = gtr_apply(s);
+            if (!out.IsNull()) return out;
+        }
         TopoDS_Shape nurbs = BRepBuilderAPI_NurbsConvert(s).Shape();
         TopoDS_Shape out = gtr_apply(nurbs.IsNull() ? s : nurbs);
         if (!out.IsNull()) return out;
@@ -143,6 +168,8 @@ TopoDS_Shape transform_shape(const TopoDS_Shape& s, const double m[16]) {
         return gtr_apply(copied.IsNull() ? s : copied);
     } catch (...) {
         try {
+            TopoDS_Shape out = gtr_apply(s);
+            if (!out.IsNull()) return out;
             TopoDS_Shape nurbs = BRepBuilderAPI_NurbsConvert(s).Shape();
             return gtr_apply(nurbs.IsNull() ? s : nurbs);
         } catch (...) {
@@ -248,23 +275,34 @@ std::vector<Face3> hull3(const std::vector<V3>& pts) {
     const int n = static_cast<int>(pts.size());
     if (n < 4) return faces;
     int i0 = 0, i1 = 1, i2 = 2, i3 = 3;
-    V3 nrm = cross3(sub3(pts[i1], pts[i0]), sub3(pts[i2], pts[i0]));
-    if (std::abs(dot3(nrm, sub3(pts[i3], pts[i0]))) < 1e-12) {
-        for (int k = 3; k < n; ++k) {
-            if (std::abs(dot3(nrm, sub3(pts[k], pts[i0]))) > 1e-12) {
-                i3 = k;
-                break;
+    double best_vol = -1.0;
+    const int cap = std::min(n, 28);
+    for (int a = 0; a < cap; ++a) {
+        for (int b = a + 1; b < cap; ++b) {
+            for (int c = b + 1; c < cap; ++c) {
+                V3 nrm0 = cross3(sub3(pts[b], pts[a]), sub3(pts[c], pts[a]));
+                for (int d = c + 1; d < n; ++d) {
+                    const double v = std::abs(dot3(nrm0, sub3(pts[d], pts[a])));
+                    if (v > best_vol) {
+                        best_vol = v;
+                        i0 = a;
+                        i1 = b;
+                        i2 = c;
+                        i3 = d;
+                    }
+                }
             }
         }
     }
+    V3 nrm = cross3(sub3(pts[i1], pts[i0]), sub3(pts[i2], pts[i0]));
     if (dot3(nrm, sub3(pts[i3], pts[i0])) > 0) std::swap(i2, i3);
     faces.push_back({i0, i1, i2});
     faces.push_back({i0, i3, i1});
     faces.push_back({i0, i2, i3});
     faces.push_back({i1, i3, i2});
     auto visible = [&](const Face3& f, int pi) {
-        V3 n = cross3(sub3(pts[f.b], pts[f.a]), sub3(pts[f.c], pts[f.a]));
-        return dot3(n, sub3(pts[pi], pts[f.a])) > 1e-12;
+        V3 nrmf = cross3(sub3(pts[f.b], pts[f.a]), sub3(pts[f.c], pts[f.a]));
+        return dot3(nrmf, sub3(pts[pi], pts[f.a])) > 1e-8;
     };
     for (int pi = 0; pi < n; ++pi) {
         if (pi == i0 || pi == i1 || pi == i2 || pi == i3) continue;
@@ -511,7 +549,7 @@ std::vector<gp_Pnt> unique_hull_vertices(const std::vector<gp_Pnt>& pts) {
     for (const auto& v : p) {
         bool dup = false;
         for (const auto& u : uniq) {
-            if (std::hypot(v.x - u.x, v.y - u.y, v.z - u.z) < 1e-9) {
+            if (std::hypot(v.x - u.x, v.y - u.y, v.z - u.z) < 1e-6) {
                 dup = true;
                 break;
             }
@@ -687,6 +725,118 @@ TopoDS_Shape combine_planar_profiles(const std::vector<TopoDS_Shape>& faces) {
     return planar_xy_boolean("union", faces);
 }
 
+namespace {
+
+double loop_signed_area(const std::vector<gp_Pnt>& p) {
+    double a = 0;
+    const size_t n = p.size();
+    for (size_t i = 0; i < n; ++i) {
+        const gp_Pnt& b = p[(i + 1) % n];
+        a += p[i].X() * b.Y() - b.X() * p[i].Y();
+    }
+    return 0.5 * a;
+}
+
+bool loop_contains(const std::vector<gp_Pnt>& poly, double x, double y) {
+    bool in = false;
+    const size_t n = poly.size();
+    for (size_t i = 0, j = n - 1; i < n; j = i++) {
+        const double yi = poly[i].Y(), yj = poly[j].Y();
+        const double xi = poly[i].X(), xj = poly[j].X();
+        if (((yi > y) != (yj > y)) &&
+            (x < (xj - xi) * (y - yi) / (yj - yi + 1e-30) + xi))
+            in = !in;
+    }
+    return in;
+}
+
+TopoDS_Wire loop_wire(const std::vector<gp_Pnt>& pts, bool reverse) {
+    BRepBuilderAPI_MakePolygon poly;
+    if (reverse) {
+        for (int i = static_cast<int>(pts.size()) - 1; i >= 0; --i)
+            poly.Add(pts[static_cast<size_t>(i)]);
+    } else {
+        for (const auto& p : pts) poly.Add(p);
+    }
+    poly.Close();
+    if (!poly.IsDone()) return {};
+    return poly.Wire();
+}
+
+}  // namespace
+
+TopoDS_Shape planar_face_from_loops(const std::vector<std::vector<gp_Pnt>>& loops) {
+    struct L {
+        std::vector<gp_Pnt> pts;
+        double area = 0;
+        int parent = -1;
+    };
+    std::vector<L> ls;
+    for (const auto& lp : loops) {
+        if (lp.size() < 3) continue;
+        L x;
+        x.pts = lp;
+        x.area = loop_signed_area(lp);
+        ls.push_back(std::move(x));
+    }
+    if (ls.empty()) return {};
+    for (size_t i = 0; i < ls.size(); ++i) {
+        double cx = 0, cy = 0;
+        for (const auto& p : ls[i].pts) {
+            cx += p.X();
+            cy += p.Y();
+        }
+        cx /= static_cast<double>(ls[i].pts.size());
+        cy /= static_cast<double>(ls[i].pts.size());
+        int parent = -1;
+        double best = 1e300;
+        for (size_t j = 0; j < ls.size(); ++j) {
+            if (i == j) continue;
+            if (std::abs(ls[j].area) <= std::abs(ls[i].area) + 1e-12) continue;
+            if (!loop_contains(ls[j].pts, cx, cy)) continue;
+            const double a = std::abs(ls[j].area);
+            if (a < best) {
+                best = a;
+                parent = static_cast<int>(j);
+            }
+        }
+        ls[i].parent = parent;
+    }
+    std::vector<TopoDS_Shape> faces;
+    for (size_t i = 0; i < ls.size(); ++i) {
+        if (ls[i].parent >= 0) continue;
+        const double oa = ls[i].area;
+        TopoDS_Wire ow = loop_wire(ls[i].pts, oa < 0);
+        if (ow.IsNull()) continue;
+        const gp_Pln pln(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1));
+        BRepBuilderAPI_MakeFace mk(pln, ow);
+        if (!mk.IsDone()) {
+            BRepBuilderAPI_MakeFace mk2(ow, true);
+            if (!mk2.IsDone()) continue;
+            for (size_t j = 0; j < ls.size(); ++j) {
+                if (ls[j].parent != static_cast<int>(i)) continue;
+                const double ha = ls[j].area;
+                TopoDS_Wire hw = loop_wire(ls[j].pts, ha > 0);
+                if (!hw.IsNull()) mk2.Add(hw);
+            }
+            if (mk2.IsDone() && !mk2.Face().IsNull()) faces.push_back(mk2.Face());
+            continue;
+        }
+        for (size_t j = 0; j < ls.size(); ++j) {
+            if (ls[j].parent != static_cast<int>(i)) continue;
+            const double ha = ls[j].area;
+            // Outer is forced CCW; holes must be CW (opposite), independent
+            // of the source winding (TTF vs OpenSCAD polygon).
+            TopoDS_Wire hw = loop_wire(ls[j].pts, ha > 0);
+            if (!hw.IsNull()) mk.Add(hw);
+        }
+        if (mk.IsDone() && !mk.Face().IsNull()) faces.push_back(mk.Face());
+    }
+    if (faces.empty()) return {};
+    if (faces.size() == 1) return faces[0];
+    return planar_xy_boolean("union", faces);
+}
+
 TopoDS_Shape convex_hull_2d(const std::vector<gp_Pnt>& pts) {
     std::vector<V2> p;
     p.reserve(pts.size());
@@ -716,7 +866,7 @@ TopoDS_Shape convex_hull_3d(const std::vector<gp_Pnt>& pts) {
     for (const auto& v : p) {
         bool dup = false;
         for (const auto& u : uniq) {
-            if (std::hypot(v.x - u.x, v.y - u.y, v.z - u.z) < 1e-9) {
+            if (std::hypot(v.x - u.x, v.y - u.y, v.z - u.z) < 1e-6) {
                 dup = true;
                 break;
             }
@@ -741,7 +891,10 @@ TopoDS_Shape convex_hull_3d(const std::vector<gp_Pnt>& pts) {
                      gp_Pnt(uniq[f.c].x, uniq[f.c].y, uniq[f.c].z));
         if (!tf.IsNull()) ofaces.push_back(tf);
     }
-    return sew_solid(ofaces);
+    TopoDS_Shape solid = sew_solid(ofaces, 1e-6);
+    if (solid.IsNull() || shape::count(solid).solids < 1) solid = sew_solid(ofaces, 1e-4);
+    if (solid.IsNull() || shape::count(solid).solids < 1) solid = sew_solid(ofaces, 1e-3);
+    return solid;
 }
 
 TopoDS_Shape twisted_tapered_prism(const TopoDS_Shape& profile, const gp_Vec& travel,
@@ -933,6 +1086,23 @@ bool apply_transform(ApplyCtx& ctx) {
         if (ctx.doc.body(ctx.feature.output_body)) ctx.doc.remove_body(ctx.feature.output_body);
         return true;
     }
+    const std::string combine = ctx.params.value("combine", std::string("union"));
+    const bool consume = ctx.params.value("consume", true);
+    if (combine == "separate_bodies" && shapes.size() > 1) {
+        ctx.feature.output_bodies.clear();
+        for (size_t i = 0; i < shapes.size(); ++i) {
+            EntityId bid = EntityId::from_key(ctx.feature.id.str() + "#xf/" + std::to_string(i));
+            put_body(ctx.doc, bid, shapes[i], ctx.feature.name + " [" + std::to_string(i + 1) + "]");
+            ctx.feature.output_bodies.push_back(bid);
+        }
+        ctx.feature.output_body = ctx.feature.output_bodies.front();
+        if (consume) {
+            for (const auto& id : produced) {
+                if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);
+            }
+        }
+        return true;
+    }
     TopoDS_Shape result = shapes[0];
     if (shapes.size() > 1) {
         HonestBoolean hb = compound_fuse(shapes);
@@ -940,7 +1110,6 @@ bool apply_transform(ApplyCtx& ctx) {
         result = hb.shape;
     }
     put_body(ctx.doc, ctx.feature.output_body, result, ctx.feature.name);
-    const bool consume = ctx.params.value("consume", true);
     if (consume) {
         for (const auto& id : produced) {
             if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);
@@ -971,11 +1140,20 @@ bool apply_hull(ApplyCtx& ctx) {
         }
     }
     if (ctx.params.value("minkowski_sum", false) && produced.size() >= 2) {
+        auto bake_points = [](const TopoDS_Shape& s) {
+            // World-space samples: Location is already in BRep_Tool::Pnt.
+            // Faceted pyramids use vertices; analytic cones need circular
+            // edge samples or {a+b} collapses to a prism.
+            auto pts = extreme_hull_points(s, 12);
+            if (pts.size() < 4) pts = sample_shape_points(s, 8);
+            if (pts.size() < 4) pts = shape_vertices(s);
+            return unique_hull_vertices(pts);
+        };
         const Body* ba = ctx.doc.body(produced[0]);
         const Body* bb = ctx.doc.body(produced[1]);
         if (!ba || !bb) return ctx.fail("minkowski hull missing operands");
-        auto va = extreme_hull_points(ba->shape, 24);
-        auto vb = extreme_hull_points(bb->shape, 24);
+        auto va = bake_points(ba->shape);
+        auto vb = bake_points(bb->shape);
         pts.clear();
         pts.reserve(va.size() * vb.size());
         for (const auto& a : va) {
@@ -999,6 +1177,16 @@ bool apply_hull(ApplyCtx& ctx) {
     else
         result = convex_hull_3d(pts);
     if (result.IsNull()) return ctx.fail("hull failed");
+    if (dim != "2d") {
+        if (shape::volume(result) < 0.0) result.Reverse();
+        if (shape::count(result).solids < 1 || !shape::is_valid(result)) {
+            std::string report;
+            TopoDS_Shape healed = interop::heal_shape(result, &report);
+            if (!healed.IsNull()) result = healed;
+        }
+        if (shape::volume(result) < 0.0) result.Reverse();
+        if (shape::count(result).solids < 1) return ctx.fail("hull failed");
+    }
     put_body(ctx.doc, ctx.feature.output_body, result, ctx.feature.name);
     for (const auto& id : produced) {
         if (id != ctx.feature.output_body && ctx.doc.body(id)) ctx.doc.remove_body(id);

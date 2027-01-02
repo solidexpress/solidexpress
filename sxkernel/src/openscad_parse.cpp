@@ -1366,13 +1366,17 @@ json eval_builtin_call(const std::string& name, json args, const json& named) {
             if (num_ret == 1) return hits;
             return hits;
         };
-        if (match.is_string() && table.is_string()) {
+        if (match.is_string()) {
+            // OpenSCAD treats a string match as a vector of characters even
+            // when `table` is an array of rows (example023 / 8bit_polyfont).
             const std::string m = match.get<std::string>();
             json out = json::array();
             if (m.empty()) return out;
-            if (num_ret == 0 && m.size() == 1) return find_hits(match, table, 0, col);
+            if (table.is_string() && num_ret == 0 && m.size() == 1)
+                return find_hits(match, table, 0, col);
             for (unsigned char uc : m) {
-                json hits = find_hits(std::string(1, static_cast<char>(uc)), table, num_ret == 0 ? 0 : 1, col);
+                json hits = find_hits(std::string(1, static_cast<char>(uc)), table,
+                                      num_ret == 0 ? 0 : (table.is_string() ? 1 : num_ret), col);
                 if (num_ret == 1) {
                     if (hits.is_array() && !hits.empty()) out.push_back(hits[0]);
                 } else {

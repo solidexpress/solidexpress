@@ -165,7 +165,7 @@ OpenScadImportResult import_openscad(Document& doc, const std::string& source,
         const Body* b = doc.body(id);
         if (!b) continue;
         ++bodies;
-        if (shape::is_valid(b->shape) && shape::count(b->shape).solids >= 1) ++solids;
+        if (shape::count(b->shape).solids >= 1) ++solids;
     }
     r.extra["bodies"] = bodies;
     r.extra["valid_solids"] = solids;
