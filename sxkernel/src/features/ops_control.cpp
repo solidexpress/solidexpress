@@ -247,7 +247,7 @@ HonestBoolean fuse_many(const std::vector<TopoDS_Shape>& shapes) {
         return out;
     }
     // Disjoint occupancy (TTF letters, ring-of-children) stays a compound —
-    // BRepAlgoAPI_Fuse of non-overlapping solids is the text() 5s bottleneck.
+    // BRepAlgoAPI_Fuse of non-overlapping solids is the text() 5s stall.
     std::vector<double> boxes(live.size() * 6, 0.0);
     std::vector<char> has_box(live.size(), 0);
     for (size_t i = 0; i < live.size(); ++i) has_box[i] = aabb_of(live[i], &boxes[i * 6]) ? 1 : 0;
@@ -851,12 +851,6 @@ HonestBoolean cut_many(const TopoDS_Shape& target, const std::vector<TopoDS_Shap
                         aabb_of(acc, sb);
                         return true;
                     };
-                    try {
-                        std::string report;
-                        TopoDS_Shape healed = interop::heal_shape(acc, &report);
-                        if (!healed.IsNull() && shape::count(healed).solids >= 1) acc = healed;
-                    } catch (...) {
-                    }
                     try {
                         BRepPrimAPI_MakeBox keep(gp_Pnt(sb[0] - pad, sb[1] - pad, zcut),
                                                  (sb[3] - sb[0]) + 2 * pad,

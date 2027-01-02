@@ -663,7 +663,7 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                     } else {
                         result = BRepPrimAPI_MakePrism(profile, dir * dist).Shape();
                         // Dense TTF compounds: one prism of many faces. Per-solid
-                        // BRepCheck/ShapeFix here is the 5s+ text() bottleneck.
+                        // BRepCheck/ShapeFix here is the 5s+ text() stall.
                         int nfaces = 0;
                         for (TopExp_Explorer fx(profile, TopAbs_FACE); fx.More(); fx.Next()) {
                             ++nfaces;
