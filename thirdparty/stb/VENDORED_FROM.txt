@@ -1,0 +1,4 @@
+stb_truetype.h v1.28
+https://github.com/nothings/stb
+License: MIT / public domain (see header)
+Used for OpenSCAD 2D text() glyph outlines with zero extra CMake deps.

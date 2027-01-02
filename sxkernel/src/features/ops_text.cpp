@@ -27,6 +27,7 @@
 #include "sx/shape_utils.hpp"
 #include "sx/text_feature.hpp"
 #include "sx/variables.hpp"
+#include "ttf_outline.hpp"
 
 using nlohmann::json;
 
@@ -485,9 +486,13 @@ bool apply_text(ApplyCtx& ctx) {
     std::string text = params.value("text", "");
     if (text.empty())
         return ctx.fail("text is empty", ResultState::DidntConverge, {}, "text.empty");
-    bool any = false;
-    for (unsigned char c : text) {
-        if (c == ' ' || glyph_src(static_cast<char>(std::toupper(c)))) any = true;
+    const std::string font = params.value("font", std::string());
+    const bool have_ttf = sx::ttf::load_font(font);
+    bool any = have_ttf;
+    if (!any) {
+        for (unsigned char c : text) {
+            if (c == ' ' || glyph_src(static_cast<char>(std::toupper(c)))) any = true;
+        }
     }
     if (!any) return ctx.fail("text is empty", ResultState::DidntConverge, {}, "text.empty");
 
@@ -546,9 +551,15 @@ bool apply_text(ApplyCtx& ctx) {
     gp_Pnt placed = aligned_text_origin(origin, x, y, text, height, halign, valign, spacing);
     if (inward) placed.Translate(gp_Vec(n) * 0.05);
 
-    TopoDS_Shape solid =
-        build_text_solid(text, height, stroke, depth + (inward ? 0.1 : 0.0), placed, x, y, cyl_r,
-                         cyl_o, cyl_ax, inward, planar, spacing);
+    TopoDS_Shape solid;
+    if (planar && have_ttf) {
+        auto layout = sx::ttf::layout_text(text, height, spacing, font);
+        solid = sx::ttf::faces_of(layout, origin, x, y, halign, valign);
+    }
+    if (solid.IsNull()) {
+        solid = build_text_solid(text, height, stroke, depth + (inward ? 0.1 : 0.0), placed, x, y,
+                                 cyl_r, cyl_o, cyl_ax, inward, planar, spacing);
+    }
     if (solid.IsNull())
         return ctx.fail("text solid failed", ResultState::DidntConverge, {target}, "text.failed");
     if (!planar) {

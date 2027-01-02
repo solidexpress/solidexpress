@@ -12,6 +12,7 @@ Policy: **never GPL/AGPL**. LGPL is allowed with dynamic linking only. Every dep
 | Boost (headers) | 1.90 (Ubuntu `libboost-dev`) | BSL-1.0 | Header-only | Ubuntu archive | `boost::graph` used by PlaneGCS diagnostics. |
 | miniz | 3.0.2 | MIT | Static (vendored) | github.com/richgel999/miniz | Zip read/write for `.sxp` container. |
 | nlohmann/json | 3.12.0 | MIT | Header-only (vendored) | github.com/nlohmann/json | Manifest/feature-graph JSON. |
+| stb_truetype | 1.28 | MIT / public domain | Header-only (vendored) | github.com/nothings/stb `stb_truetype.h` | OpenSCAD `text()` TrueType outlines. No FreeType/HarfBuzz. |
 | Catch2 | 2.13.10 (single header) | BSL-1.0 | Test-only (vendored) | github.com/catchorg/Catch2 | Kernel unit tests. |
 | whisper.cpp | optional (`thirdparty/whisper.cpp`) | MIT | **Separate** static lib into `sxvoice` only | github.com/ggml-org/whisper.cpp | Offline STT. Enabled with `-DSX_BUILD_VOICE=ON` when vendored. Model weights (`tools/whisper/*.bin`) are not committed. |
 | simcore | **0.5.0** (`ca6d4816`) via CMake FetchContent | MIT OR Apache-2.0 | Static `simcore::ffi` (`libsimcore_ffi.a`) into `sxkernel` | [snadrus/simcore](https://github.com/snadrus/simcore) | Shared kinematics + mesh BVH / clearance / bisection. OCCT stays out; AKI tessellates B-rep and calls `simcore.h`. Needs Rust ≥1.85 (`cargo`). |

@@ -18,6 +18,9 @@ TopoDS_Shape make_box(double dx, double dy, double dz, const Placement& p = {});
 TopoDS_Shape make_cylinder(double radius, double height, const Placement& p = {});
 TopoDS_Shape make_sphere(double radius, const Placement& p = {});
 TopoDS_Shape make_cone(double r1, double r2, double height, const Placement& p = {});
+// OpenSCAD $fn frustum / pyramid (r2=0). fn<3 keeps the analytic solid.
+TopoDS_Shape make_faceted_frustum(double r1, double r2, double height, int fn,
+                                  const Placement& p = {});
 TopoDS_Shape make_torus(double major_r, double minor_r, const Placement& p = {});
 
 double volume(const TopoDS_Shape& s);

@@ -158,6 +158,22 @@ Remaining official/real-world minkowski, offset, and control-flow gaps:
 - Non-uniform `scale([sx,sy,sz])` NURBS-converts cylinders/circles before
   `BRepBuilderAPI_GTransform`.
 
+## Foundation-14b-8 parity pass
+
+- 2D `text()` uses Liberation Sans (or Arial/Helvetica) TrueType outlines via
+  vendored `stb_truetype` — holes, OpenSCAD size/advance/halign/valign, bold
+  via `:style=Bold`. Falls back to the stick/bitmap font when no TTF exists.
+- Minkowski `{a+b}` of a rotated/scaled `$fn` pyramid welds the apex and
+  bakes world-space vertices so the hull is a watertight solid; 3D offset
+  refuses non-solids instead of hanging.
+- `search("one", table, 1, 1)` matches each character against table rows.
+- `polygon(points, paths)` builds a planar face with holes.
+- `difference()` tools keep leaf solids (no pre-fuse of nested
+  union/group/for/if/transform). Overlapping axis-aligned box cutters
+  (Menger) use an AABB voxel cut into a compound of remaining boxes —
+  n-ary `BRepAlgoAPI_Cut` of 219 bars hangs. Skip subshape naming on
+  compounds with >64 solids so 3-level sponges finish in ~1 s.
+
 ## Tests
 
 - Catch2 `[openscad]` / `[controlflow]` / `[minkowski]` / `[corpus]` /

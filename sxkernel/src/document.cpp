@@ -1,6 +1,8 @@
 #include "sx/document.hpp"
 
+#include <TopAbs_ShapeEnum.hxx>
 #include <TopExp.hxx>
+#include <TopExp_Explorer.hxx>
 #include "sx/occt_types.hpp"
 
 #include <algorithm>
@@ -276,6 +278,10 @@ EntityId Document::subshape_id(const EntityId& body_id, EntityKind kind, int ind
 
 void Document::register_subshapes(Body& b, bool fresh_ids) {
     if (b.shape.IsNull()) return;
+    int nsolid = 0;
+    for (TopExp_Explorer ex(b.shape, TopAbs_SOLID); ex.More(); ex.Next()) {
+        if (++nsolid > 64) return;
+    }
     for (const auto& [kind, abs] : kSubKinds) {
         sx::occt::ShapeIndexedMap map;
         TopExp::MapShapes(b.shape, abs, map);
@@ -311,6 +317,15 @@ void Document::regenerate_cards_for_body(const Body& b) {
         cards_->upsert(std::move(bc));
         return;
     }
+    int nsolid = 0;
+    for (TopExp_Explorer ex(b.shape, TopAbs_SOLID); ex.More(); ex.Next()) {
+        if (++nsolid > 64) break;
+    }
+    if (nsolid > 64) {
+        bc.digest = "solid body `" + b.name + "` (voxel compound)";
+        cards_->upsert(std::move(bc));
+        return;
+    }
     auto tc = shape::count(b.shape);
     bc.digest = "solid body `" + b.name + "` with " + std::to_string(tc.faces) +
                 " faces, " + std::to_string(tc.edges) + " edges, volume " +
@@ -318,9 +333,12 @@ void Document::regenerate_cards_for_body(const Body& b) {
     cards_->upsert(std::move(bc));
 
     // Face cards (edges/vertices get cards lazily later; faces are the primary
-    // selectable for the drag-and-drop phase).
+    // selectable for the drag-and-drop phase). Skip per-face cards on large
+    // compounds (Menger voxel lattices): MapShapesAndAncestors + describe
+    // per face hangs for thousands of boxes.
     sx::occt::ShapeIndexedMap faces;
     TopExp::MapShapes(b.shape, TopAbs_FACE, faces);
+    if (faces.Extent() > 200) return;
     const auto& face_ids = b.subshape_ids.at(EntityKind::Face);
     for (int i = 1; i <= faces.Extent(); ++i) {
         Card fc;

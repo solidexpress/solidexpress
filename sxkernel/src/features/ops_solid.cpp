@@ -662,6 +662,23 @@ bool apply_extrude_revolve(ApplyCtx& ctx) {
                             return fail("draft prism failed");
                     } else {
                         result = BRepPrimAPI_MakePrism(profile, dir * dist).Shape();
+                        if (result.IsNull() || shape::count(result).solids < 1) {
+                            BRep_Builder bb;
+                            TopoDS_Compound acc;
+                            bb.MakeCompound(acc);
+                            int nsol = 0;
+                            for (TopExp_Explorer fx(profile, TopAbs_FACE); fx.More(); fx.Next()) {
+                                try {
+                                    TopoDS_Shape p =
+                                        BRepPrimAPI_MakePrism(fx.Current(), dir * dist).Shape();
+                                    if (p.IsNull()) continue;
+                                    bb.Add(acc, p);
+                                    nsol += shape::count(p).solids;
+                                } catch (...) {
+                                }
+                            }
+                            if (nsol >= 1) result = acc;
+                        }
                         // Same poke as the draft path: a prism that shares the
                         // host face often Cut-succeeds with zero volume change
                         // or an open shell. Extra tool behind the face keeps

@@ -1723,3 +1723,156 @@ rotate_extrude() text("  J", 8);
     REQUIRE(std::abs(mt.x0 + mt.x1) < 8.0);
 }
 
+TEST_CASE("F14b8 TTF text outlines centering bold and rotate_extrude",
+          "[openscad][f14b8][geom]") {
+    Document ab;
+    auto rab = import_openscad(ab, R"(
+linear_extrude(height = 1)
+  text("AB", size = 10, halign = "center", valign = "center");
+)");
+    INFO(rab.message);
+    REQUIRE(rab.ok);
+    auto mab = measure_doc(ab);
+    REQUIRE(mab.valid);
+    REQUIRE(mab.x0 == Approx(-9.0).margin(1.2));
+    REQUIRE(mab.x1 == Approx(8.5).margin(1.2));
+    REQUIRE(mab.y0 == Approx(-4.7).margin(1.2));
+    REQUIRE(mab.y1 == Approx(4.9).margin(1.2));
+
+    Document nothing;
+    auto rn = import_openscad(nothing, R"(
+linear_extrude(height = 1) text("Nothing...", 6, halign = "center");
+)");
+    INFO(rn.message);
+    REQUIRE(rn.ok);
+    auto mn = measure_doc(nothing);
+    REQUIRE(mn.valid);
+    REQUIRE(std::abs(mn.x0 + mn.x1) < 2.5);
+    REQUIRE(mn.y0 < -0.2);
+
+    Document bold;
+    auto rb = import_openscad(bold, R"(
+linear_extrude(height = 1)
+  text("AB", size = 10, font = "Liberation Sans:style=Bold", halign = "center");
+)");
+    INFO(rb.message);
+    REQUIRE(rb.ok);
+    auto mb = measure_doc(bold);
+    REQUIRE(mb.valid);
+    REQUIRE(mb.vol > mab.vol * 1.02);
+
+    Document hole;
+    auto rh = import_openscad(hole, R"(
+linear_extrude(height = 1) text("O", size = 20);
+)");
+    INFO(rh.message);
+    REQUIRE(rh.ok);
+    auto mh = measure_doc(hole);
+    REQUIRE(mh.valid);
+    REQUIRE(mh.vol < 20.0 * 20.0 * 0.7);
+
+    Document re;
+    auto rre = import_openscad(re, R"(
+rotate_extrude() text("  J", 8);
+)");
+    INFO(rre.message);
+    REQUIRE(rre.ok);
+    auto mre = measure_doc(re);
+    REQUIRE(mre.valid);
+    REQUIRE(mre.solids >= 1);
+    REQUIRE(mre.vol > 80.0);
+    REQUIRE(std::abs(mre.x0 + mre.x1) < 6.0);
+}
+
+TEST_CASE("F14b8 transformed scaled cone plus cube minkowski is watertight",
+          "[openscad][f14b8][minkowski]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+minkowski() {
+  rotate([0, 0, 45]) scale([2, 2, 1]) cylinder(d1 = 40, d2 = 0, h = 40, $fn = 4);
+  cube([10, 10, 10]);
+}
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    bool hull_sum = false;
+    for (const auto& t : r.minkowski.tiers)
+        if (t == "convex_hull_sum" || t == "cone_chamfer") hull_sum = true;
+    REQUIRE(hull_sum);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.vol == Approx(113600.0).margin(8000.0));
+}
+
+TEST_CASE("F14b8 search string match splits against table rows",
+          "[openscad][f14b8][import]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+table = [[0, "x"], [1, "o"], [2, "n"], [3, "e"]];
+ids = search("one", table, 1, 1);
+for (i = [0 : len(ids) - 1]) translate([ids[i], 0, 0]) cube(1);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.vol == Approx(3.0).margin(0.2));
+    REQUIRE(m.x0 == Approx(1.0).margin(0.4));
+    REQUIRE(m.x1 == Approx(4.0).margin(0.4));
+}
+
+TEST_CASE("F14b8 polygon paths holes linear_extrude is a capped solid",
+          "[openscad][f14b8][geom]") {
+    Document doc;
+    auto r = import_openscad(doc, R"(
+linear_extrude(5)
+  polygon(points = [[0,0],[10,0],[10,10],[0,10],[2,2],[8,2],[8,8],[2,8]],
+          paths = [[0,1,2,3],[4,5,6,7]]);
+)");
+    INFO(r.message);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    REQUIRE(m.valid);
+    REQUIRE(m.solids >= 1);
+    REQUIRE(m.vol == Approx((100.0 - 36.0) * 5.0).margin(4.0));
+    REQUIRE(m.dz == Approx(5.0).margin(0.2));
+}
+
+TEST_CASE("F14b8 three-level Menger sponge cut under 10s", "[openscad][f14b8][geom]") {
+    Document doc;
+    auto t0 = std::chrono::steady_clock::now();
+    auto r = import_openscad(doc, R"(
+D = 100;
+n = 3;
+module menger() {
+  difference() {
+    cube(D, center = true);
+    for (v = [[0, 0, 0], [0, 0, 90], [0, 90, 0]])
+      rotate(v) menger_negative(side = D, maxside = D, level = n);
+  }
+}
+module menger_negative(side = 1, maxside = 1, level = 1) {
+  l = side / 3;
+  cube([maxside * 1.1, l, l], center = true);
+  if (level > 1) {
+    for (i = [-1:1], j = [-1:1])
+      if (i || j)
+        translate([0, i * l, j * l])
+          menger_negative(side = l, maxside = maxside, level = level - 1);
+  }
+}
+menger();
+)");
+    auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                  .count();
+    INFO(r.message);
+    INFO("menger3_ms=" << ms);
+    REQUIRE(r.ok);
+    auto m = measure_doc(doc);
+    const double keep = std::pow(20.0 / 27.0, 3.0) * 100.0 * 100.0 * 100.0;
+    REQUIRE(m.valid);
+    REQUIRE(m.vol == Approx(keep).margin(keep * 0.08));
+    REQUIRE(ms < 10000.0);
+}
+

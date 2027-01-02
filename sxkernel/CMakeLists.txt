@@ -8,7 +8,8 @@ if(SX_WASM_SLIM)
     # Core B-Rep + parameters + tessellation + 3MF (miniz). No DE/HLR/simcore.
     add_library(sxkernel_core STATIC ${SXKERNEL_SOURCES} wasm/sx_customizer_wasm.cpp)
     target_compile_definitions(sxkernel_core PUBLIC SX_WASM_SLIM=1)
-    target_include_directories(sxkernel_core PUBLIC include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_include_directories(sxkernel_core PUBLIC include ${CMAKE_CURRENT_SOURCE_DIR}/src
+                               ${CMAKE_SOURCE_DIR}/thirdparty)
     target_include_directories(sxkernel_core SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
     target_link_libraries(sxkernel_core
         PUBLIC
@@ -66,7 +67,8 @@ endforeach()
 unset(_SX_OCCT_DE_PROBE)
 
 add_library(sxkernel STATIC ${SXKERNEL_SOURCES})
-target_include_directories(sxkernel PUBLIC include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(sxkernel PUBLIC include ${CMAKE_CURRENT_SOURCE_DIR}/src
+                           ${CMAKE_SOURCE_DIR}/thirdparty)
 target_include_directories(sxkernel SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
 target_link_libraries(sxkernel
     PUBLIC
